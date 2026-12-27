@@ -280,14 +280,12 @@ async fn a_killed_workers_job_is_finished_by_another(
         .execute(&mut *held)
         .await
         .unwrap();
-    // The worker may still be installing its queue.
-    eventually("the job is queued", async || {
-        sqlx::query("SELECT graphile_worker.add_job('clean_up', '{}')")
-            .execute(&pool)
-            .await
-            .is_ok()
-    })
-    .await;
+    // Only then are the queue's own tables complete.
+    first.logs("worker started").await;
+    sqlx::query("SELECT graphile_worker.add_job('clean_up', '{}')")
+        .execute(&pool)
+        .await
+        .unwrap();
     let locked = "SELECT count(*) FROM graphile_worker._private_jobs WHERE locked_by IS NOT NULL";
     eventually("the first worker takes the job", async || {
         count(&pool, locked).await == 1

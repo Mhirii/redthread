@@ -14,7 +14,7 @@ const CHECKS = {
   clippy: { run: "cargo clippy --workspace --all-targets --locked -- -D warnings" },
   postgres: { run: "node scripts/dev/ensure-postgres.mjs" },
   "rust tests": {
-    run: "cargo nextest run --workspace --locked",
+    run: "node scripts/dev/rust-tests.mjs",
     after: ["clippy", "postgres"],
   },
   "rust licences": { run: "cargo deny --log-level error check licenses bans sources" },
