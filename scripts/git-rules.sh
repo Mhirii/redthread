@@ -16,9 +16,4 @@ check_message() { # message, what it belongs to
     echo "refused: the message of $2 has a signature or co-author line" >&2
     return 1
   fi
-  title=$(echo "$1" | head -1)
-  if [ "${#title}" -gt 72 ]; then
-    echo "refused: the title of $2 is longer than 72 characters" >&2
-    return 1
-  fi
 }

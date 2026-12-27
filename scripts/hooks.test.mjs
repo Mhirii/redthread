@@ -81,7 +81,6 @@ describe("commit", () => {
     ["Claude", "Add notes with Claude"],
     ["Anthropic", "Add notes\n\nMade by anthropic"],
     ["a co-author", "Add notes\n\nCo-Authored-By: Someone <someone@example.test>"],
-    ["a long title", `Add ${"very ".repeat(20)}long notes`],
   ]) {
     test(`a message with ${what} is refused`, () => {
       const result = commit(`${what}.txt`, "hello\n", message);

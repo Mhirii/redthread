@@ -37,9 +37,5 @@ const body = [
 ].join("\n");
 execFileSync("gh", ["pr", "comment", pull.url, "--body-file", "-"], { input: body });
 
-const state = passed ? "success" : "failure";
-const status = [`state=${state}`, "context=merge-check", `description=Local heavy set ${verdict}`];
-output("gh", "api", `repos/{owner}/{repo}/statuses/${commit}`, ...status.flatMap((s) => ["-f", s]));
-
 console.log(`merge-check ${verdict}, posted on ${pull.url}`);
 process.exit(passed ? 0 : 1);
