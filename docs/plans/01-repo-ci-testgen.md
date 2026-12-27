@@ -1,6 +1,6 @@
 # 1. Repo, CI and synthetic test data
 
-Status: approved
+Status: done
 
 ## Goal
 
@@ -46,19 +46,19 @@ Required by the docs, but nothing exists yet for them to run on. Each is added b
 
 ## Acceptance criteria
 
-- [ ] On a fresh clone with the tools installed, `just check` passes.
-- [ ] Every crate in [the layout](../architecture.md#workspace-layout) builds, and a forbidden dependency makes the test fail.
-- [ ] An `unwrap` outside tests, a lint exception without a reason, a banned licence and a bundle over budget each fail `just check`.
-- [ ] A commit with a fake secret, or a message mentioning Claude or Anthropic, is refused.
-- [ ] A push to `main` is refused locally.
-- [ ] The `pr` workflow is green on this task's pull request, in about 5 minutes with a warm cache.
-- [ ] `just merge-check` posts its result on the pull request, tied to the commit.
-- [ ] The `tag` workflow refuses a tag without the release results.
-- [ ] Two worktrees started at the same moment get different ports, databases, buckets and addresses, and both answer through Caddy with hot reload working.
-- [ ] Starting a worktree leaves every other Caddy route unchanged. Removing it leaves no server, route, database or bucket behind.
-- [ ] With Caddy stopped, or a name already taken, starting fails with a clear message and leaves nothing running.
-- [ ] The same seed gives byte-identical files, and Ahmed has reviewed both scenarios' expected results.
-- [ ] No file in the repo comes from `local-data/`.
+- [x] On a fresh clone with the tools installed, `just check` passes.
+- [x] Every crate in [the layout](../architecture.md#workspace-layout) builds, and a forbidden dependency makes the test fail.
+- [x] An `unwrap` outside tests, a lint exception without a reason, a banned licence and a bundle over budget each fail `just check`.
+- [x] A commit with a fake secret, or a message mentioning Claude or Anthropic, is refused.
+- [x] A push to `main` is refused locally.
+- [x] The `pr` workflow is green on this task's pull request, in about 5 minutes with a warm cache.
+- [x] `just merge-check` posts its result on the pull request, tied to the commit.
+- [x] The `tag` workflow refuses a tag without the release results.
+- [x] Two worktrees started at the same moment get different ports, databases, buckets and addresses, and both answer through Caddy with hot reload working.
+- [x] Starting a worktree leaves every other Caddy route unchanged. Removing it leaves no server, route, database or bucket behind.
+- [x] With Caddy stopped, or a name already taken, starting fails with a clear message and leaves nothing running.
+- [x] The same seed gives byte-identical files, and Ahmed has reviewed both scenarios' expected results.
+- [x] No file in the repo comes from `local-data/`.
 
 ## Tests
 
@@ -114,6 +114,34 @@ The fast set, the PR set and `just merge-check` from [quality.md](../quality.md#
 
 ## Evidence
 
-Filled in at the end: how each acceptance criterion was shown to be true.
+Checked on 2026-12-27, on macOS unless stated.
+
+| Criterion | How it was shown |
+|---|---|
+| Fresh clone | `git clone`, then `just check`: 12 checks passed in 21 s |
+| Crates and dependency rule | `tests/architecture.rs` passes. With `storage` added to `api`, it failed with "redthread-api must call service, never storage". |
+| Planted faults | In a copy of the repo, each one failed its check: an `unwrap`, a Rust and a web lint exception without a reason, a GPL crate, a GPL npm package, and a first load of 272 kB |
+| Refused commits | `scripts/hooks.test.mjs`: a fake secret, and messages naming Claude or Anthropic |
+| Push to `main` | `scripts/hooks.test.mjs`, and a real try from the fresh clone: "main only changes through a pull request" |
+| `pr` workflow | [Green in 1 min 22 s](https://github.com/Mhirii/redthread/actions/runs/52160103061) on Linux, with a cold cache |
+| `merge-check` | Ran on [pull request 1](https://github.com/Mhirii/redthread/pull/1): 13 checks passed, posted as a comment with the commit |
+| `tag` workflow | A tag without results was pushed and [refused](https://github.com/Mhirii/redthread/actions/runs/52160124729): "the tag has no release results". The tag is deleted. |
+| Simultaneous worktrees | `scripts/dev/environment.test.mjs`: two starts at once, answers through Caddy, live events and hot reload |
+| Caddy routes and removal | Same file: another project's route stays byte-identical, and removing leaves no process, route, database or bucket |
+| Failing starts | Same file: Caddy stopped, name taken in Caddy, name used by another folder, Docker unreachable |
+| Same seed, reviewed results | `crates/testgen/tests/scenarios.rs` for the bytes. Ahmed approved what each scenario should report, and will look closer when they are first used. |
+| Nothing from `local-data/` | The folder was never opened, and `git ls-files` lists nothing from it |
+
+The hook that guarded tests, lint settings and CI files was built, then dropped with its criterion on Ahmed's request.
 
 ## Noticed, not done
+
+- The generated JMX has not been opened in a real JMeter.
+- The push hook checks the working folder, not the pushed commits, so uncommitted changes can hide a failure.
+- A commit refused for a secret doesn't say which file holds it.
+- Nothing lists the tools to install, or how to start Caddy. `scripts/` is missing from the layout in `architecture.md`, and the README says nothing runs yet.
+- Commit `8f506f2` doesn't build on its own.
+- One worktree cleanup test failed once, most likely because Vite wrote its cache into a deleted folder. Cleanup now removes that; the cause was not reproduced.
+- The worktree scripts are only tested on macOS.
+- `just release` and the `daily` workflow have not run, since both need `main`. The checks they run pass.
+- GitGuardian, connected to the GitHub account, flags the development-only password in `deploy/dev/compose.yaml`. It only opens a database bound to 127.0.0.1.
