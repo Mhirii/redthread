@@ -534,8 +534,9 @@ One pull request.
 | 3 | Proposals, undo, redo | Here |
 | 4 | Property tests, format file | Here |
 | 5 | Docs, evidence | Here |
-| 6 | Five Haiku agents look for sequences that break replay, undo or visibility, and a Sonnet agent proves each right or wrong. They only read. | Haiku and Sonnet medium |
-| 7 | Review by a fresh session, `just merge-check`, pull request | Opus medium |
+| 6 | Eight Haiku agents, all with the same instructions, look for sequences that break replay, undo or visibility. Two Sonnet agents prove each one right or wrong. They only read. | Haiku and Sonnet medium |
+| 7 | Review by a fresh session | Opus extra |
+| 8 | `just merge-check`, pull request | Here |
 
 Only one writes at a time.
 
