@@ -241,7 +241,7 @@ So no config line is needed, and none is added. An ignore line would exclude not
 ## Risks and assumptions
 
 - **Task 3** edits the same docs on `parsing`. Whoever merges second rebases and keeps both changes. Compared at `318c415`, one conflict is likely: the "Moved out of task 2" table in `tasks.md`, where it changes the heading and row 6. Elsewhere we change different lines.
-- **Task 7** may be about to start: a `board-types` worktree exists, still at `b3600bc`. Its plan needs M1 to M8, so it should wait for this job or read `HANDOFF.md`.
+- **Task 7** runs at the same time on `board-types` and settles M1 to M8 in its own plan. This job only lists them in `tasks.md`. The five things in X8 are passed on to it in the shared notes. If it changes `domain.md` or `tasks.md` too, whoever merges second rebases.
 - **The original `design/` is untracked in the main checkout.** Git will refuse to pull the merged version over it. Ahmed moves that copy away first.
 - **Missing drawings.** Projects, campaigns and the parse results view aren't designed, and `HANDOFF.md` says to ask. Task 6 needs all three. Settings and members come with task 8 or later.
 - **Contents of `design/`.** All 18 screenshots were looked at and the rest was searched. No real company, client, host or logo. The logos say "Your logo", the person "Lena" is assumed to be invented like the other data, and the only addresses are the typefaces' authors, Google Fonts and `example.com`.
