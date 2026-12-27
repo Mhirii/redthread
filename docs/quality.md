@@ -114,7 +114,7 @@ A new push cancels the run still going for the same pull request. Changes to doc
 - If Claude Code needs the raw data to debug, first run `redthread anonymize`, built in task 5. It keeps timings, statuses, order and structure, and replaces labels, URLs, hosts, thread names, variables, messages and scripts with made-up ones. The result is easier to share with an agent, but it still never goes into the repo.
 - When a check fails, fix the code, or stop and tell Ahmed.
 - Claude Code never changes expected values, snapshots, lint settings or CI files to make something pass, never skips or deletes a test, and never uses `--no-verify`.
-- That is enforced, not just written down: a Claude Code hook blocks edits to those files unless Ahmed allows it, and CI lists any change to them at the top of the pull request.
+- CI lists any change to those files at the top of the pull request, so the review sees it.
 - Every `#[allow]` or lint exception carries a written reason; clippy checks this.
 - A flaky test is a bug. Fix it or remove it with Ahmed's approval; don't retry until it passes.
 

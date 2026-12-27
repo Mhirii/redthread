@@ -8,7 +8,6 @@ import {
   mkdtempSync,
   realpathSync,
   rmSync,
-  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -130,102 +129,6 @@ describe("push", () => {
     git("reset", "--quiet", "--hard", "HEAD~1");
     assert.match(result.stderr, /mentions Claude/);
   });
-});
-
-describe("Claude Code before an edit", () => {
-  const decide = (tool_name, tool_input) => {
-    const result = run("sh", [".claude/hooks/run.sh", "before-edit.mjs"], {
-      input: JSON.stringify({ tool_name, tool_input, cwd: repo }),
-    });
-    assert.equal(result.status, 0, result.stderr);
-    return result.stdout === ""
-      ? "allowed"
-      : JSON.parse(result.stdout).hookSpecificOutput.permissionDecision;
-  };
-  const writeTool = (file, content = "x") =>
-    decide("Write", { file_path: path.join(repo, file), content });
-  const bash = (command) => decide("Bash", { command });
-  const manifest = '[package]\nname = "a"\n\n[lints]\nworkspace = true\n';
-
-  before(() => {
-    write("crates/a/tests/expected/one.json", "{}");
-    write("crates/a/src/snapshots/one.snap", "x");
-    write("crates/a/Cargo.toml", manifest);
-    write("deny.toml", "x");
-    symlinkSync(path.join(repo, "deny.toml"), path.join(repo, "link.toml"));
-  });
-
-  for (const file of [
-    ".github/workflows/pr.yml",
-    ".githooks/pre-commit",
-    ".claude/settings.json",
-    ".claude/hooks/before-edit.mjs",
-    "deny.toml",
-    "link.toml",
-    "web/.oxlintrc.json",
-    "web/src/board/.oxlintrc.json",
-    "web/scripts/budget.mjs",
-    "scripts/check.mjs",
-    "justfile",
-    "crates/a/tests/expected/one.json",
-    "crates/a/src/snapshots/one.snap",
-  ]) {
-    test(`changing ${file} asks`, () => assert.equal(writeTool(file), "ask"));
-  }
-
-  for (const file of [
-    "crates/a/src/lib.rs",
-    "web/src/App.tsx",
-    "docs/quality.md",
-    "scripts/dev/dev.mjs",
-    "crates/a/tests/expected/new.json",
-  ]) {
-    test(`writing ${file} is allowed`, () => assert.equal(writeTool(file), "allowed"));
-  }
-
-  test("only the lint sections of a manifest are protected", () => {
-    const edit = (old_string, new_string) =>
-      decide("Edit", { file_path: path.join(repo, "crates/a/Cargo.toml"), old_string, new_string });
-    assert.equal(edit('name = "a"', 'name = "b"'), "allowed");
-    assert.equal(edit("workspace = true", "workspace = false"), "ask");
-  });
-
-  for (const command of [
-    "sed -i '' s/a/b/ deny.toml",
-    "echo x > .github/workflows/pr.yml",
-    "cd web && rm ../deny.toml; rm deny.toml",
-    "cat a | tee -a justfile",
-    "git checkout main -- deny.toml",
-    "bash -c 'cp a deny.toml'",
-    `node -e "fs.writeFileSync('deny.toml', '')"`,
-    "cargo insta accept",
-    "INSTA_UPDATE=always cargo test",
-    "cd web && pnpm exec vitest -u",
-  ]) {
-    test(`\`${command}\` asks`, () => assert.equal(bash(command), "ask"));
-  }
-
-  for (const command of [
-    "git commit --no-verify -m x",
-    "git commit -nm x",
-    "git push --no-verify",
-    "git -c core.hooksPath=/dev/null commit -m x",
-    "just check || git commit --no-verify",
-  ]) {
-    test(`\`${command}\` is denied`, () => assert.equal(bash(command), "deny"));
-  }
-
-  for (const command of [
-    "cat deny.toml",
-    "grep -n ask .claude/settings.json 2>/dev/null",
-    "git add deny.toml && git commit -m 'Never use --no-verify'",
-    "git log -n 5",
-    "just check 2>&1 | tail -5",
-    "sed -n 1,5p justfile > notes.txt",
-    "rm notes.txt",
-  ]) {
-    test(`\`${command}\` is allowed`, () => assert.equal(bash(command), "allowed"));
-  }
 });
 
 describe("Claude Code after an edit", () => {

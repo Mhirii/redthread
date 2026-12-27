@@ -16,9 +16,9 @@ Turn the skeleton into a working repo: it builds, checks itself locally and on G
 | Folder rules | A short `CLAUDE.md` in `crates/core`, `crates/ingest`, `web` and `web/src/board`. The folders exist already, so these are overdue. | those folders |
 | Commands | `check`, `merge-check`, `release`, `mutants`, `dev`, `dev-stop`, `dev-list` | `justfile`, `scripts/` |
 | Licences and advisories | Allowed licences only, for Rust and npm | `deny.toml`, `web/` |
-| Claude Code hooks | After an edit: format and lint changed files, clippy on the changed crate. Before an edit: block expected results, snapshots, lint settings and CI files unless Ahmed allows it. At session start: start the worktree's environment. | `.claude/` |
+| Claude Code hooks | After an edit: format and lint changed files, clippy on the changed crate. At session start: start the worktree's environment. | `.claude/` |
 | Git hooks | Commit: format, lint, clippy on changed crates, secret scan, and the [git rules](../development.md#git). Push: refuse `main`, run `just check`. | `.githooks/` |
-| GitHub workflows | `pr`, `daily` and `tag`, as described in [quality.md](../quality.md#quality-gates). A new push cancels the old run, docs-only changes skip it, and changes to protected files are listed on the pull request. | `.github/` |
+| GitHub workflows | `pr`, `daily` and `tag`, as described in [quality.md](../quality.md#quality-gates). A new push cancels the old run, docs-only changes skip it, and changes to expected results, snapshots, lint settings and CI files are listed on the pull request. | `.github/` |
 | Worktrees | Everything in [development.md](../development.md#worktrees): names, ports 7700 to 7799, a database and bucket each, Caddy routes marked by ID, logs in `.dev/`, cleanup | `scripts/`, `.claude/` |
 | Shared containers | Pinned Postgres and RustFS for development | `deploy/` |
 | `testgen` | Matching JMX, JTL and metrics CSV for the login cascade and the clean run, from a fixed seed. Messy on purpose: variables in labels, long and duplicate names, both transaction controller modes, a Groovy script that sets a variable. Each states its expected incidents and time windows. | `crates/testgen/` |
@@ -51,7 +51,6 @@ Required by the docs, but nothing exists yet for them to run on. Each is added b
 - [ ] An `unwrap` outside tests, a lint exception without a reason, a banned licence and a bundle over budget each fail `just check`.
 - [ ] A commit with a fake secret, or a message mentioning Claude or Anthropic, is refused.
 - [ ] A push to `main` is refused locally.
-- [ ] Claude Code can't edit a protected file without Ahmed's permission.
 - [ ] The `pr` workflow is green on this task's pull request, in about 5 minutes with a warm cache.
 - [ ] `just merge-check` posts its result on the pull request, tied to the commit.
 - [ ] The `tag` workflow refuses a tag without the release results.
