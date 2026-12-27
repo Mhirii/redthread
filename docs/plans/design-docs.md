@@ -72,13 +72,13 @@ Line numbers are those of `b3600bc`.
 | C4 | Motion | `frontend.md`, Motion, 41 to 55 | The tokens replace the durations. The thread drawing itself is the only milestone. "Never block input" and "any key skips it" stay. |
 | C5 | Around the board | `frontend.md`, 57 to 59 | Top bar, corner tools, map |
 | C6 | How the board is drawn | `frontend.md`, 61 to 71 | Background and threads per theme. The three layers, the mouse and the render loop stay. |
-| C7 | Board | `frontend.md`, Board, 89 to 123, and Performance, 80 and 82 | Problems, card states, stacks and fan, three zoom levels, assisted moving, links on selection, suggestions as cards. Paper tags, accept stamp and notepad go, and so does "flutter" in low-effects mode. |
+| C7 | Board | `frontend.md`, Board, 89 to 123, and Performance, 80 and 82 | Problems, card states, stacks and fan, three zoom levels, assisted moving, links on selection, suggestions as cards. Paper tags, accept stamp and notepad go, and so does "flutter" in low-effects mode. Guessed links keep their own line style. |
 | C8 | Authorship | `frontend.md`, 125 to 129 | Icons on cards, initials only in discussions, a History tab per card. Board-wide history mode stays as planned. |
 | C9 | Performance | `frontend.md`, Performance, 73 to 87 | Load only the typefaces of the chosen theme |
 | C10 | Keyboard and accessibility | `frontend.md`, new section after Board | Short, with links to `KEYBOARD.md` and `CONTRAST.md` |
-| C11 | Structure and rules of the report | `report.md`, Structure, 21 to 31 | Five sections: summary, how we tested, results, findings, recommendations. The rules from "Report" in `HANDOFF.md`: only proven things, limits without a cause, sources, editing, updates, client version, check before sending, export order. |
+| C11 | Structure and rules of the report | `report.md`, Structure, 21 to 31 | Five sections: summary, how we tested, results, findings, recommendations. Findings are one per confirmed cause, no longer one per red thread. All of "Report" in `HANDOFF.md`: only proven things, limits without a cause, sources, editing, updates, client version, check before sending, and the export with its formats, audience, length, preview and order. |
 | C12 | Remove sections 6 and 7 | `report.md`, 28 and 29 | Removed |
-| C13 | Node type table | `domain.md`, 120 to 131 | "Look" becomes the colour and icon of each kind. They are taken from `STYLE.md` and `icons.json`, because `COMPONENTS.md` doesn't list them. |
+| C13 | Node type table | `domain.md`, 120 to 131 | "Look" becomes the colour and icon of each kind. They are taken from `STYLE.md` and `icons.json`, because `COMPONENTS.md` doesn't list them. Recommendations use `good`, as `reference.html` shows. |
 | C14 | Evidence stays a node, stacked under its cards | `domain.md`, below the node types | New sentence |
 | C15 | Problems, positions and the new fields | `domain.md`, new section Problems, before Time | In words only, ending with "Task 7 settles the types" |
 | C16 | "Client" in the app is "Public" in docs and code | `domain.md`, Visibility, below the table | One sentence. The docs keep saying "public". |
@@ -95,16 +95,15 @@ Line numbers are those of `b3600bc`.
 | C27 | `theme/` in the layout | `architecture.md`, 161 | "three themes: colours, sizes, durations, typefaces". `design/` gets a line too, until it is gone. |
 | C28 | Typeface licences | `architecture.md`, Licences, 39 | It allows OFL, CC0 or our own. Add Apache-2.0, which Special Elite uses and which is already allowed for code. |
 | C29 | An agent sends a drawing spec | `mcp.md`, notes, 16 to 22 | New line: never values, never SVG |
-| C30 | `get_report_context` | `mcp.md`, notes | New line: confirmed items only, plus broken limits without a confirmed cause |
+| C30 | `get_report_context` | `mcp.md`, notes | New line: confirmed hypotheses and root causes, their recommendations, measurements, and broken limits without a confirmed cause |
 | C31 | `write-report` skill | `mcp.md`, 34 | Follows the rules in `report.md` |
 | C32 | A line for `design/` | `CLAUDE.md`, Where to look | "How each screen looks and behaves" |
 | C33 | No size, corner, shadow or font in a component | `CLAUDE.md`, Rules, Code | Added to the rule on colours and durations |
-
-`quality.md` also gets one line, below the gates: `design/` is reference material, so no formatter, linter or unused-code check covers it. The secret scan does.
+| C34 | Ahmed's request: keep `design/` out of the checks | `quality.md`, last of the Rules, 110 to 120 | `design/` is reference material, so no formatter, linter or unused-code check covers it. The secret scan does. |
 
 ### Data model
 
-`tasks.md`, phase 2, gets the list below as "To settle in the plan of task 7", in the words of `HANDOFF.md` and without types. The rows of the later tasks say which points they build on.
+`tasks.md`, phase 2, gets the list below as "To settle in the plan of task 7", in the words of `HANDOFF.md` and without types. Which later tasks use a point is written there too, so their own lines don't change.
 
 | # | Point | Settled in | Also used by |
 |---|---|---|---|
@@ -116,8 +115,8 @@ Line numbers are those of `b3600bc`.
 | M6 | Recommendation status, effort, before and after | 7 | 11, 12 |
 | M7 | Answer on a question | 7 | 9, 11 |
 | M8 | Report paragraph | 7 | 12 |
-
-"Pending proposals stay proposals in the data" goes to `domain.md`, Rules, 363 to 366. "Where the arranging runs", from "Building it", goes to the task 8 line of `tasks.md`.
+| M9 | "Pending proposals stay proposals in the data" | - | Goes to `domain.md`, Rules, 363 to 366 |
+| M10 | "Where the arranging runs", from "Building it" | 8 | Goes to line 76 of `tasks.md` |
 
 ### Parts that stay in `design/`
 
@@ -133,7 +132,7 @@ Ahmed, on 2026-12-28: Casebook first, Clean and Detective once most of the proje
 | N2 | `decisions.md`, new section | The front end may start before the reality check. Replaces "Detection must pass a check on real runs before the front end is built" in line 14, which stays as history, as that file asks. |
 | N3 | `tasks.md`, table and phase 3 | A row without a number after task 12: "Clean and Detective, and the theme picker", P1, needs 8 and 12. Task 13 also needs it. |
 | N4 | `tasks.md`, 20, 45 and 76 | Task 8 builds and checks Casebook only, and no longer needs task 5. |
-| N5 | `tasks.md`, 5, 62, 70 and 71 | The lines that make the front end wait. The check, its pass rule and "if it fails, fix the detection first" stay. The Heimr trial stays in task 5. |
+| N5 | `tasks.md`, 5, 62, 70 and 71 | The lines that make the front end wait. The check, its pass rule and "if it fails, fix the detection first" stay. "The front end doesn't start" goes. "Before phase 2, try Heimr" becomes "In task 5, try Heimr". |
 | N6 | `quality.md` | Checks cover every theme that is built: Casebook in phase 2, all three for v0. |
 | N7 | `frontend.md`, Theme | Three themes as in D1, plus one sentence: Casebook comes first. |
 
@@ -150,7 +149,7 @@ Ahmed, on 2026-12-28: Casebook first, Clean and Detective once most of the proje
 | X5 | `domain.md`, 130 | A question lives in the question tray | On the board, as a dashed card |
 | X6 | `tasks.md`, 45 | Task 8 brings the theme switch and the Plain tone | No Plain tone. The theme switch moves to the new row, see N3. |
 | X7 | `tasks.md`, 52 | Task 2 brings light and dark tokens | "colour tokens" |
-| X8 | `tasks.md`, task 7 list | - | Five things the behaviour needs and "Data model" doesn't list: loose files, "Check again" on a card, time left out of the numbers, who may see a problem's name, the theme of each user |
+| X8 | `tasks.md`, task 7 list | - | Five things the behaviour needs and "Data model" doesn't list: loose files, "Check again" on a card, time left out of the numbers, who may see a problem's name, the theme of each user. And the schema comment "Internal by default", because of X3. |
 | X9 | `report.md`, 31 | Every claim references a node ID | On screen each sentence shows its cards. The client version and exports show none. |
 | X10 | `web/CLAUDE.md` | No colours or durations outside `src/theme/` | The same rule as C33 |
 
@@ -163,7 +162,7 @@ Between `HANDOFF.md` and a rule it doesn't mention, or within `design/`.
 | 1 | "SLAs come from the campaign" and "nothing has to be answered", but `pipeline.md` requires SLAs before analysis | Keeps `pipeline.md`. The first run of a campaign asks once. |
 | 2 | "Time left out of the numbers is shaded", but `pipeline.md` says nothing is excluded and the verdict covers the whole run | `report.md` says: only time a confirmed card marks as invalid, never ramp-up, and the report says so. How it is stored is X8. |
 | 3 | The export screen offers PowerPoint and PDF. The docs place them in v1. | Keeps v1. `report.md` describes the order of slides for then. |
-| 4 | "Confirmed items only" for the report, but symptoms are never confirmed | `mcp.md` and `report.md` say: confirmed hypotheses and root causes, their recommendations, and measurements |
+| 4 | "Confirmed items only" for the report, but symptoms are never confirmed | `mcp.md` and `report.md` say what C30 says |
 | 5 | "Everything can be undone", but publishing can't | Decision 3 |
 | 6 | `domain.md` says a proposal is "not on the board until accepted" | It is drawn, but isn't part of the board's data. The comment in the schema is left to task 7. |
 | 7 | "Five tokens in `STYLE.md`": it names four. The fifth, `speed-loop`, and all values are in `theme.css`. | `frontend.md` points to `theme.css` |
@@ -174,6 +173,12 @@ Between `HANDOFF.md` and a rule it doesn't mention, or within `design/`.
 | 12 | `COMPONENTS.md` suggests Typst for slides, `architecture.md` says `ppt-rs`, and `report.md` makes the PDF from the deck | Keeps the docs. Task 20 decides. |
 | 13 | `KEYBOARD.md` has no redo, `domain.md` has Ctrl+Shift+Z | Keeps redo |
 | 14 | A report made of stored paragraphs, but `report.md` says Markdown is the single source | Keeps the sentence. M8 settles it. |
+| 15 | "Never moves what a person placed", but `COMPONENTS.md` adds "unless something would cover it", and cards move aside during a drag | Arranging never moves a placed card. Moving aside belongs to a person's own drag, and is undone with it. The "unless" isn't taken over. |
+| 16 | "Broken or unknown files" can be used anyway, but `pipeline.md` stops when a required column can't be worked out | Keeps `pipeline.md`. "Use it anyway" is only for files that can be read. |
+| 17 | A tag is only for things under review, but `domain.md` has a "no time" tag | Keeps `domain.md`. How a card shows it is drawn in its task. |
+| 18 | `COMPONENTS.md` takes new icons from Lucide. `architecture.md` allows OFL, CC0 or our own for icons. | Keeps `architecture.md`. The first task that wants a Lucide icon asks. |
+| 19 | Confirming a root cause turns the thread red "for everyone", but threads are drawn per person | Keeps `domain.md`: everyone who can see those cards |
+| 20 | Only cards, files and the thread have rules per theme, but the line drawings differ in Clean | Not written into `docs/`. The task that adds Clean decides. |
 
 ## Where the code differs today
 
@@ -185,19 +190,20 @@ Only listed. The first four go with decision 1.
 | Sizes, corners and shadows only from tokens | The components in `web/src/ui/` use Tailwind's own, such as `rounded-md` and `text-xs`, which is under the 13 px minimum |
 | A 3 px focus ring, a button that keeps focus while working, a password field that can be shown | 2 px, buttons are disabled, no way to show the password |
 | Sessions as a List, with a Dialog before revoking | A table, and "Revoke" acts at once. Only "Log out everywhere else" asks. |
+| Errors as a Notice, with a button that fixes them | One line of text |
 | Tests in three themes | `web/playwright.config.mjs` runs three browsers in light and dark |
 | Theme saved per user | No such field |
 | Only the typefaces of the chosen theme | The bundle budget counts JavaScript and CSS, not typefaces. It stands at 134.5 of 150 kB, and Casebook's typefaces add about 52 kB. |
 
-No code uses "Public", "Internal" or board types yet.
+No code has visibility levels or board types yet.
 
 ## Acceptance criteria
 
-- [ ] Every row D1 to D13, C1 to C33, M1 to M8 and N1 to N7 is done in the place it names.
+- [ ] Every row D1 to D13, C1 to C34, M1 to M10 and N1 to N7 is done in the place it names, and so is every edit named under [Contradictions](#contradictions).
 - [ ] Extra lines X1 to X10 are done if decision 2 is yes, and untouched if not.
 - [ ] No line of `docs/` or `CLAUDE.md` changed without a row in this plan.
 - [ ] The leftover searches below return only what they may.
-- [ ] Task numbers, priorities, order and status are unchanged. Only the new row and the "Needs" of tasks 8 and 13 differ.
+- [ ] Task numbers, priorities, order and status are unchanged. In the table of big tasks, only the new row and the "Needs" of tasks 8 and 13 differ.
 - [ ] The Rust schema in `domain.md` is unchanged.
 - [ ] `design/` in git is identical to the original, without `.DS_Store`.
 - [ ] The formatter and the linters check the same files as before.
@@ -209,7 +215,7 @@ No code uses "Public", "Internal" or board types yet.
 
 None added: no code changes.
 
-**Leftover searches**, without regard to case, over `docs/` and `CLAUDE.md`. `docs/plans/` is left out as history.
+**Leftover searches**, without regard to case, over `docs/` and `CLAUDE.md`. `docs/plans/` is left out as history. If decision 2 is no, they may also match the lines in X1 to X10.
 
 | Search | May still match |
 |---|---|
@@ -261,7 +267,7 @@ So no config line is needed, and none is added. An ignore line would exclude not
 - **Task 7** runs at the same time on `board-types` and settles M1 to M8 in its own plan. This job only lists them in `tasks.md`. The five things in X8 are passed on to it in the shared notes. If it changes `domain.md` or `tasks.md` too, whoever merges second rebases.
 - **The original `design/` is untracked in the main checkout.** Git will refuse to pull the merged version over it. Ahmed moves that copy away first.
 - **Missing drawings.** Projects, campaigns and the parse results view aren't designed, and `HANDOFF.md` says to ask. Task 6 needs all three. Settings and members come with task 8 or later.
-- **Contents of `design/`.** All 18 screenshots were looked at and the rest was searched. No real company, client, host or logo. The logos say "Your logo", the person "Lena" is assumed to be invented like the other data, and the only addresses are the typefaces' authors, Google Fonts and `example.com`.
+- **Contents of `design/`.** All 18 screenshots were looked at and the rest was searched. No real company, client, host or logo. The logos say "Your logo", the person "Lena" is assumed to be invented like the other data, and so is a sample session in `reference.html` with the initials "AM" and the city Zurich, and the only addresses are the typefaces' authors, Google Fonts and `example.com`.
 - **Typefaces.** All seven have their licence file: six OFL-1.1, and Special Elite under Apache-2.0. Abril Fatface reserves its name, so a cut-down copy may not carry it. The task that ships it checks that ours is allowed.
 - **The accessibility check** will probably need a new development dependency. Its task asks for it.
 
