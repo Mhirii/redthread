@@ -19,10 +19,5 @@ export default defineConfig({
   retries: 0,
   reporter: "list",
   use: { baseURL, trace: "retain-on-failure" },
-  projects: Object.entries(browsers).flatMap(([browser, device]) =>
-    ["light", "dark"].map((colorScheme) => ({
-      name: `${browser}-${colorScheme}`,
-      use: { ...device, colorScheme },
-    })),
-  ),
+  projects: Object.entries(browsers).map(([name, device]) => ({ name, use: device })),
 });

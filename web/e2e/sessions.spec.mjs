@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import {
   button,
   expect,
+  expectAccessible,
   heading,
   logIn,
   manage,
@@ -14,14 +15,19 @@ import {
 
 const revokeButtons = (page) =>
   page.getByRole("button", { name: new RegExp(`^${text.sessions.revoke} `) });
+const dialogOf = (page) => page.getByRole("alertdialog");
 const revoked = (page) => page.getByText(text.sessions.states.revoked, { exact: true });
 
 test("a wrong password is refused, and the right one logs in", async ({ page, email }) => {
   await page.goto("/");
-  await expect(heading(page, text.login.title)).toBeVisible();
+  // The page's title has the focus, and only a control shows it.
+  await expect(heading(page, text.login.title)).toBeFocused();
+  await expect(heading(page, text.login.title)).toHaveCSS("outline-style", "none");
+  await expectAccessible(page);
 
   await submitLogin(page, email, "not the password");
   await expect(page.getByRole("alert")).toHaveText(text.errors.wrong_credentials);
+  await expectAccessible(page);
 
   await submitLogin(page, email, password);
   await expect(heading(page, text.sessions.title)).toBeVisible();
@@ -52,12 +58,133 @@ test("logging in works with the keyboard alone", async ({ page, email }) => {
   await expect(page).toHaveTitle(text.sessions.tab);
 });
 
+test("sessions are managed with the keyboard alone", async ({ page, email, elsewhere }) => {
+  const other = await elsewhere();
+  await logIn(page, email);
+  await expect(revokeButtons(page)).toHaveCount(1);
+  const dialog = dialogOf(page);
+
+  await page.keyboard.press("Tab");
+  await expect(button(page, text.sessions.logOut)).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(revokeButtons(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByRole("button", { name: text.sessions.revokeKeep })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(revoked(page)).toHaveCount(1);
+  expect(await other.refresh()).toBe(401);
+
+  await expect(page.getByRole("region", { name: text.sessions.title })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(button(page, text.sessions.logOutOthers)).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.type(password);
+  await page.keyboard.press("Tab");
+  await expect(button(page, text.fields.showPassword).first()).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("a different long password");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(text.password.done)).toBeVisible();
+});
+
+test("everything is logged out with the keyboard alone", async ({ page, email, elsewhere }) => {
+  const other = await elsewhere();
+  await logIn(page, email);
+  await expect(revokeButtons(page)).toHaveCount(1);
+  const others = button(page, text.sessions.logOutOthers);
+
+  for (let presses = 0; presses < 3; presses += 1) {
+    // oxlint-disable-next-line no-await-in-loop -- keys are pressed one after another
+    await page.keyboard.press("Tab");
+  }
+  await expect(others).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(
+    dialogOf(page).getByRole("button", { name: text.sessions.othersKeep }),
+  ).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(revoked(page)).toHaveCount(1);
+  await expect(others).toBeFocused();
+  expect(await other.refresh()).toBe(401);
+
+  await page.keyboard.press("Shift+Tab");
+  await expect(button(page, text.sessions.logOut)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(heading(page, text.login.title)).toBeFocused();
+});
+
+test("on a slow network the focus isn't lost after a revoke", async ({
+  page,
+  email,
+  elsewhere,
+}) => {
+  await elsewhere();
+  await logIn(page, email);
+  await expect(revokeButtons(page)).toHaveCount(1);
+  await page.route("**/api/sessions", async (route) => {
+    // Long after the dialog has faded out.
+    await new Promise((resolve) => {
+      setTimeout(resolve, 1000);
+    });
+    await route.continue();
+  });
+
+  await revokeButtons(page).click();
+  await dialogOf(page).getByRole("button", { name: text.sessions.revoke, exact: true }).click();
+  await expect(revoked(page)).toHaveCount(1);
+  await expect(page.getByRole("region", { name: text.sessions.title })).toBeFocused();
+  await expectAccessible(page);
+});
+
+test("without the dialog's file the page stays, and nothing is revoked", async ({
+  page,
+  email,
+  elsewhere,
+}) => {
+  const other = await elsewhere();
+  await page.route("**/assets/ConfirmDialog-*.js", (route) => route.fulfill({ status: 404 }));
+  await logIn(page, email);
+  await revokeButtons(page).click();
+
+  await expect(page.getByRole("alert")).toHaveText(text.broken);
+  await expect(revokeButtons(page)).toBeVisible();
+  expect(await other.refresh()).toBe(204);
+});
+
+test("the sessions page says when it can't load, and loads again", async ({ page, email }) => {
+  await page.route("**/api/sessions", (route) =>
+    route.fulfill({ status: 500, json: { error: "internal" } }),
+  );
+  await logIn(page, email);
+  await expect(page.getByRole("alert")).toHaveText(text.errors.internal);
+  await expectAccessible(page);
+
+  await page.unroute("**/api/sessions");
+  await button(page, text.sessions.retry).press("Enter");
+  await expect(page.getByRole("region", { name: text.sessions.title })).toBeFocused();
+  await expect(page.getByText(text.sessions.current, { exact: true })).toBeVisible();
+  await expectAccessible(page);
+});
+
 test("one session is revoked", async ({ page, email, elsewhere }) => {
   const other = await elsewhere();
   await logIn(page, email);
   await expect(revokeButtons(page)).toHaveCount(1);
+  await expectAccessible(page);
 
   await revokeButtons(page).click();
+  const dialog = dialogOf(page);
+  await expect(dialog.getByRole("button", { name: text.sessions.revokeKeep })).toBeFocused();
+  await expectAccessible(page);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(revokeButtons(page)).toBeFocused();
+  expect(await other.refresh()).toBe(204);
+
+  await revokeButtons(page).click();
+  await dialog.getByRole("button", { name: text.sessions.revoke, exact: true }).click();
   await expect(page.getByText(text.sessions.revokeDone)).toBeVisible();
   await expect(page.getByRole("region", { name: text.sessions.title })).toBeFocused();
 
@@ -69,10 +196,10 @@ test("one session is revoked", async ({ page, email, elsewhere }) => {
 test("everything else is logged out, after a confirmation", async ({ page, email, elsewhere }) => {
   const others = [await elsewhere(), await elsewhere()];
   await logIn(page, email);
-  const dialog = page.getByRole("alertdialog");
+  const dialog = dialogOf(page);
 
   await button(page, text.sessions.logOutOthers).click();
-  await dialog.getByRole("button", { name: text.sessions.cancel }).click();
+  await dialog.getByRole("button", { name: text.sessions.othersKeep }).click();
   await expect(dialog).toBeHidden();
   await expect(revokeButtons(page)).toHaveCount(2);
 
@@ -98,11 +225,15 @@ test("the password is changed", async ({ page, email, elsewhere }) => {
   await next.fill(replacement);
   await button(page, text.password.submit).click();
   await expect(page.getByRole("alert")).toHaveText(text.errors.wrong_password);
+  await expect(current).toBeFocused();
+  await expectAccessible(page);
 
   await current.fill(password);
   await next.fill("too short");
   await button(page, text.password.submit).click();
   await expect(page.getByRole("alert")).toHaveText(text.errors.weak_password);
+  await expect(next).toBeFocused();
+  await expectAccessible(page);
 
   await next.fill(replacement);
   await button(page, text.password.submit).click();

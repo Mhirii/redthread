@@ -4,6 +4,7 @@
 import { execFileSync } from "node:child_process";
 import { randomInt, randomUUID } from "node:crypto";
 
+import { AxeBuilder } from "@axe-core/playwright";
 import { test as base, expect } from "@playwright/test";
 
 import { text } from "../src/text/en.ts";
@@ -77,6 +78,29 @@ export const test = base.extend({
     await Promise.all(opened.map((session) => session.dispose()));
   },
 });
+
+/** Fails on anything the accessibility check finds, against WCAG A and AA. */
+export async function expectAccessible(page) {
+  // Halfway through a fade, every colour is wrong.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect.getComputedTiming().endTime !== Infinity)
+        .map((animation) => animation.finished.catch(() => {})),
+    ),
+  );
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+    // In Safari, Base UI puts these at both ends of a dialog to keep VoiceOver inside. They pass the
+    // focus on at once, so nobody lands on one.
+    .exclude("[data-base-ui-focus-guard]")
+    .analyze();
+  const found = violations.map(
+    ({ id, nodes }) => `${id}: ${nodes.map(({ html }) => html).join(", ")}`,
+  );
+  expect(found, "the accessibility check found something").toEqual([]);
+}
 
 export const heading = (page, name) => page.getByRole("heading", { name, exact: true });
 export const button = (page, name) => page.getByRole("button", { name, exact: true });

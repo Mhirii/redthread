@@ -1,5 +1,15 @@
 /* What only the binary with the built front end in it can show. */
-import { button, expect, heading, password, submitLogin, test, text } from "./fixtures.mjs";
+import {
+  button,
+  expect,
+  expectAccessible,
+  heading,
+  logIn,
+  password,
+  submitLogin,
+  test,
+  text,
+} from "./fixtures.mjs";
 
 /** The script the page loads first. */
 const entryScript = (html) => /<script[^>]* src="(\/assets\/[^"]+\.js)"/.exec(html)[1];
@@ -71,7 +81,28 @@ test("a missing chunk reloads the page once", async ({ page, email }) => {
 
   await submitLogin(page, email, password);
 
+  // The words also show for a moment just before the reload.
+  await expect.poll(() => loads).toBe(2);
   await expect(page.getByRole("alert")).toHaveText(text.broken);
   expect(loads).toBe(2);
   await expect(button(page, text.sessions.logOut)).toBeHidden();
+});
+
+test("a page that doesn't exist says so", async ({ page }) => {
+  await page.goto("/nowhere");
+  await expect(heading(page, text.notFound.title)).toBeVisible();
+  await expectAccessible(page);
+});
+
+test("the typefaces arrive, and only the ones in use", async ({ page, email }) => {
+  const typefaces = new Set();
+  page.on("response", (response) => {
+    const { pathname } = new URL(response.url());
+    if (!pathname.endsWith(".woff2")) return;
+    expect(response.headers()["content-type"]).toBe("font/woff2");
+    typefaces.add(/([A-Za-z]+-\d+)-[^/]*$/.exec(pathname)[1]);
+  });
+  await logIn(page, email);
+  await page.evaluate(() => document.fonts.ready);
+  expect(typefaces).toEqual(new Set(["BodoniModa-500", "Geist-400", "Geist-500", "Geist-600"]));
 });

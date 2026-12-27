@@ -87,7 +87,7 @@ Done when:
 - [ ] Every colour pair in `contrast.json` for Casebook meets its value, computed from the real token file.
 - [ ] The accessibility check finds nothing on any state of both pages.
 - [ ] A hex colour, an arbitrary size or a Tailwind default colour in a component fails `just check`.
-- [ ] First load: at most 150 kB of code and 40 kB of typefaces.
+- [ ] First load: at most 150 kB of code and 55 kB of typefaces ([changed](#size)).
 
 **Existing tests that change because the behaviour does:** `sessions.spec.mjs` and `pages.test.tsx`, since revoking now asks first and sessions are no longer a table. The browser tests run in Casebook instead of light and dark.
 
@@ -250,10 +250,11 @@ Measured on 2026-12-28 with the production build. All figures are compressed.
 
 | Typefaces of Casebook | kB |
 |---|---|
-| Login and sessions: Geist 400 and 500, Bodoni Moda | 39.6 |
-| Added on the board: Geist 600 | 12.6 |
-| **Limits (new)** | **40 first, 55 in all** |
+| Geist 400, 500 and 600, Bodoni Moda, all on the login page | 52.2 |
+| **Limit (new)** | **55** |
 | The slides' typeface, only in the export preview, with its own limit of 60 | 59.1 |
+
+**Changed while building pull request 1, waiting for approval.** The plan had 40 on the first load and 55 in all, because it kept Geist 600 for the board. The design writes the main button, the red button and the title of a notice in 600, and those are on the login and sessions pages. The total is the same, so there is one limit.
 
 Inside the 150 they would leave about 7 kB for our own pages, and cutting them down further saves only about 6 kB.
 
@@ -369,7 +370,7 @@ Redo is in `domain.md` but missing from `KEYBOARD.md`. The rules on focus and on
 
 | Test | What it proves |
 |---|---|
-| Vitest on each component | Every state, its keys and its focus |
+| Playwright on `web/gallery`, a page with each component in each state | Every state, its keys and its focus. Vitest has no browser here, so it can't check focus. The page is built for the tests alone and never reaches the product. |
 | Contrast, from `contrast.json` and the token file | Text can be read |
 | `axe` in Playwright, each screen and state | No accessibility findings. Cards faded on purpose are left out. |
 | Playwright with reduced motion, from 1 on | Nothing moves: no fan spring, no cards sliding, no board flying to a card |

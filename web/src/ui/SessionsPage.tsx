@@ -1,44 +1,50 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-
 import { useRef } from "react";
 
 import { api } from "../api";
 import { sessionsQuery } from "../api/queries";
-import { text } from "../text/en";
+import { fill, text } from "../text/en";
+import { boxLook } from "./box";
 import { Button } from "./Button";
 import { ChangePasswordForm } from "./ChangePasswordForm";
-import { LogOutOthers } from "./LogOutOthers";
-import { DoneMessage, ErrorMessage } from "./Message";
+import { useConfirm } from "./Confirm";
+import { Loading } from "./Loading";
+import { ErrorNotice } from "./Notice";
 import { PageTitle } from "./PageTitle";
-import { SessionsTable } from "./SessionsTable";
+import { SessionsList } from "./SessionsList";
+import { toast } from "./toast";
 
 export function SessionsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
   const queries = useQueryClient();
   const sessions = useQuery(sessionsQuery);
   const reload = () => queries.invalidateQueries(sessionsQuery);
   const list = useRef<HTMLElement>(null);
+  const words = text.sessions;
   const revoke = useMutation({
     mutationFn: api.revokeSession,
-    onSettled: () => {
-      // The button that had the focus goes away with the session.
-      list.current?.focus();
-      return reload();
+    onSuccess: () => {
+      toast({ message: words.revokeDone });
     },
+    onSettled: reload,
   });
-  const revokeOthers = useMutation({ mutationFn: api.revokeOtherSessions, onSettled: reload });
+  const revokeOthers = useMutation({
+    mutationFn: api.revokeOtherSessions,
+    onSuccess: () => {
+      toast({ message: words.othersDone });
+    },
+    onSettled: reload,
+  });
   const logOut = useMutation({ mutationFn: api.logOut, onSuccess: onLoggedOut });
-  const words = text.sessions;
+  const { ask, dialog } = useConfirm();
   return (
-    <main className="mx-auto flex max-w-5xl flex-col gap-6 p-6">
-      <header className="flex items-start justify-between gap-4">
+    <main className="mx-auto flex max-w-200 flex-col gap-6 p-6">
+      <header className="text-on-board flex items-start justify-between gap-4">
         <div>
-          <PageTitle tab={words.tab} size="text-2xl">
-            {words.title}
-          </PageTitle>
-          <p className="text-content-muted">{words.intro}</p>
+          <PageTitle tab={words.tab}>{words.title}</PageTitle>
+          <p className="mt-1 text-on-board-muted">{words.intro}</p>
         </div>
         <Button
-          disabled={logOut.isPending}
+          working={logOut.isPending}
           onClick={() => {
             logOut.mutate();
           }}
@@ -46,44 +52,76 @@ export function SessionsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
           {words.logOut}
         </Button>
       </header>
-      <ErrorMessage error={logOut.error} />
+      <ErrorNotice error={logOut.error} />
+      {dialog}
 
       <section
         ref={list}
         aria-label={words.title}
         tabIndex={-1}
-        className="flex flex-col gap-3 outline-none"
+        className={`flex flex-col gap-4 ${boxLook}`}
       >
-        <div className="overflow-x-auto rounded-lg border border-divider bg-panel">
-          {sessions.data ? (
-            <SessionsTable
-              sessions={sessions.data}
-              revoking={revoke.isPending ? revoke.variables : undefined}
-              onRevoke={revoke.mutate}
-            />
-          ) : (
-            <p className="p-3 text-sm text-content-muted">
-              {sessions.isPending ? words.loading : null}
-            </p>
-          )}
-        </div>
-        <ErrorMessage error={sessions.error} />
-        {sessions.isError ? (
-          <div>
-            <Button onClick={() => void sessions.refetch()}>{words.retry}</Button>
-          </div>
-        ) : null}
-        <ErrorMessage error={revoke.error} />
-        <DoneMessage done={revoke.isSuccess}>{words.revokeDone}</DoneMessage>
-        <div>
-          <LogOutOthers
-            onConfirm={() => {
-              revokeOthers.mutate();
+        {sessions.data ? (
+          <SessionsList
+            sessions={sessions.data}
+            revoking={revoke.isPending ? revoke.variables : undefined}
+            onRevoke={(session, button) => {
+              ask(
+                button,
+                {
+                  title: words.revokeTitle,
+                  consequence: fill(words.revokeConsequence, { label: session.label }),
+                  keep: words.revokeKeep,
+                  confirm: words.revoke,
+                },
+                () => {
+                  revoke.mutate(session.id);
+                },
+                // The button goes away with the session.
+                list,
+              );
             }}
           />
+        ) : null}
+        {sessions.isPending ? <Loading words={words.loading} /> : null}
+        <ErrorNotice
+          error={sessions.error}
+          actions={
+            <Button
+              size="s"
+              onClick={() => {
+                // The button goes away while it loads.
+                list.current?.focus();
+                void sessions.refetch();
+              }}
+            >
+              {words.retry}
+            </Button>
+          }
+        />
+        <ErrorNotice error={revoke.error} />
+        <ErrorNotice error={revokeOthers.error} />
+        <div>
+          <Button
+            working={revokeOthers.isPending}
+            onClick={(event) => {
+              ask(
+                event.currentTarget,
+                {
+                  title: words.othersTitle,
+                  consequence: words.othersConsequence,
+                  keep: words.othersKeep,
+                  confirm: words.othersConfirm,
+                },
+                () => {
+                  revokeOthers.mutate();
+                },
+              );
+            }}
+          >
+            {words.logOutOthers}
+          </Button>
         </div>
-        <ErrorMessage error={revokeOthers.error} />
-        <DoneMessage done={revokeOthers.isSuccess}>{words.othersDone}</DoneMessage>
       </section>
 
       <ChangePasswordForm />

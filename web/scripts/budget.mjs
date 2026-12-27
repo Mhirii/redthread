@@ -1,9 +1,10 @@
-// Fails when the first load is over the budget in docs/frontend.md.
-import { readFileSync } from "node:fs";
+// Fails when the first load or the typefaces are over the budget in docs/frontend.md.
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 
 const FIRST_LOAD_LIMIT = 150_000;
+const TYPEFACES_LIMIT = 55_000;
 
 const dist = path.resolve(import.meta.dirname, "../dist");
 const manifest = JSON.parse(readFileSync(path.join(dist, ".vite/manifest.json"), "utf8"));
@@ -37,5 +38,17 @@ const kB = (bytes) => `${(bytes / 1000).toFixed(1)} kB`;
 console.log(`First load: ${kB(total)} gzipped, budget ${kB(FIRST_LOAD_LIMIT)}`);
 if (total > FIRST_LOAD_LIMIT) {
   console.error("The first load is over budget. See docs/frontend.md, Performance.");
+  process.exit(1);
+}
+
+// They are compressed already, and the first load above leaves them out. A browser gets the ones
+// a page uses.
+const assets = path.join(dist, "assets");
+const typefaces = readdirSync(assets).filter((name) => name.endsWith(".woff2"));
+if (typefaces.length === 0) throw new Error("the build has no typefaces");
+const weight = typefaces.reduce((sum, name) => sum + statSync(path.join(assets, name)).size, 0);
+console.log(`Typefaces: ${kB(weight)}, budget ${kB(TYPEFACES_LIMIT)}`);
+if (weight > TYPEFACES_LIMIT) {
+  console.error("The typefaces are over budget. See docs/frontend.md, Performance.");
   process.exit(1);
 }

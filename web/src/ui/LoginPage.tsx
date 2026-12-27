@@ -3,10 +3,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { loginRequest } from "../api/forms";
 import { text } from "../text/en";
+import { boxLook } from "./box";
 import { Button } from "./Button";
-import { Field } from "./Field";
-import { ErrorMessage } from "./Message";
+import { ErrorNotice } from "./Notice";
 import { PageTitle } from "./PageTitle";
+import { Password } from "./Password";
+import { TextField } from "./TextField";
 
 export function LoginPage({ onLoggedIn }: { onLoggedIn: () => void }) {
   const queries = useQueryClient();
@@ -21,31 +23,28 @@ export function LoginPage({ onLoggedIn }: { onLoggedIn: () => void }) {
   return (
     <main className="flex min-h-dvh items-center justify-center p-6">
       <form
-        className="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-divider bg-panel p-6"
+        className={`flex w-full max-w-100 flex-col gap-5 ${boxLook}`}
         onSubmit={(event) => {
           event.preventDefault();
-          logIn.mutate(loginRequest(new FormData(event.currentTarget)));
+          if (!logIn.isPending) logIn.mutate(loginRequest(new FormData(event.currentTarget)));
         }}
       >
-        <PageTitle tab={text.login.tab} size="text-xl">
-          {text.login.title}
-        </PageTitle>
-        <Field
+        <PageTitle tab={text.login.tab}>{text.login.title}</PageTitle>
+        <TextField
           label={text.login.email}
           name="email"
           type="email"
           autoComplete="username"
           required
         />
-        <Field
+        <Password
           label={text.login.password}
           name="password"
-          type="password"
           autoComplete="current-password"
           required
         />
-        <ErrorMessage error={logIn.error} />
-        <Button kind="primary" type="submit" disabled={logIn.isPending}>
+        <ErrorNotice error={logIn.error} />
+        <Button look="main" size="l" type="submit" working={logIn.isPending}>
           {text.login.submit}
         </Button>
       </form>

@@ -56,11 +56,31 @@ const ended = (child) =>
     child.once("close", (code) => resolve(code ?? 1));
   });
 
+/** Serves every component in every state, from a build of its own that never reaches the product. */
+async function serveGallery(children) {
+  const port = await freePort();
+  const command = path.join(web, "node_modules", ".bin", "vite");
+  const args = [
+    "preview",
+    "gallery",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    String(port),
+    "--strictPort",
+  ];
+  const gallery = spawn(command, args, { cwd: web, stdio: "ignore" });
+  children.push(gallery);
+  const url = `http://127.0.0.1:${port}/`;
+  await untilReady(url, gallery);
+  return url;
+}
+
 async function untilReady(url, server) {
   const deadline = Date.now() + 60_000;
   while (server.exitCode === null && Date.now() < deadline) {
     try {
-      if ((await fetch(`${url}/readyz`)).ok) return;
+      if ((await fetch(url)).ok) return;
     } catch {
       // Not listening yet.
     }
@@ -73,6 +93,7 @@ async function main() {
   await ensurePostgres(root);
   console.log("Building the front end and the server.");
   await must("pnpm", ["--dir", "web", "run", "build"]);
+  await must("pnpm", ["--dir", "web", "exec", "vite", "build", "gallery"]);
 
   const folder = mkdtempSync(path.join(tmpdir(), "redthread-e2e-"));
   const binary = path.join(folder, "redthread");
@@ -114,7 +135,8 @@ async function main() {
     children.push(server);
     const serverEnded = ended(server);
     try {
-      await untilReady(url, server);
+      await untilReady(`${url}/readyz`, server);
+      const galleryUrl = await serveGallery(children);
       if (interrupted) return 1;
       const tests = spawn(
         path.join(web, "node_modules", ".bin", "playwright"),
@@ -125,6 +147,7 @@ async function main() {
           env: {
             ...process.env,
             E2E_BASE_URL: url,
+            E2E_GALLERY_URL: galleryUrl,
             E2E_BINARY: binary,
             E2E_DATABASE_URL: databaseUrl,
           },
@@ -138,7 +161,7 @@ async function main() {
       console.error(`Server log:\n${logTail(readFileSync(log, "utf8"), 20)}`);
       throw error;
     } finally {
-      server.kill("SIGTERM");
+      for (const child of children) child.kill("SIGTERM");
       await serverEnded;
     }
   } finally {
