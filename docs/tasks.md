@@ -1,0 +1,104 @@
+# Tasks
+
+The ordered task list with its status, and what each phase must reach.
+
+Login first, so nothing is ever built without it. Then the parser, then a check that detection works on real tests, then the whole front end, then make it work one feature at a time. The board is the product, so its feel gets settled early and shows what the backend really needs.
+
+## Big tasks
+
+**P1:** v0 doesn't work without it. **P2:** belongs in v0, but can slip. **P3:** after v0.
+
+| Order | Task | Priority | Needs | Status |
+|---|---|---|---|---|
+| 1 | Repo, CI and synthetic test data | P1 | - | to do |
+| 2 | Login, sessions page, workspaces and permission checks | P1 | 1 | to do |
+| 3 | JTL and JMX parsing: user actions, nesting, label matching | P1 | 1 | to do |
+| 4 | Script model: variables, dependencies, self-check | P1 | 3 | to do |
+| 5 | Reality check: `anonymize`, detection on real runs with text output only, and a Heimr trial | P1 | 4 | to do |
+| 6 | Upload and parse results view | P1 | 2, 3, 4 | to do |
+| 7 | Board types and op log format | P1 | 1 | to do |
+| 8 | Full front end on the fake backend | P1 | 5, 6, 7 | to do |
+| 9 | Real board storage: nodes, links, accept and deny, visibility | P1 | 2, 7, 8 | to do |
+| 10 | Incidents and cascades on the board, with the SLA settings | P1 | 4, 9 | to do |
+| 11 | MCP server, script gaps and reconcile | P1 | 9, 10 | to do |
+| 12 | Red threads from confirmed chains, then the Markdown report, client and internal | P1 | 9, 10 | to do |
+| 13 | Full run on real data | P1 | 1 to 12 | to do |
+| 14 | JMeter logs and injector problems | P2 | 10 | to do |
+| 15 | Metrics CSV upload | P2 | 10 | to do |
+| 16 | Screenshots as evidence | P2 | 9 | to do |
+| 17 | Zip export and history mode | P2 | 9, 12 | to do |
+| 18 | JMeter and OctoPerf calculation methods | P3 | 10 | to do |
+| 19 | Tempo, Grafana and Dynatrace imports | P3 | 15 | to do |
+| 20 | PowerPoint and PDF export | P3 | 12 | to do |
+| 21 | Built-in AI | P3 | 11 | to do |
+| 22 | Helm chart and full role management | P3 | 2 | to do |
+| 23 | Before the first client: licence, pricing, and checking that the name is free (domain, GitHub, trademark) | P3 | 13 | to do |
+| 24 | Datadog, k6, multiplayer, client branding, then SSO and SaaS | P3 | v1 | to do |
+
+Task 7 can run in parallel with 3 to 6. The phases below give the detail.
+
+**Phase 1: login and parsing work for real**
+
+1. Cargo workspace, Claude Code and git hooks, worktrees, the fast set, the PR workflow, and a first `testgen` with the login cascade and clean run scenarios
+2. Server, Postgres, login and the sessions page ([Access](architecture.md#access)), before any other endpoint exists. This includes the `AuthContext` type, closed-by-default routes and the test that checks every route, the single binary with its three modes, the embedded front end, the job queue with worker recovery on (session cleanup is its first job), OpenTelemetry, and light and dark tokens. The only UI is the login and sessions pages.
+3. JTL and JMX parsing, label matching, nesting
+4. Variables, dependencies, self-check
+5. Reality check (below)
+6. Upload and a parse results view
+
+Done when a logged-in user can upload a real JTL and JMX pair, and the result shows the right user actions, nesting and dependencies.
+
+**The reality check**
+
+The whole product depends on detection finding what an engineer would find. So test that before building the front end.
+
+- Build `redthread anonymize` first, so a problem in real data can be debugged without opening the raw files. What it keeps and replaces is in [quality.md](quality.md#quality-gates).
+- `redthread analyze <folder>` runs the SLA checks, phases, incidents and cascades, and prints plain text. No server, no board.
+- Run it on three real tests from one campaign: baseline, average and peak.
+- **The answer key is the report already written for those tests.** Ahmed drops it next to the files. Claude Code runs `analyze` first, then compares its output with the report, and lists what was found, missed and extra. Ahmed only reads that list.
+- The report is used for comparing, never as input to detection, and rules are not tuned to match these three tests only.
+- It passes if it finds the report's main problems, adds no more than a handful of false ones per run, and the baseline comes out mostly clean. An extra finding may be a real problem the report missed, so Ahmed judges those.
+- If it fails, fix the detection first. The front end doesn't start.
+- Before phase 2, try Heimr on a synthetic JTL and note what it finds that Redthread doesn't.
+
+**Phase 2: the whole front end**
+
+7. Board types and op log format in `core`, with TypeScript types generated from them
+8. Every screen and animation as envisioned ([frontend.md](frontend.md)), including dark and low-effects modes. Only login, upload and parse results are real; the rest runs on a fake backend.
+
+Two rules keep this phase from being thrown away:
+
+- The fake backend uses the real schema and the real ops, so making a feature work means swapping one piece.
+- It is fed by `testgen`, including a run with forty incidents and long names, not by ten tidy handmade cards.
+
+Give this phase a fixed time limit and move on when it runs out. The limit is a date written in the work plan for task 8, and that plan can't be approved without it.
+
+**Phase 3: make it work, one feature at a time**
+
+9. Board stored for real: nodes, links, accept and deny, op log, visibility and its leak test
+10. SLA checks, incidents and cascades onto the board
+11. MCP server, including script gaps and reconcile
+12. Red threads from confirmed chains, then the Markdown report
+13. Full run on real data, using a JTL and JMX pair from a test whose problem is already known. Then the optional items.
+
+Finish each feature end to end, tests included, before starting the next.
+
+**v0 is done when:**
+
+- The three real runs produce boards with the incidents Ahmed expects.
+- All synthetic scenarios pass, including the clean run and the login cascade.
+- A failed login shows as one symptom, not thirty.
+- Claude Code can go from upload to report using only MCP.
+- Confirming a chain draws a red thread, and the report follows it.
+- Users log in with email and password, can see and revoke their sessions, and every action is recorded under the right person.
+- The 200-card board meets the performance targets, and low-effects mode works.
+- A viewer can't find a hidden item anywhere, and the client report never mentions one.
+- It passes the multi-replica test.
+- Every screen works in light and dark.
+- `docker compose up` starts everything on a clean machine.
+
+## Starting a task
+
+One task at a time, in its own worktree. The prompt is the same each time:
+
+> Do task <number> from `docs/tasks.md`. First read `CLAUDE.md` and the documents this task needs. Then write the work plan in `docs/plans/` from the template and stop. Don't touch any code until I approve it.

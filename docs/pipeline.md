@@ -1,0 +1,140 @@
+# Pipeline
+
+From uploaded files to incidents: ingest, SLAs, phases, detection, reconcile.
+
+**Ingest**
+
+- Stream the JTL; never load it whole into memory.
+- Write samples to Parquet, one dataset per run.
+- Keep the original files in storage.
+- Drop response bodies.
+- Extract the load model, assertions and script model ([script-model.md](script-model.md)) from the JMX.
+- Scrub credentials and tokens from the JMX before any agent can read it. Keep them out of logs too.
+
+**Messy files**
+
+Try hard first, then fail clearly.
+
+- Detect the format: CSV or XML, delimiter, header or none, timestamp format, encoding, compressed or not.
+- Without a header, work out the columns from their content and JMeter's default order.
+- Skip broken lines, such as a last line cut off by a crash. Count them and show the count.
+- If optional columns are missing, turn off only what needs them, and say what was turned off and which JMeter setting brings it back.
+- Time, elapsed, label and success are required. If one can't be worked out, stop.
+- Stop too if more than 1% of lines are broken, because the results would mislead. The user can choose to continue.
+- An error says what is wrong, on which line, and how to fix it. "Parsing failed" is not an error message.
+
+**Hostile files**
+
+Anything uploaded or typed may be an attack.
+
+- The XML parser never loads external files or addresses, and has limits on depth and expansion.
+- Limits on file size, and on size after decompression.
+- This is done in code, not by an AI scan. A scan would cost money, send potentially sensitive files to a model and still miss things.
+- Markdown never renders raw HTML, and links allow only http, https and mail. A strict content security policy blocks any script that slips through.
+- Uploaded files are served as downloads, never as pages. Images are re-encoded.
+- `testgen` includes one hostile file per case, and the tests expect a refusal.
+
+**JMeter logs**
+
+`jmeter.log` and every `jmeter-server.log` answer a question nothing else can: was the application slow, or was the load generator struggling?
+
+- Pick out errors, warnings and stack traces, group repeats, and tag each with its injector and time.
+- Look for known injector problems: out of memory, long garbage collection pauses, ports or connections running out, a lost injector, threads that never started.
+- They become symptoms such as "Injector 3 ran out of heap at 14:31". They are internal by default, like everything else.
+- When one overlaps an application symptom, propose a `contradicts` link and mark the results of that time window as unreliable.
+- These logs have no timezone. Guess it by lining them up with the JTL, as in [script-model.md](script-model.md#asking-the-user).
+- Scrub credentials and tokens from them like the JMX.
+
+**Aggregates**
+
+Per run, transaction and time bucket (10 s by default): count, errors, throughput, active threads, and how many samples took each number of milliseconds. JMeter records whole milliseconds, so these counts stay small, can be added together for any period, and give exact percentiles.
+
+**Calculation methods**
+
+Tools disagree on percentiles, and people will compare. The method is a setting on the campaign:
+
+| Method | How | When |
+|---|---|---|
+| Default | Exact, over every sample | v0 |
+| JMeter | Like the HTML dashboard, including its window of the last 20,000 samples | Later |
+| OctoPerf | As close as we can get to OctoPerf's report | Later |
+
+- It applies to the numbers shown, the SLA verdict and the report. **Detection always uses Default**, so changing the method never makes a problem appear or vanish.
+- One method for a whole campaign, or its runs can't be compared.
+- The report states the method, and the version of our calculation.
+- Changing it is recorded in the history. If the change turns a failed SLA into a pass, or the reverse, the editor is told which ones.
+- With the JMeter method on a run of more than 20,000 samples, warn the editor when the window hides a real difference.
+- Once a second method exists, clicking a number shows it in every method, side by side, with the reason for the gap.
+- Build the setting and a small interface for methods now, with only Default behind it. A method that isn't ready is not offered.
+
+**Working out OctoPerf's method.** This is done once, during development. Users never have to export anything from OctoPerf.
+
+- Compare a few OctoPerf reports with the raw JTLs of the same tests, one difference at a time: units, failed samples, containers against requests, time range, then percentiles.
+- OctoPerf stores results in Elasticsearch, whose percentiles are estimates. So expect to match closely, not to the millisecond.
+- Accept it when every average, error rate and percentile is within 1% on tests that weren't used to work it out. Until then it isn't offered. Label it "OctoPerf-like".
+- Recheck it when OctoPerf changes version.
+
+**SLA rules, kept simple**
+
+- A default for all transactions, plus overrides per transaction.
+- Metrics: average, p90 and error rate by default; p95 and other percentiles optional.
+- **Required before analysis.** There are no built-in values. Files are parsed right away, but SLA checks and detection wait until SLAs are set.
+- Ask once, not at every upload: SLAs are set on the campaign and apply to all its runs. A new campaign starts with those of the project's last one, to confirm or change.
+- Through MCP, `set_sla` does the same, and a run without SLAs returns a clear error saying so.
+- Set in the UI, or in a YAML file:
+
+```yaml
+default:
+  avg_ms: 1000
+  p90_ms: 2000
+  error_rate: 0.01
+overrides:
+  "Checkout":
+    p90_ms: 3000
+    p95_ms: 4000
+```
+
+The numbers above are only examples.
+
+**Phases of a run**
+
+Nothing is excluded. Some problems only show during ramp-up: cold caches, slow autoscaling, connection storms.
+
+- Split each run into phases: ramp-up, steady load, ramp-down, and each step of a stress test. Read them from the JMX, check them against the active threads in the JTL, and let the user drag the boundaries on a chart.
+- Detection runs on every phase. Symptoms say which phase they belong to.
+- The SLA verdict covers the whole run, with the result per phase next to it. If steady load passes and ramp-up fails, the report says exactly that.
+- Never compare phases as if they were the same. Ramp-up is compared with the baseline's ramp-up.
+- Ramp-up checks: errors or slowness that fade while load still rises (warm-up), the load level where things first break, and whether it recovers after.
+
+**Detection in v0**
+
+- SLA breach per transaction, over the run and per time window
+- Rolling median and MAD for spikes
+- Error bursts
+- Change points in latency, throughput and error rate
+- Latency against load, to separate "more users" from a real deviation
+- Comparison with the baseline run, when there is one
+
+**Grouping:** breaches that overlap in time become one incident, shown as one symptom node listing the affected transactions. Forty slow requests must not make forty cards. Failures explained by an earlier failure are stacked under it ([script-model.md](script-model.md)).
+
+## Traps that compile and still give wrong results
+
+- Percentiles averaged across buckets
+- Seconds, milliseconds and nanoseconds mixed up
+- CSV timestamps without a timezone. Offer the field at upload, guess when it is empty, tag the guess, and store UTC.
+- JMeter's `timeStamp` can be the start or the end of a sample, depending on `sampleresult.timestamp.start`. Make it an import setting.
+- Transaction Controller rows counted together with their child requests. This inflates throughput and error counts.
+- Phases mixed without saying so, or a problem hidden because it was in ramp-up
+- Lag with the wrong sign
+- A label with a variable treated as fifty separate requests
+- Skipped requests counted as healthy
+- Correlation presented as cause. Under load, everything rises together.
+
+## Reconcile
+
+1. The user clicks Reconcile, or an agent starts it through MCP.
+2. New files are parsed and detection runs again on what changed.
+3. An `AgentRequest` is queued if there is AI work to do.
+4. The AI goes through all files, screenshots and nodes, including their timestamps.
+5. The output is a set of proposals: links to add, hypotheses weakened, nodes to merge, times to set.
+6. The user accepts or denies each one.

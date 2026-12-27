@@ -1,0 +1,121 @@
+# Quality
+
+Tests, gates, benchmarks, and the rules on real data.
+
+## Tests
+
+Build `testgen` alongside the parsers. It writes a matching JMX, JTL and metrics CSV.
+
+- **Pool saturation:** latency climbs from a known time, and the pool metric saturates 20 s earlier
+- **Error burst:** 5xx on one endpoint for 3 minutes
+- **Login cascade:** login fails for some threads and the requests using its token return 401. Expect one symptom.
+- **General outage:** everything fails at once. Expect no cascade.
+- **Load only:** latency rises with users and nothing is broken
+- **Clean run:** no incidents expected
+- **Regression:** the same scenario as the baseline, with one transaction slower
+- **Struggling injector:** one of several injectors runs out of memory and its response times climb. Expect an injector symptom, not an application one.
+
+The scripts should be messy on purpose: variables in labels, long ugly names, duplicate names, both transaction controller modes, and a Groovy script that sets a variable.
+
+Each scenario states the expected incidents and time windows. Ahmed reviews those by hand, because an AI that writes both the code and the expected result can repeat the same mistake in both.
+
+Also:
+
+- Property tests on the parsers and on `apply`
+- Replaying the op log always gives the stored board
+- Three real runs, kept outside the repo and run locally only
+- Board tests in Playwright on Chromium, Firefox and WebKit
+- Visual checks of every screen in light and dark
+- Undo then redo any sequence of ops gives back the same board (property test)
+- After obliterating a project, search Postgres, S3 and the caches for its data and expect nothing
+- A publish test: every route and MCP tool refuses to publish an unverified item, and refuses any publish or verification that comes from an agent, including one with the `approve` permission.
+- A leak test: put a unique marker in hidden items, then read every API route, MCP tool, live update, export and client report as a viewer, and expect to find it nowhere. Repeat for private items as an admin.
+- A multi-replica test: several servers and workers behind plain round-robin. Upload in parts, edit one board from two clients, stop a worker mid-job, and expect no lost, duplicated or out-of-order work.
+- A performance test on the 200-card board, including that an idle board draws no frames
+
+[Quality gates](#quality-gates) says which tests run when.
+
+## Quality gates
+
+GitHub runs a short, cheap check. The slow work runs locally, so CI fits in half of a free account's 2,000 monthly minutes, about 1,000 for this project.
+
+| When | Where | What | Budget |
+|---|---|---|---|
+| After each Claude Code edit | Local hook | rustfmt, Oxfmt and Oxlint on changed files, clippy on the changed crate | Seconds. If clippy is too slow, run it at the end of each turn. |
+| Commit | Local hook | rustfmt, Oxfmt, Oxlint, clippy on changed crates, secret scan | About 10 s |
+| Before a push | Local, `just check` | The fast set below | A few minutes |
+| Pull request | GitHub, Linux only | The PR set below | About 5 minutes with a warm cache |
+| Before a merge | Local, `just merge-check` | The heavy set below | About 30 minutes |
+| Merge to `main` | - | Nothing. The pull request already passed. | 0 |
+| Before a tag | Local, `just release` | The release set below | As long as it takes |
+| Tag | GitHub | Build and publish, below | About 30 minutes |
+| Daily | GitHub | cargo-deny and the npm audit, since advisories appear without any commit | About 1 minute |
+
+**Fast set, local**
+
+- rustfmt and Oxfmt in check mode, Oxlint with type-aware rules
+- clippy on the whole workspace, all targets, warnings denied, `unwrap` denied outside tests
+- All Rust tests with nextest: units, proptest, insta snapshots, and every synthetic scenario
+- The auth test and the leak test
+- `tsc` strict, Vitest and the bundle size budget
+- Generated TypeScript types match the Rust ones
+- Migrations apply to an empty database and to the previous version's schema
+
+**PR set, GitHub**
+
+- rustfmt and clippy
+- Rust tests with cached builds, including the auth test and the leak test
+- `tsc`
+- cargo-deny and the npm equivalent: allowed licences only, no known advisories
+- Secret scan with gitleaks
+
+A new push cancels the run still going for the same pull request. Changes to docs only skip it.
+
+**Heavy set, local**
+
+- Playwright on Chromium, Firefox and WebKit, in light and dark. Playwright's WebKit covers Safari's engine without a Mac.
+- The multi-replica test
+- The storage tests against both S3 implementations
+- The idle board test
+- Benchmarks (warning only, see below)
+
+`just merge-check` posts its result and the benchmark numbers on the pull request, tied to the exact commit. A newer commit makes the result out of date.
+
+**Release set, local**
+
+- Everything above
+- The fps targets on a real old laptop
+- Real Safari on a Mac, when one is available
+
+`just release` runs these, asks for the two manual checks, and only then creates the tag, with the results in the tag message. The tag workflow refuses a tag without them.
+
+**Tag set, GitHub**
+
+- Full release build
+- The 2 GB JTL parsing limit
+- Container image, built and published
+- Smoke test: start Compose, log in, upload a run
+
+**Benchmarks**
+
+- Always compare like with like: the same JTL, the same operations, on `main` and on the branch, on the same machine, one after the other. The JTL is generated once with a fixed seed and never changes.
+- A new feature gets its own benchmark. It doesn't count against the existing ones.
+- **Slower is a warning, not a failure.** The numbers show on the pull request. If the cost is expected, merge.
+- **One hard limit:** the time to parse a 2 GB JTL. It runs on the tag workflow. Set it to twice the first time measured there, once the parser works.
+- Frame rate can't be measured in CI, because the machines have no GPU. Check the fps targets in [frontend.md](frontend.md) by hand on an old laptop before each release. An idle board drawing nothing is a normal test, and it can fail.
+
+`cargo-mutants` runs locally about once a week on `core`, `script` and `analysis`. It plants small bugs and lists the ones no test caught. It reports and doesn't block.
+
+**Rules**
+
+- `main` is protected. Changes arrive through a pull request with the PR set green and a passing `just merge-check` on the latest commit. No direct pushes, for humans or agents. The one exception is the initial commit, which gives worktrees and pull requests a base. If GitHub's branch protection isn't available on the current plan, a local pre-push hook blocks pushes to `main`.
+- **Only synthetic data in the repo, the tests, CI logs and artifacts.** Never a real JTL, JMX, log, screenshot, hostname or company name. Real data is used only in tasks 5 and 13, locally, from `local-data/`, which git ignores.
+- **Potentially sensitive files stay on Ahmed's machine.** That includes AI: whatever Claude Code reads is sent to a cloud model, so it never opens the raw JTL, JMX and log files in `local-data/`; its settings deny them. It may run `redthread analyze` on them and read the output, and read the existing report that Ahmed puts next to them. Labels and findings from those tests do reach the model that way, which Ahmed accepts.
+- If Claude Code needs the raw data to debug, first run `redthread anonymize`, built in task 5. It keeps timings, statuses, order and structure, and replaces labels, URLs, hosts, thread names, variables, messages and scripts with made-up ones. The result is easier to share with an agent, but it still never goes into the repo.
+- When a check fails, fix the code, or stop and tell Ahmed.
+- Claude Code never changes expected values, snapshots, lint settings or CI files to make something pass, never skips or deletes a test, and never uses `--no-verify`.
+- That is enforced, not just written down: a Claude Code hook blocks edits to those files unless Ahmed allows it, and CI lists any change to them at the top of the pull request.
+- Every `#[allow]` or lint exception carries a written reason; clippy checks this.
+- A flaky test is a bug. Fix it or remove it with Ahmed's approval; don't retry until it passes.
+
+**Claude Code setup:** install the official rust-analyzer plugin, so it works with real type information and compiler errors.

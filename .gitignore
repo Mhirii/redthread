@@ -1,0 +1,27 @@
+# Potentially sensitive data, never committed
+/local-data/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Build output
+/target/
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Test output
+playwright-report/
+test-results/
+
+# Local development
+/.dev/
+/.claude/settings.local.json
+/.claude/worktrees/
+
+# OS and editors
+.DS_Store
+.idea/
+.vscode/
