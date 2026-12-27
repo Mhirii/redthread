@@ -174,6 +174,7 @@ Versions and licences read from crates.io and npm on 2026-12-27. `clap`, `serde`
 | Front end, already locked | TanStack Router and Query, Base UI | MIT |
 | Tests | Playwright 1.66 | Apache-2.0 |
 
+- TanStack Router depends on `isbot`, under the Unlicense. Ahmed approved adding that licence to the npm list on 2026-12-27. The Rust list already had it, and `isbot` doesn't end up in the files we ship.
 - Worker recovery is off by default in `graphile_worker`, so we turn it on.
 - The default TLS option of sqlx and `graphile_worker` brings in `webpki-roots`, whose licence isn't on our list. We use the system's certificates.
 
