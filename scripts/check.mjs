@@ -8,11 +8,15 @@ const root = path.resolve(import.meta.dirname, "..");
 const bin = "web/node_modules/.bin";
 const scripts = "scripts .claude/hooks";
 
-// `after` waits for another check, either for its result or because both need the same lock.
+// `after` waits for one or more other checks, either for its result or because both need the same lock.
 const CHECKS = {
   rustfmt: { run: "cargo fmt --all --check" },
   clippy: { run: "cargo clippy --workspace --all-targets --locked -- -D warnings" },
-  "rust tests": { run: "cargo nextest run --workspace --locked", after: "clippy" },
+  postgres: { run: "node scripts/dev/ensure-postgres.mjs" },
+  "rust tests": {
+    run: "cargo nextest run --workspace --locked",
+    after: ["clippy", "postgres"],
+  },
   "rust licences": { run: "cargo deny --log-level error check licenses bans sources" },
   packages: { run: "pnpm --dir web install --frozen-lockfile" },
   oxfmt: {
@@ -53,8 +57,10 @@ function start(name) {
   if (results.has(name)) return results.get(name);
   const { run, after } = CHECKS[name];
   const result = (async () => {
-    if (after && names.includes(after) && !(await start(after))) {
-      console.log(`  skipped  ${name}, because ${after} failed`);
+    const first = [after ?? []].flat().filter((other) => names.includes(other));
+    const passed = await Promise.all(first.map((other) => start(other)));
+    if (passed.includes(false)) {
+      console.log(`  skipped  ${name}, because ${first[passed.indexOf(false)]} failed`);
       return false;
     }
     const began = Date.now();

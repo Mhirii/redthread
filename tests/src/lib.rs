@@ -1,1 +1,215 @@
-//! Holds the tests that cover several crates. No code of its own.
+//! Helpers for the tests that cover several crates: a server on a real port and a small client.
+//! Not part of the product.
+#![allow(clippy::unwrap_used, reason = "only tests use this crate")]
+
+use std::collections::BTreeMap;
+use std::net::SocketAddr;
+
+use redthread_api::{PublicUrl, WebSettings};
+use redthread_core::{Role, WorkspaceId};
+use redthread_service::{Health, JwtKey, Operator, Service};
+use redthread_storage::Store;
+use serde_json::Value;
+use sqlx::ConnectOptions;
+use sqlx::postgres::PgConnectOptions;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
+
+/// The address the servers under test believe they have.
+pub const PUBLIC_URL: &str = "http://test.localhost:4000";
+pub const JWT_KEY: &str = "a key for tests only, nothing to protect";
+pub const PASSWORD: &str = "correct horse battery";
+pub const CHROME: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 \
+                          (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
+
+/// A migrated database with a server on it.
+pub struct TestServer {
+    pub address: SocketAddr,
+    pub operator: Operator,
+    pub service: Service,
+    pub store: Store,
+}
+
+pub async fn store(database: &PgConnectOptions) -> Store {
+    let store = Store::connect(database.to_url_lossy().as_str(), 5)
+        .await
+        .unwrap();
+    store.migrate().await.unwrap();
+    store
+}
+
+impl TestServer {
+    pub async fn start(database: &PgConnectOptions) -> Self {
+        let store = store(database).await;
+        let service = Service::new(store.clone(), JwtKey::new(JWT_KEY).unwrap());
+        let settings = WebSettings {
+            public_url: PublicUrl::parse(PUBLIC_URL, false).unwrap(),
+            // The client below plays the proxy, so a test can choose its address.
+            trusted_proxies: [[127, 0, 0, 1].into()].into(),
+        };
+        let router = redthread_api::server(service.clone(), Health::new(store.clone()), settings);
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(redthread_api::serve(
+            listener,
+            router,
+            std::future::pending(),
+        ));
+        Self {
+            address,
+            operator: Operator::new(store.clone()),
+            service,
+            store,
+        }
+    }
+
+    pub fn client(&self) -> Client {
+        Client::new(self.address)
+    }
+
+    /// Adds someone with a workspace of their own, where they are an admin.
+    pub async fn add_person(&self, name: &str) -> WorkspaceId {
+        let email = format!("{name}@example.com");
+        let workspace = format!("{name}'s workspace");
+        self.operator.add_user(&email, PASSWORD).await.unwrap();
+        let id = self.operator.create_workspace(&workspace).await.unwrap();
+        self.operator
+            .set_role(&email, &workspace, Role::Admin)
+            .await
+            .unwrap();
+        id
+    }
+
+    /// Adds someone and logs them in.
+    pub async fn person(&self, name: &str) -> Client {
+        self.add_person(name).await;
+        let mut client = self.client();
+        let reply = client
+            .log_in(&format!("{name}@example.com"), PASSWORD)
+            .await;
+        assert_eq!(reply.status, 204);
+        client
+    }
+}
+
+#[derive(Debug)]
+pub struct Reply {
+    pub status: u16,
+    /// Names in lower case. Cookies are kept apart, since there can be several.
+    pub headers: BTreeMap<String, String>,
+    pub cookies: Vec<String>,
+    pub body: String,
+}
+
+impl Reply {
+    pub fn json(&self) -> Value {
+        serde_json::from_str(&self.body).unwrap()
+    }
+
+    pub fn error(&self) -> String {
+        self.json()["error"].as_str().unwrap().to_owned()
+    }
+}
+
+/// A browser, as far as these tests need one: it keeps cookies and sends `Origin`.
+#[derive(Clone, Debug)]
+pub struct Client {
+    pub server: SocketAddr,
+    pub origin: Option<String>,
+    pub address: String,
+    pub user_agent: String,
+    pub cookies: BTreeMap<String, String>,
+}
+
+impl Client {
+    pub fn new(server: SocketAddr) -> Self {
+        Self {
+            server,
+            origin: Some(PUBLIC_URL.to_owned()),
+            address: "192.0.2.1".to_owned(),
+            user_agent: CHROME.to_owned(),
+            cookies: BTreeMap::new(),
+        }
+    }
+
+    pub async fn get(&mut self, path: &str) -> Reply {
+        self.send("GET", path, None).await
+    }
+
+    pub async fn post(&mut self, path: &str) -> Reply {
+        self.send("POST", path, None).await
+    }
+
+    pub async fn log_in(&mut self, email: &str, password: &str) -> Reply {
+        let body = serde_json::json!({ "email": email, "password": password });
+        self.send("POST", "/api/auth/login", Some(body)).await
+    }
+
+    pub async fn refresh(&mut self) -> Reply {
+        self.post("/api/auth/refresh").await
+    }
+
+    /// Sends one request on its own connection and keeps the cookies of the reply.
+    pub async fn send(&mut self, method: &str, path: &str, body: Option<Value>) -> Reply {
+        let body = body.map(|body| body.to_string()).unwrap_or_default();
+        let mut head = format!(
+            "{method} {path} HTTP/1.1\r\nHost: test.localhost:4000\r\nConnection: close\r\n\
+             User-Agent: {}\r\nX-Forwarded-For: {}\r\nContent-Length: {}\r\n",
+            self.user_agent,
+            self.address,
+            body.len()
+        );
+        if !body.is_empty() {
+            head += "Content-Type: application/json\r\n";
+        }
+        if let Some(origin) = &self.origin {
+            head += &format!("Origin: {origin}\r\n");
+        }
+        if !self.cookies.is_empty() {
+            let cookies: Vec<_> = self
+                .cookies
+                .iter()
+                .map(|(k, v)| format!("{k}={v}"))
+                .collect();
+            head += &format!("Cookie: {}\r\n", cookies.join("; "));
+        }
+        let mut stream = TcpStream::connect(self.server).await.unwrap();
+        stream
+            .write_all(format!("{head}\r\n{body}").as_bytes())
+            .await
+            .unwrap();
+        let mut answer = Vec::new();
+        stream.read_to_end(&mut answer).await.unwrap();
+        let reply = parse(&String::from_utf8(answer).unwrap());
+        for cookie in &reply.cookies {
+            let (name, value) = cookie.split(';').next().unwrap().split_once('=').unwrap();
+            if value.is_empty() {
+                self.cookies.remove(name);
+            } else {
+                self.cookies.insert(name.to_owned(), value.to_owned());
+            }
+        }
+        reply
+    }
+}
+
+fn parse(answer: &str) -> Reply {
+    let (head, body) = answer.split_once("\r\n\r\n").unwrap();
+    let mut lines = head.lines();
+    let status = lines.next().unwrap().split(' ').nth(1).unwrap();
+    let mut reply = Reply {
+        status: status.parse().unwrap(),
+        headers: BTreeMap::new(),
+        cookies: Vec::new(),
+        body: body.to_owned(),
+    };
+    for line in lines {
+        let (name, value) = line.split_once(": ").unwrap();
+        if name.eq_ignore_ascii_case("set-cookie") {
+            reply.cookies.push(value.to_owned());
+        } else {
+            reply.headers.insert(name.to_lowercase(), value.to_owned());
+        }
+    }
+    reply
+}

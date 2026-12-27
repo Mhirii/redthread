@@ -1,0 +1,354 @@
+//! The real binary, as separate processes on a real Postgres.
+#![allow(clippy::unwrap_used, reason = "test helpers")]
+
+mod collector;
+
+use std::process::Stdio;
+use std::time::Duration;
+
+use collector::Collector;
+use redthread_tests::{Client, JWT_KEY, PASSWORD, PUBLIC_URL};
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+use sqlx::{ConnectOptions, PgPool};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::process::{Child, Command};
+use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
+use tokio::time::{sleep, timeout};
+
+const PATIENCE: Duration = Duration::from_secs(30);
+
+fn redthread(database: &PgConnectOptions, arguments: &[&str]) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_redthread"));
+    command
+        .args(arguments)
+        .env_clear()
+        .env("DATABASE_URL", database.to_url_lossy().as_str())
+        .env("API_PORT", "0")
+        .kill_on_drop(true);
+    command
+}
+
+/// Runs a command to its end, with a password on its standard input.
+async fn manage(database: &PgConnectOptions, arguments: &[&str], password: &str) -> (bool, String) {
+    let mut child = redthread(database, arguments)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut stdin = child.stdin.take().unwrap();
+    // A command that needs no password may be gone already.
+    let _ = stdin.write_all(format!("{password}\n").as_bytes()).await;
+    drop(stdin);
+    let output = child.wait_with_output().await.unwrap();
+    let text = [output.stdout, output.stderr].concat();
+    (output.status.success(), String::from_utf8(text).unwrap())
+}
+
+async fn must(database: &PgConnectOptions, arguments: &[&str], password: &str) {
+    let (done, text) = manage(database, arguments, password).await;
+    assert!(done, "{arguments:?}: {text}");
+}
+
+async fn add_ada(database: &PgConnectOptions) {
+    must(database, &["workspace", "create", "Team"], "").await;
+    must(database, &["user", "add", "ada@example.com"], PASSWORD).await;
+    must(
+        database,
+        &["user", "set-role", "ada@example.com", "Team", "admin"],
+        "",
+    )
+    .await;
+}
+
+struct Running {
+    child: Child,
+    lines: UnboundedReceiver<String>,
+    log: String,
+    client: Client,
+}
+
+impl Running {
+    async fn start(database: &PgConnectOptions, mode: &str, settings: &[(&str, &str)]) -> Running {
+        let mut command = redthread(database, &[mode]);
+        if mode != "worker" {
+            command
+                .env("PUBLIC_URL", PUBLIC_URL)
+                .env("JWT_KEY", JWT_KEY);
+        }
+        let mut child = command
+            .envs(settings.iter().copied())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut output = BufReader::new(child.stdout.take().unwrap()).lines();
+        let (sender, mut lines) = unbounded_channel();
+        tokio::spawn(async move {
+            while let Ok(Some(line)) = output.next_line().await {
+                let _ = sender.send(line);
+            }
+        });
+        let mut log = String::new();
+        let address = loop {
+            let line = timeout(PATIENCE, lines.recv()).await.unwrap();
+            let line = line.unwrap_or_else(|| panic!("{mode} stopped early:\n{log}"));
+            log += &format!("{line}\n");
+            let entry: serde_json::Value = serde_json::from_str(&line).unwrap();
+            if entry["message"] == "listening" {
+                break entry["address"].as_str().unwrap().parse().unwrap();
+            }
+        };
+        Running {
+            child,
+            lines,
+            log,
+            client: Client::new(address),
+        }
+    }
+
+    /// Asks it to stop, checks that it ends well, and returns everything it logged.
+    async fn stop(mut self) -> String {
+        let id = self.child.id().unwrap().to_string();
+        let sent = Command::new("kill").arg(&id).status().await.unwrap();
+        assert!(sent.success());
+        let status = timeout(PATIENCE, self.child.wait()).await.unwrap().unwrap();
+        while let Some(line) = self.lines.recv().await {
+            self.log += &format!("{line}\n");
+        }
+        assert!(status.success(), "{status}:\n{}", self.log);
+        self.log
+    }
+}
+
+async fn eventually(what: &str, mut check: impl AsyncFnMut() -> bool) {
+    let waited = timeout(PATIENCE, async {
+        while !check().await {
+            sleep(Duration::from_millis(50)).await;
+        }
+    });
+    assert!(waited.await.is_ok(), "never happened: {what}");
+}
+
+async fn count(pool: &PgPool, query: &'static str) -> i64 {
+    sqlx::query_scalar(query).fetch_one(pool).await.unwrap()
+}
+
+#[sqlx::test(migrations = false)]
+async fn all_three_modes_start_answer_and_stop(_: PgPoolOptions, database: PgConnectOptions) {
+    for (mode, me) in [("server", 401), ("worker", 404), ("all", 401)] {
+        let mut running = Running::start(&database, mode, &[]).await;
+        assert_eq!(running.client.get("/healthz").await.status, 200, "{mode}");
+        assert_eq!(running.client.get("/readyz").await.status, 200, "{mode}");
+        assert_eq!(running.client.get("/api/me").await.status, me, "{mode}");
+        running.stop().await;
+    }
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_mistake_in_the_settings_is_explained(_: PgPoolOptions, database: PgConnectOptions) {
+    for (name, value, reason) in [
+        ("JWT_KEY", "short", "at least 32 characters"),
+        (
+            "PUBLIC_URL",
+            "http://red.example.com",
+            "plain HTTP only works",
+        ),
+    ] {
+        let output = redthread(&database, &["server"])
+            .env("PUBLIC_URL", PUBLIC_URL)
+            .env("JWT_KEY", JWT_KEY)
+            .env(name, value)
+            .output()
+            .await
+            .unwrap();
+        assert!(!output.status.success());
+        let text = String::from_utf8(output.stderr).unwrap();
+        assert!(text.contains(name) && text.contains(reason), "{text}");
+    }
+}
+
+#[sqlx::test(migrations = false)]
+async fn the_commands_create_an_admin_on_an_empty_database(
+    _: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    add_ada(&database).await;
+    for (arguments, password, reason) in [
+        (&["workspace", "create", "Team"][..], "", "taken"),
+        (&["user", "add", "ADA@example.com"], PASSWORD, "already"),
+        (
+            &["user", "add", "bob@example.com"],
+            "too short",
+            "at least 12",
+        ),
+        (&["user", "add", "bob"], PASSWORD, "email address"),
+        (
+            &["user", "set-role", "bob@example.com", "Team", "view"],
+            "",
+            "no user",
+        ),
+        (
+            &["user", "set-role", "ada@example.com", "Other", "view"],
+            "",
+            "no workspace",
+        ),
+        (
+            &["user", "set-role", "ada@example.com", "Team", "owner"],
+            "",
+            "view, edit or admin",
+        ),
+    ] {
+        let (done, text) = manage(&database, arguments, password).await;
+        assert!(!done && text.contains(reason), "{arguments:?}: {text}");
+    }
+
+    let mut server = Running::start(&database, "server", &[]).await;
+    let client = &mut server.client;
+    assert_eq!(client.log_in("ada@example.com", PASSWORD).await.status, 204);
+    let workspaces = client.get("/api/workspaces").await.json();
+    assert_eq!(workspaces[0]["name"], "Team");
+    assert_eq!(workspaces[0]["role"], "admin");
+
+    let new = "a new long password";
+    must(
+        &database,
+        &["user", "reset-password", "ada@example.com"],
+        new,
+    )
+    .await;
+    assert_eq!(client.refresh().await.status, 401);
+    assert_eq!(client.log_in("ada@example.com", new).await.status, 204);
+    server.stop().await;
+}
+
+#[sqlx::test(migrations = false)]
+async fn two_servers_work_as_one(_: PgPoolOptions, database: PgConnectOptions) {
+    // Both start on an empty database, so both try to migrate it.
+    let (mut one, mut two) = tokio::join!(
+        Running::start(&database, "all", &[]),
+        Running::start(&database, "all", &[]),
+    );
+    add_ada(&database).await;
+    assert_eq!(
+        one.client.log_in("ada@example.com", PASSWORD).await.status,
+        204
+    );
+    two.client.cookies = one.client.cookies.clone();
+    assert_eq!(two.client.get("/api/me").await.status, 200);
+    assert_eq!(two.client.refresh().await.status, 204);
+
+    for attempt in 0..5 {
+        let server = if attempt % 2 == 0 { &mut one } else { &mut two };
+        let reply = server.client.log_in("ada@example.com", "wrong").await;
+        assert_eq!(reply.status, 401);
+    }
+    for server in [&mut one, &mut two] {
+        let reply = server.client.log_in("ada@example.com", PASSWORD).await;
+        assert_eq!(reply.status, 429);
+    }
+    tokio::join!(one.stop(), two.stop());
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_killed_workers_job_is_finished_by_another(
+    options: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let settings = [("WORKER_RECOVERY_SECONDS", "5")];
+    let mut first = Running::start(&database, "worker", &settings).await;
+    add_ada(&database).await;
+    let pool = options.connect_with(database.clone()).await.unwrap();
+    sqlx::query(
+        "INSERT INTO sessions (id, user_id, label, token_hash, expires_at)
+         SELECT gen_random_uuid(), id, '', '', now() - interval '1 year' FROM users",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    // The job can't finish while this transaction holds the table.
+    let mut held = pool.begin().await.unwrap();
+    sqlx::query("LOCK TABLE sessions IN SHARE MODE")
+        .execute(&mut *held)
+        .await
+        .unwrap();
+    // The worker may still be installing its queue.
+    eventually("the job is queued", async || {
+        sqlx::query("SELECT graphile_worker.add_job('clean_up', '{}')")
+            .execute(&pool)
+            .await
+            .is_ok()
+    })
+    .await;
+    let locked = "SELECT count(*) FROM graphile_worker._private_jobs WHERE locked_by IS NOT NULL";
+    eventually("the first worker takes the job", async || {
+        count(&pool, locked).await == 1
+    })
+    .await;
+    first.child.kill().await.unwrap();
+    held.rollback().await.unwrap();
+    assert_eq!(count(&pool, "SELECT count(*) FROM sessions").await, 1);
+
+    let second = Running::start(&database, "worker", &settings).await;
+    eventually("the second worker finishes it", async || {
+        count(&pool, "SELECT count(*) FROM sessions").await == 0
+            && count(&pool, "SELECT count(*) FROM graphile_worker._private_jobs").await == 0
+    })
+    .await;
+    let log = second.stop().await;
+    assert!(log.contains("job done"), "{log}");
+}
+
+#[sqlx::test(migrations = false)]
+async fn telemetry_holds_no_secrets(_: PgPoolOptions, database: PgConnectOptions) {
+    let collector = Collector::start().await;
+    let settings = [(
+        "OTEL_EXPORTER_OTLP_ENDPOINT",
+        &*format!("http://{}", collector.address),
+    )];
+    let mut server = Running::start(&database, "all", &settings).await;
+    let (email, password) = ("marked-email@example.com", "marked-password-1");
+    must(&database, &["user", "add", email], password).await;
+
+    let client = &mut server.client;
+    client.log_in("marked-stranger@example.com", password).await;
+    client.log_in(email, "marked-wrong-password").await;
+    assert_eq!(client.log_in(email, password).await.status, 204);
+    let mut secrets: Vec<String> = client.cookies.values().cloned().collect();
+    assert_eq!(client.refresh().await.status, 204);
+    secrets.extend(client.cookies.values().cloned());
+    client.get("/api/me").await;
+    client.get("/api/sessions").await;
+    client.get("/api/marked-path?marked-query").await;
+    let body = serde_json::json!({ "current": password, "new": "marked-password-2" });
+    let reply = client.send("PUT", "/api/me/password", Some(body)).await;
+    assert_eq!(reply.status, 204);
+    client.post("/api/auth/logout").await;
+
+    let log = server.stop().await;
+    let sent = collector.received();
+    // One text that only a trace, a metric and a log hold.
+    for mark in [
+        "POST /api/auth/login",
+        "http.server.request.duration",
+        "request done",
+    ] {
+        assert!(sent.contains(mark), "the collector never received {mark}");
+    }
+    for (place, text) in [("the log", &log), ("the telemetry", &sent)] {
+        // Proves that the text was really read.
+        assert!(text.contains("/api/auth/login"), "no route in {place}");
+        assert!(!text.contains("marked-"), "{place} holds marked text");
+        for secret in &secrets {
+            let secret = secret.rsplit('.').next().unwrap();
+            assert!(!text.contains(secret), "{place} holds a token");
+        }
+    }
+    assert!(!log.contains("\"ERROR\""), "{log}");
+    let requests = log.lines().filter(|line| line.contains("request done"));
+    for line in requests {
+        let entry: serde_json::Value = serde_json::from_str(line).unwrap();
+        let trace = entry["span"]["trace_id"].as_str().unwrap();
+        assert!(trace.len() == 32 && trace.contains(|c| c != '0'), "{line}");
+    }
+}

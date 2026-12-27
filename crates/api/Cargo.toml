@@ -7,3 +7,16 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+axum.workspace = true
+axum-extra.workspace = true
+jiff.workspace = true
+opentelemetry.workspace = true
+redthread-core.workspace = true
+redthread-service.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-opentelemetry.workspace = true

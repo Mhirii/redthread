@@ -1,0 +1,116 @@
+//! The only list of routes. It builds the router, and the tests walk through it.
+
+use axum::extract::{FromRef, Request, State};
+use axum::http::Method;
+use axum::middleware::Next;
+use axum::response::Response;
+use axum::routing::{MethodRouter, get, post, put};
+use axum_extra::extract::CookieJar;
+use redthread_service::Health;
+
+use crate::error::ApiError;
+use crate::{AppState, cookies, handlers};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Access {
+    /// Anyone. Adding one needs approval, see docs/plans/02-login.md.
+    Public,
+    LoggedIn,
+}
+
+pub(crate) struct Route<S> {
+    pub method: Method,
+    pub path: &'static str,
+    pub access: Access,
+    pub handler: MethodRouter<S>,
+}
+
+fn public<S>(method: Method, path: &'static str, handler: MethodRouter<S>) -> Route<S> {
+    Route {
+        method,
+        path,
+        access: Access::Public,
+        handler,
+    }
+}
+
+fn closed<S>(method: Method, path: &'static str, handler: MethodRouter<S>) -> Route<S> {
+    Route {
+        method,
+        path,
+        access: Access::LoggedIn,
+        handler,
+    }
+}
+
+pub(crate) fn routes() -> Vec<Route<AppState>> {
+    let mut routes = health_routes();
+    routes.extend([
+        public(Method::POST, "/api/auth/login", post(handlers::login)),
+        public(Method::POST, "/api/auth/refresh", post(handlers::refresh)),
+        closed(Method::POST, "/api/auth/logout", post(handlers::log_out)),
+        closed(Method::GET, "/api/me", get(handlers::me)),
+        closed(
+            Method::PUT,
+            "/api/me/password",
+            put(handlers::change_password),
+        ),
+        closed(Method::GET, "/api/sessions", get(handlers::sessions)),
+        closed(
+            Method::POST,
+            "/api/sessions/{id}/revoke",
+            post(handlers::revoke_session),
+        ),
+        closed(
+            Method::POST,
+            "/api/sessions/revoke-others",
+            post(handlers::revoke_other_sessions),
+        ),
+        closed(Method::GET, "/api/workspaces", get(handlers::workspaces)),
+        closed(
+            Method::GET,
+            "/api/workspaces/{id}",
+            get(handlers::workspace),
+        ),
+    ]);
+    routes
+}
+
+/// All that a worker answers.
+pub(crate) fn health_routes<S>() -> Vec<Route<S>>
+where
+    S: Clone + Send + Sync + 'static,
+    Health: FromRef<S>,
+{
+    vec![
+        public(Method::GET, "/healthz", get(handlers::alive)),
+        public(Method::GET, "/readyz", get(handlers::ready::<S>)),
+    ]
+}
+
+/// Method, path and access of every route, for the tests.
+pub fn route_list() -> Vec<(Method, &'static str, Access)> {
+    routes()
+        .into_iter()
+        .map(|route| (route.method, route.path, route.access))
+        .collect()
+}
+
+impl FromRef<AppState> for Health {
+    fn from_ref(state: &AppState) -> Self {
+        state.health.clone()
+    }
+}
+
+/// Stands in front of every closed route and hands the `AuthContext` to its handler.
+pub(crate) async fn require_login(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    mut request: Request,
+    next: Next,
+) -> Result<Response, ApiError> {
+    let token = cookies::access_token(&jar).unwrap_or_default();
+    let context = state.service.authenticate(token)?;
+    request.extensions_mut().insert(context);
+    Ok(next.run(request).await)
+}

@@ -69,7 +69,7 @@ jobs:
           tool: cargo-nextest@0.9.154,cargo-deny@0.22.3
 
       - name: Checks
-        run: node scripts/check.mjs rustfmt clippy "rust tests" "rust licences" packages tsc "npm licences"
+        run: node scripts/check.mjs rustfmt clippy postgres "rust tests" "rust licences" packages tsc "npm licences"
       - name: Advisories
         run: |
           cargo deny check advisories

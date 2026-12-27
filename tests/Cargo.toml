@@ -10,8 +10,32 @@ autotests = false
 name = "architecture"
 path = "architecture.rs"
 
-[dev-dependencies]
+[[test]]
+name = "login"
+path = "login.rs"
+
+[[test]]
+name = "roles"
+path = "roles.rs"
+
+[[test]]
+name = "routes"
+path = "routes.rs"
+
+[[test]]
+name = "sessions"
+path = "sessions.rs"
+
+[dependencies]
+jiff.workspace = true
+redthread-api.workspace = true
+redthread-core.workspace = true
+redthread-service.workspace = true
+redthread-storage.workspace = true
 serde_json.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+uuid.workspace = true
 
 [lints]
 workspace = true

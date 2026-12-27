@@ -1,0 +1,4 @@
+# Where the Rust tests create their throwaway databases: the shared development container, see
+# deploy/dev/compose.yaml. A value already in the environment wins.
+[env]
+DATABASE_URL = "postgres://redthread:redthread-dev-only@127.0.0.1:17700/postgres"
