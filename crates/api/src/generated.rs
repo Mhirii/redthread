@@ -45,6 +45,7 @@ fn the_committed_types_are_up_to_date() {
     let left_over: Vec<PathBuf> = std::fs::read_dir(&folder)
         .unwrap()
         .map(|entry| entry.unwrap().path())
+        .filter(|path| path.is_file())
         .filter(|path| {
             std::fs::read_to_string(path).unwrap().starts_with(MARK)
                 && !files.iter().any(|(name, _)| path.ends_with(name))

@@ -1,0 +1,46 @@
+use serde::{Deserialize, Serialize};
+
+use crate::{Timestamp, UserId};
+
+/// Who did something.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Actor {
+    /// Signed in to the app.
+    Person {
+        user: UserId,
+    },
+    Agent {
+        name: String,
+        on_behalf_of: UserId,
+    },
+    Algorithm {
+        name: String,
+        version: String,
+        started_by: Option<UserId>,
+    },
+}
+
+/// A position in a campaign's log.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Seq(pub u64);
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Stamp {
+    pub by: Actor,
+    pub at: Timestamp,
+    pub seq: Seq,
+}
+
+/// A person checked it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Verification {
+    pub by: UserId,
+    pub at: Timestamp,
+}
