@@ -2,6 +2,7 @@
 //! Not part of the product.
 #![allow(clippy::unwrap_used, reason = "only tests use this crate")]
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
 
@@ -21,6 +22,20 @@ pub const JWT_KEY: &str = "a key for tests only, nothing to protect";
 pub const PASSWORD: &str = "correct horse battery";
 pub const CHROME: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 \
                           (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
+
+/// Stands in for a built front end, so that the tests need none.
+fn sample_front_end(path: &str) -> Option<Cow<'static, [u8]>> {
+    let content: &str = match path {
+        "index.html" => "the page",
+        "index.html.br" => "the page, br",
+        "assets/app-abc123.js" => "the script",
+        "assets/app-abc123.js.br" => "the script, br",
+        "assets/app-abc123.js.gz" => "the script, gzip",
+        "assets/plain.css" => "the style",
+        _ => return None,
+    };
+    Some(Cow::Borrowed(content.as_bytes()))
+}
 
 /// A migrated database with a server on it.
 pub struct TestServer {
@@ -46,6 +61,7 @@ impl TestServer {
             public_url: PublicUrl::parse(PUBLIC_URL, false).unwrap(),
             // The client below plays the proxy, so a test can choose its address.
             trusted_proxies: [[127, 0, 0, 1].into()].into(),
+            front_end: sample_front_end,
         };
         let router = redthread_api::server(service.clone(), Health::new(store.clone()), settings);
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -118,6 +134,7 @@ pub struct Client {
     pub origin: Option<String>,
     pub address: String,
     pub user_agent: String,
+    pub accept_encoding: Option<String>,
     pub cookies: BTreeMap<String, String>,
 }
 
@@ -128,6 +145,7 @@ impl Client {
             origin: Some(PUBLIC_URL.to_owned()),
             address: "192.0.2.1".to_owned(),
             user_agent: CHROME.to_owned(),
+            accept_encoding: None,
             cookies: BTreeMap::new(),
         }
     }
@@ -161,6 +179,9 @@ impl Client {
         );
         if !body.is_empty() {
             head += "Content-Type: application/json\r\n";
+        }
+        if let Some(encodings) = &self.accept_encoding {
+            head += &format!("Accept-Encoding: {encodings}\r\n");
         }
         if let Some(origin) = &self.origin {
             head += &format!("Origin: {origin}\r\n");

@@ -9,7 +9,7 @@ use axum_extra::extract::CookieJar;
 use redthread_service::Health;
 
 use crate::error::ApiError;
-use crate::{AppState, cookies, handlers};
+use crate::{AppState, cookies, frontend, handlers};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Access {
@@ -46,6 +46,9 @@ fn closed<S>(method: Method, path: &'static str, handler: MethodRouter<S>) -> Ro
 pub(crate) fn routes() -> Vec<Route<AppState>> {
     let mut routes = health_routes();
     routes.extend([
+        // The front end's own files. Unknown paths get the page too, see `frontend::other_path`.
+        public(Method::GET, "/", get(frontend::index)),
+        public(Method::GET, "/assets/{*path}", get(frontend::asset)),
         public(Method::POST, "/api/auth/login", post(handlers::login)),
         public(Method::POST, "/api/auth/refresh", post(handlers::refresh)),
         closed(Method::POST, "/api/auth/logout", post(handlers::log_out)),

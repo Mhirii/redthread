@@ -11,6 +11,10 @@ name = "architecture"
 path = "architecture.rs"
 
 [[test]]
+name = "front_end"
+path = "front_end.rs"
+
+[[test]]
 name = "login"
 path = "login.rs"
 

@@ -31,6 +31,7 @@ redthread-core = { path = "crates/core" }
 redthread-service = { path = "crates/service" }
 redthread-storage = { path = "crates/storage" }
 redthread-tests = { path = "tests" }
+rust-embed = "=8.14.0"
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
 sha2 = "=0.11.3"

@@ -15,6 +15,7 @@ jiff.workspace = true
 opentelemetry.workspace = true
 redthread-core.workspace = true
 redthread-service.workspace = true
+rust-embed.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 tokio.workspace = true

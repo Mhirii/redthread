@@ -2,6 +2,7 @@
 
 mod cookies;
 mod error;
+mod frontend;
 #[cfg(test)]
 mod generated;
 mod handlers;
@@ -18,6 +19,7 @@ use axum::middleware::{from_fn, from_fn_with_state};
 use redthread_service::{Health, Service};
 use tokio::net::TcpListener;
 
+pub use frontend::{FrontEnd, built_front_end};
 pub use origin::{BadPublicUrl, PublicUrl};
 pub use routes::{Access, route_list};
 
@@ -29,6 +31,8 @@ pub struct WebSettings {
     pub public_url: PublicUrl,
     /// The proxies whose `X-Forwarded-For` header is believed.
     pub trusted_proxies: Arc<[IpAddr]>,
+    /// [`built_front_end`], or sample files in tests.
+    pub front_end: FrontEnd,
 }
 
 #[derive(Clone)]
@@ -53,7 +57,7 @@ pub fn server(service: Service, health: Health, web: WebSettings) -> Router {
         router = router.route(route.path, handler);
     }
     router
-        .fallback(error::unknown_path)
+        .fallback(frontend::other_path)
         .layer(from_fn_with_state(state.clone(), origin::check))
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .layer(from_fn(observe::request))

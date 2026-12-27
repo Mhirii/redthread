@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/compress.mjs",
     "budget": "node scripts/budget.mjs",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
@@ -23,6 +23,7 @@
   },
   "devDependencies": {
     "@babel/core": "8.1.9",
+    "@playwright/test": "1.66.1",
     "@rolldown/plugin-babel": "0.3.2",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/router-plugin": "1.170.3",
