@@ -15,6 +15,8 @@ Status: draft
 | 3 | Ticking a finding for the client offers "Undo" in the design. `domain.md` says that making something public can't be undone, and asks for confirmation first. | **Keep `domain.md`.** A tick means "set to Client", with its dialog and without Undo. A client may have read it already. |
 | 4 | The design has a phone layout and touch sizes. `frontend.md` says desktop only. | **Desktop only in v0.** The sizes in `theme.css` stay, and nobody builds or tests a phone layout. |
 
+| 5 | Clean and Detective wait until most of the project works. Where do they go? | **Between tasks 12 and 13**, with the theme picker. The full run then checks all three themes. |
+
 Everything else that disagrees is under [Contradictions](#contradictions), with what this job does about it. Approving the plan approves those too.
 
 ## In scope
@@ -31,6 +33,7 @@ Everything else that disagrees is under [Contradictions](#contradictions), with 
 - Product code, tests, dependencies, CI, lint settings
 - The Rust schema in `domain.md`. Task 7 changes it.
 - Renumbering tasks, or changing which version a feature belongs to
+- `design/HANDOFF.md`, which still says three themes from the start
 - Edits to `design/`, and moving `theme.css` and `fonts/` to `web/src/theme/`
 - Older plans in `docs/plans/`. They are history.
 - What the code does differently. It is [listed](#where-the-code-differs-today), not changed.
@@ -84,9 +87,9 @@ Line numbers are those of `b3600bc`.
 | C19 | "Anything unsupported ..." | `product.md`, 31 | "Anything unproven stays out of the report." |
 | C20 | Task 2 also sets up the theme | `tasks.md`, "Moved out of task 2", rows 6 and 8 | Decision 1. The words "Final look of the login and sessions pages" move from row 8 to row 6, with the theme file, typefaces and components. |
 | C21 | Task 7 includes the data model | `tasks.md`, phase 2 | See [Data model](#data-model) |
-| C22 | Phase 2 and "v0 is done when" | `tasks.md`, 76 and 106 | Three themes, by keyboard alone, passing the accessibility check. Light and dark go. |
+| C22 | Phase 2 and "v0 is done when" | `tasks.md`, 76 and 106 | By keyboard alone, and passing the accessibility check. Phase 2 in Casebook, "v0 is done when" in all three themes. Light and dark go. |
 | C23 | No renumbering | `tasks.md` | Nothing changes. Checked at the end. |
-| C24 | "in light and dark" | `quality.md`, 28 and 77 | "in the three themes" |
+| C24 | "in light and dark" | `quality.md`, 28 and 77 | "in every theme that is built", see N6 |
 | C25 | The tests | `quality.md`, Tests, below "Also:" | All seven: contrast pairs, accessibility, board without a mouse, no overlap at any zoom, arranging leaves placed cards alone, marker in unproven cards, chart averages match the table. The lint rule against hex colours and arbitrary sizes joins the fast set. |
 | C26 | "UI animation" row | `architecture.md`, 12 | "Motion: fan, cards making room, panels" |
 | C27 | `theme/` in the layout | `architecture.md`, 161 | "three themes: colours, sizes, durations, typefaces". `design/` gets a line too, until it is gone. |
@@ -120,6 +123,20 @@ Line numbers are those of `b3600bc`.
 
 "Behaviour", "Building it" and "Not designed yet" aren't in the list of changes. They stay there and are linked, apart from the rules named above.
 
+### Decided after HANDOFF.md
+
+Ahmed, on 2026-12-28: Casebook first, Clean and Detective once most of the project works. And the front end no longer waits for the reality check. Both change rows above, and these win.
+
+| # | File and section | Change |
+|---|---|---|
+| N1 | `decisions.md`, new section | Casebook is built first, Clean and Detective later. Three themes stay the goal. |
+| N2 | `decisions.md`, new section | The front end may start before the reality check. Replaces "Detection must pass a check on real runs before the front end is built" in line 14, which stays as history, as that file asks. |
+| N3 | `tasks.md`, table and phase 3 | A row without a number after task 12: "Clean and Detective, and the theme picker", P1, needs 8 and 12. Task 13 also needs it. |
+| N4 | `tasks.md`, 20, 45 and 76 | Task 8 builds and checks Casebook only, and no longer needs task 5. |
+| N5 | `tasks.md`, 5, 62, 70 and 71 | The lines that make the front end wait. The check, its pass rule and "if it fails, fix the detection first" stay. The Heimr trial stays in task 5. |
+| N6 | `quality.md` | Checks cover every theme that is built: Casebook in phase 2, all three for v0. |
+| N7 | `frontend.md`, Theme | Three themes as in D1, plus one sentence: Casebook comes first. |
+
 ## Extra lines
 
 `HANDOFF.md` says "Only these". These ten aren't in it, and would contradict it if left alone (decision 2).
@@ -131,7 +148,7 @@ Line numbers are those of `b3600bc`.
 | X3 | `domain.md`, 32 | New items start as internal | Except notes, which start private |
 | X4 | `domain.md`, 66 | Counts in the question tray | Counts in "For you" and on problems |
 | X5 | `domain.md`, 130 | A question lives in the question tray | On the board, as a dashed card |
-| X6 | `tasks.md`, 45 | Task 8 brings the theme switch and the Plain tone | The switch between three themes, no Plain tone |
+| X6 | `tasks.md`, 45 | Task 8 brings the theme switch and the Plain tone | No Plain tone. The theme switch moves to the new row, see N3. |
 | X7 | `tasks.md`, 52 | Task 2 brings light and dark tokens | "colour tokens" |
 | X8 | `tasks.md`, task 7 list | - | Five things the behaviour needs and "Data model" doesn't list: loose files, "Check again" on a card, time left out of the numbers, who may see a problem's name, the theme of each user |
 | X9 | `report.md`, 31 | Every claim references a node ID | On screen each sentence shows its cards. The client version and exports show none. |
@@ -176,11 +193,11 @@ No code uses "Public", "Internal" or board types yet.
 
 ## Acceptance criteria
 
-- [ ] Every row D1 to D13, C1 to C33 and M1 to M8 is done in the place it names.
+- [ ] Every row D1 to D13, C1 to C33, M1 to M8 and N1 to N7 is done in the place it names.
 - [ ] Extra lines X1 to X10 are done if decision 2 is yes, and untouched if not.
 - [ ] No line of `docs/` or `CLAUDE.md` changed without a row in this plan.
 - [ ] The leftover searches below return only what they may.
-- [ ] Task numbers, priorities, order and status are unchanged.
+- [ ] Task numbers, priorities, order and status are unchanged. Only the new row and the "Needs" of tasks 8 and 13 differ.
 - [ ] The Rust schema in `domain.md` is unchanged.
 - [ ] `design/` in git is identical to the original, without `.DS_Store`.
 - [ ] The formatter and the linters check the same files as before.
