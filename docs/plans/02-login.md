@@ -188,6 +188,7 @@ Versions and licences read from crates.io and npm on 2026-12-27. `clap`, `serde`
 - **Knowing a session ID** is enough to end that session, because a wrong secret is treated as an old one. IDs are in the logs, so whoever reads those can log people out, but never in.
 - **Secret settings** (`DATABASE_URL`, `JWT_KEY`) have no command-line flag, because other users of the machine can see those.
 - **Command output** is plain text in the code, not in the text file, because only the operator sees it.
+- **The two pages** are plain and functional with neutral tokens, because the design is being redone.
 
 ### Docs to fix
 
