@@ -10,11 +10,11 @@ Every screen drawn in `design/` works in the browser with made-up data, looks li
 
 ## Decisions
 
-Each one has a recommendation. Approving the plan approves them all.
+The first is settled. The others have a recommendation, and approving the plan approves them.
 
 | # | Question | Recommendation |
 |---|---|---|
-| 1 | The task asks for three themes in the first pull request. The plan on `design-docs` says Ahmed decided on 2026-12-28: Casebook first, Clean and Detective after task 12. I only know this from that plan. | **Casebook only.** The theme picker and saving the theme per user move with the other two. If this is wrong, pull request 1 grows by two token sets and their typefaces, and the browser tests triple. |
+| 1 | Which themes? | **Settled by Ahmed: Casebook only.** "for themes you can start with casebook and defer "detective" and "clean" to later when we have implemented most of the project." |
 | 2 | That plan gives the new look of login and sessions to task 6. My task gives it to pull request 1 here. | **Here.** It needs nothing from other tasks, and task 6 then starts on finished components. Its decision 1 has to change to match. |
 | 3 | React, Router and Query take 103 of the 150 kB. Typefaces take 40 more, and today's check doesn't count them. | **The 150 kB limit stays, for the JavaScript and CSS it measures today.** Typefaces get their own limit: 40 kB on the first load, 55 kB in all. See [Size](#size). |
 | 4 | Threads need WASM, which our content security policy blocks. | **Add `'wasm-unsafe-eval'` to `script-src`.** It allows WASM and nothing else; `eval` stays blocked. |
@@ -69,10 +69,11 @@ Ten pull requests. Each leaves a working app and can be reviewed alone. They are
 
 ### 1. Casebook, base components, login and sessions
 
-- `theme.css` and the four typefaces of Casebook with their licence files, in `web/src/theme/`. Only Casebook's values move. The other two stay in `design/` until their task. `data-theme="casebook"` stands in `index.html`, so nothing flashes and no script is needed.
+- `theme.css` and the four typefaces of Casebook with their licence files, in `web/src/theme/`. Only Casebook's values move, without the parts of `theme.css` that name Clean or Detective. `data-theme="casebook"` stands in `index.html`, so nothing flashes and no script is needed.
 - The old light and dark colours go.
 - Button, IconButton, TextField, Password, Notice, Toast, Tooltip, Progress, List, Dialog, Icon
 - Login and sessions rebuilt from them, as "Not designed yet" in `HANDOFF.md` says: one box on the login page, sessions as a List, a Dialog before revoking
+- Components read tokens and never ask which theme is on. Nothing else is built ahead for the other themes.
 - Checks: contrast, accessibility, typeface size, and the lint rule
 
 Done when:
@@ -258,7 +259,7 @@ Nothing from `design/` or phase 2 is dropped without a line here.
 
 | What | Where it goes | Why |
 |---|---|---|
-| Clean, Detective, theme picker, theme saved per user | The new row after task 12 | Decision 1 |
+| Clean and Detective | Later, once most of the project works. `design-docs` proposes a row after task 12. | Decision 1. [What they need](#clean-and-detective-later) |
 | Parse results view with the script tree, projects, campaigns, runs | 6 | Not drawn, and `HANDOFF.md` says to ask |
 | Banish and obliterate dialogs | 6, proposed | No task names them, and they belong to the projects page |
 | Real storage, live updates, what a viewer sees | 9 | Needs the server |
@@ -275,6 +276,13 @@ Nothing from `design/` or phase 2 is dropped without a line here.
 | Phone layout, long press | After v0 | Decision 7 |
 | Plain tone | Dropped | One wording for everyone |
 | Prototype screens 1 to 3 | Dropped | Early drawings, replaced by 4 to 10 |
+
+### Clean and Detective, later
+
+- Their tokens and typefaces, with a size limit for each. Detective's typefaces are the heavy ones, about 135 to 160 kB more on the board.
+- Their own rules for cards, evidence files and the thread. In Clean the thread is a plain curve.
+- The picker, and the choice saved per user, set on `<html>` before the first paint
+- Every check repeated in each: screenshots, contrast, accessibility, overlap and size
 
 **So phase 2's "every screen" isn't fully met by this task.** It delivers every screen that is drawn. Projects, campaigns, the parse results view, settings, members and history mode need drawings first. Task 6 is the first to wait for them.
 
@@ -412,7 +420,7 @@ Never cut: keyboard, accessibility, undo, the marker tests, and the rule on plac
 ## Risks and assumptions
 
 - **Task 7 decides the types.** If they differ from "Data model" in `HANDOFF.md`, pull requests 3 to 10 follow the types, and I list what changed.
-- **`design-docs` isn't approved yet.** Decisions 1, 7 and 8 lean on it. Rows here follow what is approved there.
+- **`design-docs` isn't approved yet.** Decisions 7 and 8 lean on it. Rows here follow what is approved there.
 - **The limit is tight.** It assumes task 7 is merged by 30 December and pull requests are reviewed within a day. `just merge-check` takes about 30 minutes, ten times.
 - **WASM size is unknown.** The first step of pull request 4 is a small rope, measured before anything is built on it.
 - **PixiJS needs an extra import** under our policy, because it normally builds code at run time. Tested in all three browsers first.
