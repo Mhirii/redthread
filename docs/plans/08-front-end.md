@@ -1,0 +1,431 @@
+# 8. Full front end on the fake backend
+
+Status: draft
+
+**Time limit: Friday 8 January 2027.** What isn't merged that evening is cut or moved, in the order under [If time runs out](#if-time-runs-out).
+
+## Goal
+
+Every screen drawn in `design/` works in the browser with made-up data, looks like the drawing, and can be used by keyboard alone. Making a feature real later means replacing the fake backend behind it, not the screen.
+
+## Decisions
+
+Each one has a recommendation. Approving the plan approves them all.
+
+| # | Question | Recommendation |
+|---|---|---|
+| 1 | The task asks for three themes in the first pull request. The plan on `design-docs` says Ahmed decided on 2026-12-28: Casebook first, Clean and Detective after task 12. I only know this from that plan. | **Casebook only.** The theme picker and saving the theme per user move with the other two. If this is wrong, pull request 1 grows by two token sets and their typefaces, and the browser tests triple. |
+| 2 | That plan gives the new look of login and sessions to task 6. My task gives it to pull request 1 here. | **Here.** It needs nothing from other tasks, and task 6 then starts on finished components. Its decision 1 has to change to match. |
+| 3 | React, Router and Query take 103 of the 150 kB. Typefaces take 40 more, and today's check doesn't count them. | **The 150 kB limit stays, for the JavaScript and CSS it measures today.** Typefaces get their own limit: 40 kB on the first load, 55 kB in all. See [Size](#size). |
+| 4 | Threads need WASM, which our content security policy blocks. | **Add `'wasm-unsafe-eval'` to `script-src`.** It allows WASM and nothing else; `eval` stays blocked. |
+| 5 | A pasted screenshot can't be shown before it is uploaded, also because of the policy. | **Add `blob:` to `img-src`.** |
+| 6 | Two new development tools: `@axe-core/playwright` for the accessibility check (MPL-2.0, already allowed for tools), and `wasm-bindgen` for `physics` (MIT or Apache-2.0). | **Both.** Neither `docs/` nor `design/` names them. |
+| 7 | The design has a phone layout, the docs say desktop only. | **Desktop only**, as `design-docs` proposes. |
+| 8 | The design offers Undo after showing something to the client. `domain.md` forbids it. | **Keep `domain.md`:** a dialog first, no Undo. |
+| 9 | An item can only go to the client once a person checked it, but no drawing has a button for that. | **Add "I checked it"** to the notice that already explains why the item can't be shown. |
+| 10 | Low effects needs a manual switch "in settings", and Settings isn't drawn. | **Put the Toggle in the Keys dialog of the board.** It is remembered in this browser, since it depends on the machine and not on the person. |
+
+**The reality check.** Ahmed lifted the rule that the front end waits for it: "you can start the frontend with or without that check, I will review tomorrow anyway". The check itself stays in task 5. The lines that change are `decisions.md` 14 and `tasks.md` 5, 20, 45, 62, 70, 71 and 76. `design-docs` changes them (its rows N2, N4 and N5), so this task doesn't.
+
+One correction to its N4: only pull requests 3 to 10 need task 7, and none needs task 6.
+
+## In scope
+
+Ten pull requests. Each leaves a working app and can be reviewed alone. They are built one after the other. The "Behaviour" part of `HANDOFF.md` is the detail behind each section below: the review of a pull request ticks off every line of it that belongs there.
+
+| # | Pull request | Needs | Touches besides `web/` |
+|---|---|---|---|
+| 1 | Casebook, base components, login and sessions | - | `scripts/`, `docs/` |
+| 2 | The operator's text file, and the About page | 1 | `crates/api`, `docs/` |
+| 3 | Fake backend and the board to look at | 1, task 7 | `crates/testgen`, `crates/core` (test cases only) |
+| 4 | Red threads | 3 | `crates/physics`, `crates/api` (policy), `scripts/` |
+| 5 | Opened card, evidence, the fan and undo | 3 | - |
+| 6 | Moving, connecting and adding | 5 | `crates/api` (policy) |
+| 7 | Suggestions, questions and Reconcile | 6 | - |
+| 8 | New run | 3 | - |
+| 9 | Report, internal version | 5, 8 | - |
+| 10 | Client version and export preview | 9 | - |
+
+### How it is built
+
+**Where the arranging runs: in the browser.** Only the browser knows how tall a card is.
+
+- It is one plain function: card heights and placed positions in, all positions out. It touches neither React nor the page, so it is tested alone.
+- Heights are measured once in a hidden layer, 280 wide, after the typefaces have loaded, and again when a card's text changes. React Flow gets them ready-made. It can't measure cards off screen, because it doesn't draw them.
+- Arranging writes nothing. Only a move by a person becomes an op.
+- If two placed cards overlap on this screen, because fonts or text changed, one is shown a little aside. Nothing is saved.
+
+**The fake backend** is `web/src/api/fake/`, loaded only on the demo pages. The demo sits behind login and is marked "Demo". It has the same functions as the real client, uses task 7's types and ops, and lives in memory: a reload starts over. Tasks 6 and 9 to 12 replace it piece by piece, and the last one deletes it.
+
+- Applying an op and checking a link happen in TypeScript, because the real app needs them too, to show a change before the server answers. Rust stays the authority: `core` writes test cases, and the TypeScript must give the same answers.
+- Pretend work such as "reading the file" takes a fixed time and never calls an AI.
+
+**The data** comes from two places:
+
+- `testgen` writes a board with 200 cards, 50 threads, forty incidents and long names. Charts and tables are computed from the same samples.
+- The invented "Checkout Q3" board from the prototype, to compare each screen with its screenshot. Its AI gets a neutral name.
+
+**Keyboard.** React Flow makes every card a Tab stop and has arrow keys of its own. Both are switched off. The board is one Tab stop with our keys from `KEYBOARD.md`.
+
+### 1. Casebook, base components, login and sessions
+
+- `theme.css` and the four typefaces of Casebook with their licence files, in `web/src/theme/`. Only Casebook's values move. The other two stay in `design/` until their task. `data-theme="casebook"` stands in `index.html`, so nothing flashes and no script is needed.
+- The old light and dark colours go.
+- Button, IconButton, TextField, Password, Notice, Toast, Tooltip, Progress, List, Dialog, Icon
+- Login and sessions rebuilt from them, as "Not designed yet" in `HANDOFF.md` says: one box on the login page, sessions as a List, a Dialog before revoking
+- Checks: contrast, accessibility, typeface size, and the lint rule
+
+Done when:
+
+- [ ] Login, logging out, changing the password, and revoking one or all other sessions work as before, by keyboard alone.
+- [ ] Revoking a session asks first. Esc cancels, and focus returns to the button.
+- [ ] Every colour pair in `contrast.json` for Casebook meets its value, computed from the real token file.
+- [ ] The accessibility check finds nothing on any state of both pages.
+- [ ] A hex colour, an arbitrary size or a Tailwind default colour in a component fails `just check`.
+- [ ] First load: at most 150 kB of code and 40 kB of typefaces.
+
+**Existing tests that change because the behaviour does:** `sessions.spec.mjs` and `pages.test.tsx`, since revoking now asks first and sessions are no longer a table. The browser tests run in Casebook instead of light and dark.
+
+### 2. The operator's text file, and the About page
+
+- The text moves to a data file that both the page and the server read. An operator's file holds only the lines they replace.
+- At start the server checks that each line exists, keeps its placeholders, and isn't empty where that is forbidden. Bad lines are logged by name, never by content, and the original is used.
+- The replaced lines travel inside `index.html` as data, not as a script. So there is no new public route.
+- The About page shows the version and the licences of the typefaces. The full list of third-party licences comes with the container image in task 6. `design/` has no drawing of this page, so it uses plain components.
+
+Done when:
+
+- [ ] A replaced line shows on the login page without a rebuild, in all three browsers.
+- [ ] A line with a missing placeholder, an unknown name or a forbidden empty value falls back to the original and is reported.
+- [ ] Text containing HTML is shown as text.
+
+### 3. Fake backend and the board to look at
+
+- `testgen`'s board, the fake backend, the rules shared with `core`
+- TopBar, Problem, Card, CardState, CardZoom, Stack (closed), Tag, Author, KeyHint, Legend, Search, Choice, the map and the corner tools
+- Arranging, the three zoom levels, picking a run, "for you", the Keys list
+- Moving around by keyboard
+
+Done when:
+
+- [ ] The "Checkout Q3" board matches `casebook-board.png`, compared by eye.
+- [ ] On the forty-incident board, no text or card overlaps at 100, 62, 48, 34, 20 and 10%.
+- [ ] With any mix of placed cards, arranging never changes a placed position.
+- [ ] Every card can be reached with the arrow keys, and Page Up and Down visit every problem.
+- [ ] Searching or picking a run fades cards and never removes one.
+- [ ] TypeScript and Rust agree on every generated case for ops and links.
+- [ ] The board can be used within 350 kB on top of the first load.
+
+### 4. Red threads
+
+- `rope.rs` and `world.rs` in `physics`, drawn by PixiJS on one canvas over the cards
+- The thread hangs, sways and settles, and draws itself when a chain is confirmed. Any key or click skips that.
+- Links of the selected card as quiet lines
+- Low effects: plain SVG curves, no PixiJS, no WASM. On by hand, with reduced motion, without WebGL, or when frames are slow.
+
+PixiJS and WASM load after the cards are visible.
+
+Done when:
+
+- [ ] A thread appears only when every card on its way is confirmed.
+- [ ] An idle board asks for no frames for five seconds, with threads and in low effects.
+- [ ] With 200 cards and 50 threads, dragging and panning run at 60 fps on this machine, and at 30 fps or more in low effects with the CPU slowed four times. Measured by hand. The old laptop is checked before a release, as `quality.md` says.
+- [ ] Low effects loads neither PixiJS nor WASM, and every feature still works.
+
+### 5. Opened card, evidence, the fan and undo
+
+- SidePanel, Tabs, Message, Source, Bars, Table, EvidenceFile, and the open Stack. Consequences of a failure fan out the same way.
+- The eight drawings, made from a short spec, and screenshots as they are
+- Confirm, rule out with a reason, reopen, show to the client, "I checked it"
+- The Discussion and History tabs
+- Undo and redo, by key and from the toast, since this is the first pull request that changes a card
+
+Done when:
+
+- [ ] The panel and the fan match their screenshots, and the board stays usable beside them.
+- [ ] A drawing shows only values read from its file. A spec that points at missing lines gives a sentence, not a drawing.
+- [ ] Every link of a card is also a row in the panel.
+- [ ] An unchecked card can't be set to Client, and the panel says why.
+- [ ] Undoing then redoing any series of changes gives the same board. Showing something to the client is skipped.
+- [ ] Opened with a key, the panel takes focus. Opened with the mouse, focus stays.
+
+### 6. Moving, connecting and adding
+
+- Dragging cards and whole problems, with the dashed landing place, alignment lines, and neighbours that make room
+- Tidy up, moving to another problem, renaming and merging problems as far as task 7's ops allow
+- Connecting by the dot or `C`, with the menu and the sentences that say why not
+- Files dropped or pasted, loose files, the "Add it" form with what was guessed, "Check again", drawing on a file
+- New cards, and notes that start private
+- DropArea, Select, Menu, Tray
+
+Done when:
+
+- [ ] Move, connect, add and undo each work with the mouse and by keyboard alone.
+- [ ] Each of them is undone in one step.
+- [ ] A card a person placed moves only when a person moves it, or accepts it in "Tidy up".
+- [ ] A card dropped outside every problem goes back, and a toast says why.
+- [ ] `Enter` adds a file with nothing filled in, and what was guessed is marked until someone checks it.
+
+### 7. Suggestions, questions and Reconcile
+
+- Suggestion, AskToShow, BeforeAfter, the AI tray with its steps and Stop
+- Reviewing with A, D and S while the board flies to each card. Answering a question.
+- Reconcile with its seven kinds of proposal
+- What the tray says without an AI
+
+Done when:
+
+- [ ] Accepting a suggestion puts it on the board as open, never as confirmed.
+- [ ] AskToShow with one of its four parts missing is refused.
+- [ ] Accept, deny, "accept the rest" and "undo everything" leave the board as expected, by keyboard alone.
+- [ ] Nothing blocks while a job runs, and Stop stops it.
+
+### 8. New run
+
+- The page in its three states: empty, reading, ready
+- RunChart, Stats, RunTimeline, Empty and LineWork
+- Broken and unknown files, guessed phases that can be dragged, everything guessed with a way to change it
+
+The first run of a campaign asks once for the SLAs, because `pipeline.md` requires them. Task 6 connects the page to the real upload. The results shown here are the ones in the drawing, not the parse results view with the script tree.
+
+Done when:
+
+- [ ] The three states match their screenshots.
+- [ ] A broken file says what is wrong and offers a way on.
+- [ ] Phases can be moved by keyboard, and the results follow.
+- [ ] The averages in the chart and the table match.
+
+### 9. Report, internal version
+
+- Outline, ReportParagraph, sources that open the evidence, editing in place, marked sentences, "Update"
+- Results per run and per scenario: chart, what stands out, table
+- "Limits without a cause", for the editor only
+
+Done when:
+
+- [ ] The report matches its screenshots, empty and filled.
+- [ ] A marker placed in open, ruled out and question cards is found nowhere in it.
+- [ ] Every chart's averages match the table under it.
+- [ ] "Update" leaves edited paragraphs alone. Reopening a card marks every sentence that rests on it.
+
+### 10. Client version and export preview
+
+- Ticking findings and recommendations with Checkbox, dashed lines for what is hidden, separate edits
+- The check for contradictions before sending
+- The preview of slides and Markdown in a neutral team style, with Slide and its own typeface, loaded only there
+
+Download is disabled and says why: Markdown files come with task 12, PowerPoint and PDF with task 20.
+
+Done when:
+
+- [ ] Nothing shows in the client version until ticked, and only checked items can be ticked.
+- [ ] A marker in hidden, open, ruled out and question cards is found in neither the client version nor any preview.
+- [ ] Slides come in the order `HANDOFF.md` gives, for every run or only what matters.
+- [ ] A gap in a chart that nothing explains is reported before sending.
+
+## Size
+
+Measured on 2026-12-28 with the production build. All figures are compressed.
+
+| First load | kB |
+|---|---|
+| Today, sessions page | 134.5 |
+| Of which React, Router and Query | 103 |
+| After pull request 1, Dialog and Toast loaded when first needed | about 127 |
+| The same with the Dialog loaded up front | about 144 |
+| **Limit** | **150** |
+
+| Typefaces of Casebook | kB |
+|---|---|
+| Login and sessions: Geist 400 and 500, Bodoni Moda | 39.6 |
+| Added on the board: Geist 600 | 12.6 |
+| **Limits (new)** | **40 first, 55 in all** |
+
+Inside the 150 they would leave about 7 kB for our own pages, and cutting them down further saves only about 6 kB.
+
+| Added by the board | kB |
+|---|---|
+| React Flow, the Base UI parts of the first view, Motion's small version, Zustand | about 134 |
+| PixiJS, without the parts we don't use | about 110 |
+| Our own code, CSS and the WASM file | not known yet, about 105 left |
+| **Limit** | **350** |
+
+The opened card, forms, Reconcile and uPlot (22 kB) load when first used. Nothing checks the 350 kB today. Pull request 3 adds that check, and also reports what loads later, so nothing hides there. If the board goes over, I stop and say so.
+
+## Out of scope
+
+Nothing from `design/` or phase 2 is dropped without a line here.
+
+| What | Where it goes | Why |
+|---|---|---|
+| Clean, Detective, theme picker, theme saved per user | The new row after task 12 | Decision 1 |
+| Parse results view with the script tree, projects, campaigns, runs | 6 | Not drawn, and `HANDOFF.md` says to ask |
+| Banish and obliterate dialogs | 6, proposed | No task names them, and they belong to the projects page |
+| Real storage, live updates, what a viewer sees | 9 | Needs the server |
+| SLA settings page | 10 | Not drawn |
+| MCP tokens on the sessions page | 11 | Already placed there |
+| Real report and Markdown download | 12 | The preview comes first |
+| Real log, metrics and screenshot reading | 14, 15, 16 | The fake shows made-up ones |
+| Board-wide history mode, zip | 17 | Not drawn. The History tab of a card is in 5. |
+| PowerPoint and PDF files, a team's own style | 20 | v1 |
+| A real built-in AI | 21 | v1 |
+| Members page | 22 | Not drawn |
+| Settings page | No task yet | Not drawn. Its first content is the theme picker. |
+| Light themes | After v0 | Decided in `HANDOFF.md` |
+| Phone layout, long press | After v0 | Decision 7 |
+| Plain tone | Dropped | One wording for everyone |
+| Prototype screens 1 to 3 | Dropped | Early drawings, replaced by 4 to 10 |
+
+**So phase 2's "every screen" isn't fully met by this task.** It delivers every screen that is drawn. Projects, campaigns, the parse results view, settings, members and history mode need drawings first. Task 6 is the first to wait for them.
+
+## Where everything from the design is
+
+**Components, all 49**
+
+| PR | Components |
+|---|---|
+| 1 | Button, IconButton, TextField, Password, Tooltip, Toast, Notice, Progress, Dialog, List, Icon |
+| 3 | Choice, Search, TopBar, KeyHint, Tag, Legend, Author, Card, CardState, CardZoom, Problem, Stack (its fan in 5) |
+| 4 | Thread, Toggle |
+| 5 | Tabs, SidePanel, Table, Bars, Message, Source, EvidenceFile |
+| 6 | Select, DropArea, Menu, Tray, Moving |
+| 7 | BeforeAfter, Suggestion, AskToShow |
+| 8 | Empty, Stats, RunTimeline, RunChart, LineWork |
+| 9 | Outline, ReportParagraph |
+| 10 | Checkbox, Slide |
+
+**Agreed screens and their behaviour**
+
+| Screen | PR |
+|---|---|
+| Full board | 3, threads in 4 |
+| Opened card | 5 |
+| AI at work | 7 |
+| New run | 8 |
+| Adding things | 6 |
+| Reconcile | 7 |
+| Report | 9, client version and export in 10 |
+
+**Keys**
+
+| Key | PR |
+|---|---|
+| Arrows, Page Up and Down, `/`, `+`, `-`, `0`, `?`, Esc | 3 |
+| Enter, `F` and the arrows inside the fan, Ctrl or Cmd with Z, and with Shift and Z to redo | 5 |
+| `C`, Alt with an arrow, `N` | 6 |
+| `A`, `D`, `S` | 7 |
+| Left and Right on a chart | 8 |
+
+Redo is in `domain.md` but missing from `KEYBOARD.md`. The rules on focus and on what a screen reader hears apply from the first pull request that has the part.
+
+**Tests asked for by `HANDOFF.md`**
+
+| Test | PR |
+|---|---|
+| Contrast pairs | 1 |
+| Accessibility on every screen | 1, then each one |
+| Lint rule | 1 |
+| Text and cards never overlap | 3 |
+| Arranging leaves placed cards alone | 3, again in 6 |
+| Board without a mouse | Moving around in 3, open, fan and undo in 5, the rest in 6 |
+| Averages match the table | 8, 9, 10 |
+| Marker in unproven cards | 9, 10, and on the real report in 12 |
+
+**Phase 2 and what other tasks moved here**
+
+| Line | Where |
+|---|---|
+| Every screen and animation | All, except what isn't drawn |
+| Low-effects mode | 4 |
+| Real schema and ops, forty incidents, long names | 3 |
+| Final look of login and sessions, contrast check | 1 |
+| Operator's text file, About page | 2 |
+| Theme switch, Plain tone | [Out of scope](#out-of-scope) |
+| WASM build, 200-card and idle tests | 4 |
+| Time limit | At the top |
+
+## Tests
+
+| Test | What it proves |
+|---|---|
+| Vitest on each component | Every state, its keys and its focus |
+| Contrast, from `contrast.json` and the token file | Text can be read |
+| `axe` in Playwright, each screen and state | No accessibility findings. Cards faded on purpose are left out. |
+| Random boards through the arranging function | No overlap, placed cards never move |
+| Boxes on the forty-incident board, read in a real browser at six zoom levels | The same with real text and fonts |
+| Cases written by `core`, run in TypeScript | Both sides apply ops and refuse links alike |
+| Random changes, undone then redone | Nothing is lost |
+| Playwright without a mouse | The board can be used by keyboard alone |
+| Count of requested frames on an idle board | It really sleeps |
+| Chart averages against the table | The report doesn't contradict itself |
+| Marker search in every version and preview | Nothing unproven gets out |
+| Text file: good, bad and hostile lines | An operator can't break the app |
+| Policy test in `crates/api` | Only the two approved additions were made |
+
+## Checks
+
+- `just check` before each push, `just merge-check` on the final commit of each pull request.
+- Playwright runs Casebook in Chromium, Firefox and WebKit: three runs instead of six.
+- I compare every screen with its drawing in the browser. There is no automatic picture comparison, since fonts differ per machine.
+- A fresh session reviews each diff against this plan and `design/`.
+- No limit, expected result or lint setting is loosened. The new limits and the lint rule are additions.
+
+## Libraries
+
+Already chosen in `docs/`, added when first used: Base UI (1), React Flow, Zustand and Motion (3), PixiJS (4), uPlot (8), react-markdown (10). TanStack Virtual isn't needed by any drawn screen; it waits for the script tree in task 6.
+
+All are MIT, checked on npm. Current docs are read again before each one is used.
+
+## Docs to fix
+
+`design-docs` brings the rules in line with the design. This task only records what it settles, in the pull request that settles it:
+
+| File | Change | PR |
+|---|---|---|
+| `frontend.md` | Typeface limits | 1 |
+| `architecture.md` | How the operator's text file works, and its place in the configuration | 2 |
+| `frontend.md` | Where arranging runs, how the 350 kB is checked | 3 |
+| `architecture.md`, `development.md` | WASM in the build and in the setup, the two policy additions | 4, 6 |
+| `decisions.md` | One line for each approved decision above | The one that uses it |
+
+## Steps
+
+1. Approval of this plan. Rename the branch to `front-end`.
+2. Pull requests 1 and 2. They can start at once.
+3. When task 7 is merged: 3, then 4 to 10 in order.
+4. In each: tests with the code, compare with the drawing, review by a fresh session, `just merge-check`, open the pull request, stop.
+
+If task 7 is late, pull request 3's arranging function can be built first, because it needs only sizes and positions.
+
+## If time runs out
+
+Cut in this order, the first two as `product.md` says:
+
+1. Sway. Threads still hang and draw themselves.
+2. The Discussion tab.
+3. Slide preview. Task 20 needs it, v0 doesn't.
+4. Drawing on a file by hand.
+5. New run moves to task 6, which needs the page anyway. Its chart is then built in 9, because the report needs it.
+
+Never cut: keyboard, accessibility, undo, the marker tests, and the rule on placed cards.
+
+## Risks and assumptions
+
+- **Task 7 decides the types.** If they differ from "Data model" in `HANDOFF.md`, pull requests 3 to 10 follow the types, and I list what changed.
+- **`design-docs` isn't approved yet.** Decisions 1, 7 and 8 lean on it. Rows here follow what is approved there.
+- **The limit is tight.** It assumes task 7 is merged by 30 December and pull requests are reviewed within a day. `just merge-check` takes about 30 minutes, ten times.
+- **WASM size is unknown.** The first step of pull request 4 is a small rope, measured before anything is built on it.
+- **PixiJS needs an extra import** under our policy, because it normally builds code at run time. Tested in all three browsers first.
+- **"Files" everywhere**, although Casebook's prototype says "plates".
+- **Failed runs get a square**, as `CONTRAST.md` says, although the screenshots show round dots.
+- **Wrong fake.** Passing tests here don't prove the server hides anything. Tasks 9 and 12 repeat the visibility tests on the real one.
+
+## Evidence
+
+Filled in per pull request.
+
+## Noticed, not done
+
+- No task builds the Settings page.
+- No task names the banish and obliterate dialogs, though they are in v0.
+- The italic of Old Standard TT is in `design/fonts/`, but no style there uses it.
