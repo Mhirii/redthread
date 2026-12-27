@@ -1,0 +1,89 @@
+/* What every browser test gets: a person of its own, an address of its own, and a failure if a
+   page breaks its content security policy. */
+// oxlint-disable no-empty-pattern -- Playwright reads what a fixture needs from this pattern
+import { execFileSync } from "node:child_process";
+import { randomInt, randomUUID } from "node:crypto";
+
+import { test as base, expect } from "@playwright/test";
+
+import { text } from "../src/text/en.ts";
+
+export { expect, text };
+export const password = "correct horse battery staple";
+const otherBrowser = "Mozilla/5.0 (Windows NT 10.0; rv:140.0) Gecko/20100101 Firefox/140.0";
+
+export const test = base.extend({
+  // Failed logins are counted per address, so tests must not share one.
+  address: async ({}, use) => {
+    await use(`10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`);
+  },
+
+  // Made by the binary's own command, like any user.
+  email: async ({}, use) => {
+    const email = `e2e-${randomUUID()}@example.com`;
+    execFileSync(process.env.E2E_BINARY, ["user", "add", email], {
+      input: `${password}\n`,
+      env: { DATABASE_URL: process.env.E2E_DATABASE_URL },
+      stdio: ["pipe", "ignore", "pipe"],
+    });
+    await use(email);
+  },
+
+  violations: [
+    async ({}, use) => {
+      const violations = [];
+      await use(violations);
+      expect(violations, "the content security policy was broken").toEqual([]);
+    },
+    { auto: true },
+  ],
+
+  context: async ({ context, address, violations }, use) => {
+    await context.setExtraHTTPHeaders({ "X-Forwarded-For": address });
+    await context.exposeFunction("reportViolation", (violation) => violations.push(violation));
+    await context.addInitScript(() => {
+      document.addEventListener("securitypolicyviolation", (event) => {
+        void window.reportViolation(`${event.violatedDirective} ${event.blockedURI}`);
+      });
+    });
+    await use(context);
+  },
+
+  // The same person, logged in from somewhere else.
+  elsewhere: async ({ playwright, baseURL, address, email }, use) => {
+    const opened = [];
+    await use(async () => {
+      const session = await playwright.request.newContext({
+        baseURL,
+        extraHTTPHeaders: {
+          Origin: baseURL,
+          "User-Agent": otherBrowser,
+          "X-Forwarded-For": address,
+        },
+      });
+      opened.push(session);
+      const reply = await session.post("/api/auth/login", { data: { email, password } });
+      expect(reply.status()).toBe(204);
+      return {
+        /** 204 while the session lives, 401 once it has ended. */
+        refresh: async () => (await session.post("/api/auth/refresh")).status(),
+      };
+    });
+    await Promise.all(opened.map((session) => session.dispose()));
+  },
+});
+
+export const heading = (page, name) => page.getByRole("heading", { name, exact: true });
+export const button = (page, name) => page.getByRole("button", { name, exact: true });
+
+export async function submitLogin(page, email, secret) {
+  await page.getByLabel(text.login.email, { exact: true }).fill(email);
+  await page.getByLabel(text.login.password, { exact: true }).fill(secret);
+  await button(page, text.login.submit).click();
+}
+
+export async function logIn(page, email) {
+  await page.goto("/login");
+  await submitLogin(page, email, password);
+  await expect(heading(page, text.sessions.title)).toBeVisible();
+}

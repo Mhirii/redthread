@@ -41,6 +41,12 @@ const CHECKS = {
     after: ["packages", "rust tests"],
     heavy: true,
   },
+  playwright: {
+    run: "node scripts/e2e.mjs",
+    // It builds both again, and the budget check writes the same front end files.
+    after: ["packages", "bundle budget", "rust tests", "worktree environments"],
+    heavy: true,
+  },
 };
 
 const heavy = process.argv.includes("--heavy");

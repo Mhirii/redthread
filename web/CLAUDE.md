@@ -9,3 +9,5 @@ React front end. See [frontend.md](../docs/frontend.md).
 - Files in `src/generated/` are never edited by hand, and files in `src/routes/` stay thin. To write
   the API types again: `REGENERATE_TYPES=1 cargo test -p redthread-api generated`.
 - A lint exception carries its reason: `// oxlint-disable-next-line <rule> -- <why>`.
+- Browser tests run against the built binary: `node scripts/e2e.mjs`, after installing the browsers once
+  with `pnpm --dir web exec playwright install chromium firefox webkit`.
