@@ -35,7 +35,8 @@ pub enum Op {
     AddNode {
         id: NodeId,
         home: Option<Home>,
-        level: Level,
+        /// Empty: the usual level for its kind.
+        level: Option<Level>,
         content: NodeContent,
     },
     EditNode {

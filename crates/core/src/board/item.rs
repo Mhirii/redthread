@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    Link, LinkId, Node, NodeId, Paragraph, ParagraphId, ProblemId, Proposal, ProposalId, Seq,
-    Verification,
+    Link, LinkContent, LinkId, Node, NodeContent, NodeId, Paragraph, ParagraphId, Part, ProblemId,
+    Proposal, ProposalId, Seq, Verification,
 };
 use crate::UserId;
 
@@ -99,4 +99,116 @@ pub struct Problem {
 pub struct Place {
     pub x: i32,
     pub y: i32,
+}
+
+/// What problems, cards and links have in common: content that a person checks and publishes.
+pub(super) trait BoardItem {
+    type Id: Copy + Ord;
+    type Content: Clone + PartialEq;
+
+    fn state(&mut self) -> ItemState<'_, Self::Content>;
+    fn item(id: Self::Id) -> ItemId;
+    fn content_part(id: Self::Id, was: Self::Content, verified: Option<Verification>) -> Part;
+}
+
+pub(super) struct ItemState<'a, C> {
+    pub content: &'a mut C,
+    pub visibility: &'a mut Visibility<C>,
+    pub verified: &'a mut Option<Verification>,
+    pub content_seq: &'a mut Seq,
+}
+
+impl<C: PartialEq> ItemState<'_, C> {
+    /// Puts back content and returns what it replaced. On a public item, old content counts as
+    /// checked only if it is what viewers see.
+    pub fn put_content(
+        &mut self,
+        content: C,
+        verified: Option<Verification>,
+    ) -> (C, Option<Verification>) {
+        let checked = match &*self.visibility {
+            Visibility::Public { shown, .. } => *shown == content,
+            _ => true,
+        };
+        let verified = verified.filter(|_| checked);
+        (
+            std::mem::replace(self.content, content),
+            std::mem::replace(self.verified, verified),
+        )
+    }
+
+    /// Leaves a public item alone: what viewers see stays checked.
+    pub fn put_verified(&mut self, back: Option<Verification>) -> Option<Verification> {
+        if self.visibility.is_public() {
+            *self.verified
+        } else {
+            std::mem::replace(self.verified, back)
+        }
+    }
+}
+
+impl BoardItem for Problem {
+    type Id = ProblemId;
+    type Content = String;
+
+    fn state(&mut self) -> ItemState<'_, String> {
+        ItemState {
+            content: &mut self.name,
+            visibility: &mut self.visibility,
+            verified: &mut self.verified,
+            content_seq: &mut self.content_seq,
+        }
+    }
+
+    fn item(id: ProblemId) -> ItemId {
+        ItemId::Problem(id)
+    }
+
+    fn content_part(id: ProblemId, was: String, verified: Option<Verification>) -> Part {
+        Part::ProblemName { id, was, verified }
+    }
+}
+
+impl BoardItem for Node {
+    type Id = NodeId;
+    type Content = NodeContent;
+
+    fn state(&mut self) -> ItemState<'_, NodeContent> {
+        ItemState {
+            content: &mut self.content,
+            visibility: &mut self.visibility,
+            verified: &mut self.verified,
+            content_seq: &mut self.content_seq,
+        }
+    }
+
+    fn item(id: NodeId) -> ItemId {
+        ItemId::Node(id)
+    }
+
+    fn content_part(id: NodeId, was: NodeContent, verified: Option<Verification>) -> Part {
+        Part::NodeContent { id, was, verified }
+    }
+}
+
+impl BoardItem for Link {
+    type Id = LinkId;
+    type Content = LinkContent;
+
+    fn state(&mut self) -> ItemState<'_, LinkContent> {
+        ItemState {
+            content: &mut self.content,
+            visibility: &mut self.visibility,
+            verified: &mut self.verified,
+            content_seq: &mut self.content_seq,
+        }
+    }
+
+    fn item(id: LinkId) -> ItemId {
+        ItemId::Link(id)
+    }
+
+    fn content_part(id: LinkId, was: LinkContent, verified: Option<Verification>) -> Part {
+        Part::LinkContent { id, was, verified }
+    }
 }

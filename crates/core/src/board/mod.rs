@@ -4,7 +4,11 @@
 
 mod actor;
 mod amount;
+mod apply;
+mod change;
 mod conversation;
+mod error;
+mod format;
 mod ids;
 mod item;
 mod limits;
@@ -14,10 +18,19 @@ mod op;
 mod paragraph;
 mod proposal;
 mod record;
+mod rules;
+mod sight;
+mod stale;
+mod undo;
+mod who;
 
 pub use actor::*;
 pub use amount::*;
+pub use apply::apply;
+pub use change::{Action, Batch, change};
 pub use conversation::*;
+pub use error::OpError;
+pub use format::{ReadError, read_record, write_record};
 pub use ids::*;
 pub use item::*;
 pub use limits::*;
@@ -27,3 +40,6 @@ pub use op::*;
 pub use paragraph::*;
 pub use proposal::*;
 pub use record::*;
+pub use sight::Subject;
+pub use stale::is_stale;
+pub use undo::{UndoError, next_redo, next_undo, undo};

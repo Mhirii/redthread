@@ -1,0 +1,355 @@
+//! Undo between people. Most of these sequences came from checking the plan.
+
+use redthread_core::*;
+
+use crate::help::*;
+use crate::rules::full;
+
+fn changed(item: Subject, by: Actor) -> impl Fn(&UndoError) -> bool {
+    move |error| {
+        let UndoError::ChangedSince {
+            item: it, by: who, ..
+        } = error
+        else {
+            return false;
+        };
+        (*it, &**who) == (item, &by)
+    }
+}
+
+fn needed(item: Subject, by: Actor) -> UndoError {
+    let by = Box::new(by);
+    UndoError::NeededBy { item, by }
+}
+
+/// Ana does this, then Ben that, and Ana undoes hers.
+fn between(ana: Vec<Op>, ben: Vec<Op>) -> (Campaign, Result<BatchId, UndoError>) {
+    let mut campaign = full();
+    let batch = campaign.try_do(&person(ANA), ana).unwrap();
+    campaign.try_do(&person(BEN), ben).unwrap();
+    let before = campaign.board.clone();
+    let result = campaign.undo(ANA, batch);
+    if result.is_err() {
+        assert_eq!(campaign.board, before);
+    }
+    (campaign, result)
+}
+
+fn title(campaign: &Campaign, id: u128) -> &str {
+    &campaign.board.nodes()[&NodeId(id)].content.title
+}
+
+fn move_to(id: u128, problem: u128) -> Op {
+    Op::MoveNode {
+        id: NodeId(id),
+        home: Home {
+            problem: ProblemId(problem),
+            place: None,
+        },
+    }
+}
+
+fn level(item: ItemId, level: Level) -> Op {
+    Op::SetLevel { item, level }
+}
+
+fn remove(id: u128) -> Op {
+    Op::RemoveNode { id: NodeId(id) }
+}
+
+fn verify(item: ItemId) -> Op {
+    Op::Verify { item }
+}
+
+fn publish(item: ItemId) -> Op {
+    Op::Publish { item }
+}
+
+#[test]
+fn it_stops_only_on_the_same_part() {
+    let card = Subject::Node(NodeId(10));
+    let (campaign, result) = between(vec![retitle(10, "a")], vec![move_to(10, 2)]);
+    result.unwrap();
+    assert_eq!(title(&campaign, 10), "A title");
+
+    for theirs in [retitle(10, "b"), verify(node(10)), remove(10)] {
+        let (_, result) = between(vec![retitle(10, "a")], vec![theirs]);
+        let error = result.unwrap_err();
+        assert!(changed(card, person(BEN))(&error), "{error:?}");
+    }
+    // Undoing an "add" would lose whatever someone did to it.
+    let (_, result) = between(vec![add(99, symptom(1))], vec![move_to(99, 2)]);
+    let card = Subject::Node(NodeId(99));
+    assert!(changed(card, person(BEN))(&result.unwrap_err()));
+}
+
+#[test]
+fn a_change_that_was_undone_is_not_in_the_way() {
+    let mut campaign = full();
+    let mine = campaign
+        .try_do(&person(ANA), vec![retitle(10, "a")])
+        .unwrap();
+    let theirs = campaign
+        .try_do(&person(BEN), vec![retitle(10, "b")])
+        .unwrap();
+    let undone = campaign.undo(BEN, theirs).unwrap();
+    campaign.clone().undo(ANA, mine).unwrap();
+    campaign.undo(BEN, undone).unwrap();
+    let error = campaign.undo(ANA, mine).unwrap_err();
+    assert!(changed(Subject::Node(NodeId(10)), person(BEN))(&error));
+}
+
+#[test]
+fn it_never_takes_away_what_others_built_on() {
+    let supports = link(1, 20, 99, LinkKind::Supports);
+    let (_, result) = between(vec![add(99, hypothesis())], vec![supports]);
+    let arrow = Subject::Link(LinkId(1));
+    assert_eq!(result, Err(needed(arrow, person(BEN))));
+
+    let mut card = add(99, symptom(1));
+    if let Op::AddNode { home, .. } = &mut card {
+        *home = Some(Home {
+            problem: ProblemId(3),
+            place: None,
+        });
+    }
+    let card_id = Subject::Node(NodeId(99));
+    let (_, result) = between(vec![add_problem(3)], vec![card]);
+    assert_eq!(result, Err(needed(card_id, person(BEN))));
+    let (_, result) = between(vec![add_problem(3)], vec![move_to(10, 3)]);
+    let moved = Subject::Node(NodeId(10));
+    assert_eq!(result, Err(needed(moved, person(BEN))));
+
+    // A role that a new link depends on.
+    let role = Op::SetRole {
+        id: NodeId(30),
+        role: CardRole::RootCause,
+    };
+    let fix = link(1, 50, 30, LinkKind::Fixes);
+    let (_, result) = between(vec![role], vec![fix]);
+    assert_eq!(result, Err(needed(arrow, person(BEN))));
+}
+
+#[test]
+fn a_merge_is_not_redone_over_a_new_card() {
+    let mut campaign = full();
+    let merge = Op::MergeProblems {
+        from: ProblemId(1),
+        into: ProblemId(2),
+    };
+    let batch = campaign.try_do(&person(ANA), vec![merge]).unwrap();
+    let undone = campaign.undo(ANA, batch).unwrap();
+    campaign.clone().undo(ANA, undone).unwrap();
+    let card = add(99, symptom(1));
+    campaign.try_do(&person(BEN), vec![card]).unwrap();
+    let result = campaign.undo(ANA, undone);
+    let card = Subject::Node(NodeId(99));
+    assert_eq!(result, Err(needed(card, person(BEN))));
+}
+
+#[test]
+fn a_link_doesnt_come_back_without_its_card() {
+    let mut campaign = full();
+    let supports = link(1, 20, 30, LinkKind::Supports);
+    campaign.try_do(&person(ANA), vec![supports]).unwrap();
+    let cut = Op::RemoveLink { id: LinkId(1) };
+    let batch = campaign.try_do(&person(ANA), vec![cut]).unwrap();
+    let mut gone = campaign.clone();
+    gone.try_do(&person(BEN), vec![remove(20)]).unwrap();
+    let error = gone.undo(ANA, batch).unwrap_err();
+    assert!(changed(Subject::Node(NodeId(20)), person(BEN))(&error));
+
+    campaign.undo(ANA, batch).unwrap();
+    assert!(campaign.board.links().contains_key(&LinkId(1)));
+}
+
+#[test]
+fn it_never_closes_a_circle_or_repeats_a_link() {
+    let mut campaign = full();
+    let causes = link(1, 30, 31, LinkKind::Causes);
+    campaign.try_do(&person(ANA), vec![causes]).unwrap();
+    let cut = Op::RemoveLink { id: LinkId(1) };
+    let batch = campaign.try_do(&person(ANA), vec![cut]).unwrap();
+    for (from, to, error) in [(31, 30, OpError::Circle), (30, 31, OpError::DuplicateLink)] {
+        let mut copy = campaign.clone();
+        let theirs = link(2, from, to, LinkKind::Causes);
+        copy.try_do(&person(BEN), vec![theirs]).unwrap();
+        let result = copy.undo(ANA, batch);
+        assert_eq!(result, Err(UndoError::Refused(error)));
+    }
+}
+
+/// What is hidden from someone is never named to them.
+#[test]
+fn it_says_nothing_about_hidden_items() {
+    let mut campaign = full();
+    let bens = add(99, hypothesis());
+    campaign.try_do(&person(BEN), vec![bens]).unwrap();
+    let hide = level(node(99), Level::Private);
+    for then in [vec![], vec![retitle(99, "b")], vec![remove(99)]] {
+        let mut copy = campaign.clone();
+        let mine = vec![retitle(99, "a")];
+        let batch = copy.try_do(&person(ANA), mine).unwrap();
+        let theirs = [vec![hide.clone()], then].concat();
+        copy.try_do(&person(BEN), theirs).unwrap();
+        assert_eq!(copy.undo(ANA, batch), Err(UndoError::Hidden));
+    }
+
+    // A private link to a card that Ana adds and then takes back.
+    let mut private = link(1, 20, 98, LinkKind::Supports);
+    if let Op::AddLink { level, .. } = &mut private {
+        *level = Level::Private;
+    }
+    let (_, result) = between(vec![add(98, hypothesis())], vec![private]);
+    assert_eq!(result, Err(UndoError::Hidden));
+
+    // A link that came back would join a card that Ana can no longer see.
+    let mut copy = campaign.clone();
+    let supports = link(1, 20, 99, LinkKind::Supports);
+    copy.try_do(&person(ANA), vec![supports]).unwrap();
+    let cut = Op::RemoveLink { id: LinkId(1) };
+    let batch = copy.try_do(&person(ANA), vec![cut]).unwrap();
+    copy.try_do(&person(BEN), vec![hide]).unwrap();
+    assert_eq!(copy.undo(ANA, batch), Err(UndoError::Hidden));
+}
+
+/// Others' private items that moved or went along with a change come back with it.
+#[test]
+fn it_brings_back_hidden_items_without_a_word() {
+    let mut campaign = full();
+    let mut arrow = link(1, 20, 30, LinkKind::Supports);
+    if let Op::AddLink { level, .. } = &mut arrow {
+        *level = Level::Private;
+    }
+    let ops = vec![arrow, add(99, symptom(1)), level(node(99), Level::Private)];
+    campaign.try_do(&person(BEN), ops).unwrap();
+    let merge = Op::MergeProblems {
+        from: ProblemId(1),
+        into: ProblemId(2),
+    };
+    let before = campaign.board.clone();
+    let ops = vec![merge, remove(20)];
+    let batch = campaign.try_do(&person(ANA), ops).unwrap();
+    assert!(campaign.board.links().is_empty());
+    campaign.undo(ANA, batch).unwrap();
+    let homes = |board: &Board| board.nodes()[&NodeId(99)].home;
+    assert_eq!(homes(&campaign.board), homes(&before));
+    let link = &campaign.board.links()[&LinkId(1)];
+    assert_eq!(link.visibility, Visibility::Private { owner: BEN });
+}
+
+#[test]
+fn what_is_public_is_not_undone() {
+    let mut campaign = full();
+    let added = campaign
+        .try_do(&person(ANA), vec![add(99, symptom(1))])
+        .unwrap();
+    let ops = vec![verify(node(99)), publish(node(99))];
+    let published = campaign.try_do(&person(ANA), ops).unwrap();
+    // Taking back the check changes nothing: viewers still see a checked version.
+    campaign.undo(ANA, published).unwrap();
+    let card = &campaign.board.nodes()[&NodeId(99)];
+    assert!(matches!(card.visibility, Visibility::Public { .. }));
+    assert!(card.verified.is_some());
+    let result = campaign.undo(ANA, added);
+    assert_eq!(result, Err(UndoError::Public(node(99))));
+
+    // It comes back internal, and has to be published on purpose.
+    let removed = campaign.try_do(&person(ANA), vec![remove(99)]).unwrap();
+    campaign.undo(ANA, removed).unwrap();
+    let card = &campaign.board.nodes()[&NodeId(99)];
+    assert_eq!(card.visibility, Visibility::Internal);
+    campaign.undo(ANA, added).unwrap();
+}
+
+#[test]
+fn a_level_is_not_undone_on_a_public_item() {
+    let mut campaign = full();
+    let hide = level(node(10), Level::Private);
+    campaign.try_do(&person(ANA), vec![hide]).unwrap();
+    let show = level(node(10), Level::Internal);
+    let batch = campaign.try_do(&person(ANA), vec![show]).unwrap();
+    let ops = vec![verify(node(10)), publish(node(10))];
+    campaign.try_do(&person(ANA), ops).unwrap();
+    let result = campaign.undo(ANA, batch);
+    assert_eq!(result, Err(UndoError::Public(node(10))));
+}
+
+#[test]
+fn an_undone_edit_is_checked_only_if_viewers_see_it() {
+    let mut campaign = full();
+    let ops = vec![verify(node(10)), publish(node(10))];
+    campaign.try_do(&person(ANA), ops).unwrap();
+    let first = campaign
+        .try_do(&person(ANA), vec![retitle(10, "a")])
+        .unwrap();
+    let mut back = campaign.clone();
+    back.undo(ANA, first).unwrap();
+    assert!(back.board.nodes()[&NodeId(10)].verified.is_some());
+
+    // Ana's own check shows "a" to viewers. Undo leaves that, and the old title waits.
+    let check = vec![verify(node(10))];
+    campaign.try_do(&person(ANA), check).unwrap();
+    campaign.undo(ANA, first).unwrap();
+    let card = &campaign.board.nodes()[&NodeId(10)];
+    assert_eq!(card.content.title, "A title");
+    assert_eq!(card.verified, None);
+    let Visibility::Public { shown, .. } = &card.visibility else {
+        panic!()
+    };
+    assert_eq!(shown.title, "a");
+}
+
+#[test]
+fn you_undo_your_own_changes_and_those_of_your_ai() {
+    let mut campaign = full();
+    let started = campaign
+        .try_do(&algorithm(Some(ANA)), vec![add(99, symptom(1))])
+        .unwrap();
+    let alone = campaign
+        .try_do(&algorithm(None), vec![add(98, symptom(1))])
+        .unwrap();
+    let note = campaign
+        .try_do(&agent(ANA), vec![add(97, NodeKind::Note)])
+        .unwrap();
+    for id in [started, alone, note] {
+        assert_eq!(campaign.clone().undo(BEN, id), Err(UndoError::NotYours));
+    }
+    assert_eq!(next_undo(&campaign.log, ANA), Some(note));
+    assert_eq!(next_undo(&campaign.log, BEN), None);
+    let undone = campaign.undo(ANA, note).unwrap();
+    assert_eq!(
+        campaign.clone().undo(ANA, note),
+        Err(UndoError::AlreadyUndone)
+    );
+    assert_eq!(next_undo(&campaign.log, ANA), Some(started));
+    assert_eq!(next_redo(&campaign.log, ANA), Some(undone));
+    assert_eq!(campaign.clone().undo(ANA, alone), Err(UndoError::NotYours));
+    let redone = campaign.undo(ANA, undone).unwrap();
+    assert_eq!(next_undo(&campaign.log, ANA), Some(redone));
+    assert_eq!(next_redo(&campaign.log, ANA), None);
+
+    // An AI can't undo, not even its own changes.
+    let batch = campaign.batch(&agent(ANA));
+    let (last, earlier) = campaign.log.split_last().unwrap();
+    assert!(!earlier.is_empty());
+    let result = undo(&campaign.board, &batch, std::slice::from_ref(last), &[]);
+    assert_eq!(result.map(|_| ()), Err(UndoError::NotYours));
+}
+
+#[test]
+fn a_new_change_ends_redo_and_a_suggestion_doesnt() {
+    let mut campaign = full();
+    let batch = campaign
+        .try_do(&person(ANA), vec![retitle(10, "a")])
+        .unwrap();
+    let undone = campaign.undo(ANA, batch).unwrap();
+    let base = campaign.board.seq();
+    let suggestion = propose(1, base, vec![retitle(11, "b")]);
+    campaign.try_do(&agent(ANA), vec![suggestion]).unwrap();
+    assert_eq!(next_redo(&campaign.log, ANA), Some(undone));
+    campaign
+        .try_do(&person(ANA), vec![retitle(11, "c")])
+        .unwrap();
+    assert_eq!(next_redo(&campaign.log, ANA), None);
+}

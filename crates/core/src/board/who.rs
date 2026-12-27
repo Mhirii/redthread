@@ -1,0 +1,140 @@
+//! Who may do what. The choices most likely to change each have one function here:
+//! what an AI or algorithm writes directly (`writes_directly`), whether an AI can accept
+//! (`may_accept`), and that notes start private (`first_level`).
+
+use super::{
+    Actor, Board, Filled, ItemId, Level, Node, NodeId, NodeKind, ObservedTime, Op, OpError,
+    ParagraphId, Proposal, TimeSource, Visibility,
+};
+
+/// The level of a new item when nobody chose one.
+pub(super) fn first_level(kind: &NodeKind, actor: &Actor) -> Level {
+    match kind {
+        NodeKind::Note if actor.user().is_some() => Level::Private,
+        _ => Level::Internal,
+    }
+}
+
+/// Whether the actor may do this without a proposal.
+pub(super) fn may_do(board: &Board, actor: &Actor, op: &Op) -> Result<(), OpError> {
+    if actor.is_person() || writes_directly(board, actor, op)? {
+        keeps_what_a_person_entered(board, actor, op)
+    } else {
+        Err(OpError::NotAllowed)
+    }
+}
+
+/// What an AI or an algorithm writes without a proposal. Everything else has to be proposed.
+fn writes_directly(board: &Board, actor: &Actor, op: &Op) -> Result<bool, OpError> {
+    let user = actor.user();
+    let node = |id: &NodeId| board.node_for(user, *id);
+    let agent = matches!(actor, Actor::Agent { .. });
+    Ok(match op {
+        Op::Propose { .. } | Op::WriteParagraph { .. } => true,
+
+        Op::AddNode { content, .. } => match content.kind {
+            NodeKind::Note => agent,
+            NodeKind::Symptom { .. } => !agent,
+            _ => false,
+        },
+        Op::AddProblem { .. } => !agent,
+        Op::SetFindings { id, .. } => {
+            node(id)?;
+            !agent
+        }
+
+        // `resolve_proposal` checks the `approve` permission, as it does for accepting.
+        Op::DecideProposal { .. } => agent,
+        Op::SetLevel { item, level } => agent && is_less_visible(board, actor, *item, *level)?,
+        Op::EditNode { id, title, body } => {
+            let open = matches!(
+                node(id)?.content.kind,
+                NodeKind::Evidence {
+                    body_by: Filled::Open,
+                    ..
+                }
+            );
+            agent && open && title.is_none() && body.is_some()
+        }
+        Op::SetTime { id, time } => {
+            let open = time_of(node(id)?).is_none();
+            agent && open && time.is_some()
+        }
+        Op::SetSide { id, .. } => {
+            let link = board.link_for(user, *id)?;
+            agent && link.content.side_by == Filled::Open
+        }
+        _ => false,
+    })
+}
+
+fn is_less_visible(
+    board: &Board,
+    actor: &Actor,
+    item: ItemId,
+    level: Level,
+) -> Result<bool, OpError> {
+    fn rank<T>(visibility: &Visibility<T>) -> u8 {
+        match visibility {
+            Visibility::Private { .. } => 0,
+            Visibility::Internal => 1,
+            Visibility::Public { .. } => 2,
+        }
+    }
+    let now = match item {
+        ItemId::Problem(id) => rank(&board.problem(id)?.visibility),
+        ItemId::Node(id) => rank(&board.node_for(actor.user(), id)?.visibility),
+        ItemId::Link(id) => rank(&board.link_for(actor.user(), id)?.visibility),
+    };
+    let wanted = match level {
+        Level::Private => 0,
+        Level::Internal => 1,
+    };
+    Ok(wanted < now)
+}
+
+/// Whether the actor may accept this proposal. An AI also needs the `approve` permission, which
+/// `service` checks. With it, an AI can confirm a hypothesis or a root cause.
+pub(super) fn may_accept(actor: &Actor, proposal: &Proposal) -> Result<(), OpError> {
+    let allowed = match actor {
+        Actor::Person { .. } => true,
+        Actor::Agent { .. } => !proposal.publishes(),
+        Actor::Algorithm { .. } => false,
+    };
+    allowed.then_some(()).ok_or(OpError::NotAllowed)
+}
+
+/// Holds for what an AI does directly and for what it accepts.
+pub(super) fn keeps_what_a_person_entered(
+    board: &Board,
+    actor: &Actor,
+    op: &Op,
+) -> Result<(), OpError> {
+    if actor.is_person() {
+        return Ok(());
+    }
+    let entered = match op {
+        Op::SetTime { id, .. } => {
+            let time = time_of(board.node_for(actor.user(), *id)?);
+            time.is_some_and(|time| time.source == TimeSource::Human)
+        }
+        Op::WriteParagraph { id, .. } | Op::RemoveParagraph { id } => edited(board, *id),
+        _ => false,
+    };
+    if entered {
+        return Err(OpError::EnteredByAPerson);
+    }
+    Ok(())
+}
+
+fn time_of(node: &Node) -> Option<ObservedTime> {
+    match node.content.kind {
+        NodeKind::Symptom { time, .. } | NodeKind::Evidence { time, .. } => time,
+        _ => None,
+    }
+}
+
+fn edited(board: &Board, id: ParagraphId) -> bool {
+    let paragraph = board.paragraphs.get(&id);
+    paragraph.is_some_and(|paragraph| paragraph.edited_by.is_some())
+}

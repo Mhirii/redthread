@@ -1,0 +1,216 @@
+use std::collections::BTreeSet;
+
+use redthread_core::*;
+
+pub const ANA: UserId = UserId(1);
+pub const BEN: UserId = UserId(2);
+pub const CAMPAIGN: CampaignId = CampaignId(9);
+
+pub fn person(user: UserId) -> Actor {
+    Actor::Person { user }
+}
+
+pub fn agent(on_behalf_of: UserId) -> Actor {
+    Actor::Agent {
+        name: "claude".to_owned(),
+        on_behalf_of,
+    }
+}
+
+pub fn algorithm(started_by: Option<UserId>) -> Actor {
+    Actor::Algorithm {
+        name: "detection".to_owned(),
+        version: "1".to_owned(),
+        started_by,
+    }
+}
+
+/// A board with its whole log.
+#[derive(Clone, Default)]
+pub struct Campaign {
+    pub board: Board,
+    pub log: Vec<OpRecord>,
+    batches: u128,
+}
+
+impl Campaign {
+    pub fn batch(&mut self, actor: &Actor) -> Batch {
+        self.batches += 1;
+        Batch {
+            id: BatchId(self.batches),
+            campaign: CAMPAIGN,
+            actor: actor.clone(),
+            at: Timestamp::from_millis(i64::try_from(self.batches).unwrap() * 1000),
+        }
+    }
+
+    pub fn act(&mut self, actor: &Actor, action: Action) -> Result<BatchId, OpError> {
+        let batch = self.batch(actor);
+        let (board, records) = change(&self.board, &batch, action)?;
+        self.board = board;
+        self.log.extend(records);
+        Ok(batch.id)
+    }
+
+    pub fn try_do(&mut self, actor: &Actor, ops: Vec<Op>) -> Result<BatchId, OpError> {
+        self.act(actor, Action::Do(ops))
+    }
+
+    pub fn accept(&mut self, actor: &Actor, ids: &[u128]) -> Result<BatchId, OpError> {
+        let ids = ids.iter().map(|id| ProposalId(*id)).collect();
+        self.act(actor, Action::Accept(ids))
+    }
+
+    pub fn undo(&mut self, user: UserId, id: BatchId) -> Result<BatchId, UndoError> {
+        let first = self.log.iter().position(|it| it.batch == id).unwrap();
+        let last = self.log.iter().rposition(|it| it.batch == id).unwrap();
+        let batch = self.batch(&person(user));
+        let (undone, later) = (&self.log[first..=last], &self.log[last + 1..]);
+        let (board, records) = undo(&self.board, &batch, undone, later)?;
+        self.board = board;
+        self.log.extend(records);
+        Ok(batch.id)
+    }
+}
+
+pub fn runs(ids: &[u128]) -> BTreeSet<RunId> {
+    ids.iter().map(|id| RunId(*id)).collect()
+}
+
+pub fn window(start: i64, end: i64) -> TimeWindow {
+    let at = Timestamp::from_millis;
+    TimeWindow::new(at(start), at(end)).unwrap()
+}
+
+pub fn time(source: TimeSource) -> Option<ObservedTime> {
+    Some(ObservedTime {
+        window: window(1, 2),
+        source,
+    })
+}
+
+pub fn symptom(run: u128) -> NodeKind {
+    NodeKind::Symptom {
+        run: RunId(run),
+        time: None,
+        measured: None,
+        consequences: Vec::new(),
+    }
+}
+
+pub fn evidence() -> NodeKind {
+    NodeKind::Evidence {
+        run: None,
+        time: None,
+        content: EvidenceContent::File { file: FileId(1) },
+        strokes: Vec::new(),
+        body_by: Filled::Open,
+    }
+}
+
+pub fn hypothesis() -> NodeKind {
+    NodeKind::Hypothesis {
+        runs: runs(&[1]),
+        status: HypothesisStatus::Open,
+        would_settle: String::new(),
+        left_out: None,
+    }
+}
+
+pub fn root_cause() -> NodeKind {
+    NodeKind::RootCause {
+        runs: runs(&[1]),
+        confirmed: None,
+        left_out: None,
+    }
+}
+
+pub fn recommendation() -> NodeKind {
+    NodeKind::Recommendation {
+        status: FixStatus::Open,
+        effort: String::new(),
+        values: Vec::new(),
+    }
+}
+
+pub fn a_change() -> NodeKind {
+    NodeKind::Change {
+        after: None,
+        before: None,
+        values: Vec::new(),
+    }
+}
+
+pub fn question() -> NodeKind {
+    NodeKind::OpenQuestion {
+        impact: 50,
+        answer: None,
+    }
+}
+
+pub fn content(kind: NodeKind) -> NodeContent {
+    NodeContent {
+        title: "A title".to_owned(),
+        body: String::new(),
+        kind,
+    }
+}
+
+/// A card in problem 1, or evidence in none.
+pub fn add(id: u128, kind: NodeKind) -> Op {
+    let home = Home {
+        problem: ProblemId(1),
+        place: None,
+    };
+    let evidence = matches!(kind, NodeKind::Evidence { .. });
+    Op::AddNode {
+        id: NodeId(id),
+        home: (!evidence).then_some(home),
+        level: Some(Level::Internal),
+        content: content(kind),
+    }
+}
+
+pub fn add_problem(id: u128) -> Op {
+    Op::AddProblem {
+        id: ProblemId(id),
+        name: "Slow checkout".to_owned(),
+        place: None,
+    }
+}
+
+pub fn link(id: u128, from: u128, to: u128, kind: LinkKind) -> Op {
+    Op::AddLink {
+        id: LinkId(id),
+        from: NodeId(from),
+        to: NodeId(to),
+        level: Level::Internal,
+        content: LinkContent {
+            kind,
+            rationale: String::new(),
+            side_by: Filled::Open,
+        },
+    }
+}
+
+pub fn retitle(id: u128, title: &str) -> Op {
+    Op::EditNode {
+        id: NodeId(id),
+        title: Some(title.to_owned()),
+        body: None,
+    }
+}
+
+pub fn node(id: u128) -> ItemId {
+    ItemId::Node(NodeId(id))
+}
+
+pub fn propose(id: u128, base: Seq, ops: Vec<Op>) -> Op {
+    Op::Propose {
+        id: ProposalId(id),
+        base_seq: base,
+        ops,
+        reason: "Because".to_owned(),
+        publish_case: None,
+    }
+}
