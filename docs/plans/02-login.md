@@ -185,6 +185,8 @@ Versions and licences read from crates.io and npm on 2026-12-27. `clap`, `serde`
 - **Browser labels** come from a small function of our own. The usual crates haven't been updated in over two years.
 - **Last use** of a session is its last refresh, so it can be 10 minutes behind.
 - **Losing the connection during a refresh** can log that browser out. This is the price of detecting stolen tokens.
+- **Knowing a session ID** is enough to end that session, because a wrong secret is treated as an old one. IDs are in the logs, so whoever reads those can log people out, but never in.
+- **Secret settings** (`DATABASE_URL`, `JWT_KEY`) have no command-line flag, because other users of the machine can see those.
 - **Command output** is plain text in the code, not in the text file, because only the operator sees it.
 
 ### Docs to fix
@@ -208,3 +210,6 @@ Versions and licences read from crates.io and npm on 2026-12-27. `clap`, `serde`
 Filled in at the end: how each acceptance criterion was shown to be true.
 
 ## Noticed, not done
+
+- Changing a password doesn't limit wrong guesses of the current one. Someone at an unlocked browser could keep trying. The plan only limits logins.
+- The architecture test counts dependencies that are only declared for WebAssembly, so `core` can't use the `uuid` crate. Its IDs have their own small text form instead.

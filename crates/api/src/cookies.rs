@@ -1,5 +1,6 @@
 use axum_extra::extract::CookieJar;
 use axum_extra::extract::cookie::{Cookie, SameSite};
+use jiff::SignedDuration;
 use redthread_service::{ACCESS_LIFETIME, REFRESH_LIFETIME, Tokens};
 
 use crate::PublicUrl;
@@ -14,7 +15,7 @@ fn cookie(
     name: &'static str,
     path: &'static str,
     value: String,
-    seconds: i64,
+    lifetime: SignedDuration,
     url: &PublicUrl,
 ) -> Cookie<'static> {
     let mut cookie = Cookie::new(name, value);
@@ -24,9 +25,9 @@ fn cookie(
     // WebKit drops `Secure` cookies on plain HTTP, even on localhost.
     cookie.set_secure(url.is_https());
     // Starts from zero, only to avoid naming the `time` crate that `cookie` uses.
-    let mut lifetime = cookie.max_age().unwrap_or_default();
-    lifetime += std::time::Duration::from_secs(seconds.unsigned_abs());
-    cookie.set_max_age(lifetime);
+    let mut max_age = cookie.max_age().unwrap_or_default();
+    max_age += lifetime.unsigned_abs();
+    cookie.set_max_age(max_age);
     cookie
 }
 
@@ -35,25 +36,31 @@ pub(crate) fn store(jar: CookieJar, tokens: Tokens, url: &PublicUrl) -> CookieJa
         ACCESS,
         ACCESS_PATH,
         tokens.access,
-        ACCESS_LIFETIME.as_secs(),
+        ACCESS_LIFETIME,
         url,
     ));
     match tokens.refresh {
-        Some(token) => jar.add(cookie(
-            REFRESH,
-            REFRESH_PATH,
-            token,
-            REFRESH_LIFETIME.as_secs(),
-            url,
-        )),
+        Some(token) => jar.add(cookie(REFRESH, REFRESH_PATH, token, REFRESH_LIFETIME, url)),
         None => jar,
     }
 }
 
 /// Tells the browser to forget both cookies.
 pub(crate) fn clear(jar: CookieJar, url: &PublicUrl) -> CookieJar {
-    jar.add(cookie(ACCESS, ACCESS_PATH, String::new(), 0, url))
-        .add(cookie(REFRESH, REFRESH_PATH, String::new(), 0, url))
+    jar.add(cookie(
+        ACCESS,
+        ACCESS_PATH,
+        String::new(),
+        SignedDuration::ZERO,
+        url,
+    ))
+    .add(cookie(
+        REFRESH,
+        REFRESH_PATH,
+        String::new(),
+        SignedDuration::ZERO,
+        url,
+    ))
 }
 
 pub(crate) fn access_token(jar: &CookieJar) -> Option<&str> {
@@ -62,4 +69,27 @@ pub(crate) fn access_token(jar: &CookieJar) -> Option<&str> {
 
 pub(crate) fn refresh_token(jar: &CookieJar) -> Option<&str> {
     jar.get(REFRESH).map(Cookie::value)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cookies_are_secure_when_the_public_address_is_https() {
+        for (address, secure) in [
+            ("https://red.example.com", true),
+            ("http://red.localhost", false),
+        ] {
+            let url = PublicUrl::parse(address, false).unwrap();
+            let tokens = Tokens {
+                access: "a".to_owned(),
+                refresh: Some("r".to_owned()),
+            };
+            let jar = store(CookieJar::new(), tokens, &url);
+            for name in [ACCESS, REFRESH] {
+                assert_eq!(jar.get(name).unwrap().secure(), Some(secure));
+            }
+        }
+    }
 }

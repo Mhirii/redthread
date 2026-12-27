@@ -3,11 +3,11 @@
 use redthread_service::{MIN_PASSWORD_LENGTH, Operator};
 use redthread_storage::Store;
 
-use crate::config::{Database, UserCommand, WorkspaceCommand};
+use crate::config::{UserCommand, WorkspaceCommand, secret};
 use crate::run::Result;
 
-async fn operator(database: &Database) -> Result<Operator> {
-    let store = Store::connect(&database.url, 2).await?;
+async fn operator() -> Result<Operator> {
+    let store = Store::connect(&secret("DATABASE_URL")?, 2).await?;
     // The first command can come before the first server.
     store.migrate().await?;
     Ok(Operator::new(store))
@@ -23,8 +23,8 @@ fn read_password() -> Result<String> {
 
 pub async fn workspace(command: WorkspaceCommand) -> Result<()> {
     match command {
-        WorkspaceCommand::Create { name, database } => {
-            operator(&database).await?.create_workspace(&name).await?;
+        WorkspaceCommand::Create { name } => {
+            operator().await?.create_workspace(&name).await?;
             println!("Workspace created.");
         }
     }
@@ -33,8 +33,8 @@ pub async fn workspace(command: WorkspaceCommand) -> Result<()> {
 
 pub async fn user(command: UserCommand) -> Result<()> {
     match command {
-        UserCommand::Add { email, database } => {
-            let operator = operator(&database).await?;
+        UserCommand::Add { email } => {
+            let operator = operator().await?;
             operator.add_user(&email, &read_password()?).await?;
             println!("User added.");
         }
@@ -42,14 +42,13 @@ pub async fn user(command: UserCommand) -> Result<()> {
             email,
             workspace,
             role,
-            database,
         } => {
-            let operator = operator(&database).await?;
+            let operator = operator().await?;
             operator.set_role(&email, &workspace, role).await?;
             println!("Role set.");
         }
-        UserCommand::ResetPassword { email, database } => {
-            let operator = operator(&database).await?;
+        UserCommand::ResetPassword { email } => {
+            let operator = operator().await?;
             operator.reset_password(&email, &read_password()?).await?;
             println!("Password changed, and every session revoked.");
         }

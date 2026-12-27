@@ -20,7 +20,6 @@ pub struct SessionRow {
     pub label: String,
     pub created_at: Timestamp,
     pub last_used_at: Timestamp,
-    pub expires_at: Timestamp,
     pub revoked_at: Option<Timestamp>,
     pub expired: bool,
 }
@@ -36,7 +35,7 @@ pub enum Rotation {
     Refused,
 }
 
-type Row = (Uuid, String, Stored, Stored, Stored, Option<Stored>, bool);
+type Row = (Uuid, String, Stored, Stored, Option<Stored>, bool);
 
 impl Store {
     /// Creates the session only if the password hash is still the one that was checked, so a login
@@ -109,7 +108,7 @@ impl Store {
 
     pub async fn sessions(&self, user: UserId) -> Result<Vec<SessionRow>> {
         let rows = sqlx::query_as::<_, Row>(
-            "SELECT id, label, created_at, last_used_at, expires_at, revoked_at,
+            "SELECT id, label, created_at, last_used_at, revoked_at,
                     expires_at <= now()
              FROM sessions WHERE user_id = $1 ORDER BY last_used_at DESC, id",
         )
@@ -118,17 +117,14 @@ impl Store {
         .await?;
         Ok(rows
             .into_iter()
-            .map(
-                |(id, label, created, used, expires, revoked, expired)| SessionRow {
-                    id: SessionId(id.as_u128()),
-                    label,
-                    created_at: created.to_jiff(),
-                    last_used_at: used.to_jiff(),
-                    expires_at: expires.to_jiff(),
-                    revoked_at: revoked.map(Stored::to_jiff),
-                    expired,
-                },
-            )
+            .map(|(id, label, created, used, revoked, expired)| SessionRow {
+                id: SessionId(id.as_u128()),
+                label,
+                created_at: created.to_jiff(),
+                last_used_at: used.to_jiff(),
+                revoked_at: revoked.map(Stored::to_jiff),
+                expired,
+            })
             .collect())
     }
 

@@ -6,12 +6,18 @@ import { join } from "node:path";
 import { testPassword } from "./config.mjs";
 import { DevError } from "./errors.mjs";
 import { exec, lastLines } from "./exec.mjs";
+import { withLock } from "./lock.mjs";
 
 export const binaryPath = (root) => join(root, ".dev", "redthread");
 export const testUser = (name) => `${name}@example.com`;
 
 export async function buildBinary(root) {
   process.stdout.write("Building the server.\n");
+  // Another worktree with the same build folder could replace the binary before it is copied.
+  await withLock("build", () => buildAndCopy(root), { timeout: 1_200_000 });
+}
+
+async function buildAndCopy(root) {
   const format = "--message-format=json-render-diagnostics";
   const result = await exec("cargo", ["build", "--package", "redthread", "--locked", format], {
     cwd: root,

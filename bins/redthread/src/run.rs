@@ -11,13 +11,15 @@ use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::watch;
 
-use crate::config::{AllConfig, Common, ServerConfig, Web, Work, WorkerConfig};
+use crate::config::{AllConfig, Common, ServerConfig, Web, Work, WorkerConfig, secret};
 use crate::telemetry::Telemetry;
 
 pub type Result<T, E = Box<dyn std::error::Error + Send + Sync>> = std::result::Result<T, E>;
 
 /// How long running requests and jobs get to finish.
 const GRACE: Duration = Duration::from_secs(20);
+/// Between two starts of the worker, when Postgres can't be reached.
+const RESTART_DELAY: Duration = Duration::from_secs(2);
 const WEB_CONNECTIONS: u32 = 10;
 const JOBS_AT_ONCE: u16 = 4;
 /// The queue also listens for new jobs and sends its heartbeats.
@@ -50,7 +52,7 @@ async fn run(common: Common, web: Option<Web>, work: Option<Work>) -> Result<()>
 fn read_web(web: Web) -> Result<(JwtKey, WebSettings)> {
     let public_url = PublicUrl::parse(&web.public_url, web.allow_http)
         .map_err(|error| format!("PUBLIC_URL can't be used: {error}"))?;
-    let key = JwtKey::new(&web.jwt_key).map_err(|error| format!("JWT_KEY: {error}"))?;
+    let key = JwtKey::new(&secret("JWT_KEY")?).map_err(|error| format!("JWT_KEY: {error}"))?;
     let settings = WebSettings {
         public_url,
         trusted_proxies: web.trusted_proxies.into(),
@@ -71,7 +73,7 @@ async fn serve(
     if work.is_some() {
         connections += WORKER_CONNECTIONS;
     }
-    let store = Store::connect(&common.database.url, connections).await?;
+    let store = Store::connect(&secret("DATABASE_URL")?, connections).await?;
     store.migrate().await?;
 
     let health = Health::new(store.clone());
@@ -92,7 +94,7 @@ async fn serve(
     };
     let jobs = async {
         if let Some(work) = work {
-            run_jobs(&store, &work, stopped(stop.clone())).await?;
+            run_jobs(&store, &work, stop.clone()).await;
         }
         Ok(())
     };
@@ -111,21 +113,25 @@ async fn serve(
     Ok(())
 }
 
-async fn run_jobs(
-    store: &Store,
-    work: &Work,
-    stop: impl Future<Output = ()> + Send + 'static,
-) -> Result<()> {
+/// Runs until `stop` turns true. The queue gives up when it loses Postgres, and that must neither
+/// end the process nor the requests it is answering.
+async fn run_jobs(store: &Store, work: &Work, stop: watch::Receiver<bool>) {
     let settings = WorkerSettings {
         concurrency: JOBS_AT_ONCE.into(),
         recovery: Duration::from_secs(work.worker_recovery_seconds.into()),
         grace: GRACE,
     };
-    let jobs = CleanUpJobs {
-        store: store.clone(),
-        session_retention: SignedDuration::from_hours(24 * i64::from(work.session_retention_days)),
-    };
-    Ok(run_worker(store, settings, jobs, stop).await?)
+    let session_retention = SignedDuration::from_hours(24 * i64::from(work.session_retention_days));
+    while !*stop.borrow() {
+        let jobs = CleanUpJobs {
+            store: store.clone(),
+            session_retention,
+        };
+        if let Err(error) = run_worker(store, settings, jobs, stopped(stop.clone())).await {
+            tracing::error!(%error, "the worker stopped, and starts again shortly");
+            let _ = tokio::time::timeout(RESTART_DELAY, stopped(stop.clone())).await;
+        }
+    }
 }
 
 /// Turns true at the first SIGTERM or Ctrl-C.

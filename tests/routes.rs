@@ -155,7 +155,7 @@ async fn unknown_paths_answer_404(_: PgPoolOptions, database: PgConnectOptions) 
 }
 
 #[sqlx::test(migrations = false)]
-async fn ready_means_migrated(_: PgPoolOptions, database: PgConnectOptions) {
+async fn ready_means_migrated(options: PgPoolOptions, database: PgConnectOptions) {
     let store = Store::connect(database.to_url_lossy().as_str(), 2)
         .await
         .unwrap();
@@ -173,5 +173,17 @@ async fn ready_means_migrated(_: PgPoolOptions, database: PgConnectOptions) {
     store.migrate().await.unwrap();
     let reply = client.get("/readyz").await;
     assert_eq!((reply.status, reply.body.as_str()), (200, ""));
+
+    // A newer version has added a migration: this one still starts and works.
+    let pool = options.connect_with(database).await.unwrap();
+    sqlx::query(
+        "INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time)
+         VALUES (9999, 'from the future', true, '', 0)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    store.migrate().await.unwrap();
+    assert_eq!(client.get("/readyz").await.status, 200);
     assert_eq!(client.get("/api/me").await.status, 404);
 }

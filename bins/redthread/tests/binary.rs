@@ -106,6 +106,13 @@ impl Running {
         }
     }
 
+    async fn logs(&mut self, message: &str) {
+        while !self.log.contains(message) {
+            let line = timeout(PATIENCE, self.lines.recv()).await.unwrap().unwrap();
+            self.log += &format!("{line}\n");
+        }
+    }
+
     /// Asks it to stop, checks that it ends well, and returns everything it logged.
     async fn stop(mut self) -> String {
         let id = self.child.id().unwrap().to_string();
@@ -260,7 +267,8 @@ async fn a_killed_workers_job_is_finished_by_another(
     let pool = options.connect_with(database.clone()).await.unwrap();
     sqlx::query(
         "INSERT INTO sessions (id, user_id, label, token_hash, expires_at)
-         SELECT gen_random_uuid(), id, '', '', now() - interval '1 year' FROM users",
+         SELECT gen_random_uuid(), id, days::text, '', now() - days * interval '1 day'
+         FROM users, unnest(ARRAY[5, 20]) AS days",
     )
     .execute(&pool)
     .await
@@ -287,16 +295,67 @@ async fn a_killed_workers_job_is_finished_by_another(
     .await;
     first.child.kill().await.unwrap();
     held.rollback().await.unwrap();
-    assert_eq!(count(&pool, "SELECT count(*) FROM sessions").await, 1);
+    assert_eq!(count(&pool, "SELECT count(*) FROM sessions").await, 2);
 
+    let settings = [settings[0], ("SESSION_RETENTION_DAYS", "10")];
     let second = Running::start(&database, "worker", &settings).await;
     eventually("the second worker finishes it", async || {
-        count(&pool, "SELECT count(*) FROM sessions").await == 0
+        count(&pool, "SELECT count(*) FROM sessions WHERE label = '20'").await == 0
             && count(&pool, "SELECT count(*) FROM graphile_worker._private_jobs").await == 0
     })
     .await;
+    let kept = count(&pool, "SELECT count(*) FROM sessions WHERE label = '5'").await;
+    assert_eq!(kept, 1, "the period comes from the settings");
+    let hourly = "SELECT count(*) FROM graphile_worker._private_known_crontabs
+                  WHERE identifier = 'clean_up'";
+    assert_eq!(count(&pool, hourly).await, 1);
     let log = second.stop().await;
     assert!(log.contains("job done"), "{log}");
+}
+
+#[sqlx::test(migrations = false)]
+async fn losing_postgres_stops_neither_the_server_nor_the_worker(
+    options: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut running = Running::start(&database, "all", &[]).await;
+    add_ada(&database).await;
+    running.logs("worker started").await;
+
+    // From another database, since this one will refuse everybody.
+    let name = database.get_database().unwrap().to_owned();
+    let elsewhere = options
+        .connect_with(database.clone().database("postgres"))
+        .await
+        .unwrap();
+    let allow = async |allowed: bool| {
+        let sql = format!("ALTER DATABASE \"{name}\" ALLOW_CONNECTIONS {allowed}");
+        sqlx::query(sqlx::AssertSqlSafe(sql))
+            .execute(&elsewhere)
+            .await
+            .unwrap();
+    };
+    allow(false).await;
+    sqlx::query("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1")
+        .bind(&name)
+        .execute(&elsewhere)
+        .await
+        .unwrap();
+    running.logs("the worker stopped").await;
+    assert_eq!(running.client.get("/healthz").await.status, 200);
+    assert_eq!(running.client.get("/readyz").await.status, 503);
+
+    allow(true).await;
+    let pool = PgPool::connect_with(database).await.unwrap();
+    sqlx::query("SELECT graphile_worker.add_job('clean_up', '{}')")
+        .execute(&pool)
+        .await
+        .unwrap();
+    running.logs("job done").await;
+    let reply = running.client.log_in("ada@example.com", PASSWORD).await;
+    assert_eq!(reply.status, 204);
+    pool.close().await;
+    running.stop().await;
 }
 
 #[sqlx::test(migrations = false)]

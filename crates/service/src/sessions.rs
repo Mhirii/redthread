@@ -10,7 +10,6 @@ pub struct Session {
     pub label: String,
     pub created_at: Timestamp,
     pub last_used_at: Timestamp,
-    pub expires_at: Timestamp,
     pub revoked_at: Option<Timestamp>,
     pub expired: bool,
     /// The one asking.
@@ -34,7 +33,6 @@ impl Service {
                 label: row.label,
                 created_at: row.created_at,
                 last_used_at: row.last_used_at,
-                expires_at: row.expires_at,
                 revoked_at: row.revoked_at,
                 expired: row.expired,
             })

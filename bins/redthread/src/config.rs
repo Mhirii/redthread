@@ -6,7 +6,14 @@ use clap::{Args, Parser, Subcommand};
 use redthread_core::Role;
 
 #[derive(Parser)]
-#[command(version, about = "A detective board for performance test results.")]
+#[command(
+    version,
+    about = "A detective board for performance test results.",
+    after_help = "Two settings are only read from the environment:\n  \
+                  DATABASE_URL  Postgres, such as postgres://user:password@host/redthread\n  \
+                  JWT_KEY       Signs the access tokens, for server and all. At least 32 random \
+                  characters, the same on every server."
+)]
 pub struct Cli {
     #[command(subcommand)]
     pub command: Command,
@@ -28,18 +35,14 @@ pub enum Command {
     User(UserCommand),
 }
 
-#[derive(Args)]
-pub struct Database {
-    /// Postgres, such as postgres://user:password@host/redthread
-    #[arg(long = "database-url", env = "DATABASE_URL", hide_env_values = true)]
-    pub url: String,
+/// A setting that is secret, so it has no flag: other users of the machine can see those.
+pub fn secret(name: &str) -> Result<String, String> {
+    std::env::var(name).map_err(|_| format!("the environment variable {name} isn't set"))
 }
 
 /// What every long-running mode needs.
 #[derive(Args)]
 pub struct Common {
-    #[command(flatten)]
-    pub database: Database,
     /// The address to listen on.
     #[arg(long, env = "API_HOST", default_value = "127.0.0.1")]
     pub host: IpAddr,
@@ -55,9 +58,6 @@ pub struct Web {
     /// Where people reach Redthread, such as https://redthread.example.com
     #[arg(long, env = "PUBLIC_URL")]
     pub public_url: String,
-    /// Signs the access tokens. At least 32 random characters, the same on every server.
-    #[arg(long, env = "JWT_KEY", hide_env_values = true)]
-    pub jwt_key: String,
     /// Accept a public address on plain HTTP. Passwords then travel unprotected.
     #[arg(long, env = "ALLOW_HTTP", value_parser = clap::value_parser!(bool), num_args = 1, default_value = "false")]
     pub allow_http: bool,
@@ -106,33 +106,19 @@ pub struct AllConfig {
 #[derive(Subcommand)]
 pub enum WorkspaceCommand {
     /// Create a workspace.
-    Create {
-        name: String,
-        #[command(flatten)]
-        database: Database,
-    },
+    Create { name: String },
 }
 
 #[derive(Subcommand)]
 pub enum UserCommand {
     /// Add someone. They can log in, but see nothing until they have a role.
-    Add {
-        email: String,
-        #[command(flatten)]
-        database: Database,
-    },
+    Add { email: String },
     /// Give someone a role in a workspace: view, edit or admin.
     SetRole {
         email: String,
         workspace: String,
         role: Role,
-        #[command(flatten)]
-        database: Database,
     },
     /// Set a new password and log the person out everywhere.
-    ResetPassword {
-        email: String,
-        #[command(flatten)]
-        database: Database,
-    },
+    ResetPassword { email: String },
 }

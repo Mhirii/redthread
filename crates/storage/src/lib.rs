@@ -60,7 +60,10 @@ impl Store {
 
     /// Safe to run from several replicas at once: sqlx holds an advisory lock.
     pub async fn migrate(&self) -> Result<()> {
-        Ok(sqlx::migrate!().run(&self.pool).await?)
+        let mut migrations = sqlx::migrate!();
+        // During an update, this version can start on a database that a newer one has migrated.
+        migrations.set_ignore_missing(true);
+        Ok(migrations.run(&self.pool).await?)
     }
 
     /// Whether Postgres answers and has every migration this version needs.
