@@ -1,0 +1,11 @@
+{
+  "scenario": "clean-run",
+  "description": "A healthy 20 minute run: no sample fails and response times stay level. No incident is expected.",
+  "run": {
+    "start": "2026-03-03T09:00:00Z",
+    "end": "2026-03-03T09:20:00Z"
+  },
+  "ramp_up_end": "2026-03-03T09:02:00Z",
+  "metrics_utc_offset": "+01:00",
+  "incidents": []
+}

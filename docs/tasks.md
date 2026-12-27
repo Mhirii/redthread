@@ -10,7 +10,7 @@ Login first, so nothing is ever built without it. Then the parser, then a check 
 
 | Order | Task | Priority | Needs | Status |
 |---|---|---|---|---|
-| 1 | Repo, CI and synthetic test data | P1 | - | to do |
+| 1 | Repo, CI and synthetic test data | P1 | - | done |
 | 2 | Login, sessions page, workspaces and permission checks | P1 | 1 | to do |
 | 3 | JTL and JMX parsing: user actions, nesting, label matching | P1 | 1 | to do |
 | 4 | Script model: variables, dependencies, self-check | P1 | 3 | to do |

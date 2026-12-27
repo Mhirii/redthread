@@ -1,0 +1,44 @@
+#!/bin/sh
+# Format, lint and clippy on what changed, then a secret scan. About 10 seconds.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+. scripts/path.sh
+failed=0
+fail() { echo "commit refused: $1" >&2; failed=1; }
+
+branch=$(git symbolic-ref --quiet --short HEAD)
+if echo "$branch" | grep -qiE 'claude|anthropic'; then
+  fail "branch \"$branch\" names an AI. Rename it: git branch -m <new-name>"
+fi
+
+staged() { git diff --cached --name-only --diff-filter=ACMR -- "$@"; }
+
+# From stdin, `rustfmt --check` shows a diff but doesn't fail, so compare its output.
+unformatted=$(staged '*.rs' | while IFS= read -r file; do
+  formatted=$(git show ":$file" | rustfmt --edition 2024 2>/dev/null; echo end)
+  [ "$formatted" = "$(git show ":$file"; echo end)" ] || echo "$file"
+done)
+[ -z "$unformatted" ] || fail "not formatted, run cargo fmt: $(echo "$unformatted" | tr '\n' ' ')"
+
+crates=$(staged '*.rs' '*Cargo.toml' | while IFS= read -r file; do
+  folder=$(dirname "$file")
+  while [ "$folder" != . ] && [ ! -f "$folder/Cargo.toml" ]; do folder=$(dirname "$folder"); done
+  [ "$folder" = . ] || sed -n 's/^name = "\(.*\)"/\1/p' "$folder/Cargo.toml" | head -1
+done | sort -u)
+if [ -n "$crates" ]; then
+  # Crate names hold no spaces, so splitting on them is safe.
+  # shellcheck disable=SC2046
+  cargo clippy --quiet --all-targets $(for crate in $crates; do echo "--package $crate"; done) -- -D warnings ||
+    fail "clippy found problems"
+fi
+
+if [ -n "$(staged 'web/*' 'scripts/*' '.claude/hooks/*')" ]; then
+  if [ -d web/node_modules ]; then
+    node scripts/check.mjs oxfmt oxlint || fail "Oxfmt or Oxlint found problems"
+  else
+    fail "web/node_modules is missing. Run: pnpm --dir web install"
+  fi
+fi
+
+gitleaks git --pre-commit --staged --redact --no-banner --log-level error ||
+  fail "gitleaks found something that looks like a secret"
+exit "$failed"

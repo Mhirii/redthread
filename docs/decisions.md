@@ -56,4 +56,5 @@ One line per decision, and why. Read this before proposing an alternative. To ch
 | Heavy checks run locally, GitHub runs a short set | Limited free CI minutes |
 | Slower benchmarks warn, they don't fail | A feature may be worth its cost |
 | Only synthetic data in the repo | Potentially sensitive data must never leak |
+| No hook that blocks edits to tests, lint settings or CI files | Such changes are often wanted, and the pull request review catches the bad ones |
 | Worktree ports are 7700 to 7799 | Five-digit ports starting with 77 are above the highest possible port, 65535 |

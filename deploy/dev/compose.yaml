@@ -1,0 +1,50 @@
+# Shared development containers, one set per machine. Each worktree has its own
+# database and bucket in them.
+#
+# The passwords and keys below are for development only. They are written here
+# in plain text on purpose: the ports are bound to 127.0.0.1 and hold synthetic
+# data. Never use them anywhere else. scripts/dev/config.mjs repeats them.
+name: redthread-dev
+
+services:
+  postgres:
+    image: postgres:18.7-alpine3.25@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    container_name: redthread-dev-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: redthread
+      POSTGRES_PASSWORD: redthread-dev-only
+      POSTGRES_DB: postgres
+    ports:
+      - "127.0.0.1:17700:5432"
+    volumes:
+      # Postgres 18 images keep their data in a versioned folder below this one.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: the temporary server used during first setup only has a socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "redthread", "-d", "postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  rustfs:
+    image: rustfs/rustfs:1.1.0@sha256:2b7ab5b97481d4670de29826b09999ec809ad94e1825cec39642023477742620
+    container_name: redthread-dev-rustfs
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: redthread-dev
+      RUSTFS_SECRET_KEY: redthread-dev-only-secret
+      RUSTFS_CONSOLE_ENABLE: "false"
+    ports:
+      - "127.0.0.1:17701:9000"
+    volumes:
+      - rustfs-data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  postgres-data:
+  rustfs-data:

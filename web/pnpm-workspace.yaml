@@ -1,0 +1,4 @@
+# Settings only. This is a single package.
+packages: ["."]
+savePrefix: ""
+strictPeerDependencies: true

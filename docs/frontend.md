@@ -163,5 +163,5 @@ Locked. This exact set was built together and run in Chromium, with 200 cards on
 - No tool that needs TypeScript's old programmatic API. TypeScript 7 broke `openapi-typescript` in the test build, which is why types come from `ts-rs`.
 - Oxfmt is still before 1.0. Pin it exactly and update it alone, so formatting changes don't mix with real ones.
 - Each route loads its own code. PixiJS, React Flow and the WASM file load only on the board.
-- Budget: at most 150 kB gzipped for the first load, and 350 kB more for the board. The test build used about 130 kB and 300 kB. CI fails above it.
+- Budget: at most 150 kB gzipped for the first load, and 350 kB more for the board. The test build used about 130 kB and 300 kB. `just check` fails above it.
 - Versions are pinned with a lockfile. Update them on purpose, together, once a month.

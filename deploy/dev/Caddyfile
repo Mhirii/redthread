@@ -1,0 +1,14 @@
+# A base Caddy for developers who don't already run one:
+#   caddy start --config deploy/dev/Caddyfile
+# Each worktree adds its own route through the admin API.
+{
+	auto_https off
+	admin localhost:2019
+	# Don't overwrite the saved config of another Caddy on this machine.
+	persist_config off
+}
+
+http://:8888 {
+	bind 127.0.0.1 ::1
+	respond "Caddy has no route for {host}{uri}. Start the worktree with: node scripts/dev/dev.mjs start" 404
+}

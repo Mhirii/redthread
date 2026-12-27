@@ -45,7 +45,7 @@ Redthread must be sellable with no licence to buy and no third-party logo or "ma
 - The code speaks the S3 API only. Endpoint, region, bucket, credentials and path-style addressing come from config.
 - RustFS is the default in Compose: written in Rust, Apache 2.0, stable since version 1.0. Anyone can point Redthread at another S3-compatible service instead, with no code change.
 - It is young, and its beta versions had serious security holes. Use 1.0 or later, pin the version, keep it updated, replace the default credentials at install, and keep it on the internal Compose network with no published port.
-- Don't use features specific to one S3 server. CI runs the storage tests against RustFS and SeaweedFS, so swapping really works.
+- Don't use features specific to one S3 server. The storage tests run against RustFS and SeaweedFS, in the [heavy set](quality.md#quality-gates), so swapping really works.
 
 ## Front end delivery
 

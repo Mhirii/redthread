@@ -1,0 +1,76 @@
+# The PR set in docs/quality.md. One job, because GitHub rounds each job up to a full minute.
+name: pr
+
+on:
+  pull_request:
+    paths-ignore: ["docs/**", "**/*.md"]
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write # to list changed checks in the description
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: List changed checks at the top of the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
+          CHECKS: >-
+            ^\.github/|^\.githooks/|^justfile$|^scripts/check\.mjs$|^web/scripts/|(^|/)(clippy|deny|rustfmt)\.toml$|(^|/)(\.oxlintrc|\.oxfmtrc|tsconfig)[^/]*\.json$|\.snap$|(^|/)(expected|__snapshots__)/
+        run: |
+          # Cargo.toml counts only when a changed line touches its lint levels.
+          files=$(gh api --paginate "$PULL/files" --jq '.[]
+            | select((.filename | test(env.CHECKS)) or (.filename == "Cargo.toml"
+              and ((.patch // "") | test("(^|\n)[+-][^\n]*(lints|= \"(allow|warn|deny|forbid)\")"))))
+            | "- `\(.filename)` (\(.status))"')
+          old=$(gh api "$PULL" --jq '.body // ""' | tr -d '\r')
+          new=$(sed '/^<!-- changed checks -->$/,/^<!-- end -->$/d' <<<"$old" | sed '/./,$!d')
+          if [ -n "$files" ]; then
+            title="**Changes to expected results, snapshots, lint settings or CI files**"
+            new=$(printf '%s\n' '<!-- changed checks -->' "$title" '' "$files" '<!-- end -->' '' "$new")
+          fi
+          [ "$new" = "$old" ] || jq -n --arg body "$new" '{$body}' | gh api -X PATCH "$PULL" --input - --silent
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Secret scan
+        env:
+          VERSION: 8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          archive="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl -sSfL -o "$archive" "https://github.com/gitleaks/gitleaks/releases/download/v$VERSION/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "$SHA256  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.7.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: web/package.json
+          cache: true
+          cache_dependency_path: web/pnpm-lock.yaml
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
+        with:
+          tool: cargo-nextest@0.9.154,cargo-deny@0.22.3
+
+      - name: Checks
+        run: node scripts/check.mjs rustfmt clippy "rust tests" "rust licences" packages tsc "npm licences"
+      - name: Advisories
+        run: |
+          cargo deny check advisories
+          pnpm --dir web audit
