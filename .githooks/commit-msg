@@ -1,0 +1,5 @@
+#!/bin/sh
+# The git rules in docs/development.md: short titles, no AI attribution.
+. "$(git rev-parse --show-toplevel)/scripts/git-rules.sh"
+message=$(git stripspace --strip-comments <"$1")
+check_message "$message" "this commit" || exit 1
