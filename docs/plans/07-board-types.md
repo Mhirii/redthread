@@ -8,7 +8,7 @@ Fix what a board is made of, every change that can be made to it, and how change
 
 ## Decisions to approve
 
-Recommended choices, each explained further down. **1 to 4, 7 and 8 change something the docs say today.**
+Recommended choices, each explained further down. **All but 6 change something the docs say today.**
 
 1. **`apply` takes the whole record, and rules are checked once.** It needs who and when, not only the op. Rules are checked when a change is made. Replaying old history doesn't check them again, so a stricter rule later never breaks an old board.
 2. **Proposals are part of the log, and hold a list of ops.** `domain.md` wants accepting and denying to be undoable, and only what is in the log can be undone. "Add this hypothesis and connect it" is one decision but several changes.
@@ -16,8 +16,11 @@ Recommended choices, each explained further down. **1 to 4, 7 and 8 change somet
 4. **`Timestamp` is a small type of our own in `core`, in milliseconds.** `jiff` declares a dependency that reaches `tokio`, so the architecture test refuses it, like `uuid`. `service` converts. Everything else keeps `jiff`.
 5. **The [eight points](#the-eight-points-from-the-design)** from the design.
 6. **Undo never makes anything public.** A removed public card comes back as internal.
-7. **An AI may fill a field someone left open, without a proposal.** The design asks for this ("The AI fills the rest"). It can never replace what a person wrote.
+7. **A few direct writes for AIs and algorithms.** `domain.md` makes everything a proposal except symptoms. An AI may also fill a field someone left open, as the design asks, add a note and make something less visible, as `mcp.md` has it, and write report text. An algorithm may also add the problem a symptom goes in, update measurements and write report text. Neither can replace what a person wrote.
 8. **A run is optional on evidence**, like the time. The docs say exactly one, but a pasted screenshot has none until someone or something works it out.
+9. **Notes start private**, as in the design. The docs start everything as internal.
+10. **Undo stops when someone changed the same part of an item**, not anything on it. The parts are its content with its verification, its place, and its level. A colleague moving a card shouldn't stop you from undoing its title.
+11. **An AI with the `approve` permission may confirm a hypothesis or a root cause.** The design says an AI never confirms by itself. But v0 must go from upload to report using only MCP, and the report only holds confirmed things. The permission is off until a user turns it on.
 
 ## The eight points from the design
 
@@ -45,7 +48,7 @@ Recommended choices, each explained further down. **1 to 4, 7 and 8 change somet
 | TypeScript types, and the test that keeps them up to date | `web/src/generated/board/`, `crates/core/typescript.rs` |
 | The API's type test skips folders, because it fails on the new one | `crates/api/src/generated.rs`, one line |
 | Dependencies | `Cargo.toml`, `Cargo.lock`, `crates/core/Cargo.toml` |
-| Docs | `docs/domain.md`, `docs/decisions.md`, `docs/quality.md`, `docs/tasks.md`, `crates/core/CLAUDE.md` |
+| Docs | `docs/domain.md`, `docs/product.md`, `docs/decisions.md`, `docs/quality.md`, `docs/tasks.md`, `crates/core/CLAUDE.md` |
 
 **Dependencies.** `core` gets `serde_json`, already in the repo; it reaches none of the refused crates. For tests only: `ts-rs`, already in the repo, and `proptest` 1.12.0 (MIT or Apache-2.0), the version task 3 already uses on its branch.
 
@@ -109,8 +112,9 @@ pub struct Problem {
     id: ProblemId,
     name: String,
     place: Option<Place>,          // on the board
-    visibility: Visibility<String>, // never Private
+    visibility: Visibility<String>, // starts internal, never Private
     verified: Option<Verification>,
+    content_seq: Seq,              // + when the name last changed
 }
 pub struct Place { x: i32, y: i32 }
 
@@ -205,6 +209,7 @@ pub struct Paragraph {
     rests_on: BTreeSet<NodeId>,
     written_from: Seq,
     edited_by: Option<UserId>, // set once a person changes it
+    content_seq: Seq,          // + when the text last changed
 }
 ```
 
@@ -284,7 +289,9 @@ pub enum Role { Hypothesis, RootCause }
 pub enum Side { For, Against, Neither }
 ```
 
-`core` fills in the stamps, owners and marks from the actor, so nobody can claim someone else confirmed a card. `Role` gets another name if it clashes with the one for access rights.
+`core` fills in every stamp, owner and mark from the actor, also inside `content`, and `written_from` and `edited_by` on a paragraph. What the caller sends there is ignored, so nobody can claim someone else confirmed a card. The one exception is where a time comes from: the caller may say `Data`, `FileName` or `InheritedFromCard`, but only a person can say `Human`, and an AI's own reading is always `Ai`.
+
+`SetSide` changes the kind of an evidence link: for is `supports`, against is `contradicts`, neither is `about`. `Role` gets another name if it clashes with the one for access rights.
 
 ```rust
 pub struct OpRecord {
@@ -312,7 +319,7 @@ pub struct Proposal {
     status: ProposalStatus,            // Pending, Accepted, Denied
 }
 
-pub enum Action { Do(Vec<Op>), Accept(ProposalId) }
+pub enum Action { Do(Vec<Op>), Accept(Vec<ProposalId>) } // several for "accept the rest"
 
 /// One touched part of an item, as it was. `None` means it didn't exist.
 pub enum Part {
@@ -320,40 +327,52 @@ pub enum Part {
     ProblemName { id: ProblemId, was: String, verified: Option<Verification> },
     ProblemPlace { id: ProblemId, was: Option<Place> },
     Node { id: NodeId, was: Option<Node> },
-    NodeContent { id: NodeId, was: NodeContent, verified: Option<Verification>, content_seq: Seq },
+    NodeContent { id: NodeId, was: NodeContent, verified: Option<Verification> },
     NodeHome { id: NodeId, was: Home },
     NodeLevel { id: NodeId, was: Level },
     Link { id: LinkId, was: Option<Link> },
-    LinkContent { id: LinkId, was: LinkContent, verified: Option<Verification>, content_seq: Seq },
+    LinkContent { id: LinkId, was: LinkContent, verified: Option<Verification> },
     LinkLevel { id: LinkId, was: Level },
     Verified { item: ItemId, was: Option<Verification> },
     Paragraph { id: ParagraphId, was: Option<Paragraph> },
-    Proposal { id: ProposalId, was: Option<ProposalStatus> },
+    Proposal { id: ProposalId, was: Option<Proposal> },
 }
 ```
 
 **The functions**
 
-- `change(board, batch, action) -> Result<(Board, Vec<OpRecord>), OpError>` checks every rule and applies all ops or none. `batch` says who, when and which campaign. With `Accept`, `core` takes the ops from the proposal itself, so nobody can claim that a change was accepted. A `DecideProposal` sent any other way can only deny.
+- `change(board, batch, action) -> Result<(Board, Vec<OpRecord>), OpError>` checks every rule and applies all ops or none. `batch` says who, when and which campaign. With `Accept`, `core` takes the ops from the proposals themselves, so nobody can claim that a change was accepted. A `DecideProposal` in `Do` can only deny, and a `Restore` in `Do` is refused.
 - `apply(board, record) -> Result<Board, OpError>` replays one record, without checking the rules again. It fails only on a damaged log.
-- `undo(board, batch, later, user)` returns the batch that reverses one, or who changed what since. Redo is the undo of an undo.
+- `undo(board, batch, later, user)` gives the new board and its records, like `change`, or says who changed what since. Redo is the undo of an undo.
 - `next_undo` and `next_redo` pick the batch from a user's recent ones.
-- `is_stale(board, proposal)`. Stale is worked out, not stored, so undoing the change that caused it makes the proposal usable again.
+- `is_stale(board, proposal)`. Stale is worked out, not stored.
 - `read_record` and `write_record`.
 
 `before` holds only the parts an op touched. Undo puts those parts back, so it works the same for every op, including future ones.
+
+**`content_seq` only ever goes up**, also when undo brings old content back. Otherwise a proposal written against the undone text would look up to date.
 
 ## Who may do what
 
 Checked in `change`. The service checks roles first.
 
-| Who | Directly | Through an accepted proposal |
+| Who | Directly | Accepts proposals |
 |---|---|---|
-| Person | Everything | Everything |
-| AI, for a person | Propose, and accept or deny with the `approve` permission. Add a note. Make something less visible. Fill an open sentence, side or time. Write a paragraph no person has edited. | Everything except `Verify` and `Publish`. It still can't replace a time set by a person. |
-| Algorithm | Propose. Add a problem or a symptom. Update a symptom's findings. Write a paragraph no person has edited. | Never accepts one |
+| Person | Everything | All |
+| AI, for a person | Propose. Add a note. Make something less visible. Fill an open sentence, side or time. Write a paragraph no person has edited. | Only with the `approve` permission, and never one that publishes. It can't replace a time set by a person this way either. |
+| Algorithm | Propose. Add a problem or a symptom. Update a symptom's findings. Write a paragraph no person has edited. | Never |
 
-Task 11 checks the `approve` permission. Undo and redo are for people only. A proposal can't hold another proposal, a decision or a `Restore`.
+Task 11 checks the `approve` permission. Undo and redo are for people only. Anything not in the table is refused, `RemoveParagraph` by an AI for example.
+
+**Proposals**
+
+- Whoever accepts is the actor: their name goes on the stamps, and they can undo it. The author goes in `suggested_by`. A sentence, side or time from an AI keeps its mark until a person checks it.
+- Accepting a request to publish is the click that publishes, so only a person can.
+- A proposal can't confirm or rule out a card it adds. It may do so for a card already on the board, as Reconcile does.
+- It can't hold `Verify`, another proposal, a decision or a `Restore`, and it can't be empty.
+- One about something private can only be decided by the owner, and only the owner can own what it adds as private.
+- Only a waiting one that isn't stale can be accepted, and only a waiting one denied.
+- When several are accepted together, stale is judged before the first. If one can't be applied, none is.
 
 ## Every rule in domain.md
 
@@ -369,14 +388,14 @@ Task 11 checks the `approve` permission. Undo and redo are for people only. A pr
 | New items are internal | Change: `AddNode` and `AddLink` can't create anything public. Notes start private, as in the design. |
 | Private: only the owner sees and changes it | Change: anyone else gets the same "not found" as for a missing item. Reading is task 9. |
 | Only who added something can make it private | Change. + Otherwise an editor could hide a colleague's card. |
-| A link is never more visible than its two cards | Change refuses to publish it before them. If a card is hidden later, task 9 hides the link too. |
+| A link is never more visible than its two cards | Change refuses to publish it before them. Otherwise its level is only an upper limit: task 9 hides a link whenever either card is hidden. |
 | A file is never more visible than its item | Tasks 6 and 9, from the cards that use it |
 | Public needs verified | Type: `Public` can't exist without the verified version |
 | Hypotheses and root causes also need to be confirmed | Change, on `Publish` and on `Verify` of a public one |
 | A link is verified once a person accepted it | Change: a link added by a person, or accepted by one, is verified |
 | Only a person publishes | Change, whatever the permission |
 | Changed public content waits for a person | Type and change: an edit clears `verified`, viewers keep `shown`, `Verify` replaces it |
-| The four-part request | Change refuses a proposal with an empty part. Not asking again after a no is task 11. |
+| The four-part request | Change refuses a proposal that publishes without all four: the item, `reason`, `impact` and `if_hidden`. Not asking again after a no is task 11. |
 | The publish dialog | Tasks 8 and 9 |
 | Hidden means never sent, and its five consequences | Task 9. Red threads in 12. |
 | Problem names could reveal something | + A name is published like a card. A problem without a card you can see doesn't exist for you. |
@@ -385,21 +404,23 @@ Task 11 checks the `approve` permission. Undo and redo are for people only. A pr
 | New ops, history never erased | `Restore`, in a batch that names the one it reverses |
 | Your own changes, with your AI's | `undo` compares the user behind each actor. Reconcile's measurements belong to whoever started it. |
 | A batch is undone together | `BatchId` |
-| Stops if someone else changed it | `undo` returns who and what. It compares parts: a colleague moving a card doesn't stop you from undoing its title. If the item is hidden from you, it doesn't say who. |
+| Stops if someone else changed it | `undo` returns who and what. It compares parts (decision 10). A later `Verify` by someone else counts as a change to the content. If the item is hidden from you, it doesn't say who. |
 | Undoing "add" when others linked to the card | + Stops too, or their links would be lost |
+| Undoing "add" while the item is public | + Stops. It has to be made internal on purpose first. |
+| Undo must leave a valid board | + Undo passes the same checks on the board as any change, or stops. Examples: a card whose problem is gone, a link whose card is gone, a circle, an item that is now private to someone else. |
 | Publishing is skipped | `Publish`, `Verify` on a public item, and making a public item internal record nothing to undo |
-| Undoing an edit that was verified for viewers since | + They keep what they see until a person verifies again |
-| Accepting and denying | Undone like the rest. The proposal waits again. |
+| Undoing an edit that was verified for viewers since | + They keep what they see. The old content counts as verified only if it is what they see, otherwise a person verifies again. |
+| Accepting and denying | Undone like the rest. The proposal waits again. After an undone acceptance its `base_seq` moves to the undo, or it would be stale because of itself. |
 | **Deletion** | Not on the board. Every record names its campaign, so all of it can be found and removed. |
 | **Nodes** | |
 | Fixed types and their fields | Type |
 | A symptom has exactly one run | Type |
 | A hypothesis or root cause has one or more | Change |
-| Every card is in one problem | Type for "at most one", change for "at least one" and "it exists" |
+| Every card is in one problem | Type for "at most one", change for "at least one" and "it exists". Evidence isn't a card and is refused a problem. |
 | Ruling out needs a reason | Type, and change refuses an empty one |
 | New ideas start open | Change: a card can't be added as confirmed |
 | **Links** | |
-| Allowed pairs | Change, from one table. `about` goes from evidence to a symptom, hypothesis, root cause or question. |
+| Allowed pairs | Change, from one table, also in `SetRole` and `SetSide`: a hypothesis that something causes can't become a root cause, and a root cause with a fix can't go back. `about` goes from evidence to a symptom, hypothesis, root cause or question. |
 | `causes` is stored as cause to effect, no cycles | Change |
 | `recurs` joins two different runs | Change |
 | No link to itself, no duplicate | + Change |
@@ -413,21 +434,33 @@ Task 11 checks the `approve` permission. Undo and redo are for people only. A pr
 | Who did it, and for whom | Type: only an algorithm can be without a user |
 | Algorithms add symptoms, the rest is proposed | Change, see [Who may do what](#who-may-do-what) |
 | Accepting records both | `from_proposal`, and `suggested_by` on what it added |
-| A changed target makes a proposal stale | `is_stale` compares `content_seq` with `base_seq`. Moving a card doesn't count. |
+| A changed target makes a proposal stale | `is_stale`: something it touches is gone, or has a `content_seq` above `base_seq`. This covers cards, links, problem names and paragraphs. Moving a card doesn't count. |
 | Proposals and messages take the visibility of their subject | Task 9, with decision 3 |
 | **History** | |
 | Strictly increasing positions | `change` numbers them, `apply` refuses a gap. The lock is task 9. |
 | The board is the replayed log | [Tests](#tests) |
 
-**Rules for paragraphs**, from the design:
+**Rules for paragraphs**, from the design. `change` checks the first two:
 
-- They rest only on proven things: symptoms, changes, recommendations, and confirmed hypotheses and root causes. A client paragraph only on public ones.
+- They rest only on proven things: symptoms, changes, recommendations, and confirmed hypotheses and root causes. A client paragraph only on public ones. The card named in the section counts too, and must be of the right kind.
 - An AI or algorithm can't change one a person edited.
 - A paragraph needs a look when one of its cards is gone or its `content_seq` is newer than `written_from`. Task 12 decides what an export does then.
+
+**The client tick in the report** is publishing the card, so nothing more is stored for it.
+
+**Other people's private items.** Merging a problem moves their cards with it, and removing a card removes their links to it. `SetRole` removes those that no longer fit. This is the only way someone else can change them, and nothing tells that person they exist.
 
 **Cycles and duplicates with private links.** A person is only told about links they can see, so a private link of someone else can still close a circle for its owner. The code in task 12 must not loop on one.
 
 **Limits on text**, +: titles 200 characters, other short fields 500, bodies and queries 20,000, strokes 2,000 points per drawing. Only notes may have an empty title.
+
+**`change` also refuses**, +:
+
+- an ID already in use, and merging a problem into itself
+- an op on the wrong kind of card or link
+- making a problem private
+- an empty answer, an impact above 100, `Lines` that run backwards or start at 0, a point outside the drawing
+- a query drawing without a run, and a private item from an algorithm nobody started
 
 ## How the format can grow
 
@@ -442,12 +475,12 @@ Records are JSON. Op names and field names are fixed text and are never renamed 
 ## Acceptance criteria
 
 - [ ] Replaying any valid log gives the same board as making the changes, also after a round trip through JSON.
-- [ ] Undoing then redoing any sequence gives back the same board, apart from its position in the log.
+- [ ] Undoing then redoing any sequence gives back the same board, apart from positions in the log.
 - [ ] Undoing a batch gives back the board before it, when nothing in it was public.
 - [ ] No undo or redo makes anything public.
 - [ ] A refused batch changes nothing.
-- [ ] After any sequence, every link has both its cards, every card its problem, everything public a verified version, and no public idea was published unconfirmed.
-- [ ] Every row marked "Change" above has a test that breaks the rule and expects the refusal.
+- [ ] After any sequence, every link has both its cards, every card its problem, everything public a verified version, and no public idea was published unconfirmed. Links only join allowed pairs, without circles among those everyone on the team sees.
+- [ ] Every rule given to "Change" and every refusal listed above has a test that breaks it and expects the refusal.
 - [ ] For every op, a table says whether a person, an AI and an algorithm may do it, with and without a proposal, and a test runs all of it.
 - [ ] A new op can't be added without a row in that table and in the format file: it doesn't compile, or the test fails.
 - [ ] Someone else's private item gives exactly the same error as a missing one.
@@ -466,8 +499,8 @@ Records are JSON. Op names and field names are fixed text and are never renamed 
 | Rules | One test per refusal, and the table of allowed links in full |
 | Who may do what | The full table of ops and actors |
 | Publishing | Edit after publishing keeps the old version for viewers until a person verifies. An AI with an accepted proposal is still refused. |
-| Undo between people | Stops, names the person, hides what it must, and lets through a change to another part |
-| Proposals | Stale, not stale after a move or an undone edit, and publish requests with a part missing |
+| Undo between people | Stops, names the person, hides what it must, and lets through a change to another part. Each sequence found while checking this plan is a test: a card added to a problem before its "add" is undone, a merge redone after a card was added, a link whose card is gone, a circle, a card made private since, a card published since. |
+| Proposals | Stale also after an undone edit, not after a move or its own undone acceptance. Several at once. Publish requests with a part missing. |
 | Format | The v1 file reads, replays and writes back the same. A newer one is refused. |
 | Types | The committed TypeScript is up to date |
 
@@ -488,7 +521,8 @@ One pull request.
 | 3 | Proposals, undo, redo | Here |
 | 4 | Property tests, format file | Here |
 | 5 | Docs, evidence | Here |
-| 6 | Review by a fresh session, `just merge-check`, pull request | Opus medium |
+| 6 | Five Haiku agents look for sequences that break replay, undo or visibility, and a Sonnet agent proves each right or wrong. They only read. | Haiku and Sonnet medium |
+| 7 | Review by a fresh session, `just merge-check`, pull request | Opus medium |
 
 Only one writes at a time.
 
@@ -498,8 +532,9 @@ After the design docs job is merged, because it changes the same files.
 
 | Where | Fix |
 |---|---|
-| `domain.md` | The schema becomes a short list that points to the code, so it can't go out of date. `about`, evidence without a run, the undo rules, decisions 3 and 7, and the format rules. |
-| `decisions.md` | Decisions 1 to 4 and 6 |
+| `domain.md` | The schema becomes a short list that points to the code, so it can't go out of date. `about`, evidence without a run, the undo rules, decisions 3 and 7 to 11, and the format rules. |
+| `decisions.md` | Decisions 1 to 4, 6 and 9 to 11. Decision 9 changes the line "New items are internal". |
+| `product.md` | "AI proposes, humans decide" gets the exceptions of decision 7 |
 | `quality.md` | The format file |
 | `tasks.md` | Status, and `visible_to` named in task 9 |
 | `crates/core/CLAUDE.md` | Never edit a format file. A new op needs its row and its record. |
