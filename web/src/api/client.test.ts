@@ -88,6 +88,29 @@ test("a refused refresh leads to the login page, once", async () => {
   expect(onLoggedOut).toHaveBeenCalledTimes(1);
 });
 
+const offline = () => {
+  throw new TypeError("offline");
+};
+
+test.each([
+  ["a server error", () => refused(500, "internal"), "internal"],
+  ["a proxy's error page", () => new Response("<html>", { status: 502 }), "internal"],
+  ["no network", offline, "unreachable"],
+])("a refresh that fails with %s shows the error and stays", async (_, answer, code) => {
+  const { api, calls, onLoggedOut } = server(answer);
+  const refreshes = () => calls.filter((call) => call === "POST /api/auth/refresh").length;
+  const results = await Promise.allSettled([api.sessions(), api.logOut()]);
+  expect(results).toEqual([
+    { status: "rejected", reason: failsWith(code) },
+    { status: "rejected", reason: failsWith(code) },
+  ]);
+  expect(refreshes()).toBe(1);
+  // The next request tries again.
+  await expect(api.logOut()).rejects.toEqual(failsWith(code));
+  expect(refreshes()).toBe(2);
+  expect(onLoggedOut).not.toHaveBeenCalled();
+});
+
 test("a request still refused after a refresh isn't retried again", async () => {
   const calls: string[] = [];
   const onLoggedOut = vi.fn<() => void>();

@@ -52,17 +52,20 @@ export function createClient(send: Send, onLoggedOut: () => void): Client {
     }
   }
 
+  /** False when the login is over. Throws when that couldn't be found out. */
   async function renew(): Promise<boolean> {
-    let renewed = false;
     try {
-      renewed = (await call("POST", "/api/auth/refresh")).response.ok;
-    } catch {
-      renewed = false;
+      const { response, failure } = await call("POST", "/api/auth/refresh");
+      if (response.status === 401) {
+        onLoggedOut();
+        return false;
+      }
+      if (failure) throw new ApiFailure(failure);
+      refreshes += 1;
+      return true;
+    } finally {
+      refreshing = null;
     }
-    refreshing = null;
-    if (renewed) refreshes += 1;
-    else onLoggedOut();
-    return renewed;
   }
 
   return async (method, path, body) => {
