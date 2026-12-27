@@ -73,6 +73,8 @@ test("the sessions page marks the current and ended sessions", () => {
   expect(here).not.toContain(">Revoke<");
   expect(there).toContain(">Revoke<");
   expect(there).toContain("Browser there");
+  // Its type.
+  expect(there).toContain(">Browser<");
   expect(there).toContain("Mar 1, 2026");
   expect(there).toContain("Mar 2, 2026");
   expect(old).toContain(">Expired<");
