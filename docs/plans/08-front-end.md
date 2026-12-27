@@ -24,6 +24,10 @@ The first is settled. The others have a recommendation, and approving the plan a
 | 8 | The design offers Undo after showing something to the client. `domain.md` forbids it. | **Keep `domain.md`:** a dialog first, no Undo. |
 | 9 | An item can only go to the client once a person checked it, but no drawing has a button for that. | **Add "I checked it"** to the notice that already explains why the item can't be shown. |
 | 10 | Low effects needs a manual switch "in settings", and Settings isn't drawn. | **Put the Toggle in the Keys dialog of the board.** It is remembered in this browser, since it depends on the machine and not on the person. |
+| 11 | "On the same clock": three measurements of an opened card on one time axis. Only the prototype has it, no list names it. | **Build it** in pull request 5. It shows what came first, which is what a cause depends on. |
+| 12 | "Shorter and simpler", a button on each report paragraph. Also only in the prototype. | **Later, with the built-in AI (21).** An AI has to write the shorter text. |
+| 13 | `domain.md` wants buttons for undo and redo. The design has keys and the toast. | **No buttons**, with a line in `decisions.md`. |
+| 14 | May a ruled out card get new links? The prototype refuses, task 7's draft allows both. | **Refuse on screen** and say why. Reopen the card first. |
 
 **The reality check.** Ahmed lifted the rule that the front end waits for it: "you can start the frontend with or without that check, I will review tomorrow anyway". The check itself stays in task 5. The lines that change are `decisions.md` 14 and `tasks.md` 5, 20, 45, 62, 70, 71 and 76. `design-docs` changes them (its rows N2, N4 and N5), so this task doesn't.
 
@@ -42,7 +46,7 @@ Ten pull requests. Each leaves a working app and can be reviewed alone. They are
 | 5 | Opened card, evidence, the fan and undo | 3 | - |
 | 6 | Moving, connecting and adding | 5 | `crates/api` (policy) |
 | 7 | Suggestions, questions and Reconcile | 6 | - |
-| 8 | New run | 3 | - |
+| 8 | New run | 6 | - |
 | 9 | Report, internal version | 5, 8 | - |
 | 10 | Client version and export preview | 9 | - |
 
@@ -69,7 +73,7 @@ Ten pull requests. Each leaves a working app and can be reviewed alone. They are
 
 ### 1. Casebook, base components, login and sessions
 
-- `theme.css` and the four typefaces of Casebook with their licence files, in `web/src/theme/`. Only Casebook's values move, without the parts of `theme.css` that name Clean or Detective. `data-theme="casebook"` stands in `index.html`, so nothing flashes and no script is needed.
+- `theme.css` and Casebook's two typefaces (four files) with their licences, in `web/src/theme/`. Only Casebook's values move, without the parts of `theme.css` that name Clean or Detective. `data-theme="casebook"` stands in `index.html`, so nothing flashes and no script is needed.
 - The old light and dark colours go.
 - Button, IconButton, TextField, Password, Notice, Toast, Tooltip, Progress, List, Dialog, Icon
 - Login and sessions rebuilt from them, as "Not designed yet" in `HANDOFF.md` says: one box on the login page, sessions as a List, a Dialog before revoking
@@ -103,13 +107,13 @@ Done when:
 ### 3. Fake backend and the board to look at
 
 - `testgen`'s board, the fake backend, the rules shared with `core`
-- TopBar, Problem, Card, CardState, CardZoom, Stack (closed), Tag, Author, KeyHint, Legend, Search, Choice, the map and the corner tools
+- TopBar, Menu, Problem, Card, CardState, CardZoom, Stack (closed), Tag, Author, KeyHint, Legend, Search, Choice, the map and the corner tools
 - Arranging, the three zoom levels, picking a run, "for you", the Keys list
 - Moving around by keyboard
 
 Done when:
 
-- [ ] The "Checkout Q3" board matches `casebook-board.png`, compared by eye.
+- [ ] The "Checkout Q3" board matches `casebook-board.png`, compared by eye, without what comes later: the threads, and each button that opens something not built yet. Such a button appears in the pull request that builds its target.
 - [ ] On the forty-incident board, no text or card overlaps at 100, 62, 48, 34, 20 and 10%.
 - [ ] With any mix of placed cards, arranging never changes a placed position.
 - [ ] Every card can be reached with the arrow keys, and Page Up and Down visit every problem.
@@ -137,7 +141,10 @@ Done when:
 
 - SidePanel, Tabs, Message, Source, Bars, Table, EvidenceFile, and the open Stack. Consequences of a failure fan out the same way.
 - The eight drawings, made from a short spec, and screenshots as they are
-- Confirm, rule out with a reason, reopen, show to the client, "I checked it"
+- Confirm, rule out with a reason, reopen, "I checked it"
+- Who can see the card, with Select. Choosing Client opens the publish dialog of `domain.md`: what the client will see, and that it can't be taken back.
+- Editing a card's title and text in place. A card the client already sees keeps its old text there until someone checks the new one.
+- "On the same clock"
 - The Discussion and History tabs
 - Undo and redo, by key and from the toast, since this is the first pull request that changes a card
 
@@ -148,6 +155,7 @@ Done when:
 - [ ] Every link of a card is also a row in the panel.
 - [ ] An unchecked card can't be set to Client, and the panel says why.
 - [ ] Undoing then redoing any series of changes gives the same board. Showing something to the client is skipped.
+- [ ] Setting a card to Client asks first and offers no Undo.
 - [ ] Opened with a key, the panel takes focus. Opened with the mouse, focus stays.
 
 ### 6. Moving, connecting and adding
@@ -157,7 +165,7 @@ Done when:
 - Connecting by the dot or `C`, with the menu and the sentences that say why not
 - Files dropped or pasted, loose files, the "Add it" form with what was guessed, "Check again", drawing on a file
 - New cards, and notes that start private
-- DropArea, Select, Menu, Tray
+- DropArea, Tray, and "Connect" in the opened card
 
 Done when:
 
@@ -172,6 +180,8 @@ Done when:
 - Suggestion, AskToShow, BeforeAfter, the AI tray with its steps and Stop
 - Reviewing with A, D and S while the board flies to each card. Answering a question.
 - Reconcile with its seven kinds of proposal
+- "Recheck" and "Ask" in the opened card, and "Ask the AI" in its discussion. The buttons arrive here, not in 5.
+- The card being read, with its moving line
 - What the tray says without an AI
 
 Done when:
@@ -179,6 +189,7 @@ Done when:
 - [ ] Accepting a suggestion puts it on the board as open, never as confirmed.
 - [ ] AskToShow with one of its four parts missing is refused.
 - [ ] Accept, deny, "accept the rest" and "undo everything" leave the board as expected, by keyboard alone.
+- [ ] An answer cites its files, or says what it would need. Without an AI the question waits in line.
 - [ ] Nothing blocks while a job runs, and Stop stops it.
 
 ### 8. New run
@@ -191,7 +202,7 @@ The first run of a campaign asks once for the SLAs, because `pipeline.md` requir
 
 Done when:
 
-- [ ] The three states match their screenshots.
+- [ ] Empty and ready match their screenshots, and reading matches the prototype, which has no screenshot of it.
 - [ ] A broken file says what is wrong and offers a way on.
 - [ ] Phases can be moved by keyboard, and the results follow.
 - [ ] The averages in the chart and the table match.
@@ -204,7 +215,7 @@ Done when:
 
 Done when:
 
-- [ ] The report matches its screenshots, empty and filled.
+- [ ] The filled report matches its screenshots, and the empty one the prototype.
 - [ ] A marker placed in open, ruled out and question cards is found nowhere in it.
 - [ ] Every chart's averages match the table under it.
 - [ ] "Update" leaves edited paragraphs alone. Reopening a card marks every sentence that rests on it.
@@ -220,7 +231,8 @@ Download is disabled and says why: Markdown files come with task 12, PowerPoint 
 Done when:
 
 - [ ] Nothing shows in the client version until ticked, and only checked items can be ticked.
-- [ ] A marker in hidden, open, ruled out and question cards is found in neither the client version nor any preview.
+- [ ] A marker in hidden, open, ruled out and question cards is found in neither the client version as the client gets it nor any preview. The editor's dashed lines are the only place that names a hidden item.
+- [ ] Ticking one item or "Show the 5 checked ones" uses the publish dialog from 5, once for all of them, without Undo.
 - [ ] Slides come in the order `HANDOFF.md` gives, for every run or only what matters.
 - [ ] A gap in a chart that nothing explains is reported before sending.
 
@@ -241,6 +253,7 @@ Measured on 2026-12-28 with the production build. All figures are compressed.
 | Login and sessions: Geist 400 and 500, Bodoni Moda | 39.6 |
 | Added on the board: Geist 600 | 12.6 |
 | **Limits (new)** | **40 first, 55 in all** |
+| The slides' typeface, only in the export preview, with its own limit of 60 | 59.1 |
 
 Inside the 150 they would leave about 7 kB for our own pages, and cutting them down further saves only about 6 kB.
 
@@ -269,7 +282,7 @@ Nothing from `design/` or phase 2 is dropped without a line here.
 | Real log, metrics and screenshot reading | 14, 15, 16 | The fake shows made-up ones |
 | Board-wide history mode, zip | 17 | Not drawn. The History tab of a card is in 5. |
 | PowerPoint and PDF files, a team's own style | 20 | v1 |
-| A real built-in AI | 21 | v1 |
+| A real built-in AI, and "Shorter and simpler" | 21 | v1, decision 12 |
 | Members page | 22 | Not drawn |
 | Settings page | No task yet | Not drawn. Its first content is the theme picker. |
 | Light themes | After v0 | Decided in `HANDOFF.md` |
@@ -293,10 +306,10 @@ Nothing from `design/` or phase 2 is dropped without a line here.
 | PR | Components |
 |---|---|
 | 1 | Button, IconButton, TextField, Password, Tooltip, Toast, Notice, Progress, Dialog, List, Icon |
-| 3 | Choice, Search, TopBar, KeyHint, Tag, Legend, Author, Card, CardState, CardZoom, Problem, Stack (its fan in 5) |
+| 3 | Choice, Search, TopBar, Menu, KeyHint, Tag, Legend, Author, Card, CardState, CardZoom, Problem, Stack (its fan in 5) |
 | 4 | Thread, Toggle |
-| 5 | Tabs, SidePanel, Table, Bars, Message, Source, EvidenceFile |
-| 6 | Select, DropArea, Menu, Tray, Moving |
+| 5 | Select, Tabs, SidePanel, Table, Bars, Message, Source, EvidenceFile |
+| 6 | DropArea, Tray, Moving |
 | 7 | BeforeAfter, Suggestion, AskToShow |
 | 8 | Empty, Stats, RunTimeline, RunChart, LineWork |
 | 9 | Outline, ReportParagraph |
@@ -359,6 +372,7 @@ Redo is in `domain.md` but missing from `KEYBOARD.md`. The rules on focus and on
 | Vitest on each component | Every state, its keys and its focus |
 | Contrast, from `contrast.json` and the token file | Text can be read |
 | `axe` in Playwright, each screen and state | No accessibility findings. Cards faded on purpose are left out. |
+| Playwright with reduced motion, from 1 on | Nothing moves: no fan spring, no cards sliding, no board flying to a card |
 | Random boards through the arranging function | No overlap, placed cards never move |
 | Boxes on the forty-incident board, read in a real browser at six zoom levels | The same with real text and fonts |
 | Cases written by `core`, run in TypeScript | Both sides apply ops and refuse links alike |
@@ -375,7 +389,8 @@ Redo is in `domain.md` but missing from `KEYBOARD.md`. The rules on focus and on
 - `just check` before each push, `just merge-check` on the final commit of each pull request.
 - Playwright runs Casebook in Chromium, Firefox and WebKit: three runs instead of six.
 - I compare every screen with its drawing in the browser. There is no automatic picture comparison, since fonts differ per machine.
-- A fresh session reviews each diff against this plan and `design/`.
+- Before each pull request, five Haiku agents compare it with `design/` and look for missing states, keyboard dead ends, text outside the text file and values outside the tokens. A Sonnet agent proves each finding right or wrong. They only read.
+- Then a fresh session reviews the diff against this plan and `design/`.
 - No limit, expected result or lint setting is loosened. The new limits and the lint rule are additions.
 
 ## Libraries
@@ -394,6 +409,7 @@ All are MIT, checked on npm. Current docs are read again before each one is used
 | `architecture.md` | How the operator's text file works, and its place in the configuration | 2 |
 | `frontend.md` | Where arranging runs, how the 350 kB is checked | 3 |
 | `architecture.md`, `development.md` | WASM in the build and in the setup, the two policy additions | 4, 6 |
+| `domain.md` | No undo buttons | 5 |
 | `decisions.md` | One line for each approved decision above | The one that uses it |
 
 ## Steps
@@ -401,7 +417,7 @@ All are MIT, checked on npm. Current docs are read again before each one is used
 1. Approval of this plan. Rename the branch to `front-end`.
 2. Pull requests 1 and 2. They can start at once.
 3. When task 7 is merged: 3, then 4 to 10 in order.
-4. In each: tests with the code, compare with the drawing, review by a fresh session, `just merge-check`, open the pull request, stop.
+4. In each: tests with the code, compare with the drawing, the agents' check, review by a fresh session, `just merge-check`, open the pull request, stop.
 
 If task 7 is late, pull request 3's arranging function can be built first, because it needs only sizes and positions.
 
@@ -420,6 +436,7 @@ Never cut: keyboard, accessibility, undo, the marker tests, and the rule on plac
 ## Risks and assumptions
 
 - **Task 7 decides the types.** If they differ from "Data model" in `HANDOFF.md`, pull requests 3 to 10 follow the types, and I list what changed.
+- **Time left out of the numbers has no place in task 7's draft.** 8 and 9 draw it. Task 7 should add it, or say where it belongs.
 - **`design-docs` isn't approved yet.** Decisions 7 and 8 lean on it. Rows here follow what is approved there.
 - **The limit is tight.** It assumes task 7 is merged by 30 December and pull requests are reviewed within a day. `just merge-check` takes about 30 minutes, ten times.
 - **WASM size is unknown.** The first step of pull request 4 is a small rope, measured before anything is built on it.
