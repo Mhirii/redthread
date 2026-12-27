@@ -34,7 +34,7 @@ Redthread is a standalone product. The main users are Ahmed's team at first, and
 
 ### v0
 
-- JTL (CSV) and JMX upload, parsing, and a parse results view
+- JTL (CSV or XML) and JMX upload, parsing, and a parse results view
 - Script model from the JMX: user actions, nesting, variables, dependencies
 - The full board UI: cards grouped in problems, three themes, red threads that hang, sway and draw themselves, typed links, suggestions as dashed cards, run filter
 - SLA rules and SLA checks

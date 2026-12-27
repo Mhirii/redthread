@@ -1,6 +1,6 @@
 {
   "scenario": "login-cascade",
-  "description": "For 3 minutes, login fails for 12 of the 30 shoppers. Their token is then NOT_FOUND, so every later request of the same iteration that sends it gets a 401. The children of T03_My account fail too but never reach the JTL, only the controller row does. One incident is expected.",
+  "description": "For 3 minutes, login fails for 12 of the 30 shoppers. Their token is then NOT_FOUND, so every later request of the same iteration that sends it gets a 401. The requests under T03_My account fail too, and the JTL holds their rows right after the controller's own. One incident is expected.",
   "run": {
     "start": "2026-03-03T09:00:00Z",
     "end": "2026-03-03T09:20:00Z"
@@ -39,6 +39,18 @@
           "label_pattern": "T03_My account",
           "response_code": "401",
           "kind": "transaction_controller"
+        },
+        {
+          "element": "TG_01 - Shoppers > T03_My account > GET /api/me",
+          "label_pattern": "GET /api/me",
+          "response_code": "401",
+          "kind": "request"
+        },
+        {
+          "element": "TG_01 - Shoppers > T03_My account > GET /api/orders?status=open&page=1",
+          "label_pattern": "GET /api/orders?status=open&page=1",
+          "response_code": "401",
+          "kind": "request"
         },
         {
           "element": "TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > GET /api/items",

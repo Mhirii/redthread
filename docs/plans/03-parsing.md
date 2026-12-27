@@ -52,7 +52,7 @@ New dependencies also touch `Cargo.toml` and `Cargo.lock`.
 4. If several fit, or the name is only a variable, the row's place among its neighbours in the same thread decides, and it is marked **guessed**.
 5. If nothing fits, the label is listed as **unmatched**, with its row count and the reason.
 
-With "Generate parent sample", a CSV JTL holds only the controller's row, so its requests are marked as hidden and not as missing. An XML JTL has them nested. Other nested results, such as redirects, are counted but aren't rows of their own.
+With "Generate parent sample", a CSV JTL holds the controller's row first, then a row for each request in it. An XML JTL has them nested. With `jmeter.save.saveservice.subresults=false` they are missing from both, so they are marked as hidden and not as missing. Other nested results, such as redirects, are counted but aren't rows of their own.
 
 ### Load model and assertions
 
@@ -260,5 +260,11 @@ Versions and licences read from crates.io on 2026-12-27. `cargo deny` accepts th
 ## Evidence
 
 Filled in at the end: how each acceptance criterion was shown to be true.
+
+## Differences from the first version
+
+- **Parent samples in a CSV.** The plan said the file holds only the controller's row. Running JMeter showed otherwise, so [How matching works](#how-matching-works), `testgen` and the expected result of the login cascade changed. Approved by Ahmed.
+- **A limit of 2 million elements in a JMX.** Without it, a 50 MB file could use far more memory than its size.
+- **Results of two runs in one XML file**, which JMeter writes when it was killed and started again, are read as one.
 
 ## Noticed, not done

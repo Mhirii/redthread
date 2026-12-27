@@ -1,4 +1,4 @@
-//! The JTL and the metrics CSV.
+//! What a JTL row holds, and the metrics CSV.
 
 use jiff::tz::Offset;
 use jiff::{SignedDuration, Timestamp};
@@ -6,9 +6,9 @@ use jiff::{SignedDuration, Timestamp};
 use crate::Error;
 use crate::random::Random;
 use crate::script::ThreadGroup;
-use crate::simulate::{Run, Thread};
+use crate::simulate::{Row, Run, Thread};
 
-const JTL_HEADER: [&str; 17] = [
+pub(crate) const JTL_HEADER: [&str; 17] = [
     "timeStamp",
     "elapsed",
     "label",
@@ -34,7 +34,7 @@ const METRICS_STEP: SignedDuration = SignedDuration::from_secs(10);
 const METRICS_OFFSET: Offset = Offset::constant(1);
 const METRICS_STREAM: u64 = u64::MAX;
 
-fn bytes(writer: csv::Writer<Vec<u8>>) -> Result<Vec<u8>, Error> {
+pub(crate) fn bytes(writer: csv::Writer<Vec<u8>>) -> Result<Vec<u8>, Error> {
     writer
         .into_inner()
         .map_err(|error| Error::Io(error.into_error()))
@@ -44,40 +44,36 @@ fn active(thread: &Thread, end: Timestamp, at: Timestamp) -> bool {
     thread.start <= at && (at < end || at <= thread.stop)
 }
 
-pub(crate) fn jtl(groups: &[ThreadGroup], run: &Run, end: Timestamp) -> Result<Vec<u8>, Error> {
-    let mut writer = csv::Writer::from_writer(Vec::new());
-    writer.write_record(JTL_HEADER)?;
-    for row in &run.rows {
-        let mut in_group = 0_u32;
-        let mut all = 0_u32;
-        for thread in &run.threads {
-            if active(thread, end, row.finish) {
-                all += 1;
-                in_group += u32::from(thread.group == row.group);
-            }
+/// The values of one row, in the order of [`JTL_HEADER`], with the time in milliseconds.
+pub(crate) fn values(groups: &[ThreadGroup], run: &Run, end: Timestamp, row: &Row) -> [String; 17] {
+    let mut in_group = 0_u32;
+    let mut all = 0_u32;
+    for thread in &run.threads {
+        if active(thread, end, row.finish) {
+            all += 1;
+            in_group += u32::from(thread.group == row.group);
         }
-        let name = groups.get(row.group).map_or("", |group| group.name);
-        writer.write_record([
-            row.start.as_millisecond().to_string().as_str(),
-            &row.elapsed.as_millis().to_string(),
-            &row.label,
-            row.code,
-            &row.message,
-            &format!("{name} {}-{}", row.group + 1, row.thread),
-            row.data_type,
-            if row.success { "true" } else { "false" },
-            "",
-            &row.bytes.to_string(),
-            &row.sent_bytes.to_string(),
-            &in_group.to_string(),
-            &all.to_string(),
-            row.url.as_deref().unwrap_or("null"),
-            &row.latency.as_millis().to_string(),
-            &row.idle.as_millis().to_string(),
-            &row.connect.as_millis().to_string(),
-        ])?;
     }
-    bytes(writer)
+    let name = groups.get(row.group).map_or("", |group| group.name);
+    [
+        row.start.as_millisecond().to_string(),
+        row.elapsed.as_millis().to_string(),
+        row.label.clone(),
+        row.code.to_owned(),
+        row.message.clone(),
+        format!("{name} {}-{}", row.group + 1, row.thread),
+        row.data_type.to_owned(),
+        row.success.to_string(),
+        String::new(),
+        row.bytes.to_string(),
+        row.sent_bytes.to_string(),
+        in_group.to_string(),
+        all.to_string(),
+        row.url.clone().unwrap_or_else(|| "null".to_owned()),
+        row.latency.as_millis().to_string(),
+        row.idle.as_millis().to_string(),
+        row.connect.as_millis().to_string(),
+    ]
 }
 
 /// Follows the number of running threads, with a little noise and nothing else.
