@@ -29,7 +29,7 @@ Each person picks one of three themes. It is saved per user, and Casebook is the
 - Casebook is built first. Clean and Detective come once most of the project works ([tasks.md](tasks.md)). A light version comes later still.
 - **The detective idea lives on the board.** Other pages only take its typefaces and colours.
 - **One set of components, with tokens per theme.** A component never asks which theme is on. Only cards, evidence files and the thread have rules per theme. The PixiJS canvas and the charts read the same tokens.
-- No colour, size, corner, shadow, duration or typeface is written directly in a component. [theme.css](../design/theme.css) holds all tokens and their values.
+- No colour, size, corner, shadow, duration or typeface is written directly in a component. [theme.css](../design/theme.css) holds all tokens and their values, until task 8 moves it to `web/src/theme/`.
 - Spacing keeps Tailwind's scale, where 1 is 4 px. `STYLE.md` names the same steps in pixels.
 - Tables, forms, numbers and errors stay in a plain readable font, buttons look like buttons, and contrast meets WCAG AA. Handwriting fonts are for titles and short labels only.
 - The report on screen follows the theme. [Exports](report.md#export) always use the team's style.
@@ -44,7 +44,7 @@ Motion shows what changed or where something went. The more often something happ
 | `speed-base` | Things that open |
 | `speed-slow` | Things that move on the board |
 | `speed-thread` | The thread being drawn |
-| `speed-loop` | The moving line on a card that an AI is reading |
+| `speed-loop` | Signs of waiting, such as the moving line on a card that an AI is reading |
 
 - Animations never block input. The action happens at once and the animation follows it.
 - The only milestone animation is the red thread drawing itself. Any click or key skips it, and it never replays by itself.
@@ -67,7 +67,7 @@ From back to front:
 3. **Threads and links:** one transparent PixiJS canvas that follows the board's camera. Threads hang between pins in Casebook and Detective, and are plain curves in Clean.
 
 - The canvas ignores the mouse. Clicks on links go to invisible, wider React Flow edges beneath.
-- Pins sit at the top edge of cards, and threads avoid crossing a card's text where they can.
+- In Casebook and Detective, pins sit at the top edge of cards. Threads avoid crossing a card's text where they can.
 - Thread physics and drawing run outside React's render loop.
 
 ## Performance
@@ -102,7 +102,7 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 
 - Suggestions and open questions are dashed cards, next to what they are about. Clicking one never accepts it.
 - Accepting a suggestion puts it on the board as open, never as confirmed. Its other answers are deny and later.
-- Confirmed cards are solid. Ruled out cards stay, greyed out, and struck through or stamped.
+- Confirmed cards are solid. Ruled out cards stay, greyed out, and struck through, or stamped in Detective.
 - Every state has a word or a shape, never only a colour.
 - Without a built-in AI, questions to it and rechecks go to the request queue and show as waiting.
 
@@ -125,8 +125,8 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 
 **Red threads**
 
-- A thread shows only when every card on the way is confirmed. Nothing else on the board uses its red.
-- Threads sag under their own weight and sway when a card moves, using the `physics` crate.
+- A thread shows only when every hypothesis and root cause on the way is confirmed. Nothing else on the board uses the `thread` colour.
+- In Casebook and Detective, threads sag under their own weight and sway when a card moves, using the `physics` crate.
 - When a chain gets confirmed, the thread draws itself across the board.
 - With reduced motion or low effects, the finished thread simply appears.
 
@@ -138,7 +138,7 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 
 ## Keyboard and accessibility
 
-- Everything works without a mouse. The board is one Tab stop, and the arrow keys move inside it. [KEYBOARD.md](../design/KEYBOARD.md) lists every key, where the focus goes and what a screen reader hears. Redo is Ctrl+Shift+Z.
+- Everything works without a mouse. The board is one Tab stop, and the arrow keys move inside it. [KEYBOARD.md](../design/KEYBOARD.md) lists the keys, where the focus goes and what a screen reader hears. It leaves out redo, which is Ctrl+Shift+Z.
 - Every colour pair is measured in [CONTRAST.md](../design/CONTRAST.md): 4.5:1 for text, 3:1 for rings, field edges, threads and button fills.
 - A component is done when every state works in every theme that is built, by keyboard alone, with reduced motion, and with no accessibility findings.
 

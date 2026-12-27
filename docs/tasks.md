@@ -74,7 +74,7 @@ The whole product depends on detection finding what an engineer would find. So t
 **Phase 2: the whole front end**
 
 7. Board types and op log format in `core`, with TypeScript types generated from them
-8. Every screen as designed ([frontend.md](frontend.md)), in Casebook, by keyboard alone, passing the accessibility check, and in low-effects mode too. Only login, upload and parse results are real; the rest runs on a fake backend. The plan settles where the arranging of cards runs, because only the browser knows how tall a card is.
+8. Every screen and animation as designed ([frontend.md](frontend.md)), in Casebook, by keyboard alone, passing the accessibility check, and in low-effects mode too. Only login, upload and parse results are real; the rest runs on a fake backend. The plan settles where the arranging of cards runs, because only the browser knows how tall a card is.
 
 **To settle in the plan of task 7.** These points come from the [design](../design/HANDOFF.md#data-model), and changing them later is expensive.
 

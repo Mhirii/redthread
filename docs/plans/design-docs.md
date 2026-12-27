@@ -8,7 +8,7 @@ Status: approved
 
 ## Decisions
 
-Made on 2026-12-28 by the session that manages this work, which also approved this plan, because Ahmed said to go on without waiting for him. **He still has to review them.**
+Made on 2026-12-28 by the session that manages this work, which also approved this plan, because Ahmed said to go on without waiting. **Ahmed still has to review them.**
 
 | # | Question | Decision |
 |---|---|---|
@@ -45,7 +45,7 @@ Everything else that disagrees is under [Contradictions](#contradictions), with 
 
 ### Decisions
 
-All 13 go to `decisions.md`, in a new section "Front end, board and report" with the columns Decision, Why and Replaces. The other column shows where the rule itself changes.
+All 13 go to `decisions.md`, in a new section "Front end, board and report" with the columns Decision, Why and Replaces. The right column below shows where the rule itself changes.
 
 | # | Decision | Rule changes in |
 |---|---|---|
@@ -148,7 +148,7 @@ Ahmed, on 2026-12-28: Casebook first, Clean and Detective once most of the proje
 |---|---|---|---|
 | X1 | `script-model.md`, 65 | Questions wait in one tray behind a counter | Dashed cards on the board, counted and filtered by "For you", the most important first |
 | X2 | `script-model.md`, 66 | The report states the assumption it used | The editor sees the assumption next to the report. The report doesn't mention it. |
-| X3 | `domain.md`, 32 | New items start as internal | Except notes, which start private |
+| X3 | `domain.md`, 32, and the same rule in `decisions.md` | New items start as internal | Except notes, which start private |
 | X4 | `domain.md`, 66 | Counts in the question tray | Counts in "For you" and on problems |
 | X5 | `domain.md`, 130 | A question lives in the question tray | On the board, as a dashed card |
 | X6 | `tasks.md`, 45 | Task 8 brings the theme switch and the Plain tone | No Plain tone. The theme switch moves to the new row, see N3. |
@@ -164,7 +164,7 @@ Between `HANDOFF.md` and a rule it doesn't mention, or within `design/`.
 | # | What disagrees | What this job does |
 |---|---|---|
 | 1 | "SLAs come from the campaign" and "nothing has to be answered", but `pipeline.md` requires SLAs before analysis | Keeps `pipeline.md`. The first run of a campaign asks once. |
-| 2 | "Time left out of the numbers is shaded", but `pipeline.md` says nothing is excluded and the verdict covers the whole run | `report.md` says: only time a confirmed card marks as invalid, never ramp-up, and the report says so. How it is stored is X8. |
+| 2 | "Time left out of the numbers is shaded", but `pipeline.md` says nothing is excluded and the verdict covers the whole run | `report.md` says: only time a confirmed card marks as invalid, never ramp-up, and the report says so. It names this as the only exception. How it is stored is X8. |
 | 3 | The export screen offers PowerPoint and PDF. The docs place them in v1. | Keeps v1. `report.md` describes the order of slides for then. |
 | 4 | "Confirmed items only" for the report, but symptoms are never confirmed | `mcp.md` and `report.md` say what C30 says |
 | 5 | "Everything can be undone", but publishing can't | Keeps `domain.md`, decision 3 |
@@ -227,8 +227,8 @@ None added: no code changes.
 | `filing cabinet`, `drawer`, `office door`, `badge check`, `case folder`, `typed sheet` | `decisions.md`, Replaces |
 | `two tones`, `plain tone`, `detective and plain` | `decisions.md`, Replaces |
 | `light and dark`, `light version`, `\bdark\b` | `decisions.md`; the descriptions of the themes and the sentence on later light versions, in `frontend.md` |
-| `ruled.out` | `decisions.md`; the status in `domain.md`; how such cards look, in `frontend.md` and `product.md`; the rule in `report.md` that they never appear; tldraw in `architecture.md` |
-| `open questions` | `decisions.md`; the rule in `report.md` |
+| `ruled.out` | `decisions.md`; the status in `domain.md`; how such cards look, in `frontend.md` and `product.md`; the rule in `report.md` that they never appear; the marker test in `quality.md`; tldraw in `architecture.md` |
+| `open questions` | `decisions.md`; the rule in `report.md`; the dashed cards in `frontend.md` |
 | `tray` | `decisions.md`; the AI tray in `frontend.md`; the schema comment in `domain.md`, for task 7 |
 | `stamp` | `decisions.md`; "Ruled out" on Detective cards in `frontend.md`; `timestamp` everywhere |
 | `paper tag`, `flutter`, `notepad`, `polaroid`, `telegram`, `sticky note`, `index card` | `decisions.md`; Detective's paper in `frontend.md` for the last two |
@@ -285,3 +285,4 @@ Filled in at the end: how each acceptance criterion was shown to be true.
 - `README.md` says "nothing runs yet", but login works.
 - "Scenario" in the report isn't defined in `domain.md`. Task 12 should say what it is in JMeter terms.
 - `HANDOFF.md` doesn't mention threads swaying. The docs keep it, and it stays first in the list of cuts in `product.md`.
+- Five older points in the docs that aren't in `HANDOFF.md`, so they stay: `web/CLAUDE.md` forbids `useMemo` where `frontend.md` allows it if a profile shows a need; `tasks.md` closes task 6 with a real JTL and JMX pair where `quality.md` keeps real data to tasks 5 and 13; `product.md` calls the Tempo and Grafana files "exports" and `tasks.md` "imports"; `pipeline.md` says "Nothing is excluded" without naming the exception now in `report.md`; "Needs" for task 8 lists tasks 6 and 7, though its first pull request can start now.

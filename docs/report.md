@@ -40,7 +40,7 @@ How each part looks and behaves is under "Report" in [HANDOFF.md](../design/HAND
 
 - Pick a run and a scenario. The chart comes first (users, response time, hits, errors), then what stands out, then the table with broken limits in red.
 - The averages in the chart and the table must match.
-- Time left out of the numbers is shaded, and the report says so. Only time that a confirmed card marks as invalid can be left out, never ramp-up ([pipeline.md](pipeline.md)).
+- Time left out of the numbers is shaded, and the report says so. Only time that a confirmed card marks as invalid can be left out, never ramp-up. This is the only exception to "Nothing is excluded" in [pipeline.md](pipeline.md).
 
 **Text**
 
