@@ -1,0 +1,260 @@
+# Bring the docs in line with the new design
+
+Status: draft
+
+## Goal
+
+`design/` holds the agreed look and behaviour of the front end. Commit it, and update `docs/` and `CLAUDE.md` so that nothing in them contradicts it.
+
+## Decisions for Ahmed
+
+| # | Question | Recommendation |
+|---|---|---|
+| 1 | `HANDOFF.md` gives the theme, typefaces and the look of login and sessions to task 2, which is finished. Which task takes them? | **Task 6**, as its first pull request. It builds the first new screens, and would otherwise build them on the old look. `tasks.md` gives it to task 8 today. |
+| 2 | Ten lines outside the list in `HANDOFF.md` would contradict the new decisions. Fix them too? | **Yes**, exactly the ten under [Extra lines](#extra-lines), nothing more. |
+| 3 | Ticking a finding for the client offers "Undo" in the design. `domain.md` says that making something public can't be undone, and asks for confirmation first. | **Keep `domain.md`.** A tick means "set to Client", with its dialog and without Undo. A client may have read it already. |
+| 4 | The design has a phone layout and touch sizes. `frontend.md` says desktop only. | **Desktop only in v0.** The sizes in `theme.css` stay, and nobody builds or tests a phone layout. |
+
+Everything else that disagrees is under [Contradictions](#contradictions), with what this job does about it. Approving the plan approves those too.
+
+## In scope
+
+- `design/`, committed unchanged with this job's pull request
+- `docs/`: `architecture.md`, `decisions.md`, `domain.md`, `frontend.md`, `mcp.md`, `product.md`, `quality.md`, `report.md`, `tasks.md`, and this plan
+- `CLAUDE.md`
+- With decision 2: `docs/script-model.md` and `web/CLAUDE.md`
+
+**How the facts are split.** `docs/` holds the rules. `design/` holds the details of each screen, and `frontend.md` and `report.md` link to its "Behaviour" part instead of repeating it.
+
+## Out of scope
+
+- Product code, tests, dependencies, CI, lint settings
+- The Rust schema in `domain.md`. Task 7 changes it.
+- Renumbering tasks, or changing which version a feature belongs to
+- Edits to `design/`, and moving `theme.css` and `fonts/` to `web/src/theme/`
+- Older plans in `docs/plans/`. They are history.
+- What the code does differently. It is [listed](#where-the-code-differs-today), not changed.
+
+## Every line of HANDOFF.md, and where it goes
+
+### Decisions
+
+All 13 go to `decisions.md`, in a new section "Front end, board and report" with the columns Decision, Why and Replaces. The other column shows where the rule itself changes.
+
+| # | Decision | Rule changes in |
+|---|---|---|
+| D1 | Three themes, one per person | `frontend.md`, Theme |
+| D2 | The detective idea lives on the board | `frontend.md`, Theme |
+| D3 | Light versions later | `frontend.md`, Light and dark, which becomes part of Theme |
+| D4 | One wording for everyone | `frontend.md`, Text |
+| D5 | Cards sit in problems | `domain.md`, new section Problems; `frontend.md`, Board |
+| D6 | The board arranges itself, and never moves what a person placed | `domain.md`, Problems; `frontend.md`, Board |
+| D7 | Suggestions and questions are dashed cards, "For you" filters to them | `frontend.md`, Around the board and Board |
+| D8 | Evidence is drawn by the app from a short spec | `domain.md`, below the node types; `mcp.md`, notes below the tools |
+| D9 | "Add it" is one click, the AI fills the rest | `domain.md`, Problems (what a card records); `frontend.md`, Board |
+| D10 | Nothing unproven in a report or export | `report.md`, Structure; `product.md`, Principles |
+| D11 | Every run and scenario gets a chart, then a table | `report.md`, Structure |
+| D12 | The report view follows the theme, the export the team's style | `report.md`, formats; `frontend.md`, Light and dark |
+| D13 | A person or robot icon shows who made a card | `frontend.md`, Authorship |
+
+### Changes to the docs
+
+Line numbers are those of `b3600bc`.
+
+| # | Line in `HANDOFF.md` | File and section | Change |
+|---|---|---|---|
+| C1 | Text | `frontend.md`, Text, 9 and 11 | Remove the two tones and the jokes. Keep the text files, the operator's file and the placeholder rule. Humour only in the deletion messages. |
+| C2 | Theme | `frontend.md`, Theme, 16 to 30 | Three themes and the rule about the board replace the table of screens. The rule on readable fonts, buttons and WCAG AA stays. |
+| C3 | Light and dark | `frontend.md`, 32 to 39 | One set of components, tokens per theme, also read by canvas and charts, saved per user, Casebook by default. Light later. |
+| C4 | Motion | `frontend.md`, Motion, 41 to 55 | The tokens replace the durations. The thread drawing itself is the only milestone. "Never block input" and "any key skips it" stay. |
+| C5 | Around the board | `frontend.md`, 57 to 59 | Top bar, corner tools, map |
+| C6 | How the board is drawn | `frontend.md`, 61 to 71 | Background and threads per theme. The three layers, the mouse and the render loop stay. |
+| C7 | Board | `frontend.md`, Board, 89 to 123, and Performance, 80 and 82 | Problems, card states, stacks and fan, three zoom levels, assisted moving, links on selection, suggestions as cards. Paper tags, accept stamp and notepad go, and so does "flutter" in low-effects mode. |
+| C8 | Authorship | `frontend.md`, 125 to 129 | Icons on cards, initials only in discussions, a History tab per card. Board-wide history mode stays as planned. |
+| C9 | Performance | `frontend.md`, Performance, 73 to 87 | Load only the typefaces of the chosen theme |
+| C10 | Keyboard and accessibility | `frontend.md`, new section after Board | Short, with links to `KEYBOARD.md` and `CONTRAST.md` |
+| C11 | Structure and rules of the report | `report.md`, Structure, 21 to 31 | Five sections: summary, how we tested, results, findings, recommendations. The rules from "Report" in `HANDOFF.md`: only proven things, limits without a cause, sources, editing, updates, client version, check before sending, export order. |
+| C12 | Remove sections 6 and 7 | `report.md`, 28 and 29 | Removed |
+| C13 | Node type table | `domain.md`, 120 to 131 | "Look" becomes the colour and icon of each kind. They are taken from `STYLE.md` and `icons.json`, because `COMPONENTS.md` doesn't list them. |
+| C14 | Evidence stays a node, stacked under its cards | `domain.md`, below the node types | New sentence |
+| C15 | Problems, positions and the new fields | `domain.md`, new section Problems, before Time | In words only, ending with "Task 7 settles the types" |
+| C16 | "Client" in the app is "Public" in docs and code | `domain.md`, Visibility, below the table | One sentence. The docs keep saying "public". |
+| C17 | Deleting a project | `domain.md`, 83 | The burning case file goes. Every word of the messages stays. |
+| C18 | Board line in v0 | `product.md`, 39 | Problems, three themes, red threads that hang and draw themselves, typed links, suggestions as dashed cards, run filter |
+| C19 | "Anything unsupported ..." | `product.md`, 31 | "Anything unproven stays out of the report." |
+| C20 | Task 2 also sets up the theme | `tasks.md`, "Moved out of task 2", rows 6 and 8 | Decision 1. The words "Final look of the login and sessions pages" move from row 8 to row 6, with the theme file, typefaces and components. |
+| C21 | Task 7 includes the data model | `tasks.md`, phase 2 | See [Data model](#data-model) |
+| C22 | Phase 2 and "v0 is done when" | `tasks.md`, 76 and 106 | Three themes, by keyboard alone, passing the accessibility check. Light and dark go. |
+| C23 | No renumbering | `tasks.md` | Nothing changes. Checked at the end. |
+| C24 | "in light and dark" | `quality.md`, 28 and 77 | "in the three themes" |
+| C25 | The tests | `quality.md`, Tests, below "Also:" | All seven: contrast pairs, accessibility, board without a mouse, no overlap at any zoom, arranging leaves placed cards alone, marker in unproven cards, chart averages match the table. The lint rule against hex colours and arbitrary sizes joins the fast set. |
+| C26 | "UI animation" row | `architecture.md`, 12 | "Motion: fan, cards making room, panels" |
+| C27 | `theme/` in the layout | `architecture.md`, 161 | "three themes: colours, sizes, durations, typefaces". `design/` gets a line too, until it is gone. |
+| C28 | Typeface licences | `architecture.md`, Licences, 39 | It allows OFL, CC0 or our own. Add Apache-2.0, which Special Elite uses and which is already allowed for code. |
+| C29 | An agent sends a drawing spec | `mcp.md`, notes, 16 to 22 | New line: never values, never SVG |
+| C30 | `get_report_context` | `mcp.md`, notes | New line: confirmed items only, plus broken limits without a confirmed cause |
+| C31 | `write-report` skill | `mcp.md`, 34 | Follows the rules in `report.md` |
+| C32 | A line for `design/` | `CLAUDE.md`, Where to look | "How each screen looks and behaves" |
+| C33 | No size, corner, shadow or font in a component | `CLAUDE.md`, Rules, Code | Added to the rule on colours and durations |
+
+`quality.md` also gets one line, below the gates: `design/` is reference material, so no formatter, linter or unused-code check covers it. The secret scan does.
+
+### Data model
+
+`tasks.md`, phase 2, gets the list below as "To settle in the plan of task 7", in the words of `HANDOFF.md` and without types. The rows of the later tasks say which points they build on.
+
+| # | Point | Settled in | Also used by |
+|---|---|---|---|
+| M1 | Problem | 7 | 9, 10 |
+| M2 | Position | 7 | 8, 9 |
+| M3 | Evidence spec and freehand mark | 7 | 11, 16 |
+| M4 | Evidence that takes no side | 7 | 9, 11 |
+| M5 | Filled in by the AI, per field | 7 | 11 |
+| M6 | Recommendation status, effort, before and after | 7 | 11, 12 |
+| M7 | Answer on a question | 7 | 9, 11 |
+| M8 | Report paragraph | 7 | 12 |
+
+"Pending proposals stay proposals in the data" goes to `domain.md`, Rules, 363 to 366. "Where the arranging runs", from "Building it", goes to the task 8 line of `tasks.md`.
+
+### Parts that stay in `design/`
+
+"Behaviour", "Building it" and "Not designed yet" aren't in the list of changes. They stay there and are linked, apart from the rules named above.
+
+## Extra lines
+
+`HANDOFF.md` says "Only these". These ten aren't in it, and would contradict it if left alone (decision 2).
+
+| # | Where | Today | Becomes |
+|---|---|---|---|
+| X1 | `script-model.md`, 65 | Questions wait in one tray behind a counter | Dashed cards on the board, counted and filtered by "For you", the most important first |
+| X2 | `script-model.md`, 66 | The report states the assumption it used | The editor sees the assumption next to the report. The report doesn't mention it. |
+| X3 | `domain.md`, 32 | New items start as internal | Except notes, which start private |
+| X4 | `domain.md`, 66 | Counts in the question tray | Counts in "For you" and on problems |
+| X5 | `domain.md`, 130 | A question lives in the question tray | On the board, as a dashed card |
+| X6 | `tasks.md`, 45 | Task 8 brings the theme switch and the Plain tone | The switch between three themes, no Plain tone |
+| X7 | `tasks.md`, 52 | Task 2 brings light and dark tokens | "colour tokens" |
+| X8 | `tasks.md`, task 7 list | - | Five things the behaviour needs and "Data model" doesn't list: loose files, "Check again" on a card, time left out of the numbers, who may see a problem's name, the theme of each user |
+| X9 | `report.md`, 31 | Every claim references a node ID | On screen each sentence shows its cards. The client version and exports show none. |
+| X10 | `web/CLAUDE.md` | No colours or durations outside `src/theme/` | The same rule as C33 |
+
+## Contradictions
+
+Between `HANDOFF.md` and a rule it doesn't mention, or within `design/`.
+
+| # | What disagrees | What this job does |
+|---|---|---|
+| 1 | "SLAs come from the campaign" and "nothing has to be answered", but `pipeline.md` requires SLAs before analysis | Keeps `pipeline.md`. The first run of a campaign asks once. |
+| 2 | "Time left out of the numbers is shaded", but `pipeline.md` says nothing is excluded and the verdict covers the whole run | `report.md` says: only time a confirmed card marks as invalid, never ramp-up, and the report says so. How it is stored is X8. |
+| 3 | The export screen offers PowerPoint and PDF. The docs place them in v1. | Keeps v1. `report.md` describes the order of slides for then. |
+| 4 | "Confirmed items only" for the report, but symptoms are never confirmed | `mcp.md` and `report.md` say: confirmed hypotheses and root causes, their recommendations, and measurements |
+| 5 | "Everything can be undone", but publishing can't | Decision 3 |
+| 6 | `domain.md` says a proposal is "not on the board until accepted" | It is drawn, but isn't part of the board's data. The comment in the schema is left to task 7. |
+| 7 | "Five tokens in `STYLE.md`": it names four. The fifth, `speed-loop`, and all values are in `theme.css`. | `frontend.md` points to `theme.css` |
+| 8 | `STYLE.md` names space by pixels, so 12 is 12 px. In Tailwind, `p-12` is 48 px. | `frontend.md` states Tailwind's scale, as in "Building it" |
+| 9 | "The same words for everyone", but Casebook and Detective say "plates" and Clean says "files" | "files" everywhere |
+| 10 | Screenshots show round dots for failed runs, `CONTRAST.md` says square | The text wins over the pictures. `frontend.md` says so. |
+| 11 | `data-theme` must be set before the first paint, but the content security policy blocks inline scripts | Nothing now. The task that sets up the theme solves it without weakening the policy. |
+| 12 | `COMPONENTS.md` suggests Typst for slides, `architecture.md` says `ppt-rs`, and `report.md` makes the PDF from the deck | Keeps the docs. Task 20 decides. |
+| 13 | `KEYBOARD.md` has no redo, `domain.md` has Ctrl+Shift+Z | Keeps redo |
+| 14 | A report made of stored paragraphs, but `report.md` says Markdown is the single source | Keeps the sentence. M8 settles it. |
+
+## Where the code differs today
+
+Only listed. The first four go with decision 1.
+
+| `HANDOFF.md` | The code, at `b3600bc` |
+|---|---|
+| Three themes, set by `data-theme` | `web/src/theme/tokens.css` has neutral light and dark colours that follow the system. Other token names. No typefaces. |
+| Sizes, corners and shadows only from tokens | The components in `web/src/ui/` use Tailwind's own, such as `rounded-md` and `text-xs`, which is under the 13 px minimum |
+| A 3 px focus ring, a button that keeps focus while working, a password field that can be shown | 2 px, buttons are disabled, no way to show the password |
+| Sessions as a List, with a Dialog before revoking | A table, and "Revoke" acts at once. Only "Log out everywhere else" asks. |
+| Tests in three themes | `web/playwright.config.mjs` runs three browsers in light and dark |
+| Theme saved per user | No such field |
+| Only the typefaces of the chosen theme | The bundle budget counts JavaScript and CSS, not typefaces. It stands at 134.5 of 150 kB, and Casebook's typefaces add about 52 kB. |
+
+No code uses "Public", "Internal" or board types yet.
+
+## Acceptance criteria
+
+- [ ] Every row D1 to D13, C1 to C33 and M1 to M8 is done in the place it names.
+- [ ] Extra lines X1 to X10 are done if decision 2 is yes, and untouched if not.
+- [ ] No line of `docs/` or `CLAUDE.md` changed without a row in this plan.
+- [ ] The leftover searches below return only what they may.
+- [ ] Task numbers, priorities, order and status are unchanged.
+- [ ] The Rust schema in `domain.md` is unchanged.
+- [ ] `design/` in git is identical to the original, without `.DS_Store`.
+- [ ] The formatter and the linters check the same files as before.
+- [ ] Every link and anchor in `docs/` and `CLAUDE.md` works.
+- [ ] Nothing comes from `local-data/`.
+- [ ] No file outside [In scope](#in-scope) changed.
+
+## Tests
+
+None added: no code changes.
+
+**Leftover searches**, without regard to case, over `docs/` and `CLAUDE.md`. `docs/plans/` is left out as history.
+
+| Search | May still match |
+|---|---|
+| `cork` | Nothing |
+| `filing cabinet`, `drawer`, `office door`, `badge check`, `case folder`, `typed sheet` | `decisions.md`, Replaces |
+| `two tones`, `plain tone`, `detective and plain` | `decisions.md`, Replaces |
+| `light and dark`, `light version`, `\bdark\b` | `decisions.md`; the descriptions of the themes and the sentence on later light versions, in `frontend.md` |
+| `ruled.out` | `decisions.md`; the status in `domain.md`; how such cards look, in `frontend.md` and `product.md`; the rule in `report.md` that they never appear; tldraw in `architecture.md` |
+| `open questions` | `decisions.md`; the rule in `report.md` |
+| `tray` | `decisions.md`; the AI tray in `frontend.md`; the schema comment in `domain.md`, for task 7 |
+| `stamp` | `decisions.md`; "Ruled out" on Detective cards in `frontend.md`; `timestamp` everywhere |
+| `paper tag`, `flutter`, `notepad`, `polaroid`, `telegram`, `sticky note`, `index card` | `decisions.md`; Detective's paper in `frontend.md` for the last two |
+| `initials` | `decisions.md`; discussions in `frontend.md` |
+| `case file`, `joke` | The deletion messages in `domain.md`, without the burning file |
+| `milestone` | The thread, in `frontend.md` |
+| `unsupported`, `labelled as a hypothesis` | Nothing |
+
+## Checks
+
+`just check` before the push and `just merge-check` before the merge. GitHub runs the PR set, because `design/` holds more than Markdown.
+
+**What looks at `design/`**
+
+| Check | Looks at it? | Why |
+|---|---|---|
+| Oxfmt, Oxlint | No | `scripts/check.mjs` runs them in `web/`, and on `scripts` and `.claude/hooks` by name |
+| The hook after an edit | No | `.claude/hooks/after-edit.mjs` only formats files under `web/`, `scripts/` and `.claude/hooks/` |
+| TypeScript, Vitest, Tailwind, the build | No | They start in `web/` |
+| Unused-code check | No | There is none yet. The new line in `quality.md` covers a later one. |
+| gitleaks | Yes, on purpose | It scans every commit, and found nothing |
+
+So no config line is needed, and none is added. An ignore line would exclude nothing today.
+
+**Proof, on 2026-12-28.** With and without `design/`, Oxfmt checks 41 files in `web/` and 37 in `scripts` and `.claude/hooks`, Oxlint 33 and 36, and the built front end is byte-identical. Pointed at `design/` directly, Oxfmt complains about 22 files and Oxlint fails too, so a passing check shows that they don't see it. The counts are taken again at the end.
+
+## Steps
+
+1. Commit `design/`, compared with the original.
+2. `decisions.md`, then `domain.md` and `product.md`.
+3. `frontend.md` and `report.md`.
+4. `tasks.md`, `quality.md`, `architecture.md`, `mcp.md`, `CLAUDE.md`, and the extra lines.
+5. Searches, links and checks. Fill in the evidence.
+6. A fresh session reviews the diff against this plan and `HANDOFF.md`, in both directions.
+7. Pull request. Ahmed merges.
+
+## Risks and assumptions
+
+- **Task 3** edits the same docs on `parsing`. Whoever merges second rebases and keeps both changes. Compared at `318c415`, one conflict is likely: the "Moved out of task 2" table in `tasks.md`, where it changes the heading and row 6. Elsewhere we change different lines.
+- **Task 7** may be about to start: a `board-types` worktree exists, still at `b3600bc`. Its plan needs M1 to M8, so it should wait for this job or read `HANDOFF.md`.
+- **The original `design/` is untracked in the main checkout.** Git will refuse to pull the merged version over it. Ahmed moves that copy away first.
+- **Missing drawings.** Projects, campaigns and the parse results view aren't designed, and `HANDOFF.md` says to ask. Task 6 needs all three. Settings and members come with task 8 or later.
+- **Contents of `design/`.** All 18 screenshots were looked at and the rest was searched. No real company, client, host or logo. The logos say "Your logo", the person "Lena" is assumed to be invented like the other data, and the only addresses are the typefaces' authors, Google Fonts and `example.com`.
+- **Typefaces.** All seven have their licence file: six OFL-1.1, and Special Elite under Apache-2.0. Abril Fatface reserves its name, so a cut-down copy may not carry it. The task that ships it checks that ours is allowed.
+- **The accessibility check** will probably need a new development dependency. Its task asks for it.
+
+## Evidence
+
+Filled in at the end: how each acceptance criterion was shown to be true.
+
+## Noticed, not done
+
+- `HANDOFF.md` lists its own changes and decisions, which become duplicates once this is merged. It stays as it is.
+- `README.md` says "nothing runs yet", but login works.
+- "Scenario" in the report isn't defined in `domain.md`. Task 12 should say what it is in JMeter terms.
+- `HANDOFF.md` doesn't mention threads swaying. The docs keep it, and it stays first in the list of cuts in `product.md`.
