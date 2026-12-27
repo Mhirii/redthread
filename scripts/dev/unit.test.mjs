@@ -1,7 +1,7 @@
 // Quick tests: no Docker, no Caddy.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -23,6 +23,7 @@ import { acquire, withLock } from "./lock.mjs";
 import { bucketName, databaseName, environmentName, maxNameLength } from "./names.mjs";
 import { isFree, pickPorts } from "./ports.mjs";
 import { inspect, isOurs, startDetached, stopGroup } from "./process.mjs";
+import { removeLeftovers } from "./remove.mjs";
 
 let folder;
 before(() => {
@@ -301,5 +302,27 @@ describe("caddy config", () => {
       assert.equal(await removeRoute(route["@id"]), true);
       assert.deepEqual(servers.srv0.routes, [catchAll]);
     });
+  });
+});
+
+describe("leftovers of a deleted worktree", () => {
+  const deleted = (name) => {
+    const path = join(folder, name);
+    mkdirSync(join(path, "web", "node_modules", ".vite"), { recursive: true });
+    return path;
+  };
+
+  it("removes the front end cache and the folders it leaves empty", () => {
+    const path = deleted("gone");
+    removeLeftovers(path);
+    assert.equal(existsSync(path), false);
+    removeLeftovers(path);
+  });
+
+  it("keeps every other file", () => {
+    const path = deleted("kept");
+    writeFileSync(join(path, "notes.txt"), "mine");
+    removeLeftovers(path);
+    assert.deepEqual(readdirSync(path), ["notes.txt"]);
   });
 });

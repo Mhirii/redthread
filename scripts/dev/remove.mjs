@@ -1,6 +1,6 @@
 // Taking an environment down. Everything here is loaded up front, so the
 // watcher can still run it after the worktree's files are gone.
-import { existsSync } from "node:fs";
+import { existsSync, rmdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { CaddyDown, removeRoute } from "./caddy.mjs";
@@ -35,8 +35,23 @@ export async function deleteData(entry) {
   deleteEntry(entry.name);
 }
 
+// Vite can write its cache back while its folder is being deleted. Only that
+// goes, and the folders it leaves empty: any other file may be someone's work.
+export function removeLeftovers(folder) {
+  rmSync(join(folder, "web", "node_modules"), { recursive: true, force: true });
+  for (const empty of [join(folder, "web"), folder]) {
+    try {
+      rmdirSync(empty);
+    } catch (error) {
+      if (error.code === "ENOTEMPTY" || error.code === "EEXIST") return;
+      if (error.code !== "ENOENT") throw error;
+    }
+  }
+}
+
 export async function removeEnvironment(entry) {
   await takeDown(entry);
+  if (isGone(entry)) removeLeftovers(entry.path);
   await deleteData(entry);
 }
 

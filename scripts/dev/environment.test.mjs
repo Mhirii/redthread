@@ -48,6 +48,13 @@ const entryFile = (name) => join(state, "envs", `${name}.json`);
 const entryOf = (name) => JSON.parse(readFileSync(entryFile(name), "utf8"));
 const pidsOf = (name) => Object.values(entryOf(name).processes).map((record) => record.pid);
 
+// What Vite sometimes does while its folder is being deleted.
+const writeCacheBack = (name) => {
+  const cache = join(folderOf(name), "web", "node_modules", ".vite");
+  mkdirSync(cache, { recursive: true });
+  writeFileSync(join(cache, "lock"), "");
+};
+
 const git = (cwd, ...args) =>
   execFileSync(
     "git",
@@ -449,7 +456,9 @@ describe("worktree environments", () => {
   it("cleans up when the folder is deleted by hand", async () => {
     const pids = pidsOf(two);
     rmSync(folderOf(two), { recursive: true, force: true, maxRetries: 5 });
+    writeCacheBack(two);
     await until(() => !existsSync(entryFile(two)), "the watcher", 60_000);
+    assert.equal(existsSync(folderOf(two)), false);
     await until(async () => (await inspect(pids.at(-1))) === null, "the watcher to end");
     await allDead(pids);
     assert.equal((await routeIds()).includes(`redthread-dev-${two}`), false);
@@ -466,9 +475,11 @@ describe("worktree environments", () => {
     const { watcher } = entryOf(two).processes;
     process.kill(-watcher.pid, "SIGKILL");
     rmSync(folderOf(two), { recursive: true, force: true, maxRetries: 5 });
+    writeCacheBack(two);
 
     assert.match(await succeed(three, "start"), new RegExp(`Cleaned up ${two}`));
     await assertNothingLeft(two, pids);
+    assert.equal(existsSync(folderOf(two)), false);
 
     const last = pidsOf(three);
     await succeed(three, "stop", "--remove");
