@@ -7,10 +7,12 @@
   },
   "permissions": {
     "deny": [
-      "Read(/local-data/**/*.jtl)",
-      "Read(/local-data/**/*.jmx)",
-      "Read(/local-data/**/*.csv)",
-      "Read(/local-data/**/*.log)"
+      "Read(//**/local-data/**/*.jtl)",
+      "Read(//**/local-data/**/*.jmx)",
+      "Read(//**/local-data/**/*.csv)",
+      "Read(//**/local-data/**/*.log)",
+      "Read(//**/local-data/**/*.zip)",
+      "Read(//**/local-data/**/*.json)"
     ]
   },
   "hooks": {
