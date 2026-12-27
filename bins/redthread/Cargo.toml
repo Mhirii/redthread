@@ -7,3 +7,26 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+redthread-tests.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+
+[dependencies]
+axum.workspace = true
+clap.workspace = true
+jiff.workspace = true
+opentelemetry.workspace = true
+opentelemetry-appender-tracing.workspace = true
+opentelemetry-otlp.workspace = true
+opentelemetry_sdk.workspace = true
+redthread-api.workspace = true
+redthread-core.workspace = true
+redthread-service.workspace = true
+redthread-storage.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-opentelemetry.workspace = true
+tracing-subscriber.workspace = true

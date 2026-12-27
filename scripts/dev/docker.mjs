@@ -22,16 +22,26 @@ export async function requireDocker() {
   }
 }
 
+// Postgres alone is enough for the Rust tests.
+export async function ensurePostgres(root) {
+  await ensure(root, [postgres.container], ["postgres"]);
+}
+
 export async function ensureContainers(root) {
+  await ensure(root, [postgres.container, s3.container]);
+}
+
+async function ensure(root, containers, services = []) {
   await requireDocker();
   await withLock(
     "containers",
     async () => {
-      if ((await healthy(postgres.container)) && (await healthy(s3.container))) return;
+      const states = await Promise.all(containers.map((name) => healthy(name)));
+      if (!states.includes(false)) return;
       const file = join(root, "deploy", "dev", "compose.yaml");
       const result = await exec(
         "docker",
-        ["compose", "-f", file, "up", "--detach", "--wait", "--wait-timeout", "120"],
+        ["compose", "-f", file, "up", "--detach", "--wait", "--wait-timeout", "120", ...services],
         { timeout: 600_000 },
       );
       if (result.code !== 0) {

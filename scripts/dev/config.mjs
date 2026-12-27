@@ -18,6 +18,9 @@ export const s3 = {
   secretKey: "redthread-dev-only-secret",
 };
 
+// The password of each worktree's test user, on its own database of synthetic data.
+export const testPassword = "redthread-dev-only";
+
 export const portRange = { first: 7700, last: 7799 };
 
 export function stateDir() {

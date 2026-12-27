@@ -1,9 +1,9 @@
 import { execFile } from "node:child_process";
 
 // Runs a command and always resolves, with its exit code and output.
-export function exec(command, args, { cwd, env, timeout = 60_000 } = {}) {
+export function exec(command, args, { cwd, env, input, timeout = 60_000 } = {}) {
   return new Promise((resolve) => {
-    execFile(
+    const child = execFile(
       command,
       args,
       { cwd, env, timeout, maxBuffer: 32 * 1024 * 1024 },
@@ -12,6 +12,9 @@ export function exec(command, args, { cwd, env, timeout = 60_000 } = {}) {
         resolve({ code, stdout, stderr: stderr || error?.message || "" });
       },
     );
+    // It may end without reading its input.
+    child.stdin?.on("error", () => {});
+    child.stdin?.end(input);
   });
 }
 

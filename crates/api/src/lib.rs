@@ -1,1 +1,83 @@
 //! HTTP and live updates. Calls `service`, never `storage`.
+
+mod cookies;
+mod error;
+mod handlers;
+mod observe;
+mod origin;
+mod routes;
+
+use std::net::{IpAddr, SocketAddr};
+use std::sync::Arc;
+
+use axum::Router;
+use axum::extract::DefaultBodyLimit;
+use axum::middleware::{from_fn, from_fn_with_state};
+use redthread_service::{Health, Service};
+use tokio::net::TcpListener;
+
+pub use origin::{BadPublicUrl, PublicUrl};
+pub use routes::{Access, route_list};
+
+/// No request to the API is bigger than this. Uploads will set their own limit.
+const BODY_LIMIT: usize = 16 * 1024;
+
+#[derive(Clone)]
+pub struct WebSettings {
+    pub public_url: PublicUrl,
+    /// The proxies whose `X-Forwarded-For` header is believed.
+    pub trusted_proxies: Arc<[IpAddr]>,
+}
+
+#[derive(Clone)]
+struct AppState {
+    service: Service,
+    health: Health,
+    web: WebSettings,
+}
+
+pub fn server(service: Service, health: Health, web: WebSettings) -> Router {
+    let state = AppState {
+        service,
+        health,
+        web,
+    };
+    let mut router = Router::new();
+    for route in routes::routes() {
+        let mut handler = route.handler;
+        if route.access == Access::LoggedIn {
+            handler = handler.route_layer(from_fn_with_state(state.clone(), routes::require_login));
+        }
+        router = router.route(route.path, handler);
+    }
+    router
+        .fallback(error::unknown_path)
+        .layer(from_fn_with_state(state.clone(), origin::check))
+        .layer(DefaultBodyLimit::max(BODY_LIMIT))
+        .layer(from_fn(observe::request))
+        .with_state(state)
+}
+
+/// A worker serves its health and nothing else.
+pub fn worker(health: Health) -> Router {
+    let mut router = Router::new();
+    for route in routes::health_routes() {
+        router = router.route(route.path, route.handler);
+    }
+    router
+        .fallback(error::unknown_path)
+        .layer(from_fn(observe::request))
+        .with_state(health)
+}
+
+/// Serves until `stop` completes, then finishes the requests already received.
+pub async fn serve(
+    listener: TcpListener,
+    router: Router,
+    stop: impl Future<Output = ()> + Send + 'static,
+) -> std::io::Result<()> {
+    let service = router.into_make_service_with_connect_info::<SocketAddr>();
+    axum::serve(listener, service)
+        .with_graceful_shutdown(stop)
+        .await
+}

@@ -1,0 +1,116 @@
+//! What runs without a user: the commands typed on the server, and the jobs. The HTTP side only
+//! ever holds a [`Service`](crate::Service), so no route can reach these.
+
+use jiff::SignedDuration;
+use redthread_core::{Role, UserId, WorkspaceId};
+use redthread_storage::queue::Jobs;
+use redthread_storage::{NewAccountError, StorageError, Store, WorkspaceError};
+
+use crate::ServiceError;
+use crate::auth::{ATTEMPT_LIMITS, normalise};
+use crate::password::{Hasher, WeakPassword, check_strength};
+
+#[derive(Debug, thiserror::Error)]
+pub enum OperatorError {
+    #[error("there is no user with this email")]
+    UnknownUser,
+    #[error("there is no workspace with this name")]
+    UnknownWorkspace,
+    #[error("this isn't an email address")]
+    NotAnEmail,
+    #[error("a workspace needs a name")]
+    NoName,
+    #[error(transparent)]
+    User(#[from] NewAccountError),
+    #[error(transparent)]
+    Workspace(#[from] WorkspaceError),
+    #[error(transparent)]
+    WeakPassword(#[from] WeakPassword),
+    #[error(transparent)]
+    Storage(#[from] StorageError),
+    #[error(transparent)]
+    Service(#[from] ServiceError),
+}
+
+type Result<T, E = OperatorError> = std::result::Result<T, E>;
+
+pub struct Operator {
+    store: Store,
+    hasher: Hasher,
+}
+
+impl Operator {
+    pub fn new(store: Store) -> Self {
+        Self {
+            store,
+            hasher: Hasher::default(),
+        }
+    }
+
+    pub async fn create_workspace(&self, name: &str) -> Result<WorkspaceId> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(OperatorError::NoName);
+        }
+        Ok(self.store.add_workspace(name).await?)
+    }
+
+    pub async fn add_user(&self, email: &str, password: &str) -> Result<UserId> {
+        let email = normalise(email);
+        if !email
+            .split_once('@')
+            .is_some_and(|(name, host)| !name.is_empty() && !host.is_empty())
+        {
+            return Err(OperatorError::NotAnEmail);
+        }
+        check_strength(password)?;
+        let hash = self.hasher.hash(password).await?;
+        Ok(self.store.add_account(&email, &hash).await?)
+    }
+
+    pub async fn set_role(&self, email: &str, workspace: &str, role: Role) -> Result<()> {
+        let user = self.user(email).await?;
+        let workspace = self
+            .store
+            .workspace_by_name(workspace.trim())
+            .await?
+            .ok_or(OperatorError::UnknownWorkspace)?;
+        Ok(self.store.set_role(workspace, user, role).await?)
+    }
+
+    /// Also revokes every session of this user.
+    pub async fn reset_password(&self, email: &str, password: &str) -> Result<()> {
+        check_strength(password)?;
+        let user = self.user(email).await?;
+        let hash = self.hasher.hash(password).await?;
+        self.store.replace_password(user, &hash, None, None).await?;
+        Ok(())
+    }
+
+    async fn user(&self, email: &str) -> Result<UserId> {
+        let found = self.store.account_by_email(&normalise(email)).await?;
+        Ok(found.ok_or(OperatorError::UnknownUser)?.id)
+    }
+}
+
+/// The hourly cleanup.
+pub struct CleanUpJobs {
+    pub store: Store,
+    /// How long an ended session stays visible.
+    pub session_retention: SignedDuration,
+}
+
+impl Jobs for CleanUpJobs {
+    async fn clean_up(&self) -> Result<(), StorageError> {
+        let sessions = self
+            .store
+            .delete_sessions_ended_before(self.session_retention)
+            .await?;
+        let attempts = self
+            .store
+            .delete_attempts_older_than(ATTEMPT_LIMITS.window)
+            .await?;
+        tracing::info!(sessions, attempts, "cleaned up");
+        Ok(())
+    }
+}

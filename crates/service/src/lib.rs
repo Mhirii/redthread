@@ -1,1 +1,78 @@
 //! Use cases and permissions.
+//!
+//! Every function takes an [`AuthContext`], except the ones that have no user yet or never will:
+//! login, refresh, the [`Operator`]'s commands and the jobs.
+
+mod auth;
+mod label;
+mod operator;
+mod password;
+mod sessions;
+mod token;
+mod workspaces;
+
+use redthread_storage::{StorageError, Store};
+
+pub use auth::{AuthContext, LOGIN_WINDOW, Login, Tokens};
+pub use operator::{CleanUpJobs, Operator, OperatorError};
+pub use password::{MIN_PASSWORD_LENGTH, WeakPassword};
+pub use sessions::Session;
+pub use token::{ACCESS_LIFETIME, JwtKey, REFRESH_LIFETIME, ShortKey};
+pub use workspaces::Workspace;
+
+#[derive(Debug, thiserror::Error)]
+pub enum ServiceError {
+    /// The email or the password is wrong. Which one is never said.
+    #[error("wrong email or password")]
+    WrongCredentials,
+    #[error("too many failed logins")]
+    TooManyAttempts,
+    #[error("not logged in")]
+    NotLoggedIn,
+    /// It doesn't exist, or this user may not know that it does.
+    #[error("not found")]
+    NotFound,
+    #[error("the role is too low")]
+    Forbidden,
+    #[error("the current password is wrong")]
+    WrongPassword,
+    #[error(transparent)]
+    WeakPassword(#[from] WeakPassword),
+    #[error(transparent)]
+    Storage(#[from] StorageError),
+    #[error("{0}")]
+    Internal(&'static str),
+}
+
+pub type Result<T, E = ServiceError> = std::result::Result<T, E>;
+
+#[derive(Clone)]
+pub struct Service {
+    store: Store,
+    key: JwtKey,
+    hasher: password::Hasher,
+}
+
+impl Service {
+    pub fn new(store: Store, key: JwtKey) -> Self {
+        Self {
+            store,
+            key,
+            hasher: password::Hasher::default(),
+        }
+    }
+}
+
+/// Answers the health routes.
+#[derive(Clone)]
+pub struct Health(Store);
+
+impl Health {
+    pub fn new(store: Store) -> Self {
+        Self(store)
+    }
+
+    pub async fn is_ready(&self) -> bool {
+        self.0.is_ready().await
+    }
+}

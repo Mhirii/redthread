@@ -1,0 +1,189 @@
+//! Every route, called without a login and then as someone from another workspace.
+
+use redthread_api::{Access, route_list};
+use redthread_service::Health;
+use redthread_storage::Store;
+use redthread_tests::{Client, PASSWORD, TestServer};
+use sqlx::ConnectOptions;
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+use uuid::Uuid;
+
+type Names = Vec<(String, &'static str)>;
+
+fn closed_and_public() -> (Names, Names) {
+    let named = |wanted: Access| {
+        route_list()
+            .into_iter()
+            .filter(|(_, _, access)| *access == wanted)
+            .map(|(method, path, _)| (method.to_string(), path))
+            .collect()
+    };
+    (named(Access::LoggedIn), named(Access::Public))
+}
+
+/// Adding one needs Ahmed's approval first, see "Public routes" in docs/plans/02-login.md.
+#[test]
+fn the_public_routes_are_exactly_the_approved_ones() {
+    let (_, public) = closed_and_public();
+    let public: Vec<_> = public.iter().map(|(m, p)| (m.as_str(), *p)).collect();
+    assert_eq!(
+        public,
+        [
+            ("GET", "/healthz"),
+            ("GET", "/readyz"),
+            ("POST", "/api/auth/login"),
+            ("POST", "/api/auth/refresh"),
+        ]
+    );
+}
+
+#[sqlx::test(migrations = false)]
+async fn closed_routes_refuse_strangers(_: PgPoolOptions, database: PgConnectOptions) {
+    let server = TestServer::start(&database).await;
+    let (closed, _) = closed_and_public();
+    assert!(!closed.is_empty());
+    for (method, path) in closed {
+        let path = path.replace("{id}", &Uuid::new_v4().to_string());
+        let mut nobody = server.client();
+        let reply = nobody.send(&method, &path, None).await;
+        assert_eq!(reply.status, 401, "{method} {path} without a token");
+        assert_eq!(reply.error(), "not_logged_in");
+
+        let forged = "eyJhbGciOiJub25lIn0.eyJzdWIiOiJ4In0.".to_owned();
+        nobody.cookies.insert("redthread_access".to_owned(), forged);
+        let reply = nobody.send(&method, &path, None).await;
+        assert_eq!(reply.status, 401, "{method} {path} with a forged token");
+    }
+}
+
+/// A new closed route fails here until it says what someone from another workspace gets.
+#[sqlx::test(migrations = false)]
+async fn closed_routes_show_nothing_of_another_workspace(
+    _: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let server = TestServer::start(&database).await;
+    let workspace = server.add_person("victim").await;
+    let mut victim = server.client();
+    victim.log_in("victim@example.com", PASSWORD).await;
+    let sessions = victim.get("/api/sessions").await.json();
+    let session = sessions[0]["id"].as_str().unwrap().to_owned();
+    let fresh = server.person("intruder").await;
+
+    for (method, path) in closed_and_public().0 {
+        let mut intruder = fresh.clone();
+        match (method.as_str(), path) {
+            ("GET", "/api/workspaces/{id}") => {
+                same_as_unknown(&mut intruder, &method, path, &workspace.to_string()).await;
+            }
+            ("POST", "/api/sessions/{id}/revoke") => {
+                same_as_unknown(&mut intruder, &method, path, &session).await;
+            }
+            // Only ever about the person asking.
+            ("GET", "/api/me" | "/api/sessions" | "/api/workspaces") => {
+                let reply = intruder.get(path).await;
+                assert_eq!(reply.status, 200, "{path}");
+                for secret in ["victim", &session, &workspace.to_string()] {
+                    assert!(!reply.body.contains(secret), "{path} shows {secret}");
+                }
+            }
+            ("POST", "/api/sessions/revoke-others") => {
+                assert_eq!(intruder.post(path).await.status, 204);
+            }
+            ("PUT", "/api/me/password") => {
+                let body = serde_json::json!({
+                    "current": PASSWORD, "new": "another long password"
+                });
+                assert_eq!(intruder.send(&method, path, Some(body)).await.status, 204);
+            }
+            ("POST", "/api/auth/logout") => {
+                assert_eq!(intruder.post(path).await.status, 204);
+            }
+            _ => panic!("{method} {path} isn't tested from another workspace"),
+        }
+        assert_eq!(victim.refresh().await.status, 204, "{path} hurt the victim");
+    }
+    let mut again = server.client();
+    let reply = again.log_in("victim@example.com", PASSWORD).await;
+    assert_eq!(reply.status, 204, "the victim's password still works");
+}
+
+async fn same_as_unknown(client: &mut Client, method: &str, path: &str, real: &str) {
+    let mut ask = async |id: &str| {
+        let reply = client.send(method, &path.replace("{id}", id), None).await;
+        (reply.status, reply.body)
+    };
+    let found = ask(real).await;
+    assert_eq!(found.0, 404, "{method} {path}");
+    assert_eq!(found, ask(&Uuid::new_v4().to_string()).await);
+    assert_eq!(found, ask("not-an-id").await);
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_change_from_another_site_is_refused(_: PgPoolOptions, database: PgConnectOptions) {
+    let server = TestServer::start(&database).await;
+    let person = server.person("ada").await;
+    for origin in [
+        None,
+        Some("null"),
+        Some("https://evil.example.com"),
+        Some("http://test.localhost"),
+    ] {
+        let mut elsewhere = person.clone();
+        elsewhere.origin = origin.map(str::to_owned);
+        for (method, path, _) in route_list() {
+            let changes = method != "GET";
+            let path = path.replace("{id}", &Uuid::new_v4().to_string());
+            let reply = elsewhere.send(method.as_str(), &path, None).await;
+            assert_eq!(
+                changes,
+                reply.status == 403 && reply.error() == "other_site",
+                "{method} {path} from {origin:?}: {}",
+                reply.status
+            );
+        }
+    }
+}
+
+#[sqlx::test(migrations = false)]
+async fn unknown_paths_answer_404(_: PgPoolOptions, database: PgConnectOptions) {
+    let server = TestServer::start(&database).await;
+    for path in ["/api/nothing", "/api/health", "/mcp"] {
+        let reply = server.client().get(path).await;
+        assert_eq!((reply.status, reply.error()), (404, "not_found".to_owned()));
+    }
+}
+
+#[sqlx::test(migrations = false)]
+async fn ready_means_migrated(options: PgPoolOptions, database: PgConnectOptions) {
+    let store = Store::connect(database.to_url_lossy().as_str(), 2)
+        .await
+        .unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut client = Client::new(listener.local_addr().unwrap());
+    let router = redthread_api::worker(Health::new(store.clone()));
+    tokio::spawn(redthread_api::serve(
+        listener,
+        router,
+        std::future::pending(),
+    ));
+
+    assert_eq!(client.get("/healthz").await.status, 200);
+    assert_eq!(client.get("/readyz").await.status, 503);
+    store.migrate().await.unwrap();
+    let reply = client.get("/readyz").await;
+    assert_eq!((reply.status, reply.body.as_str()), (200, ""));
+
+    // A newer version has added a migration: this one still starts and works.
+    let pool = options.connect_with(database).await.unwrap();
+    sqlx::query(
+        "INSERT INTO _sqlx_migrations (version, description, success, checksum, execution_time)
+         VALUES (9999, 'from the future', true, '', 0)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    store.migrate().await.unwrap();
+    assert_eq!(client.get("/readyz").await.status, 200);
+    assert_eq!(client.get("/api/me").await.status, 404);
+}

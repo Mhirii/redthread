@@ -1,10 +1,12 @@
 // The two servers of a worktree and its watcher.
+import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
-import { address, caddyPort, postgres, s3, stateDir } from "./config.mjs";
+import { binaryPath, testUser } from "./binary.mjs";
+import { address, caddyPort, postgres, s3, stateDir, testPassword } from "./config.mjs";
 import { DevError } from "./errors.mjs";
 import { exec, lastLines, logTail } from "./exec.mjs";
 import { httpRequest } from "./http.mjs";
@@ -42,6 +44,7 @@ export async function installPackages(root) {
   writeFileSync(stamp, "");
 }
 
+// Writes the server's settings and returns them.
 export function writeEnvFile(entry) {
   const lines = {
     DATABASE_URL: `postgres://${postgres.user}:${postgres.password}@${postgres.host}:${postgres.port}/${entry.database}`,
@@ -54,25 +57,32 @@ export function writeEnvFile(entry) {
     API_PORT: entry.ports.api,
     WEB_PORT: entry.ports.web,
     PUBLIC_URL: address(entry.name),
+    // New at each start, so no worktree accepts another one's tokens.
+    JWT_KEY: randomBytes(32).toString("hex"),
+    // Caddy
+    TRUSTED_PROXIES: "127.0.0.1,::1",
+    DEV_USER: testUser(entry.name),
+    DEV_PASSWORD: testPassword,
   };
   const text = Object.entries(lines)
     .map(([key, value]) => `${key}=${value}\n`)
     .join("");
+  mkdirSync(logDir(entry.path), { recursive: true });
   writeAtomic(join(logDir(entry.path), "env"), text, { mode: 0o600 });
+  return lines;
 }
 
 // Starts both servers. onSpawn sees each one as soon as it exists.
-export async function startServers(entry, onSpawn) {
-  const { name, path: root, ports } = entry;
-  mkdirSync(logDir(root), { recursive: true });
-  const env = { ...process.env, NO_COLOR: "1" };
+export async function startServers(entry, settings, onSpawn) {
+  const { path: root, ports } = entry;
   const api = await startDetached({
-    command: process.execPath,
-    args: [script("./api-stand-in.mjs"), "--port", String(ports.api), "--name", name],
+    command: binaryPath(root),
+    args: ["all"],
     cwd: root,
     log: join(logDir(root), "api.log"),
-    marker: `api-stand-in.mjs --port ${ports.api}`,
-    env,
+    marker: `${binaryPath(root)} all`,
+    // Only its own settings, or it could send telemetry wherever this shell does.
+    env: settings,
     onSpawn: (record) => onSpawn("api", record),
   });
   onSpawn("api", api.record);
@@ -82,7 +92,7 @@ export async function startServers(entry, onSpawn) {
     cwd: join(root, "web"),
     log: join(logDir(root), "web.log"),
     marker: `--port ${ports.web}`,
-    env,
+    env: { ...process.env, NO_COLOR: "1" },
     onSpawn: (record) => onSpawn("web", record),
   });
   onSpawn("web", web.record);
@@ -97,16 +107,9 @@ async function status(url, headers) {
   }
 }
 
-const apiAnswers = async (url, name, headers) => {
-  const response = await status(url, headers);
-  try {
-    return response?.status === 200 && JSON.parse(response.body).name === name;
-  } catch {
-    return false;
-  }
-};
-
-const webAnswers = async (url, headers) => (await status(url, headers))?.status === 200;
+const answers = async (url, expected, headers) => (await status(url, headers))?.status === expected;
+const apiAnswers = (entry) => answers(`http://127.0.0.1:${entry.ports.api}/readyz`, 200);
+const webAnswers = (entry) => answers(`http://127.0.0.1:${entry.ports.web}/`, 200);
 
 async function until(check, failed, timeout) {
   const deadline = Date.now() + timeout;
@@ -120,8 +123,8 @@ async function until(check, failed, timeout) {
 
 export async function waitForServers(entry, children) {
   const checks = {
-    api: () => apiAnswers(`http://127.0.0.1:${entry.ports.api}/api/health`, entry.name),
-    web: () => webAnswers(`http://127.0.0.1:${entry.ports.web}/`),
+    api: () => apiAnswers(entry),
+    web: () => webAnswers(entry),
   };
   for (const [side, check] of Object.entries(checks)) {
     const child = children[side];
@@ -142,8 +145,9 @@ const through = (entry) => ({ host: `${entry.name}.localhost:${caddyPort()}` });
 export async function checkThroughCaddy(entry) {
   const base = `http://127.0.0.1:${caddyPort()}`;
   const check = async () =>
-    (await apiAnswers(`${base}/api/health`, entry.name, through(entry))) &&
-    (await webAnswers(`${base}/`, through(entry)));
+    // Vite answers 200 to any path, so only a refusal proves that this is the server.
+    (await answers(`${base}/api/me`, 401, through(entry))) &&
+    (await answers(`${base}/`, 200, through(entry)));
   if (await until(check, () => null, 15_000)) {
     throw new DevError(`${address(entry.name)} doesn't answer through Caddy.`);
   }
@@ -154,11 +158,7 @@ export async function isRunning(entry) {
 }
 
 export async function isHealthy(entry) {
-  return (
-    (await isRunning(entry)) &&
-    (await apiAnswers(`http://127.0.0.1:${entry.ports.api}/api/health`, entry.name)) &&
-    (await webAnswers(`http://127.0.0.1:${entry.ports.web}/`))
-  );
+  return (await isRunning(entry)) && (await apiAnswers(entry)) && (await webAnswers(entry));
 }
 
 export async function startWatcher(entry, onSpawn) {
