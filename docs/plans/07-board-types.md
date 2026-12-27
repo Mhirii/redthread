@@ -10,6 +10,11 @@ Fix what a board is made of, every change that can be made to it, and how change
 
 The managing session approved all eleven on the night of 2026-12-28, as Ahmed had asked it to decide while he slept. They are his to review. 7, 9 and 11 are the ones he is most likely to have an opinion on, so each sits in one place in the code.
 
+It decided two more things later that night, also for Ahmed to review:
+
+- **Time left out of the numbers.** A hypothesis or root cause can name a run and a time window whose results can't be trusted. It counts only while the card is confirmed. A person sets it; an AI or algorithm can only propose it, because it changes numbers a client reads.
+- **Links to a ruled out card** stay allowed in `core`. The screen refuses them.
+
 Recommended choices, each explained further down. **All but 6 change something the docs say today.**
 
 1. **`apply` takes the whole record, and rules are checked once.** It needs who and when, not only the op. Rules are checked when a change is made. Replaying old history doesn't check them again, so a stricter rule later never breaks an old board.
@@ -138,8 +143,9 @@ pub enum NodeKind {
               consequences: Vec<Consequence> },
     Evidence { run: Option<RunId>, time: Option<ObservedTime>, content: EvidenceContent,
                strokes: Vec<Stroke>, body_by: Filled },
-    Hypothesis { runs: BTreeSet<RunId>, status: HypothesisStatus, would_settle: String },
-    RootCause { runs: BTreeSet<RunId>, confirmed: Option<Stamp> },
+    Hypothesis { runs: BTreeSet<RunId>, status: HypothesisStatus, would_settle: String,
+                 left_out: Option<LeftOut> },
+    RootCause { runs: BTreeSet<RunId>, confirmed: Option<Stamp>, left_out: Option<LeftOut> },
     Recommendation { status: FixStatus, effort: String, values: Vec<BeforeAfter> },
     Change { after: Option<RunId>, before: Option<RunId>, values: Vec<BeforeAfter> },
     OpenQuestion { impact: u8, answer: Option<Answer> }, // 0 to 100, sorts questions
@@ -151,6 +157,8 @@ pub enum HypothesisStatus {
     Confirmed { by: Stamp },
     RuledOut { reason: String, by: Stamp },
 }
+/// Results that can't be trusted. Counts only while the card is confirmed.
+pub struct LeftOut { run: RunId, window: TimeWindow }
 pub enum FixStatus { Open, Done, Worked }
 pub struct BeforeAfter { what: String, before: String, after: String }
 pub struct Answer { text: String, by: Stamp }
@@ -253,6 +261,7 @@ pub enum Op {
     SetRole { id: NodeId, role: Role },
     SetRuns { id: NodeId, runs: BTreeSet<RunId> },
     SetWouldSettle { id: NodeId, text: String },
+    SetLeftOut { id: NodeId, left_out: Option<LeftOut> },
     SetTime { id: NodeId, time: Option<ObservedTime> },
     SetFindings { id: NodeId, measured: Option<Measured>, consequences: Vec<Consequence> },
     SetEvidence { id: NodeId, run: Option<RunId>, content: EvidenceContent, strokes: Vec<Stroke> },
@@ -364,7 +373,7 @@ Checked in `change`. The service checks roles first.
 | AI, for a person | Propose. Add a note. Make something less visible. Fill an open sentence, side or time. Write a paragraph no person has edited. | Only with the `approve` permission, and never one that publishes. It can't replace a time set by a person this way either. |
 | Algorithm | Propose. Add a problem or a symptom. Update a symptom's findings. Write a paragraph no person has edited. | Never |
 
-Task 11 checks the `approve` permission. Undo and redo are for people only. Anything not in the table is refused, `RemoveParagraph` by an AI for example.
+Task 11 checks the `approve` permission. Undo and redo are for people only. `SetLeftOut` is direct for people only. Anything not in the table is refused, `RemoveParagraph` by an AI for example.
 
 **Proposals**
 
@@ -420,6 +429,7 @@ Task 11 checks the `approve` permission. Undo and redo are for people only. Anyt
 | A hypothesis or root cause has one or more | Change |
 | Every card is in one problem | Type for "at most one", change for "at least one" and "it exists". Evidence isn't a card and is refused a problem. |
 | Ruling out needs a reason | Type, and change refuses an empty one |
+| Time left out of the numbers | Change: only on hypotheses and root causes, and its run must be one of the card's, also when the runs change. Reopening or ruling out keeps the window, and `LeftOut` counts only when confirmed. It is content, so a public card needs a person to check it again. Computing with it is tasks 10 and 12. |
 | New ideas start open | Change: a card can't be added as confirmed |
 | **Links** | |
 | Allowed pairs | Change, from one table, also in `SetRole` and `SetSide`: a hypothesis that something causes can't become a root cause, and a root cause with a fix can't go back. `about` goes from evidence to a symptom, hypothesis, root cause or question. |
@@ -502,6 +512,7 @@ Records are JSON. Op names and field names are fixed text and are never renamed 
 | Who may do what | The full table of ops and actors |
 | Publishing | Edit after publishing keeps the old version for viewers until a person verifies. An AI with an accepted proposal is still refused. |
 | Undo between people | Stops, names the person, hides what it must, and lets through a change to another part. Each sequence found while checking this plan is a test: a card added to a problem before its "add" is undone, a merge redone after a card was added, a link whose card is gone, a circle, a card made private since, a card published since. |
+| Time left out | Refused directly from an AI or algorithm, and for a run the card doesn't have. Stops counting when the card is reopened or ruled out, and counts again once confirmed. |
 | Proposals | Stale also after an undone edit, not after a move or its own undone acceptance. Several at once. Publish requests with a part missing. |
 | Format | The v1 file reads, replays and writes back the same. A newer one is refused. |
 | Types | The committed TypeScript is up to date |
@@ -539,7 +550,7 @@ After the design docs job is merged, because it changes the same files.
 | `product.md` | "AI proposes, humans decide" gets the exceptions of decision 7 |
 | `quality.md` | The format file |
 | `tasks.md` | Status, and `visible_to` named in task 9 |
-| `crates/core/CLAUDE.md` | Never edit a format file. A new op needs its row and its record. |
+| `crates/core/CLAUDE.md` | Never edit a format file. A new op needs its row and its record. Where the front end's tests can read the format file. |
 
 ## Risks and assumptions
 
@@ -548,7 +559,7 @@ After the design docs job is merged, because it changes the same files.
 - **`before` makes the log bigger**, about double for edits. A board has hundreds of changes, not millions.
 - **`change` copies the board once per batch.** Replay changes one board in place.
 - **The person type is trusted.** `core` believes that `Actor::Person` is someone signed in to the app. Tasks 9 and 11 must build it only from a browser session, never from an MCP token.
-- **The prototype refuses links to ruled out ideas.** The docs and the design text don't, so `core` allows them, and task 8 can refuse them on screen.
+- **The prototype refuses links to ruled out ideas.** The docs and the design text don't, so `core` allows them, and task 8 refuses them on screen.
 
 ## Evidence
 
