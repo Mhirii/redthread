@@ -1,0 +1,86 @@
+{
+  "scenario": "login-cascade",
+  "description": "For 3 minutes, login fails for 12 of the 30 shoppers. Their token is then NOT_FOUND, so every later request of the same iteration that sends it gets a 401. The children of T03_My account fail too but never reach the JTL, only the controller row does. One incident is expected.",
+  "run": {
+    "start": "2026-03-03T09:00:00Z",
+    "end": "2026-03-03T09:20:00Z"
+  },
+  "ramp_up_end": "2026-03-03T09:02:00Z",
+  "metrics_utc_offset": "+01:00",
+  "incidents": [
+    {
+      "symptom": {
+        "element": "TG_01 - Shoppers > T01_Login > POST /api/session",
+        "label": "POST /api/session",
+        "response_code": "500"
+      },
+      "cause_window": {
+        "start": "2026-03-03T09:10:00Z",
+        "end": "2026-03-03T09:13:00Z"
+      },
+      "consequences_end_by": "2026-03-03T09:14:00Z",
+      "affected_threads": [
+        "TG_01 - Shoppers 1-1",
+        "TG_01 - Shoppers 1-2",
+        "TG_01 - Shoppers 1-3",
+        "TG_01 - Shoppers 1-4",
+        "TG_01 - Shoppers 1-5",
+        "TG_01 - Shoppers 1-6",
+        "TG_01 - Shoppers 1-7",
+        "TG_01 - Shoppers 1-8",
+        "TG_01 - Shoppers 1-9",
+        "TG_01 - Shoppers 1-10",
+        "TG_01 - Shoppers 1-11",
+        "TG_01 - Shoppers 1-12"
+      ],
+      "consequences": [
+        {
+          "element": "TG_01 - Shoppers > T03_My account",
+          "label_pattern": "T03_My account",
+          "response_code": "401",
+          "kind": "transaction_controller"
+        },
+        {
+          "element": "TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > GET /api/items",
+          "label_pattern": "GET /api/items",
+          "response_code": "401",
+          "kind": "request"
+        },
+        {
+          "element": "TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > POST /api/cart/items",
+          "label_pattern": "POST /api/cart/items",
+          "response_code": "401",
+          "kind": "request"
+        },
+        {
+          "element": "TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > POST /api/orders/${orderId}/confirm",
+          "label_pattern": "POST /api/orders/NOT_FOUND/confirm",
+          "response_code": "401",
+          "kind": "request"
+        },
+        {
+          "element": "TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm",
+          "label_pattern": "T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm",
+          "response_code": null,
+          "kind": "transaction_controller"
+        }
+      ],
+      "failed_containers": [
+        {
+          "element": "TG_01 - Shoppers > T01_Login",
+          "label_pattern": "T01_Login",
+          "response_code": null,
+          "kind": "transaction_controller"
+        }
+      ],
+      "must_stay_healthy": [
+        "TG_01 - Shoppers > Set cart reference",
+        "TG_01 - Shoppers > T01_Login > GET /login",
+        "TG_01 - Shoppers > T02_Browse catalogue",
+        "TG_01 - Shoppers > T02_Browse catalogue > GET /api/items",
+        "TG_01 - Shoppers > T02_Browse catalogue > Get product ${productId}",
+        "TG_02 - Stock feed > GET /api/stock/${warehouse}"
+      ]
+    }
+  ]
+}
