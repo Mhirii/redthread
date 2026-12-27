@@ -353,6 +353,16 @@ impl<F: FnMut(&Row)> Reader<'_, F> {
             && parse(&self.fields, 0, &self.columns, &self.clock, self.settings).is_some()
     }
 
+    /// Whether the line just split into `self.fields` looks like the start of a row, whole or
+    /// not: it has the time where one belongs, or enough delimiters.
+    fn starts_row(&self, text: &str) -> bool {
+        let delimiters = text.bytes().filter(|&b| b == self.columns.delimiter);
+        delimiters.count() + 1 >= self.columns.width
+            || self.columns.position(Column::Time).is_some_and(|at| {
+                at < self.fields.len() && self.clock.read(self.fields.get(at)).is_some()
+            })
+    }
+
     /// A quoted field that goes on over the next lines. When it makes no row, only the first
     /// line is broken and the others are read again.
     fn spread(&mut self, first: &Line, mut joined: String) -> Result<(), Error> {
@@ -365,10 +375,15 @@ impl<F: FnMut(&Row)> Reader<'_, F> {
         let mut taken = Vec::new();
         let mut ending = first.ending;
         let mut scratch = String::new();
+        // No line taken so far looks like a row of its own.
+        let mut one_record = true;
         while taken.len() < most && joined.len() <= most_bytes {
             let mut next = Line::default();
             if !self.source.next(&mut next)? {
-                // The file ends inside the quotes and no row came after: one record, cut off.
+                if !one_record {
+                    break;
+                }
+                // The file ends inside the quotes: one record, cut off.
                 self.tally.cut_off(first.number);
                 return Ok(());
             }
@@ -377,6 +392,7 @@ impl<F: FnMut(&Row)> Reader<'_, F> {
                 taken.push(next);
                 break;
             }
+            one_record &= !self.starts_row(text);
             joined.push_str(ending.text());
             joined.push_str(text);
             ending = next.ending;

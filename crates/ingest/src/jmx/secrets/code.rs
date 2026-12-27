@@ -5,7 +5,7 @@
 
 use super::REMOVED;
 use super::names::{is_secret_name, is_secret_setting};
-use super::text::{Cleaner, Kind, bare_credential, closing_quote, in_name};
+use super::text::{Cleaner, Kind, bare_credential, in_name};
 
 impl Cleaner {
     /// `secret` says that whatever the script gives is a credential.
@@ -26,9 +26,10 @@ impl Cleaner {
             } else if let Some(length) = self.reference(rest) {
                 clean.push_str(&self.in_reference(&rest[..length], named, depth));
                 at += length;
-            } else if let Some(quote) = quote(rest) {
+            } else if let Some(quote) = quote(rest).or_else(|| slashes(&clean, rest)) {
                 let inside = &rest[quote.len()..];
-                let end = closing_quote(inside, quote)
+                let end = self
+                    .closing_quote(inside, quote)
                     .or_else(|| inside.find('\n'))
                     .unwrap_or(inside.len());
                 self.pay(end);
@@ -55,7 +56,7 @@ impl Cleaner {
                         named = secret;
                         open = 0;
                     }
-                    '\n' if open == 0 => named = secret,
+                    '\n' if open == 0 && !goes_on(&clean) => named = secret,
                     _ => {}
                 }
                 clean.push(letter);
@@ -63,7 +64,7 @@ impl Cleaner {
             } else {
                 let length = rest.bytes().take_while(|byte| in_name(*byte)).count();
                 let (word, after) = rest.split_at(length);
-                if bare_credential(word, after) == Some(0) {
+                if bare_credential(word, after, false) == Some(0) {
                     clean.push_str(REMOVED);
                 } else {
                     clean.push_str(word);
@@ -88,6 +89,23 @@ fn quote(code: &str) -> Option<&'static str> {
     ["\"\"\"", "'''", "\"", "'"]
         .into_iter()
         .find(|quote| code.starts_with(quote))
+}
+
+/// Groovy's `/text/`, where a value can stand. Elsewhere a slash divides.
+fn slashes(before: &str, code: &str) -> Option<&'static str> {
+    let inside = code.strip_prefix('/')?;
+    let line = inside.split('\n').next()?;
+    let starts = before
+        .trim_end_matches([' ', '\t'])
+        .ends_with(['=', '(', ',', ':', '+']);
+    (starts && line.contains('/')).then_some("/")
+}
+
+/// Whether the statement can't end here.
+fn goes_on(before: &str) -> bool {
+    before
+        .trim_end()
+        .ends_with(['=', '+', ',', '(', '[', '?', ':', '.'])
 }
 
 /// Whether the text that comes next is a key or a variable name: `vars.get(`, `json[`.
@@ -197,6 +215,18 @@ mod tests {
             (
                 r#"post("{\"password\":\"hunter2\"}")"#,
                 r#"post("{\"password\":\"«removed»\"}")"#,
+            ),
+            (
+                "def password = /hunter2/\nx = 4 / 2 / 1",
+                "def password = /«removed»/\nx = 4 / 2 / 1",
+            ),
+            (
+                "def password =\n  'hunter2'\nx = 'y'",
+                "def password =\n  '«removed»'\nx = 'y'",
+            ),
+            (
+                r#"def password = "${vars.get("x")}hunter2""#,
+                r#"def password = "${vars.get("x")}«removed»""#,
             ),
             (
                 "// password: hunter2\ndef a = 'b'",

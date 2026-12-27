@@ -698,7 +698,7 @@ fn xml_nesting_and_children() {
     let failed = "<assertionResult><name>n</name><failure>false</failure><error>false</error></assertionResult>\n\
         <assertionResult><failure>true</failure><failureMessage>got &lt;1&gt; &#x41;<![CDATA[&]]></failureMessage></assertionResult>\n\
         <assertionResult><error>true</error><failureMessage>second</failureMessage></assertionResult>\n\
-        <responseData class=\"java.lang.String\">ignored <sample/></responseData>\n\
+        <responseData class=\"java.lang.String\">ignored &lt;sample/&gt;</responseData>\n\
         <java.net.URL>http://h.test/?a=1&amp;b=2</java.net.URL>\n";
     let request = sample("a &amp; b", "OK", &format!("{redirect}{failed}"));
     let transaction = sample("T", "Number of samples in transaction : 1", &request);
@@ -1091,4 +1091,112 @@ fn too_many_nested_samples() {
     let child = format!("<sample t=\"1\" ts=\"{T}\" s=\"true\" lb=\"c\"/>");
     let file = xml(&sample("a", "OK", &child.repeat(100_001)));
     assert_eq!(fails(file), Error::TooManyElements { limit: 100_000 });
+}
+
+/// A request on thread `t` at `T + at`, with what is inside it.
+fn timed(at: i64, elapsed: i64, label: &str, inside: &str) -> String {
+    format!(
+        "<httpSample t=\"{elapsed}\" ts=\"{}\" s=\"true\" lb=\"{label}\" rm=\"OK\" tn=\"t\" dt=\"text\">\n{inside}</httpSample>\n",
+        T + at
+    )
+}
+
+#[test]
+fn a_cut_inside_a_child_costs_one_sample() {
+    let after = timed(10, 5, "b", "").repeat(3);
+    for cut in [
+        "<java.net.URL>http://h/",
+        "<responseData class=\"java.lang.String\">abc",
+        "<assertionResult><name>a",
+        "<assertionResult><failureMessage>x",
+    ] {
+        let whole = timed(0, 5, "a", "");
+        let broken = format!("<httpSample t=\"5\" ts=\"{T}\" s=\"true\" lb=\"c\">\n{cut}\n");
+        let empty = format!("<sample t=\"5\" ts=\"{T}\" s=\"true\" lb=\"e\"/>\n");
+        for next in [&after, &empty.repeat(3)] {
+            let file = xml(&format!("{whole}{broken}{next}"));
+            let (summary, rows) = parse_with(file.as_bytes(), &accept()).unwrap();
+            assert_eq!(rows.len(), 4, "{file}");
+            assert_eq!((summary.broken, summary.nested), (1, 0), "{file}");
+        }
+    }
+}
+
+#[test]
+fn a_cut_end_tag_keeps_the_next_sample() {
+    let a = timed(0, 5, "a", "");
+    let cut = a.replace("</httpSample>", "</httpSample");
+    let next = [timed(10, 5, "b", ""), timed(20, 5, "c", "")];
+    let file = xml(&format!("{a}{cut}{}{}", next[0], next[1]));
+    let (summary, rows) = parse_with(file.as_bytes(), &accept()).unwrap();
+    assert_eq!(labels(&rows), ["a", "b", "c"]);
+    assert_eq!(summary.broken, 1);
+}
+
+#[test]
+fn sub_results_stay_nested_after_a_garbled_one() {
+    let child = |at, label| timed(at, 10, label, "");
+    let garbled = "<httpSample t=\"1\" lb=\"x\n</httpSample>\n";
+    let inside = format!(
+        "{}{garbled}{}{}",
+        child(0, "a-0"),
+        child(20, "a-2"),
+        child(30, "a-3")
+    );
+    let request = timed(0, 100, "a", &inside);
+    let file = xml(&format!("{request}{}", child(100, "b")));
+    let (summary, rows) = parse_with(file.as_bytes(), &accept()).unwrap();
+    assert_eq!(labels(&rows), ["b"]);
+    assert_eq!((summary.nested, summary.broken), (3, 1));
+
+    // The request's end is lost too: only its time says what was inside it.
+    let lost = format!(
+        "<httpSample t=\"100\" ts=\"{T}\" s=\"true\" lb=\"a\" rm=\"OK\" tn=\"t\">\n{garbled}"
+    );
+    let other = timed(50, 5, "other", "").replace("tn=\"t\"", "tn=\"u\"");
+    let file = xml(&format!(
+        "{lost}{}{other}{}{}",
+        child(20, "a-1"),
+        child(100, "b"),
+        // Inside the time, but the thread had moved on.
+        child(40, "c")
+    ));
+    let (summary, rows) = parse_with(file.as_bytes(), &accept()).unwrap();
+    assert_eq!(labels(&rows), ["other", "b", "c"]);
+    assert_eq!((summary.nested, summary.broken), (1, 1));
+
+    // Once the request has ended, its time holds nothing.
+    let file = xml(&format!(
+        "{}{}",
+        timed(0, 100, "a", garbled.trim_end_matches("</httpSample>\n")),
+        child(10, "d")
+    ));
+    let file = file.replace(
+        "lb=\"x\n</httpSample>",
+        &format!("lb=\"x\n{}</httpSample>", child(1, "a-1")),
+    );
+    let (_, rows) = parse_with(file.as_bytes(), &accept()).unwrap();
+    assert_eq!(labels(&rows), ["d"]);
+}
+
+#[test]
+fn a_stray_quote_does_not_hide_damage() {
+    let good = good("a");
+    let mut lines = vec![good.clone(); 300];
+    lines.push(format!("{T},5,\"b,true"));
+    lines.extend(vec![format!("{good},more"); 2000]);
+    let lines: Vec<&str> = lines.iter().map(String::as_str).collect();
+    assert_eq!(
+        fails(simple(&lines)),
+        Error::TooManyBroken {
+            broken: 2001,
+            total: 2301,
+            first: 302
+        }
+    );
+    // Lines too short for a row, but each with a time.
+    let short = format!("{T},5");
+    let text = simple(&[&format!("{T},5,\"b"), &short, &short]);
+    let (summary, _) = parse_with(text.as_bytes(), &accept()).unwrap();
+    assert_eq!(summary.broken, 3);
 }

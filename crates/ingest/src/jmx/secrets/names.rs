@@ -88,8 +88,12 @@ const OTHER_PASSES: [&str; 7] = [
     "trespass",
     "underpass",
 ];
+/// A pass for these is a ticket.
+const TICKETS: [&str; 7] = [
+    "boarding", "day", "event", "month", "season", "travel", "week",
+];
 /// As the last word, they say that the value is about a credential and isn't one: `tokenUrl`.
-const ABOUT: [&str; 18] = [
+const ABOUT: [&str; 19] = [
     "count",
     "endpoint",
     "expiration",
@@ -103,6 +107,7 @@ const ABOUT: [&str; 18] = [
     "name",
     "path",
     "policy",
+    "rate",
     "size",
     "timeout",
     "ttl",
@@ -117,6 +122,12 @@ pub(super) fn is_secret_setting(name: &str) -> bool {
         return false;
     };
     if ABOUT.contains(&last.as_str()) || first == "max" || first == "min" {
+        return false;
+    }
+    if let [.., kind, pass] = &words[..]
+        && pass == "pass"
+        && TICKETS.contains(&kind.as_str())
+    {
         return false;
     }
     let joined = words.concat();
@@ -187,6 +198,8 @@ mod tests {
             "tokenUrl",
             "token_type",
             "expires_in",
+            "passRate",
+            "boardingPass",
             "",
             "123",
         ] {

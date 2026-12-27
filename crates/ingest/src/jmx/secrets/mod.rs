@@ -44,7 +44,7 @@ fn in_properties(class: &str, properties: &mut [Property]) {
             Value::Text(text) if secret => *text = clean_secret(text),
             Value::Text(text) => *text = clean(text, kind),
             // The items keep the meaning of the list they are in.
-            Value::List(items) if matches!(kind, Kind::Name | Kind::Pattern) => {
+            Value::List(items) if matches!(kind, Kind::Name | Kind::Pattern | Kind::Check) => {
                 in_properties(class, items);
             }
             Value::List(items) => in_properties("", items),
@@ -97,6 +97,8 @@ fn kind(class: &str, part: &str) -> Kind {
         Kind::Name
     } else if class.contains("extractor") || class == "jsonpostprocessor" {
         Kind::Pattern
+    } else if class.ends_with("assertion") {
+        Kind::Check
     } else {
         Kind::Text
     }

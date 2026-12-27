@@ -116,13 +116,14 @@ impl BufRead for Guard<'_> {
         } else {
             self.inner.fill_buf()?
         };
-        // XML allows no `<` inside a tag, so give a tag only up to the next one.
+        // XML allows no `<` inside a tag, so give a tag, end tags too, only up to the next one.
         let (first, second) = match self.since {
             0 => (buffer.first(), buffer.get(1)),
             1 => (Some(&self.head[0]), buffer.first()),
             _ => (Some(&self.head[0]), Some(&self.head[1])),
         };
-        if first != Some(&b'<') || !second.is_some_and(u8::is_ascii_alphabetic) {
+        let tag = second.is_some_and(|&b| b == b'/' || b.is_ascii_alphabetic());
+        if first != Some(&b'<') || !tag {
             return Ok(buffer);
         }
         // The tag's own `<`, when it is still there.
@@ -309,6 +310,36 @@ fn trim(text: &mut String) {
     }
 }
 
+/// The request that reading broke off in. Samples after it that happen inside it, on its thread,
+/// are its sub-results.
+struct Within {
+    thread: Option<String>,
+    start: Timestamp,
+    end: Timestamp,
+}
+
+impl Within {
+    fn of(sample: &Sample) -> Option<Self> {
+        if sample.broken {
+            return None;
+        }
+        let row = sample.row();
+        (row.kind == RowKind::Request).then(|| Self {
+            thread: row.thread.map(str::to_owned),
+            start: sample.start,
+            end: sample.end,
+        })
+    }
+
+    fn same_thread(&self, sample: &Sample) -> bool {
+        self.thread.as_deref() == sample.row().thread
+    }
+
+    fn holds(&self, sample: &Sample) -> bool {
+        sample.start >= self.start && sample.start < self.end && sample.end <= self.end
+    }
+}
+
 struct State<'a, F> {
     settings: &'a Settings,
     each: F,
@@ -329,6 +360,7 @@ struct State<'a, F> {
     first: bool,
     root: bool,
     any_sample: bool,
+    within: Option<Within>,
     /// The line of the first element under the root that is no sample.
     other: Option<u64>,
 }
@@ -347,12 +379,22 @@ impl<F: FnMut(&Row)> State<'_, F> {
         Ok(())
     }
 
-    fn start(&mut self, tag: &BytesStart, line: u64) -> Result<(), Error> {
+    /// True when the tag shows that the sample around it was cut. The XML reader still waits for
+    /// the ends of what was cut, so it has to be replaced.
+    fn start(&mut self, tag: &BytesStart, line: u64) -> Result<bool, Error> {
         let limit = self.settings.limits.depth;
         if self.stack.len() >= limit {
             return Err(Error::TooDeep { line, limit });
         }
         let name = tag.name().0;
+        // Response bodies are escaped, so such a tag inside a sample's child is never content.
+        let cut = matches!(name, "sample" | "httpSample" | "testResults")
+            && !self.open.is_empty()
+            && !matches!(self.stack.last(), Some(Element::Root | Element::Sample));
+        if cut {
+            self.give_up(line, false);
+            self.stack.truncate(1);
+        }
         let element = match (self.stack.last(), name) {
             (None, "testResults") => {
                 self.root = true;
@@ -387,7 +429,7 @@ impl<F: FnMut(&Row)> State<'_, F> {
         };
         self.value.clear();
         self.stack.push(element);
-        Ok(())
+        Ok(cut)
     }
 
     fn sample(&mut self, tag: &BytesStart, line: u64) -> Result<(), Error> {
@@ -569,10 +611,14 @@ impl<F: FnMut(&Row)> State<'_, F> {
         self.open.last().map(|&index| &mut self.samples[index])
     }
 
-    fn end(&mut self, line: u64) -> Result<(), Error> {
+    fn end(&mut self, name: &str, line: u64) -> Result<(), Error> {
         // The root stays, so that samples after its end are read too. After a resync there are
         // also ends of elements we never saw start.
         if self.stack.len() <= 1 {
+            // The end of a sample that reading broke off in: what follows is outside it.
+            if matches!(name, "sample" | "httpSample") {
+                self.within = None;
+            }
             return Ok(());
         }
         match self.stack.pop() {
@@ -618,9 +664,23 @@ impl<F: FnMut(&Row)> State<'_, F> {
             if inside.is_some_and(|level| sample.level <= level) {
                 inside = None;
             }
+            let mut sub_result = false;
+            if let Some(within) = &self.within
+                && sample.level == 0
+                && !sample.broken
+                && within.same_thread(sample)
+            {
+                sub_result = within.holds(sample);
+                if sub_result {
+                    inside = Some(0);
+                } else {
+                    // Its thread has moved on.
+                    self.within = None;
+                }
+            }
             if sample.broken {
                 self.tally.broken(sample.line);
-            } else if inside.is_some() {
+            } else if sub_result || inside.is_some() {
                 self.tally.nested += 1;
             } else {
                 let row = sample.row();
@@ -645,17 +705,36 @@ impl<F: FnMut(&Row)> State<'_, F> {
 
     /// The file can't be read on from here. Counts one broken sample and gives on the rest.
     fn give_up(&mut self, line: u64, at_end: bool) {
+        // The outermost request that is open: samples that follow may still be its sub-results.
+        let request = self
+            .open
+            .iter()
+            .find_map(|&index| Some((index, Within::of(&self.samples[index])?)));
         // The innermost open sample is the one that was cut. Those closed inside it are whole.
         let line = match self.open.pop() {
             Some(index) => {
                 let line = self.samples[index].line;
                 self.samples[index..self.used].rotate_left(1);
                 self.used -= 1;
+                if request.as_ref().is_some_and(|&(outer, _)| outer == index) {
+                    // With their request gone, its sub-results must not pass for requests.
+                    for sample in &self.samples[index..self.used] {
+                        if sample.broken {
+                            self.tally.broken(sample.line);
+                        } else {
+                            self.tally.nested += 1;
+                        }
+                    }
+                    self.used = index;
+                }
                 line
             }
             None => line,
         };
         self.flush();
+        if let Some((_, request)) = request {
+            self.within = Some(request);
+        }
         if at_end {
             self.tally.cut_off(line);
         } else {
@@ -667,7 +746,6 @@ impl<F: FnMut(&Row)> State<'_, F> {
 fn reader<'a>(guard: Guard<'a>, resumed: bool) -> Reader<Guard<'a>> {
     let mut reader = Reader::from_reader(guard);
     let config = reader.config_mut();
-    config.expand_empty_elements = true;
     config.allow_unmatched_ends = resumed;
     reader
 }
@@ -708,6 +786,7 @@ pub(super) fn read(
         first: true,
         root: false,
         any_sample: false,
+        within: None,
         other: None,
     };
     let mut buffer = Vec::new();
@@ -721,8 +800,19 @@ pub(super) fn read(
             return Err(xml.get_ref().too_long());
         }
         match event {
-            Ok(Event::Start(tag)) => state.start(&tag, line)?,
-            Ok(Event::End(_)) => state.end(line)?,
+            Ok(Event::Start(tag)) => {
+                if state.start(&tag, line)? {
+                    xml = reader(xml.into_inner(), true);
+                }
+            }
+            Ok(Event::Empty(tag)) => {
+                let cut = state.start(&tag, line)?;
+                state.end(tag.name().0, line)?;
+                if cut {
+                    xml = reader(xml.into_inner(), true);
+                }
+            }
+            Ok(Event::End(tag)) => state.end(tag.name().0, line)?,
             Ok(Event::Text(text)) => state.text(&text.xml10_content(), line)?,
             Ok(Event::CData(text)) => state.text(&text.xml10_content(), line)?,
             Ok(Event::GeneralRef(reference)) => {
