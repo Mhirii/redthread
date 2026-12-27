@@ -37,7 +37,8 @@ const CHECKS = {
   "script tests": { run: "node --test 'scripts/*.test.mjs' 'scripts/dev/unit.test.mjs'" },
   "worktree environments": {
     run: "node --test scripts/dev/environment.test.mjs",
-    after: "packages",
+    // It builds the server too, so it waits for the others to finish with cargo.
+    after: ["packages", "rust tests"],
     heavy: true,
   },
 };

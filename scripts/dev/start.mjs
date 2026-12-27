@@ -1,6 +1,7 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 
+import { addTestUser, buildBinary, testUser } from "./binary.mjs";
 import { addRoute, buildRoute, findForeignHost, removeRoute, requireCaddy } from "./caddy.mjs";
 import { address, caddyPort } from "./config.mjs";
 import { ensureContainers } from "./docker.mjs";
@@ -107,16 +108,21 @@ async function startNew(root, name, previous, undo) {
   }
   await undo.check();
 
-  await installPackages(root);
+  // Both finish before a failure counts, so nothing is still writing while it is undone.
+  const prepared = await Promise.allSettled([installPackages(root), buildBinary(root)]);
+  const failed = prepared.find((result) => result.status === "rejected");
+  if (failed) throw failed.reason;
   await undo.check();
 
   undo.add(() => rmSync(join(logDir(root), "env"), { force: true }));
-  const children = await startServers(entry, (side, record) => {
+  const settings = writeEnvFile(entry);
+  await addTestUser(entry, settings);
+  await undo.check();
+  const children = await startServers(entry, settings, (side, record) => {
     if (!entry.processes[side]) undo.add(() => stopGroup(entry.processes[side], root));
     entry.processes[side] = record;
     writeEntry(entry);
   });
-  writeEnvFile(entry);
   await waitForServers(entry, children);
   await undo.check();
 
@@ -179,5 +185,6 @@ export async function start() {
     },
     { timeout: 600_000 },
   );
+  process.stdout.write(`Log in as ${testUser(name)}, with DEV_PASSWORD from .dev/env.\n`);
   process.stdout.write(`This worktree is at ${address(name)}\n`);
 }

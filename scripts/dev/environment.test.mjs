@@ -13,7 +13,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { get as openRequest } from "node:http";
+import { createServer as createHttpServer, get as openRequest } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -21,6 +21,9 @@ import { after, before, describe, it } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
+import { testUser } from "./binary.mjs";
+import { buildRoute } from "./caddy.mjs";
+import { testPassword } from "./config.mjs";
 import { httpRequest } from "./http.mjs";
 import { bucketName, databaseName } from "./names.mjs";
 import { databaseExists, dropDatabase } from "./postgres.mjs";
@@ -37,6 +40,8 @@ const [one, two, three] = ["one", "two", "three"].map((suffix) => `${unique}-${s
 const env = {
   ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
   REDTHREAD_DEV_STATE: state,
+  // The copies share this tree's build folder, so only our own crates are built again.
+  CARGO_TARGET_DIR: process.env.CARGO_TARGET_DIR ?? join(source, "target"),
 };
 let port;
 let adminUrl;
@@ -108,6 +113,22 @@ const get = (name, path) =>
   httpRequest(`http://127.0.0.1:${port}${path}`, {
     headers: { host: `${name}.localhost:${port}` },
   });
+
+const logIn = async (name, user) => {
+  const response = await httpRequest(`http://127.0.0.1:${port}/api/auth/login`, {
+    method: "POST",
+    headers: {
+      host: `${name}.localhost:${port}`,
+      origin: `http://${name}.localhost:${port}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ email: testUser(user), password: testPassword }),
+  });
+  return response.status;
+};
+
+// The answer of the real server, never Vite's.
+const apiIsUp = async (name) => (await get(name, "/api/me")).status === 401;
 
 function firstEvent(name) {
   return new Promise((resolve, reject) => {
@@ -254,13 +275,14 @@ describe("worktree environments", () => {
         outputs[index].trimEnd().split("\n").at(-1),
         `This worktree is at http://${name}.localhost:${port}`,
       );
-      assert.deepEqual(JSON.parse((await get(name, "/api/health")).body), { name });
-      assert.equal(JSON.parse((await get(name, "/mcp")).body).name, name);
+      assert.equal(await apiIsUp(name), true);
+      const mcp = await get(name, "/mcp");
+      assert.deepEqual([mcp.status, JSON.parse(mcp.body)], [404, { error: "not_found" }]);
+      // Each test user exists in one database only, so this shows whose server answers.
+      assert.equal(await logIn(name, name), 204);
+      assert.equal(await logIn(name, name === one ? two : one), 401);
       assert.match((await get(name, "/")).body, /\/@vite\/client/);
       assert.equal((await get(name, "/api/nothing")).status, 404);
-      const event = await firstEvent(name);
-      assert.match(event.type, /text\/event-stream/);
-      assert.match(event.data, /^data: \d+/);
       assert.equal(await databaseExists(databaseName(name)), true);
       assert.equal(await bucketExists(bucketName(name)), true);
       const written = readFileSync(join(folderOf(name), ".dev", "env"), "utf8");
@@ -280,6 +302,34 @@ describe("worktree environments", () => {
     );
     assert.equal(await foreignRoute(), foreign);
     assert.equal((await routeIds()).at(-1), "catch-all");
+  });
+
+  // Until task 9 brings real ones, a small server sends them behind the same kind of route.
+  it("passes live events on at once", async () => {
+    const name = `${unique}-events`;
+    const events = createHttpServer((request, response) => {
+      response.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+      let count = 0;
+      const timer = setInterval(() => response.write(`data: ${++count}\n\n`), 1_000);
+      response.on("close", () => clearInterval(timer));
+    });
+    await new Promise((resolve) => events.listen(0, "127.0.0.1", resolve));
+    const route = buildRoute(name, { api: events.address().port, web: 1 });
+    try {
+      const added = await admin("/config/apps/http/servers/srv0/routes/0", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(route),
+      });
+      assert.equal(added.status, 200);
+      const event = await firstEvent(name);
+      assert.match(event.type, /text\/event-stream/);
+      assert.equal(event.data, "data: 1\n\n");
+    } finally {
+      await admin(`/id/${route["@id"]}`, { method: "DELETE" });
+      events.closeAllConnections();
+      events.close();
+    }
   });
 
   it("reloads through Caddy, even after another route changes", async () => {
@@ -333,7 +383,7 @@ describe("worktree environments", () => {
     await succeed(one, "start");
     assert.deepEqual(entryOf(one), first);
     assert.deepEqual((await routeIds()).toSorted(), routes.toSorted());
-    assert.equal((await get(one, "/api/health")).status, 200);
+    assert.equal(await apiIsUp(one), true);
   });
 
   it("keeps ports and data when stopped", async () => {
@@ -362,7 +412,7 @@ describe("worktree environments", () => {
     await assertNothingLeft(one, pids);
     assert.equal(existsSync(join(folderOf(one), ".dev")), false);
     assert.equal(await foreignRoute(), foreign);
-    assert.equal((await get(two, "/api/health")).status, 200);
+    assert.equal(await apiIsUp(two), true);
   });
 
   const refused = async (message, extra) => {
