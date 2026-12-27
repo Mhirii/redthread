@@ -1,30 +1,33 @@
 # Bring the docs in line with the new design
 
-Status: draft
+Status: approved
 
 ## Goal
 
 `design/` holds the agreed look and behaviour of the front end. Commit it, and update `docs/` and `CLAUDE.md` so that nothing in them contradicts it.
 
-## Decisions for Ahmed
+## Decisions
 
-| # | Question | Recommendation |
+Made on 2026-12-28 by the session that manages this work, which also approved this plan, because Ahmed said to go on without waiting for him. **He still has to review them.**
+
+| # | Question | Decision |
 |---|---|---|
-| 1 | `HANDOFF.md` gives the theme, typefaces and the look of login and sessions to task 2, which is finished. Which task takes them? | **Task 6**, as its first pull request. It builds the first new screens, and would otherwise build them on the old look. `tasks.md` gives it to task 8 today. |
-| 2 | Ten lines outside the list in `HANDOFF.md` would contradict the new decisions. Fix them too? | **Yes**, exactly the ten under [Extra lines](#extra-lines), nothing more. |
-| 3 | Ticking a finding for the client offers "Undo" in the design. `domain.md` says that making something public can't be undone, and asks for confirmation first. | **Keep `domain.md`.** A tick means "set to Client", with its dialog and without Undo. A client may have read it already. |
+| 1 | `HANDOFF.md` gives the theme, typefaces and the look of login and sessions to task 2, which is finished. Which task takes them? | **Task 8**, as its first pull request. The front end no longer waits, so it comes first now. |
+| 2 | Ten lines outside the list in `HANDOFF.md` would contradict the new decisions. Fix them too? | **Yes**, exactly the ten under [Extra lines](#extra-lines). |
+| 3 | Ticking a finding for the client offers "Undo" in the design. `domain.md` says that making something public can't be undone, and asks for confirmation first. | **`domain.md` stays.** A tick means "set to Client", with its dialog and without Undo. |
 | 4 | The design has a phone layout and touch sizes. `frontend.md` says desktop only. | **Desktop only in v0.** The sizes in `theme.css` stay, and nobody builds or tests a phone layout. |
+| 5 | Clean and Detective wait until most of the project works. Where do they go? | **Between tasks 12 and 13**, with the theme picker. |
+| 6 | Deleting a project is in v0, but no task builds it. | **Task 9** gets it, see N8. |
+| 7 | A sample session in `reference.html` shows "AM", "Firefox on Windows" and "Zurich". | **Committed as it is.** Ahmed delivered the folder for this private repo. |
 
-| 5 | Clean and Detective wait until most of the project works. Where do they go? | **Between tasks 12 and 13**, with the theme picker. The full run then checks all three themes. |
-
-Everything else that disagrees is under [Contradictions](#contradictions), with what this job does about it. Approving the plan approves those too.
+Everything else that disagrees is under [Contradictions](#contradictions), with what this job does about it.
 
 ## In scope
 
 - `design/`, committed unchanged with this job's pull request
 - `docs/`: `architecture.md`, `decisions.md`, `domain.md`, `frontend.md`, `mcp.md`, `product.md`, `quality.md`, `report.md`, `tasks.md`, and this plan
 - `CLAUDE.md`
-- With decision 2: `docs/script-model.md` and `web/CLAUDE.md`
+- For the extra lines: `docs/script-model.md` and `web/CLAUDE.md`
 
 **How the facts are split.** `docs/` holds the rules. `design/` holds the details of each screen, and `frontend.md` and `report.md` link to its "Behaviour" part instead of repeating it.
 
@@ -85,7 +88,7 @@ Line numbers are those of `b3600bc`.
 | C17 | Deleting a project | `domain.md`, 83 | The burning case file goes. Every word of the messages stays. |
 | C18 | Board line in v0 | `product.md`, 39 | Problems, three themes, red threads that hang and draw themselves, typed links, suggestions as dashed cards, run filter |
 | C19 | "Anything unsupported ..." | `product.md`, 31 | "Anything unproven stays out of the report." |
-| C20 | Task 2 also sets up the theme | `tasks.md`, "Moved out of task 2", rows 6 and 8 | Decision 1. The words "Final look of the login and sessions pages" move from row 8 to row 6, with the theme file, typefaces and components. |
+| C20 | Task 2 also sets up the theme | `tasks.md`, "Moved out of task 2", row 8 | Decision 1. "Final look of the login and sessions pages" stays in row 8, which also gets the theme file, the typefaces and the components they need. |
 | C21 | Task 7 includes the data model | `tasks.md`, phase 2 | See [Data model](#data-model) |
 | C22 | Phase 2 and "v0 is done when" | `tasks.md`, 76 and 106 | By keyboard alone, and passing the accessibility check. Phase 2 in Casebook, "v0 is done when" in all three themes. Light and dark go. |
 | C23 | No renumbering | `tasks.md` | Nothing changes. Checked at the end. |
@@ -135,10 +138,11 @@ Ahmed, on 2026-12-28: Casebook first, Clean and Detective once most of the proje
 | N5 | `tasks.md`, 5, 62, 70 and 71 | The lines that make the front end wait. The check, its pass rule and "if it fails, fix the detection first" stay. "The front end doesn't start" goes. "Before phase 2, try Heimr" becomes "In task 5, try Heimr". |
 | N6 | `quality.md` | Checks cover every theme that is built: Casebook in phase 2, all three for v0. |
 | N7 | `frontend.md`, Theme | Three themes as in D1, plus one sentence: Casebook comes first. |
+| N8 | `tasks.md`, 21 and 87 | Task 9 also brings banishing and obliterating a project. A decision of the managing session, not of Ahmed. |
 
 ## Extra lines
 
-`HANDOFF.md` says "Only these". These ten aren't in it, and would contradict it if left alone (decision 2).
+`HANDOFF.md` says "Only these". These ten aren't in it, and would contradict it if left alone.
 
 | # | Where | Today | Becomes |
 |---|---|---|---|
@@ -163,7 +167,7 @@ Between `HANDOFF.md` and a rule it doesn't mention, or within `design/`.
 | 2 | "Time left out of the numbers is shaded", but `pipeline.md` says nothing is excluded and the verdict covers the whole run | `report.md` says: only time a confirmed card marks as invalid, never ramp-up, and the report says so. How it is stored is X8. |
 | 3 | The export screen offers PowerPoint and PDF. The docs place them in v1. | Keeps v1. `report.md` describes the order of slides for then. |
 | 4 | "Confirmed items only" for the report, but symptoms are never confirmed | `mcp.md` and `report.md` say what C30 says |
-| 5 | "Everything can be undone", but publishing can't | Decision 3 |
+| 5 | "Everything can be undone", but publishing can't | Keeps `domain.md`, decision 3 |
 | 6 | `domain.md` says a proposal is "not on the board until accepted" | It is drawn, but isn't part of the board's data. The comment in the schema is left to task 7. |
 | 7 | "Five tokens in `STYLE.md`": it names four. The fifth, `speed-loop`, and all values are in `theme.css`. | `frontend.md` points to `theme.css` |
 | 8 | `STYLE.md` names space by pixels, so 12 is 12 px. In Tailwind, `p-12` is 48 px. | `frontend.md` states Tailwind's scale, as in "Building it" |
@@ -182,7 +186,7 @@ Between `HANDOFF.md` and a rule it doesn't mention, or within `design/`.
 
 ## Where the code differs today
 
-Only listed. The first four go with decision 1.
+Only listed. The first four go to task 8.
 
 | `HANDOFF.md` | The code, at `b3600bc` |
 |---|---|
@@ -199,11 +203,11 @@ No code has visibility levels or board types yet.
 
 ## Acceptance criteria
 
-- [ ] Every row D1 to D13, C1 to C34, M1 to M10 and N1 to N7 is done in the place it names, and so is every edit named under [Contradictions](#contradictions).
-- [ ] Extra lines X1 to X10 are done if decision 2 is yes, and untouched if not.
+- [ ] Every row D1 to D13, C1 to C34, M1 to M10 and N1 to N8 is done in the place it names, and so is every edit named under [Contradictions](#contradictions).
+- [ ] Extra lines X1 to X10 are done.
 - [ ] No line of `docs/` or `CLAUDE.md` changed without a row in this plan.
 - [ ] The leftover searches below return only what they may.
-- [ ] Task numbers, priorities, order and status are unchanged. In the table of big tasks, only the new row and the "Needs" of tasks 8 and 13 differ.
+- [ ] Task numbers, priorities, order and status are unchanged. In the table of big tasks, only the new row, the "Needs" of tasks 8 and 13, and the title of task 9 differ.
 - [ ] The Rust schema in `domain.md` is unchanged.
 - [ ] `design/` in git is identical to the original, without `.DS_Store`.
 - [ ] The formatter and the linters check the same files as before.
@@ -215,7 +219,7 @@ No code has visibility levels or board types yet.
 
 None added: no code changes.
 
-**Leftover searches**, without regard to case, over `docs/` and `CLAUDE.md`. `docs/plans/` is left out as history. If decision 2 is no, they may also match the lines in X1 to X10.
+**Leftover searches**, without regard to case, over `docs/` and `CLAUDE.md`. `docs/plans/` is left out as history.
 
 | Search | May still match |
 |---|---|
@@ -259,13 +263,13 @@ So no config line is needed, and none is added. An ignore line would exclude not
 4. `tasks.md`, `quality.md`, `architecture.md`, `mcp.md`, `CLAUDE.md`, and the extra lines.
 5. Searches, links and checks. Fill in the evidence.
 6. A fresh session reviews the diff against this plan and `HANDOFF.md`, in both directions.
-7. Pull request. Ahmed merges.
+7. One push, the pull request and `just merge-check`. The managing session merges.
 
 ## Risks and assumptions
 
 - **Task 3** edits the same docs on `parsing`. Whoever merges second rebases and keeps both changes. Compared at `318c415`, one conflict is likely: the "Moved out of task 2" table in `tasks.md`, where it changes the heading and row 6. Elsewhere we change different lines.
 - **Task 7** runs at the same time on `board-types` and settles M1 to M8 in its own plan. This job only lists them in `tasks.md`. The five things in X8 are passed on to it in the shared notes. If it changes `domain.md` or `tasks.md` too, whoever merges second rebases.
-- **The original `design/` is untracked in the main checkout.** Git will refuse to pull the merged version over it. Ahmed moves that copy away first.
+- **The original `design/` is untracked in the main checkout.** Git will refuse to pull the merged version over it. The managing session moves that copy away first.
 - **Missing drawings.** Projects, campaigns and the parse results view aren't designed, and `HANDOFF.md` says to ask. Task 6 needs all three. Settings and members come with task 8 or later.
 - **Contents of `design/`.** All 18 screenshots were looked at and the rest was searched. No real company, client, host or logo. The logos say "Your logo", the person "Lena" is assumed to be invented like the other data, and so is a sample session in `reference.html` with the initials "AM" and the city Zurich, and the only addresses are the typefaces' authors, Google Fonts and `example.com`.
 - **Typefaces.** All seven have their licence file: six OFL-1.1, and Special Elite under Apache-2.0. Abril Fatface reserves its name, so a cut-down copy may not carry it. The task that ships it checks that ours is allowed.
