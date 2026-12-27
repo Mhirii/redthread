@@ -1,12 +1,14 @@
 # 7. Board types and op log format
 
-Status: draft
+Status: approved
 
 ## Goal
 
 Fix what a board is made of, every change that can be made to it, and how changes are stored and undone. Tasks 8 and 9 build on it, and stored history can't be rewritten later.
 
 ## Decisions to approve
+
+The managing session approved all eleven on the night of 2026-12-28, as Ahmed had asked it to decide while he slept. They are his to review. 7, 9 and 11 are the ones he is most likely to have an opinion on, so each sits in one place in the code.
 
 Recommended choices, each explained further down. **All but 6 change something the docs say today.**
 
