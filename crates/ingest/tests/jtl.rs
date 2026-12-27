@@ -439,7 +439,7 @@ fn date_orders() {
         &["2026-03-04T05:06:07.125Z"],
     );
     check(
-        &["03/04/26 05:06", "25/04/26 05:06"],
+        &["03/04/2026 05:06", "25/04/2026 05:06"],
         DateOrder::DayFirst,
         &["2026-04-03T05:06:00Z", "2026-04-25T05:06:00Z"],
     );
@@ -567,7 +567,7 @@ fn nested_rows() {
         // Another thread's numbered label inside the same time.
         (1, 5, "a-0", "t2", "OK"),
         (0, 10, "a-0", "t1", "OK"),
-        (0, 5, "a-0-1", "t1", "OK"),
+        (0, 5, "a-0-0", "t1", "OK"),
         // Named by its address.
         (10, 10, "http://h.test/x", "t1", "OK"),
         // Ends after the request does.
@@ -883,4 +883,212 @@ proptest! {
             prop_assert_eq!(row.failure.as_ref(), Some(failure));
         }
     }
+}
+
+#[test]
+fn numbered_rows_come_in_order_from_zero() {
+    let steps = ["Step", "Step-1", "Step-2"].map(|label| (0, 0, label, "t", "OK"));
+    let (summary, rows) = threaded(&steps);
+    assert_eq!(labels(&rows), ["Step", "Step-1", "Step-2"]);
+    assert_eq!(summary.nested, 0);
+
+    let labelled = ["a", "a-0", "a-0-0", "a-0-1", "a-1", "a-1-0", "a-3", "a-2"];
+    let (summary, rows) = threaded(&labelled.map(|label| (0, 0, label, "t", "OK")));
+    // `a-3` skips one, so it is a request, and `a-2` isn't its sub-result.
+    assert_eq!(labels(&rows), ["a", "a-3", "a-2"]);
+    assert_eq!(summary.nested, 5);
+}
+
+#[test]
+fn rows_named_by_address_follow_their_request() {
+    let (_, rows) = threaded(&[
+        (0, 100, "page", "t", "OK"),
+        (0, 10, "http://h.test/1", "t", "OK"),
+        (10, 10, "http://h.test/2", "t", "OK"),
+        (20, 10, "other", "t", "OK"),
+        // Not directly after `page` any more, and `other` ends too early for it.
+        (30, 10, "http://h.test/3", "t", "OK"),
+        // Its parent is named by its address, so this is a request of its own.
+        (31, 5, "http://h.test/4", "t", "OK"),
+    ]);
+    assert_eq!(
+        labels(&rows),
+        ["page", "other", "http://h.test/3", "http://h.test/4"]
+    );
+}
+
+#[test]
+fn whole_seconds() {
+    let file = |at: &str| {
+        format!(
+            "timeStamp;elapsed;label;success;threadName;responseMessage\n\
+             {at};1500;a;true;t;OK\n{at};1600;a-0;true;t;OK\n{at};100;http://h.test/;true;t;OK\n"
+        )
+    };
+    // Cut to the second, a sub-result may seem to end late. Addresses say too little.
+    let (summary, rows) = parse(file("2026-03-04 05:00:00"));
+    assert_eq!(labels(&rows), ["a", "http://h.test/"]);
+    assert_eq!(summary.nested, 1);
+    let (_, rows) = parse(file("2026-03-04 05:00:00.000"));
+    assert_eq!(labels(&rows), ["a", "a-0"]);
+}
+
+#[test]
+fn long_names_are_not_remembered() {
+    let long = "x".repeat(1001);
+    let child = format!("{long}-0");
+    for (label, child, thread) in [(long.as_str(), child.as_str(), "t"), ("a", "a-0", &long)] {
+        let (summary, _) = threaded(&[(0, 9, label, thread, "OK"), (0, 9, child, thread, "OK")]);
+        assert_eq!((summary.rows, summary.nested), (2, 0));
+    }
+}
+
+#[test]
+fn no_header_with_other_columns_among_the_last() {
+    let text = format!(
+        "{T},38,a,200,OK,G 1-1,text,true,,155,183,1,2,http://h.test/,35,1,0,host,3,25\n\
+         {T},39,b,200,OK,G 1-1,text,true,,155,183,1,2,http://h.test/,36,1,0,host,4,26\n"
+    );
+    let (summary, rows) = parse(text);
+    assert_eq!(
+        summary.missing,
+        [Column::Latency, Column::Idle, Column::Connect]
+    );
+    assert_eq!(rows[0].numbers[4..], [None; 3]);
+}
+
+#[test]
+fn cut_inside_a_long_message() {
+    let good = good("a");
+    let mut text = simple(&vec![good.as_str(); 500]);
+    text.push_str(&format!("{T},5,\"b\n"));
+    text.push_str(&"  at frame(File:1)\n".repeat(18));
+    text.push_str("  at fra");
+    let (summary, rows) = parse(text);
+    assert_eq!(rows.len(), 500);
+    assert_eq!((summary.broken, summary.cut_off), (1, true));
+    assert_eq!(summary.broken_lines, [502]);
+}
+
+#[test]
+fn a_file_that_keeps_failing_retries_less() {
+    let long = format!("{T},5,\"{}\nz\",true", "y".repeat(70_000));
+    let (_, rows) = parse(simple(&[&long]));
+    assert_eq!(rows.len(), 1);
+
+    let (open, good) = (format!("{T},5,\"b,true"), good("a"));
+    let mut lines = Vec::new();
+    for _ in 0..100 {
+        lines.extend([open.as_str(), good.as_str()]);
+    }
+    lines.push(&long);
+    let (summary, rows) = parse_with(simple(&lines).as_bytes(), &accept()).unwrap();
+    assert_eq!((rows.len(), summary.broken), (100, 102));
+}
+
+#[test]
+fn two_digit_dates() {
+    let none = Settings::default();
+    for value in ["26/03/27 05:00", "25/04/26 05:00", "03/04/26 05:00"] {
+        assert_eq!(
+            times(&[value], &none).unwrap_err(),
+            Error::AmbiguousDate { line: 2 }
+        );
+    }
+    for (order, expected) in [
+        (DateOrder::YearFirst, "2026-03-27T05:00:00Z"),
+        (DateOrder::DayFirst, "2027-03-26T05:00:00Z"),
+    ] {
+        let settings = Settings {
+            date_order: Some(order),
+            ..Settings::default()
+        };
+        assert_eq!(times(&["26/03/27 05:00"], &settings).unwrap().1, [expected]);
+    }
+    let (summary, starts) = times(&["03/27/26 05:00"], &none).unwrap();
+    assert_eq!(summary.time, TimeFormat::Text(DateOrder::MonthFirst));
+    assert_eq!(starts, ["2026-03-27T05:00:00Z"]);
+}
+
+#[test]
+fn averages_are_refused() {
+    let csv = |count: &str| {
+        format!(
+            "timeStamp,elapsed,label,success,SampleCount\n{T},5,a,true,1\n{T},5,a,true,{count}\n"
+        )
+    };
+    assert_eq!(parse(csv("0")).1.len(), 2);
+    assert_eq!(fails(csv("2")), Error::Averages { line: 3 });
+
+    let counted = |count: &str| {
+        xml(&format!(
+            "<sample t=\"5\" ts=\"{T}\" s=\"true\" lb=\"a\" sc=\"{count}\"/>\n"
+        ))
+    };
+    assert_eq!(parse(counted("1")).1.len(), 1);
+    assert_eq!(fails(counted("7")), Error::Averages { line: 3 });
+}
+
+#[test]
+fn other_delimiters() {
+    for delimiter in [':', '^', '~', '#'] {
+        for header in [true, false] {
+            let names = if header {
+                "timeStamp,elapsed,label,success\n"
+            } else {
+                ""
+            };
+            let text = format!("{names}{T},5,a,true\n{T},6,b,false\n")
+                .replace(',', &delimiter.to_string());
+            let (summary, rows) = parse(text);
+            assert_eq!(summary.layout, Layout::Csv { delimiter, header });
+            assert_eq!(labels(&rows), ["a", "b"]);
+        }
+    }
+}
+
+#[test]
+fn a_tag_that_never_closes() {
+    let a = sample("a", "OK", "");
+    // With and without line breaks, and the next sample right against it.
+    for bad in ["<sample t=\"1\" lb=\"x\"\n", "<sample t=\"1\" lb=\"x"] {
+        let file = xml(&format!("{a}{bad}{a}{a}"));
+        for file in [file.clone(), file.replace('\n', "")] {
+            let (summary, rows) = parse_with(file.as_bytes(), &accept()).unwrap();
+            assert_eq!(rows.len(), 3, "{file}");
+            assert_eq!(summary.broken, 1, "{file}");
+        }
+    }
+}
+
+#[test]
+fn samples_after_the_end_of_the_results() {
+    let text = format!("{}{}", xml(&sample("a", "OK", "")), sample("b", "OK", ""));
+    let (summary, rows) = parse(text);
+    assert_eq!(labels(&rows), ["a", "b"]);
+    assert_eq!(summary.broken, 0);
+}
+
+#[test]
+fn results_without_samples() {
+    assert_eq!(parse(xml("")).0.rows, 0);
+    assert_eq!(parse("<testResults/>").0.rows, 0);
+    let old = xml("<sampleResult timeStamp=\"1\" label=\"a\"/>\n");
+    assert_eq!(fails(old), Error::NotAJtl { line: 3 });
+}
+
+#[test]
+fn forbidden_character_references() {
+    let inside = "<java.net.URL>http://h.test/&#x1;&#65;</java.net.URL>\n";
+    let (summary, rows) = parse(xml(&sample("a&#x0;b&#xD800;&#x41;&amp;", "OK", inside)));
+    assert_eq!(summary.broken, 0);
+    assert_eq!(rows[0].label, "a\u{fffd}b\u{fffd}A&");
+    assert_eq!(rows[0].url.as_deref(), Some("http://h.test/\u{fffd}A"));
+}
+
+#[test]
+fn too_many_nested_samples() {
+    let child = format!("<sample t=\"1\" ts=\"{T}\" s=\"true\" lb=\"c\"/>");
+    let file = xml(&sample("a", "OK", &child.repeat(100_001)));
+    assert_eq!(fails(file), Error::TooManyElements { limit: 100_000 });
 }

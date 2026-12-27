@@ -154,7 +154,11 @@ fn decode<T>(
         return Err(Error::NotText);
     }
     let xml = sample.trim_start().starts_with('<');
-    let declared = xml.then(|| declared(&sample)).flatten();
+    // A file saved again as UTF-8 can still say UTF-16. We just read it, so it isn't.
+    let declared = xml
+        .then(|| declared(&sample))
+        .flatten()
+        .filter(|declared| *declared != UTF_16LE && *declared != UTF_16BE);
     let (decoder, encoding) = match declared {
         Some(declared) if encoding == Encoding::Utf8 && declared != UTF_8 => {
             (declared, Encoding::Declared(declared.name()))

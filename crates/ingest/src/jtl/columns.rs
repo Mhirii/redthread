@@ -15,6 +15,10 @@ pub(super) struct Columns {
     pub(super) width: usize,
     /// Position of each column, by `Column as usize`.
     at: [Option<usize>; 17],
+    /// Position of `SampleCount`, which only a header can tell us.
+    pub(super) sample_count: Option<usize>,
+    /// The times are written without a fraction of a second.
+    pub(super) whole_seconds: bool,
 }
 
 impl Columns {
@@ -115,6 +119,7 @@ pub(super) fn detect(lines: &[Line], settings: &Settings) -> Result<(Columns, Ti
         (None, Some(line)) => return Err(Error::UnknownTime { line }),
         (None, None) => TimeFormat::Milliseconds,
     };
+    columns.whole_seconds = formats.whole_seconds();
     columns.width = columns.width.max(1);
     Ok((columns, format))
 }
@@ -146,6 +151,10 @@ fn header(lines: &[Line]) -> Option<(Columns, Vec<Record>)> {
         header: true,
         width: names.len(),
         at: [None; 17],
+        sample_count: names
+            .iter()
+            .position(|name| name.trim().eq_ignore_ascii_case("SampleCount")),
+        whole_seconds: false,
     };
     for (position, name) in names.iter().enumerate() {
         if let Some(column) = known(name)
@@ -252,6 +261,8 @@ fn by_content(records: &[Record], width: usize, delimiter: u8) -> Result<Columns
         header: false,
         width,
         at: [None; 17],
+        sample_count: None,
+        whole_seconds: false,
     };
 
     if width == Column::ALL.len() && default_order(&sample) {
@@ -331,7 +342,8 @@ fn by_content(records: &[Record], width: usize, delimiter: u8) -> Result<Columns
                 columns.set(column, numbers + i);
             }
         }
-        if run(url + 1) == 3 {
+        // Only when they end the row: other columns may come between them.
+        if url + 4 == width && run(url + 1) == 3 {
             for (i, column) in [Latency, Idle, Connect].into_iter().enumerate() {
                 columns.set(column, url + 1 + i);
             }

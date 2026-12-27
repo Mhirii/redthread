@@ -244,6 +244,12 @@ fn node(start: &BytesStart, line: u64, limits: &Limits) -> Result<Node, Error> {
         line,
         ..Node::default()
     };
+    // An object inside a property has both, and there `testname` is only its label.
+    let name = if node.tag.ends_with("Prop") {
+        "name"
+    } else {
+        "testname"
+    };
     for attribute in start.attributes() {
         let attribute = attribute.map_err(|_| Error::BrokenXml { line })?;
         let value = attribute
@@ -256,7 +262,7 @@ fn node(start: &BytesStart, line: u64, limits: &Limits) -> Result<Node, Error> {
             });
         }
         match attribute.key.as_ref() {
-            "name" | "testname" => node.name = value.into_owned(),
+            key if key == name => node.name = value.into_owned(),
             "elementType" => node.object = value.into_owned(),
             "enabled" => node.disabled = value == "false",
             _ => {}

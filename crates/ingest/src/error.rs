@@ -47,9 +47,13 @@ pub enum Error {
     )]
     UnknownTime { line: u64 },
     #[error(
-        "line {line}: the dates could start with the day or with the month. Say which one it is"
+        "line {line}: the order of day, month and year in the dates isn't clear. Say which one it is"
     )]
     AmbiguousDate { line: u64 },
+    #[error(
+        "line {line}: this line stands for several requests, so times and percentiles would be wrong. Run the test again with mode=StrippedBatch"
+    )]
+    Averages { line: u64 },
     #[error(
         "{broken} of {total} lines are broken, more than 1%, first on line {first}. The results would mislead. Export the file again, or choose to continue without those lines"
     )]

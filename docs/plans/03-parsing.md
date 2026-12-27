@@ -259,12 +259,34 @@ Versions and licences read from crates.io on 2026-12-27. `cargo deny` accepts th
 
 ## Evidence
 
-Filled in at the end: how each acceptance criterion was shown to be true.
+**A: reading files**
+
+| Criterion | Shown by |
+|---|---|
+| JMeter runs both scenarios | JMeter 5.6.3 ran each JMX in a shortened copy without a script error. Its CSV and XML were compared with ours, and no difference that changes a reading is left. |
+| Read plus skipped equals the file | `broken_rows_and_blank_lines`, and the property tests in `jtl.rs` |
+| Same rows in every format | `formats.rs` with one test per layout, `written_times_are_the_same_moments`, `jmeter_files` |
+| Cut off, and the 1% limit | `cut_off`, `cut_inside_a_long_message`, `one_percent` |
+| Missing columns | `missing_columns`, `a_missing_csv_column`, `a_missing_xml_attribute` |
+| Hostile files | `every_hostile_file_is_refused_for_its_own_reason`, `no_text_takes_forever`. The parser has no code that opens a file or an address. |
+| Planted secrets | `no_planted_credential_survives` with 36 places and 9 references, `errors_never_quote_the_file` |
+| Memory | 2.5 MB at the peak for 200 MB and for 2 GB |
+| Speed | 200 MB of CSV in about 0.5 s, 2 GB in 4.7 s. `just merge-check` shows both branches, and the tag workflow parses 2 GB. |
+| Nothing from `local-data/` | Every sample comes from `testgen`. The JMeter files were searched for this machine's name, the user name and local paths. |
 
 ## Differences from the first version
 
 - **Parent samples in a CSV.** The plan said the file holds only the controller's row. Running JMeter showed otherwise, so [How matching works](#how-matching-works), `testgen` and the expected result of the login cascade changed. Approved by Ahmed.
 - **A limit of 2 million elements in a JMX.** Without it, a 50 MB file could use far more memory than its size.
 - **Results of two runs in one XML file**, which JMeter writes when it was killed and started again, are read as one.
+- **At most 100,000 samples nested in one**, so that memory stays bounded.
+- **Averaged results are refused.** In JMeter's statistical mode a row stands for several requests. Without a header this can't be seen.
+- **Dates with two digits everywhere** (26/03/27) ask for the order, unless the second number can only be a day.
+- **Redirects and embedded resources in a CSV** are recognised by their name, order and time, and counted as nested.
+- **macOS's hidden `__MACOSX` entries** don't count as files in a ZIP.
+- **Names of requests keep their words.** Only a credential in an address or after `Bearer` goes, because the results repeat the name and it has to match.
+- **What extractors look for stays**, such as `"access_token":"(.+?)"`, because task 4 needs it.
 
 ## Noticed, not done
+
+- The deny rules for `local-data/` didn't stop a made-up file in a folder of that name from being opened in the session that built this. The rule itself was followed: nothing there was opened.

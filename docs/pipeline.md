@@ -25,6 +25,7 @@ Try hard first, then fail clearly.
 - If optional columns are missing, turn off only what needs them, and say what was turned off and which JMeter setting brings it back.
 - Time, elapsed, label and success are required. If one can't be worked out, stop.
 - Stop too if more than 1% of lines are broken, because the results would mislead. The user can choose to continue. A last line cut off by a crash doesn't count towards the 1%.
+- Stop if a row stands for several requests, as with JMeter's statistical mode: percentiles would be wrong.
 - An error says what is wrong, on which line, and how to fix it. "Parsing failed" is not an error message.
 
 **Hostile files**
@@ -34,7 +35,7 @@ Anything uploaded or typed may be an attack.
 - The XML parser never loads external files or addresses, and has limits on depth and expansion.
 - Limits on file size, and on size after decompression.
 - A DOCTYPE is always refused, since JMeter never writes one.
-- Limits: 20 GB unpacked for a JTL and 50 MB for a JMX, 100 levels deep, 10 MB for one value, 2 million elements in a JMX.
+- Limits: 20 GB unpacked for a JTL and 50 MB for a JMX, 100 levels deep, 10 MB for one value, 2 million elements in a JMX, 100,000 samples nested in one.
 - This is done in code, not by an AI scan. A scan would cost money, send potentially sensitive files to a model and still miss things.
 - Markdown never renders raw HTML, and links allow only http, https and mail. A strict content security policy blocks any script that slips through.
 - Uploaded files are served as downloads, never as pages. Images are re-encoded.

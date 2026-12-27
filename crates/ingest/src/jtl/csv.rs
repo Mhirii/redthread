@@ -8,10 +8,10 @@ use std::collections::VecDeque;
 use std::io::{BufRead, Read};
 
 use encoding_rs::WINDOWS_1252;
-use jiff::{SignedDuration, Timestamp};
+use jiff::Timestamp;
 
 use super::columns::{Columns, detect};
-use super::nested::{Nesting, Tally, kind};
+use super::nested::{Nesting, Tally, kind, millis, whole};
 use super::time::{Clock, span};
 use super::{Column, Layout, Row, Settings, Summary};
 use crate::Error;
@@ -23,6 +23,7 @@ const SAMPLE_BYTES: usize = 256 * 1024;
 /// How far a quoted field may spread, and how far we still look once a file keeps failing.
 const RECORD_LINES: usize = 10_000;
 const RECORD_LINES_AFTER_FAILURES: usize = 100;
+const RECORD_BYTES_AFTER_FAILURES: usize = 64 * 1024;
 const FAILURES: u32 = 100;
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
@@ -210,19 +211,6 @@ pub(super) fn still_open(line: &str, delimiter: u8) -> bool {
     }
 }
 
-fn whole(text: &str) -> Option<u64> {
-    if !text.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    text.parse().ok()
-}
-
-fn millis(text: &str) -> Option<SignedDuration> {
-    Some(SignedDuration::from_millis(
-        i64::try_from(whole(text)?).ok()?,
-    ))
-}
-
 /// A field of a column that may be missing or empty. `None` when it holds something else.
 fn optional<T>(text: Option<&str>, parse: impl Fn(&str) -> Option<T>) -> Option<Option<T>> {
     match text {
@@ -307,7 +295,7 @@ struct Reader<'a, F> {
 
 impl<F: FnMut(&Row)> Reader<'_, F> {
     /// Gives the row in `self.fields` on. False when it is broken.
-    fn give(&mut self, line: u64) -> bool {
+    fn give(&mut self, line: u64) -> Result<bool, Error> {
         let Some(parsed) = parse(
             &self.fields,
             line,
@@ -315,8 +303,15 @@ impl<F: FnMut(&Row)> Reader<'_, F> {
             &self.clock,
             self.settings,
         ) else {
-            return false;
+            return Ok(false);
         };
+        if let Some(at) = self.columns.sample_count {
+            match optional(Some(self.fields.get(at)), whole) {
+                Some(Some(2..)) => return Err(Error::Averages { line }),
+                Some(_) => {}
+                None => return Ok(false),
+            }
+        }
         self.clock.guessed |= parsed.zone_guessed;
         if self.nesting.is_nested(&parsed.row, parsed.end) {
             self.tally.nested += 1;
@@ -324,7 +319,7 @@ impl<F: FnMut(&Row)> Reader<'_, F> {
             self.tally.rows += 1;
             (self.each)(&parsed.row);
         }
-        true
+        Ok(true)
     }
 
     fn broken(&mut self, line: &Line) {
@@ -339,7 +334,7 @@ impl<F: FnMut(&Row)> Reader<'_, F> {
         let text = decode(&line.bytes, &mut self.scratch);
         match split(text, self.columns.delimiter, &mut self.fields) {
             Split::Done => {
-                if !self.give(line.number) {
+                if !self.give(line.number)? {
                     self.broken(line);
                 }
             }
@@ -361,18 +356,21 @@ impl<F: FnMut(&Row)> Reader<'_, F> {
     /// A quoted field that goes on over the next lines. When it makes no row, only the first
     /// line is broken and the others are read again.
     fn spread(&mut self, first: &Line, mut joined: String) -> Result<(), Error> {
-        let most = if self.failures < FAILURES {
-            RECORD_LINES
+        let (most, most_bytes) = if self.failures < FAILURES {
+            (RECORD_LINES, self.source.limit)
         } else {
-            RECORD_LINES_AFTER_FAILURES
+            let bytes = self.source.limit.min(RECORD_BYTES_AFTER_FAILURES);
+            (RECORD_LINES_AFTER_FAILURES, bytes)
         };
         let mut taken = Vec::new();
         let mut ending = first.ending;
         let mut scratch = String::new();
-        while taken.len() < most {
+        while taken.len() < most && joined.len() <= most_bytes {
             let mut next = Line::default();
             if !self.source.next(&mut next)? {
-                break;
+                // The file ends inside the quotes and no row came after: one record, cut off.
+                self.tally.cut_off(first.number);
+                return Ok(());
             }
             let text = decode(&next.bytes, &mut scratch);
             if self.is_row(text) {
@@ -384,12 +382,12 @@ impl<F: FnMut(&Row)> Reader<'_, F> {
             ending = next.ending;
             let open = still_open(text, self.columns.delimiter);
             taken.push(next);
-            if joined.len() > self.source.limit {
+            if joined.len() > most_bytes {
                 break;
             }
             if !open {
                 if split(&joined, self.columns.delimiter, &mut self.fields) == Split::Done
-                    && self.give(first.number)
+                    && self.give(first.number)?
                 {
                     return Ok(());
                 }
@@ -425,6 +423,7 @@ pub(super) fn read(
         sample.push(line);
     }
     let (columns, format) = detect(&sample, settings)?;
+    let nesting = Nesting::new(columns.whole_seconds);
     source.again = sample.into();
 
     let mut reader = Reader {
@@ -434,7 +433,7 @@ pub(super) fn read(
         settings,
         each,
         tally: Tally::default(),
-        nesting: Nesting::default(),
+        nesting,
         fields: Fields::default(),
         scratch: String::new(),
         failures: 0,

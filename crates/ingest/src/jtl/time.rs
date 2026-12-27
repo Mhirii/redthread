@@ -32,6 +32,7 @@ struct Parts {
     minute: i8,
     second: i8,
     nanos: i32,
+    fraction: bool,
     /// Seconds east of UTC.
     offset: Option<i32>,
 }
@@ -97,11 +98,13 @@ fn parts(text: &str) -> Option<Parts> {
     let minute = cursor.number(2, 2)?.0;
     let mut second = 0;
     let mut nanos = 0;
+    let mut fraction = false;
     if cursor.take(b":").is_some() {
         second = cursor.number(2, 2)?.0;
         if cursor.take(b".,").is_some() {
             let (value, digits) = cursor.number(1, 9)?;
             nanos = value * 10_u32.pow(u32::from(9 - digits));
+            fraction = true;
         }
     }
     let offset = match cursor.take(b"Z+-") {
@@ -121,6 +124,7 @@ fn parts(text: &str) -> Option<Parts> {
         minute: i8::try_from(minute).ok()?,
         second: i8::try_from(second).ok()?,
         nanos: i32::try_from(nanos).ok()?,
+        fraction,
         offset,
     })
 }
@@ -143,6 +147,7 @@ pub(super) struct Formats {
     day_first: bool,
     month_first: bool,
     first_text_line: u64,
+    fraction: bool,
 }
 
 impl Formats {
@@ -154,16 +159,24 @@ impl Formats {
                     self.first_text_line = line;
                 }
                 self.text += 1;
+                self.fraction |= parts.fraction;
                 let [(first, digits), (second, _), _] = parts.date;
                 if digits == 4 {
                     self.year_first += 1;
                 } else {
-                    self.day_first |= first > 12;
+                    // With two digits everywhere, the first number may as well be the year.
+                    let short = parts.date.iter().all(|&(_, digits)| digits == 2);
+                    self.day_first |= first > 12 && !short;
                     self.month_first |= second > 12;
                 }
             }
             _ => {}
         }
+    }
+
+    /// Whether the times are text without a fraction of a second.
+    pub(super) fn whole_seconds(&self) -> bool {
+        self.text > self.millis && !self.fraction
     }
 
     /// `None` when no sampled value was a time.
@@ -235,7 +248,7 @@ impl Clock {
         };
         let year = match year {
             (year, 4) => year,
-            (year, 2) if order != DateOrder::YearFirst => 2000 + year,
+            (year, 2) => 2000 + year,
             _ => return None,
         };
         if month.1 > 2 || day.1 > 2 {

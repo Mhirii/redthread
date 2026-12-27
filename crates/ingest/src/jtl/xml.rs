@@ -1,13 +1,15 @@
 //! XML results, read as a stream. One top-level sample is held at a time, with what is nested in
 //! it, because its address comes after its sub-samples.
 
+use std::borrow::Cow;
 use std::io::{self, BufRead, Read};
 
 use jiff::{SignedDuration, Timestamp};
+use quick_xml::escape::resolve_predefined_entity;
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::reader::Reader;
 
-use super::nested::{Tally, kind};
+use super::nested::{Tally, kind, millis, whole};
 use super::time::{Clock, Formats, span};
 use super::{Column, Layout, Row, RowKind, Settings, Summary, TimeFormat};
 use crate::Error;
@@ -15,6 +17,9 @@ use crate::input::Text;
 
 /// Sub-samples under one top-level sample.
 const NESTED: usize = 100_000;
+/// What is kept from one sample to the next, to save allocations.
+const SLOTS: usize = 1_000;
+const BUFFER: usize = 64 * 1024;
 
 /// Watches what the XML reader takes: the size of one event, and the line it is on.
 struct Guard<'a> {
@@ -24,11 +29,9 @@ struct Guard<'a> {
     limit: usize,
     newlines: u64,
     event_line: u64,
-    /// Only spaces were taken since the last line break.
-    line_start: bool,
     /// The first two bytes of the event.
     head: [u8; 2],
-    /// A tag ran into the next line that starts one, so it never closed.
+    /// Another `<` came inside a tag, so it never closed.
     unclosed: bool,
     /// Bytes to give again, before the rest of `inner`.
     again: Vec<u8>,
@@ -54,32 +57,53 @@ impl Guard<'_> {
         self.event_line = self.line();
     }
 
-    /// Skips to the next line that starts a sample. False at the end of the file.
+    /// Skips to the next tag that starts a sample. False at the end of the file.
     fn resync(&mut self) -> Result<bool, Error> {
         const STARTS: [&[u8]; 2] = [b"<sample ", b"<httpSample "];
+        // Dropping what was to be given again makes sure we move on.
         self.again.clear();
         self.at = 0;
+        self.next_event();
+        // The beginning of a start tag, which may be split between two buffers.
         let mut found: Vec<u8> = Vec::new();
         loop {
-            self.next_event();
-            let Some(&byte) = self.fill_buf()?.first() else {
+            let buffer = self.inner.fill_buf()?;
+            if buffer.is_empty() {
                 return Ok(false);
-            };
-            if !found.is_empty() || (self.line_start && byte == b'<') {
-                found.push(byte);
-                if STARTS.iter().any(|start| start.starts_with(&found)) {
-                    self.consume(1);
-                    if STARTS.contains(&found.as_slice()) {
-                        self.again = found;
-                        return Ok(true);
-                    }
+            }
+            let mut at = 0;
+            let mut matched = false;
+            while !matched && at < buffer.len() {
+                if found.is_empty() {
+                    let Some(open) = buffer[at..].iter().position(|&b| b == b'<') else {
+                        at = buffer.len();
+                        break;
+                    };
+                    found.push(b'<');
+                    at += open + 1;
                     continue;
                 }
-                found.clear();
+                found.push(buffer[at]);
+                if STARTS.iter().any(|start| start.starts_with(&found)) {
+                    at += 1;
+                    matched = STARTS.contains(&found.as_slice());
+                } else {
+                    // Look at this byte again: it may be the next `<`.
+                    found.clear();
+                }
             }
-            self.consume(1);
+            self.newlines += newlines(&buffer[..at]);
+            self.inner.consume(at);
+            if matched {
+                self.again = found;
+                return Ok(true);
+            }
         }
     }
+}
+
+fn newlines(bytes: &[u8]) -> u64 {
+    bytes.iter().filter(|&&b| b == b'\n').count() as u64
 }
 
 impl BufRead for Guard<'_> {
@@ -87,21 +111,30 @@ impl BufRead for Guard<'_> {
         if self.since > self.limit {
             return Err(io::Error::other(self.too_long()));
         }
-        if self.at < self.again.len() {
-            return Ok(&self.again[self.at..]);
+        let buffer = if self.at < self.again.len() {
+            &self.again[self.at..]
+        } else {
+            self.inner.fill_buf()?
+        };
+        // XML allows no `<` inside a tag, so give a tag only up to the next one.
+        let (first, second) = match self.since {
+            0 => (buffer.first(), buffer.get(1)),
+            1 => (Some(&self.head[0]), buffer.first()),
+            _ => (Some(&self.head[0]), Some(&self.head[1])),
+        };
+        if first != Some(&b'<') || !second.is_some_and(u8::is_ascii_alphabetic) {
+            return Ok(buffer);
         }
-        // Line by line, to see how each one starts.
-        let in_tag = self.head[0] == b'<' && self.head[1].is_ascii_alphabetic();
-        let buffer = self.inner.fill_buf()?;
-        if in_tag && self.line_start {
-            let first = buffer.iter().find(|&&b| b != b' ' && b != b'\t');
-            if first == Some(&b'<') {
+        // The tag's own `<`, when it is still there.
+        let from = usize::from(self.since == 0);
+        match buffer.iter().skip(from).position(|&b| b == b'<') {
+            Some(0) if from == 0 => {
                 self.unclosed = true;
-                return Err(io::ErrorKind::InvalidData.into());
+                Err(io::ErrorKind::InvalidData.into())
             }
+            Some(next) => Ok(&buffer[..from + next]),
+            None => Ok(buffer),
         }
-        let end = buffer.iter().position(|&b| b == b'\n');
-        Ok(&buffer[..end.map_or(buffer.len(), |end| end + 1)])
     }
 
     fn consume(&mut self, amount: usize) {
@@ -116,12 +149,9 @@ impl BufRead for Guard<'_> {
             self.inner.fill_buf().unwrap_or_default()
         };
         let taken = &taken[..amount.min(taken.len())];
-        self.newlines += taken.iter().filter(|&&b| b == b'\n').count() as u64;
+        self.newlines += newlines(taken);
         for (head, byte) in self.head.iter_mut().skip(self.since).zip(taken) {
             *head = *byte;
-        }
-        if let Some(&last) = taken.iter().rev().find(|&&b| b != b' ' && b != b'\t') {
-            self.line_start = last == b'\n';
         }
         self.since = self.since.saturating_add(amount);
         if replay {
@@ -235,17 +265,48 @@ enum Element {
     Skipped,
 }
 
-fn whole(text: &str) -> Option<u64> {
-    if !text.bytes().all(|b| b.is_ascii_digit()) {
+/// The character of a reference such as `#x41`. One that XML 1.0 forbids becomes U+FFFD.
+fn character(reference: &str) -> Option<char> {
+    let number = reference.strip_prefix('#')?;
+    let (digits, radix) = match number.strip_prefix('x') {
+        Some(hex) => (hex, 16),
+        None => (number, 10),
+    };
+    if digits.is_empty() || !digits.chars().all(|c| c.is_digit(radix)) {
         return None;
     }
-    text.parse().ok()
+    let allowed = u32::from_str_radix(digits, radix)
+        .ok()
+        .and_then(char::from_u32)
+        .filter(|&c| matches!(c, '\t' | '\n' | '\r' | ' '..='\u{fffd}' | '\u{10000}'..));
+    Some(allowed.unwrap_or('\u{fffd}'))
 }
 
-fn millis(text: &str) -> Option<SignedDuration> {
-    Some(SignedDuration::from_millis(
-        i64::try_from(whole(text)?).ok()?,
-    ))
+/// An attribute value with its references replaced. `None` for one we don't know.
+fn unescape(raw: &str) -> Option<Cow<'_, str>> {
+    let Some(first) = raw.find('&') else {
+        return Some(Cow::Borrowed(raw));
+    };
+    let mut text = raw[..first].to_owned();
+    let mut rest = &raw[first..];
+    while let Some(after) = rest.strip_prefix('&') {
+        let (reference, after) = after.split_once(';')?;
+        match character(reference) {
+            Some(character) => text.push(character),
+            None => text.push_str(resolve_predefined_entity(reference)?),
+        }
+        let next = after.find('&').unwrap_or(after.len());
+        text.push_str(&after[..next]);
+        rest = &after[next..];
+    }
+    Some(Cow::Owned(text))
+}
+
+/// Gives back the memory of a buffer that grew large.
+fn trim(text: &mut String) {
+    if text.capacity() > BUFFER {
+        *text = String::new();
+    }
 }
 
 struct State<'a, F> {
@@ -267,6 +328,9 @@ struct State<'a, F> {
     seen: [bool; 17],
     first: bool,
     root: bool,
+    any_sample: bool,
+    /// The line of the first element under the root that is no sample.
+    other: Option<u64>,
 }
 
 impl<F: FnMut(&Row)> State<'_, F> {
@@ -315,6 +379,10 @@ impl<F: FnMut(&Row)> State<'_, F> {
             }
             (Some(Element::Assertion), "failure" | "error") => Element::Flag,
             (Some(Element::Assertion), "failureMessage") => Element::Message,
+            (Some(Element::Root), _) => {
+                self.other.get_or_insert(line);
+                Element::Skipped
+            }
             _ => Element::Skipped,
         };
         self.value.clear();
@@ -323,12 +391,10 @@ impl<F: FnMut(&Row)> State<'_, F> {
     }
 
     fn sample(&mut self, tag: &BytesStart, line: u64) -> Result<(), Error> {
+        self.any_sample = true;
         let index = self.used;
         if index > NESTED {
-            return Err(Error::ValueTooLong {
-                line,
-                limit: self.settings.limits.value_bytes,
-            });
+            return Err(Error::TooManyElements { limit: NESTED });
         }
         if index == self.samples.len() {
             self.samples.push(Sample::default());
@@ -355,7 +421,7 @@ impl<F: FnMut(&Row)> State<'_, F> {
                 sample.broken = true;
                 break;
             };
-            let Ok(value) = quick_xml::escape::unescape(&attribute.value) else {
+            let Some(value) = unescape(&attribute.value) else {
                 sample.broken = true;
                 continue;
             };
@@ -376,6 +442,14 @@ impl<F: FnMut(&Row)> State<'_, F> {
                 "lt" => Column::Latency,
                 "it" => Column::Idle,
                 "ct" => Column::Connect,
+                "sc" => {
+                    match whole(value) {
+                        Some(0 | 1) => {}
+                        Some(_) => return Err(Error::Averages { line: sample.line }),
+                        None => sample.broken |= !value.is_empty(),
+                    }
+                    continue;
+                }
                 _ => continue,
             };
             self.saw(column);
@@ -495,9 +569,10 @@ impl<F: FnMut(&Row)> State<'_, F> {
         self.open.last().map(|&index| &mut self.samples[index])
     }
 
-    fn end(&mut self, name: &str, line: u64) -> Result<(), Error> {
-        // After a resync, ends of elements we never saw start must not close the root.
-        if self.stack.len() <= 1 && name != "testResults" {
+    fn end(&mut self, line: u64) -> Result<(), Error> {
+        // The root stays, so that samples after its end are read too. After a resync there are
+        // also ends of elements we never saw start.
+        if self.stack.len() <= 1 {
             return Ok(());
         }
         match self.stack.pop() {
@@ -556,6 +631,13 @@ impl<F: FnMut(&Row)> State<'_, F> {
                 (self.each)(&row);
             }
         }
+        for sample in &mut self.samples[..self.used] {
+            trim(&mut sample.text);
+        }
+        self.samples.truncate(SLOTS);
+        self.samples.shrink_to(SLOTS);
+        trim(&mut self.value);
+        trim(&mut self.failure_message);
         self.used = 0;
         self.kept = 0;
         self.open.clear();
@@ -602,7 +684,6 @@ pub(super) fn read(
             limit: settings.limits.value_bytes,
             newlines: 0,
             event_line: 1,
-            line_start: true,
             head: [0; 2],
             unclosed: false,
             again: Vec::new(),
@@ -626,10 +707,13 @@ pub(super) fn read(
         seen: [false; 17],
         first: true,
         root: false,
+        any_sample: false,
+        other: None,
     };
     let mut buffer = Vec::new();
     loop {
         buffer.clear();
+        buffer.shrink_to(BUFFER);
         xml.get_mut().next_event();
         let line = xml.get_ref().line();
         let event = xml.read_event_into(&mut buffer);
@@ -638,15 +722,13 @@ pub(super) fn read(
         }
         match event {
             Ok(Event::Start(tag)) => state.start(&tag, line)?,
-            Ok(Event::End(tag)) => state.end(tag.name().0, line)?,
+            Ok(Event::End(_)) => state.end(line)?,
             Ok(Event::Text(text)) => state.text(&text.xml10_content(), line)?,
             Ok(Event::CData(text)) => state.text(&text.xml10_content(), line)?,
             Ok(Event::GeneralRef(reference)) => {
-                let character = reference.resolve_char_ref().ok().flatten();
-                if let Some(character) = character {
+                if let Some(character) = character(&reference) {
                     state.text(character.encode_utf8(&mut [0; 4]), line)?;
-                } else if let Some(text) = quick_xml::escape::resolve_predefined_entity(&reference)
-                {
+                } else if let Some(text) = resolve_predefined_entity(&reference) {
                     state.text(text, line)?;
                 } else if matches!(
                     state.stack.last(),
@@ -687,6 +769,11 @@ pub(super) fn read(
     }
     if !state.root {
         return Err(Error::NotAJtl { line: 1 });
+    }
+
+    // Very old files hold `<sampleResult>`, which we don't read.
+    if let Some(line) = state.other.filter(|_| !state.any_sample) {
+        return Err(Error::NotAJtl { line });
     }
 
     let tally = state.tally;

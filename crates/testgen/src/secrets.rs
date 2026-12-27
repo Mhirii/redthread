@@ -1,7 +1,7 @@
 //! A test plan with a made-up credential in every place one can hide.
 
 /// Each planted credential, with where it is. None of them may leave the parser.
-pub const PLANTED: [(&str, &str); 24] = [
+pub const PLANTED: [(&str, &str); 36] = [
     ("Authorization Manager", "planted-01"),
     ("JDBC connection", "planted-02"),
     ("database address", "planted-03"),
@@ -26,16 +26,31 @@ pub const PLANTED: [(&str, &str); 24] = [
     ("comment", "planted-22"),
     ("setting of a plugin", "planted-23"),
     ("inside a disabled request", "planted-24"),
+    ("CDATA in an XML body", "planted-25"),
+    ("named XML element", "planted-26"),
+    ("JSON object", "planted-27"),
+    ("default of a property in a path", "planted-28"),
+    ("property set in a path", "planted-29"),
+    ("setter in Groovy", "planted-30"),
+    ("login object in Groovy", "planted-31"),
+    ("fallback in Groovy", "planted-32"),
+    ("joined text in Groovy", "planted-33"),
+    ("short name", "planted-34"),
+    ("private key in a JSON body", "planted-35"),
+    ("Oracle address", "planted-36"),
 ];
 
 /// References next to the credentials. All of them have to survive.
-pub const REFERENCES: [&str; 6] = [
+pub const REFERENCES: [&str; 9] = [
     "Bearer ${token}",
     "${sessionToken}",
     r#""password":"${password}""#,
     "${userPassword}",
     "/orders/${orderId}",
     r#"vars.put("token", "#,
+    r#""/x?token=" + vars.get("token")"#,
+    "Bearer ${__groovy(vars.get('token'))}",
+    r#""access_token":"(.+?)""#,
 ];
 
 pub const SCRIPT: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -168,6 +183,12 @@ pub const SCRIPT: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
               <elementProp name="" elementType="HTTPArgument">
                 <stringProp name="Argument.value">user=ann&amp;pwd=planted-12&amp;stay=true</stringProp>
               </elementProp>
+              <elementProp name="" elementType="HTTPArgument">
+                <stringProp name="Argument.value">&lt;password&gt;&lt;![CDATA[planted-25]]&gt;&lt;/password&gt;&lt;param name="password"&gt;planted-26&lt;/param&gt;</stringProp>
+              </elementProp>
+              <elementProp name="" elementType="HTTPArgument">
+                <stringProp name="Argument.value">{"password":{"value":"planted-27"},"dbpass":"planted-34","pem":"\n-----BEGIN PRIVATE KEY-----\nplanted-35\n-----END PRIVATE KEY-----"}</stringProp>
+              </elementProp>
             </collectionProp>
           </elementProp>
         </HTTPSamplerProxy>
@@ -177,12 +198,40 @@ pub const SCRIPT: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
           <stringProp name="script">def secret = "planted-15"
 vars.put("token", "planted-16")
 vars.put("token", json.access_token)
-send("user=ann&amp;password=planted-17")</stringProp>
+send("user=ann&amp;password=planted-17")
+request.setPassword("planted-30")
+def login = new UsernamePasswordCredentials("ann", "planted-31")
+def token = vars.get("t") ?: 'planted-32'
+send("/x?password=" + "planted-33")
+send("/x?token=" + vars.get("token"))</stringProp>
         </JSR223Sampler>
         <hashTree/>
         <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Old" enabled="false">
           <stringProp name="HTTPSampler.path">/old?password=planted-24</stringProp>
         </HTTPSamplerProxy>
+        <hashTree>
+          <RegexExtractor guiclass="RegexExtractorGui" testclass="RegexExtractor" testname="Token" enabled="true">
+            <stringProp name="RegexExtractor.refname">token</stringProp>
+            <stringProp name="RegexExtractor.regex">"access_token":"(.+?)"</stringProp>
+          </RegexExtractor>
+          <hashTree/>
+          <HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Headers" enabled="true">
+            <collectionProp name="HeaderManager.headers">
+              <elementProp name="" elementType="Header">
+                <stringProp name="Header.name">Authorization</stringProp>
+                <stringProp name="Header.value">Bearer ${__groovy(vars.get('token'))}</stringProp>
+              </elementProp>
+            </collectionProp>
+          </HeaderManager>
+          <hashTree/>
+        </hashTree>
+        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Defaults" enabled="true">
+          <stringProp name="HTTPSampler.path">/x?p=${__P(password,planted-28)}&amp;q=${__setProperty(token,planted-29)}</stringProp>
+        </HTTPSamplerProxy>
+        <hashTree/>
+        <JDBCDataSource guiclass="TestBeanGUI" testclass="JDBCDataSource" testname="Old database" enabled="true">
+          <stringProp name="dbUrl">jdbc:oracle:thin:ann/planted-36@//db.example.test/shop</stringProp>
+        </JDBCDataSource>
         <hashTree/>
       </hashTree>
     </hashTree>

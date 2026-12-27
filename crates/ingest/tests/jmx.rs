@@ -45,7 +45,11 @@ fn the_tree_is_the_one_in_the_file() {
             ("PostThreadGroup", "tearDown - Clean up", true),
         ]
     );
+    let variables = plan.property("TestPlan.user_defined_variables").unwrap();
+    assert_eq!(variables.properties()[0].name, "Arguments.arguments");
     let buyers = child(plan, "TG_01 - Buyers");
+    let loops = buyers.property("ThreadGroup.main_controller").unwrap();
+    assert_eq!(loops.text("LoopController.loops"), Some("2"));
     assert_eq!(
         buyers.text("ThreadGroup.num_threads"),
         Some("${__P(threads,${buyers})}")
@@ -92,6 +96,16 @@ fn escaped_text_reads_as_written() {
     );
     let jmx = parse(content.as_bytes()).unwrap();
     assert_eq!(jmx.elements[0].text("x"), Some("1 <A\u{fffd} <b>"));
+}
+
+#[test]
+fn a_wrong_utf_16_declaration_is_ignored() {
+    let content = format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\n{}",
+        plan("<A testname='été'/><hashTree/>")
+    );
+    let jmx = parse(content.as_bytes()).unwrap();
+    assert_eq!(jmx.elements[0].name, "été");
 }
 
 #[test]
