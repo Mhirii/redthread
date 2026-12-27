@@ -6,6 +6,7 @@ import { text } from "../text/en";
 import { Button } from "./Button";
 import { Field } from "./Field";
 import { ErrorMessage } from "./Message";
+import { PageTitle } from "./PageTitle";
 
 export function LoginPage({ onLoggedIn }: { onLoggedIn: () => void }) {
   const queries = useQueryClient();
@@ -26,7 +27,9 @@ export function LoginPage({ onLoggedIn }: { onLoggedIn: () => void }) {
           logIn.mutate(loginRequest(new FormData(event.currentTarget)));
         }}
       >
-        <h1 className="text-xl font-semibold">{text.login.title}</h1>
+        <PageTitle tab={text.login.tab} size="text-xl">
+          {text.login.title}
+        </PageTitle>
         <Field
           label={text.login.email}
           name="email"

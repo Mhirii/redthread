@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { useRef } from "react";
+
 import { api } from "../api";
 import { sessionsQuery } from "../api/queries";
 import { text } from "../text/en";
@@ -7,13 +9,22 @@ import { Button } from "./Button";
 import { ChangePasswordForm } from "./ChangePasswordForm";
 import { LogOutOthers } from "./LogOutOthers";
 import { DoneMessage, ErrorMessage } from "./Message";
+import { PageTitle } from "./PageTitle";
 import { SessionsTable } from "./SessionsTable";
 
 export function SessionsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
   const queries = useQueryClient();
   const sessions = useQuery(sessionsQuery);
   const reload = () => queries.invalidateQueries(sessionsQuery);
-  const revoke = useMutation({ mutationFn: api.revokeSession, onSettled: reload });
+  const list = useRef<HTMLElement>(null);
+  const revoke = useMutation({
+    mutationFn: api.revokeSession,
+    onSettled: () => {
+      // The button that had the focus goes away with the session.
+      list.current?.focus();
+      return reload();
+    },
+  });
   const revokeOthers = useMutation({ mutationFn: api.revokeOtherSessions, onSettled: reload });
   const logOut = useMutation({ mutationFn: api.logOut, onSuccess: onLoggedOut });
   const words = text.sessions;
@@ -21,7 +32,9 @@ export function SessionsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
     <main className="mx-auto flex max-w-5xl flex-col gap-6 p-6">
       <header className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold">{words.title}</h1>
+          <PageTitle tab={words.tab} size="text-2xl">
+            {words.title}
+          </PageTitle>
           <p className="text-content-muted">{words.intro}</p>
         </div>
         <Button
@@ -35,7 +48,12 @@ export function SessionsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
       </header>
       <ErrorMessage error={logOut.error} />
 
-      <section className="flex flex-col gap-3">
+      <section
+        ref={list}
+        aria-label={words.title}
+        tabIndex={-1}
+        className="flex flex-col gap-3 outline-none"
+      >
         <div className="overflow-x-auto rounded-lg border border-divider bg-panel">
           {sessions.data ? (
             <SessionsTable
@@ -56,9 +74,9 @@ export function SessionsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
           </div>
         ) : null}
         <ErrorMessage error={revoke.error} />
+        <DoneMessage done={revoke.isSuccess}>{words.revokeDone}</DoneMessage>
         <div>
           <LogOutOthers
-            busy={revokeOthers.isPending}
             onConfirm={() => {
               revokeOthers.mutate();
             }}

@@ -63,6 +63,7 @@ async fn a_compressed_copy_is_sent_to_those_who_take_it(
     for (accepted, encoding, body) in [
         (Some("gzip, deflate, br"), "br", "the script, br"),
         (Some("br;q=0, gzip"), "gzip", "the script, gzip"),
+        (Some("br;Q=0, gzip"), "gzip", "the script, gzip"),
         (Some("gzip;q=0.5"), "gzip", "the script, gzip"),
         (Some("deflate"), "", "the script"),
         (None, "", "the script"),

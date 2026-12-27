@@ -85,11 +85,13 @@ async function main() {
     interrupted = true;
     for (const child of children) child.kill("SIGTERM");
   };
+  process.on("SIGINT", stop);
+  process.on("SIGTERM", stop);
   try {
     await withLock("build", () => buildServer(binary), { timeout: 1_200_000 });
+    if (interrupted) return 1;
     await createDatabase(database);
-    process.on("SIGINT", stop);
-    process.on("SIGTERM", stop);
+    if (interrupted) return 1;
 
     const port = await freePort();
     const url = `http://localhost:${port}`;
@@ -140,8 +142,8 @@ async function main() {
       await serverEnded;
     }
   } finally {
-    await dropDatabase(database);
     rmSync(folder, { recursive: true, force: true });
+    await dropDatabase(database);
   }
 }
 

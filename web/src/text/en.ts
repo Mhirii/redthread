@@ -29,12 +29,14 @@ export const text = {
   locale: "en",
   errors,
   login: {
+    tab: "Log in – Redthread",
     title: "Log in to Redthread",
     email: "Email",
     password: "Password",
     submit: "Log in",
   },
   sessions: {
+    tab: "Sessions – Redthread",
     title: "Sessions",
     intro: "Everywhere your account is logged in.",
     loading: "Loading sessions…",
@@ -50,6 +52,7 @@ export const text = {
     current: "This session",
     revoke: "Revoke",
     revokeName: "Revoke {label}, last used {lastUsed}",
+    revokeDone: "That session is logged out.",
     logOut: "Log out",
     logOutOthers: "Log out everywhere else",
     othersTitle: "Log out everywhere else?",

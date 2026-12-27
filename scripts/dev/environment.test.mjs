@@ -55,9 +55,11 @@ const pidsOf = (name) => Object.values(entryOf(name).processes).map((record) => 
 
 // What Vite sometimes does while its folder is being deleted.
 const writeCacheBack = (name) => {
-  const cache = join(folderOf(name), "web", "node_modules", ".vite");
-  mkdirSync(cache, { recursive: true });
-  writeFileSync(join(cache, "lock"), "");
+  for (const place of [["node_modules", ".vite"], [".vite"], [".tanstack"]]) {
+    const cache = join(folderOf(name), "web", ...place);
+    mkdirSync(cache, { recursive: true });
+    writeFileSync(join(cache, "lock"), "");
+  }
 };
 
 const git = (cwd, ...args) =>

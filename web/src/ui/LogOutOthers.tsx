@@ -7,14 +7,12 @@ import { Button, buttonClass } from "./Button";
 const fade =
   "transition-opacity duration-(--duration-overlay) data-starting-style:opacity-0 data-ending-style:opacity-0";
 
-export function LogOutOthers({ busy, onConfirm }: { busy: boolean; onConfirm: () => void }) {
+export function LogOutOthers({ onConfirm }: { onConfirm: () => void }) {
   const [open, setOpen] = useState(false);
   const words = text.sessions;
   return (
     <AlertDialog.Root open={open} onOpenChange={setOpen}>
-      <AlertDialog.Trigger className={buttonClass()} disabled={busy}>
-        {words.logOutOthers}
-      </AlertDialog.Trigger>
+      <AlertDialog.Trigger className={buttonClass()}>{words.logOutOthers}</AlertDialog.Trigger>
       <AlertDialog.Portal>
         <AlertDialog.Backdrop className={`fixed inset-0 bg-backdrop ${fade}`} />
         <AlertDialog.Popup

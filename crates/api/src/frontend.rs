@@ -139,8 +139,9 @@ fn accepts(headers: &HeaderMap, encoding: &str) -> bool {
                 .next()
                 .is_some_and(|name| name.eq_ignore_ascii_case(encoding));
             let refused = parts
-                .filter_map(|part| part.strip_prefix("q="))
-                .any(|quality| quality.parse::<f32>().is_ok_and(|quality| quality <= 0.0));
+                .filter_map(|part| part.split_once('='))
+                .filter(|(name, _)| name.eq_ignore_ascii_case("q"))
+                .any(|(_, quality)| quality.parse::<f32>().is_ok_and(|quality| quality <= 0.0));
             named && !refused
         })
 }

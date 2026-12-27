@@ -232,15 +232,18 @@ Checked on 2026-12-27, on macOS unless stated. Rust tests are in `tests/`, unles
 | No secrets in telemetry | `telemetry_holds_no_secrets` in `binary.rs`, against a fake collector |
 | Nothing sent until OTLP is configured | The real server ran for 13 s under requests. Address unset: its only connection was to Postgres. Address set: 8 connections to the collector. |
 | Both pages in three browsers, light and dark | `sessions.spec.mjs`. How they look is not tested, because the design is being redone. |
-| Delivery and first load | `front_end.rs`, `delivery.spec.mjs`, and the bundle budget check: 106.6 kB |
+| Delivery and first load | `front_end.rs`, `delivery.spec.mjs`, and the bundle budget check: 134.5 kB for the sessions page, the heavier one |
 | Content security policy | "injected scripts don't run", with a control showing that they do without the policy. Every browser test fails on a violation. |
 | Colours and durations | Searched `web/src` outside the theme files and found none. No automatic check. |
 
 **Different from the plan**
 
 - Everyone shares one refresh in a tab, and only a refused refresh logs out. A server error is shown instead.
-- No code of ours for a missing chunk: TanStack Router already reloads the page once, and a browser test shows that it doesn't loop.
+- No code of ours for a missing chunk: TanStack Router already reloads the page once, and a browser test shows that it doesn't loop. In Safari it does so once per tab instead of once per update; after that the page asks to be reloaded.
+- `@tanstack/router-plugin` came with the router: it generates the file-based routes `frontend.md` asks for.
+- The bundle budget check now counts the heaviest page too, since each page is a chunk of its own. It is stricter than before.
 - The killed-worker test failed on a busy machine, because it added its job before the queue was installed. The test was fixed.
+- Removing a worktree sometimes left Vite's cache behind in `web/.vite`, the failure task 1 saw once. Reproduced, and fixed in the cleanup.
 - Rust tests from two worktrees take turns, because their throwaway databases have the same names.
 - The two sub-session steps ran as subagents of this session.
 

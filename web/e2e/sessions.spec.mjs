@@ -48,7 +48,8 @@ test("logging in works with the keyboard alone", async ({ page, email }) => {
   await page.keyboard.type(password);
   await page.keyboard.press("Enter");
 
-  await expect(heading(page, text.sessions.title)).toBeVisible();
+  await expect(heading(page, text.sessions.title)).toBeFocused();
+  await expect(page).toHaveTitle(text.sessions.tab);
 });
 
 test("one session is revoked", async ({ page, email, elsewhere }) => {
@@ -57,6 +58,8 @@ test("one session is revoked", async ({ page, email, elsewhere }) => {
   await expect(revokeButtons(page)).toHaveCount(1);
 
   await revokeButtons(page).click();
+  await expect(page.getByText(text.sessions.revokeDone)).toBeVisible();
+  await expect(page.getByRole("region", { name: text.sessions.title })).toBeFocused();
 
   await expect(revoked(page)).toHaveCount(1);
   await expect(revokeButtons(page)).toHaveCount(0);
@@ -77,6 +80,7 @@ test("everything else is logged out, after a confirmation", async ({ page, email
   await dialog.getByRole("button", { name: text.sessions.othersConfirm }).click();
 
   await expect(page.getByText(text.sessions.othersDone)).toBeVisible();
+  await expect(button(page, text.sessions.logOutOthers)).toBeFocused();
   await expect(revoked(page)).toHaveCount(2);
   expect(await Promise.all(others.map((other) => other.refresh()))).toEqual([401, 401]);
   await page.reload();
