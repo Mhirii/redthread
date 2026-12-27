@@ -16,7 +16,7 @@ Markdown is the single source.
 - With an external agent, write the client version in a fresh session with a public-only token. A session that has already read internal items can let them slip.
 - After writing, search the client version for the titles and distinctive values of internal items, and show any match before export.
 
-**Leaving something out is fine; saying the opposite is not.** A separate check compares the client version with the internal items and warns the editor privately when they contradict each other, for example "all SLAs passed" when a hidden card shows the test was invalid. It also looks for things nothing explains, such as a gap in a chart, and offers a neutral sentence. The editor decides what to change. The warning never appears in the report or to viewers.
+**Leaving something out is fine; saying the opposite is not.** Before an export, a separate check compares the client version with the internal items and warns the editor privately when they contradict each other, for example "all SLAs passed" when a hidden card shows the test was invalid. It also looks for things nothing explains, such as a gap in a chart, and offers a neutral sentence. The editor decides what to change. The warning never appears in the report or to viewers.
 
 ## Structure
 

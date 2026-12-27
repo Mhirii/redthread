@@ -166,7 +166,7 @@ A problem is a named group of cards about one thing that went wrong.
 - Creating, renaming, moving and merging problems are ops like any other. A new incident starts a problem or joins an existing one.
 - **Position:** a card's place is relative to its problem, and optional. Empty means the board arranges it, set means a person placed it. Arranging therefore writes nothing to the op log, and never moves a card that someone placed.
 
-Cards also record more than the schema below shows:
+The board also records more than the schema below shows:
 
 - what an AI filled in, per field, until a person confirms or changes it
 - on evidence, whether it speaks for a card, against it, or neither

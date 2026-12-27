@@ -26,7 +26,7 @@ Also:
 - Three real runs, kept outside the repo and run locally only
 - Board tests in Playwright on Chromium, Firefox and WebKit
 - Visual checks of every screen in every theme that is built: Casebook first, all three for v0. The checks below that name themes follow the same rule.
-- Every pair in `contrast.json` meets its value
+- Every pair in `contrast.json` meets its value, in every theme that is built
 - An automatic accessibility check on every screen and theme finds nothing. Cards faded by search or selection are excluded.
 - The board works without a mouse: move between cards, open, fan, connect, move, undo
 - Text and cards don't overlap at any zoom, on the forty-incident board

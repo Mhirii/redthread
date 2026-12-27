@@ -1,6 +1,6 @@
 # Bring the docs in line with the new design
 
-Status: approved
+Status: done
 
 ## Goal
 
@@ -203,17 +203,17 @@ No code has visibility levels or board types yet.
 
 ## Acceptance criteria
 
-- [ ] Every row D1 to D13, C1 to C34, M1 to M10 and N1 to N8 is done in the place it names, and so is every edit named under [Contradictions](#contradictions).
-- [ ] Extra lines X1 to X10 are done.
-- [ ] No line of `docs/` or `CLAUDE.md` changed without a row in this plan.
-- [ ] The leftover searches below return only what they may.
-- [ ] Task numbers, priorities, order and status are unchanged. In the table of big tasks, only the new row, the "Needs" of tasks 8 and 13, and the title of task 9 differ.
-- [ ] The Rust schema in `domain.md` is unchanged.
-- [ ] `design/` in git is identical to the original, without `.DS_Store`.
-- [ ] The formatter and the linters check the same files as before.
-- [ ] Every link and anchor in `docs/` and `CLAUDE.md` works.
-- [ ] Nothing comes from `local-data/`.
-- [ ] No file outside [In scope](#in-scope) changed.
+- [x] Every row D1 to D13, C1 to C34, M1 to M10 and N1 to N8 is done in the place it names, and so is every edit named under [Contradictions](#contradictions).
+- [x] Extra lines X1 to X10 are done.
+- [x] No line of `docs/` or `CLAUDE.md` changed without a row in this plan.
+- [x] The leftover searches below return only what they may.
+- [x] Task numbers, priorities, order and status are unchanged. In the table of big tasks, only the new row, the "Needs" of tasks 8 and 13, and the title of task 9 differ.
+- [x] The Rust schema in `domain.md` is unchanged.
+- [x] `design/` in git is identical to the original, without `.DS_Store`.
+- [x] The formatter and the linters check the same files as before.
+- [x] Every link and anchor in `docs/` and `CLAUDE.md` works.
+- [x] Nothing comes from `local-data/`.
+- [x] No file outside [In scope](#in-scope) changed.
 
 ## Tests
 
@@ -277,7 +277,25 @@ So no config line is needed, and none is added. An ignore line would exclude not
 
 ## Evidence
 
-Filled in at the end: how each acceptance criterion was shown to be true.
+Checked on 2026-12-28, on macOS.
+
+| Criterion | How it was shown |
+|---|---|
+| Every row and named contradiction | Two readers compared every row with the docs, one before and one in the final review. What was missing or unclear is fixed. |
+| Extra lines | The same two readers: all ten are done |
+| No line without a row | One reader and the final review went through the whole diff |
+| Leftover searches | Run by script and again by the final review. Every match is in the table. |
+| Table of big tasks | A diff of its rows: only tasks 8, 9 and 13 and the new row differ |
+| Rust schema | The code block in `domain.md` is the same before and after |
+| `design/` | `diff -r` against the original finds nothing. 63 files, no `.DS_Store`. |
+| Formatter and linters | Same counts as before: Oxfmt 41 and 37 files, Oxlint 33 and 36 |
+| Links and anchors | A script opened every one: none broken |
+| Nothing from `local-data/` | The folder is ignored by git and was never opened. gitleaks finds nothing. |
+| Files in scope | `git diff --name-only` lists only the files under [In scope](#in-scope) |
+
+The final review, by a fresh session, asked for eleven edits of a line each. All are in.
+
+`just check` passes. `just merge-check` posts its result on the pull request.
 
 ## Noticed, not done
 
@@ -285,4 +303,4 @@ Filled in at the end: how each acceptance criterion was shown to be true.
 - `README.md` says "nothing runs yet", but login works.
 - "Scenario" in the report isn't defined in `domain.md`. Task 12 should say what it is in JMeter terms.
 - `HANDOFF.md` doesn't mention threads swaying. The docs keep it, and it stays first in the list of cuts in `product.md`.
-- Five older points in the docs that aren't in `HANDOFF.md`, so they stay: `web/CLAUDE.md` forbids `useMemo` where `frontend.md` allows it if a profile shows a need; `tasks.md` closes task 6 with a real JTL and JMX pair where `quality.md` keeps real data to tasks 5 and 13; `product.md` calls the Tempo and Grafana files "exports" and `tasks.md` "imports"; `pipeline.md` says "Nothing is excluded" without naming the exception now in `report.md`; "Needs" for task 8 lists tasks 6 and 7, though its first pull request can start now.
+- Four older points in the docs that aren't in `HANDOFF.md`, so they stay: `web/CLAUDE.md` forbids `useMemo` where `frontend.md` allows it if a profile shows a need; `tasks.md` closes task 6 with a real JTL and JMX pair where `quality.md` keeps real data to tasks 5 and 13; `product.md` calls the Tempo and Grafana files "exports" and `tasks.md` "imports"; `pipeline.md` says "Nothing is excluded" without naming the exception now in `report.md`.

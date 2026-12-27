@@ -2,7 +2,7 @@
 
 The ordered task list with its status, and what each phase must reach.
 
-Login first, so nothing is ever built without it. Then the parser, then a check that detection works on real tests. The front end doesn't wait for that check. Then make it work one feature at a time. The board is the product, so its feel gets settled early and shows what the backend really needs.
+Login first, so nothing is ever built without it. Then the parser, then a check that detection works on real tests. Then the whole front end, which doesn't wait for that check. Then make it work one feature at a time. The board is the product, so its feel gets settled early and shows what the backend really needs.
 
 ## Big tasks
 
@@ -17,7 +17,7 @@ Login first, so nothing is ever built without it. Then the parser, then a check 
 | 5 | Reality check: `anonymize`, detection on real runs with text output only, and a Heimr trial | P1 | 4 | to do |
 | 6 | Upload and parse results view | P1 | 2, 3, 4 | to do |
 | 7 | Board types and op log format | P1 | 1 | to do |
-| 8 | Full front end on the fake backend, in Casebook | P1 | 6, 7 | to do |
+| 8 | Full front end on the fake backend | P1 | 6, 7 | to do |
 | 9 | Real board storage: nodes, links, accept and deny, visibility. Banishing and obliterating a project. | P1 | 2, 7, 8 | to do |
 | 10 | Incidents and cascades on the board, with the SLA settings | P1 | 4, 9 | to do |
 | 11 | MCP server, script gaps and reconcile | P1 | 9, 10 | to do |
@@ -43,7 +43,7 @@ Task 7 can run in parallel with 3 to 6. The phases below give the detail.
 | Task | Also brings |
 |---|---|
 | 6 | Projects, campaigns and runs, and roles on a project; the S3 client and its storage tests; the container image, production Compose, licences file and smoke test; the full multi-replica test; a trace that follows a job through the queue; the local Grafana stack and dashboard; the check that migrations apply to the previous version |
-| 8 | As its first pull request: the theme file, the typefaces, and the final look of the login and sessions pages with the components they need. Then the operator's text file, About page, automated contrast check. |
+| 8 | As its first pull request, which doesn't wait for tasks 6 and 7: the theme file, the typefaces, and the final look of the login and sessions pages with the components they need. Then the operator's text file, About page, automated contrast check. |
 | 11 | MCP tokens on the sessions page, and telling people from agents |
 | 22 | The page to manage people |
 
@@ -89,7 +89,7 @@ The whole product depends on detection finding what an engineer would find. So t
 | Answer on a question | The text, who gave it, and a suggested answer from an AI | 9, 11 |
 | Report paragraph | Its text, the cards it rests on, the version of the board it was written from, and whether a person edited it | 12 |
 
-The behaviour in the design needs a few more: loose files, "Check again" on a card, time left out of the numbers, who may see a problem's name, and the theme of each user. The schema comment "Internal by default" no longer holds for notes.
+The behaviour in the design needs a few more: loose files, "Check again" on a card, time left out of the numbers, who may see a problem's name, and the theme of each user. The schema comment "Internal by default" no longer holds for notes. Two more are out of date: "sorts the question tray", and "Not on the board until accepted", because suggestions are drawn there now.
 
 Two rules keep this phase from being thrown away:
 

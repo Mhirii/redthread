@@ -2,7 +2,7 @@
 
 Theme, motion, board, performance, and the locked tooling.
 
-[design/](../design/HANDOFF.md) shows how each screen looks and behaves. This page holds the rules. Where a screenshot and the text there disagree, the text is right.
+[design/](../design/HANDOFF.md) shows how the screens look and behave. The files in `docs/` hold the rules, and win where the two disagree, even though `HANDOFF.md` calls itself newer. Where a screenshot and the text there disagree, the text is right. Its part "Not designed yet" lists the screens without a drawing and what to do about them.
 
 Desktop only, in current Chrome, Edge, Firefox and Safari. English only, for the app and the reports, with French possible later through the text files.
 
@@ -94,7 +94,7 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 **Problems**
 
 - Cards sit in [problems](domain.md#problems), named groups that show how many cards wait for the viewer and, once a root cause is confirmed, what explained them.
-- The board arranges itself and never moves a card that a person placed. During a drag, cards in the way move aside, and move back if the person goes elsewhere.
+- The board arranges itself and never moves a card that a person placed. During a drag, cards in the way move aside, and move back if the person goes elsewhere. Undoing the move puts them back too.
 - "Tidy up" arranges the rest, and offers to move the placed cards too.
 - Dropping a card on another problem moves it there. Two cards are connected by pulling a line between them, and only cards that fit light up.
 
@@ -108,7 +108,7 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 
 **Stacks**
 
-- Files sit under their card and fan out like a hand of cards. Picking one opens the card at that file.
+- Files sit under their card, with a count, and fan out like a hand of cards. Picking one opens the card at that file.
 - Failures caused by a symptom are stacked and fanned the same way, with a count.
 - "Add it" adds a file in one click. What the AI then fills in is marked until someone checks it.
 
@@ -121,7 +121,7 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 
 - Only red threads show by default. Selecting a card shows its own links and fades the cards that aren't connected.
 - A thread into another problem shows only while one of its cards is selected.
-- Guessed links have their own line style, different from confirmed and suggested ones.
+- Suggested links are dashed. Guessed links have their own line style, different from confirmed and suggested ones.
 
 **Red threads**
 
