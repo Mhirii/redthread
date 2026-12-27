@@ -335,7 +335,7 @@ describe("worktree environments", () => {
   it("reloads through Caddy, even after another route changes", async () => {
     const client = (await get(one, "/@vite/client")).body;
     const token = client.match(/wsToken = "([^"]*)"/)?.[1] ?? "";
-    for (const module of ["/src/main.tsx", "/src/App.tsx"])
+    for (const module of ["/src/main.tsx", "/src/ui/LoginPage.tsx"])
       assert.equal((await get(one, module)).status, 200);
 
     const socket = new WebSocket(`ws://${one}.localhost:${port}/?token=${token}`, "vite-hmr");
@@ -357,12 +357,13 @@ describe("worktree environments", () => {
       await sleep(500);
       assert.equal(socket.readyState, WebSocket.OPEN, "the config reload closed the socket");
 
-      appendFileSync(join(folderOf(one), "web", "src", "App.tsx"), "\n// changed\n");
+      appendFileSync(join(folderOf(one), "web", "src", "ui", "LoginPage.tsx"), "\n// changed\n");
       await until(
         () =>
           messages.some(
             (message) =>
-              message.type === "update" && message.updates.some((u) => u.path === "/src/App.tsx"),
+              message.type === "update" &&
+              message.updates.some((u) => u.path === "/src/ui/LoginPage.tsx"),
           ),
         "the update",
         10_000,
