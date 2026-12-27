@@ -29,7 +29,9 @@ Every node, link, conversation and file has one of three levels:
 | Internal | Editors and admins |
 | Private | Only the person who added it, and AI acting for them. Not even admins see it in the app. |
 
-- **New items start as internal**, including symptoms the algorithms put on the board. Nothing reaches a viewer until an editor makes it public (see Making something public).
+The app says "Client" where the docs and the code say "public". It is the same level.
+
+- **New items start as internal**, including symptoms the algorithms put on the board. Notes are the exception: they start private. Nothing reaches a viewer until an editor makes it public (see Making something public).
 - Clients only ever get the view role.
 - Only the owner can change a private item. Editors can switch the rest between public and internal.
 - A link is never more visible than the two nodes it joins, and a file never more than the item it belongs to.
@@ -63,7 +65,7 @@ The AI gives this in the chat and files it as a request. The engineer publishes 
 
 **Hidden means never sent.** The server filters in the service layer, so the UI, the API, MCP, live updates, exports and file downloads all follow the same rule. Hiding something in the browser doesn't count. That includes the indirect ways to notice it:
 
-- Counts on evidence stacks and in the question tray only count what that person can see.
+- Counts on evidence stacks, on problems and in "For you" only count what that person can see.
 - History and live updates skip hidden changes. Viewers get their own position numbers, so there are no gaps to notice.
 - A viewer asking for a hidden item gets the same "not found" as for one that never existed.
 - Red threads are drawn per person from the items they can see. If a step is hidden, the thread runs between the visible ones.
@@ -80,7 +82,7 @@ The AI gives this in the chat and files it as a request. The engineer publishes 
 ## Deleting a project
 
 - **Banish:** the project disappears for everyone and can be brought back for 30 days, set in config. Then it is obliterated.
-- **Obliterate:** gone at once and for good. Admins only, after typing the project's name. It gets one of the big milestone animations: the case file burns.
+- **Obliterate:** gone at once and for good. Admins only, after typing the project's name.
 - Obliterating removes rows, op log, conversations, files and old file versions in S3, Parquet, local caches and queued jobs. A job verifies that nothing is left and reports it.
 - What stays is one line with the project's ID, who did it and when. No name and no content.
 - Backups made earlier still hold the data until they expire, and the dialog says so. After a restore, the list of obliterated IDs is applied again, so a dead project doesn't come back.
@@ -119,18 +121,20 @@ If the deletion fails: "Not everything could be deleted. The project stays hidde
 
 ## Node types (fixed)
 
-| Type | Meaning | Runs | Look |
+| Type | Meaning | Runs | Colour and icon |
 |---|---|---|---|
-| Symptom | Something observed: SLA breach, spike, error burst | Exactly one | Index card |
-| Evidence | Chart, metric, trace, screenshot, log | Exactly one | Polaroid with the content inside |
-| Hypothesis | Possible explanation | One or more | Sticky note |
-| Root cause | The confirmed origin | One or more | Red "confirmed" stamp |
-| Recommendation | What to fix | Any | typed memo |
-| Change | Something changed between runs, e.g. "pool raised to 50" | Between runs | torn calendar page |
-| Open question | Something only a person or an agent can answer, or missing evidence to fetch. Lives in the question tray ([script-model.md](script-model.md#asking-the-user)) | Any | telegram slip |
-| Note | Anything else | Any | plain scrap |
+| Symptom | Something observed: SLA breach, spike, error burst | Exactly one | Orange, a pulse |
+| Evidence | Chart, metric, trace, screenshot, log | Exactly one | No card of its own, see below |
+| Hypothesis | Possible explanation | One or more | Purple, a light bulb |
+| Root cause | The confirmed origin | One or more | Red, a pin |
+| Recommendation | What to fix | Any | Green, a check |
+| Change | Something changed between runs, e.g. "pool raised to 50" | Between runs | Teal, two arrows |
+| Open question | Something only a person or an agent can answer, or missing evidence to fetch. A dashed card on the board ([script-model.md](script-model.md#asking-the-user)) | Any | Yellow, a question mark |
+| Note | Anything else | Any | Grey, lines of text |
 
 Hypothesis status: `open`, `confirmed`, `ruled_out`.
+
+**Evidence** is a node in the data. On the board it is a file, stacked under each card it is linked to. The app draws it from a short spec, which names the file and the lines, columns or time range to read. The app reads the values itself, so a drawing can't show something the file doesn't say. A screenshot is shown as it is.
 
 ## Link types (fixed)
 
@@ -153,6 +157,25 @@ A red thread is a path of accepted `causes` links from a root cause to a symptom
 Example: missing index → pool exhausted → slow checkout.
 
 It is computed from the board, never stored as its own object, so it cannot go stale.
+
+## Problems
+
+A problem is a named group of cards about one thing that went wrong.
+
+- Every card is in exactly one problem. Evidence isn't a card, so it follows the cards it is linked to.
+- Creating, renaming, moving and merging problems are ops like any other. A new incident starts a problem or joins an existing one.
+- **Position:** a card's place is relative to its problem, and optional. Empty means the board arranges it, set means a person placed it. Arranging therefore writes nothing to the op log, and never moves a card that someone placed.
+
+Cards also record more than the schema below shows:
+
+- what an AI filled in, per field, until a person confirms or changes it
+- on evidence, whether it speaks for a card, against it, or neither
+- on a recommendation, whether it is open, done or worked, the effort, and the values before and after
+- on a question, the answer, who gave it, and the answer an AI suggests
+
+A report paragraph records its text, the cards it rests on, the version of the board it was written from, and whether a person edited it.
+
+Task 7 settles the types.
 
 ## Time
 
@@ -361,6 +384,7 @@ pub struct AgentRequest {
 - `visible_to(board, viewer) -> Board` is also a pure function in `core`. Every read goes through it.
 - `VerifyNode`, and any op that makes something public, are refused unless the actor is a person signed in to the app. MCP tokens can't do either.
 - Proposals and messages take the visibility of what they are about.
+- Pending proposals stay proposals in the data. The board only draws them, as dashed cards.
 - Algorithms may add symptoms directly, since those are measurements. Everything else from an algorithm or an AI is a proposal.
 - Accepting a proposal writes an op with the accepting human as actor and `from_proposal` set, so history shows both.
 - A proposal whose target changed since `base_seq` becomes `Stale` and has to be proposed again.

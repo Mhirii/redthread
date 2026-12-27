@@ -2,69 +2,69 @@
 
 Theme, motion, board, performance, and the locked tooling.
 
+[design/](../design/HANDOFF.md) shows how each screen looks and behaves. This page holds the rules. Where a screenshot and the text there disagree, the text is right.
+
 Desktop only, in current Chrome, Edge, Firefox and Safari. English only, for the app and the reports, with French possible later through the text files.
 
 ## Text
 
-- All text lives in text files, none in the code: UI, dialogs, jokes, notifications, errors, emails later, and the report's fixed sentences.
+- All text lives in text files, none in the code: UI, dialogs, notifications, errors, emails later, and the report's fixed sentences.
 - An operator can change any of it with their own file, which holds only the lines they want to replace. No rebuild, no editor in the UI.
-- Two tones ship with it: **Detective**, the default, and **Plain**, with no jokes and neutral labels. The tone is a setting per workspace.
+- One wording for everyone, in plain words that a tester, a developer and a manager all understand. A file is a "file" in every theme. The rules are under "Words" in [STYLE.md](../design/STYLE.md).
+- Humour only in the messages about [deleting a project](domain.md#deleting-a-project).
 - A replaced line must keep its placeholders, such as the project name or the number of runs. The server checks the file at start, reports bad lines and uses the original for those.
 - Some lines can be reworded but not emptied: what a deletion removes, what a publish shows to the client, and errors.
 - MCP tool names, statuses and op names are not text and never change.
 
 ## Theme
 
-The detective theme covers the whole app, not just the board:
+Each person picks one of three themes. It is saved per user, and Casebook is the default. The words, sizes and behaviour are the same in all three.
 
-| Screen | Look |
+| Theme | Look |
 |---|---|
-| Login | Office door or badge check |
-| Workspaces and projects | Filing cabinet with drawers |
-| Campaign | Case folder, with one tab per run |
-| Upload | Dropping documents into the folder |
-| Parse results | Typed case sheet with the script tree |
-| Report preview | Typed report in the folder |
-| Settings and sessions | Index cards; revoking a session stamps it "revoked" |
+| Casebook | Dark blue, pins and hanging thread |
+| Clean | Near black and flat, with no decoration on the board |
+| Detective | A brown board, where each kind of card is its own piece of paper |
 
-These looks are a starting point to judge on screen. The rule is that the theme is in the surface and never in the way: tables, forms, numbers and errors stay in a plain readable font, buttons look like buttons, and contrast meets WCAG AA. Handwriting fonts are for titles and short labels only.
-
-## Light and dark
-
-- **Light:** the cork board by day.
-- **Dark:** the same board at night, on a dark wooden desk under a warm lamp. Paper is dimmed but stays paper, and the red threads stand out more.
-- Follows the system setting by default, with a switch to override it, saved per user.
-- One set of components with colour tokens. No colour is written directly in a component, and the PixiJS canvas reads the same tokens.
-- Charts, status colours and contrast are checked in both modes.
-- Exported reports always use the light version.
+- Casebook is built first. Clean and Detective come once most of the project works ([tasks.md](tasks.md)). A light version comes later still.
+- **The detective idea lives on the board.** Other pages only take its typefaces and colours.
+- **One set of components, with tokens per theme.** A component never asks which theme is on. Only cards, evidence files and the thread have rules per theme. The PixiJS canvas and the charts read the same tokens.
+- No colour, size, corner, shadow, duration or typeface is written directly in a component. [theme.css](../design/theme.css) holds all tokens and their values.
+- Spacing keeps Tailwind's scale, where 1 is 4 px. `STYLE.md` names the same steps in pixels.
+- Tables, forms, numbers and errors stay in a plain readable font, buttons look like buttons, and contrast meets WCAG AA. Handwriting fonts are for titles and short labels only.
+- The report on screen follows the theme. [Exports](report.md#export) always use the team's style.
 
 ## Motion
 
-An animation gets the time its reason deserves. The more often something happens, the faster it is.
+Motion shows what changed or where something went. The more often something happens, the faster it is.
 
-| Moment | Examples | Duration |
-|---|---|---|
-| Constant | Open a card, click, hover, switch tabs | 0.1 to 0.2 s |
-| Occasional | Tags fluttering out, accept stamp, fanning out evidence | 0.25 to 0.5 s |
-| Milestone | Chain confirmed, investigation finished, report ready | 1 to 2.5 s, as fancy as it deserves |
+| Token | For |
+|---|---|
+| `speed-fast` | Hover |
+| `speed-base` | Things that open |
+| `speed-slow` | Things that move on the board |
+| `speed-thread` | The thread being drawn |
+| `speed-loop` | The moving line on a card that an AI is reading |
 
 - Animations never block input. The action happens at once and the animation follows it.
-- Any click or key skips a milestone animation, and it never replays by itself.
+- The only milestone animation is the red thread drawing itself. Any click or key skips it, and it never replays by itself.
 - Thread sway isn't on a timer; it settles by itself while the user keeps working.
-- Durations live in one file as named tokens, so the feel can be tuned in one place.
+- With reduced motion, everything is simply there.
 - Judge it after an hour of real use, not on first sight. If something gets annoying, shorten it or remove it.
 
 ## Around the board
 
-Run filter, question tray with its counter, history mode switch, reconcile button. Nothing else.
+- **Top bar:** project name, runs, search, "N for you", AI, Reconcile, Write report. Picking a run or searching fades the other cards and never hides them. "For you" filters to the suggestions and questions that wait for this person.
+- **Corner:** map, zoom, fit, loose files, add card, keys, and "Tidy up" once something was placed by hand.
+- The switch for the board-wide history mode comes with that mode. It isn't designed yet.
 
 ## How the board is drawn
 
 From back to front:
 
-1. **Cork and shadows:** a repeating image and pre-made shadow images. Nothing to compute.
+1. **Background:** dots in Casebook, flat in Clean, a brown gradient in Detective. No image, and nothing to compute.
 2. **Cards:** React Flow nodes, normal HTML, so text stays sharp and editable.
-3. **Threads and links:** one transparent PixiJS canvas that follows the board's camera. Threads run over the cards from pin to pin.
+3. **Threads and links:** one transparent PixiJS canvas that follows the board's camera. Threads hang between pins in Casebook and Detective, and are plain curves in Clean.
 
 - The canvas ignores the mouse. Clicks on links go to invisible, wider React Flow edges beneath.
 - Pins sit at the top edge of cards, and threads avoid crossing a card's text where they can.
@@ -77,9 +77,10 @@ It must be usable on an old office laptop.
 - **Draw nothing unless something moves.** An idle board runs no animation loop.
 - A thread's simulation sleeps once it settles. Only threads on screen are simulated.
 - Cards off screen are not rendered (`onlyRenderVisibleElements`).
-- Zoomed out, cards become simple shapes with a title.
+- Zoomed far out, cards become coloured blocks.
 - Charts receive small, pre-aggregated series from the server, never raw samples.
-- **Low-effects mode:** plain curves instead of physics, no shadows or flutter. It uses SVG, so it also covers machines without WebGL. It switches on when frames are slow or the system asks for reduced motion, and there is a manual switch in settings. Every feature still works.
+- Load only the typefaces of the chosen theme.
+- **Low-effects mode:** plain curves instead of physics, and no shadows. It uses SVG, so it also covers machines without WebGL. It switches on when frames are slow or the system asks for reduced motion, and there is a manual switch in settings. Every feature still works.
 
 Targets, on a board with 200 cards and 50 threads:
 
@@ -88,45 +89,58 @@ Targets, on a board with 200 cards and 50 threads:
 
 ## Board
 
-**Look**
+The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour).
 
-- Cork background, push pins, slightly tilted paper
-- Threads tied to the push pins, over the cards
-- Text stays crisp and straight enough to read
-- Zoomed out: title and status colour only. Zoomed in: the full card.
+**Problems**
 
-**Keeping it readable**
+- Cards sit in [problems](domain.md#problems), named groups that show how many cards wait for the viewer and, once a root cause is confirmed, what explained them.
+- The board arranges itself and never moves a card that a person placed. During a drag, cards in the way move aside, and move back if the person goes elsewhere.
+- "Tidy up" arranges the rest, and offers to move the placed cards too.
+- Dropping a card on another problem moves it there. Two cards are connected by pulling a line between them, and only cards that fit light up.
 
-- Only red threads show by default.
-- Hover or select a node to see its own links.
-- Evidence stacks under the card it supports, with a count. Click to fan it out.
-- Suggested links are faint and dashed. In the default view, show a count on the node and the dashed lines on hover.
-- Ruled-out hypotheses are grey.
-- Consequences of a failure are stacked under the failure that caused them, with a count.
+**States**
+
+- Suggestions and open questions are dashed cards, next to what they are about. Clicking one never accepts it.
+- Accepting a suggestion puts it on the board as open, never as confirmed. Its other answers are deny and later.
+- Confirmed cards are solid. Ruled out cards stay, greyed out, and struck through or stamped.
+- Every state has a word or a shape, never only a colour.
+- Without a built-in AI, questions to it and rechecks go to the request queue and show as waiting.
+
+**Stacks**
+
+- Files sit under their card and fan out like a hand of cards. Picking one opens the card at that file.
+- Failures caused by a symptom are stacked and fanned the same way, with a count.
+- "Add it" adds a file in one click. What the AI then fills in is marked until someone checks it.
+
+**Zoom**
+
+- Above 62% cards show everything. From 62 to 34% they show the icon and a larger title. Below 34% they are coloured blocks.
+- The names of problems grow as you zoom out. Text and cards never overlap: if there is no room, show less.
+
+**Links**
+
+- Only red threads show by default. Selecting a card shows its own links and fades the cards that aren't connected.
+- A thread into another problem shows only while one of its cards is selected.
 - Guessed links have their own line style, different from confirmed and suggested ones.
-- Questions stay in the tray. The board shows only the counter.
-
-**Clicking a suggested link** never accepts it. Paper tags flutter out from that spot:
-
-- Accept: a red rubber stamp
-- Deny: crossed out with a marker
-- Ask a question
-- Re-verify with AI
-- Start a conversation: a notepad page clipped to the line
-
-Without a built-in AI, Ask and Re-verify go to the request queue and show as waiting.
 
 **Red threads**
 
+- A thread shows only when every card on the way is confirmed. Nothing else on the board uses its red.
 - Threads sag under their own weight and sway when a card moves, using the `physics` crate.
 - When a chain gets confirmed, the thread draws itself across the board.
 - With reduced motion or low effects, the finished thread simply appears.
 
 **Authorship**
 
-- Tiny initials in the corner of a card, nothing more.
-- History mode, on demand, colours everything by author and shows who added, deleted or approved what.
-- Humans get a user icon in colour A. Agents get a generic robot icon in colour B, with the agent's name in history mode. No vendor logos.
+- A person or robot icon on each card shows who made it. An AI is always the robot, whichever one it is. No vendor logos.
+- Initials only in discussions.
+- Each card has a History tab. History mode, on demand, colours the whole board by author and shows who added, deleted or approved what, with the agent's name.
+
+## Keyboard and accessibility
+
+- Everything works without a mouse. The board is one Tab stop, and the arrow keys move inside it. [KEYBOARD.md](../design/KEYBOARD.md) lists every key, where the focus goes and what a screen reader hears. Redo is Ctrl+Shift+Z.
+- Every colour pair is measured in [CONTRAST.md](../design/CONTRAST.md): 4.5:1 for text, 3:1 for rings, field edges, threads and button fills.
+- A component is done when every state works in every theme that is built, by keyboard alone, with reduced motion, and with no accessibility findings.
 
 ## Front end tooling
 

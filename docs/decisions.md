@@ -29,6 +29,28 @@ One line per decision, and why. Read this before proposing an alternative. To ch
 | No AI scan of uploads | Costs money, sends potentially sensitive files to a model, and still misses things |
 | Ask the user only when the answer changes the result | People hate being interrogated |
 
+## Front end, board and report
+
+The look and behaviour behind these are in [design/](../design/HANDOFF.md).
+
+| Decision | Why | Replaces |
+|---|---|---|
+| Three themes: Casebook (default), Clean, Detective. Each person picks one. | People like different things; the work is the same | One detective theme on every screen |
+| Casebook is built first, Clean and Detective once most of the project works | The work matters more than a choice of looks | All three from the start |
+| The detective idea lives on the board. Other pages only take its typefaces and colours. | It is a work tool, not a game | Office door, filing cabinets, case folder, typed sheets, "revoked" stamp |
+| Light versions come later | Three finished dark themes first | Light and dark in v0 |
+| One wording for everyone, in plain words | Testers, developers and managers read the same board | The Detective and Plain tones |
+| Cards sit in problems: named groups on the board | A full board is unreadable without them | A flat board |
+| The board arranges itself and never moves what a person placed | Order without losing someone's setup | - |
+| Suggestions and open questions are dashed cards on the board. "For you" filters to them. | They make sense next to what they are about | The question tray, and suggestions shown only as a count |
+| Evidence is drawn by the app from a short spec. The AI names the file and the lines, the system reads the values. | A drawing can't show something the file doesn't say | - |
+| "Add it" is one click. The AI fills what was left open, marked until someone checks it. | People are in a hurry | - |
+| Nothing unproven goes into any report or export | A consultant should never appear unsure | "Ruled out" and "Open questions" sections |
+| Every run and every scenario gets a chart, then a table | That is how the team reports | Tables only |
+| The report view follows the theme, the export always uses the team's style | The slides look the same whatever theme someone uses | "Exported reports always use the light version" |
+| A person or robot icon shows who made a card | Initials don't say whether it was an AI | Initials in the corner |
+| The front end may start before the reality check | Ahmed lifted the rule. The check itself stays. | "Detection must pass a check on real runs before the front end is built" |
+
 ## Technology
 
 | Decision | Why |

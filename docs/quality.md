@@ -25,7 +25,14 @@ Also:
 - Replaying the op log always gives the stored board
 - Three real runs, kept outside the repo and run locally only
 - Board tests in Playwright on Chromium, Firefox and WebKit
-- Visual checks of every screen in light and dark
+- Visual checks of every screen in every theme that is built: Casebook first, all three for v0. The same goes for every check on themes below.
+- Every pair in `contrast.json` meets its value
+- An automatic accessibility check on every screen and theme finds nothing. Cards faded by search or selection are excluded.
+- The board works without a mouse: move between cards, open, fan, connect, move, undo
+- Text and cards don't overlap at any zoom, on the forty-incident board
+- Arranging never moves a card a person placed
+- Put a marker in open, ruled out and question cards, then find it in no report and no export
+- The averages of each chart match the table next to it
 - Undo then redo any sequence of ops gives back the same board (property test)
 - After obliterating a project, search Postgres, S3 and the caches for its data and expect nothing
 - A publish test: every route and MCP tool refuses to publish an unverified item, and refuses any publish or verification that comes from an agent, including one with the `approve` permission.
@@ -55,6 +62,7 @@ GitHub runs a short, cheap check. The slow work runs locally, so CI fits in half
 
 - Docker must be running: the Rust tests use the shared development Postgres, with a throwaway database per test. Worktrees take turns.
 - rustfmt and Oxfmt in check mode, Oxlint with type-aware rules
+- A lint rule that refuses hex colours and arbitrary sizes in components
 - clippy on the whole workspace, all targets, warnings denied, `unwrap` denied outside tests
 - All Rust tests with nextest: units, proptest, insta snapshots, and every synthetic scenario
 - The auth test and the leak test
@@ -74,7 +82,7 @@ A new push cancels the run still going for the same pull request. Changes to doc
 
 **Heavy set, local**
 
-- Playwright on Chromium, Firefox and WebKit, in light and dark. Playwright's WebKit covers Safari's engine without a Mac.
+- Playwright on Chromium, Firefox and WebKit, in every theme that is built. Playwright's WebKit covers Safari's engine without a Mac.
 - The multi-replica test
 - The storage tests against both S3 implementations
 - The idle board test
@@ -118,5 +126,6 @@ A new push cancels the run still going for the same pull request. Changes to doc
 - CI lists any change to those files at the top of the pull request, so the review sees it.
 - Every `#[allow]` or lint exception carries a written reason; clippy checks this.
 - A flaky test is a bug. Fix it or remove it with Ahmed's approval; don't retry until it passes.
+- `design/` is reference material, so no formatter, linter or unused-code check covers it. The secret scan does.
 
 **Claude Code setup:** install the official rust-analyzer plugin, so it works with real type information and compiler errors.
