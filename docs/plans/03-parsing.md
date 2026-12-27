@@ -264,11 +264,11 @@ Versions and licences read from crates.io on 2026-12-27. `cargo deny` accepts th
 | Criterion | Shown by |
 |---|---|
 | JMeter runs both scenarios | JMeter 5.6.3 ran each JMX in a shortened copy without a script error. Its CSV and XML were compared with ours, and no difference that changes a reading is left. Done by hand once, and the output isn't kept. |
-| Read plus skipped equals the file | `broken_rows_and_blank_lines`, and the property tests in `jtl.rs` |
+| Read plus skipped equals the file | `broken_rows_and_blank_lines`, `damaged_lines_are_counted_and_the_rest_is_read`, `samples_inside_something_unknown_are_counted`, and the property tests in `jtl.rs` |
 | Same rows in every format | `formats.rs` with one test per layout, `written_times_are_the_same_moments`, `jmeter_files` |
 | Cut off, and the 1% limit | `cut_off`, `cut_inside_a_long_message`, `one_percent` |
 | Missing columns | `missing_columns`, `every_missing_column_says_what_to_do`, `a_missing_csv_column`, `a_missing_xml_attribute` |
-| Hostile files | `every_hostile_file_is_refused_for_its_own_reason`, `no_text_takes_forever`. The parser has no code that opens a file or an address. |
+| Hostile files | `every_hostile_file_is_refused_for_its_own_reason`, `no_text_takes_forever`, `a_very_long_class_with_many_properties_is_quick`. The parser has no code that opens a file or an address. |
 | Planted secrets | `no_planted_credential_survives` with 36 places and 9 references, `errors_never_quote_the_file` |
 | Memory | 2.5 MB at the peak for 200 MB and for 2 GB, measured with `/usr/bin/time -l target/release/examples/parse <file>` |
 | Speed | 200 MB of CSV in about 0.5 s, 2 GB in 4.7 s. `just merge-check` shows both branches, and the tag workflow parses 2 GB. |
@@ -290,4 +290,6 @@ Versions and licences read from crates.io on 2026-12-27. `cargo deny` accepts th
 
 ## Noticed, not done
 
+- Labels and addresses in the results can hold a token, as in `/x?token=abc`. The parser passes them on as they are, because nothing stores them yet. Whoever stores the rows first (task 5 or 6) has to clean them.
+- In XML, when the start tag of a request is damaged beyond reading, the redirects inside it are read as requests. One broken sample is counted.
 - The deny rules for `local-data/` didn't stop a made-up file in a folder of that name from being opened in the session that built this. The rule itself was followed: nothing there was opened.

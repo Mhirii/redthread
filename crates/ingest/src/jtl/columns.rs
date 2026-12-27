@@ -323,7 +323,14 @@ fn by_content(records: &[Record], width: usize, delimiter: u8) -> Result<Columns
 
     let url = (success + 1..width)
         .find(|&c| sample.has(c, address) && sample.holds(c, address))
-        .or_else(|| (success + 1..width).find(|&c| sample.mostly(c, address)));
+        // Some requests have none. A failure message can hold an address, but among other words.
+        .or_else(|| {
+            let only_address = |v: &str| v.contains("://") && !v.contains(' ');
+            (success + 1..width).find(|&c| {
+                sample.has(c, only_address)
+                    && sample.holds(c, |v| v.is_empty() || v == "null" || only_address(v))
+            })
+        });
     if let Some(at) = url {
         columns.set(Column::Url, at);
     }

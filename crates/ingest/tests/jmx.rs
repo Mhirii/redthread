@@ -183,6 +183,18 @@ fn every_error_says_where() {
     );
 }
 
+#[test]
+fn a_very_long_class_with_many_properties_is_quick() {
+    let class = "x".repeat(1_000_000);
+    let content = plan(&format!(
+        "<A><elementProp name='a' elementType='{class}'>{}</elementProp></A><hashTree/>",
+        "<p name='b'>c</p>".repeat(20_000)
+    ));
+    let started = std::time::Instant::now();
+    parse(content.as_bytes()).unwrap();
+    assert!(started.elapsed().as_secs() < 30);
+}
+
 proptest! {
     #[test]
     fn any_bytes_give_a_result(bytes in prop::collection::vec(any::<u8>(), 0..400)) {
@@ -212,6 +224,9 @@ proptest! {
             " password=planted",
             "&api_key=planted&",
             " Authorization: Bearer planted\n",
+            r#"\"token\":\"planted\""#,
+            "&lt;password&gt;planted&lt;/password&gt;",
+            "&quot;token&quot;:&quot;planted&quot;",
         ]),
         after in r#"[ -~\n]{0,20}"#,
     ) {

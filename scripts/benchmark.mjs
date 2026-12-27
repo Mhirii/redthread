@@ -61,7 +61,7 @@ function buildMain() {
   }
 }
 
-export function table(main, branch) {
+function table(main, branch) {
   const shown = (seconds) => (seconds === null ? "not there yet" : `${seconds.toFixed(3)} s`);
   const slower = main !== null && branch > main * SLOWER;
   const change = main === null ? "-" : `${(((branch - main) / main) * 100).toFixed(0)}%`;

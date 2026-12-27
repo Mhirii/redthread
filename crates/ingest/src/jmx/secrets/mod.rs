@@ -19,18 +19,53 @@ pub const REMOVED: &str = "«removed»";
 pub(super) fn remove(elements: &mut [Element]) {
     for element in elements {
         element.name = clean(&element.name, Kind::Name);
-        let class = element.short_class().to_owned();
-        in_properties(&class, &mut element.properties);
+        let class = Class::of(element.short_class());
+        in_properties(class, &mut element.properties);
         remove(&mut element.children);
     }
 }
 
-fn in_properties(class: &str, properties: &mut [Property]) {
-    if class == "UserParameters" {
+/// What the class of an element says about its properties. Worked out once for each element,
+/// because a file can give one a very long class and millions of properties.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Class {
+    Cookie,
+    UserParameters,
+    /// BeanShell and BSF call their script `query`.
+    OldScript,
+    /// The path to the module is made of element names, and has to stay equal to them.
+    Module,
+    Extractor,
+    Assertion,
+    Other,
+}
+
+impl Class {
+    fn of(name: &str) -> Self {
+        let name = name.to_ascii_lowercase();
+        if name.contains("beanshell") || name.contains("bsf") {
+            Self::OldScript
+        } else if name.contains("extractor") || name == "jsonpostprocessor" {
+            Self::Extractor
+        } else if name.ends_with("assertion") {
+            Self::Assertion
+        } else {
+            match name.as_str() {
+                "cookie" => Self::Cookie,
+                "userparameters" => Self::UserParameters,
+                "modulecontroller" => Self::Module,
+                _ => Self::Other,
+            }
+        }
+    }
+}
+
+fn in_properties(class: Class, properties: &mut [Property]) {
+    if class == Class::UserParameters {
         in_user_parameters(properties);
     }
     // An argument, a header or a cookie: its name is in one property, its value in another.
-    let named_secret = class == "Cookie"
+    let named_secret = class == Class::Cookie
         || properties.iter().any(|property| {
             last_part(&property.name) == "name"
                 && property.value.as_text().is_some_and(is_secret_name)
@@ -47,8 +82,8 @@ fn in_properties(class: &str, properties: &mut [Property]) {
             Value::List(items) if matches!(kind, Kind::Name | Kind::Pattern | Kind::Check) => {
                 in_properties(class, items);
             }
-            Value::List(items) => in_properties("", items),
-            Value::Object { class, properties } => in_properties(class, properties),
+            Value::List(items) => in_properties(Class::Other, items),
+            Value::Object { class, properties } => in_properties(Class::of(class), properties),
         }
     }
 }
@@ -86,20 +121,18 @@ fn last_part(name: &str) -> &str {
 }
 
 /// What the text of a property is.
-fn kind(class: &str, part: &str) -> Kind {
-    let class = class.to_ascii_lowercase();
+fn kind(class: Class, part: &str) -> Kind {
     let part = part.to_ascii_lowercase();
-    let old_script = class.contains("beanshell") || class.contains("bsf");
-    if part.ends_with("script") || part == "condition" || old_script && part == "query" {
-        Kind::Code
-    } else if class == "modulecontroller" {
-        // The path to the module is made of element names, and has to stay equal to them.
-        Kind::Name
-    } else if class.contains("extractor") || class == "jsonpostprocessor" {
-        Kind::Pattern
-    } else if class.ends_with("assertion") {
-        Kind::Check
-    } else {
-        Kind::Text
+    if part.ends_with("script")
+        || part == "condition"
+        || class == Class::OldScript && part == "query"
+    {
+        return Kind::Code;
+    }
+    match class {
+        Class::Module => Kind::Name,
+        Class::Extractor => Kind::Pattern,
+        Class::Assertion => Kind::Check,
+        _ => Kind::Text,
     }
 }

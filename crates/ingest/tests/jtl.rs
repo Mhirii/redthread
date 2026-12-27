@@ -9,6 +9,7 @@ use redthread_ingest::jtl::{
     Column, DateOrder, Layout, Row, RowKind, Settings, Stamp, Summary, TimeFormat, read,
 };
 use redthread_ingest::{Encoding, Error, Limits};
+use redthread_testgen::messy::{self, Damage};
 use redthread_testgen::{Scenario, generate, samples};
 
 const HEADER: &str = "timeStamp,elapsed,label,responseCode,responseMessage,threadName,dataType,\
@@ -260,6 +261,35 @@ fn no_header_and_requests_without_an_address() {
     assert_eq!(rows[0].url, Some("http://h.test/a".into()));
     assert_eq!(rows[1].url, None);
     assert_eq!(rows[1].numbers[4..], [Some(35), Some(0), Some(25)]);
+
+    // A message that holds an address isn't one.
+    let failed = "Expected to contain http://h.test/ok";
+    let line = |message: &str| format!("{T};38;a;200;OK;G 1-1;text;true;{message};155;35\n");
+    let (summary, rows) = parse([line(""), line(failed), line("")].concat());
+    assert!(summary.missing.contains(&Column::Url));
+    assert_eq!(rows[1].failure, Some(failed.into()));
+}
+
+#[test]
+fn damaged_lines_are_counted_and_the_rest_is_read() {
+    let whole = generate(Scenario::CleanRun, 3).unwrap().results;
+    let samples = whole.iter().filter(|&&byte| byte == b'\n').count() as u64 - 1;
+    for damage in [
+        Damage::FewerColumns,
+        Damage::MoreColumns,
+        Damage::BadTime,
+        Damage::BadElapsed,
+        Damage::BadSuccess,
+        Damage::UnclosedQuote,
+    ] {
+        let (file, lines) = messy::damaged(&whole, damage, 7);
+        let (summary, _) = parse_with(&file, &accept()).unwrap();
+        assert_eq!(summary.broken_lines, lines, "{damage:?}");
+        assert_eq!(summary.rows + summary.nested + 7, samples, "{damage:?}");
+    }
+    let (summary, _) = parse(messy::cut_off(&whole));
+    assert_eq!((summary.rows, summary.broken), (samples - 1, 1));
+    assert!(summary.cut_off);
 }
 
 #[test]
@@ -1103,6 +1133,26 @@ fn samples_inside_something_unknown_are_counted() {
         assert_eq!((summary.rows, summary.broken), (rows, broken), "{body}");
         assert_eq!(summary.nested, 0);
     }
+}
+
+#[test]
+fn damage_right_after_a_tag_opens_costs_one_sample() {
+    let good = sample("a", "OK", "");
+    let bad = good.replacen("sample t=\"5\"", "\"", 1);
+    let text = xml(&format!("{good}{bad}{}", good.repeat(400)));
+    let (summary, _) = parse_with(text.as_bytes(), &accept()).unwrap();
+    assert_eq!((summary.rows, summary.cut_off), (401, false));
+    assert_eq!(summary.broken, 1);
+}
+
+#[test]
+fn two_samples_run_together_are_broken() {
+    let good = sample("a", "OK", "");
+    let merged = good.replacen("dt=\"text\"", "dt=\"te\" lb=\"b\" rm=\"OK\"", 1);
+    let text = xml(&format!("{good}{merged}{good}"));
+    let (summary, rows) = parse_with(text.as_bytes(), &accept()).unwrap();
+    assert_eq!(labels(&rows), ["a", "a"]);
+    assert_eq!(summary.broken, 1);
 }
 
 #[test]

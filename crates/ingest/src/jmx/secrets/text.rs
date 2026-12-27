@@ -217,17 +217,31 @@ impl Cleaner {
             }
             Value::Element => {
                 let blank = rest.len() - rest.trim_start().len();
-                match rest[blank..].strip_prefix("<![CDATA[") {
-                    Some(inside) => {
-                        let end = inside.find("]]>").unwrap_or(inside.len());
-                        (blank + 9, blank + 9 + end)
+                let data = ["<![CDATA[", "&lt;![CDATA["]
+                    .into_iter()
+                    .find(|open| rest[blank..].starts_with(open));
+                match data {
+                    Some(open) => {
+                        let start = blank + open.len();
+                        let inside = &rest[start..];
+                        (start, start + next_of(inside, &["]]>", "]]&gt;"]))
                     }
-                    None => (0, rest.find('<').unwrap_or(rest.len())),
+                    None => (0, next_of(rest, &["<", "&lt;"])),
                 }
             }
             Value::ToLineEnd => (0, self.line_end(rest)),
             Value::Bare if kind == Kind::Check && is_pattern(rest) => return gap,
-            Value::Bare => (0, self.bare_end(rest, after[..gap].contains('%'))),
+            Value::Bare => {
+                let end = self.bare_end(rest, after[..gap].contains('%'));
+                if matches!(&rest[..end], "true" | "false" | "null") {
+                    clean.push_str(&rest[..end]);
+                    return gap + end;
+                }
+                // `/cart;jsessionid=1A2B?item=5`
+                let in_path = before.ends_with(';') && name.eq_ignore_ascii_case("jsessionid");
+                let query = rest[..end].find('?').filter(|_| in_path);
+                (0, query.unwrap_or(end))
+            }
         };
         self.pay(end);
         clean.push_str(&rest[..skipped]);
@@ -249,9 +263,16 @@ impl Cleaner {
         if name.starts_with("--") && after.starts_with(' ') {
             return Some((1, Value::Bare));
         }
-        for encoded in ["%22%3A%22", "%22%3a%22"] {
-            if after.starts_with(encoded) {
-                return Some((encoded.len(), Value::Bare));
+        // JSON in an address: `%22password%22%3A%20%22hunter2%22`
+        for encoded in ["%22%3A", "%22%3a"] {
+            if let Some(rest) = after.strip_prefix(encoded) {
+                let value = rest.trim_start_matches("%20").trim_start_matches('+');
+                self.pay(rest.len() - value.len());
+                if value.starts_with("%7B") || value.starts_with("%5B") {
+                    return None;
+                }
+                let value = value.strip_prefix("%22").unwrap_or(value);
+                return Some((after.len() - value.len(), Value::Bare));
             }
         }
         let closing = opening_quote(after).unwrap_or("");
@@ -261,7 +282,9 @@ impl Cleaner {
                 return Some((closing.len() + gap, Value::ToLineEnd));
             }
             // `<param name="password">hunter2</param>`
-            let attribute = before.ends_with("=\"") || before.ends_with("='");
+            let attribute = before
+                .strip_suffix(closing)
+                .is_some_and(|before| before.ends_with('='));
             if attribute && let Some(gap) = self.opened(rest) {
                 return Some((closing.len() + gap, Value::Element));
             }
@@ -270,7 +293,14 @@ impl Cleaner {
         for bracket in ["]", "%5D", "%5d"] {
             rest = rest.strip_prefix(bracket).unwrap_or(rest);
         }
-        rest = after_index(rest).unwrap_or(rest);
+        // `password[]=`, `password[0]=` and `password[first]=`.
+        for _ in 0..3 {
+            let Some(next) = after_index(rest) else {
+                break;
+            };
+            self.pay(rest.len() - next.len());
+            rest = next;
+        }
         let trimmed = rest.trim_start_matches([' ', '\t']);
         let signs = ["==", "!=", "=>", "=", ":", "%3D", "%3d"];
         let sign = signs.into_iter().find(|sign| trimmed.starts_with(sign))?;
@@ -300,10 +330,12 @@ impl Cleaner {
 
     /// Where the text of an element starts, given what follows its name in the tag.
     fn opened(&self, after: &str) -> Option<usize> {
-        let end = after.find(['<', '>']).unwrap_or(after.len());
+        let end = next_of(after, &["<", ">", "&lt;", "&gt;"]);
         self.pay(end);
-        let holds_text = after[end..].starts_with('>') && !after[..end].ends_with('/');
-        holds_text.then_some(end + 1)
+        let close = [">", "&gt;"]
+            .into_iter()
+            .find(|close| after[end..].starts_with(close))?;
+        (!after[..end].ends_with('/')).then_some(end + close.len())
     }
 
     /// Cleans every value of a JSON object or list, and keeps the names in it.
@@ -364,14 +396,16 @@ impl Cleaner {
     }
 
     fn line_end(&self, value: &str) -> usize {
-        let ends = ["\n", "\r", "\"", "'", "<", "\\n", "\\\""];
+        let ends = [
+            "\n", "\r", "\"", "'", "<", "\\n", "\\\"", "\\\\\\\"", "&quot;", "&lt;",
+        ];
         self.skip(value, |rest| ends.iter().any(|end| rest.starts_with(end)))
     }
 
     /// Where a value without quotes stops. `encoded` says that it is inside an encoded text, so
     /// that `%26` is a separator there and a part of the value elsewhere.
     fn bare_end(&self, value: &str, encoded: bool) -> usize {
-        let ends = ["&", "\"", "'", "<", "\\n", "\\\""];
+        let ends = ["&", "\"", "'", "<", "\\n", "\\\"", "\\\\\\\""];
         let ends_encoded = ["%26", "%22", "%7D", "%2C"];
         self.skip(value, |rest| {
             rest.starts_with(char::is_whitespace)
@@ -423,6 +457,12 @@ impl Cleaner {
             }
             at += match self.reference(rest) {
                 Some(length) => length,
+                // One level deeper, a quote or a backslash inside the value.
+                None if quote == "\\\""
+                    && (rest.starts_with("\\\\\\\"") || rest.starts_with("\\\\\\\\")) =>
+                {
+                    4
+                }
                 None if letter == '\\' && !quote.starts_with('\\') => {
                     1 + rest[1..].chars().next().map_or(0, char::len_utf8)
                 }
@@ -442,6 +482,7 @@ impl Cleaner {
         let near = (near..=before.len()).find(|&at| before.is_char_boundary(at));
         let before = &before[near.unwrap_or(before.len())..];
         self.pay(before.len());
+        let before = &unescaped(before);
         if opens_tag(before) {
             let sibling = before.rsplit_once('<').map_or("", |(sibling, _)| sibling);
             return sibling
@@ -458,9 +499,12 @@ impl Cleaner {
             return false;
         };
         let end = self.skip(after, |rest| {
-            rest.starts_with(['}', '>']) || after.len() - rest.len() > FAR
+            rest.starts_with(['}', '>'])
+                || rest.starts_with("&gt;")
+                || after.len() - rest.len() > FAR
         });
-        [&before[start..], &after[..end]].into_iter().any(|part| {
+        let after = unescaped(&after[..end]);
+        [&before[start..], &after].into_iter().any(|part| {
             NAMES.iter().any(|name| {
                 part.match_indices(name).any(|(at, _)| {
                     let whole = !part[..at].ends_with(|letter: char| letter.is_alphanumeric());
@@ -557,6 +601,7 @@ impl Cleaner {
             "V" | "P" | "setProperty" => (true, &[1]),
             "property" | "env" => (true, &[2]),
             "digest" => (false, &[1, 2]),
+            "changeCase" => (false, &[0]),
             _ => (false, &[]),
         };
         let clean = match function {
@@ -564,7 +609,8 @@ impl Cleaner {
                 self.code(arguments, secret, depth)
             }
             // They make their value up or read it, so what they are given isn't one.
-            "CSVRead"
+            "evalVar"
+            | "CSVRead"
             | "FileToString"
             | "RandomString"
             | "StringFromFile"
@@ -628,10 +674,28 @@ pub(super) fn in_name(byte: u8) -> bool {
 
 /// Whether what comes next is the name of an XML tag, as in `<` or `<wsse:`.
 fn opens_tag(before: &str) -> bool {
+    // Also in XML that stands as text inside other XML.
     let before = before.strip_suffix(':').map_or(before, |before| {
         before.trim_end_matches(|letter: char| letter.is_alphanumeric() || "-_.".contains(letter))
     });
-    before.ends_with('<')
+    before.ends_with('<') || before.ends_with("&lt;")
+}
+
+/// Where the first of these starts, or the end of the text.
+fn next_of(text: &str, marks: &[&str]) -> usize {
+    text.char_indices()
+        .map(|(at, _)| at)
+        .find(|&at| marks.iter().any(|mark| text[at..].starts_with(mark)))
+        .unwrap_or(text.len())
+}
+
+/// XML that stands as text inside other XML, as it was.
+fn unescaped(text: &str) -> Cow<'_, str> {
+    if !text.contains('&') {
+        return Cow::Borrowed(text);
+    }
+    let text = text.replace("&lt;", "<").replace("&gt;", ">");
+    Cow::Owned(text.replace("&quot;", "\"").replace("&apos;", "'"))
 }
 
 /// After `name="password"` in a multipart form, the headers of the part and an empty line.
@@ -656,13 +720,13 @@ fn multipart(rest: &str) -> Option<usize> {
     None
 }
 
-/// What follows the `[]` of `password[]=` or the `[0]` of `password[0]=`.
+/// What follows an index: the `[]` of `password[]=`, `[0]` or `[first]`.
 fn after_index(text: &str) -> Option<&str> {
     [("[", "]"), ("%5B", "%5D"), ("%5b", "%5d")]
         .into_iter()
         .find_map(|(open, close)| {
             text.strip_prefix(open)?
-                .trim_start_matches(|letter: char| letter.is_ascii_digit())
+                .trim_start_matches(|letter: char| u8::try_from(letter).is_ok_and(in_name))
                 .strip_prefix(close)
         })
 }
@@ -670,14 +734,26 @@ fn after_index(text: &str) -> Option<&str> {
 /// A regular expression in the place of a value: `"access_token":"[^"]+"`.
 fn is_pattern(value: &str) -> bool {
     let starts = [
-        "(?", "[^", "[A-", "[a-", "[0-", "[\\", "(.", "([", "(\\", ".*", ".+", "\\w", "\\d", "\\S",
+        "(?", "[^", "[A-", "[a-", "[0-", "[\\", "(.", "([", "(\\", ".*", ".+", ".{", "\\w", "\\d",
+        "\\s", "\\S",
     ];
     starts.iter().any(|start| value.starts_with(start))
 }
 
 /// A quote, also when it is escaped inside another text.
 fn opening_quote(text: &str) -> Option<&str> {
-    ["\"\"\"", "\\\"\\\"\\\"", "\\\"", "\\'", "\"", "'"]
+    let quotes = [
+        "\"\"\"",
+        "\\\"\\\"\\\"",
+        "\\\\\\\"",
+        "\\\"",
+        "\\'",
+        "\"",
+        "'",
+        "&quot;",
+        "&apos;",
+    ];
+    quotes
         .into_iter()
         .find(|quote| text.starts_with(quote))
         .map(|quote| &text[..quote.len()])
@@ -761,6 +837,11 @@ mod tests {
                 "Bearer ${__groovy(vars.get('token'))}",
             ),
             ("${unclosed hunter2", "«removed»"),
+            ("${__evalVar(password)}", "${__evalVar(password)}"),
+            (
+                "${__changeCase(${password},UPPER,)}",
+                "${__changeCase(${password},UPPER,)}",
+            ),
         ] {
             assert_eq!(clean_secret(value), clean, "{value}");
         }
@@ -836,6 +917,63 @@ mod tests {
             ("(password=ab)(SID=ORCL)", "(password=«removed»)(SID=ORCL)"),
             ("user[password]=hunter2&x=1", "user[password]=«removed»&x=1"),
             ("password[]=hunter2&x=1", "password[]=«removed»&x=1"),
+            (
+                "form[newPassword][first]=hunter2&x=1",
+                "form[newPassword][first]=«removed»&x=1",
+            ),
+            (
+                "form%5BnewPassword%5D%5Bfirst%5D=hunter2&x=1",
+                "form%5BnewPassword%5D%5Bfirst%5D=«removed»&x=1",
+            ),
+            (
+                "<arg0>&lt;password&gt;hunter2&lt;/password&gt;&lt;x&gt;1&lt;/x&gt;</arg0>",
+                "<arg0>&lt;password&gt;«removed»&lt;/password&gt;&lt;x&gt;1&lt;/x&gt;</arg0>",
+            ),
+            (
+                "&lt;ns:Password a=&quot;b&quot;&gt;&lt;![CDATA[hunter2]]&gt;&lt;/ns:Password&gt;",
+                "&lt;ns:Password a=&quot;b&quot;&gt;&lt;![CDATA[«removed»]]&gt;&lt;/ns:Password&gt;",
+            ),
+            (
+                "{&quot;password&quot;:&quot;hunter2&quot;,&quot;x&quot;:&quot;y&quot;}",
+                "{&quot;password&quot;:&quot;«removed»&quot;,&quot;x&quot;:&quot;y&quot;}",
+            ),
+            (
+                "&lt;name&gt;password&lt;/name&gt;&lt;value&gt;hunter2&lt;/value&gt;",
+                "&lt;name&gt;password&lt;/name&gt;&lt;value&gt;«removed»&lt;/value&gt;",
+            ),
+            (
+                "&lt;add key=&quot;password&quot; value=&quot;hunter2&quot;/&gt;",
+                "&lt;add key=&quot;password&quot; value=&quot;«removed»&quot;/&gt;",
+            ),
+            (
+                "&lt;add key=&quot;a&quot; value=&quot;1&quot;/&gt;&lt;add key=&quot;token&quot;/&gt;",
+                "&lt;add key=&quot;a&quot; value=&quot;1&quot;/&gt;&lt;add key=&quot;token&quot;/&gt;",
+            ),
+            (
+                "&lt;param name=&quot;password&quot;&gt;hunter2&lt;/param&gt;",
+                "&lt;param name=&quot;password&quot;&gt;«removed»&lt;/param&gt;",
+            ),
+            (
+                "q=%7B%22password%22%3A%20%22hunter2%22%2C%22x%22%3A1%7D",
+                "q=%7B%22password%22%3A%20%22«removed»%22%2C%22x%22%3A1%7D",
+            ),
+            ("q=%7B%22pwd%22%3A1234%7D", "q=%7B%22pwd%22%3A«removed»%7D"),
+            (
+                r#"{\\\"password\\\":\\\"hunter2\\\",\\\"x\\\":1}"#,
+                r#"{\\\"password\\\":\\\"«removed»\\\",\\\"x\\\":1}"#,
+            ),
+            (
+                r#"{\"password\":\"a\\\"b\",\"x\":1}"#,
+                r#"{\"password\":\"«removed»\",\"x\":1}"#,
+            ),
+            (
+                r#"{"resetPassword":true,"mfaToken":null,"pwd":"x"}"#,
+                r#"{"resetPassword":true,"mfaToken":null,"pwd":"«removed»"}"#,
+            ),
+            (
+                "/cart;jsessionid=1A2B?item=5",
+                "/cart;jsessionid=«removed»?item=5",
+            ),
             (
                 "password%5B0%5D=hunter2&x=1",
                 "password%5B0%5D=«removed»&x=1",
@@ -1021,6 +1159,8 @@ mod tests {
                 r#""access_token":"(?:[^"]+)""#,
             ),
             (r#""refresh_token":\w+"#, r#""refresh_token":\w+"#),
+            (r#""token":\s*"[^"]+""#, r#""token":\s*"[^"]+""#),
+            (r#""token":".{36}""#, r#""token":".{36}""#),
             (r#""password":"hunter2""#, r#""password":"«removed»""#),
         ] {
             assert_eq!(clean(check, Kind::Check), expected);
@@ -1048,6 +1188,17 @@ mod tests {
             "{value",
             "password=a;b",
             "'password'='${",
+            "\n",
+            "\u{b}\n",
+            "=\n \n",
+            "a/",
+            "=/",
+            "= /",
+            "password[password]",
+            "&lt;password",
+            "&quot;password&quot;",
+            "%22password%22%3A%20%20",
+            "&lt;value",
         ] {
             let text = piece.repeat(200_000 / piece.len());
             let started = std::time::Instant::now();

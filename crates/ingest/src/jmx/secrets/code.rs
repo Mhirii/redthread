@@ -56,7 +56,7 @@ impl Cleaner {
                         named = secret;
                         open = 0;
                     }
-                    '\n' if open == 0 && !goes_on(&clean) => named = secret,
+                    '\n' if open == 0 && ends_statement(&clean) => named = secret,
                     _ => {}
                 }
                 clean.push(letter);
@@ -94,18 +94,19 @@ fn quote(code: &str) -> Option<&'static str> {
 /// Groovy's `/text/`, where a value can stand. Elsewhere a slash divides.
 fn slashes(before: &str, code: &str) -> Option<&'static str> {
     let inside = code.strip_prefix('/')?;
-    let line = inside.split('\n').next()?;
     let starts = before
         .trim_end_matches([' ', '\t'])
         .ends_with(['=', '(', ',', ':', '+']);
-    (starts && line.contains('/')).then_some("/")
+    // The next slash is where the following look starts, so together they read the script once.
+    let end = inside.find(['/', '\n']).filter(|_| starts)?;
+    inside[end..].starts_with('/').then_some("/")
 }
 
-/// Whether the statement can't end here.
-fn goes_on(before: &str) -> bool {
-    before
-        .trim_end()
-        .ends_with(['=', '+', ',', '(', '[', '?', ':', '.'])
+/// Whether a line break after `before` ends the statement.
+fn ends_statement(before: &str) -> bool {
+    // Only this line. When it is blank, the break before it has already told.
+    let line = before.trim_end_matches(|letter: char| letter != '\n' && letter.is_whitespace());
+    !line.ends_with(['\n', '=', '+', ',', '(', '[', '?', ':', '.'])
 }
 
 /// Whether the text that comes next is a key or a variable name: `vars.get(`, `json[`.

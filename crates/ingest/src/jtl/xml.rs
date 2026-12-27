@@ -122,7 +122,8 @@ impl BufRead for Guard<'_> {
             1 => (Some(&self.head[0]), buffer.first()),
             _ => (Some(&self.head[0]), Some(&self.head[1])),
         };
-        let tag = second.is_some_and(|&b| b == b'/' || b.is_ascii_alphabetic());
+        // Whatever else follows the `<` is a damaged one. Comments and CDATA can hold any text.
+        let tag = second.is_some_and(|&b| b != b'!' && b != b'?');
         if first != Some(&b'<') || !tag {
             return Ok(buffer);
         }
@@ -466,6 +467,7 @@ impl<F: FnMut(&Row)> State<'_, F> {
         let mut success = None;
         // An attribute that can't be read isn't one the file doesn't have.
         let mut garbled = false;
+        let mut given = 0;
         for attribute in tag.attributes().with_checks(false) {
             let Ok(attribute) = attribute else {
                 garbled = true;
@@ -503,6 +505,10 @@ impl<F: FnMut(&Row)> State<'_, F> {
                 _ => continue,
             };
             self.saw(column);
+            // Two samples whose middle is lost look like one that has everything twice.
+            let bit = 1_u32 << column as u32;
+            garbled |= given & bit != 0;
+            given |= bit;
             let number = |ok: bool, broken: &mut bool| *broken |= !ok && !value.is_empty();
             let threads = || whole(value).and_then(|n| u32::try_from(n).ok());
             match column {
@@ -723,14 +729,19 @@ impl<F: FnMut(&Row)> State<'_, F> {
         let request = self
             .open
             .iter()
-            .find_map(|&index| Some((index, Within::of(&self.samples[index])?)));
+            .find_map(|&index| Within::of(&self.samples[index]));
+        let outermost = self
+            .open
+            .iter()
+            .copied()
+            .find(|&index| self.samples[index].row().kind == RowKind::Request);
         // The innermost open sample is the one that was cut. Those closed inside it are whole.
         let line = match self.open.pop() {
             Some(index) => {
                 let line = self.samples[index].line;
                 self.samples[index..self.used].rotate_left(1);
                 self.used -= 1;
-                if request.as_ref().is_some_and(|&(outer, _)| outer == index) {
+                if outermost == Some(index) {
                     // With their request gone, its sub-results must not pass for requests.
                     for sample in &self.samples[index..self.used] {
                         if sample.broken {
@@ -746,8 +757,8 @@ impl<F: FnMut(&Row)> State<'_, F> {
             None => line,
         };
         self.flush();
-        if let Some((_, request)) = request {
-            self.within = Some(request);
+        if request.is_some() {
+            self.within = request;
         }
         if at_end {
             self.tally.cut_off(line);

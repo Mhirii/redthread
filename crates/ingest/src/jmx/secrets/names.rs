@@ -46,8 +46,11 @@ const PARTS: [&str; 16] = [
     "geheimnis",
     "zugangsdaten",
 ];
-const WORDS: [&str; 13] = [
+const WORDS: [&str; 18] = [
     "pass",
+    "passw",
+    "psw",
+    "pswd",
     "pw",
     "mdp",
     "jwt",
@@ -60,10 +63,18 @@ const WORDS: [&str; 13] = [
     "otp",
     "totp",
     "jeton",
+    "cred",
+    "creds",
 ];
 /// Only when nothing else is in the name.
-const WHOLE: [&str; 8] = [
-    "auth", "xauth", "pin", "pincode", "codepin", "mfacode", "cred", "creds",
+const WHOLE: [&str; 7] = [
+    "auth",
+    "basicauth",
+    "xauth",
+    "pin",
+    "pincode",
+    "codepin",
+    "mfacode",
 ];
 /// What a `key` opens, against a key that only sorts or finds something.
 const KEY_KINDS: [&str; 18] = [
@@ -154,6 +165,10 @@ pub(super) fn is_secret_setting(name: &str) -> bool {
         || WHOLE.contains(&joined.as_str())
         || words.iter().any(short)
         || is("key") && KEY_KINDS.iter().any(|kind| is(kind))
+        || words.iter().any(|word| {
+            word.strip_suffix("key")
+                .is_some_and(|kind| KEY_KINDS.contains(&kind))
+        })
 }
 
 /// A name given by the person who wrote the script.
@@ -197,6 +212,13 @@ mod tests {
             "sessionKey",
             "Authentication",
             "X-Session",
+            "appkey",
+            "authkey",
+            "x-privatekey",
+            "sessionkey",
+            "psw",
+            "dbCreds",
+            "basicAuth",
             "otp",
             "code_pin",
             "Zugangsdaten",
@@ -208,6 +230,7 @@ mod tests {
             "productId",
             "keyword",
             "monkey",
+            "hotkey",
             "sortKey",
             "compass",
             "bypass",
