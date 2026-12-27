@@ -84,26 +84,26 @@ Rows marked * were in the first draft, or given to task 2 by the docs or the tas
 
 ## Acceptance criteria
 
-- [ ] On an empty database, the commands create a workspace and an admin, who can then log in in the browser. There is no sign-up.
-- [ ] Every closed route answers 401 without a token.
-- [ ] A user from another workspace gets the same 404 for a real ID as for one that never existed.
-- [ ] Only the auth layer can create an `AuthContext`.
-- [ ] An unknown email and a wrong password get the same answer.
-- [ ] The sixth failed login within 15 minutes is refused, even when spread over two servers.
-- [ ] A request that changes something is refused when it comes from another site.
-- [ ] The sessions page shows label, type, creation and last use, and marks the current session.
-- [ ] A revoked session can't refresh, and its access token stops working within 10 minutes.
-- [ ] Changing or resetting a password revokes all other sessions.
-- [ ] Two tabs refreshing at once stay logged in. Reusing an older refresh token revokes the session.
-- [ ] The cleanup job deletes sessions that ended more than 90 days ago, a period set in config, and keeps the rest.
-- [ ] A job whose worker is killed is finished by another worker.
-- [ ] `just dev` starts the real server in a worktree, its test user can log in there, and the stand-in is gone.
-- [ ] All three modes start, answer the health routes and stop cleanly.
-- [ ] No email, password or token appears in a log, metric or trace, and nothing is sent until OTLP is configured.
-- [ ] Both pages work in Chromium, Firefox and WebKit, in light and dark.
-- [ ] The binary serves the front end with the caching and 404 rules from `architecture.md`, and the first load stays within 150 kB.
-- [ ] The pages the binary serves carry a content security policy that blocks inline scripts and other sites' scripts, and both pages work under it in all three browsers.
-- [ ] No colour or duration is written outside the theme files.
+- [x] On an empty database, the commands create a workspace and an admin, who can then log in in the browser. There is no sign-up.
+- [x] Every closed route answers 401 without a token.
+- [x] A user from another workspace gets the same 404 for a real ID as for one that never existed.
+- [x] Only the auth layer can create an `AuthContext`.
+- [x] An unknown email and a wrong password get the same answer.
+- [x] The sixth failed login within 15 minutes is refused, even when spread over two servers.
+- [x] A request that changes something is refused when it comes from another site.
+- [x] The sessions page shows label, type, creation and last use, and marks the current session.
+- [x] A revoked session can't refresh, and its access token stops working within 10 minutes.
+- [x] Changing or resetting a password revokes all other sessions.
+- [x] Two tabs refreshing at once stay logged in. Reusing an older refresh token revokes the session.
+- [x] The cleanup job deletes sessions that ended more than 90 days ago, a period set in config, and keeps the rest.
+- [x] A job whose worker is killed is finished by another worker.
+- [x] `just dev` starts the real server in a worktree, its test user can log in there, and the stand-in is gone.
+- [x] All three modes start, answer the health routes and stop cleanly.
+- [x] No email, password or token appears in a log, metric or trace, and nothing is sent until OTLP is configured.
+- [x] Both pages work in Chromium, Firefox and WebKit, in light and dark.
+- [x] The binary serves the front end with the caching and 404 rules from `architecture.md`, and the first load stays within 150 kB.
+- [x] The pages the binary serves carry a content security policy that blocks inline scripts and other sites' scripts, and both pages work under it in all three browsers.
+- [x] No colour or duration is written outside the theme files.
 
 ## Tests
 
@@ -174,6 +174,7 @@ Versions and licences read from crates.io and npm on 2026-12-27. `clap`, `serde`
 | Front end, already locked | TanStack Router and Query, Base UI | MIT |
 | Tests | Playwright 1.66 | Apache-2.0 |
 
+- TanStack Router depends on `isbot`, under the Unlicense. Ahmed approved adding that licence to the npm list on 2026-12-27. The Rust list already had it, and `isbot` doesn't end up in the files we ship.
 - Worker recovery is off by default in `graphile_worker`, so we turn it on.
 - The default TLS option of sqlx and `graphile_worker` brings in `webpki-roots`, whose licence isn't on our list. We use the system's certificates.
 
@@ -188,6 +189,7 @@ Versions and licences read from crates.io and npm on 2026-12-27. `clap`, `serde`
 - **Knowing a session ID** is enough to end that session, because a wrong secret is treated as an old one. IDs are in the logs, so whoever reads those can log people out, but never in.
 - **Secret settings** (`DATABASE_URL`, `JWT_KEY`) have no command-line flag, because other users of the machine can see those.
 - **Command output** is plain text in the code, not in the text file, because only the operator sees it.
+- **The two pages** are plain and functional with neutral tokens, because the design is being redone.
 
 ### Docs to fix
 
@@ -198,6 +200,7 @@ Versions and licences read from crates.io and npm on 2026-12-27. `clap`, `serde`
 | `architecture.md` | One row per session can't recognise a token replaced several refreshes ago, and HTTPS isn't mentioned | Document both choices above |
 | `domain.md` | Every table carries `workspace_id`, but users and sessions belong to no workspace | "Every table holding workspace data" |
 | `domain.md` | The schema uses `chrono` | `Timestamp` from `jiff` |
+| `domain.md` | It says IDs come from the `uuid` crate | `core` has its own small ID type |
 | `quality.md` | Doesn't say the fast set needs Docker | Say so |
 | `tasks.md` | Doesn't show the pieces moved above | Add them to tasks 6, 8, 11 and 22 |
 
@@ -207,9 +210,45 @@ Versions and licences read from crates.io and npm on 2026-12-27. `clap`, `serde`
 
 ## Evidence
 
-Filled in at the end: how each acceptance criterion was shown to be true.
+Checked on 2026-12-27, on macOS unless stated. Rust tests are in `tests/`, unless another file is named. Browser tests are in `web/e2e/` and run the real release binary in three browsers, light and dark.
+
+| Criterion | How it was shown |
+|---|---|
+| Commands create a workspace and an admin, no sign-up | `the_commands_create_an_admin_on_an_empty_database` in `binary.rs`, "an admin made by the commands logs in" in the browser, and `the_public_routes_are_exactly_the_approved_ones` |
+| Closed routes answer 401 | `closed_routes_refuse_strangers`, over every route in the table |
+| Same 404 for another workspace | `closed_routes_show_nothing_of_another_workspace` |
+| Only the auth layer creates an `AuthContext` | Its fields are private to `crates/service/src/auth.rs`, so anything else doesn't compile |
+| Unknown email and wrong password look the same | `a_wrong_email_and_a_wrong_password_look_the_same` |
+| Sixth failed login refused, over two servers | `the_sixth_failed_login_is_refused`, and `two_servers_work_as_one` with two processes |
+| Changes from another site refused | `a_change_from_another_site_is_refused` |
+| Sessions page | `sessions_say_what_they_are`, and `pages.test.tsx` for what is shown |
+| Revoked sessions | `a_revoked_session_cannot_refresh`, and "one session is revoked" in the browser. Access tokens last 10 minutes. |
+| Changing or resetting a password | `changing_a_password_ends_the_other_sessions`, `resetting_a_password_ends_every_session` |
+| Two tabs, and a reused token | `two_tabs_refreshing_at_once_stay_logged_in`, `an_old_refresh_token_revokes_the_session` |
+| Cleanup | `cleanup_deletes_only_what_ended_long_ago` |
+| Killed worker | `a_killed_workers_job_is_finished_by_another` in `binary.rs`, with real processes |
+| `just dev` | `scripts/dev/environment.test.mjs`, and logging in by hand at the worktree's address |
+| Three modes | `all_three_modes_start_answer_and_stop` in `binary.rs` |
+| No secrets in telemetry | `telemetry_holds_no_secrets` in `binary.rs`, against a fake collector |
+| Nothing sent until OTLP is configured | The real server ran for 13 s under requests. Address unset: its only connection was to Postgres. Address set: 8 connections to the collector. |
+| Both pages in three browsers, light and dark | `sessions.spec.mjs`. How they look is not tested, because the design is being redone. |
+| Delivery and first load | `front_end.rs`, `delivery.spec.mjs`, and the bundle budget check: 134.5 kB for the sessions page, the heavier one |
+| Content security policy | "injected scripts don't run", with a control showing that they do without the policy. Every browser test fails on a violation. |
+| Colours and durations | Searched `web/src` outside the theme files and found none. No automatic check. |
+
+**Different from the plan**
+
+- Everyone shares one refresh in a tab, and only a refused refresh logs out. A server error is shown instead.
+- No code of ours for a missing chunk: TanStack Router already reloads the page once, and a browser test shows that it doesn't loop. In Safari it does so once per tab instead of once per update; after that the page asks to be reloaded.
+- `@tanstack/router-plugin` came with the router: it generates the file-based routes `frontend.md` asks for.
+- The bundle budget check now counts the heaviest page too, since each page is a chunk of its own. It is stricter than before.
+- The killed-worker test failed on a busy machine, because it added its job before the queue was installed. The test was fixed.
+- Removing a worktree sometimes left Vite's cache behind in `web/.vite`, the failure task 1 saw once. Reproduced, and fixed in the cleanup.
+- Rust tests from two worktrees take turns, because their throwaway databases have the same names.
+- The two sub-session steps ran as subagents of this session.
 
 ## Noticed, not done
 
 - Changing a password doesn't limit wrong guesses of the current one. Someone at an unlocked browser could keep trying. The plan only limits logins.
+- The front end look in `frontend.md` is being redone by Ahmed. The pages only use neutral tokens until then.
 - The architecture test counts dependencies that are only declared for WebAssembly, so `core` can't use the `uuid` crate. Its IDs have their own small text form instead.

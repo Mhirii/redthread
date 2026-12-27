@@ -31,6 +31,9 @@ fn the_public_routes_are_exactly_the_approved_ones() {
         [
             ("GET", "/healthz"),
             ("GET", "/readyz"),
+            // The front end's files. Unknown paths outside the API are tested in front_end.rs.
+            ("GET", "/"),
+            ("GET", "/assets/{*path}"),
             ("POST", "/api/auth/login"),
             ("POST", "/api/auth/refresh"),
         ]

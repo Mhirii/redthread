@@ -14,7 +14,7 @@ const CHECKS = {
   clippy: { run: "cargo clippy --workspace --all-targets --locked -- -D warnings" },
   postgres: { run: "node scripts/dev/ensure-postgres.mjs" },
   "rust tests": {
-    run: "cargo nextest run --workspace --locked",
+    run: "node scripts/dev/rust-tests.mjs",
     after: ["clippy", "postgres"],
   },
   "rust licences": { run: "cargo deny --log-level error check licenses bans sources" },
@@ -39,6 +39,12 @@ const CHECKS = {
     run: "node --test scripts/dev/environment.test.mjs",
     // It builds the server too, so it waits for the others to finish with cargo.
     after: ["packages", "rust tests"],
+    heavy: true,
+  },
+  playwright: {
+    run: "node scripts/e2e.mjs",
+    // It builds both again, and the budget check writes the same front end files.
+    after: ["packages", "bundle budget", "rust tests", "worktree environments"],
     heavy: true,
   },
 };

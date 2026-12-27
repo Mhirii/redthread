@@ -35,10 +35,13 @@ export async function deleteData(entry) {
   deleteEntry(entry.name);
 }
 
-// Vite can write its cache back while its folder is being deleted. Only that
-// goes, and the folders it leaves empty: any other file may be someone's work.
+// Vite can write its cache back while its folder is being deleted, straight into web/ once
+// package.json is gone, and the router's plugin its temporary files. Only those go, and the
+// folders they leave empty: any other file may be someone's work.
 export function removeLeftovers(folder) {
-  rmSync(join(folder, "web", "node_modules"), { recursive: true, force: true });
+  for (const generated of ["node_modules", ".vite", ".tanstack"]) {
+    rmSync(join(folder, "web", generated), { recursive: true, force: true });
+  }
   for (const empty of [join(folder, "web"), folder]) {
     try {
       rmdirSync(empty);

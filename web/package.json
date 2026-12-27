@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/compress.mjs",
     "budget": "node scripts/budget.mjs",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
@@ -15,13 +15,18 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@base-ui/react": "1.10.0",
+    "@tanstack/react-query": "5.108.10",
+    "@tanstack/react-router": "1.172.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@babel/core": "8.1.9",
+    "@playwright/test": "1.66.1",
     "@rolldown/plugin-babel": "0.3.2",
     "@tailwindcss/vite": "4.3.5",
+    "@tanstack/router-plugin": "1.170.3",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.4.0",

@@ -11,7 +11,7 @@ Login first, so nothing is ever built without it. Then the parser, then a check 
 | Order | Task | Priority | Needs | Status |
 |---|---|---|---|---|
 | 1 | Repo, CI and synthetic test data | P1 | - | done |
-| 2 | Login, sessions page, workspaces and permission checks | P1 | 1 | to do |
+| 2 | Login, sessions page, workspaces and permission checks | P1 | 1 | done |
 | 3 | JTL and JMX parsing: user actions, nesting, label matching | P1 | 1 | to do |
 | 4 | Script model: variables, dependencies, self-check | P1 | 3 | to do |
 | 5 | Reality check: `anonymize`, detection on real runs with text output only, and a Heimr trial | P1 | 4 | to do |
@@ -36,6 +36,15 @@ Login first, so nothing is ever built without it. Then the parser, then a check 
 | 24 | Datadog, k6, multiplayer, client branding, then SSO and SaaS | P3 | v1 | to do |
 
 Task 7 can run in parallel with 3 to 6. The phases below give the detail.
+
+**Moved out of task 2**, to the task that first needs them:
+
+| Task | Also brings |
+|---|---|
+| 6 | Projects, campaigns and runs, and roles on a project; the S3 client and its storage tests; the container image, production Compose, licences file and smoke test; the full multi-replica test; a trace that follows a job through the queue; the local Grafana stack and dashboard; the check that migrations apply to the previous version |
+| 8 | Final look of the login and sessions pages, theme switch, Plain tone, operator's text file, About page, automated contrast check |
+| 11 | MCP tokens on the sessions page, and telling people from agents |
+| 22 | The page to manage people |
 
 **Phase 1: login and parsing work for real**
 

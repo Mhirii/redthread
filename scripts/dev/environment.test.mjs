@@ -55,9 +55,11 @@ const pidsOf = (name) => Object.values(entryOf(name).processes).map((record) => 
 
 // What Vite sometimes does while its folder is being deleted.
 const writeCacheBack = (name) => {
-  const cache = join(folderOf(name), "web", "node_modules", ".vite");
-  mkdirSync(cache, { recursive: true });
-  writeFileSync(join(cache, "lock"), "");
+  for (const place of [["node_modules", ".vite"], [".vite"], [".tanstack"]]) {
+    const cache = join(folderOf(name), "web", ...place);
+    mkdirSync(cache, { recursive: true });
+    writeFileSync(join(cache, "lock"), "");
+  }
 };
 
 const git = (cwd, ...args) =>
@@ -335,7 +337,7 @@ describe("worktree environments", () => {
   it("reloads through Caddy, even after another route changes", async () => {
     const client = (await get(one, "/@vite/client")).body;
     const token = client.match(/wsToken = "([^"]*)"/)?.[1] ?? "";
-    for (const module of ["/src/main.tsx", "/src/App.tsx"])
+    for (const module of ["/src/main.tsx", "/src/ui/LoginPage.tsx"])
       assert.equal((await get(one, module)).status, 200);
 
     const socket = new WebSocket(`ws://${one}.localhost:${port}/?token=${token}`, "vite-hmr");
@@ -357,12 +359,13 @@ describe("worktree environments", () => {
       await sleep(500);
       assert.equal(socket.readyState, WebSocket.OPEN, "the config reload closed the socket");
 
-      appendFileSync(join(folderOf(one), "web", "src", "App.tsx"), "\n// changed\n");
+      appendFileSync(join(folderOf(one), "web", "src", "ui", "LoginPage.tsx"), "\n// changed\n");
       await until(
         () =>
           messages.some(
             (message) =>
-              message.type === "update" && message.updates.some((u) => u.path === "/src/App.tsx"),
+              message.type === "update" &&
+              message.updates.some((u) => u.path === "/src/ui/LoginPage.tsx"),
           ),
         "the update",
         10_000,

@@ -1,7 +1,16 @@
 // Fails on any npm licence outside the allowed list. deny.toml does the same for Rust.
 import { execFileSync } from "node:child_process";
 
-const SHIPPED = ["0BSD", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0", "ISC", "MIT"];
+const SHIPPED = [
+  "0BSD",
+  "Apache-2.0",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "CC0-1.0",
+  "ISC",
+  "MIT",
+  "Unlicense",
+];
 // Build tools that never reach the product.
 const TOOLS = [...SHIPPED, "BlueOak-1.0.0", "CC-BY-4.0", "MPL-2.0"];
 

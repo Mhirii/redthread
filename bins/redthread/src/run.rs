@@ -56,6 +56,7 @@ fn read_web(web: Web) -> Result<(JwtKey, WebSettings)> {
     let settings = WebSettings {
         public_url,
         trusted_proxies: web.trusted_proxies.into(),
+        front_end: redthread_api::built_front_end,
     };
     Ok((key, settings))
 }

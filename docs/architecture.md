@@ -53,6 +53,7 @@ Redthread must be sellable with no licence to buy and no third-party logo or "ma
 - Assets are pre-compressed at build time with Brotli and gzip.
 - Hashed assets are cached forever. `index.html` is never cached.
 - Unknown paths return `index.html`, except under `/api`, `/mcp` and the assets path, which return a real 404.
+- A strict content security policy blocks inline scripts, other sites' scripts and framing.
 - During a rolling update, an old page can ask for a file the new version doesn't have. When a chunk fails to load, reload the page once.
 
 ## Scaling
@@ -107,7 +108,7 @@ From the first endpoint, with OpenTelemetry for all three signals.
 Built first, so no feature is written without it and patched later.
 
 - Email and password login, with JWTs for the session.
-- Service functions take an `AuthContext` that only the auth layer can create. Forgetting the user is then a compile error, not a hole found later.
+- Service functions take an `AuthContext` that only the auth layer can create. Forgetting the user is then a compile error, not a hole found later. Login, refresh, background jobs and the commands typed on the server have no user, so they are the exceptions. Jobs and commands sit in types of their own that the API never receives.
 - Routes are closed by default. The few public ones, such as login, are on an explicit list.
 - A CI test calls every route without a token and with a user from another workspace, and expects a refusal.
 - Passwords are hashed with Argon2id, and login attempts are rate limited.
@@ -120,11 +121,12 @@ Built first, so no feature is written without it and patched later.
   - "Log out everywhere else" button. Changing or resetting a password revokes all other sessions.
   - Revoked entries are marked, not deleted right away, and tokens are stored hashed.
   - **One row per session, not per token.** Refreshing swaps the token hash in the same row, so the table grows with logins and not with every refresh.
-  - If an already replaced refresh token is used again, treat it as stolen and revoke that session. Allow a few seconds of overlap, so two browser tabs refreshing at once don't trigger it.
+  - If an already replaced refresh token is used again, treat it as stolen and revoke that session. The previous token keeps working for 10 seconds, so two browser tabs refreshing at once don't trigger it. The row only knows the last two tokens, so any other secret counts as an old one: knowing a session ID is enough to end that session, but never to get in.
   - **Cleanup:** an hourly worker job deletes sessions that expired or were revoked longer ago than the retention period. The default is 90 days, set in config. Index the columns it filters on.
-  - Users only see their own sessions. An admin can revoke all sessions of a user, for example when someone leaves.
-- No open sign-up: the first admin is created at install and adds the others.
-- Password reset by email, SSO and two-factor wait. In v0 an admin resets passwords.
+  - Users only see their own sessions. When someone leaves, resetting their password revokes all their sessions and keeps them out.
+- No open sign-up. In v0, people are managed with commands on the server: `workspace create`, `user add`, `user set-role` and `user reset-password`. A page comes with role management.
+- **HTTPS** is handled by the operator's own proxy, whose address goes in config so that rate limits see the real client. Plain HTTP only works on `localhost`, unless a setting allows it. Cookies are `Secure` when the public address is HTTPS.
+- Password reset by email, SSO and two-factor wait.
 
 ## Workspace layout
 
