@@ -1,4 +1,16 @@
-import { button, expect, heading, logIn, password, submitLogin, test, text } from "./fixtures.mjs";
+import { randomUUID } from "node:crypto";
+
+import {
+  button,
+  expect,
+  heading,
+  logIn,
+  manage,
+  password,
+  submitLogin,
+  test,
+  text,
+} from "./fixtures.mjs";
 
 const revokeButtons = (page) =>
   page.getByRole("button", { name: new RegExp(`^${text.sessions.revoke} `) });
@@ -14,6 +26,14 @@ test("a wrong password is refused, and the right one logs in", async ({ page, em
   await submitLogin(page, email, password);
   await expect(heading(page, text.sessions.title)).toBeVisible();
   await expect(page.getByText(text.sessions.current, { exact: true })).toBeVisible();
+});
+
+test("an admin made by the commands logs in", async ({ page, email }) => {
+  const workspace = `Team ${randomUUID()}`;
+  manage(["workspace", "create", workspace]);
+  manage(["user", "set-role", email, workspace, "admin"]);
+
+  await logIn(page, email);
 });
 
 test("logging in works with the keyboard alone", async ({ page, email }) => {

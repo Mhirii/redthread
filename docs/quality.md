@@ -53,6 +53,7 @@ GitHub runs a short, cheap check. The slow work runs locally, so CI fits in half
 
 **Fast set, local**
 
+- Docker must be running: the Rust tests use the shared development Postgres, with a throwaway database per test. Worktrees take turns.
 - rustfmt and Oxfmt in check mode, Oxlint with type-aware rules
 - clippy on the whole workspace, all targets, warnings denied, `unwrap` denied outside tests
 - All Rust tests with nextest: units, proptest, insta snapshots, and every synthetic scenario

@@ -17,7 +17,7 @@ Workspace
 - **Each run keeps its own JMX**, because scripts change during a campaign. Identical files are stored once. If two runs being compared have different JMX files, the comparison says so. In v1, the difference becomes a Change card, and renamed labels can be mapped to each other.
 - **A run can hold several JTLs and logs**, for distributed tests. Each file records which injector it came from and a clock offset, zero by default. Measuring and correcting the offset waits for v1.
 - Roles are view, edit and admin, granted on a workspace or a project. v0 stores the role and checks it in the service layer; the management UI can wait.
-- Every table carries `workspace_id`, so a workspace can become a tenant later.
+- Every table holding workspace data carries `workspace_id`, so a workspace can become a tenant later.
 
 ## Visibility
 
@@ -163,23 +163,23 @@ It is computed from the board, never stored as its own object, so it cannot go s
 
 ## Core schema
 
-A starting sketch for the `core` crate. `Uuid` and `DateTime<Utc>` come from the usual `uuid` and `chrono` crates. Add the derives.
+A starting sketch for the `core` crate. `Timestamp` comes from `jiff`. IDs are 128 bits, written the way UUIDs are, with a small type of our own in `core`: the `uuid` crate declares dependencies that do I/O. Add the derives.
 
 ```rust
-pub struct NodeId(pub Uuid);
-pub struct LinkId(pub Uuid);
-pub struct RunId(pub Uuid);
-pub struct CampaignId(pub Uuid);
-pub struct UserId(pub Uuid);
-pub struct FileId(pub Uuid);
-pub struct ProposalId(pub Uuid);
+pub struct NodeId(pub u128);
+pub struct LinkId(pub u128);
+pub struct RunId(pub u128);
+pub struct CampaignId(pub u128);
+pub struct UserId(pub u128);
+pub struct FileId(pub u128);
+pub struct ProposalId(pub u128);
 
 pub struct Millis(pub u64);
 pub struct Ratio(pub f64); // 0.0..=1.0, never a percentage
 
 pub struct TimeWindow {
-    pub start: DateTime<Utc>,
-    pub end: DateTime<Utc>,
+    pub start: Timestamp,
+    pub end: Timestamp,
 }
 
 pub enum TimeSource { Data, Human, InheritedFromCard, FileName, Ai }
@@ -210,7 +210,7 @@ pub enum EvidenceContent {
 
 pub enum Visibility { Public, Internal, Private { owner: UserId } }
 
-pub struct Verification { pub by: UserId, pub at: DateTime<Utc> } // always a person
+pub struct Verification { pub by: UserId, pub at: Timestamp } // always a person
 
 pub struct Node {
     pub id: NodeId,
@@ -270,7 +270,7 @@ pub enum Op {
 pub struct OpRecord {
     pub seq: u64, // per campaign, strictly increasing
     pub campaign: CampaignId,
-    pub at: DateTime<Utc>,
+    pub at: Timestamp,
     pub actor: Actor,
     pub from_proposal: Option<ProposalId>,
     pub op: Op,
@@ -300,7 +300,7 @@ pub enum Target { Node(NodeId), Link(LinkId), Proposal(ProposalId) }
 pub struct Message {
     pub target: Target,
     pub actor: Actor,
-    pub at: DateTime<Utc>,
+    pub at: Timestamp,
     pub body: String,
 }
 
@@ -308,8 +308,8 @@ pub enum RequestKind { Ask, Reverify, Reconcile }
 pub enum RequestStatus { Queued, Claimed, Done, Failed }
 
 /// What the JMX says will happen. Belongs to one JMX file, not to a run.
-pub struct ElementId(pub Uuid);
-pub struct DependencyId(pub Uuid);
+pub struct ElementId(pub u128);
+pub struct DependencyId(pub u128);
 
 pub enum ElementKind { ThreadGroup, Transaction { parent_sample: bool }, Controller, Sampler }
 

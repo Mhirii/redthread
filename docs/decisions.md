@@ -44,6 +44,7 @@ One line per decision, and why. Read this before proposing an alternative. To ch
 | Our own `physics` crate, not a physics engine | Small, and shared by later effects |
 | Zustand and TanStack Query, not Redux | Smaller and simpler, with server data kept apart |
 | Oxlint and Oxfmt, not Biome | Real type-aware checks |
+| `jiff` for time, never `chrono` | Works with sqlx and `ts-rs`, and one time library is enough |
 | Types from `ts-rs`, not OpenAPI | `openapi-typescript` breaks on TypeScript 7 |
 | proptest, not Hegel | Hegel is still in beta |
 | Default linker, not Wild or mold | The gain is milliseconds |
@@ -52,6 +53,8 @@ One line per decision, and why. Read this before proposing an alternative. To ch
 
 | Decision | Why |
 |---|---|
+| People are managed by commands on the server in v0, not in the app | No extra page, routes or second kind of admin. The catch: adding a colleague takes access to the server. |
+| `just check` needs Docker | Login is tested on a real Postgres |
 | A written and approved plan before any code | Keeps scope tight |
 | Heavy checks run locally, GitHub runs a short set | Limited free CI minutes |
 | Slower benchmarks warn, they don't fail | A feature may be worth its cost |

@@ -12,6 +12,15 @@ export { expect, text };
 export const password = "correct horse battery staple";
 const otherBrowser = "Mozilla/5.0 (Windows NT 10.0; rv:140.0) Gecko/20100101 Firefox/140.0";
 
+/** Runs one of the binary's own commands, as an operator would. */
+export function manage(args, input = "") {
+  execFileSync(process.env.E2E_BINARY, args, {
+    input,
+    env: { DATABASE_URL: process.env.E2E_DATABASE_URL },
+    stdio: ["pipe", "ignore", "pipe"],
+  });
+}
+
 export const test = base.extend({
   // Failed logins are counted per address, so tests must not share one.
   address: async ({}, use) => {
@@ -21,11 +30,7 @@ export const test = base.extend({
   // Made by the binary's own command, like any user.
   email: async ({}, use) => {
     const email = `e2e-${randomUUID()}@example.com`;
-    execFileSync(process.env.E2E_BINARY, ["user", "add", email], {
-      input: `${password}\n`,
-      env: { DATABASE_URL: process.env.E2E_DATABASE_URL },
-      stdio: ["pipe", "ignore", "pipe"],
-    });
+    manage(["user", "add", email], `${password}\n`);
     await use(email);
   },
 
