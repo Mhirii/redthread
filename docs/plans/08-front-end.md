@@ -1,6 +1,6 @@
 # 8. Full front end on the fake backend
 
-Status: draft
+Status: approved
 
 **Time limit: Friday 8 January 2027.** What isn't merged that evening is cut or moved, in the order under [If time runs out](#if-time-runs-out).
 
@@ -10,7 +10,7 @@ Every screen drawn in `design/` works in the browser with made-up data, looks li
 
 ## Decisions
 
-The first is settled. The others have a recommendation, and approving the plan approves them.
+Ahmed settled the first. The managing session took the others on the night of 27 to 28 December 2026, under Ahmed's words from that night, and Ahmed reviews them afterwards.
 
 | # | Question | Recommendation |
 |---|---|---|
@@ -26,7 +26,7 @@ The first is settled. The others have a recommendation, and approving the plan a
 | 10 | Low effects needs a manual switch "in settings", and Settings isn't drawn. | **Put the Toggle in the Keys dialog of the board.** It is remembered in this browser, since it depends on the machine and not on the person. |
 | 11 | "On the same clock": three measurements of an opened card on one time axis. Only the prototype has it, no list names it. | **Build it** in pull request 5. It shows what came first, which is what a cause depends on. |
 | 12 | "Shorter and simpler", a button on each report paragraph. Also only in the prototype. | **Later, with the built-in AI (21).** An AI has to write the shorter text. |
-| 13 | `domain.md` wants buttons for undo and redo. The design has keys and the toast. | **No buttons**, with a line in `decisions.md`. |
+| 13 | `domain.md` wants buttons for undo and redo. The design has keys and the toast. | **Build them**, as two IconButtons in the corner tools, in pull request 5. Without them, someone using only the mouse can't undo once the toast is gone. |
 | 14 | May a ruled out card get new links? The prototype refuses, task 7's draft allows both. | **Refuse on screen** and say why. Reopen the card first. |
 
 **The reality check.** Ahmed lifted the rule that the front end waits for it: "you can start the frontend with or without that check, I will review tomorrow anyway". The check itself stays in task 5. The lines that change are `decisions.md` 14 and `tasks.md` 5, 20, 45, 62, 70, 71 and 76. `design-docs` changes them (its rows N2, N4 and N5), so this task doesn't.
@@ -146,7 +146,7 @@ Done when:
 - Editing a card's title and text in place. A card the client already sees keeps its old text there until someone checks the new one.
 - "On the same clock"
 - The Discussion and History tabs
-- Undo and redo, by key and from the toast, since this is the first pull request that changes a card
+- Undo and redo, by key, from the toast and with two buttons in the corner tools, since this is the first pull request that changes a card
 
 Done when:
 
@@ -274,7 +274,7 @@ Nothing from `design/` or phase 2 is dropped without a line here.
 |---|---|---|
 | Clean and Detective | Later, once most of the project works. `design-docs` proposes a row after task 12. | Decision 1. [What they need](#clean-and-detective-later) |
 | Parse results view with the script tree, projects, campaigns, runs | 6 | Not drawn, and `HANDOFF.md` says to ask |
-| Banish and obliterate dialogs | 6, proposed | No task names them, and they belong to the projects page |
+| Banish and obliterate dialogs | 9 | `design-docs` adds them there |
 | Real storage, live updates, what a viewer sees | 9 | Needs the server |
 | SLA settings page | 10 | Not drawn |
 | MCP tokens on the sessions page | 11 | Already placed there |
@@ -409,7 +409,6 @@ All are MIT, checked on npm. Current docs are read again before each one is used
 | `architecture.md` | How the operator's text file works, and its place in the configuration | 2 |
 | `frontend.md` | Where arranging runs, how the 350 kB is checked | 3 |
 | `architecture.md`, `development.md` | WASM in the build and in the setup, the two policy additions | 4, 6 |
-| `domain.md` | No undo buttons | 5 |
 | `decisions.md` | One line for each approved decision above | The one that uses it |
 
 ## Steps
@@ -436,7 +435,7 @@ Never cut: keyboard, accessibility, undo, the marker tests, and the rule on plac
 ## Risks and assumptions
 
 - **Task 7 decides the types.** If they differ from "Data model" in `HANDOFF.md`, pull requests 3 to 10 follow the types, and I list what changed.
-- **Time left out of the numbers has no place in task 7's draft.** 8 and 9 draw it. Task 7 should add it, or say where it belongs.
+- **Time left out of the numbers has no place in task 7's draft.** 8 and 9 draw it. Task 7 is asked to add it, and these follow its types.
 - **`design-docs` isn't approved yet.** Decisions 7 and 8 lean on it. Rows here follow what is approved there.
 - **The limit is tight.** It assumes task 7 is merged by 30 December and pull requests are reviewed within a day. `just merge-check` takes about 30 minutes, ten times.
 - **WASM size is unknown.** The first step of pull request 4 is a small rope, measured before anything is built on it.
@@ -452,5 +451,4 @@ Filled in per pull request.
 ## Noticed, not done
 
 - No task builds the Settings page.
-- No task names the banish and obliterate dialogs, though they are in v0.
 - The italic of Old Standard TT is in `design/fonts/`, but no style there uses it.
