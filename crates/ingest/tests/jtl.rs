@@ -252,6 +252,28 @@ fn no_header_with_fewer_columns() {
 }
 
 #[test]
+fn no_header_and_requests_without_an_address() {
+    let line = |url: &str| format!("{T};38;a;200;OK;G 1-1;text;true;;155;{url};35;0;25\n");
+    let text = [line("http://h.test/a"), line(""), line("")].concat();
+    let (summary, rows) = parse(text);
+    assert!(!summary.missing.contains(&Column::Url));
+    assert_eq!(rows[0].url, Some("http://h.test/a".into()));
+    assert_eq!(rows[1].url, None);
+    assert_eq!(rows[1].numbers[4..], [Some(35), Some(0), Some(25)]);
+}
+
+#[test]
+fn every_missing_column_says_what_to_do() {
+    for column in Column::ALL {
+        assert!(column.setting().starts_with("jmeter.save.saveservice."));
+        assert_eq!(column.turns_off().is_none(), column.required(), "{column}");
+    }
+    let setting = "jmeter.save.saveservice.sent_bytes";
+    assert_eq!(Column::SentBytes.setting(), setting);
+    assert_eq!(Column::SentBytes.turns_off(), Some("sent data"));
+}
+
+#[test]
 fn not_results() {
     assert_eq!(fails("hello,world\nfoo,bar\n"), Error::NotAJtl { line: 1 });
     assert_eq!(fails("\n\n"), Error::NotAJtl { line: 1 });
@@ -1067,6 +1089,64 @@ fn samples_after_the_end_of_the_results() {
     let (summary, rows) = parse(text);
     assert_eq!(labels(&rows), ["a", "b"]);
     assert_eq!(summary.broken, 0);
+}
+
+#[test]
+fn samples_inside_something_unknown_are_counted() {
+    let (a, b) = (sample("a", "OK", ""), sample("b", "OK", ""));
+    for (body, rows, broken) in [
+        (format!("{a}<x>\n{b}{b}</x>\n{a}"), 2, 2),
+        // Never closed, so everything after it is inside, and its own damage counts once.
+        (format!("{a}<x>\n{b}{b}{b}"), 1, 4),
+    ] {
+        let (summary, _) = parse_with(xml(&body).as_bytes(), &accept()).unwrap();
+        assert_eq!((summary.rows, summary.broken), (rows, broken), "{body}");
+        assert_eq!(summary.nested, 0);
+    }
+}
+
+#[test]
+fn a_garbled_first_sample_is_only_broken() {
+    let good = sample("a", "OK", "");
+    for bad in [
+        good.replace("s=\"true\"", "s=true"),
+        good.replace("lb=\"a\"", "lb=\"&nothing;\""),
+    ] {
+        let text = xml(&format!("{bad}{good}"));
+        let (summary, _) = parse_with(text.as_bytes(), &accept()).unwrap();
+        assert_eq!((summary.rows, summary.broken), (1, 1), "{bad}");
+        // The first one that can be read still has to hold every required column.
+        let text = xml(&format!("{bad}{}", good.replace("s=\"true\"", "")));
+        assert!(matches!(
+            parse_with(text.as_bytes(), &accept()).unwrap_err(),
+            Error::MissingColumn {
+                column: Column::Success,
+                ..
+            }
+        ));
+    }
+}
+
+#[test]
+fn sub_results_of_a_broken_request_are_nested() {
+    let request = sample("a", "OK", &sample("a-0", "OK", ""));
+    let text = xml(&request.replacen("t=\"5\"", "t=\"x\"", 1));
+    let text = text.replacen(
+        "<testResults version=\"1.2\">\n",
+        &format!("<testResults version=\"1.2\">\n{}", sample("b", "OK", "")),
+        1,
+    );
+    let (summary, rows) = parse_with(text.as_bytes(), &accept()).unwrap();
+    assert_eq!(labels(&rows), ["b"]);
+    assert_eq!((summary.nested, summary.broken), (1, 1));
+}
+
+#[test]
+fn many_runs_in_one_file() {
+    let runs = 2_000;
+    let one = format!("<testResults version=\"1.2\">\n{}", sample("a", "OK", ""));
+    let (summary, _) = parse(one.repeat(runs));
+    assert_eq!((summary.rows, summary.broken), (runs as u64, 0));
 }
 
 #[test]

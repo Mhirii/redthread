@@ -28,7 +28,7 @@ fn words(name: &str) -> Vec<String> {
 }
 
 /// Also found inside a longer word, such as `accesstoken`.
-const PARTS: [&str; 14] = [
+const PARTS: [&str; 16] = [
     "password",
     "passwd",
     "passwort",
@@ -43,8 +43,10 @@ const PARTS: [&str; 14] = [
     "sessionid",
     "sessid",
     "accesskey",
+    "geheimnis",
+    "zugangsdaten",
 ];
-const WORDS: [&str; 10] = [
+const WORDS: [&str; 13] = [
     "pass",
     "pw",
     "mdp",
@@ -55,11 +57,16 @@ const WORDS: [&str; 10] = [
     "bearer",
     "signature",
     "sig",
+    "otp",
+    "totp",
+    "jeton",
 ];
 /// Only when nothing else is in the name.
-const WHOLE: [&str; 6] = ["auth", "xauth", "pin", "pincode", "cred", "creds"];
+const WHOLE: [&str; 8] = [
+    "auth", "xauth", "pin", "pincode", "codepin", "mfacode", "cred", "creds",
+];
 /// What a `key` opens, against a key that only sorts or finds something.
-const KEY_KINDS: [&str; 17] = [
+const KEY_KINDS: [&str; 18] = [
     "access",
     "account",
     "api",
@@ -73,6 +80,7 @@ const KEY_KINDS: [&str; 17] = [
     "master",
     "private",
     "secret",
+    "session",
     "shared",
     "signing",
     "storage",
@@ -93,7 +101,8 @@ const TICKETS: [&str; 7] = [
     "boarding", "day", "event", "month", "season", "travel", "week",
 ];
 /// As the last word, they say that the value is about a credential and isn't one: `tokenUrl`.
-const ABOUT: [&str; 19] = [
+const ABOUT: [&str; 23] = [
+    "algorithm",
     "count",
     "endpoint",
     "expiration",
@@ -104,11 +113,14 @@ const ABOUT: [&str; 19] = [
     "label",
     "length",
     "limit",
+    "method",
     "name",
     "path",
+    "percentage",
     "policy",
     "rate",
     "size",
+    "threshold",
     "timeout",
     "ttl",
     "type",
@@ -121,7 +133,7 @@ pub(super) fn is_secret_setting(name: &str) -> bool {
     let (Some(first), Some(last)) = (words.first(), words.last()) else {
         return false;
     };
-    if ABOUT.contains(&last.as_str()) || first == "max" || first == "min" {
+    if ABOUT.contains(&last.as_str()) || ["max", "min", "num"].contains(&first.as_str()) {
         return false;
     }
     if let [.., kind, pass] = &words[..]
@@ -146,7 +158,10 @@ pub(super) fn is_secret_setting(name: &str) -> bool {
 
 /// A name given by the person who wrote the script.
 pub(super) fn is_secret_name(name: &str) -> bool {
-    is_secret_setting(name) || name.eq_ignore_ascii_case("key")
+    is_secret_setting(name)
+        || ["key", "authentication", "x-session"]
+            .iter()
+            .any(|secret| name.eq_ignore_ascii_case(secret))
 }
 
 #[cfg(test)]
@@ -179,6 +194,12 @@ mod tests {
             "X-Auth",
             "sig",
             "masterKey",
+            "sessionKey",
+            "Authentication",
+            "X-Session",
+            "otp",
+            "code_pin",
+            "Zugangsdaten",
         ] {
             assert!(is_secret_name(name), "{name}");
         }
@@ -200,6 +221,10 @@ mod tests {
             "expires_in",
             "passRate",
             "boardingPass",
+            "oauth_signature_method",
+            "numTokens",
+            "pass_percentage",
+            "laptop",
             "",
             "123",
         ] {
@@ -207,5 +232,6 @@ mod tests {
         }
         assert!(!is_secret_setting("cacheKey"));
         assert!(!is_secret_setting("key"));
+        assert!(!is_secret_setting("authentication"));
     }
 }

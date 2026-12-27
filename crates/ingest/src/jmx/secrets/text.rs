@@ -226,6 +226,7 @@ impl Cleaner {
                 }
             }
             Value::ToLineEnd => (0, self.line_end(rest)),
+            Value::Bare if kind == Kind::Check && is_pattern(rest) => return gap,
             Value::Bare => (0, self.bare_end(rest, after[..gap].contains('%'))),
         };
         self.pay(end);
@@ -269,6 +270,7 @@ impl Cleaner {
         for bracket in ["]", "%5D", "%5d"] {
             rest = rest.strip_prefix(bracket).unwrap_or(rest);
         }
+        rest = after_index(rest).unwrap_or(rest);
         let trimmed = rest.trim_start_matches([' ', '\t']);
         let signs = ["==", "!=", "=>", "=", ":", "%3D", "%3d"];
         let sign = signs.into_iter().find(|sign| trimmed.starts_with(sign))?;
@@ -654,10 +656,21 @@ fn multipart(rest: &str) -> Option<usize> {
     None
 }
 
+/// What follows the `[]` of `password[]=` or the `[0]` of `password[0]=`.
+fn after_index(text: &str) -> Option<&str> {
+    [("[", "]"), ("%5B", "%5D"), ("%5b", "%5d")]
+        .into_iter()
+        .find_map(|(open, close)| {
+            text.strip_prefix(open)?
+                .trim_start_matches(|letter: char| letter.is_ascii_digit())
+                .strip_prefix(close)
+        })
+}
+
 /// A regular expression in the place of a value: `"access_token":"[^"]+"`.
 fn is_pattern(value: &str) -> bool {
     let starts = [
-        "[^", "[A-", "[a-", "[0-", "[\\", "(.", "([", "(\\", ".*", ".+", "\\w", "\\d", "\\S",
+        "(?", "[^", "[A-", "[a-", "[0-", "[\\", "(.", "([", "(\\", ".*", ".+", "\\w", "\\d", "\\S",
     ];
     starts.iter().any(|start| value.starts_with(start))
 }
@@ -822,6 +835,11 @@ mod tests {
             ("{user=ann, password=ab}", "{user=ann, password=«removed»}"),
             ("(password=ab)(SID=ORCL)", "(password=«removed»)(SID=ORCL)"),
             ("user[password]=hunter2&x=1", "user[password]=«removed»&x=1"),
+            ("password[]=hunter2&x=1", "password[]=«removed»&x=1"),
+            (
+                "password%5B0%5D=hunter2&x=1",
+                "password%5B0%5D=«removed»&x=1",
+            ),
             (
                 "user%5Bpassword%5D=hunter2&x=1",
                 "user%5Bpassword%5D=«removed»&x=1",
@@ -998,6 +1016,11 @@ mod tests {
     fn checks_keep_their_patterns() {
         for (check, expected) in [
             (r#""access_token":"[^"]+""#, r#""access_token":"[^"]+""#),
+            (
+                r#""access_token":"(?:[^"]+)""#,
+                r#""access_token":"(?:[^"]+)""#,
+            ),
+            (r#""refresh_token":\w+"#, r#""refresh_token":\w+"#),
             (r#""password":"hunter2""#, r#""password":"«removed»""#),
         ] {
             assert_eq!(clean(check, Kind::Check), expected);

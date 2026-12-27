@@ -29,7 +29,7 @@ pub enum Error {
     #[error("the file has more than {limit} elements. No real test needs that")]
     TooManyElements { limit: usize },
     #[error(
-        "line {line}: a value is longer than {limit} bytes. Save the results without response data, or raise the limit"
+        "line {line}: a value, or a sample with everything inside it, is longer than {limit} bytes. Save the results without response data, or raise the limit"
     )]
     ValueTooLong { line: u64, limit: usize },
     #[error("line {line}: the XML is broken. Save the file again from JMeter")]

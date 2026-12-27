@@ -88,7 +88,9 @@ export function benchmark() {
     }
     return table(...best);
   } catch (error) {
-    return `The benchmark didn't run: ${error.message.split("\n")[0]}`;
+    // The table goes on the pull request, and the reason holds paths of this machine.
+    console.error(error.message);
+    return "The benchmark didn't run. The machine that ran the checks shows why.";
   }
 }
 

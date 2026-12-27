@@ -321,7 +321,9 @@ fn by_content(records: &[Record], width: usize, delimiter: u8) -> Result<Columns
         columns.set(Column::DataType, at);
     }
 
-    let url = (success + 1..width).find(|&c| sample.has(c, address) && sample.holds(c, address));
+    let url = (success + 1..width)
+        .find(|&c| sample.has(c, address) && sample.holds(c, address))
+        .or_else(|| (success + 1..width).find(|&c| sample.mostly(c, address)));
     if let Some(at) = url {
         columns.set(Column::Url, at);
     }

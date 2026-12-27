@@ -263,14 +263,14 @@ Versions and licences read from crates.io on 2026-12-27. `cargo deny` accepts th
 
 | Criterion | Shown by |
 |---|---|
-| JMeter runs both scenarios | JMeter 5.6.3 ran each JMX in a shortened copy without a script error. Its CSV and XML were compared with ours, and no difference that changes a reading is left. |
+| JMeter runs both scenarios | JMeter 5.6.3 ran each JMX in a shortened copy without a script error. Its CSV and XML were compared with ours, and no difference that changes a reading is left. Done by hand once, and the output isn't kept. |
 | Read plus skipped equals the file | `broken_rows_and_blank_lines`, and the property tests in `jtl.rs` |
 | Same rows in every format | `formats.rs` with one test per layout, `written_times_are_the_same_moments`, `jmeter_files` |
 | Cut off, and the 1% limit | `cut_off`, `cut_inside_a_long_message`, `one_percent` |
-| Missing columns | `missing_columns`, `a_missing_csv_column`, `a_missing_xml_attribute` |
+| Missing columns | `missing_columns`, `every_missing_column_says_what_to_do`, `a_missing_csv_column`, `a_missing_xml_attribute` |
 | Hostile files | `every_hostile_file_is_refused_for_its_own_reason`, `no_text_takes_forever`. The parser has no code that opens a file or an address. |
 | Planted secrets | `no_planted_credential_survives` with 36 places and 9 references, `errors_never_quote_the_file` |
-| Memory | 2.5 MB at the peak for 200 MB and for 2 GB |
+| Memory | 2.5 MB at the peak for 200 MB and for 2 GB, measured with `/usr/bin/time -l target/release/examples/parse <file>` |
 | Speed | 200 MB of CSV in about 0.5 s, 2 GB in 4.7 s. `just merge-check` shows both branches, and the tag workflow parses 2 GB. |
 | Nothing from `local-data/` | Every sample comes from `testgen`. The JMeter files were searched for this machine's name, the user name and local paths. |
 
@@ -283,6 +283,7 @@ Versions and licences read from crates.io on 2026-12-27. `cargo deny` accepts th
 - **Averaged results are refused.** In JMeter's statistical mode a row stands for several requests. Without a header this can't be seen.
 - **Dates with two digits everywhere** (26/03/27) ask for the order, unless the second number can only be a day.
 - **Redirects and embedded resources in a CSV** are recognised by their name, order and time, and counted as nested.
+- **A third kind of row.** A row that shows neither a request nor a transaction, for want of a message, a type and an address, is marked unknown instead of guessed.
 - **macOS's hidden `__MACOSX` entries** don't count as files in a ZIP.
 - **Names of requests keep their words.** Only a credential in an address or after `Bearer` goes, because the results repeat the name and it has to match.
 - **What extractors look for stays**, such as `"access_token":"(.+?)"`, because task 4 needs it.

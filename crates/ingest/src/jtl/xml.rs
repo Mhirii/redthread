@@ -379,8 +379,8 @@ impl<F: FnMut(&Row)> State<'_, F> {
         Ok(())
     }
 
-    /// True when the tag shows that the sample around it was cut. The XML reader still waits for
-    /// the ends of what was cut, so it has to be replaced.
+    /// True when the tag shows that what is around it was cut. The XML reader still waits for the
+    /// ends of what was cut, so it has to be replaced.
     fn start(&mut self, tag: &BytesStart, line: u64) -> Result<bool, Error> {
         let limit = self.settings.limits.depth;
         if self.stack.len() >= limit {
@@ -406,7 +406,9 @@ impl<F: FnMut(&Row)> State<'_, F> {
                     self.give_up(line, false);
                 }
                 self.stack.clear();
-                Element::Root
+                self.stack.push(Element::Root);
+                self.value.clear();
+                return Ok(true);
             }
             (None, _) if !self.root => return Err(Error::NotAJtl { line }),
             (Some(Element::Root | Element::Sample), "sample" | "httpSample") => {
@@ -423,6 +425,11 @@ impl<F: FnMut(&Row)> State<'_, F> {
             (Some(Element::Assertion), "failureMessage") => Element::Message,
             (Some(Element::Root), _) => {
                 self.other.get_or_insert(line);
+                Element::Skipped
+            }
+            (_, "sample" | "httpSample") => {
+                // Inside something we don't know, so what it stands for is unknown too.
+                self.tally.broken(line);
                 Element::Skipped
             }
             _ => Element::Skipped,
@@ -449,7 +456,6 @@ impl<F: FnMut(&Row)> State<'_, F> {
         let read = self.attributes(tag, &mut sample);
         let kept = sample.text.len();
         self.samples[index] = sample;
-        self.first = false;
         read?;
         self.keep(kept, line)
     }
@@ -458,13 +464,15 @@ impl<F: FnMut(&Row)> State<'_, F> {
         let mut time = None;
         let mut elapsed = None;
         let mut success = None;
+        // An attribute that can't be read isn't one the file doesn't have.
+        let mut garbled = false;
         for attribute in tag.attributes().with_checks(false) {
             let Ok(attribute) = attribute else {
-                sample.broken = true;
+                garbled = true;
                 break;
             };
             let Some(value) = unescape(&attribute.value) else {
-                sample.broken = true;
+                garbled = true;
                 continue;
             };
             let value = value.as_ref();
@@ -544,7 +552,10 @@ impl<F: FnMut(&Row)> State<'_, F> {
             }
         }
 
-        if self.first {
+        if garbled {
+            sample.broken = true;
+        } else if self.first {
+            self.first = false;
             let missing = [
                 (time.is_none(), Column::Time),
                 (elapsed.is_none(), Column::Elapsed),
@@ -680,6 +691,9 @@ impl<F: FnMut(&Row)> State<'_, F> {
             }
             if sample.broken {
                 self.tally.broken(sample.line);
+                if inside.is_none() && sample.row().kind == RowKind::Request {
+                    inside = Some(sample.level);
+                }
             } else if sub_result || inside.is_some() {
                 self.tally.nested += 1;
             } else {
