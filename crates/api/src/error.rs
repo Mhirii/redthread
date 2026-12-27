@@ -3,11 +3,27 @@ use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use redthread_service::{LOGIN_WINDOW, ServiceError};
 use serde::Serialize;
+use ts_rs::TS;
 
 /// The front end turns the code into a sentence. No text for people leaves the API.
-#[derive(Serialize)]
+#[derive(Serialize, TS)]
 pub(crate) struct ErrorBody {
-    error: &'static str,
+    error: ErrorCode,
+}
+
+#[derive(Clone, Copy, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum ErrorCode {
+    BadRequest,
+    NotFound,
+    OtherSite,
+    WrongCredentials,
+    NotLoggedIn,
+    TooManyAttempts,
+    Forbidden,
+    WrongPassword,
+    WeakPassword,
+    Internal,
 }
 
 #[derive(Debug)]
@@ -27,24 +43,28 @@ impl From<ServiceError> for ApiError {
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let (status, code) = match &self {
-            Self::BadRequest => (StatusCode::BAD_REQUEST, "bad_request"),
-            Self::UnknownPath => (StatusCode::NOT_FOUND, "not_found"),
-            Self::OtherSite => (StatusCode::FORBIDDEN, "other_site"),
+            Self::BadRequest => (StatusCode::BAD_REQUEST, ErrorCode::BadRequest),
+            Self::UnknownPath => (StatusCode::NOT_FOUND, ErrorCode::NotFound),
+            Self::OtherSite => (StatusCode::FORBIDDEN, ErrorCode::OtherSite),
             Self::Service(error) => match error {
-                ServiceError::WrongCredentials => (StatusCode::UNAUTHORIZED, "wrong_credentials"),
-                ServiceError::NotLoggedIn => (StatusCode::UNAUTHORIZED, "not_logged_in"),
-                ServiceError::TooManyAttempts => {
-                    (StatusCode::TOO_MANY_REQUESTS, "too_many_attempts")
+                ServiceError::WrongCredentials => {
+                    (StatusCode::UNAUTHORIZED, ErrorCode::WrongCredentials)
                 }
-                ServiceError::NotFound => (StatusCode::NOT_FOUND, "not_found"),
-                ServiceError::Forbidden => (StatusCode::FORBIDDEN, "forbidden"),
-                ServiceError::WrongPassword => (StatusCode::UNPROCESSABLE_ENTITY, "wrong_password"),
+                ServiceError::NotLoggedIn => (StatusCode::UNAUTHORIZED, ErrorCode::NotLoggedIn),
+                ServiceError::TooManyAttempts => {
+                    (StatusCode::TOO_MANY_REQUESTS, ErrorCode::TooManyAttempts)
+                }
+                ServiceError::NotFound => (StatusCode::NOT_FOUND, ErrorCode::NotFound),
+                ServiceError::Forbidden => (StatusCode::FORBIDDEN, ErrorCode::Forbidden),
+                ServiceError::WrongPassword => {
+                    (StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::WrongPassword)
+                }
                 ServiceError::WeakPassword(_) => {
-                    (StatusCode::UNPROCESSABLE_ENTITY, "weak_password")
+                    (StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::WeakPassword)
                 }
                 ServiceError::Storage(_) | ServiceError::Internal(_) => {
                     tracing::error!(%error, "request failed");
-                    (StatusCode::INTERNAL_SERVER_ERROR, "internal")
+                    (StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::Internal)
                 }
             },
         };

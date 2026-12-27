@@ -9,6 +9,7 @@ use jiff::Timestamp;
 use redthread_core::{Role, SessionId, UserId, WorkspaceId};
 use redthread_service::{AuthContext, Health, Login, ServiceError};
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 use crate::error::ApiError;
 use crate::origin::client_address;
@@ -44,7 +45,7 @@ where
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, TS)]
 pub(crate) struct LoginRequest {
     email: String,
     password: String,
@@ -95,8 +96,9 @@ pub(crate) async fn log_out(
     Ok((StatusCode::NO_CONTENT, jar))
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, TS)]
 pub(crate) struct Me {
+    #[ts(type = "string")]
     id: UserId,
     email: String,
 }
@@ -112,7 +114,7 @@ pub(crate) async fn me(
     }))
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, TS)]
 pub(crate) struct ChangePassword {
     current: String,
     new: String,
@@ -132,13 +134,13 @@ pub(crate) async fn change_password(
 }
 
 /// What a session belongs to. Task 11 adds MCP clients.
-#[derive(Serialize)]
+#[derive(Serialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum SessionKind {
     Browser,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum SessionState {
     Active,
@@ -146,14 +148,17 @@ pub(crate) enum SessionState {
     Revoked,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, TS)]
 pub(crate) struct Session {
+    #[ts(type = "string")]
     id: SessionId,
     label: String,
     kind: SessionKind,
     state: SessionState,
     current: bool,
+    #[ts(type = "string")]
     created_at: Timestamp,
+    #[ts(type = "string")]
     last_used_at: Timestamp,
 }
 
@@ -198,10 +203,13 @@ pub(crate) async fn revoke_other_sessions(
     Ok(StatusCode::NO_CONTENT)
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, TS)]
 pub(crate) struct Workspace {
+    #[ts(type = "string")]
     id: WorkspaceId,
     name: String,
+    // `core` can't depend on ts-rs, so its values are written out here.
+    #[ts(type = r#""view" | "edit" | "admin""#)]
     role: Role,
 }
 

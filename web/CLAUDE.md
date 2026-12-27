@@ -6,5 +6,6 @@ React front end. See [frontend.md](../docs/frontend.md).
 - No colours or durations outside `src/theme/`, and no user-facing text outside the text files.
 - Server data stays in TanStack Query, what the user looks at in the URL or Zustand, and what changes every frame outside React.
 - No hand-written `useMemo` or `useCallback`: the compiler does it.
-- Files in `src/generated/` are never edited by hand, and files in `src/routes/` stay thin.
+- Files in `src/generated/` are never edited by hand, and files in `src/routes/` stay thin. To write
+  the API types again: `REGENERATE_TYPES=1 cargo test -p redthread-api generated`.
 - A lint exception carries its reason: `// oxlint-disable-next-line <rule> -- <why>`.

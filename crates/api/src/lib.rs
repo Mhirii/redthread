@@ -2,6 +2,8 @@
 
 mod cookies;
 mod error;
+#[cfg(test)]
+mod generated;
 mod handlers;
 mod observe;
 mod origin;
