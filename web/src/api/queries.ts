@@ -50,7 +50,18 @@ type Asked = Pick<UseQueryResult, "data" | "error" | "isFetching" | "refetch">;
 export const isHidden = (error: Error | null) =>
   error instanceof ApiFailure && ["not_found", "forbidden"].includes(error.code);
 
-/** The first answer that a page can't do without. One that came before still counts when asking
- *  again fails, or a short break in the network would throw away what someone types. */
-export const whatIsMissing = (...asked: Asked[]) =>
-  asked.find(({ data, error }) => error && (data === undefined || isHidden(error)));
+/** The answers that a page can't do without and that failed to come, asked for again together. One
+ *  that came before still counts when asking again fails, or a short break in the network would
+ *  throw away what someone types. */
+export function whatIsMissing(...asked: Asked[]) {
+  const missing = asked.filter(
+    ({ data, error }) => error && (data === undefined || isHidden(error)),
+  );
+  const [first] = missing;
+  if (!first) return null;
+  return {
+    error: first.error,
+    isFetching: missing.some(({ isFetching }) => isFetching),
+    refetch: async () => Promise.all(missing.map(async ({ refetch }) => refetch())),
+  };
+}

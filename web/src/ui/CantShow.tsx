@@ -1,5 +1,3 @@
-import type { UseQueryResult } from "@tanstack/react-query";
-
 import { isHidden } from "../api/queries";
 import { text } from "../text/en";
 import { BoardLink } from "./BoardLink";
@@ -14,7 +12,7 @@ export function CantShow({
   what,
 }: {
   title: string;
-  what: Pick<UseQueryResult, "error" | "isFetching" | "refetch">;
+  what: { error: Error | null; isFetching: boolean; refetch: () => Promise<unknown> };
 }) {
   if (isHidden(what.error)) return <NotFound />;
   return (

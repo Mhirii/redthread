@@ -552,8 +552,11 @@ QA with the real program compared every number with its own count, for both scen
 | Someone with view changes nothing, someone without a role is told so | `projects.spec.mjs`, two tests, and `projects.rs` for the server |
 | Accessible, filled and empty, in three browsers | `projects.spec.mjs`, in every test |
 | The list of runs counts files by state | `files.rs`: `the_list_of_runs_counts_their_files` |
+| What someone types survives a break in the network and a colleague's change | `projects.spec.mjs` |
 
 Eleven faults were planted by hand, one at a time, and the tests caught eight. One missed fault removed a check that could never matter, and the check is gone. Tests now catch the other two: the date of the last run with several runs, and the focus after a refused name.
+
+The code review and QA, on their own, found the same serious mistake: **saving the name of a run silently undid the type a colleague had just set.** The form now sends only what this person changed, together with what the server said last. Also fixed, with tests: a short break in the network replaced the page and what was typed, someone with view got a useless "Try again" instead of "Not found", the focus jumped to the title when a name changed, "Try again" took several presses, and long words broke the layout of a small window. Fixed without a test of their own: the loading screen flashed on quick answers, a name could be kept while the new one was already being saved, and a renamed campaign first showed its old name.
 
 **Decided for Ahmed** while building:
 

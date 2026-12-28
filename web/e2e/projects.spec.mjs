@@ -210,3 +210,37 @@ test("what is typed survives a break in the network, and a colleague's change", 
   await expect(heading(page, "Before the index")).toBeVisible();
   await expect(page.getByText(/^Run 1, Load\. Made on /)).toBeVisible();
 });
+
+test("a page that couldn't load comes back with one press", async ({ page, email }) => {
+  workspaceFor(email, "edit");
+  await logIn(page, email);
+  await nameIt(page, text.projects.name, "Webshop");
+  await expect(heading(page, "Webshop")).toBeVisible();
+  await page.route("**/api/projects/**", (route) => route.abort());
+  await page.reload();
+  await expect(heading(page, text.campaigns.broken)).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveText(text.errors.unreachable);
+  await expectAccessible(page);
+  await page.unroute("**/api/projects/**");
+  await button(page, text.loading.retry).press("Enter");
+  await expect(heading(page, "Webshop")).toBeFocused();
+});
+
+test("a long word in a name fits a small window", async ({ page, email }) => {
+  const word = "Weihnachtsgeschäftslastspitzentest".repeat(4);
+  await page.setViewportSize({ width: 390, height: 844 });
+  workspaceFor(email, "edit");
+  await logIn(page, email);
+  const fits = async () =>
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await nameIt(page, text.projects.name, word);
+  await expect(heading(page, word)).toBeVisible();
+  await fits();
+  await nameIt(page, text.campaigns.name, word);
+  await expect(heading(page, word)).toBeVisible();
+  await fits();
+  await button(page, text.runs.new).click();
+  await nameIt(page, text.runs.name, word);
+  await expect(heading(page, word)).toBeVisible();
+  await fits();
+});

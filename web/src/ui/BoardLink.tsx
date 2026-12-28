@@ -9,7 +9,7 @@ export function BoardLink({ children, ...where }: Where & { children: string }) 
       {...where}
       // Or Safari's Tab key skips it.
       tabIndex={0}
-      className="on-board w-fit rounded-s font-medium text-on-board-info underline underline-offset-3"
+      className="on-board w-fit rounded-s font-medium wrap-anywhere text-on-board-info underline underline-offset-3"
     >
       {children}
     </Link>
