@@ -4,6 +4,7 @@ mod cascades;
 mod figures;
 mod incidents;
 mod phases;
+mod query;
 mod rows;
 mod slas;
 mod threads;

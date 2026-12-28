@@ -27,6 +27,8 @@ export type Client = (
   path: string,
   /** A part of a file is sent as it is and gets more time, and anything else is sent as JSON. */
   body?: Blob | object,
+  /** How long the server gets, when it isn't the usual time. */
+  waits?: number,
 ) => Promise<Response>;
 
 /** What an answer holds. */
@@ -101,9 +103,9 @@ export function createClient(send: Send, onLoggedOut: () => void): Client {
     }
   }
 
-  return async (method, path, body) => {
+  return async (method, path, body, waits) => {
     // One for both tries. A refresh between them has its own, since other requests may share it.
-    const limit = timeLimit(body instanceof Blob ? PART_WAITS : ANSWER_WAITS);
+    const limit = timeLimit(waits ?? (body instanceof Blob ? PART_WAITS : ANSWER_WAITS));
     const refreshesBefore = refreshes;
     let answer = await call(limit, method, path, body);
     // Only this code means the token expired. A wrong password at login is a 401 too.

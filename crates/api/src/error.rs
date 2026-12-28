@@ -2,7 +2,7 @@ use axum::Json;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use redthread_core::{Actor, ItemId, OpError, Subject, Timestamp, UndoError};
-use redthread_service::{LOGIN_WINDOW, ServiceError};
+use redthread_service::{LOGIN_WINDOW, QueryError, ServiceError};
 use serde::Serialize;
 use ts_rs::TS;
 
@@ -96,6 +96,11 @@ pub(crate) enum ErrorCode {
     TooSlow,
     FilesUnavailable,
     NotAnalyzed,
+    QueryRefused,
+    QueryTooSlow,
+    QueryTooBig,
+    QueriesBusy,
+    NoDrawing,
     Internal,
     // Why a board refused a change.
     ItemNotFound,
@@ -204,6 +209,21 @@ impl IntoResponse for ApiError {
                 ServiceError::PartBusy => (StatusCode::CONFLICT, ErrorCode::PartBusy),
                 ServiceError::PartsMissing(_) => (StatusCode::CONFLICT, ErrorCode::PartsMissing),
                 ServiceError::NotAnalyzed => (StatusCode::CONFLICT, ErrorCode::NotAnalyzed),
+                ServiceError::Query(QueryError::Refused(_)) => {
+                    (StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::QueryRefused)
+                }
+                ServiceError::Query(QueryError::TooSlow) => {
+                    (StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::QueryTooSlow)
+                }
+                ServiceError::Query(QueryError::TooBig) => {
+                    (StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::QueryTooBig)
+                }
+                ServiceError::QueriesBusy => {
+                    (StatusCode::SERVICE_UNAVAILABLE, ErrorCode::QueriesBusy)
+                }
+                ServiceError::NoDrawing(_) => {
+                    (StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::NoDrawing)
+                }
                 ServiceError::Files(_) => {
                     tracing::error!(%error, "request failed");
                     (StatusCode::SERVICE_UNAVAILABLE, ErrorCode::FilesUnavailable)
@@ -237,7 +257,9 @@ impl IntoResponse for ApiError {
                     };
                     (StatusCode::UNPROCESSABLE_ENTITY, code)
                 }
-                ServiceError::Storage(_) | ServiceError::Internal(_) => {
+                ServiceError::Query(QueryError::Unreadable | QueryError::NotStarted)
+                | ServiceError::Storage(_)
+                | ServiceError::Internal(_) => {
                     tracing::error!(%error, "request failed");
                     (StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::Internal)
                 }

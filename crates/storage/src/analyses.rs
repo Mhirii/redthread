@@ -569,6 +569,20 @@ impl Store {
     }
 }
 
+impl Store {
+    /// Where the rows of the last result are. `None` when the run has none.
+    pub async fn stored_rows(&self, run: RunId) -> Result<Option<AnalysisKeys>> {
+        let row: Option<(String, String)> = sqlx::query_as(
+            "SELECT rows_key, object_key FROM analyses
+             WHERE run_id = $1 AND rows_key IS NOT NULL AND object_key IS NOT NULL",
+        )
+        .bind(Uuid::from_u128(run.0))
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(row.map(|(folder, result)| AnalysisKeys::in_folder(folder, result)))
+    }
+}
+
 /// Where the last result of a run is, and what it was worked out with.
 #[derive(Debug)]
 pub struct StoredResult {

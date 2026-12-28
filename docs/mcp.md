@@ -18,7 +18,14 @@ Served by the binary in `server` or `all` mode, and authenticated with a token p
 - `list_projects` also gives campaigns and runs, because the other tools need their IDs. A client's answer has no runs, and nothing says that there are any.
 - `get_board` is an overview. `get_node` gives one card with its links, suggestions, discussion and history.
 - `describe_run`, `list_incidents` and `compare_runs` give the stored numbers of the app, short first. With `full`, they give everything.
-- `query_run` is read-only, limited to the caller's runs, and has a row limit and a timeout. It must not be able to read arbitrary file paths.
+- `query_run` runs one `SELECT` on the three Parquet files of one run that the caller sees: `rows`, `needs` and `counts`. They are read right from S3, in pieces.
+  - **Reading only.** Anything that writes, creates, copies or sets something is refused, and so is every other table, file, address and function that makes rows, such as `generate_series`. Each refusal is a sentence.
+  - **A query on `rows` needs a time window**, given beside the SQL. `rows` then holds only what started in it, both ends included. `counts` and `needs` aren't limited by it.
+  - **An answer has at most 500 rows and 256 KiB.** `cut` says when there was more.
+  - **It ends after 30 s**, counted from the call, and at `QUERY_MEMORY_MB` of memory and `QUERY_DISK_GB` on disk, also inside a join that never pauses.
+  - **Two run at once on each server.** Another one waits up to 10 s of its 30 for a place, and is then told to try again. What evidence on a board reads counts too. A query keeps its place until nothing of it runs any more.
+  - Lengths of time are whole milliseconds. The SQL and what is wrong with it only go to the caller, never into a log, span or metric.
+- A drawing on a card comes from such a query, with the same limits and the time window of the evidence, or from the lines of a JTL as a log or as the values of one line. Which columns each kind of drawing needs is in `crates/service/src/drawings.rs`. A query that gives more than 500 rows isn't drawn at all, because a part would mislead.
 - `create_project` needs no workspace when the user can create projects in only one. Otherwise its error lists them.
 - `set_sla` takes the limits in the words of the YAML in [pipeline.md](pipeline.md). They count as confirmed. As in the app, they replace all limits of the campaign, and the answer gives the old ones.
 - `upload_file` announces a file and gives a shell script that sends it with `curl`, in parts of 8 MiB. The script reads the token from `REDTHREAD_TOKEN`, and never prints it. A second start asks the server which parts are missing and sends only those. The content never goes through a tool call.

@@ -79,6 +79,11 @@ pub async fn store(database: &PgConnectOptions) -> Store {
     store
 }
 
+const QUERIES: Queries = Queries {
+    memory: 512 * 1024 * 1024,
+    disk: 1024 * 1024 * 1024,
+};
+
 impl TestServer {
     pub async fn start(database: &PgConnectOptions) -> Self {
         Self::start_on(database, MemoryObjects::default(), ReplacedText::default()).await
@@ -103,6 +108,8 @@ impl TestServer {
         let files = Files {
             objects: Arc::new(objects.clone()),
             jtl_limit: JTL_LIMIT,
+            queries: QUERIES,
+            temporary: std::env::temp_dir(),
         };
         let service = Service::new(
             store.clone(),
@@ -162,10 +169,7 @@ impl TestServer {
                 jtl: Limits::JTL,
                 jmx: Limits::JMX,
             },
-            queries: Queries {
-                memory: 512 * 1024 * 1024,
-                disk: 1024 * 1024 * 1024,
-            },
+            queries: QUERIES,
             stop: self.stop.subscribe(),
         }
     }

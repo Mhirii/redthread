@@ -85,9 +85,9 @@ Someone who has to deliver a performance report writes it, corrects it and downl
 
 **In:** evidence on the real board draws a curve, bars, a heat map, values or log lines, from a file or a query. The tool `query_run` answers read-only SQL on one run. **Out:** a new kind of drawing. **Files:** those of `parts/queries`, mainly `crates/analysis/`, `evidence.rs`, `drawings.rs` and `questions.rs` in `crates/service/src/`, `crates/mcp/src/queries.rs`, the settings in `bins/redthread/src/`, `web/src/api/`, `EvidenceFile.tsx`, `tests/queries.rs`, `web/e2e/readings.spec.mjs`. **Done when:**
 
-- [ ] `readings.spec.mjs` shows each of the five kinds on a card.
-- [ ] `readings.spec.mjs` shows a sentence on the card when its query is wrong.
-- [ ] `an_agent_only_reads_the_run_it_names` passes.
+- [x] `readings.spec.mjs` shows each of the five kinds on a card.
+- [x] `readings.spec.mjs` shows a sentence on the card when its query is wrong.
+- [x] `an_agent_only_reads_the_run_it_names` passes.
 
 ### 8. Reconcile on the server
 

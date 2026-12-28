@@ -15,12 +15,14 @@ import type { BoardApi, CampaignBoard, Parts, Undone, UndoRefusal, Work } from "
 import { ApiFailure, type Failure } from "./client";
 import { api } from "./index";
 import { isHidden } from "./queries";
+import { inLocalTime } from "./reading";
 
 /** What the server has so far. A client only looks. */
 export const partsFor = ({ project }: CampaignBoard): Parts => {
   const isTeam = project.role !== "view";
   return {
     change: isTeam,
+    read: isTeam,
     files: false,
     ai: isTeam,
     reconcile: false,
@@ -296,7 +298,7 @@ export function openBoard(campaign: string, client: QueryClient): OpenBoard {
     stop: async (request) => workOf(await inTurn(async () => api.stop(campaign, request))),
     takeBackReconcile: notYet,
     connect: notYet,
-    read: notYet,
+    read: async (card) => inLocalTime(await api.reading(campaign, card)),
     upload: notYet,
     fillIn: notYet,
     talk: async (card) => api.messages(campaign, card),

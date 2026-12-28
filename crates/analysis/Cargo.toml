@@ -11,6 +11,7 @@ name = "all"
 path = "tests/main.rs"
 
 [dependencies]
+bytes.workspace = true
 datafusion.workspace = true
 futures-util.workspace = true
 jiff.workspace = true
@@ -20,15 +21,14 @@ redthread-script.workspace = true
 serde-saphyr.workspace = true
 serde.workspace = true
 thiserror.workspace = true
+tokio.workspace = true
 
 [dev-dependencies]
-bytes.workspace = true
 csv.workspace = true
 proptest.workspace = true
 redthread-testgen.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
-tokio.workspace = true
 
 [lints]
 workspace = true

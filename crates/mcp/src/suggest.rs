@@ -7,7 +7,7 @@ use redthread_core::{
     Action, BatchId, CampaignId, Confidence, Home, ItemId, Level, NodeContent, NodeId, NodeKind,
     Op, OpError, ProblemId, ProposalId, PublishCase, Seq, Visibility,
 };
-use redthread_service::{AuthContext, Refusal, Service, ServiceError};
+use redthread_service::{AuthContext, DRAWING_COLUMNS, Refusal, Service, ServiceError};
 use rmcp::model::JsonObject;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -235,7 +235,9 @@ fn propose_ops_schema() -> JsonObject {
              drawing, kind, source}}. kind is curve, log, trace, values, bars, heat, plan or code. \
              source is {{type: file, file, lines: [{{first, last}}], columns: [name], window: \
              {{start, end}}, highlight: [{{first, last}}]}} or {{type: query, sql}}, which needs \
-             the run of the card. Say in its body what it shows.",
+             the run of the card, and its time {{window: {{start, end}}}} when it reads rows: the \
+             same as from and to in query_run. Say in its body what it shows. Try a query with \
+             query_run first.\n{DRAWING_COLUMNS}",
         ),
     });
     object(

@@ -140,7 +140,7 @@ export function EvidenceFile({ file, number, small = false }: Props) {
         <span className="min-w-0 flex-1 truncate font-medium">{file.title}</span>
         <FileSide side={file.side} />
       </div>
-      {parts.files ? <Read file={file} small={small} /> : null}
+      {parts.read ? <Read file={file} small={small} /> : null}
     </>
   );
 }
