@@ -23,14 +23,16 @@ export function showing(
     ...cards.filter(isNew).map((id) => ({ type: "node", id }) as const),
     ...links.filter(({ known }) => !known).map(({ link }) => ({ type: "link", id: link }) as const),
   ];
+  // The same sentence can stand under several tables.
+  const says = unsaid.flatMap(({ text, needs }) =>
+    needs.every((id) => cards.includes(id)) ? [text] : [],
+  );
   return {
     ops: items.map((item) => ({ type: "publish", item }) as const),
     details: (
       <ShownSeveral
         campaign={campaign}
-        says={unsaid.flatMap(({ text, needs }) =>
-          needs.every((id) => cards.includes(id)) ? [text] : [],
-        )}
+        says={[...new Set(says)]}
         cards={cards.filter(isNew)}
         links={outside}
       />
