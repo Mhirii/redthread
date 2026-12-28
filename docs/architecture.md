@@ -79,11 +79,13 @@ Redthread must be sellable with no licence to buy and no third-party logo or "ma
 
 Redthread runs with one replica or many, without sticky sessions. One binary has three modes: `server`, `worker` and `all`. Small installs run `all`; bigger ones scale servers and workers separately, so a heavy JTL never slows the API.
 
-- **No shared state in memory or on local disk.** Everything lives in Postgres or S3. Local disk is only a cache of Parquet files that can be lost at any time, with a size limit.
+- **No shared state in memory or on local disk.** Everything lives in Postgres or S3. Local disk is only a cache of Parquet files that can be lost at any time, with a size limit, and holds each file while it is read (`TEMP_FOLDER`, up to 4 files at once, each as big as its upload).
 - **Jobs:** `graphile_worker` on Postgres, so two workers never take the same job.
   - **Turn on worker recovery.** It is off by default, and without it a job stays locked for 4 hours after its worker crashes. With it, another worker takes over after about 5 minutes; tune that in config.
   - Parsing is heavy CPU work. Run it off the async threads, or the worker misses its heartbeats and a healthy job looks dead.
   - Jobs must be safe to run twice.
+  - The queue gives a job its try back when its worker dies. A file that kills its worker would then be tried forever, so its starts are counted in the file's own row.
+  - A worker that stops hands the file it reads back, and that start doesn't count.
   - It has one maintainer and is still before 1.0. Pin the exact version and keep it behind our own small queue interface, so it can be replaced.
 - **Scheduled work**, such as session cleanup, goes through the same queue, so it runs once and not once per replica.
 - **Live updates:** Postgres `LISTEN`/`NOTIFY` between replicas, then server-sent events to the browser. Notifications carry only the campaign and the op number, because their size is limited. After a reconnect, the client asks for everything after its last op.

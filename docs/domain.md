@@ -14,7 +14,7 @@ Workspace
 - A single-run investigation is a campaign with one run. There is no special case.
 - The board has a run filter. Selecting one run fades out the others.
 - The baseline is the reference for comparing the other runs.
-- **Each run keeps its own JMX**, because scripts change during a campaign. Identical files are stored once. If two runs being compared have different JMX files, the comparison says so. In v1, the difference becomes a Change card, and renamed labels can be mapped to each other.
+- **Each run keeps its own JMX**, because scripts change during a campaign. Identical files are stored once per project. If two runs being compared have different JMX files, the comparison says so. In v1, the difference becomes a Change card, and renamed labels can be mapped to each other.
 - **A run can hold several JTLs and logs**, for distributed tests. Each file records which injector it came from and a clock offset, zero by default. Measuring and correcting the offset waits for v1.
 - **A run has a number in its campaign**, given once and never again. Its name and type can come later, because files can be dropped before anyone says what the run is.
 - A project's name is unique in its workspace.
