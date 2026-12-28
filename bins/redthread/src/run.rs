@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use jiff::SignedDuration;
 use redthread_api::{PublicUrl, ReplacedText, WebSettings};
-use redthread_service::{CleanUpJobs, Files, Health, JwtKey, Service};
+use redthread_service::{Files, Health, JwtKey, Limits, Reading, Service, WorkerJobs};
 use redthread_storage::queue::{WorkerSettings, run_worker};
 use redthread_storage::{Objects, S3, S3Settings, Store};
 use tokio::net::TcpListener;
@@ -45,6 +45,10 @@ async fn run(common: Common, web: Option<Web>, work: Option<Work>) -> Result<()>
     // Settings first, so a mistake is reported before anything starts.
     let web = web.map(read_web).transpose()?;
     let objects = read_storage(&common.storage)?;
+    let work = match work {
+        Some(work) => Some((read_limits(&work)?, work)),
+        None => None,
+    };
     let telemetry = Telemetry::start(common.otlp_endpoint.as_deref())?;
     let result = serve(&common, objects, web, work).await;
     if let Err(error) = &result {
@@ -103,7 +107,7 @@ async fn serve(
     common: &Common,
     objects: Arc<dyn Objects>,
     web: Option<WebStart>,
-    work: Option<Work>,
+    work: Option<(Reading, Work)>,
 ) -> Result<()> {
     let stop = stop_signal()?;
     let mut connections = 0;
@@ -138,8 +142,8 @@ async fn serve(
         Ok::<_, Box<dyn std::error::Error + Send + Sync>>(())
     };
     let jobs = async {
-        if let Some(work) = work {
-            run_jobs(&store, &objects, &work, stop.clone()).await;
+        if let Some((reading, work)) = work {
+            run_jobs(&store, &objects, &work, &reading, stop.clone()).await;
         }
         Ok(())
     };
@@ -158,12 +162,31 @@ async fn serve(
     Ok(())
 }
 
+fn read_limits(work: &Work) -> Result<Reading> {
+    const MB: u64 = 1_000_000;
+    let limits = |bytes| Limits {
+        bytes,
+        depth: work.nesting_limit.into(),
+        value_bytes: usize::from(work.value_limit_mb) * 1_000_000,
+    };
+    let folder = work.temp_folder.clone().unwrap_or_else(std::env::temp_dir);
+    // Or every upload would end as failed.
+    tempfile::tempfile_in(&folder)
+        .map_err(|error| format!("TEMP_FOLDER can't be written to: {error}"))?;
+    Ok(Reading {
+        folder,
+        jtl: limits(u64::from(work.unpacked_limit_gb) * 1000 * MB),
+        jmx: limits(u64::from(work.script_limit_mb) * MB),
+    })
+}
+
 /// Runs until `stop` turns true. The queue gives up when it loses Postgres, and that must neither
 /// end the process nor the requests it is answering.
 async fn run_jobs(
     store: &Store,
     objects: &Arc<dyn Objects>,
     work: &Work,
+    reading: &Reading,
     stop: watch::Receiver<bool>,
 ) {
     let settings = WorkerSettings {
@@ -174,13 +197,20 @@ async fn run_jobs(
     let session_retention = SignedDuration::from_hours(24 * i64::from(work.session_retention_days));
     let upload_retention = SignedDuration::from_hours(24 * i64::from(work.upload_retention_days));
     while !*stop.borrow() {
-        let jobs = CleanUpJobs {
+        let jobs = WorkerJobs {
             store: store.clone(),
             session_retention,
             objects: Arc::clone(objects),
             upload_retention,
+            reading: reading.clone(),
+            stop: stop.clone(),
         };
-        if let Err(error) = run_worker(store, settings, jobs, stopped(stop.clone())).await {
+        let reporter = jobs.clone();
+        let ended = tokio::select! {
+            ended = run_worker(store, settings, jobs, stopped(stop.clone())) => ended,
+            never = reporter.report_waiting() => never,
+        };
+        if let Err(error) = ended {
             tracing::error!(%error, "the worker stopped, and starts again shortly");
             let _ = tokio::time::timeout(RESTART_DELAY, stopped(stop.clone())).await;
         }

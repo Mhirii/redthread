@@ -10,6 +10,7 @@ mod label;
 mod operator;
 mod password;
 mod projects;
+mod reading;
 mod sessions;
 mod token;
 mod workspaces;
@@ -20,9 +21,11 @@ use redthread_storage::{StorageError, Store};
 pub use auth::{AuthContext, LOGIN_WINDOW, Login, Tokens};
 pub use campaigns::{Campaign, Run};
 pub use files::{Download, File, Files};
-pub use operator::{CleanUpJobs, Operator, OperatorError};
+pub use operator::{Operator, OperatorError, WorkerJobs};
 pub use password::{MIN_PASSWORD_LENGTH, WeakPassword};
 pub use projects::Project;
+pub use reading::Reading;
+pub use redthread_ingest::Limits;
 pub use redthread_storage::ObjectError;
 pub use sessions::Session;
 pub use token::{ACCESS_LIFETIME, JwtKey, REFRESH_LIFETIME, ShortKey};
@@ -62,6 +65,8 @@ pub enum ServiceError {
     PartBusy,
     #[error("some parts are missing")]
     PartsMissing,
+    #[error("there is no timezone with this name")]
+    UnknownTimezone,
     #[error(transparent)]
     Files(#[from] ObjectError),
     #[error(transparent)]

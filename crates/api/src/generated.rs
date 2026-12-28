@@ -8,7 +8,7 @@ use ts_rs::{Config, TS};
 
 use crate::campaigns::{Campaign, DescribeRun, NewName, Project, ProjectWorkspace, Run};
 use crate::error::{ErrorBody, ErrorCode};
-use crate::files::{NewUpload, RunFile, RunFileKind, RunFileState, RunWithFiles};
+use crate::files::{FileSettings, NewUpload, RunFile, RunFileKind, RunFileState, RunWithFiles};
 use crate::handlers::{
     ChangePassword, LoginRequest, Me, Session, SessionKind, SessionState, Workspace,
 };
@@ -30,6 +30,7 @@ fn files() -> Vec<(String, String)> {
         file::<ErrorCode>(),
         file::<LoginRequest>(),
         file::<Me>(),
+        file::<FileSettings>(),
         file::<NewName>(),
         file::<NewUpload>(),
         file::<Project>(),

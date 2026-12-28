@@ -125,6 +125,11 @@ pub(crate) fn routes() -> Vec<Route<AppState>> {
             "/api/files/{id}/download",
             get(files::download),
         ),
+        closed(
+            Method::PUT,
+            "/api/files/{id}/settings",
+            put(files::set_read_settings),
+        ),
     ]);
     routes
 }

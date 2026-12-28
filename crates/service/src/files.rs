@@ -3,7 +3,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use jiff::SignedDuration;
-use redthread_core::{FileId, FileKind, FileState, RunId, clean_name, part_count, part_length};
+use jiff::tz::TimeZone;
+use redthread_core::{
+    FileId, FileKind, FileState, ReadOutcome, ReadSettings, ReadingState, RunId, clean_name,
+    part_count, part_length,
+};
 use redthread_storage::{Bytes, FileRow, NewFile, ObjectError, Objects};
 use tracing::Instrument;
 use uuid::Uuid;
@@ -39,6 +43,13 @@ pub struct File {
     pub state: FileState,
     /// The numbers of the parts still to send.
     pub missing: Vec<u32>,
+    /// Once every part arrived.
+    pub reading: Option<ReadingState>,
+    pub bytes_read: u64,
+    pub settings: ReadSettings,
+    /// It stays stored, and counts for nothing.
+    pub left_out: bool,
+    pub outcome: Option<ReadOutcome>,
 }
 
 impl From<FileRow> for File {
@@ -59,6 +70,11 @@ impl From<FileRow> for File {
             injector: row.injector,
             state: row.state,
             missing,
+            reading: (row.state == FileState::Uploaded).then_some(row.reading),
+            bytes_read: row.bytes_read,
+            settings: row.settings,
+            left_out: row.left_out,
+            outcome: row.outcome,
         }
     }
 }
@@ -112,6 +128,13 @@ impl Download {
     }
 }
 
+fn check_settings(settings: &ReadSettings) -> Result<()> {
+    match settings.timezone.as_deref().map(TimeZone::get) {
+        Some(Err(_)) => Err(ServiceError::UnknownTimezone),
+        _ => Ok(()),
+    }
+}
+
 impl Service {
     /// Like a run, a file doesn't exist for a viewer.
     async fn require_file(&self, context: &AuthContext, file: FileId) -> Result<FileRow> {
@@ -135,7 +158,9 @@ impl Service {
         name: &str,
         size: u64,
         injector: Option<&str>,
+        settings: &ReadSettings,
     ) -> Result<File> {
+        check_settings(settings)?;
         let project = self.require_run_role(context, run).await?;
         let name = clean_name(name)?;
         let injector = injector.map(clean_name).transpose()?;
@@ -164,6 +189,7 @@ impl Service {
             injector,
             object_key: &key,
             upload_id: &upload,
+            settings,
         };
         let added = self.store.add_file(file, context.user()).await;
         if !matches!(added, Ok(true)) {
@@ -270,6 +296,29 @@ impl Service {
         Ok(row.ok_or(ServiceError::NotFound)?.into())
     }
 
+    /// Changes how a file is read, and whether it counts. It is read again when that can change
+    /// the result, or when we failed to read it.
+    pub async fn set_read_settings(
+        &self,
+        context: &AuthContext,
+        file: FileId,
+        settings: &ReadSettings,
+        left_out: bool,
+    ) -> Result<File> {
+        self.require_file(context, file).await?;
+        check_settings(settings)?;
+        if !self
+            .store
+            .set_read_settings(file, settings, left_out)
+            .await?
+        {
+            return Err(ServiceError::NotFound);
+        }
+        tracing::info!(user = %context.user(), %file, "read settings changed");
+        let row = self.store.file(file).await?;
+        Ok(row.ok_or(ServiceError::NotFound)?.into())
+    }
+
     pub async fn download(&self, context: &AuthContext, file: FileId) -> Result<Download> {
         let row = self.require_file(context, file).await?;
         if row.state != FileState::Uploaded {
@@ -285,7 +334,14 @@ impl Service {
             sent: 0,
         };
         // Before the answer starts, so that a failure can still be reported.
-        download.first = Some(download.read().await?);
+        download.first = Some(match download.read().await {
+            // Its object may just have been replaced by one with the same content.
+            Err(ObjectError::Refused) => {
+                download.key = self.require_file(context, file).await?.object_key;
+                download.read().await?
+            }
+            first => first?,
+        });
         tracing::info!(user = %context.user(), %file, "file downloaded");
         Ok(download)
     }

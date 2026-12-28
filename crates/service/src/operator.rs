@@ -6,11 +6,14 @@ use std::sync::Arc;
 use jiff::SignedDuration;
 use redthread_core::{Role, UserId, WorkspaceId, clean_name};
 use redthread_storage::queue::Jobs;
-use redthread_storage::{NewAccountError, Objects, StorageError, Store, WorkspaceError};
+use redthread_storage::{NewAccountError, Objects, ReadingId, StorageError, Store, WorkspaceError};
+
+use tokio::sync::watch;
 
 use crate::ServiceError;
 use crate::auth::{ATTEMPT_LIMITS, normalise};
 use crate::password::{Hasher, WeakPassword, check_strength};
+use crate::reading::Reading;
 
 #[derive(Debug, thiserror::Error)]
 pub enum OperatorError {
@@ -122,17 +125,21 @@ impl Operator {
     }
 }
 
-/// The hourly cleanup.
-pub struct CleanUpJobs {
+/// The code behind the jobs.
+#[derive(Clone)]
+pub struct WorkerJobs {
     pub store: Store,
     /// How long an ended session stays visible.
     pub session_retention: SignedDuration,
     pub objects: Arc<dyn Objects>,
     /// How long an upload can wait for its next part.
     pub upload_retention: SignedDuration,
+    pub reading: Reading,
+    /// Turns true when this worker has to stop.
+    pub stop: watch::Receiver<bool>,
 }
 
-impl Jobs for CleanUpJobs {
+impl Jobs for WorkerJobs {
     async fn clean_up(&self) -> Result<(), StorageError> {
         let sessions = self
             .store
@@ -146,9 +153,13 @@ impl Jobs for CleanUpJobs {
         tracing::info!(sessions, attempts, uploads, "cleaned up");
         Ok(())
     }
+
+    async fn read_file(&self, id: ReadingId) -> Result<(), StorageError> {
+        self.read(id).await
+    }
 }
 
-impl CleanUpJobs {
+impl WorkerJobs {
     /// Those that fail stay hidden, and are tried again an hour later.
     async fn delete_abandoned_uploads(&self) -> Result<u64, StorageError> {
         let mut deleted = 0;

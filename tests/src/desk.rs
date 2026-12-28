@@ -1,0 +1,116 @@
+//! The usual start of a test about files.
+
+use redthread_core::PART_SIZE;
+use serde_json::{Value, json};
+use sqlx::postgres::PgConnectOptions;
+
+use crate::{Client, PASSWORD, TestServer};
+
+/// Nothing set about how to read a file.
+pub fn as_it_comes() -> Value {
+    json!({ "timezone": null, "date_order": null, "row_time": "start", "accept_broken": false })
+}
+
+pub fn part(data: &[u8], number: usize) -> &[u8] {
+    data.chunks(PART_SIZE.try_into().unwrap())
+        .nth(number - 1)
+        .unwrap()
+}
+
+/// Someone with edit, a run of theirs, and what they do with it.
+pub struct Desk {
+    pub server: TestServer,
+    pub editor: Client,
+    /// The campaign the run is in, as a path.
+    pub campaign: String,
+    pub run: String,
+}
+
+impl Desk {
+    pub async fn new(database: &PgConnectOptions) -> Self {
+        let server = TestServer::start(database).await;
+        let workspace = server.add_person("editor").await;
+        let mut editor = server.client();
+        editor.log_in("editor@example.com", PASSWORD).await;
+        let mut create = async |path: String, body: Value| {
+            let reply = editor.send("POST", &path, Some(body)).await;
+            assert_eq!(reply.status, 201, "{}", reply.body);
+            reply.json()["id"].as_str().unwrap().to_owned()
+        };
+        let name = json!({ "name": "Checkout" });
+        let path = format!("/api/workspaces/{workspace}/projects");
+        let project = create(path, name.clone()).await;
+        let campaign = create(format!("/api/projects/{project}/campaigns"), name).await;
+        let body = json!({ "name": null, "kind": null });
+        let run = create(format!("/api/campaigns/{campaign}/runs"), body).await;
+        Self {
+            server,
+            editor,
+            campaign: format!("/api/campaigns/{campaign}"),
+            run: format!("/api/runs/{run}"),
+        }
+    }
+
+    pub async fn announce(&mut self, name: &str, size: usize) -> Value {
+        let body =
+            json!({ "name": name, "size": size, "injector": null, "settings": as_it_comes() });
+        let path = format!("{}/files", self.run);
+        let reply = self.editor.send("POST", &path, Some(body)).await;
+        assert_eq!(reply.status, 201, "{}", reply.body);
+        reply.json()
+    }
+
+    /// Announces a file and sends all of it.
+    pub async fn upload(&mut self, name: &str, data: &[u8]) -> String {
+        let file = path_of(&self.announce(name, data.len()).await);
+        for number in 1..=data.len().div_ceil(PART_SIZE.try_into().unwrap()) {
+            send(&mut self.editor, &file, number, part(data, number)).await;
+        }
+        let reply = self.editor.post(&format!("{file}/complete")).await;
+        assert_eq!(reply.status, 200, "{}", reply.body);
+        assert_eq!(reply.json()["state"], "waiting");
+        file
+    }
+
+    /// Goes on with a new run of the same campaign.
+    pub async fn next_run(&mut self) {
+        let body = json!({ "name": null, "kind": null });
+        let path = format!("{}/runs", self.campaign);
+        let reply = self.editor.send("POST", &path, Some(body)).await;
+        assert_eq!(reply.status, 201, "{}", reply.body);
+        self.run = format!("/api/runs/{}", reply.json()["id"].as_str().unwrap());
+    }
+
+    /// One file of the run, as the front end gets it.
+    pub async fn file(&mut self, path: &str) -> Value {
+        let files = self.files().await;
+        let found = files
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| path_of(f) == path);
+        found.unwrap().clone()
+    }
+
+    pub async fn set(&mut self, file: &str, settings: Value, left_out: bool) -> Value {
+        let body = json!({ "settings": settings, "left_out": left_out });
+        let path = format!("{file}/settings");
+        let reply = self.editor.send("PUT", &path, Some(body)).await;
+        assert_eq!(reply.status, 200, "{}", reply.body);
+        reply.json()
+    }
+
+    pub async fn files(&mut self) -> Value {
+        self.editor.get(&self.run).await.json()["files"].clone()
+    }
+}
+
+pub fn path_of(file: &Value) -> String {
+    format!("/api/files/{}", file["id"].as_str().unwrap())
+}
+
+pub async fn send(client: &mut Client, file: &str, number: usize, data: &[u8]) {
+    let path = format!("{file}/parts/{number}");
+    let reply = client.send_bytes("PUT", &path, data).await;
+    assert_eq!(reply.status, 204, "part {number}: {}", reply.body);
+}
