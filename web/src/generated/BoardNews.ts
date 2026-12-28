@@ -17,4 +17,8 @@ causes: Array<import("./board/CausePair").CausePair> | null, project: Project | 
 /**
  * The cards about which something new was said.
  */
-talk: Array<string>, };
+talk: Array<string>, 
+/**
+ * Whether something happened to what this person asked of their AI.
+ */
+work: boolean, };

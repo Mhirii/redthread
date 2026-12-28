@@ -27,6 +27,7 @@ use crate::handlers::{
     ChangePassword, LoginRequest, Me, Session, SessionKind, SessionState, Workspace,
 };
 use crate::reports::{ReportChoices, ReportRuns, Unexplained};
+use crate::requests::{AgentJob, AgentWork, AskAgent};
 use crate::tokens::{CreatedToken, NewToken, TokenSettings};
 
 /// The first line ts-rs writes, which tells its files from the others in the folder.
@@ -41,7 +42,10 @@ fn files() -> Vec<(String, String)> {
     vec![
         file::<AddIncidents>(),
         file::<AddedIncidents>(),
+        file::<AgentJob>(),
+        file::<AgentWork>(),
         file::<AnswerDependency>(),
+        file::<AskAgent>(),
         file::<BanishedProject>(),
         file::<BoardAction>(),
         file::<BoardNews>(),

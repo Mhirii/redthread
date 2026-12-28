@@ -7,7 +7,7 @@ import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { Busy } from "../ui/Progress";
 import { TextField } from "../ui/TextField";
-import { isWorking } from "./jobs";
+import { doing, isWorking } from "./jobs";
 
 const words = text.board.panel;
 
@@ -109,7 +109,7 @@ export function AskTheAi({ job, onRecheck, onAsk, onStop }: AskProps) {
   const { ai } = text.board;
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2">
-      {job && isWorking(job) ? <Busy>{job.steps.at(-1) ?? ""}</Busy> : null}
+      {job && isWorking(job) ? <Busy>{doing(job)}</Busy> : null}
       {job && !isWorking(job) ? <span className="text-ink-muted">{ai.waits}</span> : null}
       {/* One button, so that it keeps the focus while it changes. */}
       <Button

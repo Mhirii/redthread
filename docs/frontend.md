@@ -113,7 +113,7 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 - Accepting a suggestion puts it on the board as open, never as confirmed. Its other answers are deny and later.
 - Confirmed cards are solid. Ruled out cards stay, greyed out, and struck through, or stamped in Detective.
 - Every state has a word or a shape, never only a colour.
-- Without a built-in AI, questions to it and rechecks go to the request queue and show as waiting.
+- Without a built-in AI, questions to it and rechecks go to the request queue and show as waiting. An AI counts as connected for 5 minutes after its last call, and the page asks every minute. The rest of what it does comes over the stream, only to the person who asked. Nothing shows a percentage, because an agent doesn't know how many steps come.
 
 **Stacks**
 

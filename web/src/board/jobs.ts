@@ -27,6 +27,9 @@ const TONES: Record<Asked["what"], CardTag["tone"]> = {
 export const isWorking = ({ started, result }: Job) => started !== null && result === null;
 export const isWaiting = ({ result }: Job) => result === null;
 
+/** An AI says only after a while what it does. */
+export const doing = ({ steps }: Job) => steps.at(-1) ?? words.starts;
+
 export function jobName(campaign: CampaignBoard, { request }: Job): string {
   if (request.kind === "reconcile" || !request.target) return RECONCILE;
   const line = request.kind === "ask" ? words.askAbout : words.recheck;
@@ -67,7 +70,7 @@ export function tagsOf(campaign: CampaignBoard, work: Work | undefined): Map<str
   }
   for (const job of work.jobs.filter(isWorking)) {
     const { target } = job.request;
-    if (target) tags.set(target.id, { text: job.steps.at(-1) ?? "", tone: "news", reading: true });
+    if (target) tags.set(target.id, { text: doing(job), tone: "news", reading: true });
   }
   return tags;
 }

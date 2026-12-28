@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use tracing::field::Empty;
 use tracing::{Instrument, Span};
 
-use crate::{Caller, board, results, setup, suggest};
+use crate::{Caller, board, requests, results, setup, suggest};
 
 #[derive(Clone, Copy)]
 pub(crate) enum What {
@@ -26,6 +26,7 @@ pub(crate) enum What {
     CompareRuns,
     Suggest(suggest::What),
     Setup(setup::What),
+    Requests(requests::What),
 }
 
 /// What a tool wants to know.
@@ -118,6 +119,7 @@ const TOOLS: [Named; 7] = [
 
 fn all() -> impl Iterator<Item = &'static Named> {
     let more = suggest::TOOLS.iter().chain(setup::TOOLS);
+    let more = more.chain(requests::TOOLS);
     TOOLS.iter().chain(more)
 }
 
@@ -213,6 +215,7 @@ impl Failure {
             Self::Service(ServiceError::Forbidden) => "Your user isn't allowed to do that, or \
                                                        only a person may, in the app."
                 .to_owned(),
+            Self::Service(ServiceError::Claim(why)) => requests::sentence(*why).to_owned(),
             Self::Service(_) => {
                 "Something went wrong on the server. Try again in a moment.".to_owned()
             }
@@ -226,7 +229,10 @@ impl Failure {
             Self::Argument(_)
                 | Self::Refused(_)
                 | Self::Service(
-                    ServiceError::NotFound | ServiceError::Forbidden | ServiceError::Board(_)
+                    ServiceError::NotFound
+                        | ServiceError::Forbidden
+                        | ServiceError::Board(_)
+                        | ServiceError::Claim(_)
                 )
         )
     }
@@ -283,6 +289,7 @@ pub(crate) async fn call(
         workspace = Empty,
         project = Empty,
         file = Empty,
+        request = Empty,
     );
     let started = Instant::now();
     let answer = run(service, caller, tool.what, &Arguments(arguments))
@@ -336,5 +343,6 @@ async fn run(
         What::CompareRuns => results::compare_runs(service, context, arguments).await,
         What::Suggest(what) => suggest::run(service, context, what, arguments).await,
         What::Setup(what) => setup::run(service, context, what, arguments, &caller.address).await,
+        What::Requests(what) => requests::run(service, context, what, arguments).await,
     }
 }

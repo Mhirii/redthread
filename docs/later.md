@@ -75,6 +75,7 @@ Found while checking how far the work is. None of this is planned or has to be d
 - **Why someone said no** (`web/src/board/`): the reason can't be added or changed later, from the history.
 - **An open question about a script** (`web/src/board/`): the card shows neither its run nor its step in the script.
 - **A request to publish the name of a problem** (`web/src/board/`): nobody can check such a name in the app, so the request can only be denied.
+- **How long a request takes** (`web/src/board/AiTray.tsx`): the tray counts in seconds only, also after many minutes.
 
 ## Before the first client gets a login
 
@@ -85,4 +86,6 @@ Found while checking how far the work is. None of this is planned or has to be d
 
 - **New tools with a token for public things** (`tests/leaks.rs`): the walk over the tools doesn't try them as a client. They read through `visible_to` like the others.
 - **What the history says about an AI** (`crates/core/tests/board/`): the tests on random boards don't look at what a suggestion rests on, its model, how sure it is, and why it was denied.
+
+- **Requests to an AI** (`tests/requests.rs`): never tried by a client, or with a token for public things.
 

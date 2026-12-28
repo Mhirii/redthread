@@ -247,6 +247,7 @@ fn propose_ops_schema() -> JsonObject {
             "how_sure": how_sure(),
             "rests_on": rests_on(),
             "model": model(),
+            "claim": crate::requests::claim(),
         }),
         &[
             "campaign", "position", "ops", "reason", "how_sure", "rests_on",
@@ -262,6 +263,7 @@ fn add_note_schema() -> JsonObject {
             "title": text("Can be left out."),
             "text": text("The note."),
             "model": model(),
+            "claim": crate::requests::claim(),
         }),
         &["campaign", "problem", "text"],
     )
@@ -274,6 +276,7 @@ fn restrict_visibility_schema() -> JsonObject {
             "item": item(),
             "level": { "type": "string", "enum": ["internal", "private"] },
             "model": model(),
+            "claim": crate::requests::claim(),
         }),
         &["campaign", "item", "level"],
     )
@@ -291,6 +294,7 @@ fn request_publish_schema() -> JsonObject {
             "how_sure": how_sure(),
             "rests_on": rests_on(),
             "model": model(),
+            "claim": crate::requests::claim(),
         }),
         &[
             "campaign",
@@ -312,6 +316,7 @@ fn resolve_proposal_schema() -> JsonObject {
             "accept": { "type": "boolean", "description": "True for yes, false for no." },
             "reason": text("Why you say no, in one sentence. Only for a no."),
             "model": model(),
+            "claim": crate::requests::claim(),
         }),
         &["campaign", "proposal", "accept"],
     )
@@ -326,7 +331,10 @@ pub(crate) async fn run(
     let campaign: CampaignId = arguments.id("campaign")?;
     let board = Desk {
         service,
-        context: &context.clone().with_model(arguments.read("model")?),
+        context: &context
+            .clone()
+            .with_model(arguments.read("model")?)
+            .with_claim(arguments.read("claim")?),
         campaign,
     };
     match what {

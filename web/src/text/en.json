@@ -1861,8 +1861,11 @@
       "askAbout": "Question: {card}",
       "rechecking": "The AI is rechecking this. Keep working.",
       "asked": "The AI looks for an answer. Keep working.",
-      "waits": "In line until an AI connects",
-      "found": "{card}: {result}"
+      "waits": "In line until an AI takes it",
+      "starts": "Starting",
+      "found": "{card}: {result}",
+      "failed": "No answer. {card}: {result}",
+      "noAnswer": "No answer: {reason}"
     },
     "review": {
       "label": "Suggestions to review",
@@ -1947,7 +1950,6 @@
       "how": "Reconcile reads everything again, old and new, and lists what should change. New measurements go straight in. Anything that changes a conclusion waits for you.",
       "files": "The new files",
       "keepWorking": "You can keep working while it runs.",
-      "progress": "Progress",
       "title": "What changed",
       "needOne": "1 needs your decision.",
       "needMany": "{count} need your decision.",

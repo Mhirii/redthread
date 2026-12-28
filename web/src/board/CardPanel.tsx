@@ -17,7 +17,7 @@ import { Tabs } from "../ui/Tabs";
 import { TextField } from "../ui/TextField";
 import { useActions, useBackend, useTalk, type useWork } from "./backend";
 import { type Detail, shownWith } from "./detail";
-import { isWaiting, isWorking } from "./jobs";
+import { doing, isWaiting, isWorking } from "./jobs";
 import { Answer, AskTheAi, Suggested } from "./PanelAsks";
 import { type FileEdit, PanelEvidence, Without } from "./PanelEvidence";
 import { PanelHistory, PanelTalk } from "./PanelTalk";
@@ -554,10 +554,10 @@ export function CardPanel({
                 onShow={showFile}
                 typed={draft}
                 onType={setDraft}
-                reading={reading?.steps.at(-1) ?? null}
+                reading={reading ? doing(reading) : null}
                 waits={!reading && questions.length > 0}
                 onAsk={
-                  suggested
+                  suggested || !parts.ai
                     ? null
                     : (prompt) =>
                         askAi(

@@ -187,6 +187,8 @@ impl Hidden {
                 | "/api/campaigns/{id}/board/changes"
                 | "/api/campaigns/{id}/board/undo"
                 | "/api/campaigns/{id}/board/redo"
+                | "/api/campaigns/{id}/board/requests"
+                | "/api/campaigns/{id}/board/requests/{request}/stop"
                 | "/api/campaigns/{id}/board/cards/{card}/messages"
                 | "/api/campaigns/{id}/board/cards/{card}/history" => vec![campaign],
                 "/api/runs/{id}"
@@ -478,12 +480,15 @@ fn setting_up(ids: &Value) -> Value {
 }
 
 /// Tools that change something. The walk asks them only for what everyone is refused.
-const WRITING: [&str; 5] = [
+const WRITING: [&str; 8] = [
     "propose_ops",
     "add_note",
     "restrict_visibility",
     "request_publish",
     "resolve_proposal",
+    "claim_request",
+    "complete_request",
+    "post_message",
 ];
 
 /// Wrong in a way that only shows to someone who sees the card.
@@ -502,6 +507,9 @@ fn refused_call(tool: &str, campaign: &str, card: &str) -> Value {
             "impact": " ", "if_hidden": "The report misses it", "how_sure": "low",
         }),
         "resolve_proposal" => json!({ "campaign": campaign, "proposal": card, "accept": true }),
+        "claim_request" => json!({ "request": card }),
+        "complete_request" => json!({ "claim": 0, "outcome": "done", "result": "It is" }),
+        "post_message" => json!({ "campaign": campaign, "card": card, "text": "" }),
         _ => panic!("{tool} only reads"),
     }
 }
@@ -524,7 +532,7 @@ async fn every_tool(hidden: &Hidden, agent: &mut Client) -> Vec<(String, Result<
     let mut answers = Vec::new();
     for name in tool_names() {
         let asked = match name {
-            "list_projects" => vec![json!({})],
+            "list_projects" | "list_requests" => vec![json!({})],
             "get_board" | "list_proposals" => vec![json!({ "campaign": campaign })],
             "get_node" => [&hidden.public, &hidden.internal, &hidden.private]
                 .map(|card| json!({ "campaign": campaign, "card": card }))
@@ -654,7 +662,7 @@ async fn every_tool_keeps_what_is_hidden(_: PgPoolOptions, database: PgConnectOp
         &project,
     ];
     for (name, answer) in walk(&elsewhere).await {
-        if name.starts_with("list_projects") {
+        if name.starts_with("list_projects") || name.starts_with("list_requests") {
             let answer = answer.unwrap();
             assert!(
                 !answer.contains(campaign.rsplit('/').next().unwrap()),

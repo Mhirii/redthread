@@ -211,6 +211,19 @@ async fn closed_routes_show_nothing_of_another_workspace(
                 let path = path.replace("{card}", &session);
                 same_as_unknown(&mut intruder, &method, &path, &campaign, None).await;
             }
+            ("GET", "/api/campaigns/{id}/board/requests") => {
+                same_as_unknown(&mut intruder, &method, path, &campaign, None).await;
+            }
+            ("POST", "/api/campaigns/{id}/board/requests") => {
+                let body = json!({
+                    "id": session, "kind": "ask", "card": session, "prompt": "Why?"
+                });
+                same_as_unknown(&mut intruder, &method, path, &campaign, Some(&body)).await;
+            }
+            ("POST", "/api/campaigns/{id}/board/requests/{request}/stop") => {
+                let path = path.replace("{request}", &session);
+                same_as_unknown(&mut intruder, &method, &path, &campaign, None).await;
+            }
             ("POST", "/api/campaigns/{id}/board/cards/{card}/messages") => {
                 let path = path.replace("{card}", &session);
                 let body = json!({ "id": session, "body": "Why?" });
@@ -234,8 +247,10 @@ async fn closed_routes_show_nothing_of_another_workspace(
                 assert_eq!(intruder.post(path).await.status, 204);
             }
             ("POST", "/api/tokens") => {
+                // The others share a login, which logging out ends. Only an open one gets a token.
+                let mut newcomer = server.person("newcomer").await;
                 let body = json!({ "name": "Mine", "public_only": false });
-                assert_eq!(intruder.send(&method, path, Some(body)).await.status, 201);
+                assert_eq!(newcomer.send(&method, path, Some(body)).await.status, 201);
             }
             ("PUT", "/api/me/password") => {
                 let body = json!({

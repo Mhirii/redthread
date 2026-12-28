@@ -7,7 +7,7 @@ import type { Board } from "../generated/board/Board";
 import type { Op } from "../generated/board/Op";
 import type { InTheWay } from "../generated/InTheWay";
 import { fill, text } from "../text/en";
-import { WORK_LOOKS } from "../theme/times";
+import { CONNECTED_ASKS, WORK_LOOKS } from "../theme/times";
 import { whatWentWrong } from "../ui/Notice";
 import { toast } from "../ui/toast";
 import { type FileLook, nameOf } from "./detail";
@@ -247,7 +247,11 @@ export function useWork() {
     queryFn: async () => (await api()).work(),
     enabled: parts.ai,
     staleTime: Infinity,
-    refetchInterval: ({ state }) => (state.data?.jobs.some(isWorking) ? WORK_LOOKS : false),
+    refetchInterval: ({ state }) => {
+      // The demo has no stream that says when to look.
+      if (parts.connect) return state.data?.jobs.some(isWorking) ? WORK_LOOKS : false;
+      return CONNECTED_ASKS;
+    },
   });
   const take = (next: (backend: BoardApi) => Promise<Work>, message: string | null) =>
     attempt(async () => {

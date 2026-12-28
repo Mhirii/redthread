@@ -189,7 +189,7 @@ pub(crate) const TOOLS: &[Named] = &[
     ),
 ];
 
-fn schema(properties: Value, needed: &[&str]) -> JsonObject {
+pub(crate) fn schema(properties: Value, needed: &[&str]) -> JsonObject {
     [
         ("type", json!("object")),
         ("properties", properties),

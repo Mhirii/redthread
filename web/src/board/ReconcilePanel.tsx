@@ -8,7 +8,6 @@ import { BeforeAfter } from "../ui/BeforeAfter";
 import { Button } from "../ui/Button";
 import { Icon, type IconName } from "../ui/Icon";
 import { KeyHint } from "../ui/KeyHint";
-import { ProgressBar } from "../ui/Progress";
 import { PanelPart, SidePanel } from "../ui/SidePanel";
 import { amountText } from "./amounts";
 import { titleOf } from "./detail";
@@ -156,11 +155,7 @@ export function ReconcilePanel({ campaign, work, chosen, onClose, ...props }: Pr
       <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-10">
         {job ? (
           <div className="mb-6">
-            <ProgressBar
-              label={words.progress}
-              percent={Math.round(((job.steps.length - 1) / job.all) * 100)}
-            />
-            <ol className="mt-4 grid gap-1.5">
+            <ol className="grid gap-1.5">
               {steps.map((step, index) => {
                 const isNow = isWorking(job) && index === steps.length - 1;
                 return (

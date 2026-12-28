@@ -3,7 +3,7 @@
 use jiff::Timestamp;
 use redthread_core::{
     CampaignId, HistoryEntry, Message, MessageId, NodeId, OpError, Role, Target, Viewer,
-    check_message, has_card, history, visible_to,
+    check_author, check_message, has_card, history, visible_to,
 };
 use redthread_storage::StorageError;
 
@@ -33,6 +33,8 @@ impl Service {
     ) -> Result<Vec<Message>> {
         self.require_card(context, campaign, card).await?;
         check_message(&body)?;
+        check_author(&context.actor())?;
+        self.keep_claim(context, campaign).await?;
         let user = context.user();
         let message = Message {
             id,
@@ -80,7 +82,8 @@ impl Service {
             .ok_or_else(|| OpError::NotFound.into())
     }
 
-    async fn require_card(
+    /// Only for someone who sees this card.
+    pub(crate) async fn require_card(
         &self,
         context: &AuthContext,
         campaign: CampaignId,

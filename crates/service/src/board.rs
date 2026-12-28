@@ -43,8 +43,10 @@ impl Service {
                 asked.clone_from(ops);
             }
         }
+        // Before the board, so that a refused change keeps the claim alive too.
+        self.keep_claim(context, campaign).await?;
         let user = context.user();
-        let (open, done) = self.start(campaign, batch, user).await?;
+        let (mut open, done) = self.start(campaign, batch, user).await?;
         if let Some(seq) = done {
             return Ok(seq);
         }
@@ -55,6 +57,7 @@ impl Service {
         let (board, records) = change(&open.board, &batch, action)?;
         check_no_paragraphs(&records)?;
         check_up_to_date(&board, &asked)?;
+        self.note_suggestions(context, &mut open, &asked).await?;
         open.save(&board, &records).await?;
         count_decisions(&board, &records);
         let seq = board.seq().0;

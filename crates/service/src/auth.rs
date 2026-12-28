@@ -4,7 +4,7 @@ use std::net::IpAddr;
 use std::sync::Arc;
 
 use jiff::{SignedDuration, Timestamp};
-use redthread_core::{Actor, Role, SessionId, TokenId, UserId};
+use redthread_core::{Actor, ClaimNumber, Role, SessionId, TokenId, UserId};
 use redthread_storage::{AttemptLimits, NewSession, Rotation};
 use uuid::Uuid;
 
@@ -43,6 +43,8 @@ enum Way {
         name: Arc<str>,
         /// Which AI it is, as the agent says with its call.
         model: Option<Arc<str>>,
+        /// The request it works on, as it says with its call.
+        claim: Option<ClaimNumber>,
         approve: bool,
         public_only: bool,
     },
@@ -96,6 +98,23 @@ impl AuthContext {
             *model = says.map(Into::into);
         }
         self
+    }
+
+    /// The same, for the request that an agent works on. It changes nothing for a person.
+    #[must_use]
+    pub fn with_claim(mut self, says: Option<ClaimNumber>) -> Self {
+        if let Way::Token { claim, .. } = &mut self.way {
+            *claim = says;
+        }
+        self
+    }
+
+    /// The claim that came with the call, and the token it came with.
+    pub(crate) fn claim(&self) -> Option<(ClaimNumber, TokenId)> {
+        match self.way {
+            Way::Token { id, claim, .. } => claim.map(|claim| (claim, id)),
+            Way::Browser(_) => None,
+        }
     }
 
     /// What someone with this role may do here. A token for public things only makes everyone a
@@ -222,6 +241,7 @@ impl Service {
                 id: found.id,
                 name: found.name.into(),
                 model: None,
+                claim: None,
                 approve: found.approve,
                 public_only: found.public_only,
             },

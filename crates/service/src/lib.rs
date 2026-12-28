@@ -22,6 +22,7 @@ mod phases;
 mod projects;
 mod reading;
 mod reports;
+mod requests;
 mod sessions;
 mod suggesting;
 mod talk;
@@ -47,8 +48,9 @@ pub use reading::Reading;
 pub use redthread_analysis::SlaError;
 pub use redthread_ingest::Limits;
 pub use redthread_report::Words as ReportWords;
-pub use redthread_storage::{Left, ObjectError};
+pub use redthread_storage::{Left, ObjectError, RequestRow as Request};
 pub use reports::{ReportFile, ReportRuns, Unexplained};
+pub use requests::{ClaimError, Outcome, Work};
 pub use sessions::Session;
 pub use suggesting::Refusal;
 pub use token::{ACCESS_LIFETIME, JwtKey, REFRESH_LIFETIME, ShortKey};
@@ -108,6 +110,9 @@ pub enum ServiceError {
     /// An AI agent can't do this, or not again.
     #[error(transparent)]
     Refused(#[from] Refusal),
+    /// The claim that an AI agent sent along doesn't count, or not any more.
+    #[error(transparent)]
+    Claim(#[from] ClaimError),
     #[error("these can't be the limits of a campaign")]
     BadLimits,
     #[error(transparent)]

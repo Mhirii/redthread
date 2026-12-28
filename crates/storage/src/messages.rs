@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use redthread_core::{Actor, CampaignId, Message, MessageId, NodeId, Target, UserId};
-use sqlx::FromRow;
+use sqlx::{FromRow, PgConnection};
 use uuid::Uuid;
 
 use crate::live::tell;
@@ -19,6 +19,33 @@ struct Row {
     at: jiff_sqlx::Timestamp,
 }
 
+/// False when the ID is in use. It tells nobody.
+pub(crate) async fn insert(
+    connection: &mut PgConnection,
+    campaign: CampaignId,
+    card: NodeId,
+    user: UserId,
+    message: &Message,
+) -> Result<bool> {
+    let at = Timestamp::from_millisecond(message.at.as_millis());
+    let at = at.map_err(|_| StorageError::Unavailable("a time is out of range".to_owned()))?;
+    let added = sqlx::query(
+        "INSERT INTO messages (id, campaign_id, workspace_id, node_id, user_id, actor, body, at)
+         SELECT $1, id, workspace_id, $3, $4, $5::json, $6, $7 FROM campaigns WHERE id = $2
+         ON CONFLICT (id) DO NOTHING",
+    )
+    .bind(Uuid::from_u128(message.id.0))
+    .bind(Uuid::from_u128(campaign.0))
+    .bind(Uuid::from_u128(card.0))
+    .bind(Uuid::from_u128(user.0))
+    .bind(serde_json::to_string(&message.actor).map_err(|_| damaged())?)
+    .bind(&message.body)
+    .bind(at.to_sqlx())
+    .execute(connection)
+    .await?;
+    Ok(added.rows_affected() == 1)
+}
+
 // None of these checks who is asking. `service` does.
 impl Store {
     /// Keeps what was said, once. False when the ID belongs to something else that was said.
@@ -29,27 +56,9 @@ impl Store {
         user: UserId,
         message: &Message,
     ) -> Result<bool> {
-        let id = Uuid::from_u128(message.id.0);
-        let campaign = Uuid::from_u128(campaign.0);
-        let at = Timestamp::from_millisecond(message.at.as_millis());
-        let at = at.map_err(|_| StorageError::Unavailable("a time is out of range".to_owned()))?;
         let mut transaction = self.pool.begin().await?;
-        let added = sqlx::query(
-            "INSERT INTO messages (id, campaign_id, workspace_id, node_id, user_id, actor, body, at)
-             SELECT $1, id, workspace_id, $3, $4, $5::json, $6, $7 FROM campaigns WHERE id = $2
-             ON CONFLICT (id) DO NOTHING",
-        )
-        .bind(id)
-        .bind(campaign)
-        .bind(Uuid::from_u128(card.0))
-        .bind(Uuid::from_u128(user.0))
-        .bind(serde_json::to_string(&message.actor).map_err(|_| damaged())?)
-        .bind(&message.body)
-        .bind(at.to_sqlx())
-        .execute(&mut *transaction)
-        .await?;
-        if added.rows_affected() == 1 {
-            tell(&mut transaction, campaign, None).await?;
+        if insert(&mut transaction, campaign, card, user, message).await? {
+            tell(&mut transaction, Uuid::from_u128(campaign.0), None).await?;
             transaction.commit().await?;
             return Ok(true);
         }
@@ -57,8 +66,8 @@ impl Store {
             "SELECT EXISTS (SELECT FROM messages WHERE id = $1 AND campaign_id = $2
                  AND node_id = $3 AND user_id = $4 AND body = $5)",
         )
-        .bind(id)
-        .bind(campaign)
+        .bind(Uuid::from_u128(message.id.0))
+        .bind(Uuid::from_u128(campaign.0))
         .bind(Uuid::from_u128(card.0))
         .bind(Uuid::from_u128(user.0))
         .bind(&message.body)

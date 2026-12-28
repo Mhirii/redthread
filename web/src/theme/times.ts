@@ -46,5 +46,8 @@ export const PROGRESS_ASKS = 2_000;
 /** How often a page asks whether a finished analysis is still the last one. */
 export const RESULT_ASKS = 10_000;
 
-/** How often the board asks how far the AI is, while it works. */
+/** How often a board asks whether an AI is still connected. The rest comes by itself. */
+export const CONNECTED_ASKS = 60_000;
+
+/** How often the demo asks how far its AI is, and how often the seconds go on. */
 export const WORK_LOOKS = 1_000;

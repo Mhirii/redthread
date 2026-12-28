@@ -34,7 +34,6 @@ const jobOf = (id: string, change: Partial<Job>, kind: "ask" | "reconcile" = "as
   },
   started: null,
   steps: ["Reading the query plan"],
-  all: 4,
   result: null,
   ...change,
 });
@@ -42,12 +41,16 @@ const running: Partial<Job> = {
   started: NOW - 4000,
   steps: ["Reading the query plan", "Comparing it with the run before"],
 };
+const failed = jobOf("9", { result: "The log of the injector isn't there." });
+const FAILED: Job = { ...failed, request: { ...failed.request, status: "failed" } };
 const BASE: Work = {
   connected: true,
   jobs: [
     jobOf("1", running),
     jobOf("2", {}),
+    jobOf("8", { started: NOW - 1000, steps: [] }),
     jobOf("3", { result: "Nothing new on the board changes this." }),
+    FAILED,
   ],
   at: NOW,
   seq: 1,

@@ -62,6 +62,8 @@ pub(crate) struct BoardNews {
     /// The cards about which something new was said.
     #[ts(type = "Array<string>")]
     talk: Vec<NodeId>,
+    /// Whether something happened to what this person asked of their AI.
+    work: bool,
 }
 
 type Sent = std::result::Result<Event, axum::Error>;
@@ -90,6 +92,7 @@ fn as_event(event: BoardEvent) -> Sent {
             can_undo: change.can_undo,
             can_redo: change.can_redo,
             talk: change.talk,
+            work: change.work,
         }),
     }
 }

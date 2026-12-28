@@ -4,6 +4,7 @@
 //! own token, and `api` turns it into the [`AuthContext`].
 
 mod board;
+mod requests;
 mod results;
 mod setup;
 mod suggest;
@@ -37,7 +38,8 @@ Redthread is a detective board for performance tests. A project holds campaigns,
 holds runs and one board. On the board, symptoms, evidence and ideas lead to a root cause.
 
 Start with list_projects. Then get_board shows a campaign's board, and describe_run what a run \
-measured. Both are short and give the IDs to go on with.
+measured. Both are short and give the IDs to go on with. list_requests has what your user asked \
+in the app.
 
 Rules:
 - Propose, don't assume. What you aren't sure of is a suggestion or an open question.

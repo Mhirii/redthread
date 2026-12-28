@@ -117,6 +117,7 @@ test("a client's threads come from the pairs beside the board", () => {
     can_undo: null,
     can_redo: null,
     talk: [],
+    work: false,
   };
   expect(linksOf(withNews(client, news)).threads).toHaveLength(1);
   expect(linksOf(withNews(client, { ...news, causes: [] }))).toEqual({ threads: [], quiet: [] });

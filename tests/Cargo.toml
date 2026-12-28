@@ -79,6 +79,10 @@ name = "reports"
 path = "reports.rs"
 
 [[test]]
+name = "requests"
+path = "requests.rs"
+
+[[test]]
 name = "roles"
 path = "roles.rs"
 

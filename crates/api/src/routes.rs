@@ -11,7 +11,7 @@ use redthread_service::{Health, ServiceError};
 use crate::error::ApiError;
 use crate::{
     AppState, banishing, board, campaigns, cookies, corrections, files, frontend, handlers, mcp,
-    phases, reports, tokens,
+    phases, reports, requests, tokens,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -211,6 +211,21 @@ pub(crate) fn routes() -> Vec<Route<AppState>> {
             Method::GET,
             "/api/campaigns/{id}/board/cards/{card}/history",
             get(board::history),
+        ),
+        closed(
+            Method::GET,
+            "/api/campaigns/{id}/board/requests",
+            get(requests::work),
+        ),
+        closed(
+            Method::POST,
+            "/api/campaigns/{id}/board/requests",
+            post(requests::ask).layer(DefaultBodyLimit::max(board::CHANGE_LIMIT)),
+        ),
+        closed(
+            Method::POST,
+            "/api/campaigns/{id}/board/requests/{request}/stop",
+            post(requests::stop),
         ),
         closed(
             Method::GET,

@@ -136,8 +136,9 @@ export function BoardScreen({
       const count = String(work?.reconciled?.proposals.length ?? 0);
       return reconciling ? null : fill(words.reconcile.finished, { count });
     }
+    const line = request.status === "failed" ? words.ai.failed : words.ai.found;
     return request.target && result
-      ? fill(words.ai.found, {
+      ? fill(line, {
           card: titleOf(campaign, request.target.id),
           // The files it points at are in the discussion.
           result: withoutFiles(result),
@@ -775,19 +776,23 @@ export function BoardScreen({
                   }}
                   onStop={stopJob}
                   onReview={beginReview}
-                  onConnect={(connected) => void connect(connected)}
+                  onConnect={parts.connect ? (connected) => void connect(connected) : null}
                 />
-                <Button
-                  aria-expanded={reconciling}
-                  onClick={({ detail }) => {
-                    setReconcileByKey(detail === 0);
-                    if (work.news || work.reconciled) reconcile(!reconciling || opened !== null);
-                    else toast({ message: lines.nothing });
-                  }}
-                >
-                  {isReconciling ? <span className="size-2 pulsing rounded-full bg-info" /> : null}
-                  {reconcileName}
-                </Button>
+                {parts.reconcile ? (
+                  <Button
+                    aria-expanded={reconciling}
+                    onClick={({ detail }) => {
+                      setReconcileByKey(detail === 0);
+                      if (work.news || work.reconciled) reconcile(!reconciling || opened !== null);
+                      else toast({ message: lines.nothing });
+                    }}
+                  >
+                    {isReconciling ? (
+                      <span className="size-2 pulsing rounded-full bg-info" />
+                    ) : null}
+                    {reconcileName}
+                  </Button>
+                ) : null}
               </>
             ) : null}
             {report}

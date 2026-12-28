@@ -221,6 +221,8 @@ impl IntoResponse for ApiError {
                     StatusCode::UNPROCESSABLE_ENTITY,
                     ErrorCode::ChangeNotAllowed,
                 ),
+                // Only an agent has a claim, and it hears of it in its own words.
+                ServiceError::Claim(_) => (StatusCode::CONFLICT, ErrorCode::ChangeNotAllowed),
                 ServiceError::Undo(error) => {
                     let code = match error {
                         UndoError::ChangedSince { .. } => ErrorCode::ChangedSince,

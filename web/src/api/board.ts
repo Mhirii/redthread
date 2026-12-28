@@ -53,9 +53,7 @@ export type Job = {
   started: Timestamp | null;
   /** What it did, and last what it does now. */
   steps: string[];
-  /** How many steps there will be. */
-  all: number;
-  /** What it found, once it is done. */
+  /** What it found, or why it failed, once it is over. */
   result: string | null;
 };
 
@@ -95,8 +93,11 @@ export type Parts = {
   change: boolean;
   /** Adding files, and showing what is in them. */
   files: boolean;
-  /** Asking the AI, and Reconcile. */
+  /** Asking the AI. */
   ai: boolean;
+  reconcile: boolean;
+  /** Switching the AI off and on. */
+  connect: boolean;
   /** The discussion of a card. */
   talk: boolean;
   /** What happened to a card. */

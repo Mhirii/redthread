@@ -60,7 +60,6 @@ export function makeAgent(me: string, newId: () => string, planFor: (question: Q
         started,
         result,
         steps: plan.steps.slice(0, at + 1).map(({ says }) => says),
-        all: plan.steps.length,
       })),
     ask: (question: Question) => {
       const { kind, prompt, card } = question;

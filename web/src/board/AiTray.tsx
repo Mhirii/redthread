@@ -1,13 +1,14 @@
 /* What the user's AI is doing, and what it suggests. */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { CampaignBoard, Job, Work } from "../api/board";
 import { fill, text } from "../text/en";
+import { WORK_LOOKS } from "../theme/times";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { PanelPart } from "../ui/SidePanel";
 import { Tray } from "../ui/Tray";
-import { isWaiting, isWorking, jobName, withoutFiles } from "./jobs";
+import { doing, isWaiting, isWorking, jobName, withoutFiles } from "./jobs";
 
 const words = text.board.ai;
 
@@ -22,6 +23,21 @@ function buttonText(work: Work, suggestions: number): string {
   return suggestions === 1 ? words.one : fill(words.many, { count: String(suggestions) });
 }
 
+/** Goes on by itself, because the server only says something when there is news. */
+function Seconds({ start }: { start: number }) {
+  const [passed, setPassed] = useState(0);
+  useEffect(() => {
+    const opened = performance.now();
+    const timer = setInterval(() => {
+      setPassed(performance.now() - opened);
+    }, WORK_LOOKS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, []);
+  return fill(words.seconds, { count: String(Math.max(0, Math.round((start + passed) / 1000))) });
+}
+
 type RowProps = {
   name: string;
   job: Job;
@@ -32,7 +48,11 @@ type RowProps = {
 };
 
 function JobRow({ name, job, now, onOpen, onStop }: RowProps) {
-  const { steps, started, result } = job;
+  const { started, result } = job;
+  const said = job.steps.length > 0 ? job.steps : [doing(job)];
+  // It can say the same thing twice.
+  const steps = said.map((step, index) => ({ id: `${index} ${step}`, step }));
+  const failed = job.request.status === "failed";
   const label = "min-w-0 text-left font-semibold wrap-anywhere";
   return (
     <li className="border-t border-border-soft py-3">
@@ -50,21 +70,17 @@ function JobRow({ name, job, now, onOpen, onStop }: RowProps) {
         )}
         {result === null ? (
           <span className="flex-none text-sm text-ink-muted tabular-nums">
-            {started === null
-              ? words.inLine
-              : fill(words.seconds, {
-                  count: String(Math.max(0, Math.round((now - started) / 1000))),
-                })}
+            {started === null ? words.inLine : <Seconds key={now} start={now - started} />}
           </span>
         ) : null}
       </div>
       {result === null && started !== null ? (
         <ol className="mt-1">
-          {steps.map((step, index) => {
+          {steps.map(({ id, step }, index) => {
             const isNow = index === steps.length - 1;
             return (
               <li
-                key={step}
+                key={id}
                 className={`flex items-start gap-2 text-sm wrap-anywhere ${isNow ? "text-info" : "text-ink-muted"}`}
               >
                 <span className="mt-0.5">
@@ -83,7 +99,9 @@ function JobRow({ name, job, now, onOpen, onStop }: RowProps) {
           </Button>
         </div>
       ) : (
-        <p className="text-sm wrap-anywhere text-ink-muted">{withoutFiles(result)}</p>
+        <p className={`text-sm wrap-anywhere ${failed ? "text-cause" : "text-ink-muted"}`}>
+          {failed ? fill(words.noAnswer, { reason: result }) : withoutFiles(result)}
+        </p>
       )}
     </li>
   );
@@ -98,7 +116,8 @@ type Props = {
   onOpen: (card: string | null) => void;
   onStop: (job: Job) => void;
   onReview: () => void;
-  onConnect: (connected: boolean) => void;
+  /** Null where the AI can't be switched off from here. */
+  onConnect: ((connected: boolean) => void) | null;
 };
 
 export function AiTray({ campaign, work, suggestions, within, ...props }: Props) {
@@ -167,13 +186,15 @@ export function AiTray({ campaign, work, suggestions, within, ...props }: Props)
               <ul>{rows(finished)}</ul>
             </PanelPart>
           ) : null}
-          <Button
-            onClick={() => {
-              onConnect(!connected);
-            }}
-          >
-            {connected ? words.disconnect : words.connect}
-          </Button>
+          {onConnect ? (
+            <Button
+              onClick={() => {
+                onConnect(!connected);
+              }}
+            >
+              {connected ? words.disconnect : words.connect}
+            </Button>
+          ) : null}
         </div>
       }
     >

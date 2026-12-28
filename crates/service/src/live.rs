@@ -52,6 +52,8 @@ pub struct BoardPage {
     pub causes: Option<Vec<CausePair>>,
     /// How much was said about each card that this person sees.
     talk: BTreeMap<NodeId, i64>,
+    /// Grows with what happens to the requests of this person, and of nobody else.
+    work: i64,
 }
 
 /// What is different since the last event. Empty where nothing is.
@@ -69,6 +71,8 @@ pub struct BoardChange {
     pub can_redo: Option<bool>,
     /// The cards about which something new was said.
     pub talk: Vec<NodeId>,
+    /// Whether something happened to what this person asked of their AI.
+    pub work: bool,
 }
 
 #[derive(Debug)]
@@ -206,6 +210,7 @@ impl Service {
             board,
             causes: None,
             talk,
+            work: self.store.work_version(campaign, user).await?,
         };
         Ok((page, newest))
     }
@@ -233,6 +238,7 @@ impl Service {
             board,
             causes: Some(causes),
             talk: BTreeMap::new(),
+            work: 0,
         })
     }
 }
@@ -267,6 +273,7 @@ impl OpenPage {
             let said = said.filter(|(card, count)| before.talk.get(card) != Some(count));
             let change = BoardChange {
                 talk: said.map(|(card, _)| *card).collect(),
+                work: page.work != before.work,
                 seq: page.board.seq().0,
                 changes: changes(&before.board, &page.board),
                 causes: different(&before.causes, page.causes.clone()).flatten(),
@@ -283,7 +290,8 @@ impl OpenPage {
             let shows = !change.changes.is_empty()
                 || change.causes.is_some()
                 || change.runs.is_some()
-                || !change.talk.is_empty();
+                || !change.talk.is_empty()
+                || change.work;
             if own || shows {
                 self.sent = page;
                 return Ok(Some(BoardEvent::Changed(Box::new(change))));

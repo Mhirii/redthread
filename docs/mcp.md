@@ -30,6 +30,9 @@ Served by the binary in `server` or `all` mode, and authenticated with a token p
 - `restrict_visibility` can only make an item less visible. `request_publish` needs all four parts described in [Visibility](domain.md#visibility) and is rejected if one is empty. Its tool description carries the rule and the example, so any agent follows it.
 - After a no, a second `request_publish` for the same item is refused, unless its content changed or evidence that the agent's person sees was linked to it since.
 - `resolve_proposal` can't accept what publishes, what changes which results count, or what replaces something a person wrote or confirmed, whatever the token allows.
+- `list_requests` gives what the user asked in the app, and `claim_request` takes one of them. Nobody else's agent sees it. The answer holds a number, `claim`, that later calls send along, also `propose_ops`, so that a request knows its suggestions. After 10 minutes without such a call, another agent of the same user can take the request, and the old number is refused.
+- `post_message` says what the agent does now for its request, or puts a message into the discussion of a card. `complete_request` puts the answer there, if the user still sees the card, or says why there is none.
+- After Stop in the app, the agent's next call with that number is refused, and says why.
 - For evidence, an agent sends a drawing spec: the file, and the lines, columns or time range to read. Never values, never a text of its own, and never SVG or strokes. The app reads the values itself.
 - `get_report_context` returns confirmed hypotheses and root causes, their recommendations, measurements, and broken limits without a confirmed cause.
 - An agent sees what its user sees. A token can also be limited to public items only, for writing text that goes to a client.
