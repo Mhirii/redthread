@@ -30,7 +30,7 @@ export function ListRow({ title, detail, end, below, past = false }: Props) {
     >
       <div className="min-w-0 flex-1">
         <div className="font-semibold wrap-anywhere">{title}</div>
-        {detail ? <div className="text-sm text-ink-muted">{detail}</div> : null}
+        {detail ? <div className="text-sm wrap-anywhere text-ink-muted">{detail}</div> : null}
       </div>
       {end ? (
         <div className="flex items-center gap-2 whitespace-nowrap">

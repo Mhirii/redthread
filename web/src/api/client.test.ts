@@ -289,3 +289,15 @@ test("a part's expired login is renewed, even when the answer never ends", async
   await client("PUT", "/api/files/f/parts/1", new Blob(["part"]));
   expect(asked).toEqual(["/api/files/f/parts/1", "/api/auth/refresh", "/api/files/f/parts/1"]);
 });
+
+test("results stored before people could correct them can still be shown", async () => {
+  const old = { elements: [], dependencies: [{ check: "consistent", guess: false }] };
+  const api = createApi(
+    createClient(
+      async () => Promise.resolve(Response.json(old)),
+      () => {},
+    ),
+  );
+  const found = await api.script("r");
+  expect([found.guesses, found.chosen, found.dependencies[0]?.said]).toEqual([[], [], null]);
+});

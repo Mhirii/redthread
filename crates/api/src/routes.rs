@@ -9,7 +9,7 @@ use axum_extra::extract::CookieJar;
 use redthread_service::Health;
 
 use crate::error::ApiError;
-use crate::{AppState, campaigns, cookies, files, frontend, handlers};
+use crate::{AppState, campaigns, cookies, corrections, files, frontend, handlers};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Access {
@@ -141,6 +141,16 @@ pub(crate) fn routes() -> Vec<Route<AppState>> {
             put(files::set_read_settings),
         ),
         closed(Method::GET, "/api/runs/{id}/script", get(files::script)),
+        closed(
+            Method::PUT,
+            "/api/runs/{id}/script/labels",
+            put(corrections::choose_label),
+        ),
+        closed(
+            Method::PUT,
+            "/api/runs/{id}/script/dependencies",
+            put(corrections::answer_dependency),
+        ),
     ]);
     routes
 }

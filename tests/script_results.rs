@@ -419,3 +419,194 @@ async fn a_guess_is_not_a_match(_: PgPoolOptions, database: PgConnectOptions) {
     }
     assert_eq!((counted["Twin"], counted["Alone"]), ((0, 2), (3, 0)));
 }
+
+/// Rows per element with this name, in the order of the script: matched, guessed.
+fn counts(answer: &Value, name: &str) -> Vec<(u64, u64)> {
+    let count = |one: &Value, key: &str| one[key].as_u64().unwrap();
+    let elements = answer["elements"].as_array().unwrap().iter();
+    elements
+        .filter(|one| one["element"]["name"] == name)
+        .map(|one| (count(one, "matched"), count(one, "guessed")))
+        .collect()
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_person_says_where_a_label_belongs(_: PgPoolOptions, database: PgConnectOptions) {
+    let mut desk = Desk::new(&database).await;
+    desk.upload("script.jmx", TWINS.as_bytes()).await;
+    let mut results = String::from("timeStamp,elapsed,label,threadName,success\n");
+    for label in ["Twin", "Alone", "/x?token=marked"] {
+        results += &format!("1772528400000,12,{label},Group 1-1,true\n");
+    }
+    desk.upload("results.jtl", results.as_bytes()).await;
+    let other = results
+        .replace("Alone", "Twin")
+        .replace("marked", "another");
+    desk.upload("other.jtl", other.as_bytes()).await;
+    desk.server.work().await;
+    let before = answer(&mut desk).await;
+    assert_eq!(before["chosen"], json!([]));
+    let guesses = before["guesses"].as_array().unwrap().iter();
+    let rows: Vec<_> = guesses
+        .map(|one| (one["label"].as_str(), one["rows"].as_u64()))
+        .collect();
+    assert_eq!(rows.iter().map(|(_, rows)| rows.unwrap()).sum::<u64>(), 3);
+    assert!(rows.iter().all(|(label, _)| *label == Some("Twin")));
+    let old = "/x?token=«removed»";
+    assert_eq!(before["unmatched"][0]["label"], old);
+    let ids: Vec<Value> = before["elements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|one| one["element"]["name"] == "Twin" || one["element"]["name"] == "Alone")
+        .map(|one| one["element"]["id"].clone())
+        .collect();
+    let (second, alone) = (&ids[1], &ids[2]);
+
+    let path = format!("{}/script/labels", desk.run);
+    // A certain label stays where it is.
+    for (label, element) in [("Twin", second), (old, alone), ("Alone", second)] {
+        let body = json!({ "label": label, "element": element });
+        assert_eq!(desk.editor.send("PUT", &path, Some(body)).await.status, 204);
+    }
+    desk.server.work().await;
+    let after = answer(&mut desk).await;
+    assert_eq!(counts(&after, "Twin"), [(0, 0), (3, 0)]);
+    assert_eq!(counts(&after, "Alone"), [(3, 0)]);
+    assert_eq!(
+        (&after["guesses"], &after["unmatched"]),
+        (&json!([]), &json!([]))
+    );
+    assert_eq!(after["chosen"].as_array().unwrap().len(), 3);
+
+    for label in ["Twin", old, "Alone"] {
+        let body = json!({ "label": label, "element": null });
+        assert_eq!(desk.editor.send("PUT", &path, Some(body)).await.status, 204);
+    }
+    desk.server.work().await;
+    assert_eq!(answer(&mut desk).await, before);
+
+    let body = json!({ "label": "x".repeat(1_001), "element": alone });
+    let reply = desk.editor.send("PUT", &path, Some(body)).await;
+    assert_eq!((reply.status, reply.error()), (400, "bad_request".into()));
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_person_says_whether_a_dependency_is_real(_: PgPoolOptions, database: PgConnectOptions) {
+    let mut desk = Desk::new(&database).await;
+    let data = generate(Scenario::CleanRun, 1).unwrap();
+    desk.upload("script.jmx", &data.script).await;
+    desk.server.work().await;
+    let guess = |answer: &Value| {
+        let mut found = answer["dependencies"].as_array().unwrap().iter();
+        let one = found
+            .find(|one| one["dependency"]["variable"] == "cartRef")
+            .unwrap();
+        (
+            one["dependency"]["id"].clone(),
+            one["guess"].clone(),
+            one["said"].clone(),
+        )
+    };
+    let before = answer(&mut desk).await;
+    let (id, guessed, said) = guess(&before);
+    assert_eq!((guessed, said), (json!(true), Value::Null));
+
+    let path = format!("{}/script/dependencies", desk.run);
+    for holds in [json!(true), json!(false), Value::Null] {
+        let body = json!({ "dependency": id, "holds": holds });
+        assert_eq!(desk.editor.send("PUT", &path, Some(body)).await.status, 204);
+        desk.server.work().await;
+        let after = answer(&mut desk).await;
+        assert_eq!(guess(&after), (id.clone(), json!(holds.is_null()), holds));
+    }
+    assert_eq!(answer(&mut desk).await, before);
+}
+
+#[sqlx::test(migrations = false)]
+async fn only_editors_correct_the_script(_: PgPoolOptions, database: PgConnectOptions) {
+    let desk = Desk::new(&database).await;
+    let mut viewer = desk.server.person("viewer").await;
+    let role =
+        desk.server
+            .operator
+            .set_role("viewer@example.com", "editor's workspace", Role::View);
+    role.await.unwrap();
+    let id = uuid::Uuid::nil();
+    for (what, body) in [
+        ("labels", json!({ "label": "Pay", "element": id })),
+        ("dependencies", json!({ "dependency": id, "holds": true })),
+    ] {
+        let path = format!("{}/script/{what}", desk.run);
+        let reply = viewer.send("PUT", &path, Some(body)).await;
+        assert_eq!((reply.status, reply.error()), (404, "not_found".into()));
+    }
+}
+
+/// Makes a request of the desk's run the place of a label.
+async fn choose(desk: &mut Desk, label: &str, element: &Value) {
+    let path = format!("{}/script/labels", desk.run);
+    let body = json!({ "label": label, "element": element });
+    assert_eq!(desk.editor.send("PUT", &path, Some(body)).await.status, 204);
+    desk.server.work().await;
+}
+
+fn ids(answer: &Value, name: &str) -> Vec<Value> {
+    let elements = answer["elements"].as_array().unwrap().iter();
+    elements
+        .filter(|one| one["element"]["name"] == name)
+        .map(|one| one["element"]["id"].clone())
+        .collect()
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_choice_stays_in_its_thread_group(_: PgPoolOptions, database: PgConnectOptions) {
+    let mut desk = Desk::new(&database).await;
+    let group =
+        &TWINS[TWINS.find("<ThreadGroup").unwrap()..TWINS.find("</hashTree></hashTree>").unwrap()];
+    let other = group.replace("\"Group\"", "\"Other\"");
+    let script = TWINS.replace(group, &format!("{group}</hashTree>{other}"));
+    desk.upload("script.jmx", script.as_bytes()).await;
+    let mut results = String::from("timeStamp,elapsed,label,threadName,success\n");
+    for thread in ["Group 1-1", "Other 2-1", "Gone 3-1"] {
+        results += &format!("1772528400000,12,Twin,{thread},true\n");
+    }
+    desk.upload("results.jtl", results.as_bytes()).await;
+    desk.server.work().await;
+    let before = answer(&mut desk).await;
+    assert_eq!(counts(&before, "Twin"), [(0, 1), (0, 0), (0, 1), (0, 0)]);
+    let second = ids(&before, "Twin")[1].clone();
+    choose(&mut desk, "Twin", &second).await;
+    let after = answer(&mut desk).await;
+    // The row whose group is gone fitted nothing, so it goes along.
+    assert_eq!(counts(&after, "Twin"), [(0, 0), (2, 0), (0, 1), (0, 0)]);
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_choice_belongs_to_one_version_of_the_script(
+    _: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut desk = Desk::new(&database).await;
+    let old = desk.upload("script.jmx", TWINS.as_bytes()).await;
+    let results = "timeStamp,elapsed,label,threadName,success\n\
+                   1772528400000,12,Twin,Group 1-1,true\n";
+    desk.upload("one.jtl", results.as_bytes()).await;
+    desk.server.work().await;
+    let second = ids(&answer(&mut desk).await, "Twin")[1].clone();
+    choose(&mut desk, "Twin", &second).await;
+
+    let more = format!("{results}1772528401000,12,Twin,Group 1-2,true\n");
+    desk.upload("two.jtl", more.as_bytes()).await;
+    desk.server.work().await;
+    assert_eq!(counts(&answer(&mut desk).await, "Twin"), [(0, 0), (3, 0)]);
+
+    desk.set(&old, as_it_comes(), true).await;
+    let changed = TWINS.replace("Alone", "Changed");
+    desk.upload("script.jmx", changed.as_bytes()).await;
+    desk.server.work().await;
+    let after = answer(&mut desk).await;
+    assert_eq!(after["chosen"], json!([]));
+    let rows = counts(&after, "Twin");
+    assert_eq!(rows.iter().map(|(_, guessed)| guessed).sum::<u64>(), 3);
+}

@@ -17,6 +17,7 @@ import { Icon } from "./Icon";
 import { ListRow } from "./List";
 import { ErrorNotice, whatWentWrong } from "./Notice";
 import { ProgressBar } from "./Progress";
+import { RowLink } from "./RowLink";
 
 const words = text.files;
 const delimiters: Record<string, string> = words.delimiters;
@@ -171,6 +172,13 @@ export function RunFileRow({ file, files }: { file: RunFile; files: readonly Run
       <>
         {leaveOut}
         {canChange ? press(words.makeMain, { main_script: true }) : null}
+        {refused ? null : (
+          <span className="flex items-center">
+            <RowLink to="/runs/$run/script" params={{ run: file.run }}>
+              {text.parsed.link}
+            </RowLink>
+          </span>
+        )}
       </>
     );
   };

@@ -31,7 +31,8 @@ pub use script::{
     Loops, OnError, Order, QueryLanguage, ResponsePart, ScriptElement, Setting, Stage,
 };
 pub use script_results::{
-    CheckedDependency, ElementRows, ElementVariables, ScriptProblem, ScriptProblemKind,
-    ScriptRefusal, ScriptResults, UnmatchedLabel, UnmatchedReason, WithoutSource,
+    CheckedDependency, ChosenLabel, ElementRows, ElementVariables, GuessedLabel, ScriptProblem,
+    ScriptProblemKind, ScriptRefusal, ScriptResults, UnmatchedLabel, UnmatchedReason,
+    WithoutSource,
 };
 pub use time::{EndBeforeStart, Millis, TimeWindow, Timestamp};

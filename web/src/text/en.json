@@ -261,6 +261,303 @@
       "too_large": "{name} is too large with everything it includes."
     }
   },
+  "parsed": {
+    "link": "See what was read",
+    "tab": "What was read – {name} – Redthread",
+    "title": "What was read",
+    "loading": "Spreading out the script.",
+    "broken": "What was read can't be shown.",
+    "working": "Everything is being put together again. This page follows by itself.",
+    "reading": "The files are still being read. This page follows by itself.",
+    "none": "There is no script here yet.",
+    "noneWhy": "With the .jmx of the test, this page shows which step each result came from and which step depends on which.",
+    "show": "Show",
+    "hide": "Hide",
+    "showThis": "Show: {title}",
+    "hideThis": "Hide: {title}",
+    "more": {
+      "one": "Show 1 more",
+      "many": "Show {count} more"
+    },
+    "takeBack": "Take it back",
+    "rows": {
+      "one": "1 row",
+      "many": "{count} rows"
+    },
+    "noLabel": "(no label)",
+    "goneStep": "a step that is no longer in the script",
+    "choose": {
+      "open": "Choose the step",
+      "about": "Choose the step for {label}",
+      "find": "Type a part of its name",
+      "none": "No step has this in its name.",
+      "all": "Every row with this label goes there, except those that fit a step in another thread group.",
+      "place": "Step {number}, in {path}"
+    },
+    "findings": {
+      "title": "Worth a look",
+      "fine": "Every row fits a step of the script, and nothing had to be guessed.",
+      "gone": "That step is no longer in the script.",
+      "noResults": "No results were read yet, so nothing could be compared with the script.",
+      "refused": "{name} couldn't be used",
+      "half": "Not all of {name} is here yet",
+      "halfWhy": "If nobody is sending it any more, choose or drop it again on the page of the run.",
+      "failed": "{name} couldn't be read",
+      "failedWhy": "Reading it failed for a reason that has nothing to do with the file. Try again on the page of the run.",
+      "broken": {
+        "one": "{name}: 1 broken line was skipped",
+        "many": "{name}: {count} broken lines were skipped"
+      },
+      "lines": "Lines: {lines}.",
+      "linesAndMore": "Lines: {lines}, and {others} more.",
+      "cutOff": "{name} ends in the middle of a line",
+      "cutOffWhy": "That line was skipped. The test or the copy may have stopped too early.",
+      "missing": {
+        "one": "{name}: 1 optional column is missing",
+        "many": "{name}: {count} optional columns are missing"
+      },
+      "missingWhy": "The results count without them. Some views will show less.",
+      "setting": "Set {setting}=true in JMeter to have it next time.",
+      "unmatched": {
+        "one": "1 label fits no step",
+        "many": "{count} labels fit no step"
+      },
+      "unmatchedWhy": {
+        "one": "1 row has no place in the script because of that.",
+        "many": "{count} rows have no place in the script because of that."
+      },
+      "unlisted": {
+        "one": "1 of them has a label that isn't listed.",
+        "many": "{count} of them have labels that aren't listed."
+      },
+      "reasons": {
+        "unknown_group": "No thread group has the name its thread gives.",
+        "other_group": "A step has this name, but in another thread group.",
+        "disabled": "The step with this name is switched off.",
+        "other_kind": "Something has this name, but it writes another kind of row.",
+        "unknown_name": "No step has this name.",
+        "too_much_work": "The names in this script fit in too many ways to try them all."
+      },
+      "guesses": {
+        "one": "1 row fits several steps",
+        "many": "{count} rows fit several steps"
+      },
+      "guessesWhy": "Each went to the most likely one.",
+      "guessedAs": {
+        "one": "1 row counted for {step}, step {number}.",
+        "many": "{count} rows counted for {step}, step {number}."
+      },
+      "chosen": {
+        "one": "1 label was placed by hand",
+        "many": "{count} labels were placed by hand"
+      },
+      "chosenWhy": "This only changes labels that fit no step, or several.",
+      "chosenAs": "Belongs to {step}, step {number}.",
+      "dependencies": {
+        "contradicted": {
+          "one": "The results speak against 1 dependency",
+          "many": "The results speak against {count} dependencies"
+        },
+        "contradictedWhy": "The step mostly worked although the one before it had failed.",
+        "guessed": {
+          "one": "1 dependency is a guess",
+          "many": "{count} dependencies are guesses"
+        },
+        "guessedWhy": "Nothing in the results confirms that.",
+        "answered": {
+          "one": "1 dependency was answered by hand",
+          "many": "{count} dependencies were answered by hand"
+        },
+        "answeredWhy": "The answer counts more than the guess."
+      },
+      "problems": {
+        "one": "1 part of the script couldn't be followed",
+        "many": "{count} parts of the script couldn't be followed"
+      },
+      "problemsWhy": "Some of the steps can be missing here.",
+      "aFile": "a file",
+      "kinds": {
+        "missing_file": "It includes {file}, which isn't among the files of this run. Add it to the run.",
+        "no_fragment": "{file} has no test fragment that can be included.",
+        "missing_module": "It points to a part that isn't in the script.",
+        "unknown_variable": "The name of the file it includes is only known while the test runs."
+      },
+      "gaps": {
+        "one": "1 script couldn't be read fully",
+        "many": "{count} scripts couldn't be read fully"
+      },
+      "gapsWhy": "It uses variables in a way that can't be told without running it, so dependencies can be missing.",
+      "withoutSource": {
+        "one": "1 variable is read, but nothing before it sets it",
+        "many": "{count} variables are read, but nothing before them sets them"
+      },
+      "withoutSourceWhy": "They can come from the command line, or from a script that couldn't be read.",
+      "readBy": "Read by {step}.",
+      "unfollowed": {
+        "one": "1 more use of a variable wasn't followed",
+        "many": "{count} more uses of variables weren't followed"
+      },
+      "unfollowedWhy": "The script has too many dependencies to list them all.",
+      "withoutThread": {
+        "one": "1 row doesn't say which thread it is from",
+        "many": "{count} rows don't say which thread they are from"
+      },
+      "withoutThreadWhy": "Dependencies couldn't be checked with them. Set jmeter.save.saveservice.thread_name=true in JMeter to have it next time.",
+      "hidden": {
+        "one": "1 request isn't in the results",
+        "many": "{count} requests aren't in the results"
+      },
+      "hiddenWhy": "They may have run. JMeter only saved the transaction around them. Set jmeter.save.saveservice.subresults=true to have them next time.",
+      "skipped": {
+        "one": "1 step was skipped after an error",
+        "many": "{count} steps were skipped after an error"
+      },
+      "skippedWhy": "The thread group starts over or stops after an error, so the rest never ran.",
+      "skippedBy": {
+        "one": "Never ran 1 time, because {step} failed.",
+        "many": "Never ran {count} times, because {step} failed."
+      }
+    },
+    "tree": {
+      "title": "The script",
+      "label": "Steps of the script",
+      "kinds": {
+        "thread_group": "Thread group",
+        "transaction": "Transaction",
+        "controller": "Controller",
+        "sampler": "Request"
+      },
+      "off": "{kind}, off",
+      "guessed": "{rows}, guessed",
+      "someGuessed": "{rows}, some guessed",
+      "position": "Step {number} of {all}."
+    },
+    "step": {
+      "inside": "In {path}",
+      "off": "It is switched off, or nothing calls it, so it never ran.",
+      "userAction": "This is a user action.",
+      "rows": {
+        "one": "1 row of the results came from it.",
+        "many": "{count} rows of the results came from it."
+      },
+      "guessed": {
+        "one": "1 of them is a guess.",
+        "many": "{count} of them are guesses."
+      },
+      "hidden": "It isn't in the results. It may have run, because JMeter only saved the transaction around it.",
+      "load": "Load",
+      "variables": "Variables",
+      "reads": "Reads {names}",
+      "sets": "Sets {names}",
+      "needs": "Needs",
+      "gives": "Is needed by",
+      "checks": "Checks",
+      "gaps": "Couldn't be read fully",
+      "elsewhere": "The script is in a file of its own."
+    },
+    "dependency": {
+      "line": "{to} needs {variable} from {from}",
+      "known": {
+        "static": "Read from the script.",
+        "pattern": "Guessed from a script inside it.",
+        "ai": "Suggested by an AI.",
+        "human": "Said by a person."
+      },
+      "checks": {
+        "not_tested": "The results couldn't test it.",
+        "consistent": "The results agree: after a failure, {failed} of {runs} failed too.",
+        "contradicted": "The results speak against it: after a failure, only {failed} of {runs} failed too."
+      },
+      "real": "It's real",
+      "wrong": "It isn't",
+      "said": {
+        "real": "A person said it is real.",
+        "wrong": "A person said it isn't real."
+      }
+    },
+    "load": {
+      "names": {
+        "threads": "Users",
+        "rampUp": "All started within",
+        "loops": "Repeats",
+        "duration": "Runs for",
+        "delay": "Starts after",
+        "stage": "When",
+        "onError": "After an error"
+      },
+      "stages": {
+        "set_up": "Before the test",
+        "main": "During the test",
+        "tear_down": "After the test"
+      },
+      "errors": {
+        "continue": "It goes on",
+        "start_next_loop": "It starts over",
+        "stop_thread": "That user stops",
+        "stop_test": "The test stops",
+        "stop_test_now": "The test stops at once"
+      },
+      "notSet": "Not set",
+      "ownShape": "Set by a plugin, so it can't be read here",
+      "written": "{value}, written as {written}",
+      "forever": "Until the time is over",
+      "times": {
+        "one": "Once",
+        "many": "{count} times"
+      }
+    },
+    "checks": {
+      "script": "A script decides.",
+      "other": "{kind}, which can't be read here.",
+      "is": {
+        "substring": "{part} holds {text}.",
+        "contains": "{part} fits {text}.",
+        "matches": "{part} fits {text} as a whole.",
+        "equals": "{part} is exactly {text}."
+      },
+      "isNot": {
+        "substring": "{part} doesn't hold {text}.",
+        "contains": "{part} doesn't fit {text}.",
+        "matches": "{part} doesn't fit {text} as a whole.",
+        "equals": "{part} isn't {text}."
+      },
+      "and": " and ",
+      "or": " or ",
+      "duration": "It answers within {time}.",
+      "size": "{part} is {order} {bytes} bytes.",
+      "orders": {
+        "equal": "exactly",
+        "not_equal": "anything but",
+        "more": "more than",
+        "less": "less than",
+        "at_least": "at least",
+        "at_most": "at most"
+      },
+      "languages": {
+        "json_path": "JSONPath",
+        "jmes_path": "JMESPath",
+        "x_path": "XPath"
+      },
+      "query": "{language} {query}",
+      "finds": "{query} finds something.",
+      "findsNothing": "{query} finds nothing.",
+      "parts": {
+        "whole": "The whole answer",
+        "body": "The body",
+        "code": "The status code",
+        "message": "The status message",
+        "headers": "The headers",
+        "url": "The address",
+        "request_headers": "The request's headers",
+        "request_body": "The request's body",
+        "variable": "The variable {variable}"
+      },
+      "results": {
+        "nested": "Only checked on what is inside it.",
+        "both": "Also checked on what is inside it."
+      }
+    }
+  },
   "password": {
     "title": "Change password",
     "current": "Current password",

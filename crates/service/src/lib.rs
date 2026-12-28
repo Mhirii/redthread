@@ -5,6 +5,7 @@
 
 mod auth;
 mod campaigns;
+mod corrections;
 mod files;
 mod label;
 mod matching;
@@ -70,6 +71,8 @@ pub enum ServiceError {
     UnknownTimezone,
     #[error("only a script can be the main one")]
     NotAScript,
+    #[error("this can't be a label")]
+    BadLabel,
     #[error(transparent)]
     Files(#[from] ObjectError),
     #[error(transparent)]

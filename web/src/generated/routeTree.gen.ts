@@ -18,6 +18,7 @@ import { Route as DemoBoardRouteImport } from './../routes/demo.$board'
 import { Route as ProjectsIndexRouteImport } from './../routes/projects.index'
 import { Route as ProjectsProjectRouteImport } from './../routes/projects.$project'
 import { Route as RunsRunRouteImport } from './../routes/runs.$run'
+import { Route as RunsRunScriptRouteImport } from './../routes/runs.$run_.script'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -64,6 +65,11 @@ const RunsRunRoute = RunsRunRouteImport.update({
   path: '/runs/$run',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RunsRunScriptRoute = RunsRunScriptRouteImport.update({
+  id: '/runs/$run_/script',
+  path: '/runs/$run/script',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -75,6 +81,7 @@ export interface FileRoutesByFullPath {
   '/projects/$project': typeof ProjectsProjectRoute
   '/runs/$run': typeof RunsRunRoute
   '/projects/': typeof ProjectsIndexRoute
+  '/runs/$run/script': typeof RunsRunScriptRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -86,6 +93,7 @@ export interface FileRoutesByTo {
   '/projects/$project': typeof ProjectsProjectRoute
   '/runs/$run': typeof RunsRunRoute
   '/projects': typeof ProjectsIndexRoute
+  '/runs/$run/script': typeof RunsRunScriptRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -98,6 +106,7 @@ export interface FileRoutesById {
   '/projects/$project': typeof ProjectsProjectRoute
   '/runs/$run': typeof RunsRunRoute
   '/projects/': typeof ProjectsIndexRoute
+  '/runs/$run_/script': typeof RunsRunScriptRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -111,6 +120,7 @@ export interface FileRouteTypes {
     | '/projects/$project'
     | '/runs/$run'
     | '/projects/'
+    | '/runs/$run/script'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -122,6 +132,7 @@ export interface FileRouteTypes {
     | '/projects/$project'
     | '/runs/$run'
     | '/projects'
+    | '/runs/$run/script'
   id:
     | '__root__'
     | '/'
@@ -133,6 +144,7 @@ export interface FileRouteTypes {
     | '/projects/$project'
     | '/runs/$run'
     | '/projects/'
+    | '/runs/$run_/script'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -145,6 +157,7 @@ export interface RootRouteChildren {
   ProjectsProjectRoute: typeof ProjectsProjectRoute
   RunsRunRoute: typeof RunsRunRoute
   ProjectsIndexRoute: typeof ProjectsIndexRoute
+  RunsRunScriptRoute: typeof RunsRunScriptRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -212,6 +225,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RunsRunRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/runs/$run_/script': {
+      id: '/runs/$run_/script'
+      path: '/runs/$run/script'
+      fullPath: '/runs/$run/script'
+      preLoaderRoute: typeof RunsRunScriptRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -225,6 +245,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProjectsProjectRoute: ProjectsProjectRoute,
   RunsRunRoute: RunsRunRoute,
   ProjectsIndexRoute: ProjectsIndexRoute,
+  RunsRunScriptRoute: RunsRunScriptRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -113,3 +113,8 @@ export const DRAG = {
   /** How far one press of Alt with an arrow moves a card. */
   step: 20,
 } as const;
+
+/** A row of the script tree, until it is measured. On a touch screen it is higher. */
+export const TREE_ROW = 36;
+/** How many rows are kept ready above and below those that show. */
+export const TREE_SPARE = 8;

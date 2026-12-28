@@ -43,7 +43,7 @@ const file = (name: string, more: Partial<RunFile>): RunFile => ({
 const refused = (name: string, outcome: Extract<ReadOutcome, { kind: "refused" }>) =>
   file(name, { state: "refused", outcome });
 
-const files = [
+export const files = [
   file("sending.jtl", { state: "uploading", missing: [1] }),
   file("stopped.jtl", { state: "uploading", missing: [1] }),
   file("half.jtl", { state: "uploading", missing: [1] }),
