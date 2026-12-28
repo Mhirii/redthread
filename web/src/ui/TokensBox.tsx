@@ -104,6 +104,25 @@ function TokenRow({ token, ask }: { token: Session; ask: Ask }) {
   );
 }
 
+/** Where the server answers agents. It is the address that this page came from. */
+const address = () => `${window.location.origin}/mcp`;
+
+/** What most agents read as their settings. */
+const setup = (token: string) =>
+  JSON.stringify(
+    {
+      mcpServers: {
+        redthread: {
+          type: "http",
+          url: address(),
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      },
+    },
+    null,
+    2,
+  );
+
 /** A token right after it was made, which is the only time that anyone sees it. */
 export function NewToken({ token, onDone }: { token: string; onDone: () => void }) {
   const box = useRef<HTMLDivElement>(null);
@@ -111,10 +130,10 @@ export function NewToken({ token, onDone }: { token: string; onDone: () => void 
     box.current?.querySelector("input")?.select();
   };
   useEffect(select, []);
-  const copy = async () => {
+  const copy = async (what: string, message: string) => {
     try {
-      await navigator.clipboard.writeText(token);
-      toast({ message: words.copied });
+      await navigator.clipboard.writeText(what);
+      toast({ message });
     } catch {
       // Without HTTPS, a browser gives no page its clipboard.
       select();
@@ -130,10 +149,18 @@ export function NewToken({ token, onDone }: { token: string; onDone: () => void 
         autoComplete="off"
         spellCheck={false}
       />
-      <div className="flex gap-2">
-        <Button look="main" onClick={() => void copy()}>
-          {words.copy}
+      <div>
+        <p className="font-medium">{words.connect}</p>
+        <p className="mt-1 text-ink-muted">{words.connectHint}</p>
+        <p className="mt-1 text-ink-muted wrap-anywhere">
+          {fill(words.address, { address: address() })}
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button look="main" onClick={() => void copy(setup(token), words.setupCopied)}>
+          {words.copySetup}
         </Button>
+        <Button onClick={() => void copy(token, words.copied)}>{words.copy}</Button>
         <Button onClick={onDone}>{words.done}</Button>
       </div>
     </div>

@@ -17,6 +17,8 @@ type Props = {
   limits: boolean;
   /** The first file that someone has to decide about. */
   undecided: string | null;
+  /** Two scripts could be the main one. */
+  script: boolean;
   /** Says how many cards are new. Sent again after a lost answer, the same batch adds nothing twice. */
   put: (batch: string) => Promise<{ cards: number }>;
   /** Opens the board. */
@@ -24,8 +26,14 @@ type Props = {
 };
 
 /** What is in the way, or null. What a person can do comes before what only takes time. */
-function whatWaits({ analysis, limits, undecided }: Omit<Props, "put" | "onDone">): string | null {
+function whatWaits({
+  analysis,
+  limits,
+  undecided,
+  script,
+}: Omit<Props, "put" | "onDone">): string | null {
   if (undecided !== null) return fill(words.decide, { name: undecided });
+  if (script) return words.script;
   if (analysis === "missing") return words.missing;
   if (analysis === "failed") return words.failed;
   if (!limits) return words.sla;

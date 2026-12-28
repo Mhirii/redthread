@@ -197,6 +197,7 @@ export const Putting = () => (
           analysis="done"
           limits
           undecided={null}
+          script={false}
           put={async () => Promise.resolve({ cards: 3 })}
           onDone={() => {
             toast({ message: "The board opens" });

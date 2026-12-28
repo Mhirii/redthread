@@ -16,6 +16,7 @@ function render(state: Partial<Props>) {
         analysis="done"
         limits
         undecided={null}
+        script={false}
         put={async () => Promise.resolve({ cards: 0 })}
         onDone={() => {}}
         {...state}
@@ -30,6 +31,7 @@ test("once nothing is missing, the button works and says that existing cards sta
 });
 
 test.each<[string, Partial<Props>, string]>([
+  ["which script is the main one", { script: true, analysis: "running" }, words.script],
   ["a file", { undecided: "old.jtl", limits: false }, fill(words.decide, { name: "old.jtl" })],
   ["results", { analysis: "missing", limits: false }, words.missing],
   ["a failed analysis", { analysis: "failed", limits: false }, words.failed],

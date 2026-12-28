@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { CampaignBoard, Job, Work } from "../api/board";
 import { fill, text } from "../text/en";
 import { WORK_LOOKS } from "../theme/times";
+import { BarLink } from "../ui/BarLink";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { PanelPart } from "../ui/SidePanel";
@@ -194,7 +195,9 @@ export function AiTray({ campaign, work, suggestions, within, ...props }: Props)
             >
               {connected ? words.disconnect : words.connect}
             </Button>
-          ) : null}
+          ) : connected ? null : (
+            <BarLink to="/sessions">{words.setUp}</BarLink>
+          )}
         </div>
       }
     >

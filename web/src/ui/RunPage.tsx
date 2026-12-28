@@ -146,6 +146,7 @@ export function RunPage({ run: id }: { run: string }) {
         analysis={progressOf(analysis.data)}
         limits={campaign.data.sla?.confirmed ?? false}
         undecided={undecided?.name ?? null}
+        script={waitsForScript}
         put={(batch) => api.putOnBoard(id, batch)}
         onDone={() =>
           void navigate({ to: "/campaigns/$campaign/board", params: { campaign: run.campaign } })
