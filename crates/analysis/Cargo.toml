@@ -16,7 +16,10 @@ thiserror.workspace = true
 [dev-dependencies]
 bytes.workspace = true
 csv.workspace = true
+proptest.workspace = true
 redthread-testgen.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
 
 [lints]
 workspace = true

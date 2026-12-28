@@ -4044,11 +4044,14 @@ dependencies = [
  "csv",
  "datafusion",
  "jiff",
+ "proptest",
  "redthread-core",
  "redthread-ingest",
  "redthread-script",
  "redthread-testgen",
+ "tempfile",
  "thiserror",
+ "tokio",
 ]
 
 [[package]]

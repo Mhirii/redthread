@@ -59,16 +59,16 @@ Done when:
 
 ### 3. Figures
 
-- **`counts`**, a third Parquet file: per element and 10 s, the samples and failures for each millisecond, and the active threads. Everything after this reads it, except cascades.
+- **`counts`**, a third Parquet file: per element and 10 s, the samples and failures for each millisecond. **`threads`**, a fourth: per file, thread group and 10 s, the active threads. Everything after this reads these two, except cascades.
 - **Two kinds of rows never add up:** user actions and requests are kept apart by the kind of their element, and by `RowKind` when a row is unmatched.
 - **Methods:** a trait `Method` gives the figures of a part of a run: count, errors, throughput, average, percentiles. Only `Default` exists: exact, nearest rank. Detection always takes `Default`.
 - **DataFusion's memory** is limited to 512 MB and 4 partitions, and spills to the temporary folder. Both are settings, which task 10 fills from the server's config.
 
 Done when:
 
-- [ ] Count, errors, average, p90 and p95 per element equal those from plain sorting of the rows, for the run and for any span of whole buckets (property test).
-- [ ] Two JTLs of one run give the same figures as one JTL with all their rows.
-- [ ] With the limit set to 64 MB, a 2 GB JTL takes at most 20% more memory at its peak than one of 200 MB.
+- [x] Count, errors, average, p90 and p95 per element equal those from plain sorting of the rows, for the run and for any span of whole buckets (property test).
+- [x] Two JTLs of one run give the same figures as one JTL with all their rows.
+- [x] With the limit set to 64 MB, a 2 GB JTL takes at most 20% more memory at its peak than one of 200 MB.
 
 ### 4. Scenarios with load
 
@@ -221,7 +221,7 @@ The fast set, the PR set and `just merge-check` from [quality.md](../quality.md#
 - **The numbers in `limits.rs` were tried on simulated data only.** Real tests are wider.
 - **A request that is bad from start to end** looks normal to the detector. Only an SLA or the baseline finds it.
 - **An outage of a script where nearly everything needs the login** still looks like a cascade.
-- **Several JTLs of a run:** their active threads are added up, and the output says so.
+- **Several JTLs of a run:** their active threads are added up, and the output says so. One JTL that JMeter wrote for several injectors shows those of the largest, because each row counts only its own injector's.
 
 ### Docs to fix
 
@@ -248,6 +248,9 @@ The fast set, the PR set and `just merge-check` from [quality.md](../quality.md#
 - **The regression is the checkout,** with its three requests. It takes other random numbers than the clean run of the same seed by itself. Its incident starts with the steady load, because the ramp-up has fewer than the 200 samples a comparison needs.
 - **`rows` also holds the number of each row,** because `needs` names failed rows by file and row.
 - **A row without an element or a thread is in `rows` only,** also when it failed. Nobody can say what it needed.
+- **The active threads have a file of their own,** `threads`, per thread group and for the whole test. JMeter counts them when a sample ends, while samples belong to where they start. Until the next sample of a file ends, its last number holds.
+- **Throughput is per second in which the test ran.** A part that reaches past the first start or the last end counts only up to there.
+- **A row that doesn't say its kind** and has no element is listed on its own, and never added to requests or user actions.
 
 ## Evidence
 
@@ -275,9 +278,21 @@ The expected files were written before the generator could make the new scenario
 
 The review found that the incident of the regression began in the ramp-up, against the 200 samples above, and that no test showed the burst hitting all shoppers. Both are fixed. QA checked ten seeds of each scenario with scripts of its own and found no mistake in the scenarios or in the limits. The tests caught all fifteen faults planted by hand.
 
+**Pull request 3**
+
+| Point | Shown by |
+|---|---|
+| Figures equal plain sorting | `figures_equal_plain_sorting`: 48 random runs, whole and in parts, with a user action and a request of the same name |
+| Two JTLs give what one gives | The same test |
+| Memory | Limit of 64 MB: 214 MB at the peak for a JTL of 200 MB, 239 MB for one of 2 GB, which is 12% more |
+| Active threads | `threads_are_those_of_the_results_and_add_up_over_files`, `a_quiet_file_still_counts` |
+
+The review found that the figures of a whole run lost the samples before its first full 10 s. The review and QA both found that a file without a sample in 10 s was missing from the active threads. Both are fixed. QA worked out 120 variants of 15 runs on its own, with 13 parts of each run, and all figures were equal. The tests caught all faults planted by hand.
+
 ## Noticed, not done
 
 - **For pull request 8:** a user action that the end of the test cuts off counts its pauses as response time, as in JMeter itself, when it has "Generate parent sample". In 2 of 20 seeds this alone breaks the p90 limit in the last minute of the clean run. The SLA windows have to leave such rows out.
 - **For pull request 8:** a fixed window can begin just before a fault or end just after it, so an incident can be exactly 60 s off.
+- **Two JTLs with the rows of one thread scattered over both** can swap requests of the same name, because each file is matched on its own. Injectors don't write such files.
 - **Labels with a credential in free text,** such as `Authorization: Bearer …` or JSON, keep it. `clean_label` only knows forms like `token=…`.
 - **An environment that is interrupted** while another session copies the database template can leave its database behind (`scripts/dev/postgres.mjs`).

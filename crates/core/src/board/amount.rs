@@ -9,7 +9,9 @@ use crate::Millis;
 pub struct RatioAboveOne;
 
 /// From 0 to 1, in millionths.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
 #[serde(try_from = "u32")]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Ratio(u32);
