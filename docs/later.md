@@ -20,6 +20,7 @@ Known gaps left for later, one line each.
 - **Role lost during a change** (`crates/service/src/board.rs`): the role is checked before the change waits for its turn, so one that already waits is still stored.
 - **Card made private while someone writes about it** (`crates/service/src/talk.rs`): the message can end up on a card that its author no longer sees.
 - **A proxy that answers 502** (`web/src/api/boardApi.ts`): the change is taken back with a sentence, and isn't sent again.
+- **Taking away a link by hand** (`web/src/board/`): no button does it. When a hypothesis can't become the root cause because of a link, the board names the link, and only undo or an AI's suggestion removes it.
 
 ## Report
 

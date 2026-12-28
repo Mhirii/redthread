@@ -1,6 +1,6 @@
 //! What the detector finds, against the expected files and results made by hand.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs::File;
 use std::io::Cursor;
 
@@ -8,7 +8,7 @@ use proptest::prelude::*;
 use redthread_analysis::{DefaultMethod, Resources, Run, RunWriter, Summary, read_slas};
 use redthread_core::{
     Amount, Breaks, Course, ElementId, Incident, Measure, Millis, Note, NoteKind, Ramp, SampleOf,
-    Sign, Signal, TimeWindow,
+    Sign, Signal, TimeWindow, Timestamp,
 };
 use redthread_ingest::Limits;
 use redthread_ingest::jmx;
@@ -69,6 +69,51 @@ async fn found(script: &[u8], results: &[u8], slas: &str) -> Found {
         notes: detected.notes,
         summary: summary.expect("the summary"),
         paths,
+    }
+}
+
+/// The code and the message of each failed request in this time, without user actions, and how many.
+fn failed(results: &[u8], window: TimeWindow) -> BTreeMap<(String, String), u64> {
+    let mut reader = csv::Reader::from_reader(results);
+    let names = reader.headers().expect("the names").clone();
+    let at = |name: &str| names.iter().position(|one| one == name).expect("a column");
+    let columns = ["timeStamp", "responseCode", "responseMessage", "success"].map(at);
+    let mut found = BTreeMap::new();
+    for row in reader.records() {
+        let row = row.expect("a row");
+        let [start, code, message, success] = columns.map(|column| &row[column]);
+        let start: i64 = start.parse().expect("a time");
+        let is_in = (window.start().as_millis()..window.end().as_millis()).contains(&start);
+        let is_action = code.is_empty() || message.starts_with("Number of samples");
+        if success == "false" && is_in && !is_action {
+            let key = (code.to_owned(), message.to_owned());
+            *found.entry(key).or_default() += 1;
+        }
+    }
+    found
+}
+
+#[tokio::test]
+async fn the_login_fails_with_500_and_the_rest_because_of_it_with_401() {
+    for seed in [1, 7, 4242] {
+        let data = generate(Scenario::LoginCascade, seed).expect("a scenario");
+        let found = found(&data.script, &data.results, data.slas).await;
+        let [incident] = &found.incidents[..] else {
+            panic!("not one incident: {:#?}", found.incidents);
+        };
+        let codes = incident.codes.iter();
+        let codes: Vec<_> = codes
+            .map(|one| (one.code.as_str(), one.is_consequence))
+            .collect();
+        assert_eq!(codes, [("500", false), ("401", true)], "{seed}");
+        let in_its_time = failed(&data.results, incident.window);
+        let all = TimeWindow::new(Timestamp::from_millis(0), Timestamp::from_millis(i64::MAX));
+        // What needs the token of a failed login can come much later.
+        let ever = failed(&data.results, all.expect("a window"));
+        for (one, there) in incident.codes.iter().zip([in_its_time, ever]) {
+            let key = (one.code.clone(), one.message.clone());
+            assert_eq!(there.get(&key), Some(&one.failures), "{seed}: {one:?}");
+        }
     }
 }
 

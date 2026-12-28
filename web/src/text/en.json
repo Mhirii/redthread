@@ -426,7 +426,7 @@
       "noSla": "No SLA yet"
     },
     "phases": {
-      "title": "Phases",
+      "title": "Phases of {action}",
       "guessed": "Guessed from the script and the users. Drag an edge if it's off.",
       "moved": "You moved them.",
       "back": "Back to the guess",
@@ -541,8 +541,8 @@
       },
       "unchanged": "Nothing was changed.",
       "wrong": {
-        "average": "Write a whole number above 0, such as 1000.",
-        "p90": "Write a whole number above 0, such as 2000.",
+        "average": "Write a time above 0, such as 1000 or 1 s.",
+        "p90": "Write a time above 0, such as 2000 or 2 s.",
         "failed": "Write a number from 0 to 100.",
         "others": "Write them as p95: 4000, p99: 6000. p90 has a field of its own.",
         "name": "Write the name of the action. Each one can be here once.",
@@ -590,6 +590,11 @@
       "nothing": "Nothing new. The board stays as it is."
     },
     "numbers": "The run in numbers",
+    "ownFailures": {
+      "one": "{count} failure comes from the load generator itself",
+      "many": "{count} failures come from the load generator itself",
+      "why": "It had no ports or no memory left, so these requests never reached the server. The figures below still count them."
+    },
     "state": {
       "working": "The run is being analyzed. Its numbers show up here by themselves.",
       "again": "Something changed, so the run is being analyzed again. Until then, these are the numbers from before.",
@@ -1421,6 +1426,7 @@
       "explained": "Explained: {cause}",
       "ideaOpen": "1 idea open",
       "ideasOpen": "{count} ideas open",
+      "unexplained": "Not explained yet",
       "nothing": "Nothing to do",
       "part": "Part of",
       "change": "Rename or merge",
@@ -1464,6 +1470,7 @@
       "actions": "{count} actions",
       "more": "{name} and {count} more",
       "without": "{amount} without what failed after it",
+      "error": "Error {code}",
       "someone": "Someone"
     },
     "phases": {
@@ -1537,6 +1544,8 @@
       "noText": "Say it in one sentence",
       "confirm": "Confirm",
       "ruleOut": "Rule out",
+      "isCause": "This is the root cause",
+      "causeLinked": "A root cause has no cause of its own. Its link with “{card}” has to go first.",
       "reopen": "Reopen",
       "reason": {
         "label": "Why not?",
@@ -1599,6 +1608,15 @@
       "skipped": "Never ran",
       "without": "{amount} without what failed after it",
       "affected": "Affected",
+      "codes": {
+        "title": "How it failed",
+        "later": "How the rest failed",
+        "code": "Error",
+        "message": "Message",
+        "failures": "Failed requests",
+        "none": "No code",
+        "cutOff": "Cut off after {time}"
+      },
       "phases": {
         "title": "Where in the run",
         "phase": "Phase",
@@ -1788,6 +1806,7 @@
       "suggested": "Decide on the suggestion first.",
       "note": "Notes stay loose. They aren't part of the argument.",
       "recommendation": "A recommendation can only fix a root cause.",
+      "notYetCause": "It has to be the root cause first. Open the hypothesis and press “This is the root cause”.",
       "question": "Answer a question with a file or a sentence, not with a link.",
       "change": "A change can only be linked to a symptom or a hypothesis.",
       "sameRun": "Both are from the same run, so they can't be the same problem again.",

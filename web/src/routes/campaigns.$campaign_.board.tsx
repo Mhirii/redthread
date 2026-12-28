@@ -1,6 +1,8 @@
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 
 import type { CampaignBoard } from "../api/board";
+import { campaignQuery } from "../api/queries";
 import { BoardPage } from "../board/BoardPage";
 import { LiveBoard } from "../board/LiveBoard";
 import { text } from "../text/en";
@@ -28,11 +30,14 @@ function Opened() {
 function Shown({ id: campaign, board, live }: { id: string; board: CampaignBoard; live: boolean }) {
   const { run, me } = Route.useSearch();
   const navigate = Route.useNavigate();
+  // The board also works without it.
+  const about = useQuery(campaignQuery(campaign));
   const isClient = board.project.role === "view";
   const isWritten = Object.keys(board.board.paragraphs).length > 0;
   return (
     <BoardPage
       campaign={board}
+      title={about.data?.name}
       live={live}
       newRun={
         isClient ? (

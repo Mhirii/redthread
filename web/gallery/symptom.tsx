@@ -52,6 +52,13 @@ const phase = (kind: "ramp_up" | "steady" | "step", from: number, to: number) =>
   window: { start: SINCE + from * MINUTE, end: SINCE + to * MINUTE },
 });
 
+const error = (code: string, message: string, failures: number, later: boolean) => ({
+  code,
+  message,
+  failures,
+  is_consequence: later,
+});
+
 type Symptom = Extract<NodeContent["kind"], { type: "symptom" }>;
 
 /** The card with other findings on it. */
@@ -76,6 +83,12 @@ const STATES = {
       "Login fails",
       {
         affected: ["POST /login"],
+        codes: [
+          error("500", "Internal Server Error", 1_204, false),
+          error("503", "Service Unavailable", 31, false),
+          error("401", "Unauthorized", 5_012, true),
+        ],
+        cut_off: 30_000,
         phases: [phase("ramp_up", 0, 10), phase("steady", 10, 40)],
         consequences: [
           failure("GET /cart", 52, 0),

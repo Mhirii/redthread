@@ -95,6 +95,8 @@ impl Outside {
                 consequences,
                 phases,
                 affected,
+                codes: _,
+                cut_off: _,
             } => {
                 self.runs.insert(*run);
                 let measured = measured.iter().flat_map(|measured| &measured.per_run);

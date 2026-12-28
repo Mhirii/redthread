@@ -15,7 +15,7 @@ use crate::properties::{steps, walk};
 use crate::who::all_names;
 
 /// One record of each op, since a few are rare in the random batches.
-const EACH: &str = include_str!("../format/v5.jsonl");
+const EACH: &str = include_str!("../format/v6.jsonl");
 
 const WALKS: usize = 6;
 

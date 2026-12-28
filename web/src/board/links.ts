@@ -55,6 +55,20 @@ function leadsTo(links: readonly Link[], from: NodeId, to: NodeId): boolean {
   return false;
 }
 
+/** The other card of a link that a root cause can't have, among those this person sees. */
+export function notForACause(board: Board, user: UserId, id: NodeId): NodeId | null {
+  const role = (one: NodeId) =>
+    one === id ? "root_cause" : (board.nodes[one]?.content.kind.type ?? "note");
+  const wrong = Object.values(board.links).find(
+    (link) =>
+      (link.from === id || link.to === id) &&
+      seesLink(board, user, link) &&
+      !joins(link.content.kind, role(link.from), role(link.to)),
+  );
+  if (!wrong) return null;
+  return wrong.from === id ? wrong.to : wrong.from;
+}
+
 export type LinkRefusal =
   | "not_found"
   | "link_to_itself"

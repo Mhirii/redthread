@@ -69,6 +69,8 @@ pub(crate) struct Held {
     pub pauses: Option<SignedDuration>,
     pub label: Rc<str>,
     pub code: Option<Rc<str>>,
+    /// Only of a failure.
+    pub message: Option<Rc<str>>,
     pub success: bool,
     pub thread: Option<Rc<str>>,
     pub injector: Option<Rc<str>>,
@@ -93,6 +95,7 @@ pub(crate) struct Rows {
     found: StringBuilder,
     label: StringBuilder,
     code: StringBuilder,
+    message: StringBuilder,
     success: BooleanBuilder,
     thread: StringBuilder,
     injector: StringBuilder,
@@ -126,6 +129,7 @@ impl Rows {
         self.found.append_value(found);
         self.label.append_value(&held.label);
         self.code.append_option(held.code.as_deref());
+        self.message.append_option(held.message.as_deref());
         self.success.append_value(held.success);
         self.thread.append_option(held.thread.as_deref());
         self.injector.append_option(held.injector.as_deref());
@@ -143,7 +147,7 @@ impl Columns for Rows {
     }
 
     fn take(&mut self) -> Result<RecordBatch, ArrowError> {
-        let columns: [(&str, ArrayRef, bool); 19] = [
+        let columns: [(&str, ArrayRef, bool); 20] = [
             ("file", Arc::new(self.file.finish()), false),
             ("row", Arc::new(self.row.finish()), false),
             ("line", Arc::new(self.line.finish()), false),
@@ -163,6 +167,7 @@ impl Columns for Rows {
             ("bytes", Arc::new(self.bytes.finish()), true),
             ("latency", Arc::new(self.latency.finish()), true),
             ("connect", Arc::new(self.connect.finish()), true),
+            ("message", Arc::new(self.message.finish()), true),
         ];
         RecordBatch::try_from_iter_with_nullable(columns)
     }
@@ -173,6 +178,7 @@ pub(crate) struct Start {
     pub at: Timestamp,
     pub success: bool,
     pub thread: Rc<str>,
+    pub code: Option<Rc<str>>,
 }
 
 /// The rows with an element and a thread that failed or had a value from a failed one, with those
@@ -189,6 +195,7 @@ pub(crate) struct Needs {
     /// Both lists of a row are equally long.
     failed_rows: ListBuilder<UInt64Builder>,
     dependencies: ListBuilder<StringBuilder>,
+    code: StringBuilder,
 }
 
 impl Needs {
@@ -214,6 +221,7 @@ impl Needs {
         }
         self.failed_rows.append(true);
         self.dependencies.append(true);
+        self.code.append_option(start.code.as_deref());
     }
 }
 
@@ -223,7 +231,7 @@ impl Columns for Needs {
     }
 
     fn take(&mut self) -> Result<RecordBatch, ArrowError> {
-        let columns: [(&str, ArrayRef, bool); 9] = [
+        let columns: [(&str, ArrayRef, bool); 10] = [
             ("file", Arc::new(self.file.finish()), false),
             ("row", Arc::new(self.row.finish()), false),
             ("start", utc(&mut self.start), false),
@@ -233,6 +241,7 @@ impl Columns for Needs {
             ("element", Arc::new(self.element.finish()), false),
             ("failed_rows", Arc::new(self.failed_rows.finish()), false),
             ("dependencies", Arc::new(self.dependencies.finish()), false),
+            ("code", Arc::new(self.code.finish()), true),
         ];
         RecordBatch::try_from_iter_with_nullable(columns)
     }

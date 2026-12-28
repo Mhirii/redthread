@@ -171,6 +171,8 @@ pub fn symptom(run: RunId, from: i64) -> NodeKind {
         consequences: Vec::new(),
         phases: Vec::new(),
         affected: vec!["POST /api/session".to_owned()],
+        codes: Vec::new(),
+        cut_off: None,
     }
 }
 
@@ -322,6 +324,7 @@ fn result(from: i64, failures: u64) -> AnalysisResult {
             figures(PAY_POST, Request, 1_100, failures, 700),
             figures(RARE, UserAction, 12, 0, 2_000),
         ],
+        own_failures: 0,
         main: None,
         judged: None,
         elements: vec![
@@ -387,6 +390,7 @@ pub fn runs(with_limits: bool) -> Vec<ReportRun> {
             consequences: [(PAY, 300), (PAY_POST, 300)].into(),
             samples: 300,
             timeouts: Vec::new(),
+            codes: Vec::new(),
         };
         let note = Note {
             kind: NoteKind::RisesWithUsers,

@@ -144,9 +144,33 @@ test("the client is shown the same before it is published", () => {
   expect(shown).toContain(">Steady load<");
 });
 
+test("the card names the first error, and opened it has all of them", () => {
+  const { look, detail } = found({
+    codes: [
+      { code: "500", message: "Internal Server Error", failures: 1_204, is_consequence: false },
+      { code: "", message: "", failures: 3, is_consequence: false },
+      { code: "401", message: "Unauthorized", failures: 5_000, is_consequence: true },
+    ],
+    cut_off: 30_000,
+  });
+  expect(look.error).toBe("Error 500");
+  expect(renderToStaticMarkup(<Card card={look} />)).toContain(">Error 500<");
+  const facts = renderToStaticMarkup(<Facts detail={detail} />);
+  const [first = "", later = ""] = facts.split(`aria-label="${words.codes.later}"`);
+  for (const line of [
+    "500",
+    "Internal Server Error",
+    "1,204",
+    words.codes.none,
+    "Cut off after 30 s",
+  ])
+    expect(first).toContain(`>${line}<`);
+  for (const line of ["401", "Unauthorized", "5,000"]) expect(later).toContain(`>${line}<`);
+});
+
 test("a card without any of it looks as before", () => {
   const { look, detail } = found({ measured: null });
-  expect(look).toMatchObject({ without: null, about: null, foundBy: null });
+  expect(look).toMatchObject({ without: null, about: null, error: null, foundBy: null });
   const card = renderToStaticMarkup(<Card card={look} />);
   expect(card).not.toContain("card-foot");
   const facts = renderToStaticMarkup(<Facts detail={detail} />);

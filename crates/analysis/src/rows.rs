@@ -103,12 +103,25 @@ impl<'a, W: Write + Send> RunWriter<'a, W> {
     }
 }
 
+/// What a failure says about itself. The server's own words say little about an answer that came, so
+/// there the assertion comes first.
+fn message<'a>(row: &Row<'a>) -> Option<&'a str> {
+    let has_come = row.code.is_some_and(|code| code.starts_with(['2', '3']));
+    let texts = if has_come {
+        [row.failure, row.message]
+    } else {
+        [row.message, row.failure]
+    };
+    let mut texts = texts.into_iter().flatten().map(str::trim);
+    texts.find(|text| !row.success && !text.is_empty())
+}
+
 struct File<'a, 'w, W: Write + Send> {
     number: u32,
     checker: Checker<'a>,
     rows: &'w mut Table<W, Rows>,
     needs: &'w mut Table<W, Needs>,
-    /// Labels as the file has them, with what is written.
+    /// Labels and messages as the file has them, with what is written.
     labels: HashMap<String, Rc<str>>,
     texts: HashSet<Rc<str>>,
     /// By thread.
@@ -135,6 +148,7 @@ impl<W: Write + Send> File<'_, '_, W> {
             pauses: row.idle,
             label: self.label(row.label),
             code: (row.code.filter(|code| !code.is_empty())).map(|code| self.text(code)),
+            message: message(row).map(|message| self.label(message)),
             success: row.success,
             thread,
             injector,
@@ -201,6 +215,7 @@ impl<W: Write + Send> File<'_, '_, W> {
                 at: held.start,
                 success: held.success,
                 thread,
+                code: held.code,
             };
             self.matched.insert(number, start);
         }

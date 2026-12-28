@@ -352,6 +352,10 @@ pub struct AnalysisResult {
     pub left_out: Vec<TimeWindow>,
     /// Of the whole run.
     pub figures: Vec<Figures>,
+    /// Failed requests that never reached the server, because the load generator had no ports or
+    /// memory left.
+    #[serde(default)]
+    pub own_failures: u64,
     /// `None` without rows.
     pub main: Option<MainAction>,
     /// `None` until a person confirmed the limits.
@@ -382,7 +386,7 @@ pub enum Cause {
 
 /// Failures that go back to an earlier one in their thread, or to an outage. Those of a user
 /// action go back to the first request that failed in it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Attributed {
     pub cause: Cause,
     /// The start of the 10 s in which it failed.
@@ -394,6 +398,8 @@ pub struct Attributed {
     pub failures: u64,
     /// The results have too few cases to confirm that one needs the other.
     pub is_guess: bool,
+    /// What they ended with. Empty when the results don't say.
+    pub code: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -601,6 +607,19 @@ pub struct Timeout {
     pub after: Millis,
 }
 
+/// Failed requests that ended with the same code. A board keeps them too, so no name here changes.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct FailureCode {
+    /// Empty when the results don't say.
+    pub code: String,
+    /// The most frequent one with this code. Empty when the results don't say.
+    pub message: String,
+    pub failures: u64,
+    /// They go back to those that failed first.
+    pub is_consequence: bool,
+}
+
 /// Signs at the same time, with what they led to.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -619,6 +638,10 @@ pub struct Incident {
     /// For the requests in its signs, in the same order.
     #[serde(default)]
     pub timeouts: Vec<Timeout>,
+    /// Of the requests that failed first, and then of those that failed because of it, each with the
+    /// most frequent first. Empty when nothing failed.
+    #[serde(default)]
+    pub codes: Vec<FailureCode>,
     /// Elements with failures that go back to this, and how many.
     pub consequences: BTreeMap<ElementId, u64>,
     /// Failed ones if it is about errors, otherwise all in its time. Those of user actions only

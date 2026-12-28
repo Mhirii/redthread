@@ -6,7 +6,7 @@ use super::{
     Actor, Amount, DependencyId, ElementId, FileId, NodeId, Place, ProblemId, RunId, Seq, Stamp,
     Verification, Visibility,
 };
-use crate::{PhaseKind, TimeWindow};
+use crate::{FailureCode, Millis, PhaseKind, TimeWindow};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -93,6 +93,12 @@ pub enum NodeKind {
         /// because of it are in `consequences`.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         affected: Vec<String>,
+        /// What the requests that failed ended with, and those that failed because of them.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        codes: Vec<FailureCode>,
+        /// The time after which most of its failures were given up.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cut_off: Option<Millis>,
     },
     Evidence {
         run: Option<RunId>,
@@ -418,6 +424,8 @@ mod tests {
                     consequences: Vec::new(),
                     phases: Vec::new(),
                     affected: Vec::new(),
+                    codes: Vec::new(),
+                    cut_off: None,
                 },
                 by_person: [Field::Title].into(),
             },

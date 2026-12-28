@@ -207,9 +207,11 @@ fn needs_hold_the_failed_rows_and_those_that_needed_one() {
         }
         fine_after_a_failure += u32::from(row["success"] == "true");
         two_at_once += u32::from(by.len() > 1);
-        let mut line: Line = ["file", "row", "start", "success", "thread", "element"]
-            .map(|column| (column.to_owned(), row[column].clone()))
-            .into();
+        let mut line: Line = [
+            "file", "row", "start", "success", "thread", "element", "code",
+        ]
+        .map(|column| (column.to_owned(), row[column].clone()))
+        .into();
         line.insert("iteration".to_owned(), iteration.to_string());
         line.insert(
             "failed_rows".to_owned(),

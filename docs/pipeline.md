@@ -197,6 +197,8 @@ One detector finds spikes, bursts and change points, in fixed windows of 30 s. I
 
 - A response time or error limit that is broken over a **whole level**, by the verdict of its phase, is an incident even when no window shows it: what is always slow has itself as normal, and what runs rarely has too few samples in a window. There is one per user action, and levels in a row are one. It is left out when an incident already has such a sign for the user action in that level, or for what is inside it and is behind at least half. An error limit needs 3 failures that don't go back to something outside.
 - **Cut off:** when at least 20 failures of a request in an incident, and at least half of them, took the same time within 1%, and that is 1 s or more, the incident says after how long.
+- **Error codes:** an incident about failures has the codes of its requests with their counts, those that go back to another failure apart, and the most frequent message of each. After an answer with 2xx or 3xx, the message is that of the assertion, otherwise that of the response.
+- **The load generator's own failures** have `BindException` or `OutOfMemoryError` in their code: it had no ports or no memory left. The result counts them for the whole run, and the page of the run says so above its figures.
 - An outage in which no request alone has enough failures is an incident too.
 - In ramp-down only errors and SLAs count, because everything else changes there anyway.
 - A user action that the end of the test cuts off is left out. JMeter may count its pauses as response time.

@@ -1,12 +1,15 @@
 /* The board of a campaign, from the server. */
 // oxlint-disable no-await-in-loop -- one thing after another, as a person does it
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { createServer, request } from "node:http";
 
 import {
   button,
+  choose,
   expect,
   expectAccessible,
+  jtl,
   logIn,
   manage,
   openRun,
@@ -437,7 +440,11 @@ test("the work on a board, by keyboard, is there after a reload", async ({ page,
   await button(page, words.kinds.note).press("Enter");
   await page.getByLabel(words.adding.card.asks.note, { exact: true }).fill("Ask about it");
   // The card shows before the server has it, and a reload would stop it on its way.
-  const stored = page.waitForResponse((reply) => reply.url().endsWith("/board/changes"));
+  const stored = page.waitForResponse(
+    (reply) =>
+      reply.url().endsWith("/board/changes") &&
+      reply.request().postData()?.includes("Ask about it"),
+  );
   await page.keyboard.press("Enter");
   await expect(card(page, "Ask about it")).toHaveAttribute("aria-label", /Private\.$/);
   expect((await stored).status()).toBe(200);
@@ -453,6 +460,142 @@ test("the work on a board, by keyboard, is there after a reload", async ({ page,
   await expect(opened.getByRole("combobox", { name: panel.level.label })).toHaveText(
     panel.level.client,
   );
+});
+
+const recommendation = (id, home, title) => {
+  const op = hypothesis(id, home, null, title);
+  op.content.body = "";
+  op.content.kind = { type: "recommendation", status: "open", effort: "", values: [] };
+  return op;
+};
+
+test("a new card is about the run of the chosen one, and the header names the campaign", async ({
+  page,
+  email,
+}) => {
+  const { run, campaign, change } = await boardOf(page, email);
+  const { origin } = new URL(page.url());
+  const second = await page.request.post(`/api/campaigns/${campaign}/runs`, {
+    data: { name: "Peak", kind: null },
+    headers: { Origin: origin },
+  });
+  expect(second.status()).toBe(201);
+  const home = randomUUID();
+  await change(problem(home, "Slow login"), symptom(randomUUID(), home, run, "Login is slow"));
+  await page.goto(`/campaigns/${campaign}/board`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Checkout Q3");
+  const chosen = page.getByRole("dialog").getByRole("combobox", { name: words.adding.card.run });
+  await goTo(page, "Login is slow");
+  await canvas(page).press("n");
+  await expect(chosen).toContainText("Run 1");
+});
+
+test("a problem says whether it is explained", async ({ page, email }) => {
+  const { run, campaign, change } = await boardOf(page, email);
+  const [search, login, idea] = [randomUUID(), randomUUID(), randomUUID()];
+  await change(
+    problem(search, "Slow search"),
+    symptom(randomUUID(), search, run, "Search is slow"),
+    problem(login, "Slow login"),
+    symptom(randomUUID(), login, run, "Login is slow"),
+    hypothesis(idea, login, run, "The pool is too small"),
+  );
+  await change(
+    { type: "set_role", id: idea, role: "root_cause" },
+    { type: "set_cause", id: idea, confirmed: true },
+  );
+  await page.goto(`/campaigns/${campaign}/board`);
+  const line = (name) =>
+    page
+      .locator(".problem", { has: page.getByText(name, { exact: true }) })
+      .locator(".problem-line");
+  const { unexplained, explained } = words.problem;
+  await expect(line("Slow search")).toHaveText(unexplained);
+  await expect(line("Slow login")).toHaveText(fill(explained, { cause: "The pool is too small" }));
+});
+
+test("one press makes the root cause, and what fixes it is in the report", async ({
+  page,
+  email,
+}) => {
+  const { run, campaign, change } = await boardOf(page, email);
+  const start = Date.UTC(2026, 2, 3, 9);
+  const lines = Array.from({ length: 60 }, (_, at) => `${start + at * 1000},250,Pay,T 1-1,true`);
+  await choose(page, jtl("load.jtl", lines));
+  const analysis = async () => (await page.request.get(`/api/runs/${run}/analysis`)).json();
+  await expect.poll(async () => (await analysis()).result, { timeout: 60_000 }).toBeTruthy();
+
+  const [home, seen, idea, fix] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+  const by = { type: "person" };
+  await change(
+    problem(home, "Slow checkout"),
+    symptom(seen, home, run, "Checkout is slow"),
+    hypothesis(idea, home, run, "The pool is too small"),
+    recommendation(fix, home, "Give it forty connections"),
+    {
+      type: "add_link",
+      id: randomUUID(),
+      from: idea,
+      to: seen,
+      level: "internal",
+      content: { kind: "causes", rationale: "", rationale_by: by, side_by: by },
+    },
+  );
+  await page.goto(`/campaigns/${campaign}/board`);
+  const cause = card(page, "The pool is too small");
+  const threads = page.locator(".wires-over .thread");
+  await expect(cause).toBeVisible();
+  await expect(threads).toHaveCount(0);
+
+  // Not before it is the root cause.
+  await goTo(page, "Give it forty connections");
+  await page.keyboard.press("c");
+  await expect(toasts(page).getByText(words.connect.notYetCause)).toBeVisible();
+
+  // From an open one.
+  const { panel } = words;
+  await goTo(page, "The pool is too small");
+  await page.keyboard.press("Enter");
+  await button(page, panel.isCause).click();
+  await expect(toasts(page).getByText(panel.saved.rootCause)).toBeVisible();
+  await expect(cause).toContainText(words.kinds.root_cause);
+  await expect(cause).toHaveAttribute("data-state", "confirmed");
+  await expect(threads).toHaveCount(1);
+  await expect(button(page, panel.isCause)).toHaveCount(0);
+  await expectAccessible(page);
+
+  // From a confirmed one, and back in one step.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(cause).toHaveAttribute("data-state", "open");
+  await expect(threads).toHaveCount(0);
+  await button(page, panel.confirm).click();
+  await expect(cause).toHaveAttribute("data-state", "confirmed");
+  await button(page, panel.isCause).click();
+  await expect(cause).toContainText(words.kinds.root_cause);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(cause).toContainText(words.kinds.hypothesis);
+  await expect(cause).toHaveAttribute("data-state", "confirmed");
+  await button(page, panel.isCause).click();
+  await expect(threads).toHaveCount(1);
+  await page.keyboard.press("Escape");
+
+  // Now what fixes it can be linked.
+  await goTo(page, "Give it forty connections");
+  await page.keyboard.press("c");
+  await cause.click();
+  const line = fill(words.connect.fixes, {
+    from: "Give it forty connections",
+    to: "The pool is too small",
+  });
+  await expect(toasts(page).getByText(line)).toBeVisible();
+
+  await page.goto(`/campaigns/${campaign}`);
+  await button(page, text.report.file.open).click();
+  const file = page.waitForEvent("download");
+  await button(page, text.report.file.download).click();
+  const report = await readFile(await (await file).path(), "utf8");
+  const under = report.slice(report.indexOf("### 1. The pool is too small"));
+  expect(under).toContain("Give it forty connections");
 });
 
 test("what the board can't do yet is not there", async ({ page, email }) => {

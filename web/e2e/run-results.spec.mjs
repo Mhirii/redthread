@@ -17,7 +17,9 @@ import {
 } from "./fixtures.mjs";
 
 const words = text.results;
-const { phases, sla, state, stats } = words;
+const { phases, put, sla, state, stats } = words;
+/** The title of the table, whichever user action it is about. */
+const PHASES = new RegExp(`^${fill(phases.title, { action: "" })}`, "u");
 const BUCKET = 10;
 /** Uploading, reading and analyzing 20,000 rows. */
 const WORKED_OUT = { timeout: 60_000 };
@@ -43,7 +45,7 @@ const stat = (page, name) =>
     .filter({ has: page.getByText(name, { exact: true }) })
     .getByRole("definition");
 const phaseRows = (page) =>
-  page.getByRole("table", { name: phases.title }).locator("tbody").getByRole("row");
+  page.getByRole("table", { name: PHASES }).locator("tbody").getByRole("row");
 const bar = (page, name) =>
   page.getByRole("list", { name: sla.actions }).getByRole("listitem").filter({ hasText: name });
 
@@ -121,6 +123,102 @@ test("a login cascade shows the numbers of its expected file", async ({ page, em
   const consequences = sla.left.replace("{failed} ", "");
   await expect(bar(page, "T01_Login")).not.toContainText(consequences);
   await expect(bar(page, "T03_My account")).toContainText(consequences);
+  await expect(page.getByText(words.ownFailures.why)).toHaveCount(0);
+  await expectAccessible(page);
+});
+
+/** Rows with codes, as JMeter writes them. */
+const withCodes = (name, lines) => ({
+  name,
+  mimeType: "text/plain",
+  buffer: Buffer.from(
+    `timeStamp,elapsed,label,responseCode,responseMessage,threadName,success\n${lines.join("\n")}\n`,
+  ),
+});
+const START = 1_772_528_400_000;
+
+/** Ten minutes with a login each second, as one user after the other does it. */
+const logins = (line) =>
+  Array.from({ length: 600 }, (_, second) => {
+    const { elapsed = 200, code = "200", message = "OK" } = line(second) ?? {};
+    const success = code === "200";
+    return `${START + second * 1000},${elapsed},Login,${code},${message},Users 1-${(second % 40) + 1},${success}`;
+  });
+
+/** Puts what a run found on the board, and opens its only card. */
+async function openOnlyCard(page) {
+  await expect(page.getByText(put.ready)).toBeVisible(WORKED_OUT);
+  await button(page, put.button).click();
+  const card = page.locator(".react-flow .card");
+  await expect(card).toHaveCount(1);
+  const board = text.board;
+  const search = page.getByRole("searchbox", { name: board.find });
+  await search.fill("Login");
+  await search.press("Enter");
+  await expect(card).toHaveAttribute("data-current", "true");
+  const canvas = page.getByRole("application", { name: board.keys });
+  await canvas.press("Escape");
+  await canvas.press("Enter");
+  return { card, panel: page.locator(".side-panel") };
+}
+
+test("the card of a login cascade says 500, and opened also 401", async ({ page, email }) => {
+  test.slow();
+  await openRun(page, email);
+  await saveLimits(page, "login-cascade");
+  await choose(page, file("login-cascade", "results.jtl"), file("login-cascade", "script.jmx"));
+  const { card, panel } = await openOnlyCard(page);
+  const { codes } = text.board.panel;
+  await expect(card).toContainText(fill(text.board.card.error, { code: "500" }));
+  for (const [name, code, message] of [
+    [codes.title, "500", "Internal Server Error"],
+    [codes.later, "401", "Unauthorized"],
+  ]) {
+    const row = panel.getByRole("table", { name }).getByRole("row", { name: code });
+    // oxlint-disable-next-line no-await-in-loop -- one table after the other
+    await expect(row).toContainText(message);
+    // oxlint-disable-next-line no-await-in-loop -- the same
+    await expect(row.getByRole("cell").last()).toHaveText(/^[1-9][\d,]*$/u);
+  }
+  await expectAccessible(page);
+});
+
+test("a login that gives up after 30 s says so on its card", async ({ page, email }) => {
+  test.slow();
+  await openRun(page, email);
+  await saveLimits(page, "login-cascade");
+  const gone = { elapsed: 30_004, code: "504", message: "Gateway Time-out" };
+  await choose(
+    page,
+    withCodes(
+      "results.jtl",
+      logins((second) => (second >= 300 && second % 2 === 0 ? gone : null)),
+    ),
+  );
+  const { panel } = await openOnlyCard(page);
+  const { cutOff } = text.board.panel.codes;
+  await expect(panel.getByText(fill(cutOff, { time: "30 s" }))).toBeVisible();
+});
+
+test("failures of the load generator itself have a notice", async ({ page, email }) => {
+  test.slow();
+  const own = {
+    elapsed: 1,
+    code: "Non HTTP response code: java.net.BindException",
+    message: "Non HTTP response message: Address already in use",
+  };
+  await openRun(page, email);
+  await choose(
+    page,
+    withCodes(
+      "results.jtl",
+      logins((second) => (second >= 400 && second < 437 ? own : null)),
+    ),
+  );
+  const { ownFailures } = words;
+  await expect(page.getByText(fill(ownFailures.many, { count: "37" }))).toBeVisible(WORKED_OUT);
+  await expect(page.getByText(ownFailures.why)).toBeVisible();
+  await expect(heading(page, fill(phases.title, { action: "Login" }))).toBeVisible();
   await expectAccessible(page);
 });
 
@@ -419,7 +517,7 @@ test("an edge moved by keyboard changes the figures per phase, and stays after a
   await expect(byHand(page)).toBeVisible();
 
   await button(page, phases.back).click();
-  await expect(heading(page, phases.title)).toBeFocused();
+  await expect(heading(page, PHASES)).toBeFocused();
   await expect(secondStart(page)).toHaveText(guessed);
   await expect(page.getByText(phases.drag, { exact: true })).toBeVisible();
   await expect(page.getByText(state.again)).toHaveCount(0, WORKED_OUT);

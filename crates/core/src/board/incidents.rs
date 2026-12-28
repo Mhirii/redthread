@@ -10,8 +10,8 @@ use super::{
     TITLE_CHARS, TimeSource,
 };
 use crate::{
-    Figures, Incident, Limit, Measure, Millis, Phase, SampleOf, ScriptElement, Sign, Signal,
-    Skipped, TimeWindow, UserId,
+    FailureCode, Figures, Incident, Limit, Measure, Millis, Phase, SampleOf, ScriptElement, Sign,
+    Signal, Skipped, TimeWindow, UserId,
 };
 
 /// The most of a name in a title, so that the rest of the sentence always fits.
@@ -111,10 +111,11 @@ pub fn cards_for_incidents(
         };
 
         let title = script.title(incident, main, words);
-        let there = card.problem_on(board, user, known);
+        let there = script.problem_on(&card, board, user, known);
         let there = there.or_else(|| {
             let mut made = problems.iter();
-            made.find(|(it, _)| it.is_like(&card)).map(|(_, id)| *id)
+            made.find(|(it, _)| script.are_one_problem(it, &card))
+                .map(|(_, id)| *id)
         });
         let problem = there.unwrap_or_else(|| {
             let id = ProblemId(new_id());
@@ -161,15 +162,6 @@ impl IncidentCard {
         shared
             .max_by_key(|(time, id)| (*time, board.nodes.contains_key(id)))
             .map(|(_, id)| id)
-    }
-
-    /// The problem of the newest card about the same request and signal, in any run, that this
-    /// person sees.
-    fn problem_on(&self, board: &Board, user: UserId, known: &[Self]) -> Option<ProblemId> {
-        let like = known.iter().filter(|it| it.is_like(self));
-        let seen = like.filter_map(|it| board.node_for(Some(user), it.card).ok());
-        let newest = seen.max_by_key(|node| node.added.seq)?;
-        newest.home.map(|home| home.problem)
     }
 }
 
@@ -283,6 +275,39 @@ impl<'a> Script<'a> {
         self.own.path(of)
     }
 
+    /// The problem of the newest card about the same, in any run, that this person sees.
+    fn problem_on(
+        &self,
+        card: &IncidentCard,
+        board: &Board,
+        user: UserId,
+        known: &[IncidentCard],
+    ) -> Option<ProblemId> {
+        let like = known.iter().filter(|it| self.are_one_problem(it, card));
+        let seen = like.filter_map(|it| board.node_for(Some(user), it.card).ok());
+        let newest = seen.max_by_key(|node| node.added.seq)?;
+        newest.home.map(|home| home.problem)
+    }
+
+    /// The same user action has the same trouble, in any scenario.
+    fn are_one_problem(&self, one: &IncidentCard, other: &IncidentCard) -> bool {
+        one.signal == other.signal
+            && (one.path == other.path || self.named(one) == self.named(other))
+    }
+
+    /// The user action around what a card is about, or that itself, without its number.
+    fn named<'b>(&'b self, card: &'b IncidentCard) -> &'b str {
+        let mut runs = self.runs.iter();
+        let run = runs.find(|(run, _)| run.run == card.run);
+        let action = run.and_then(|(_, elements)| {
+            let mut all = elements.all.iter();
+            let it = all.find(|it| elements.path(&SampleOf::Element(it.id)) == card.path)?;
+            elements.upwards(it.id).find(|it| it.is_user_action)
+        });
+        let own = card.path.last().map_or("", String::as_str);
+        without_number(action.map_or(own, |it| &it.name))
+    }
+
     /// A user action says more in a title than one of its requests.
     fn title(&self, incident: &Incident, main: &Sign, words: &IncidentWords) -> String {
         let trouble = Trouble::of(main.measure);
@@ -337,6 +362,9 @@ impl<'a> Script<'a> {
                 })
                 .collect(),
             affected: names.map(|name| shorten(name, SHORT_TEXT_CHARS)).collect(),
+            codes: codes(incident),
+            // The first one, because the signs are in the order of the script.
+            cut_off: incident.timeouts.first().map(|timeout| timeout.after),
         }
     }
 
@@ -406,6 +434,21 @@ impl<'a> Script<'a> {
     }
 }
 
+/// Without the words that JMeter puts before the name of an error of its own.
+fn codes(incident: &Incident) -> Vec<FailureCode> {
+    let plain = |one: &FailureCode| {
+        let code = one.code.strip_prefix("Non HTTP response code: ");
+        let class = code.map(|class| class.rsplit('.').next().unwrap_or(class));
+        let message = one.message.strip_prefix("Non HTTP response message: ");
+        FailureCode {
+            code: shorten(class.unwrap_or(&one.code), SHORT_TEXT_CHARS),
+            message: shorten(message.unwrap_or(&one.message), SHORT_TEXT_CHARS),
+            ..one.clone()
+        }
+    };
+    incident.codes.iter().map(plain).collect()
+}
+
 fn metric(measure: Measure, words: &IncidentWords) -> String {
     match measure {
         Measure::Errors | Measure::Limit(Limit::ErrorRate(_)) => words.error_rate.clone(),
@@ -437,20 +480,28 @@ fn over_the_run(figures: &Figures, measure: Measure) -> Option<Amount> {
     Some(Amount::Time { millis })
 }
 
-/// Many scripts number their user actions, as in `T01_Login`.
+/// Many scripts number their user actions, as in `T01_Login`, `S02_03_Login` or `S04-03 - Login`.
 fn without_number(name: &str) -> &str {
-    let Some((number, rest)) = name.split_once('_') else {
-        return name;
-    };
-    let digits = number.trim_start_matches(|c: char| c.is_ascii_alphabetic());
-    let is_number = !digits.is_empty()
-        && number.len() - digits.len() <= 3
-        && digits.chars().all(|c| c.is_ascii_digit());
-    if is_number && !rest.trim().is_empty() {
-        rest.trim()
+    std::iter::successors(Some(name.trim()), |name| after_number(name))
+        .last()
+        .unwrap_or(name)
+}
+
+/// What follows a number in front, with up to three letters before it and something to separate it.
+fn after_number(name: &str) -> Option<&str> {
+    let number = name.trim_start_matches(|c: char| c.is_ascii_alphabetic());
+    let rest = number.trim_start_matches(|c: char| c.is_ascii_digit());
+    let named = rest.trim_start_matches(|c: char| c.is_whitespace() || "_-.:)".contains(c));
+    let between = rest.strip_suffix(named)?;
+    let (letters, digits) = (name.len() - number.len(), number.len() - rest.len());
+    let is_separated = if between.trim().is_empty() {
+        // "2 factors" is a name, and "S2 Login" isn't.
+        !between.is_empty() && (digits > 1 || (digits == 1 && letters > 0))
     } else {
-        name
-    }
+        digits > 0
+    };
+    let has_name = named.contains(char::is_alphabetic);
+    (letters <= 3 && is_separated && has_name).then_some(named)
 }
 
 fn shorten(text: &str, most: usize) -> String {

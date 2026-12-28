@@ -6,6 +6,7 @@ import { amount } from "../text/size";
 import { counted } from "../text/when";
 import { shareText } from "./against";
 import { boxLook } from "./box";
+import { Notice } from "./Notice";
 import { type MovableEdges, PhasesBox } from "./PhasesBox";
 import { overOf, shareOf, totalsOf, withoutConsequences } from "./readResult";
 import { Stats } from "./Stats";
@@ -63,6 +64,11 @@ type Props = {
 export function RunResults({ result, limits, limitsFirst = false, edges, children }: Props) {
   return (
     <>
+      {result && result.own_failures > 0 ? (
+        <Notice tone="look" title={counted(words.ownFailures, result.own_failures)}>
+          {words.ownFailures.why}
+        </Notice>
+      ) : null}
       {result ? <Numbers result={result} /> : null}
       {limitsFirst ? limits : null}
       {result?.main ? (

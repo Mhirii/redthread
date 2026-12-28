@@ -245,6 +245,8 @@ fn card_for_client(
             consequences,
             phases: _,
             affected: _,
+            codes: _,
+            cut_off: _,
         } => {
             sure(time);
             if let Some(Measured {

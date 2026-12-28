@@ -106,6 +106,8 @@ pub fn symptom(run: u128) -> NodeKind {
         consequences: Vec::new(),
         phases: Vec::new(),
         affected: Vec::new(),
+        codes: Vec::new(),
+        cut_off: None,
     }
 }
 
@@ -138,6 +140,13 @@ pub fn full_symptom(run: u128, name: &str) -> NodeKind {
         }],
         phases: vec![phase(PhaseKind::Climb, 1, 2), phase(PhaseKind::Step, 2, 3)],
         affected: vec![name.to_owned()],
+        codes: vec![FailureCode {
+            code: "500".to_owned(),
+            message: "Internal Server Error".to_owned(),
+            failures: 12,
+            is_consequence: false,
+        }],
+        cut_off: Some(Millis(30_000)),
     }
 }
 

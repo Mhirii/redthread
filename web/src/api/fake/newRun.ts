@@ -229,6 +229,7 @@ function analyze(points: Points, sla: Slas | null, edges: readonly number[]): An
     edges: "guessed",
     guess: phases.map(({ phase }) => phase),
     left_out: [],
+    own_failures: 0,
     figures: [
       ...ACTIONS.map((action) => figuresOf(action, MILLION)),
       { ...figuresOf(all, REQUESTS), kind: "request" },

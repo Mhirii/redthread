@@ -99,6 +99,7 @@ export function PhasesBox({ result, main, edges }: Props) {
   const action = namesIn(result)(main.of);
   const verdicts = verdictsOf(judged, main.of);
   const p90 = fill(words.p90, { action });
+  const heading = fill(words.title, { action });
   const cellsOf = (place: number): Cell[] => {
     const figures = phases[place]?.figures.find((one) => isOf(one.of, main.of));
     const checks = verdicts.map(({ limit, phases: all }) => ({ limit, check: all[place] }));
@@ -148,8 +149,13 @@ export function PhasesBox({ result, main, edges }: Props) {
   };
   return (
     <section aria-labelledby="phases" className={`flex flex-col gap-3 ${boxLook}`}>
-      <h2 ref={title} id="phases" tabIndex={-1} className="title text-xl outline-none">
-        {words.title}
+      <h2
+        ref={title}
+        id="phases"
+        tabIndex={-1}
+        className="title text-xl wrap-anywhere outline-none"
+      >
+        {heading}
       </h2>
       <div className="flex min-h-(--control-s) flex-wrap items-center gap-x-3 text-sm text-ink-muted">
         {/* It changes without a reload, so a screen reader has to be told. */}
@@ -222,7 +228,7 @@ export function PhasesBox({ result, main, edges }: Props) {
       </RunChart>
       {leftOut.length > 0 ? <p className="text-sm">{leftOutOf(result, lasts)}</p> : null}
       <Table
-        label={words.title}
+        label={heading}
         columns={[words.columns.phase, words.columns.from, p90, words.columns.failed]}
         rows={phases.map(({ phase }, place) => ({
           id: String(place),

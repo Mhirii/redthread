@@ -4,6 +4,7 @@ import { api } from "../api";
 import { ApiFailure, type Failure } from "../api/client";
 import { AT_ONCE, bytesThere, createTurns, sendFile } from "../api/sendFile";
 import { asItComes } from "../api/forms";
+import { nameWithKind } from "../api/zipped";
 import type { RunFile } from "../generated/RunFile";
 
 /** A file on its way from this page. */
@@ -100,10 +101,11 @@ export async function addFiles(
     old.run === run && files.some(({ name, size }) => name === old.name && size === old.size);
   useUploads.setState(({ notTaken }) => ({ notTaken: notTaken.filter((old) => !isAgain(old)) }));
   const add = async (data: File) => {
+    const called = await nameWithKind(data);
     const half = there.find(
       ({ id, name, size, state }) =>
         state === "uploading" &&
-        name === data.name &&
+        name === called &&
         size === data.size &&
         !started.has(id) &&
         !isGoingOn(useUploads.getState().sending[id]),
@@ -114,7 +116,7 @@ export async function addFiles(
       return;
     }
     try {
-      const body = { name: data.name, size: data.size, injector: null, settings: asItComes };
+      const body = { name: called, size: data.size, injector: null, settings: asItComes };
       const file = await api.announceFile(run, body);
       // Before the page shows it, or it would look half sent for a moment.
       note(file.id, () => ({ sent: 0, failure: null }));

@@ -532,6 +532,8 @@ fn texts_have_limits() {
         consequences,
         phases: Vec::new(),
         affected,
+        codes: Vec::new(),
+        cut_off: None,
     };
     let run = Some(RunId(1));
     let show = |content| Op::SetEvidence {
@@ -1379,6 +1381,8 @@ fn phases_and_affected_names_count_as_parts_of_a_script() {
             consequences: Vec::new(),
             phases: has_phase.then_some(phase).into_iter().collect(),
             affected: name.map(str::to_owned).into_iter().collect(),
+            codes: Vec::new(),
+            cut_off: None,
         };
         add(99, kind).outside().script
     };

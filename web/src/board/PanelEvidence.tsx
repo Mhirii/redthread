@@ -10,7 +10,7 @@ import { Table } from "../ui/Table";
 import { takesFiles } from "./adding";
 import { useBackend } from "./backend";
 import { Clock } from "./Clock";
-import type { Detail, FileLook, Neighbour } from "./detail";
+import type { Detail, ErrorLook, FileLook, Neighbour } from "./detail";
 import { EvidenceFile, FileSide } from "./EvidenceFile";
 import { numeral } from "./numeral";
 
@@ -207,6 +207,35 @@ function Affected({ names, several }: { names: readonly string[]; several?: bool
   );
 }
 
+type ErrorsProps = {
+  title: string;
+  errors: readonly ErrorLook[];
+  cutOff?: string | null;
+  several?: boolean | undefined;
+};
+
+/** The codes with what they said and how often. */
+function Errors({ title, errors, cutOff, several }: ErrorsProps) {
+  const { code, message, failures, none } = words.codes;
+  return (
+    <PanelPart title={title} repeats={several}>
+      {errors.length > 0 ? (
+        <Table
+          words={[message]}
+          label={title}
+          columns={[code, message, failures]}
+          rows={errors.map((one) => ({
+            id: one.code,
+            name: one.code || none,
+            cells: [{ value: one.message }, { value: number.format(one.failures) }],
+          }))}
+        />
+      ) : null}
+      {cutOff ? <p className="mt-2">{cutOff}</p> : null}
+    </PanelPart>
+  );
+}
+
 function Phases({ phases, several }: Pick<Detail, "phases"> & { several?: boolean | undefined }) {
   const { title, phase, from, to } = words.phases;
   return (
@@ -228,6 +257,7 @@ function Phases({ phases, several }: Pick<Detail, "phases"> & { several?: boolea
 /** `several` when other cards show theirs beside it. */
 export function Facts({ detail, several }: { detail: Detail; several?: boolean }) {
   const { kind, answer, bars, failed, affected, phases, values, effort } = detail;
+  const { codes, cutOff } = detail;
   const skips = failed.some(({ skipped }) => skipped);
   return (
     <>
@@ -243,6 +273,12 @@ export function Facts({ detail, several }: { detail: Detail; several?: boolean }
         </PanelPart>
       ) : null}
       {affected.length > 0 ? <Affected names={affected} several={several} /> : null}
+      {codes.first.length > 0 || cutOff ? (
+        <Errors title={words.codes.title} errors={codes.first} cutOff={cutOff} several={several} />
+      ) : null}
+      {codes.later.length > 0 ? (
+        <Errors title={words.codes.later} errors={codes.later} several={several} />
+      ) : null}
       {phases.length > 0 ? <Phases phases={phases} several={several} /> : null}
       {failed.length > 0 ? (
         <PanelPart title={words.failed} repeats={several}>

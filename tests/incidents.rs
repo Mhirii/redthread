@@ -66,6 +66,7 @@ async fn analyzed(desk: &Desk, pool: &PgPool, findings: &Findings) {
         guess: Vec::new(),
         left_out: Vec::new(),
         figures: own.figures.clone(),
+        own_failures: 0,
         main: None,
         judged: Some(Judged {
             verdicts: SlaVerdicts {
@@ -123,6 +124,7 @@ fn failing(of: SampleOf, window: TimeWindow) -> Incident {
         consequences: BTreeMap::new(),
         samples: 12,
         timeouts: Vec::new(),
+        codes: Vec::new(),
     }
 }
 

@@ -12,7 +12,7 @@ use super::{
     ProposalStatus, PublishCase, ReportVersion, RunId, SHORT_TEXT_CHARS, STROKE_POINTS, Section,
     Seq, Source, Stroke, TITLE_CHARS, TimeSource, Verdict,
 };
-use crate::UserId;
+use crate::{FailureCode, UserId};
 
 /// The size of a drawing, in the units of a stroke's points.
 const DRAWING: (u16, u16) = (2880, 1520);
@@ -329,11 +329,13 @@ impl Rules<'_> {
                 measured,
                 consequences,
                 affected,
+                codes,
                 ..
             } => {
                 self.mark_time(time);
                 check_measured(measured.as_ref())?;
                 check_consequences(consequences)?;
+                check_codes(codes)?;
                 check_names(affected)
             }
             NodeKind::Evidence {
@@ -790,6 +792,11 @@ fn check_names(names: &[String]) -> Result<(), OpError> {
 fn check_consequences(consequences: &[Consequence]) -> Result<(), OpError> {
     let mut names = consequences.iter().map(|it| &it.name);
     names.try_for_each(|name| short_enough(name, SHORT_TEXT_CHARS))
+}
+
+fn check_codes(codes: &[FailureCode]) -> Result<(), OpError> {
+    let mut texts = codes.iter().flat_map(|it| [&it.code, &it.message]);
+    texts.try_for_each(|text| short_enough(text, SHORT_TEXT_CHARS))
 }
 
 fn check_values(values: &[BeforeAfter]) -> Result<(), OpError> {
