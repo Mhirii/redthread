@@ -118,6 +118,9 @@ function Read({ file, small }: { file: FileLook; small: boolean }) {
   return <ShowReading name={title} reading={data ?? null} strokes={strokes} small={small} />;
 }
 
+/** Only what it shows. */
+export const FileDrawing = ({ file }: { file: FileLook }) => <Read file={file} small />;
+
 type Props = {
   file: FileLook;
   number: number;

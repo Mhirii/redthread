@@ -34,6 +34,12 @@ const NewRun = () => (
   </BarLink>
 );
 
+const WriteReport = () => (
+  <BarLink look="main" to="/demo/$board/report" params={{ board: "checkout" }}>
+    {text.report.open}
+  </BarLink>
+);
+
 function DemoBoard() {
   const { board } = Route.useParams();
   const { run, me } = Route.useSearch();
@@ -47,7 +53,7 @@ function DemoBoard() {
         key={board}
         campaign={campaign.data}
         mark={text.board.demo}
-        {...(board === "checkout" ? { newRun: <NewRun /> } : {})}
+        {...(board === "checkout" ? { newRun: <NewRun />, report: <WriteReport /> } : {})}
         shown={{ run: run ?? null, forYou: me ?? false }}
         onShow={(shown) => {
           const search: Looking = {

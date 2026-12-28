@@ -72,6 +72,7 @@ export function useActions(): Actions {
   const show = (campaign: CampaignBoard) => {
     client.setQueryData(key, campaign);
     void client.invalidateQueries({ queryKey: [...key, "history"] });
+    void client.invalidateQueries({ queryKey: [...key, "report"] });
   };
   const take = (way: "undo" | "redo") => {
     const back = way === "undo";
@@ -238,7 +239,9 @@ export function useFinished(
   const client = useQueryClient();
   const isNewer = work !== undefined && work.seq > seq;
   useEffect(() => {
-    if (isNewer) void client.invalidateQueries({ queryKey: key, exact: true });
+    if (!isNewer) return;
+    void client.invalidateQueries({ queryKey: key, exact: true });
+    void client.invalidateQueries({ queryKey: [...key, "report"] });
   }, [isNewer, client, key]);
   const finished = work?.jobs.filter(({ result }) => result !== null);
   const ids = finished?.map(({ request }) => request.id).join(" ");
@@ -256,6 +259,14 @@ export function useFinished(
     onFinished();
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- once more is finished
   }, [ids]);
+}
+
+const nothing = () => null;
+
+/** For a page that shows the board's cards but not the work on them. */
+export function useFollowWork(seq: number) {
+  const { work } = useWork();
+  useFinished(work, seq, nothing);
 }
 
 export { useBackend };

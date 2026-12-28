@@ -94,6 +94,8 @@ type Props = {
   mark?: string;
   /** Stands behind the runs: the way to a new one. */
   newRun?: ReactNode;
+  /** Stands last: the way to the report. */
+  report?: ReactNode;
   shown: Shown;
   onShow: (shown: Shown) => void;
 };
@@ -106,7 +108,16 @@ const cardUnder = (target: EventTarget | null) =>
 const typing = (target: EventTarget | null) =>
   target instanceof Element && target.matches("input, textarea, select, [contenteditable]");
 
-export function BoardScreen({ campaign, problems, heights, mark, newRun, shown, onShow }: Props) {
+export function BoardScreen({
+  campaign,
+  problems,
+  heights,
+  mark,
+  newRun,
+  report,
+  shown,
+  onShow,
+}: Props) {
   const { current, opened, fan, search, goTo, open, close, spread, find, linking, link } =
     useBoardState();
   const { review, startReview, putOff, stopReview, reconciling, reconcile } = useBoardState();
@@ -755,6 +766,7 @@ export function BoardScreen({ campaign, problems, heights, mark, newRun, shown, 
                 </Button>
               </>
             ) : null}
+            {report}
           </>
         }
       >

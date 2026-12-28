@@ -1,0 +1,15 @@
+/* The report between its outline and what it rests on. Without room for all three, the outline goes
+   first. Then what it rests on stands below the text. */
+@layer components {
+  @media (min-width: 1024px) {
+    .report-columns {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+    }
+  }
+  @media (min-width: 1280px) {
+    .report-columns {
+      grid-template-columns: 218px minmax(0, 1fr) 340px;
+    }
+  }
+}

@@ -1,6 +1,6 @@
 import { queryOptions, type UseQueryResult } from "@tanstack/react-query";
 
-import { type Demo, fakeApi } from "./fake";
+import { type Demo, fakeApi, fakeReport } from "./fake";
 import { ApiFailure } from "./client";
 import { api } from "./index";
 import type { RunWithFiles } from "../generated/RunWithFiles";
@@ -32,6 +32,17 @@ export const demoQuery = (demo: Demo) =>
     // It never changes, and working it out again would throw away what was done to it.
     staleTime: Infinity,
   });
+
+/** Looks again each time, because the board may have changed since. */
+export const reportQuery = queryOptions({
+  queryKey: ["demo", "checkout", "report"],
+  queryFn: async () => {
+    // As for the demo boards.
+    await api.sessions();
+    const report = await fakeReport();
+    return report.load();
+  },
+});
 
 export const workspacesQuery = queryOptions({ queryKey: ["workspaces"], queryFn: api.workspaces });
 

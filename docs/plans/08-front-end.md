@@ -219,10 +219,10 @@ Done when:
 
 Done when:
 
-- [ ] The filled report matches its screenshots, and the empty one the prototype.
-- [ ] A marker placed in open, ruled out and question cards is found nowhere in it.
-- [ ] Every chart's averages match the table under it.
-- [ ] "Update" leaves edited paragraphs alone. Reopening a card marks every sentence that rests on it.
+- [x] The filled report matches its screenshots, and the empty one the prototype.
+- [x] A marker placed in open, ruled out and question cards is found nowhere in it.
+- [x] Every chart's averages match the table under it.
+- [x] "Update" leaves edited paragraphs alone. Reopening a card marks every sentence that rests on it.
 
 ### 10. Client version and export preview
 
@@ -581,11 +581,35 @@ The backend in the browser now refuses links that `core` refuses, and a hypothes
 - "See it as a first run" exists only in the demo.
 - Moved phases can go back to the guess with one button.
 - "Put it on the board" leads to the board, where Reconcile already waits with the files of this run. The demo keeps nothing that was changed on the page.
-- `RunTimeline` is only in the gallery until the report uses it.
 - `LineWork` comes with the report, the first page that shows it.
+
+**9. Report, internal version.** Checked on 2026-12-28 on macOS. The browser tests are in `web/e2e/report.spec.mjs`, and run in three browsers. The others are in `web/src/api/fake/report.test.ts`.
+
+| Criterion | How it was shown |
+|---|---|
+| Looks like its drawings | Compared by eye with `casebook-report.png` and `casebook-report-results.png`, and the empty page with the prototype. Screenshots with the pull request. What differs is listed below |
+| Marker in open, ruled out and question cards | "nothing that is open, ruled out or asked is found in a report", and in the browser "a report is written from what is proven, and read by its outline" |
+| Averages of the chart and the table | "the averages of every chart are those of the table under it", for all seven runs and every scenario, without the time that is left out |
+| "Update" and own words | "an update leaves someone's own words alone, and they stay marked until looked at", also when the update no longer rests on that card |
+| Reopening | "reopening a card marks every sentence that rests on it, and an update takes it out", and in the browser "own words stay, and a reopened card marks what rests on it" |
+
+**Decided for Ahmed** while building:
+
+- The table of a run ends with "Other pages" and "Everything", and the one of a scenario with "All steps". The chart counts every request, so only then can its averages be compared with the table.
+- The dates are those of the demo's board, 9 to 21 September, and not those of the drawing. The same goes for the times of Stress 2 and Peak. Four values on the demo's board changed to agree with the report.
+- A sentence is only written while every card behind it is proven. If someone reopens a card, "Update" takes out its sentences or writes them without it.
+- When a person changes the words of a confirmed cause, or of a hypothesis or recommendation behind it, the report uses those words instead of its fixed sentences.
+- A sentence in someone's own words stays marked after an update, until they press "Still true" or change it.
+- `Esc` leaves a paragraph and keeps what was typed. "Back to the written text" takes it back. A paragraph left empty gets its words back.
+- The text of a recommendation is a paragraph like any other, so it can be edited too.
+- The dots of the timeline are square for runs over a limit, because colour alone may not say it.
+- The switch to the client version and "Export" come with pull request 10. The text doesn't write itself in front of the reader, as it does in the prototype.
+- Below 1280 pixels the outline is hidden. Below 1024 pixels, what a sentence rests on stands under the report.
 
 ## Noticed, not done
 
+- The demo's report says that 30 requests failed because of the slow checkout, as in the drawing. Its table has far more failed payments.
+- `report.md` shows the assumption behind an unanswered question next to the report. Questions have no field for one, and no drawing shows it.
 - New measurements make older suggestions about the same cards out of date. In the demo the AI reads them again during Reconcile. The server needs a way to do that.
 - "Take it all back" takes back the measurements and every decision on them. The server has no such action yet.
 - A new problem from Reconcile comes first and moves all the others.

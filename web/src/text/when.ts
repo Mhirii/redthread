@@ -14,6 +14,11 @@ export const when = (at: string | number) => dateTime.format(new Date(at));
 
 export const day = (at: string | number) => date.format(new Date(at));
 
+const short = new Intl.DateTimeFormat(LOCALE, { month: "short", day: "numeric" });
+
+/** Without the year, where a full date follows. */
+export const dayAndMonth = (at: number) => short.format(new Date(at));
+
 const exact = new Intl.DateTimeFormat(LOCALE, {
   hour: "2-digit",
   minute: "2-digit",

@@ -1,0 +1,311 @@
+import { type ReactNode, type RefObject } from "react";
+
+import type { CampaignBoard } from "../api/board";
+import type { Report, Sentence } from "../api/report";
+import { detailOf, titleOf } from "../board/detail";
+import { EvidenceFile } from "../board/EvidenceFile";
+import { fill, text } from "../text/en";
+import { counted } from "../text/when";
+import { Button } from "../ui/Button";
+import { Icon, type IconName } from "../ui/Icon";
+import { PanelPart } from "../ui/SidePanel";
+import { kindOf } from "./ReportParagraph";
+
+const words = text.report.beside;
+
+type Line = { id: string; kind: IconName; name: string; onOpen?: () => void };
+
+function Lines({ lines }: { lines: readonly Line[] }) {
+  return (
+    <ul className="flex flex-col">
+      {lines.map(({ id, kind, name, onOpen }) => {
+        const inside = (
+          <>
+            <span data-kind-colour={kind} className="kind-ink">
+              <Icon name={kind} />
+            </span>
+            <span className="min-w-0 wrap-anywhere">{name}</span>
+          </>
+        );
+        const look = "flex min-h-(--control-m) w-full items-center gap-2 px-2 py-1.5 text-left";
+        return (
+          <li key={id} className="border-t border-border-soft">
+            {onOpen ? (
+              <button
+                type="button"
+                // Or Safari\'s Tab key skips it.
+                tabIndex={0}
+                onClick={onOpen}
+                className={`cursor-pointer rounded-s hover:tint-hover ${look}`}
+              >
+                {inside}
+              </button>
+            ) : (
+              <div className={look}>{inside}</div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const Quiet = ({ children }: { children: ReactNode }) => (
+  <p className="mb-2 text-ink-muted">{children}</p>
+);
+
+/** Something to decide. */
+function Asked({
+  title,
+  children,
+  button,
+}: {
+  title?: string;
+  children: string;
+  button: ReactNode;
+}) {
+  return (
+    <div className="my-3 flex flex-col items-start gap-2 rounded-m border-notice border-symptom p-3">
+      <div aria-live="polite">
+        {title ? <p className="font-semibold">{title}</p> : null}
+        <p>{children}</p>
+      </div>
+      {button}
+    </div>
+  );
+}
+
+type Actions = {
+  onUpdate: () => void;
+  onKeep: (sentence: string) => void;
+  onUndo: (sentence: string) => void;
+  onSource: (card: string) => void;
+  onOpen: (card: string) => void;
+  onClose: () => void;
+};
+
+function News({ report, onUpdate }: { report: Report; onUpdate: () => void }) {
+  const { newRuns, changed, board } = report;
+  const button = (
+    <Button look="main" onClick={onUpdate}>
+      {words.update}
+    </Button>
+  );
+  const [run] = newRuns;
+  if (run !== undefined) {
+    const covered = String(board.runs - newRuns.length);
+    return (
+      <Asked
+        title={newRuns.length === 1 ? fill(words.newRun, { run }) : words.newRuns}
+        button={button}
+      >
+        {fill(words.covers, { covered, all: String(board.runs) })}
+      </Asked>
+    );
+  }
+  if (changed > 0) {
+    return (
+      <Asked title={words.moved} button={button}>
+        {counted(words.movedBy, changed)}
+      </Asked>
+    );
+  }
+  return (
+    <p className="flex items-center gap-2 border-t border-border-soft py-2">
+      <span className="text-good">
+        <Icon name="check" />
+      </span>
+      {words.upToDate}
+    </p>
+  );
+}
+
+function Overview({
+  campaign,
+  report,
+  onUpdate,
+  onSource,
+}: { campaign: CampaignBoard; report: Report } & Actions) {
+  const { written, withoutCause, left } = report;
+  const own = Object.values(written?.sentences ?? {}).filter(({ edited }) => edited).length;
+  return (
+    <>
+      <Quiet>{words.how}</Quiet>
+      <News report={report} onUpdate={onUpdate} />
+      {own > 0 ? (
+        <p className="flex gap-2 border-t border-border-soft py-2">
+          <span className="mt-0.5 text-ink-muted">
+            <Icon name="person" />
+          </span>
+          {counted(words.own, own)}
+        </p>
+      ) : null}
+      <div className="mt-6">
+        {withoutCause.length > 0 ? (
+          <PanelPart title={words.noCause}>
+            <Quiet>{words.noCauseWhy}</Quiet>
+            <Lines
+              lines={withoutCause.map(({ name, card }): Line => {
+                const line = { id: name, name, kind: "symptom" as const };
+                if (!card || !kindOf(campaign, card)) return line;
+                return Object.assign(line, {
+                  onOpen: () => {
+                    onSource(card);
+                  },
+                });
+              })}
+            />
+          </PanelPart>
+        ) : null}
+        <PanelPart title={words.left}>
+          <Quiet>
+            {fill(words.leftWhat, {
+              ideas: counted(words.ideas, left.ideas),
+              questions: counted(words.questions, left.questions),
+              ruledOut: counted(words.ruledOut, left.ruledOut),
+            })}
+          </Quiet>
+        </PanelPart>
+      </div>
+    </>
+  );
+}
+
+function AboutParagraph({
+  campaign,
+  sentence,
+  ...actions
+}: { campaign: CampaignBoard; sentence: Sentence } & Actions) {
+  const { id, rests_on, measured: isMeasured, changed, edited } = sentence;
+  return (
+    <>
+      {changed.length > 0 ? (
+        <Asked
+          button={
+            <Button
+              onClick={() => {
+                actions.onKeep(id);
+              }}
+            >
+              {words.stillTrue}
+            </Button>
+          }
+        >
+          {counted(words.restsOnChanged, changed.length)}
+        </Asked>
+      ) : null}
+      <Quiet>{edited ? words.yours : words.click}</Quiet>
+      {edited ? (
+        <Button
+          onClick={() => {
+            actions.onUndo(id);
+          }}
+        >
+          {words.undo}
+        </Button>
+      ) : null}
+      <div className="mt-6">
+        {rests_on.length > 0 ? (
+          <PanelPart title={words.restsOn}>
+            <Lines
+              lines={rests_on.flatMap((card) => {
+                const kind = kindOf(campaign, card);
+                if (!kind || kind === "evidence") return [];
+                const onOpen = () => {
+                  actions.onSource(card);
+                };
+                return [{ id: card, kind, name: titleOf(campaign, card), onOpen }];
+              })}
+            />
+          </PanelPart>
+        ) : (
+          <PanelPart title={isMeasured ? words.measured : words.noCard}>
+            <Quiet>{isMeasured ? words.measuredWhy : words.noCardWhy}</Quiet>
+          </PanelPart>
+        )}
+      </div>
+    </>
+  );
+}
+
+function AboutCard({
+  campaign,
+  card,
+  onOpen,
+}: { campaign: CampaignBoard; card: string } & Actions) {
+  const detail = detailOf(campaign, card);
+  if (!detail) return <Quiet>{words.goneCard}</Quiet>;
+  const { body, files } = detail;
+  const file = files.find(({ side }) => side === "for") ?? files[0];
+  return (
+    <>
+      <Quiet>{body}</Quiet>
+      {file ? (
+        <div className="my-3 rounded-m border border-border-control bg-surface-file p-3">
+          <EvidenceFile file={file} number={files.indexOf(file) + 1} small />
+        </div>
+      ) : null}
+      <Button
+        look="main"
+        onClick={() => {
+          onOpen(card);
+        }}
+      >
+        {words.openCard}
+      </Button>
+    </>
+  );
+}
+
+function titleFor(campaign: CampaignBoard, card: string | null, sentence: Sentence | undefined) {
+  if (card) {
+    const detail = detailOf(campaign, card);
+    return [detail?.amount, titleOf(campaign, card)].filter(Boolean).join(" ");
+  }
+  return sentence ? words.paragraph : words.title;
+}
+
+type Props = {
+  campaign: CampaignBoard;
+  report: Report;
+  /** The card that is looked at, before the paragraph. */
+  card: string | null;
+  sentence: string | null;
+  heading: RefObject<HTMLHeadingElement | null>;
+} & Actions;
+
+/** What the text rests on, and what the editor has to know about it. */
+export function Beside({ campaign, report, card, sentence, heading, ...actions }: Props) {
+  const chosen = sentence === null ? undefined : report.written?.sentences[sentence];
+  const kind = card ? kindOf(campaign, card) : null;
+  return (
+    <aside
+      aria-label={words.label}
+      className="relative border-border-card bg-surface-panel p-4 text-ink max-lg:border-t lg:overflow-y-auto lg:border-l"
+    >
+      {card || chosen ? (
+        <div className="mb-3">
+          <Button size="s" onClick={actions.onClose}>
+            {words.close}
+          </Button>
+        </div>
+      ) : null}
+      {kind && kind !== "evidence" ? (
+        <p data-kind-colour={kind} className="flex items-center gap-1.5 kind-ink">
+          <Icon name={kind} />
+          {text.board.kinds[kind]}
+        </p>
+      ) : null}
+      <h2 ref={heading} tabIndex={-1} className="mb-1 title text-xl wrap-anywhere outline-none">
+        {titleFor(campaign, card, chosen)}
+      </h2>
+      {card ? (
+        <AboutCard campaign={campaign} card={card} {...actions} />
+      ) : chosen ? (
+        <AboutParagraph key={chosen.id} campaign={campaign} sentence={chosen} {...actions} />
+      ) : (
+        <Overview campaign={campaign} report={report} {...actions} />
+      )}
+    </aside>
+  );
+}

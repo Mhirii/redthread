@@ -110,10 +110,23 @@ const CIRCLE = Array.from({ length: 25 }, (_, step) => {
   };
 });
 
+// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the file is ours, and TypeScript only sees strings in it
+const wholeStory = story as unknown as Story;
+const FIRST_ID = 1000;
+
+/** What the cards of the story are called on the board, always the same. */
+export function storyCards() {
+  const newId = counter(FIRST_ID);
+  return new Map(
+    wholeStory.problems
+      .flatMap(({ cards }) => cards)
+      .map(({ id, title, body }) => [id, { id: newId(), title, body }]),
+  );
+}
+
 export function checkoutStart(): Start {
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the file is ours, and TypeScript only sees strings in it
-  const { runs: storyRuns, problems, loose } = story as unknown as Story;
-  const newId = counter(1000);
+  const { runs: storyRuns, problems, loose } = wholeStory;
+  const newId = counter(FIRST_ID);
   const runs: Run[] = storyRuns.map(({ name, kind, day }, index) => ({
     id: idOf(100 + index),
     campaign: CAMPAIGN,

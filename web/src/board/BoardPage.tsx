@@ -47,6 +47,7 @@ type Props = {
   campaign: CampaignBoard;
   mark?: string;
   newRun?: ReactNode;
+  report?: ReactNode;
   shown: Shown;
   onShow: (shown: Shown) => void;
 };

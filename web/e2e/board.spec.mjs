@@ -165,8 +165,8 @@ test("the board works by keyboard alone", async ({ page, email }) => {
   await open(page, email, "checkout");
   await page.keyboard.press("/");
   await expect(page.getByRole("searchbox", { name: words.find })).toBeFocused();
-  // "For you", the AI and Reconcile stand between them.
-  for (let presses = 0; presses < 4; presses += 1) {
+  // "For you", the AI, Reconcile and "Write report" stand between them.
+  for (let presses = 0; presses < 5; presses += 1) {
     // oxlint-disable-next-line no-await-in-loop -- keys are pressed one after another
     await page.keyboard.press("Tab");
   }
