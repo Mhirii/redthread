@@ -47,6 +47,7 @@ Each git worktree gets its own running copy of Redthread at `http://<name>.local
 - If Caddy isn't running, say so clearly and don't start half an environment.
 - Two worktrees starting at once must not pick the same port.
 - Hot reload and live updates must work through Caddy.
+- Delete `target/` after each merged pull request, once nothing in that worktree is building. It keeps growing otherwise, and the next build makes it again.
 - When a worktree is removed, stop its servers, remove its route, and drop its database and bucket. The next start also cleans up after worktrees deleted by hand.
 - Caddy forgets routes added this way when it restarts without its saved config, so starting again registers them again.
 
