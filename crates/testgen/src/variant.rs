@@ -13,7 +13,7 @@ use zip::write::SimpleFileOptions;
 
 use crate::output::{self, JTL_HEADER};
 use crate::simulate::Row;
-use crate::{Error, Scenario, Simulated, simulated};
+use crate::{Error, Scenario, Simulated, Twist, simulated};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Variant {
@@ -84,13 +84,13 @@ impl Default for Variant {
 
 /// The `results.jtl` of [`crate::generate`], written as `variant` says.
 pub fn results(scenario: Scenario, seed: u64, variant: &Variant) -> Result<Vec<u8>, Error> {
-    write(&simulated(scenario, seed)?, variant)
+    write(&simulated(scenario, seed, Twist::default())?, variant)
 }
 
 /// The script element behind each row of [`results`] with the default variant, names from the
 /// thread group down joined by ` > `.
 pub fn elements(scenario: Scenario, seed: u64) -> Result<Vec<String>, Error> {
-    let rows = simulated(scenario, seed)?.run.rows;
+    let rows = simulated(scenario, seed, Twist::default())?.run.rows;
     Ok(rows.into_iter().map(|row| row.element).collect())
 }
 
