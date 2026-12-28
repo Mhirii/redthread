@@ -1,0 +1,11 @@
+{
+  "name": "redthread",
+  "owner": { "name": "Redthread" },
+  "plugins": [
+    {
+      "name": "redthread",
+      "source": "./skills",
+      "description": "Find out with Redthread why a performance test was slow or failed, and write its report"
+    }
+  ]
+}

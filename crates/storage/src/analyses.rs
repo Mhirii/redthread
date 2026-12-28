@@ -11,6 +11,7 @@ use uuid::Uuid;
 use crate::board;
 use crate::corrections::{Corrections, corrections};
 use crate::files::broken;
+use crate::live::tell;
 use crate::phases::{StoredEdges, edges_of, files_of_run};
 use crate::scripts::{MatchingFile, project_of, usable_files};
 use crate::{Result, Store, queue};
@@ -518,6 +519,10 @@ impl Store {
         {
             ask_campaign(&mut transaction, campaign, Some(run)).await?;
         }
+        if let Some(campaign) = campaign {
+            // Its board can have something new to bring.
+            tell(&mut transaction, campaign, None).await?;
+        }
         transaction.commit().await?;
         Ok(written)
     }
@@ -584,9 +589,11 @@ impl Store {
 }
 
 /// Where the last result of a run is, and what it was worked out with.
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct StoredResult {
     pub run: RunId,
+    /// Of the newest analysis, also while it isn't finished.
+    pub version: i32,
     /// False while the run is analyzed again.
     pub is_newest: bool,
     pub result: String,
@@ -595,7 +602,7 @@ pub struct StoredResult {
     pub script: Option<String>,
 }
 
-type ResultRow = (Uuid, bool, String, Option<String>, Option<String>);
+type ResultRow = (Uuid, i32, bool, String, Option<String>, Option<String>);
 
 /// Those of a campaign, in the order of its runs.
 pub(crate) async fn stored_results(
@@ -603,7 +610,8 @@ pub(crate) async fn stored_results(
     campaign: CampaignId,
 ) -> Result<Vec<StoredResult>> {
     let rows: Vec<ResultRow> = sqlx::query_as(
-        "SELECT runs.id, analyses.state = 'read', analyses.object_key, analyses.rows_key,
+        "SELECT runs.id, analyses.version, analyses.state = 'read', analyses.object_key,
+             analyses.rows_key,
              CASE WHEN script_results.state = 'read' THEN script_results.object_key END
          FROM runs JOIN analyses ON analyses.run_id = runs.id
          LEFT JOIN script_results ON script_results.run_id = runs.id
@@ -613,8 +621,9 @@ pub(crate) async fn stored_results(
     .bind(Uuid::from_u128(campaign.0))
     .fetch_all(connection)
     .await?;
-    let read = |(run, is_newest, result, folder, script): ResultRow| StoredResult {
+    let read = |(run, version, is_newest, result, folder, script): ResultRow| StoredResult {
         run: RunId(run.as_u128()),
+        version,
         is_newest,
         cascades: folder.map(|folder| AnalysisKeys::in_folder(folder, String::new()).cascades),
         result,

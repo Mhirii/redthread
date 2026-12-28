@@ -66,7 +66,12 @@ export type Fact =
   | { type: "new"; card: NodeId; amount: Amount };
 
 /** What the last Reconcile came to. */
-export type Reconciled = { facts: Fact[]; proposals: ProposalId[] };
+export type Reconciled = {
+  facts: Fact[];
+  proposals: ProposalId[];
+  /** The server knows of cards that are gone. */
+  undone?: boolean;
+};
 
 /** What the AI and Reconcile are doing. */
 export type Work = {
@@ -77,8 +82,8 @@ export type Work = {
   at: Timestamp;
   /** How far the board has come. */
   seq: number;
-  /** What came in since the last Reconcile. */
-  news: { run: string; files: string[] } | null;
+  /** The runs with something new since the last Reconcile. */
+  news: Pick<Run, "id" | "name" | "number">[];
   reconciled: Reconciled | null;
 };
 
@@ -98,6 +103,8 @@ export type Parts = {
   /** Asking the AI. */
   ai: boolean;
   reconcile: boolean;
+  /** Taking back a Reconcile with every decision on it. */
+  takeBackReconcile: boolean;
   /** Switching the AI off and on. */
   connect: boolean;
   /** The discussion of a card. */

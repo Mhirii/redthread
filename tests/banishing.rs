@@ -51,6 +51,7 @@ fn body_for(method: &str, path: &str) -> Option<Value> {
             "POST",
             "/api/campaigns/{id}/board/undo"
             | "/api/campaigns/{id}/board/redo"
+            | "/api/campaigns/{id}/board/reconcile"
             | "/api/runs/{id}/board",
         ) => json!({ "batch": id }),
         ("POST", "/api/campaigns/{id}/board/cards/{card}/messages") => {

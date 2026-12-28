@@ -24,6 +24,7 @@ mod phases;
 mod projects;
 mod questions;
 mod reading;
+mod reconciling;
 mod reports;
 mod requests;
 mod sessions;
@@ -50,13 +51,14 @@ pub use password::{MIN_PASSWORD_LENGTH, WeakPassword};
 pub use projects::Project;
 pub use questions::QUERY_TIME;
 pub use reading::Reading;
+pub use reconciling::{Reconciled, WhatChanged};
 pub use redthread_analysis::{
     Answer, Cell, Cut, MAX_BYTES as MAX_ANSWER_BYTES, MAX_ROWS as MAX_ANSWER_ROWS, QueryError,
     Sentence, SlaError,
 };
 pub use redthread_ingest::Limits;
 pub use redthread_report::{Table, Wording, Words as ReportWords};
-pub use redthread_storage::{Left, ObjectError, RequestRow as Request};
+pub use redthread_storage::{Left, ObjectError, RequestRow as Request, UnfinishedRun};
 pub use reports::{
     FileRun, Hidden, ReportFile, StoredReport, StoredSection, StoredSentence, Unexplained,
 };
@@ -112,6 +114,9 @@ pub enum ServiceError {
     BadLabel,
     #[error("this run has no finished result yet")]
     NotAnalyzed,
+    /// With the runs and their files. Without any when newer results kept coming in.
+    #[error("files of the campaign are still being read or analyzed")]
+    StillWorking(Vec<UnfinishedRun>),
     /// The board refused a change.
     #[error(transparent)]
     Board(#[from] OpError),

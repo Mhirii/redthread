@@ -16,6 +16,7 @@ mod migrations;
 mod obliterating;
 mod projects;
 mod reading;
+mod reconciling;
 mod reports;
 mod requests;
 mod roles;

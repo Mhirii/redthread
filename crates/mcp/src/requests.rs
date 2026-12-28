@@ -8,6 +8,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
+use crate::reconciling;
 use crate::setup::schema;
 use crate::tools::{Arguments, Expects, Failure, Named, Result};
 
@@ -36,9 +37,11 @@ pub(crate) const TOOLS: &[Named] = &[
                       number, claim. Send it with every later call that takes one. The kind ask \
                       is a question of your user about a card, in prompt. The kind reverify asks \
                       you to check a card again: look for what speaks for it and against it on \
-                      the board and in the results, and say whether it still holds. Say what you \
-                      do with post_message, and end with complete_request. After 10 minutes \
-                      without a call that has the claim, another agent can take the request over.",
+                      the board and in the results, and say whether it still holds. The kind \
+                      reconcile is about the whole board after new results: facts says what \
+                      changed, and you suggest what follows. Say what you do with post_message, and \
+                      end with complete_request. After 10 minutes without a call that has the \
+                      claim, another agent can take the request over.",
         arguments: Expects::Schema(claim_request_schema),
     },
     Named {
@@ -46,10 +49,10 @@ pub(crate) const TOOLS: &[Named] = &[
         what: crate::tools::What::Requests(What::CompleteRequest),
         description: "Ends a request that you claimed. With the outcome done, result is your \
                       answer, with its evidence: the run, the time and the number. It is put into \
-                      the discussion of the card, where the team reads it. With failed, result \
-                      says in a sentence why you can't answer, and only your user sees it. What \
-                      should change on the board isn't part of the answer: suggest it with \
-                      propose_ops first.",
+                      the discussion of the card, where the team reads it. Without a card, only \
+                      your user sees it. With failed, result says in a sentence why you can't \
+                      answer, and only your user sees it. What should change on the board isn't \
+                      part of the answer: suggest it with propose_ops first.",
         arguments: Expects::Schema(complete_request_schema),
     },
     Named {
@@ -139,6 +142,7 @@ pub(crate) async fn run(
                 "Look at the card with get_node. Send claim with post_message, propose_ops and \
                  every other call that takes it."
             );
+            reconciling::explain(service, context, &found, &mut answer).await?;
             Ok(answer)
         }
         What::CompleteRequest => complete_request(service, context, arguments).await,

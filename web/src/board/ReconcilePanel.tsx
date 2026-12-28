@@ -2,6 +2,7 @@
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import type { CampaignBoard, Fact, Job, Work } from "../api/board";
+import type { Amount } from "../generated/board/Amount";
 import type { ProposalStatus } from "../generated/board/ProposalStatus";
 import { fill, text } from "../text/en";
 import { BeforeAfter } from "../ui/BeforeAfter";
@@ -11,9 +12,9 @@ import { KeyHint } from "../ui/KeyHint";
 import { PanelPart, SidePanel } from "../ui/SidePanel";
 import { amountText } from "./amounts";
 import { titleOf } from "./detail";
-import { decisionsOf, isWorking } from "./jobs";
-import { clockText } from "./look";
-import type { Asked } from "./proposals";
+import { decisionsOf, isBusy, isWorking } from "./jobs";
+import { clockText, runName } from "./look";
+import { type Asked, waitingOf } from "./proposals";
 
 const words = text.board.reconcile;
 
@@ -41,6 +42,22 @@ type FactLook = {
   card: string | null;
 };
 
+/** Without any error left it is inside every limit, also where its card names none. */
+function isInside({ board }: CampaignBoard, card: string | undefined, after: Amount): boolean {
+  if (after.type === "share" && after.ratio === 0) return true;
+  const kind = card === undefined ? undefined : board.nodes[card]?.content.kind;
+  return kind?.type === "symptom" && kind.measured?.limit != null;
+}
+
+/** Undone since, so that it can be brought again. */
+const isUndone = ({ board }: CampaignBoard, { reconciled }: Work) =>
+  reconciled !== null &&
+  (reconciled.undone === true ||
+    reconciled.facts.some((fact) => "card" in fact && !board.nodes[fact.card]) ||
+    reconciled.proposals.some(
+      (id) => (board.proposals[id]?.status ?? "withdrawn") === "withdrawn",
+    ));
+
 function factLook(campaign: CampaignBoard, fact: Fact): FactLook {
   const { facts } = words;
   switch (fact.type) {
@@ -58,7 +75,17 @@ function factLook(campaign: CampaignBoard, fact: Fact): FactLook {
       return {
         icon: "check",
         colour: "text-good",
-        line: count === 1 ? facts.goneOne : fill(facts.gone, { count: String(count) }),
+        line:
+          count === 1
+            ? fill(
+                isInside(campaign, fact.cards[0], fact.after)
+                  ? facts.goneOne
+                  : facts.goneWithoutLimit,
+                {
+                  card: titleOf(campaign, fact.cards[0] ?? ""),
+                },
+              )
+            : fill(facts.gone, { count: String(count) }),
         value: fill(facts.change, { before, after }),
         card: fact.cards[0] ?? null,
       };
@@ -94,7 +121,8 @@ type Props = {
   onRest: () => void;
   onStart: () => void;
   onStop: (job: Job) => void;
-  onTakeBack: () => void;
+  /** Null where only single steps can be taken back. */
+  onTakeBack: (() => void) | null;
   onOpen: (card: string) => void;
   /** Null for the whole board. */
   onGoTo: (card: string | null) => void;
@@ -110,6 +138,11 @@ export function ReconcilePanel({ campaign, work, chosen, onClose, ...props }: Pr
   const steps = (job && isWorking(job) ? job.steps : job?.steps.slice(0, -1)) ?? [];
   const { all, statusOf, waiting } = decisionsOf(campaign, work);
   const left = waiting.length;
+  const isUnseen = !jobs.some(
+    ({ request }) => request.kind === "reconcile" && request.status === "done",
+  );
+  const undone = isUndone(campaign, work);
+  const isNews = news.length > 0 && !isBusy(job, work);
   const count = (status: string) => String(all.filter((one) => statusOf(one) === status).length);
   const onOpened = useEffectEvent(() => {
     if (byKey) panel.current?.focus({ preventScroll: true });
@@ -127,15 +160,21 @@ export function ReconcilePanel({ campaign, work, chosen, onClose, ...props }: Pr
   if (job && !reconciled) {
     title = words.running;
     line = words.keepWorking;
-  } else if (news) {
-    title = fill(words.newFiles, { count: String(news.files.length) });
-    line = fill(words.newFrom, { run: news.run });
+  } else if (isNews) {
+    title = news.length === 1 ? words.newRun : fill(words.newRuns, { count: String(news.length) });
+    line = words.newFrom;
   } else if (!reconciled) {
     title = words.upToDate;
     line = words.nothing;
-  } else if (job) line = isWorking(job) ? words.looking : words.waiting;
-  else if (all.length === 0) line = words.noAi;
-  else if (left === 0) {
+  } else if (job && isWorking(job)) line = words.looking;
+  else if (undone) line = words.undone;
+  else if (job) line = words.waiting;
+  else if (all.length === 0) {
+    // Those of the AI are beside the board, not here.
+    const others = waitingOf(campaign, []).length;
+    const asked = others > 0 ? fill(words.othersAsked, { count: String(others) }) : null;
+    line = isUnseen ? words.noAi : (asked ?? words.nothingAsked);
+  } else if (left === 0) {
     title = words.decided;
     line = fill(words.summary, { yes: count("accepted"), no: count("denied") });
   }
@@ -180,7 +219,7 @@ export function ReconcilePanel({ campaign, work, chosen, onClose, ...props }: Pr
             </div>
           </div>
         ) : null}
-        {news && !job ? (
+        {isNews ? (
           <>
             <p className="mb-4">{words.how}</p>
             <div className="mb-6 grid">
@@ -188,15 +227,15 @@ export function ReconcilePanel({ campaign, work, chosen, onClose, ...props }: Pr
                 {words.name}
               </Button>
             </div>
-            <PanelPart title={words.files}>
+            <PanelPart title={words.runs}>
               <ul>
-                {news.files.map((file) => (
+                {news.map((run) => (
                   <li
-                    key={file}
+                    key={run.id}
                     className="flex items-center gap-2 border-t border-border-soft py-2 wrap-anywhere"
                   >
-                    <Icon name="file" />
-                    {file}
+                    <Icon name="runs" />
+                    {runName(run)}
                   </li>
                 ))}
               </ul>
@@ -266,7 +305,7 @@ export function ReconcilePanel({ campaign, work, chosen, onClose, ...props }: Pr
         ) : null}
         {reconciled ? (
           <div className="flex flex-wrap gap-2">
-            {all.length > 0 && left === 0 && !job ? (
+            {all.length > 0 && left === 0 && !job && !undone ? (
               <Button
                 look="main"
                 onClick={() => {
@@ -276,12 +315,12 @@ export function ReconcilePanel({ campaign, work, chosen, onClose, ...props }: Pr
                 {words.whole}
               </Button>
             ) : null}
-            {all.length === 0 && !job ? (
+            {(undone || (all.length === 0 && isUnseen && !job)) && !isNews ? (
               <Button look="main" onClick={onStart}>
-                {words.look}
+                {undone ? words.bringAgain : words.look}
               </Button>
             ) : null}
-            <Button onClick={onTakeBack}>{words.takeBack}</Button>
+            {onTakeBack ? <Button onClick={onTakeBack}>{words.takeBack}</Button> : null}
           </div>
         ) : null}
       </div>

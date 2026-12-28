@@ -721,3 +721,65 @@ async fn a_new_card_before_an_edited_sentence_leaves_it_at_its_own_card(
     assert_eq!(mine["text"], "The index was never there.");
     assert_eq!(mine["rests_on"], json!([cascade.cause]));
 }
+
+/// The paragraphs that a tool gives.
+fn told(context: &Value) -> Vec<Value> {
+    let sections = context["sections"].as_array().unwrap().iter();
+    let all = sections.flat_map(|it| it["paragraphs"].as_array().unwrap());
+    all.cloned().collect()
+}
+
+#[sqlx::test(migrations = false)]
+async fn an_agent_writes_the_report_and_rewords_it(_: PgPoolOptions, database: PgConnectOptions) {
+    let mut cascade = Cascade::new(&database).await;
+    let campaign = cascade.desk.campaign.rsplit('/').next().unwrap().to_owned();
+    let campaign = campaign.as_str();
+    let (_, token) = cascade.desk.editor.create_token("Laptop", false).await;
+    let mut agent = Client::agent(cascade.desk.server.address, &token);
+    let asked = json!({ "campaign": campaign });
+    let empty = agent.tool("get_report_context", asked.clone()).await;
+    assert_eq!(told(&empty.unwrap()), Vec::<Value>::new());
+
+    let first = json!({ "campaign": campaign, "timezone": "Europe/Zurich" });
+    let saved = agent.tool("save_report", first).await.unwrap();
+    assert_ne!(saved["paragraphs"], 0);
+    let context = agent.tool("get_report_context", asked.clone()).await;
+    let paragraphs = told(&context.unwrap());
+    let is_index = |it: &&Value| it["text"].as_str().unwrap().contains(INDEX);
+    let index = paragraphs.iter().find(is_index).unwrap();
+    assert!(
+        index["rests_on"]
+            .as_array()
+            .unwrap()
+            .contains(&json!(cascade.cause))
+    );
+
+    let better = "Without an index, each login reads the whole table of sessions.";
+    let reword = |text: &str| {
+        json!({
+            "campaign": campaign, "model": "Model 1",
+            "wording": [{ "paragraph": index["id"], "text": text }],
+        })
+    };
+    agent.tool("save_report", reword(better)).await.unwrap();
+    assert!(cascade.file("internal").await.contains(better));
+    // Its facts are the same, so an update leaves it.
+    cascade.update("internal").await;
+    assert!(cascade.file("internal").await.contains(better));
+
+    // What a person says about it stays.
+    cascade
+        .edit(better, "The table of sessions has no index.")
+        .await;
+    let refused = agent.tool("save_report", reword("Another one.")).await;
+    let refused = refused.unwrap_err();
+    assert!(refused.contains("A person edited"), "{refused}");
+    let file = cascade.file("internal").await;
+    assert!(file.contains("The table of sessions has no index."));
+
+    let (_, token) = cascade.desk.editor.create_token("Client", true).await;
+    let mut agent = Client::agent(cascade.desk.server.address, &token);
+    for tool in ["get_report_context", "save_report"] {
+        agent.tool(tool, asked.clone()).await.unwrap_err();
+    }
+}

@@ -23,6 +23,13 @@ pub enum Actor {
     },
 }
 
+impl Actor {
+    /// An agent that works for this person.
+    pub fn is_agent_of(&self, user: UserId) -> bool {
+        matches!(self, Self::Agent { on_behalf_of, .. } if *on_behalf_of == user)
+    }
+}
+
 /// A position in a campaign's log.
 #[derive(
     Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,

@@ -190,6 +190,7 @@ impl Hidden {
                 | "/api/campaigns/{id}/board/changes"
                 | "/api/campaigns/{id}/board/undo"
                 | "/api/campaigns/{id}/board/redo"
+                | "/api/campaigns/{id}/board/reconcile"
                 | "/api/campaigns/{id}/board/requests"
                 | "/api/campaigns/{id}/board/requests/{request}/stop"
                 | "/api/campaigns/{id}/board/cards/{card}/messages"
@@ -492,7 +493,7 @@ fn setting_up(ids: &Value) -> Value {
 }
 
 /// Tools that change something. The walk asks them only for what everyone is refused.
-const WRITING: [&str; 8] = [
+const WRITING: [&str; 9] = [
     "propose_ops",
     "add_note",
     "restrict_visibility",
@@ -501,6 +502,7 @@ const WRITING: [&str; 8] = [
     "claim_request",
     "complete_request",
     "post_message",
+    "save_report",
 ];
 
 /// Wrong in a way that only shows to someone who sees the card.
@@ -522,6 +524,9 @@ fn refused_call(tool: &str, campaign: &str, card: &str) -> Value {
         "claim_request" => json!({ "request": card }),
         "complete_request" => json!({ "claim": 0, "outcome": "done", "result": "It is" }),
         "post_message" => json!({ "campaign": campaign, "card": card, "text": "" }),
+        "save_report" => json!({
+            "campaign": campaign, "wording": [{ "paragraph": card, "text": "It is" }],
+        }),
         _ => panic!("{tool} only reads"),
     }
 }
@@ -545,7 +550,10 @@ async fn every_tool(hidden: &Hidden, agent: &mut Client) -> Vec<(String, Result<
     for name in tool_names() {
         let asked = match name {
             "list_projects" | "list_requests" => vec![json!({})],
-            "get_board" | "list_proposals" => vec![json!({ "campaign": campaign })],
+            // There is nothing new to bring, so it changes nothing.
+            "get_board" | "list_proposals" | "reconcile" | "get_report_context" => {
+                vec![json!({ "campaign": campaign })]
+            }
             "get_node" => [&hidden.public, &hidden.internal, &hidden.private]
                 .map(|card| json!({ "campaign": campaign, "card": card }))
                 .to_vec(),

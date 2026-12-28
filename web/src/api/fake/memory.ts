@@ -418,7 +418,7 @@ export function inMemory(given: Start): BoardApi {
     jobs: agent.jobs(),
     at: Date.now(),
     seq: board.seq,
-    news: next && !reconciled ? { run: next.run.name ?? "", files: next.files } : null,
+    news: next && !reconciled ? [next.run] : [],
     reconciled,
   });
 

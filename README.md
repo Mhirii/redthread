@@ -42,6 +42,27 @@ Everyone else is added the same way, with the role `view`, `edit` or `admin`. `d
 
 `docker compose logs redthread` shows what it does, and why it doesn't start. If the network is taken, change `REDTHREAD_SUBNET` and `REDTHREAD_GATEWAY` in `.env`.
 
+## Connect an AI
+
+An AI works with Redthread through its MCP server, as you, and only suggests: you decide on the board. The plugin for Claude Code brings the connection and four skills.
+
+1. On the sessions page, create a token.
+2. Give Claude Code the address and the token, in the shell that starts it:
+
+   ```sh
+   export REDTHREAD_URL=http://localhost:8080
+   export REDTHREAD_TOKEN=<the token>
+   ```
+
+3. In Claude Code, add the plugin from this repo:
+
+   ```
+   /plugin marketplace add <the folder or address of this repo>
+   /plugin install redthread@redthread
+   ```
+
+Then ask it for what you want, such as "Put the results in this folder into Redthread and find out why the login fails". The skills are in [skills/](skills/). Another agent connects as described in [mcp.md](docs/mcp.md).
+
 ## HTTPS
 
 Redthread speaks plain HTTP and only answers on the machine itself. For anyone else to reach it, put your own proxy with HTTPS in front, and set `PUBLIC_URL` to the address that people type. With Caddy on the same machine, this is enough:

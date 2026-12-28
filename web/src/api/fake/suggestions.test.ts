@@ -200,7 +200,7 @@ test("accepting the rest settles all of it, and taking it all back restores the 
   expect(waitingOf(back.campaign, []).map(({ id }) => id)).toEqual(
     waitingOf(before, []).map(({ id }) => id),
   );
-  expect((await api.work()).news?.files).toHaveLength(8);
+  expect((await api.work()).news.map(({ name }) => name)).toEqual(["Stress 2"]);
   // Neither a yes nor a no.
   const { proposals } = back.campaign.board;
   expect(waiting.map(({ id }) => proposals[id]?.status)).toEqual(waiting.map(() => "withdrawn"));

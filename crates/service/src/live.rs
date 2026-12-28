@@ -52,7 +52,7 @@ pub struct BoardPage {
     pub causes: Option<Vec<CausePair>>,
     /// How much was said about each card that this person sees.
     talk: BTreeMap<NodeId, i64>,
-    /// Grows with what happens to the requests of this person, and of nobody else.
+    /// Changes with the requests of this person, and of nobody else, and with new results.
     work: i64,
 }
 

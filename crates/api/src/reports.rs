@@ -352,8 +352,13 @@ pub(crate) async fn word(
     let words = state.web.text.report_words()?;
     let seq = state
         .service
-        .word_paragraph(
-            &context, campaign, batch, version, sentence, wording, &words,
+        .word_paragraphs(
+            &context,
+            campaign,
+            batch,
+            version,
+            vec![(sentence, wording)],
+            &words,
         )
         .await?;
     Ok(Json(Changed { seq }))

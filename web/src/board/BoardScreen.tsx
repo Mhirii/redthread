@@ -40,7 +40,7 @@ import { Fan, useStackHover } from "./Fan";
 import { ForYou } from "./ForYou";
 import { KeysDialog } from "./KeysDialog";
 import { newId } from "./ids";
-import { decisionsOf, isWaiting, isWorking, tagsOf, withoutFiles } from "./jobs";
+import { decisionsOf, isBusy, isWaiting, isWorking, tagsOf, withoutFiles } from "./jobs";
 import { withCardAt, withProblemAt } from "./landing";
 import { type Heights, layOut, sceneOf } from "./layout";
 import { LinkingBar, WhichWay } from "./Linking";
@@ -680,16 +680,19 @@ export function BoardScreen({
   const reconcileJob = work?.jobs.find((job) => job.request.kind === "reconcile" && isWaiting(job));
   const isReconciling = reconcileJob !== undefined && isWorking(reconcileJob);
   const openDecisions = decisions.waiting.length;
+  const newRuns = work && !isBusy(reconcileJob, work) ? work.news.length : 0;
   const reconcileName = isReconciling
     ? lines.running
-    : reconcileJob
-      ? lines.waits
+    : newRuns > 0
+      ? newRuns === 1
+        ? lines.countOne
+        : fill(lines.count, { count: String(newRuns) })
       : openDecisions > 0
         ? fill(lines.left, { count: String(openDecisions) })
-        : work?.reconciled && decisions.all.length === 0
-          ? lines.title
-          : work?.news
-            ? fill(lines.count, { count: String(work.news.files.length) })
+        : reconcileJob
+          ? lines.waits
+          : work?.reconciled && decisions.all.length === 0
+            ? lines.title
             : lines.upToDate;
   const runs = [
     { value: ALL_RUNS, name: words.allRuns },
@@ -788,7 +791,8 @@ export function BoardScreen({
                     aria-expanded={reconciling}
                     onClick={({ detail }) => {
                       setReconcileByKey(detail === 0);
-                      if (work.news || work.reconciled) reconcile(!reconciling || opened !== null);
+                      if (work.news.length > 0 || work.reconciled)
+                        reconcile(!reconciling || opened !== null);
                       else toast({ message: lines.nothing });
                     }}
                   >
@@ -1051,11 +1055,15 @@ export function BoardScreen({
             onRest={decideOnRest}
             onStart={() => void ask({ kind: "reconcile", prompt: "", card: null }, null)}
             onStop={stopJob}
-            onTakeBack={() => {
-              void takeBackReconcile(lines.takenBack).then((taken) => {
-                if (taken) camera.showAll();
-              });
-            }}
+            onTakeBack={
+              parts.takeBackReconcile
+                ? () => {
+                    void takeBackReconcile(lines.takenBack).then((taken) => {
+                      if (taken) camera.showAll();
+                    });
+                  }
+                : null
+            }
             onOpen={(card) => {
               open(card, { byKey: true });
             }}

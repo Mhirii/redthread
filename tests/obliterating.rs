@@ -137,6 +137,12 @@ async fn fill(desk: &mut Desk, pool: &PgPool) -> Vec<String> {
         "INSERT INTO agent_requests (id, campaign_id, workspace_id, requested_by, kind, prompt, claim)
          SELECT gen_random_uuid(), campaign_id, workspace_id, created_by, 'ask', $2, 1
          FROM runs WHERE id = $1",
+        "INSERT INTO board_runs (run_id, workspace_id, version)
+         SELECT id, workspace_id, length($2) FROM runs WHERE id = $1",
+        "INSERT INTO reconciles
+             (id, campaign_id, workspace_id, started_by, has_changes, proposals, facts)
+         SELECT gen_random_uuid(), campaign_id, workspace_id, created_by, false, '{}', to_jsonb($2)
+         FROM runs WHERE id = $1",
         "INSERT INTO reports (campaign_id, workspace_id, timezone)
          SELECT campaign_id, workspace_id, $2 FROM runs WHERE id = $1",
     ] {

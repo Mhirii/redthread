@@ -93,26 +93,26 @@ Someone who has to deliver a performance report writes it, corrects it and downl
 
 **In:** one function behind the route and the tool `reconcile`. New incidents and numbers go straight on the board. "The same again" and "this incident is gone" come as suggestions. It also gives the facts, such as "inside the limit now", and leaves one request for the AI. **Out:** the panel, and taking everything back at once. **Files:** `crates/core/src/board/` (`reconcile.rs`, `incidents.rs`), `reconciling.rs` in `service` and `mcp`, `crates/api/src/board.rs`, `crates/storage/src/reconciles.rs`, a migration, a new `tests/reconciling.rs`. **Done when these tests pass:**
 
-- [ ] On the server: the clean run after the login cascade gives "inside the limit now" and changes no card.
-- [ ] On the server: a run with the same problem gives one suggestion that it is the same again.
-- [ ] On the server: a second Reconcile without new results writes nothing.
-- [ ] In `core`: new numbers go on the card, and what a person wrote stays (`new_numbers_go_on_the_card_and_what_a_person_wrote_stays`).
+- [x] On the server: the clean run after the login cascade gives "inside the limit now" and changes no card.
+- [x] On the server: a run with the same problem gives one suggestion that it is the same again.
+- [x] On the server: a second Reconcile without new results writes nothing.
+- [x] In `core`: new numbers go on the card, and what a person wrote stays (`new_numbers_go_on_the_card_and_what_a_person_wrote_stays`).
 
 ### 9. Reconcile panel
 
 **In:** the button on the real board with the number of runs that have something new, the facts, and the suggestions one by one with "Accept the rest". **Out:** "Take it all back", which the real board doesn't show. Undo works step by step, as everywhere. **Files:** `web/src/board/` (`ReconcilePanel.tsx`, `BoardScreen.tsx`, `jobs.ts`), `web/src/api/` with its fake (what is new becomes a list of runs), `reconciling.rs` in `service`, `requests.rs` in `api`, `en.json`, a new `web/e2e/reconcile.spec.mjs`. **Done when the new browser test shows:**
 
-- [ ] After a clean second run, the button says that one run is new, and no longer after Reconcile.
-- [ ] The panel then lists the login as inside its limit now.
-- [ ] In a second campaign, whose second run has the same problem, accepting the suggestion draws its link.
+- [x] After a clean second run, the button says that one run is new, and no longer after Reconcile.
+- [x] The panel then lists the login as inside its limit now.
+- [x] In a second campaign, whose second run has the same problem, accepting the suggestion draws its link.
 
 ### 10. Report tools
 
 **In:** `get_report_context` gives the paragraphs with their cards, the results, and limits without a cause. `save_report` writes or updates the report, and takes better wording for a paragraph. Both are for our version only. **Out:** the client's version by an agent, and new paragraphs. **Files:** a new `crates/mcp/src/reports.rs`, `crates/service/src/reports.rs`, `tests/mcp.rs`, `tests/leaks.rs`, `docs/mcp.md`. **Done when these tests pass:**
 
-- [ ] An agent writes the report and rewords a sentence, and the file has its wording.
-- [ ] Rewording a sentence that a person edited is refused with a sentence that says why.
-- [ ] A token for public things gets neither tool.
+- [x] An agent writes the report and rewords a sentence, and the file has its wording.
+- [x] Rewording a sentence that a person edited is refused with a sentence that says why.
+- [x] A token for public things gets neither tool.
 
 ### 11. Plugin
 

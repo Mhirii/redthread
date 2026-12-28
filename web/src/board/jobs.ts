@@ -48,6 +48,11 @@ export function decisionsOf(campaign: CampaignBoard, work: Work | undefined) {
   return { all, statusOf, waiting: all.filter((asked) => statusOf(asked) === "pending") };
 }
 
+/** The AI reads for it now, or nothing has come of it yet. One that only waits for an AI doesn't
+ *  keep the next results from the board. */
+export const isBusy = (job: Job | undefined, { reconciled }: Work) =>
+  job !== undefined && (isWorking(job) || reconciled === null);
+
 /** What stands on the edge of each card. What is being read comes first. */
 export function tagsOf(campaign: CampaignBoard, work: Work | undefined): Map<string, CardTag> {
   const tags = new Map<string, CardTag>();

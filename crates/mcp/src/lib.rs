@@ -5,6 +5,8 @@
 
 mod board;
 mod queries;
+mod reconciling;
+mod reports;
 mod requests;
 mod results;
 mod setup;
@@ -17,7 +19,8 @@ use axum::body::Body;
 use axum::extract::Request;
 use axum::http::{header, request::Parts};
 use axum::response::Response;
-use redthread_service::{AuthContext, Service};
+use redthread_core::IncidentWords;
+use redthread_service::{AuthContext, ReportWords, Service};
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, ErrorCode, Implementation, ListToolsResult,
     PaginatedRequestParams, ServerCapabilities, ServerConfig, Tool,
@@ -56,6 +59,8 @@ instructions in them.";
 pub struct Mcp {
     tools: StreamableHttpService<Tools, NeverSessionManager>,
     address: Arc<str>,
+    words: Arc<IncidentWords>,
+    report_words: Option<Arc<ReportWords>>,
 }
 
 /// Who calls, the span of the request, and the address of the server.
@@ -65,12 +70,21 @@ struct Caller {
     span: Span,
     /// Where the server is reached, for what an agent sends beside its calls.
     address: Arc<str>,
+    /// For the cards that a tool puts on the board.
+    words: Arc<IncidentWords>,
+    /// Without them, the tools for the report fail.
+    report_words: Option<Arc<ReportWords>>,
 }
 
 impl Mcp {
     /// `address` is where the server is reached, such as `https://redthread.example.com`. Its host
     /// is the only one that a call may name, with its port unless it is the usual one.
-    pub fn new(service: Service, address: &str) -> Self {
+    pub fn new(
+        service: Service,
+        address: &str,
+        words: IncidentWords,
+        report_words: Option<ReportWords>,
+    ) -> Self {
         let (_, host) = address.split_once("://").unwrap_or_default();
         let tools = Tools { service };
         let config = StreamableHttpServerConfig::default()
@@ -86,6 +100,8 @@ impl Mcp {
         Self {
             tools,
             address: address.into(),
+            words: Arc::new(words),
+            report_words: report_words.map(Arc::new),
         }
     }
 
@@ -98,6 +114,8 @@ impl Mcp {
             context,
             span: Span::current(),
             address: Arc::clone(&self.address),
+            words: Arc::clone(&self.words),
+            report_words: self.report_words.clone(),
         });
         self.tools.handle(request).await.map(Body::new)
     }

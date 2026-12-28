@@ -54,7 +54,7 @@ const BASE: Work = {
   ],
   at: NOW,
   seq: 1,
-  news: null,
+  news: [],
   reconciled: null,
 };
 
@@ -244,8 +244,8 @@ const reconciled = {
 };
 const STATES: Record<string, { name: string; work: Work }> = {
   news: {
-    name: "New files",
-    work: { ...BASE, jobs: [], news: { run: "Stress 2", files: ["stress-2.jtl", "jmeter.log"] } },
+    name: "New run",
+    work: { ...BASE, jobs: [], news: [{ id: "stress-2", name: "Stress 2", number: 7 }] },
   },
   running: { name: "Running", work: { ...BASE, jobs: [jobOf("4", running, "reconcile")] } },
   waiting: {

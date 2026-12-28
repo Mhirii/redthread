@@ -40,7 +40,7 @@ One line per decision, and why. Read this before proposing an alternative. To ch
 | An internal link between two public cards gives a client no pair | Someone hid exactly that link, and a pair would show it |
 | A run starts as a number, its name and type can come later | Files can be dropped at once |
 | "Put it on the board" adds a card for each incident directly, without a decision for each | An algorithm may add symptoms, and one undo takes them back |
-| It never changes a card that is there | Updating cards belongs to Reconcile. Until that is built, a card keeps its first numbers. |
+| It never changes a card that is there | New numbers come with Reconcile, for all cards at once |
 | A card for an incident that a person removed stays away. One that went with an undo comes back with the next click. | Removing says no, and an undo only takes the click back |
 
 ## Front end, board and report

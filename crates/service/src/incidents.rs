@@ -28,7 +28,7 @@ impl Service {
         let found = self.store.run(run).await?.ok_or(ServiceError::NotFound)?;
         let campaign = found.campaign;
         let findings = self.newest_findings(campaign, run).await?;
-        let findings = findings.ok_or(ServiceError::NotAnalyzed)?;
+        let (findings, version) = findings.ok_or(ServiceError::NotAnalyzed)?;
         let user = context.user();
         let (mut open, done) = self.start(campaign, batch, user).await?;
         if done.is_some() {
@@ -41,6 +41,10 @@ impl Service {
             return Ok(added.count());
         }
 
+        // What a later run shows about the others is still for Reconcile to say.
+        if open.board_runs().await?.keys().all(|known| *known == run) {
+            open.set_board_runs(&[(run, version)]).await?;
+        }
         let known = open.incident_cards().await?;
         let mut of_run = known.iter().filter(|it| it.run == run);
         let is_gone = of_run.any(|it| !open.board.nodes().contains_key(&it.card));
@@ -52,6 +56,7 @@ impl Service {
         let new_id = || Uuid::new_v4().as_u128();
         let new = cards_for_incidents(&open.board, user, &findings, &known, &log, words, new_id);
         if new.ops.is_empty() {
+            open.save_beside().await?;
             return Ok(0);
         }
         let batch = Batch {

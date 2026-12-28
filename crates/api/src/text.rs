@@ -99,7 +99,8 @@ impl ReplacedText {
         }
     }
 
-    /// What the server itself writes: the titles of cards for incidents.
+    /// What the server itself writes: the titles of cards for incidents, and why it suggests
+    /// something about them.
     pub(crate) fn incident_words(&self) -> IncidentWords {
         let line = |name| self.line(&format!("incidents.{name}"));
         IncidentWords {
@@ -113,6 +114,8 @@ impl ReplacedText {
             average: line("average"),
             percentile: line("percentile"),
             throughput: line("throughput"),
+            came_back: line("cameBack"),
+            is_gone: line("isGone"),
         }
     }
 

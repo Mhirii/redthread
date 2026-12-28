@@ -9,6 +9,7 @@ mod history;
 mod incidents;
 mod properties;
 mod proposals;
+mod reconciling;
 mod rules;
 mod threads;
 mod undo;

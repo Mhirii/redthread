@@ -9,7 +9,7 @@ use axum::{Extension, Json};
 use futures_util::{Stream, StreamExt, stream};
 use redthread_core::{
     Action, BatchId, Board, CampaignId, CausePair, Changes, HistoryEntry, Message, MessageId,
-    NodeId, Op, ProposalId, RunId, UserId,
+    NodeId, Op, ProposalId, ReconcileFact, RequestId, RunId, UserId,
 };
 use redthread_service::{AuthContext, BoardEvent, Step};
 use serde::{Deserialize, Serialize};
@@ -244,6 +244,56 @@ pub(crate) async fn add_incidents(
     Ok(Json(AddedIncidents {
         cards: added.await?,
     }))
+}
+
+#[derive(Deserialize, TS)]
+pub(crate) struct Reconcile {
+    /// Made by the browser. Sent again after a lost answer, it does nothing more.
+    #[ts(type = "string")]
+    batch: BatchId,
+}
+
+#[derive(Serialize, TS)]
+pub(crate) struct Reconciled {
+    /// False when the board had every result already.
+    is_new: bool,
+    /// Part of it isn't on the board any more, and can be brought again.
+    is_undone: bool,
+    #[ts(type = "Array<import(\"./board/ReconcileFact\").ReconcileFact>")]
+    facts: Vec<ReconcileFact>,
+    /// What it suggests.
+    #[ts(type = "Array<string>")]
+    proposals: Vec<ProposalId>,
+    /// What the person's AI was asked. It waits until one takes it.
+    #[ts(type = "string | null")]
+    request: Option<RequestId>,
+}
+
+impl From<redthread_service::Reconciled> for Reconciled {
+    fn from(done: redthread_service::Reconciled) -> Self {
+        Self {
+            is_new: done.is_new,
+            is_undone: done.is_undone,
+            facts: done.facts,
+            proposals: done.proposals,
+            request: done.request,
+        }
+    }
+}
+
+/// Brings the new results of a campaign to its board.
+pub(crate) async fn reconcile(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+    Path(campaign): Path<String>,
+    body: Body<Reconcile>,
+) -> Result<Json<Reconciled>> {
+    let campaign: CampaignId = id(&campaign)?;
+    let batch = read(body)?.batch;
+    let words = state.web.text.incident_words();
+    let done = state.service.reconcile(&context, campaign, batch, &words);
+    let done = done.await?;
+    Ok(Json(done.into()))
 }
 
 #[derive(Deserialize, TS)]

@@ -189,7 +189,7 @@ test("without an AI a question waits in line, and Stop takes it out", async ({ p
 });
 
 test("Reconcile runs, is decided on by keys, and is taken back as a whole", async ({ page }) => {
-  await press(page, fill(reconcile.count, { count: 8 })).press("Enter");
+  await press(page, reconcile.countOne).press("Enter");
   await expect(side(page)).toBeFocused();
   await expectAccessible(page);
   await side(page).getByRole("button", { name: reconcile.name, exact: true }).press("Enter");
@@ -208,7 +208,7 @@ test("Reconcile runs, is decided on by keys, and is taken back as a whole", asyn
   await expect(side(page)).toBeFocused();
   await expectAccessible(page);
   await press(page, reconcile.takeBack).press("Enter");
-  await expect(press(page, fill(reconcile.count, { count: 8 }))).toBeVisible();
+  await expect(press(page, reconcile.countOne)).toBeVisible();
   await expect(toasts(page).getByText(reconcile.takenBack, { exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(side(page)).toHaveCount(0);
@@ -217,7 +217,7 @@ test("Reconcile runs, is decided on by keys, and is taken back as a whole", asyn
 test("the reviewed card stays in sight when Reconcile adds a problem meanwhile", async ({
   page,
 }) => {
-  await press(page, fill(reconcile.count, { count: 8 })).press("Enter");
+  await press(page, reconcile.countOne).press("Enter");
   await side(page).getByRole("button", { name: reconcile.name, exact: true }).press("Enter");
   await expect(press(page, reconcile.running)).toBeVisible();
   await page.keyboard.press("Escape");
@@ -244,7 +244,7 @@ test("undo comes back to the decision, and pressing Enter twice confirms nothing
   await page.keyboard.press("Enter");
   await expect(press(page, panel.recheck)).toBeFocused();
   await expect(card(page, PROBLEM)).toContainText(words.states.open);
-  await press(page, fill(reconcile.count, { count: 8 })).press("Enter");
+  await press(page, reconcile.countOne).press("Enter");
   await side(page).getByRole("button", { name: reconcile.name, exact: true }).press("Enter");
   const left = (count) => press(page, fill(reconcile.left, { count }));
   await expect(left(8)).toBeVisible(WORKING);
@@ -259,9 +259,9 @@ test("undo comes back to the decision, and pressing Enter twice confirms nothing
 });
 
 test("a stopped Reconcile leaves the board alone", async ({ page }) => {
-  await press(page, fill(reconcile.count, { count: 8 })).press("Enter");
+  await press(page, reconcile.countOne).press("Enter");
   await side(page).getByRole("button", { name: reconcile.name, exact: true }).press("Enter");
   await press(page, ai.stop).press("Enter");
   await expect(toasts(page).getByText(ai.stopped, { exact: true })).toBeVisible();
-  await expect(press(page, fill(reconcile.count, { count: 8 }))).toBeVisible();
+  await expect(press(page, reconcile.countOne)).toBeVisible();
 });

@@ -120,7 +120,8 @@ impl Service {
     /// Writes one version of the report on the board, or brings it up to date, and answers with the
     /// board's position. What a person edited stays, and so does a sentence that still says the
     /// same. It is one step for undo, of the person who asked. Without a difference it changes
-    /// nothing. The first time, `timezone` becomes that of the report. A token is refused.
+    /// nothing. The first time, `timezone` becomes that of the report. An agent only writes the
+    /// version for us.
     pub async fn write_report(
         &self,
         context: &AuthContext,
@@ -130,7 +131,7 @@ impl Service {
         timezone: &str,
         words: &Words,
     ) -> Result<u64> {
-        context.session()?;
+        may_write(context, version)?;
         let asked = TimeZone::get(timezone).map_err(|_| ServiceError::UnknownTimezone)?;
         let user = context.user();
         let by = Batch {
@@ -159,30 +160,29 @@ impl Service {
         Ok(seq)
     }
 
-    /// A person's own sentence for one paragraph, or what the writer says again, or that it is
-    /// still true. It is one step for undo. Only for a paragraph that is stored.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "a paragraph is one of a version of a campaign"
-    )]
-    pub async fn word_paragraph(
+    /// Someone's own sentence for paragraphs, or what the writer says again, or that it is still
+    /// true. It is one step for undo. Only for paragraphs that are stored. An agent only does it in
+    /// the version for us, and the board refuses it for what a person edited.
+    pub async fn word_paragraphs(
         &self,
         context: &AuthContext,
         campaign: CampaignId,
         batch: BatchId,
         version: ReportVersion,
-        paragraph: ParagraphId,
-        wording: Wording,
+        wordings: Vec<(ParagraphId, Wording)>,
         words: &Words,
     ) -> Result<u64> {
-        context.session()?;
-        let user = context.user();
+        may_write(context, version)?;
+        let (user, count) = (context.user(), wordings.len());
         let by = by(context, batch, campaign);
         let ops = |report: &Report, board: &Board| {
             let said = Said::all(report, version, board);
-            let said = said.iter().find(|it| it.id == paragraph);
-            let op = said.and_then(|it| it.reworded(version, board, wording));
-            Ok(vec![op.ok_or(ServiceError::NotFound)?])
+            let ops = wordings.into_iter().map(|(paragraph, wording)| {
+                let said = said.iter().find(|it| it.id == paragraph);
+                let op = said.and_then(|it| it.reworded(version, board, wording));
+                op.ok_or(ServiceError::NotFound)
+            });
+            ops.collect()
         };
         // One that is stored has a timezone already.
         let (seq, _) = self
@@ -192,7 +192,7 @@ impl Service {
             .u64_counter("redthread.reports.worded")
             .build()
             .add(1, &[KeyValue::new("version", name_of(version))]);
-        tracing::info!(%user, %campaign, %paragraph, seq, "a paragraph was worded");
+        tracing::info!(%user, %campaign, count, seq, "paragraphs were worded");
         Ok(seq)
     }
 
@@ -521,6 +521,14 @@ impl Service {
             runs,
         })
     }
+}
+
+/// What a client reads is only ever written by a person.
+fn may_write(context: &AuthContext, version: ReportVersion) -> Result<()> {
+    if version == ReportVersion::Client {
+        context.session()?;
+    }
+    Ok(())
 }
 
 fn name_of(version: ReportVersion) -> &'static str {
