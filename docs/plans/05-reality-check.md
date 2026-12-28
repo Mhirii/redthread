@@ -1,0 +1,267 @@
+# 5. Reality check
+
+Status: approved
+
+## Goal
+
+`redthread analyze <folder>` reads the files of a campaign and prints which limits are broken, what went wrong and when. Then it proves itself on three real tests, against the report already written for them.
+
+## Overview
+
+| # | Pull request | Waits for | Same time as |
+|---|---|---|---|
+| 1 | [Rows](#1-rows) | - | 2 |
+| 2 | [Scenarios with failures](#2-scenarios-with-failures) | - | 1 |
+| 3 | [Figures](#3-figures) | 1 | 4 |
+| 4 | [Scenarios with load](#4-scenarios-with-load) | 2 | 3 |
+| 5 | [Phases](#5-phases) | 3, 4 | 6 |
+| 6 | [Cascades and outages](#6-cascades-and-outages) | 1, 2 | 3, 4, 5 |
+| 7 | [The command and SLAs](#7-the-command-and-slas) | 5, and `script-page` of task 6 | 6 |
+| 8 | [Incidents](#8-incidents) | 6, 7 | - |
+| 9 | [Load, baseline and ramp-up](#9-load-baseline-and-ramp-up) | 8 | - |
+| 10 | [The check on real tests](#10-the-check-on-real-tests) | 9 | - |
+
+"After 6" and task 9 can be built beside any of these. They share only `Cargo.toml`, `Cargo.lock` and the list of modules in `core`.
+
+## In scope
+
+Everything is in `crates/analysis` (empty today) and `crates/testgen`, except what a pull request names. Types that tasks 10 to 12 store or show go into `crates/core/src/analysis.rs`, each with the pull request that first fills it: phase, figures, SLA rules, verdict, incident.
+
+New dependencies: `datafusion` 56.1.0 (Apache-2.0, fits our `object_store` and Rust versions; only `sql`, `parquet` and `datetime_expressions` switched on), and `serde-saphyr` 3.2.0 (MIT or Apache-2.0) for the YAML of the SLAs. Parquet is used through DataFusion, so there is one version of it.
+
+### 1. Rows
+
+Reading follows `crates/script/examples/check.rs`: `jmx::read`, `Script::new`, then per JTL a `Matcher` and a `Checker`, fed by `jtl::read`. Two Parquet files come out:
+
+- **`rows`:** file, line, `RowKind`, start, elapsed, pauses, element, matched, guessed or unmatched, label, code, success, thread, active threads of the test and of the group, bytes, latency, connect. Labels go through `jmx::clean_label`. A row is written when its `Match` arrives. The matcher holds at most a million rows, so memory stays bounded.
+- **`needs`:** every `Placed` that failed, or that needed a value from a failed one: file, row, start, success, thread, iteration, element, and those failed ones.
+
+Done when:
+
+- [ ] For the two existing scenarios, `rows` holds every row of the JTL once, with the element that `testgen` says.
+- [ ] A planted token in a label is in no Parquet file.
+- [ ] `cargo deny` passes without a new exception.
+
+### 2. Scenarios with failures
+
+`simulate.rs` knows one fault today, a failing login. It becomes a list of faults that name a request, a time and what happens. `Expected` gets optional fields: the kind of symptom, several affected elements, phases, broken limits, the baseline. Every scenario, old and new, gets an SLA file next to its expected file. All are written by hand, before any detection exists.
+
+| Scenario | How | Expected |
+|---|---|---|
+| Error burst | Half of `Get product ${productId}` fails with 5xx for 3 minutes | One incident |
+| General outage | Every request of both thread groups fails for 2 minutes | One incident, no cascade |
+| Regression | The clean run with one user action 1.6 times slower, and another seed | None alone. One incident against the clean run. |
+
+Done when:
+
+- [x] Script, results and metrics of the clean run and the login cascade are byte for byte as on `main`, for seeds 1, 7 and 4242.
+- [x] A test compares the rows of each new scenario with its expected file, as `tests/scenarios.rs` does for the login cascade.
+
+### 3. Figures
+
+- **`counts`**, a third Parquet file: per element and 10 s, the samples and failures for each millisecond, and the active threads. Everything after this reads it, except cascades.
+- **Two kinds of rows never add up:** user actions and requests are kept apart by the kind of their element, and by `RowKind` when a row is unmatched.
+- **Methods:** a trait `Method` gives the figures of a part of a run: count, errors, throughput, average, percentiles. Only `Default` exists: exact, nearest rank. Detection always takes `Default`.
+- **DataFusion's memory** is limited to 512 MB and 4 partitions, and spills to the temporary folder. Both are settings, which task 10 fills from the server's config.
+
+Done when:
+
+- [ ] Count, errors, average, p90 and p95 per element equal those from plain sorting of the rows, for the run and for any span of whole buckets (property test).
+- [ ] Two JTLs of one run give the same figures as one JTL with all their rows.
+- [ ] With the limit set to 64 MB, a 2 GB JTL takes at most 20% more memory at its peak than one of 200 MB.
+
+### 4. Scenarios with load
+
+| Scenario | How | Expected |
+|---|---|---|
+| Load only | Three thread groups of the same size, starting at 0, 400 and 800 s and all ending at 1,200 s. Latency rises with the planned number of users. | Three steps, no incident |
+| Pool saturation | Latency climbs to six times normal in 5 minutes. `db_pool_active` is full 20 s before. | One incident. Task 15 reads the metric. |
+
+Thread groups get a start delay, in the simulator, the JMX and the metrics.
+
+Done when:
+
+- [ ] Both points of pull request 2 hold for these too.
+- [ ] The JMX, the JTL and the metrics of load only have the same number of users over time.
+
+### 5. Phases
+
+They come from the `LoadShape` of the main thread groups added up, and are then checked against the active threads. If those reach a level more than 30 s off plan, they win and the output says so. Without a usable shape they decide alone.
+
+- **A level** is 60 s or more in which the users change by at most 1% of the peak.
+- **Phases:** the ramp-up before the first level, each level, each climb between two, and the ramp-down after the last. One level is called steady load, several are steps. Without a level, ramp-up ends at 95% of the peak.
+- **A step**, below, is a level with the climb or ramp-up before it. A run without a level is one step.
+- They start and end on whole buckets, and are an input of all that follows, because task 10 lets people move them.
+
+Done when:
+
+- [ ] For every scenario, the phases match the expected file to one bucket, also with the shape taken out of the JMX.
+
+### 6. Cascades and outages
+
+By the rules of [script-model.md](../script-model.md#cascade-failures). One pass over `needs` gives each failed row the first failure it goes back to, or none. It returns the attributed failures per element and bucket, for the rates without consequences.
+
+- **A dependency counts** when its `JtlCheck` is consistent, or when there were too few cases to tell, then marked as guessed. Contradicted ones don't count, nor those where the request fails anyway.
+- **Per row, not per request:** a 401 in a thread whose login worked is a failure of its own.
+- **Outage:** in 30 s, at least 3 requests, and half of all with 3 or more samples, fail at 20% or more. The totals come from `rows`. Samples that needed a failed one count neither as failed nor as run. No request is attributed inside an outage, and what fails later for a value lost in it goes under it.
+- **A failed user action** goes under the first failed request inside it, and whatever that one goes back to.
+- **Skipped** requests come from `Checked.skipped` and are listed with their cause.
+
+Done when:
+
+- [ ] Login cascade: every failed row of the elements in `consequences` and `failed_containers` of the expected file is under the login, and no row of those in `must_stay_healthy` is.
+- [ ] General outage: no failed request of the window is attributed to another one.
+- [ ] A request that fails in the same minutes, in threads whose login worked, is not under the login.
+- [ ] With `Twist::next_loop`, exactly the five requests that need the token and their two user actions are listed as skipped, each with its count from `Truth::skipped`.
+
+### 7. The command and SLAs
+
+`redthread analyze <folder> --slas <file>` in `bins/redthread`, without server, database or network.
+
+- **Runs:** each folder directly inside that holds a JTL, or the folder itself. `--run <name>=<file>,<file>` names the files instead. `--baseline <name>` picks the baseline; without it nothing is compared.
+- **The main script and its included files** are found as in `main_script` of `crates/service/src/matching.rs`. That logic moves to `crates/script`, takes names and `Jmx`, and returns positions. `service` maps them to its IDs.
+- **Import settings** (timezone, day order, start or end, broken lines) are flags that apply to every JTL. An error names the flag that solves it.
+- **It never writes into the folder.** Its Parquet files are temporary.
+- **SLA file:** the YAML in [pipeline.md](../pipeline.md). A metric that isn't in it isn't checked. Without a file, the command says that limits are required and stops.
+- **An SLA covers** the outermost user actions, and requests outside any. An override may name any user action or request. Under 20 samples it says "too few to say".
+- **Verdict:** per transaction and limit, for the whole run, with each phase next to it.
+- **Output**, plain text: runs and what was read, phases, broken limits, then what couldn't be tested and why. Guesses are marked. Thread groups without a shape are named.
+
+Done when:
+
+- [ ] For every scenario, the broken limits match the expected file. The printed text is kept as a snapshot.
+- [ ] A user action that passes in steady load and fails in ramp-up is printed exactly like that.
+- [ ] No SLA file, a folder without a JTL, and an unclear date order each stop with a sentence that says what to do.
+- [ ] The folder has the same files with the same content afterwards.
+- [ ] The tests of `crates/service` pass unchanged.
+
+### 8. Incidents
+
+**One detector for spikes, bursts and change points**, on fixed 30 s windows. Every number sits in `crates/analysis/src/limits.rs`.
+
+- **Normal** is the rolling median at its best 5 minutes of the step, or half of the step if that is shorter, with the scaled MAD of its windows. For errors, it is that of the best step.
+- **Out of line:** two windows in a row beyond the limit. Two normal ones end it. The start goes back to the first window that is 3 MAD and 20% off normal.
+- **Its name:** up to 2 minutes is a spike, longer is a burst, until the end of the phase is a shift.
+
+| Series | Beyond the limit |
+|---|---|
+| Median of successful samples, per request | 1.5 times normal, 5 MAD and 50 ms above it. Windows widen to 60 and 120 s until they hold 10 samples. |
+| p90, the same | Twice normal, 5 MAD and 50 ms. At least 20 samples. |
+| Error rate, per request, without attributed failures | 3 failures, 1%, and 3 times normal or 20 points above it, whichever is lower |
+| Requests per active thread, per thread group | 30% below normal. Levels only. |
+| SLA | One window of 60 s over the limit, with 30 samples. Start and end are those of the window. |
+
+In ramp-down only errors and SLAs count.
+
+- **Incident:** stretches that share at least half of the shorter one become one. One that covers a whole phase only joins others that cover it too. The worst signal names the incident: errors, then SLA, latency, throughput. It lists the affected requests and user actions, its phases and its consequences. Error rates now also show without consequences, next to the full rate.
+- **Order:** behind a broken limit of the run first, then a broken limit in a window, then the rest, each by affected samples.
+
+Done when:
+
+- [ ] Login cascade, error burst, outage and pool saturation give exactly the incident of their expected file, with start and end within 60 s. The clean run gives none, with 20 more seeds too.
+- [ ] Forty requests that turn slow at once give one incident with forty names.
+- [ ] Each number in `limits.rs` has a hand-made case on both sides of it.
+- [ ] Any rows give a result, never a crash (property test).
+
+### 9. Load, baseline and ramp-up
+
+- **More users or a real problem:** a slow stretch with over 10% more users than normal is a note, "rises with users". It is an incident when a limit breaks, errors rise, or it is 1.5 times slower than at the same number of users elsewhere in the run.
+- **Between steps:** when a step's normal is 1.5 times and 50 ms above that of the one before, that is the same kind of note, "slower from N users".
+- **Against the baseline:** the same phase, matched by the path of names, because an `ElementId` changes with every edit of the script. Slower by 20% and 20 ms, or one point more errors, with 200 samples on both sides. If the peak users differ by over 10%, it is only information. The output says when the scripts differ.
+- **Ramp-up:** a stretch that ends within the climb is a warm-up. One that is still open at the end of the climb is the first break, given with the users at its start. It has recovered if it ends before the step does.
+
+Done when:
+
+- [ ] Load only and regression give exactly what their expected files say, load only with 20 more seeds too.
+- [ ] A hand-written warm-up, a break at a known number of users, and a recovery are each reported, with the users right to one bucket.
+- [ ] `just merge-check` shows the time of `analyze` on the 200 MB JTL (`crates/analysis/examples/analyze.rs`, `scripts/benchmark.mjs`).
+
+### 10. The check on real tests
+
+Nothing from it goes into the repo: no name, no number, no folder. Output and lists stay in the notes folder of the sessions.
+
+1. A helper takes the agreed limits, and only those, from the report into an SLA file. If the report has none, the file holds limits that can't break, and the list says "SLA not tested".
+2. Run `analyze` on the baseline, average and peak test, and save the output.
+3. Only then open the report. List the problems in its summary, then what was found, missed and extra. Ahmed judges the extra ones.
+4. **It passes** when every problem in the report's summary is found, each run has at most 5 false incidents, and the baseline at most 2.
+5. If it fails, fix the rule, show it on a synthetic scenario first, and run again. After two rounds stop and report, or the rules end up fitted to these three tests.
+
+Also here:
+
+- **Plugin thread groups:** if the output names some, read the shape of those kinds into `LoadShape`.
+- **Cookie logins and properties** ([noticed in task 4](04-script-model.md#noticed-not-done)): note whether they hide a real cascade. Building it is another task.
+- **Heimr** (AGPL, so only run, never copied): `heimr analyze --no-llm` in a throwaway environment, on the synthetic login cascade and pool saturation. What it finds and Redthread doesn't goes under Evidence.
+
+Done when:
+
+- [ ] Either the check passed, or two rounds were run and `tasks.md` still says "in progress" for task 5, until Ahmed decides.
+- [ ] The list was made after the output was saved, and Ahmed has it, with the expected files of the five new scenarios. No merge waits for his review.
+- [ ] No commit holds a label, thread group, host, address, company name or measured value from the real files or the report.
+- [ ] The Heimr list is in this plan.
+
+## Out of scope
+
+`redthread anonymize`, which was dropped. Rows in S3, SLA and method settings in the app, incidents on the board and moving phases (10). Time left out of the numbers (10, 12). Injector logs with their scenario, and metrics (14, 15).
+
+## Tests
+
+| Test | What it proves |
+|---|---|
+| Each scenario through the whole chain, against its expected file | Phases, broken limits, incidents and cascades are what a person expects |
+| Figures against plain sorting (property test) | No averaged percentiles, no mixed units, nothing counted twice |
+| Both sides of each number in `limits.rs` | Each rule does what its line says |
+| Bytes of the two old scenarios | The generator still gives what tasks 3 and 4 were tested with |
+
+## Checks
+
+The fast set, the PR set and `just merge-check` from [quality.md](../quality.md#quality-gates).
+
+## Risks and assumptions
+
+- **The numbers in `limits.rs` were tried on simulated data only.** Real tests are wider.
+- **A request that is bad from start to end** looks normal to the detector. Only an SLA or the baseline finds it.
+- **An outage of a script where nearly everything needs the login** still looks like a cascade.
+- **Several JTLs of a run:** their active threads are added up, and the output says so.
+
+### Docs to fix
+
+| Where | Fix | PR |
+|---|---|---|
+| `tasks.md`, `crates/ingest/CLAUDE.md` | `anonymize` goes. Claude may read the real files, never change them. The agreed limits may come from the report. The managing session changes `CLAUDE.md` and `quality.md` itself. | 1 |
+| `domain.md` | Where the new types are. The script types are no sketch any more. | 3 |
+| `pipeline.md` | What a phase, a transaction, normal and an incident are. Ramp-down is checked for errors and SLAs only, throughput on levels only. The method interface exists, its setting comes in 10. | 5, 7, 8, 9 |
+| `script-model.md` | Which dependencies count, and the outage rule | 6 |
+| `decisions.md` | The choices below | 8 |
+
+`.claude/settings.json` still refuses to open the real files. Only Ahmed changes that, and nothing here waits for it.
+
+## Decided for Ahmed
+
+- **One detector instead of three.** Spikes, bursts and change points differ only in how long they last.
+- **An SLA covers user actions, not every request.** That is what a client agrees on.
+- **Overlapping means sharing half of the shorter one.** Otherwise a chain of short overlaps turns a whole run into one incident.
+- **The limits for the real tests come from the report,** and nothing else does. They were agreed, not found.
+- **Failure messages aren't stored.** They can hold anything, and the line number finds them in the original.
+- **One file of limits for all scenarios,** written next to each run. A healthy checkout takes half of what its limit allows.
+- **The burst** is from 09:08 to 09:11 with code 500, **the outage** from 09:12 to 09:14 with code 503. The script that runs inside JMeter goes on during the outage.
+- **After the outage,** shoppers whose login failed in it get 401 until their iteration ends, at most a minute later. This belongs to the outage.
+- **The regression is the checkout,** with its three requests. It takes other random numbers than the clean run of the same seed by itself. Its incident starts with the steady load, because the ramp-up has fewer than the 200 samples a comparison needs.
+
+## Evidence
+
+**Pull request 2**
+
+| Point | Shown by |
+|---|---|
+| Both older scenarios are unchanged | `older_scenarios_stay_byte_for_byte`, with hashes of the files `main` wrote |
+| Every row fits the expected file | `error_burst_and_outage_match_the_expected_results`, `regression_is_slower_only_where_expected` |
+| Phases and broken limits, of all five scenarios | `phases_follow_the_threads`, `broken_limits_are_the_expected_ones` |
+
+The expected files were written before the generator could make the new scenarios. The tests found one mistake in them: after the outage, a 404 for an order lost in it. It can't happen, because the outage lasts four times as long as the way from login to order, so the login is always lost too.
+
+The review found that the incident of the regression began in the ramp-up, against the 200 samples above, and that no test showed the burst hitting all shoppers. Both are fixed. QA checked ten seeds of each scenario with scripts of its own and found no mistake in the scenarios or in the limits. The tests caught all fifteen faults planted by hand.
+
+## Noticed, not done
+
+- **For pull request 8:** a user action that the end of the test cuts off counts its pauses as response time, as in JMeter itself, when it has "Generate parent sample". In 2 of 20 seeds this alone breaks the p90 limit in the last minute of the clean run. The SLA windows have to leave such rows out.
+- **For pull request 8:** a fixed window can begin just before a fault or end just after it, so an incident can be exactly 60 s off.

@@ -20,6 +20,9 @@ pub mod secrets;
 mod simulate;
 mod variant;
 
+use script::{CHECKOUT, SHOPPERS, STOCK_FEED};
+use simulate::{Effect, Fault, Status};
+
 pub use big::write_big;
 pub use variant::{Encoding, Layout, Packing, Time, Variant, elements, results};
 
@@ -33,6 +36,12 @@ pub enum Scenario {
     CleanRun,
     /// Login fails for some threads, and the requests using its token return 401.
     LoginCascade,
+    /// Half of the requests for a product fail for 3 minutes.
+    ErrorBurst,
+    /// Every request fails for 2 minutes.
+    GeneralOutage,
+    /// The clean run with a slower checkout. Compare it with the clean run of the same seed.
+    Regression,
 }
 
 /// Changes to [`Scenario::LoginCascade`]. The default changes nothing.
@@ -56,13 +65,15 @@ pub struct Truth {
     pub skipped: BTreeMap<String, u64>,
 }
 
-/// The four files of a generated run.
+/// The five files of a generated run.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Dataset {
     pub script: Vec<u8>,
     pub results: Vec<u8>,
     pub metrics: Vec<u8>,
     pub expected: &'static str,
+    /// The limits that `expected` goes by.
+    pub slas: &'static str,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -86,30 +97,67 @@ struct Simulated {
     begin: Timestamp,
     end: Timestamp,
     expected: &'static str,
+    /// The one it was really made with.
+    seed: u64,
 }
 
 fn simulated(scenario: Scenario, seed: u64, twist: Twist) -> Result<Simulated, Error> {
     let begin: Timestamp = RUN_START.parse()?;
     let end = begin.checked_add(RUN_LENGTH)?;
-    let (fault, expected) = match scenario {
-        Scenario::CleanRun => (None, include_str!("../expected/clean-run.json")),
-        Scenario::LoginCascade => (
-            Some(simulate::LoginFault {
-                threads: 12,
-                from: begin.checked_add(SignedDuration::from_mins(10))?,
-                until: begin.checked_add(SignedDuration::from_mins(13))?,
-            }),
-            include_str!("../expected/login-cascade.json"),
-        ),
+    let after = |minutes| begin.checked_add(SignedDuration::from_mins(minutes));
+    let fails = |on: String, threads, from, until, status, percent| {
+        Ok::<_, jiff::Error>(Fault {
+            on,
+            threads,
+            from: after(from)?,
+            until: after(until)?,
+            effect: Effect::Fails { status, percent },
+        })
+    };
+    let (faults, seed) = match scenario {
+        Scenario::CleanRun => (vec![], seed),
+        Scenario::LoginCascade => {
+            let login = format!("{SHOPPERS} > T01_Login > POST /api/session");
+            let fault = fails(login, Some(12), 10, 13, Status::ServerError, 100)?;
+            (vec![fault], seed)
+        }
+        Scenario::ErrorBurst => {
+            let product = format!("{SHOPPERS} > T02_Browse catalogue > Get product ${{productId}}");
+            let fault = fails(product, None, 8, 11, Status::ServerError, 50)?;
+            (vec![fault], seed)
+        }
+        Scenario::GeneralOutage => {
+            let all = |group: &str| fails(group.to_owned(), None, 12, 14, Status::Unavailable, 100);
+            (vec![all(SHOPPERS)?, all(STOCK_FEED)?], seed)
+        }
+        Scenario::Regression => {
+            let checkout = Fault {
+                on: format!("{SHOPPERS} > {CHECKOUT}"),
+                threads: None,
+                from: begin,
+                until: end,
+                effect: Effect::Takes { percent: 160 },
+            };
+            // With the seed of its baseline, both would differ in nothing but the checkout.
+            (vec![checkout], seed.wrapping_add(1))
+        }
+    };
+    let expected = match scenario {
+        Scenario::CleanRun => include_str!("../expected/clean-run.json"),
+        Scenario::LoginCascade => include_str!("../expected/login-cascade.json"),
+        Scenario::ErrorBurst => include_str!("../expected/error-burst.json"),
+        Scenario::GeneralOutage => include_str!("../expected/general-outage.json"),
+        Scenario::Regression => include_str!("../expected/regression.json"),
     };
     let groups = script::thread_groups(twist);
-    let run = simulate::run(&groups, begin, seed, fault.as_ref())?;
+    let run = simulate::run(&groups, begin, seed, &faults)?;
     Ok(Simulated {
         groups,
         run,
         begin,
         end,
         expected,
+        seed,
     })
 }
 
@@ -119,8 +167,14 @@ pub fn generate(scenario: Scenario, seed: u64) -> Result<Dataset, Error> {
     Ok(Dataset {
         script: jmx::write(&simulated.groups)?,
         results: variant::write(&simulated, &Variant::default())?,
-        metrics: output::metrics(&simulated.run, simulated.begin, simulated.end, seed)?,
+        metrics: output::metrics(
+            &simulated.run,
+            simulated.begin,
+            simulated.end,
+            simulated.seed,
+        )?,
         expected: simulated.expected,
+        slas: include_str!("../expected/slas.yaml"),
     })
 }
 
@@ -143,8 +197,8 @@ pub fn twisted(
 }
 
 impl Dataset {
-    /// Writes `script.jmx`, `results.jtl`, `metrics.csv` and `expected.json`, creating the
-    /// folder if needed.
+    /// Writes `script.jmx`, `results.jtl`, `metrics.csv`, `expected.json` and `slas.yaml`,
+    /// creating the folder if needed.
     pub fn write_to(&self, folder: &Path) -> Result<(), Error> {
         let at = |path: &Path| {
             let path = path.to_owned();
@@ -156,6 +210,7 @@ impl Dataset {
             ("results.jtl", &self.results),
             ("metrics.csv", &self.metrics),
             ("expected.json", self.expected.as_bytes()),
+            ("slas.yaml", self.slas.as_bytes()),
         ] {
             let path = folder.join(name);
             std::fs::write(&path, content).map_err(at(&path))?;

@@ -12,8 +12,60 @@ pub struct Expected {
     pub description: String,
     pub run: Window,
     pub ramp_up_end: Timestamp,
+    /// One after the other, over the whole run.
+    #[serde(default)]
+    pub phases: Vec<Phase>,
     /// Offset of the local times in `metrics.csv`, which the file itself doesn't state.
     pub metrics_utc_offset: UtcOffset,
+    /// Of the limits in `slas.yaml`, those that don't hold for the whole run.
+    #[serde(default)]
+    pub broken_limits: Vec<BrokenLimit>,
+    /// What the run shows on its own.
+    pub incidents: Vec<Incident>,
+    /// What only shows next to another run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub against_baseline: Option<AgainstBaseline>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Phase {
+    pub kind: PhaseKind,
+    pub start: Timestamp,
+    pub end: Timestamp,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PhaseKind {
+    RampUp,
+    Steady,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BrokenLimit {
+    /// An outermost user action, or a request outside any.
+    pub element: String,
+    pub metric: Metric,
+    /// The phases that break it too.
+    pub phases: Vec<PhaseKind>,
+}
+
+/// Named as in the YAML of the limits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Metric {
+    AvgMs,
+    P90Ms,
+    ErrorRate,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AgainstBaseline {
+    /// The scenario to compare with.
+    pub scenario: String,
     pub incidents: Vec<Incident>,
 }
 
@@ -27,16 +79,35 @@ pub struct Window {
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Incident {
-    pub symptom: Symptom,
-    /// Start times of the failing symptom samples, end excluded.
+    #[serde(default)]
+    pub kind: IncidentKind,
+    /// `None` when several elements show it. They are in `affected`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub symptom: Option<Symptom>,
+    /// Every element that shows it by itself, not because of another one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub affected: Vec<Failure>,
+    /// Start times of the failing or slow symptom samples, end excluded.
     pub cause_window: Window,
-    pub consequences_end_by: Timestamp,
+    /// `None` without consequences.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub consequences_end_by: Option<Timestamp>,
+    /// Empty when it isn't only some threads.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub affected_threads: Vec<String>,
     pub consequences: Vec<Failure>,
     /// Controllers around the symptom itself, which fail with it.
     pub failed_containers: Vec<Failure>,
-    /// Element paths that have no failed sample.
+    /// Element paths that neither fail nor get slower.
     pub must_stay_healthy: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IncidentKind {
+    #[default]
+    Errors,
+    Latency,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -44,6 +115,7 @@ pub struct Incident {
 pub struct Symptom {
     /// Names from the thread group down, joined by ` > `.
     pub element: String,
+    /// `${name}` stands for any text.
     pub label: String,
     pub response_code: String,
 }
@@ -52,7 +124,7 @@ pub struct Symptom {
 #[serde(deny_unknown_fields)]
 pub struct Failure {
     pub element: String,
-    /// The JTL label of the failed samples; `${name}` stands for any text.
+    /// The JTL label of the failed or slow samples; `${name}` stands for any text.
     pub label_pattern: String,
     /// `None` when the JTL leaves the code empty.
     pub response_code: Option<String>,

@@ -6,7 +6,7 @@ use std::process::ExitCode;
 use clap::Parser;
 use redthread_testgen::{Error, Scenario, generate, write_big};
 
-/// Writes script.jmx, results.jtl, metrics.csv and expected.json for a synthetic run.
+/// Writes script.jmx, results.jtl, metrics.csv, expected.json and slas.yaml for a synthetic run.
 #[derive(Parser)]
 struct Arguments {
     #[arg(required_unless_present = "jtl_bytes")]
@@ -46,7 +46,8 @@ fn big(seed: u64, bytes: u64, folder: &Path) -> Result<(), Error> {
 
 fn main() -> ExitCode {
     let arguments = Arguments::parse();
-    if arguments.jtl_bytes.is_some() && arguments.scenario == Some(Scenario::CleanRun) {
+    let other = |scenario| scenario != Scenario::LoginCascade;
+    if arguments.jtl_bytes.is_some() && arguments.scenario.is_some_and(other) {
         eprintln!("--jtl-bytes only writes the login cascade");
         return ExitCode::FAILURE;
     }

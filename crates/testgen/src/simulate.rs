@@ -15,18 +15,41 @@ const REFUSED_MEDIAN: SignedDuration = SignedDuration::from_millis(15);
 const SCRIPT_MEDIAN: SignedDuration = SignedDuration::from_millis(2);
 const ERROR_BYTES: u32 = 214;
 
-/// Login fails for the first `threads` threads of the first thread group, for requests that
-/// start in `[from, until)`.
-pub(crate) struct LoginFault {
-    pub threads: u32,
+/// Something wrong with the server, for requests that start in `[from, until)`.
+pub(crate) struct Fault {
+    /// Names from the thread group down. Covers this request, or every one inside.
+    pub on: String,
+    /// Only the first ones of the thread group.
+    pub threads: Option<u32>,
     pub from: Timestamp,
     pub until: Timestamp,
+    pub effect: Effect,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Effect {
+    /// So many of a hundred requests fail.
+    Fails { status: Status, percent: u64 },
+    /// Response times in percent of the usual ones.
+    Takes { percent: i32 },
+}
+
+impl Fault {
+    fn covers(&self, element: &str, thread: u32, start: Timestamp) -> bool {
+        self.threads.is_none_or(|threads| thread <= threads)
+            && self.from <= start
+            && start < self.until
+            && element
+                .strip_prefix(self.on.as_str())
+                .is_some_and(|rest| rest.is_empty() || rest.starts_with(" > "))
+    }
 }
 
 #[derive(Clone, Copy)]
 pub(crate) enum Status {
     Ok,
     ServerError,
+    Unavailable,
     Unauthorized,
 }
 
@@ -35,6 +58,7 @@ impl Status {
         match self {
             Self::Ok => "200",
             Self::ServerError => "500",
+            Self::Unavailable => "503",
             Self::Unauthorized => "401",
         }
     }
@@ -43,6 +67,7 @@ impl Status {
         match self {
             Self::Ok => "OK",
             Self::ServerError => "Internal Server Error",
+            Self::Unavailable => "Service Unavailable",
             Self::Unauthorized => "Unauthorized",
         }
     }
@@ -102,7 +127,7 @@ pub(crate) fn run(
     groups: &[ThreadGroup],
     begin: Timestamp,
     seed: u64,
-    fault: Option<&LoginFault>,
+    faults: &[Fault],
 ) -> Result<Run, jiff::Error> {
     let mut run = Run {
         rows: Vec::new(),
@@ -123,7 +148,7 @@ pub(crate) fn run(
                 end,
                 random: Random::new(seed, stream),
                 variables: BTreeMap::from([("host", HOST.to_owned())]),
-                fault: fault.filter(|fault| group_index == 0 && number <= fault.threads),
+                faults,
                 connected: false,
                 rows: Vec::new(),
                 next_loop: group.next_loop,
@@ -154,7 +179,7 @@ struct Worker<'a> {
     end: Timestamp,
     random: Random,
     variables: BTreeMap<&'static str, String>,
-    fault: Option<&'a LoginFault>,
+    faults: &'a [Fault],
     connected: bool,
     rows: Vec<Row>,
     next_loop: bool,
@@ -287,10 +312,10 @@ impl Worker<'_> {
     }
 
     fn request(&mut self, http: &Http, row: &mut Row, iteration: u64) {
-        let status = self.status(http, row.start);
+        let status = self.status(http, row);
         let median = match status {
             Status::Unauthorized => REFUSED_MEDIAN,
-            Status::Ok | Status::ServerError => http.median,
+            Status::Ok | Status::ServerError | Status::Unavailable => self.median(http, row),
         };
         let path = self.substitute(http.path);
         let body = http.body.map(|body| self.substitute(body));
@@ -341,24 +366,32 @@ impl Worker<'_> {
         }
     }
 
-    fn status(&self, http: &Http, start: Timestamp) -> Status {
-        let logs_in = http
-            .extract
-            .as_ref()
-            .is_some_and(|extract| extract.variable() == TOKEN);
-        let failing = self
-            .fault
-            .is_some_and(|fault| fault.from <= start && start < fault.until);
-        if logs_in && failing {
-            Status::ServerError
-        } else if http.auth
-            && !http.open
-            && self.variables.get(TOKEN).is_none_or(|t| t == NOT_FOUND)
-        {
+    fn status(&mut self, http: &Http, row: &Row) -> Status {
+        for fault in self.faults {
+            if let Effect::Fails { status, percent } = fault.effect
+                && fault.covers(&row.element, row.thread, row.start)
+                // Without a draw when all of them fail, so the other numbers stay the same.
+                && (percent == 100 || self.random.up_to(99) < percent)
+            {
+                return status;
+            }
+        }
+        let token = self.variables.get(TOKEN);
+        if http.auth && !http.open && token.is_none_or(|token| token == NOT_FOUND) {
             Status::Unauthorized
         } else {
             Status::Ok
         }
+    }
+
+    fn median(&self, http: &Http, row: &Row) -> SignedDuration {
+        self.faults
+            .iter()
+            .filter(|fault| fault.covers(&row.element, row.thread, row.start))
+            .fold(http.median, |median, fault| match fault.effect {
+                Effect::Takes { percent } => median * percent / 100,
+                Effect::Fails { .. } => median,
+            })
     }
 
     fn transaction(
