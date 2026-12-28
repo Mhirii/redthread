@@ -1,4 +1,6 @@
 /* Measured values next to their limit. Rounding must never show another verdict than the server's. */
+import { amountText } from "../board/amounts";
+import type { Amount } from "../generated/analysis/Amount";
 import type { Limit } from "../generated/analysis/Limit";
 import type { LimitCheck } from "../generated/analysis/LimitCheck";
 import { fill, LOCALE, text } from "../text/en";
@@ -65,6 +67,13 @@ export function shareText(ratio: number, { limit, isOver }: Against): string {
   const value = ratio / PERCENT;
   const against = { limit: limit === null ? null : limit / PERCENT, isOver };
   return near(value, against, 1, inUnit(units.share, value));
+}
+
+/** A value that no limit is for. */
+export function freeText(value: Amount): string {
+  if (value.type === "time") return timeText(value.millis, { limit: null, isOver: false });
+  if (value.type === "share") return shareText(value.ratio, { limit: null, isOver: false });
+  return amountText(value);
 }
 
 /** With two digits at least, so that the rows of a table line up. */

@@ -115,6 +115,7 @@ export const stressResult: AnalysisResult = {
       unknown: ["Chekout"],
     },
     detected: { incidents: [], notes: [] },
+    against: null,
   },
   elements: [
     { id: "pay", names: ["Buyers", "Pay"], is_transaction: true },
@@ -150,6 +151,74 @@ export const labelResult: AnalysisResult = {
   judged: {
     verdicts: { verdicts: [], without_samples: [], unknown: ["Pay"] },
     detected: { incidents: [], notes: [] },
+    against: null,
   },
   elements: [],
+};
+
+/** The first run once more, against a baseline with another script and fewer users. */
+export const comparedResult: AnalysisResult = {
+  ...stressResult,
+  judged: stressResult.judged && {
+    ...stressResult.judged,
+    detected: {
+      incidents: [],
+      notes: [
+        {
+          kind: "rises_with_users",
+          window: { start: START + 8 * MINUTE, end: START + 20 * MINUTE },
+          users: 400,
+          signs: ([50, 90] as const).map((percentile) => ({
+            of: pay,
+            measure: { percentile },
+            window: { start: START + 8 * MINUTE, end: START + 20 * MINUTE },
+            normal: { type: "time", millis: 300 },
+            worst: { type: "time", millis: 900 },
+          })),
+        },
+      ],
+    },
+    against: {
+      baseline: "0b0c1c5e-0000-4000-8000-000000000001",
+      same_scripts: false,
+      same_load: false,
+      comparison: {
+        users: 800,
+        baseline_users: 400,
+        compared: 3,
+        elements: 5,
+        phases: [1, 3],
+        differences: [
+          {
+            of: pay,
+            kind: "user_action",
+            measure: { percentile: 50 },
+            phase: 1,
+            before: { type: "time", millis: 300 },
+            now: { type: "time", millis: 480 },
+            is_better: false,
+          },
+          {
+            of: pay,
+            kind: "user_action",
+            measure: "errors",
+            phase: 3,
+            before: { type: "share", ratio: 200 },
+            now: { type: "share", ratio: 80_000 },
+            is_better: false,
+          },
+          {
+            of: { element: "export-2" },
+            kind: "user_action",
+            measure: { percentile: 50 },
+            phase: 3,
+            before: { type: "time", millis: 2_040 },
+            now: { type: "time", millis: 700 },
+            is_better: true,
+          },
+        ],
+        incidents: [],
+      },
+    },
+  },
 };

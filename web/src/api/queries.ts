@@ -6,7 +6,7 @@ import { api } from "./index";
 import type { Version } from "./report";
 import type { RunAnalysis } from "../generated/RunAnalysis";
 import type { RunWithFiles } from "../generated/RunWithFiles";
-import { PROGRESS_ASKS } from "../theme/times";
+import { PROGRESS_ASKS, RESULT_ASKS } from "../theme/times";
 
 export const sessionsQuery = queryOptions({ queryKey: ["sessions"], queryFn: api.sessions });
 
@@ -86,14 +86,21 @@ export const runQuery = (id: string) =>
 const isWorkedOut = (analysis: RunAnalysis | undefined) =>
   analysis?.state === "waiting" || analysis?.state === "reading";
 
+/** When to ask again. Only a result with a comparison changes with another run, so the baseline
+ *  itself and a campaign without one don't ask. */
+export function asksAfter(analysis: RunAnalysis | undefined, waitsForScript: boolean) {
+  if (waitsForScript) return false;
+  if (isWorkedOut(analysis)) return PROGRESS_ASKS;
+  return analysis?.result?.judged?.against ? RESULT_ASKS : false;
+}
+
 /** What a run measured. Its key begins like that of the run, so what changes the run asks for both
  *  again. So does the choice of a script, and until then there is nothing to ask for. */
 export const analysisQuery = (run: string, waitsForScript = false) =>
   queryOptions({
     queryKey: ["runs", run, "analysis"],
     queryFn: async () => api.analysis(run),
-    refetchInterval: ({ state }) =>
-      !waitsForScript && isWorkedOut(state.data) ? PROGRESS_ASKS : false,
+    refetchInterval: ({ state }) => asksAfter(state.data, waitsForScript),
   });
 
 /** The script of a run with its results. Only asked for when it is up to date. */

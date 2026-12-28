@@ -412,7 +412,11 @@ pub struct TimePoint {
 pub struct MainAction { pub of: SampleOf, pub kind: SampleKind, pub points: Vec<TimePoint> }
 
 /// A run against the limits of its campaign.
-pub struct Judged { pub verdicts: SlaVerdicts, pub detected: Detected }
+pub struct Judged {
+    pub verdicts: SlaVerdicts,
+    pub detected: Detected,
+    pub against: Option<Compared>, // `None` for the baseline, and without one that has figures
+}
 
 /// An element that the result is about.
 pub struct NamedElement {
@@ -527,6 +531,17 @@ pub struct Detected {
     pub notes: Vec<Note>,
 }
 
+/// One number of one element in a phase that is clearly better or worse.
+pub struct Difference {
+    pub of: SampleOf,
+    pub kind: SampleKind,
+    pub measure: Measure,
+    pub phase: usize,
+    pub before: Amount, // what the baseline has
+    pub now: Amount,
+    pub is_better: bool,
+}
+
 /// A run against the baseline. In its signs, normal is what the baseline has.
 pub struct AgainstBaseline {
     pub users: u64,
@@ -534,6 +549,15 @@ pub struct AgainstBaseline {
     pub compared: usize, // requests and user actions with enough samples in both runs
     pub elements: usize, // of how many
     pub phases: Vec<usize>, // those in which any has enough
+    pub differences: Vec<Difference>, // phase by phase
     pub incidents: Vec<Incident>, // one for each phase that is worse
+}
+
+/// The same for the page.
+pub struct Compared {
+    pub baseline: RunId,
+    pub same_scripts: bool,
+    pub same_load: bool, // otherwise the comparison is only for information
+    pub comparison: AgainstBaseline,
 }
 ```

@@ -1,5 +1,5 @@
 //! Works out what the results of a run show. First the rows go to S3 as Parquet, then the result.
-//! New limits change nothing in the rows, so then they come from S3.
+//! New limits and another baseline change nothing in the rows, so then they come from S3.
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom, Write};
@@ -8,11 +8,17 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use opentelemetry::global;
-use redthread_analysis::{CALCULATION, FileRead, Resources, Run, RunWriter};
-use redthread_core::{AnalysisResult, Cascades, ElementId, FileKind, GroupedBy, PART_SIZE, Slas};
+use redthread_analysis::{CALCULATION, FileRead, Resources, Run, RunWriter, Summary};
+use redthread_core::{
+    AnalysisResult, Cascades, Compared, ElementId, FileKind, GroupedBy, PART_SIZE, Phase,
+};
 use redthread_ingest::jmx::Jmx;
 use redthread_script::{Dependencies, Script};
-use redthread_storage::{Analysis, AnalysisId, AnalysisKeys, ObjectError, StorageError};
+use redthread_storage::{
+    Analysis, AnalysisId, AnalysisKeys, FinishedAnalysis, ObjectError, StorageError,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use tempfile::TempDir;
 use tokio::runtime::{Builder, Handle};
 use tracing::{Instrument, info_span};
@@ -42,6 +48,41 @@ struct Findings {
     keys: AnalysisKeys,
     /// False when they came from S3.
     has_new_rows: bool,
+    /// The [`Reference`], as it is stored.
+    reference: Value,
+}
+
+/// What the other runs of the campaign are compared with when this one is the baseline.
+#[derive(Serialize, Deserialize)]
+struct Reference {
+    /// The objects of its scripts in S3. Files of one project with the same content share theirs.
+    scripts: Vec<String>,
+    summary: Summary,
+}
+
+impl Reference {
+    fn new(analysis: &Analysis, summary: Summary) -> Self {
+        let scripts = analysis.files.iter();
+        let scripts = scripts.filter(|file| file.kind == FileKind::Jmx);
+        let mut scripts: Vec<String> = scripts.map(|file| file.object_key.clone()).collect();
+        scripts.sort_unstable();
+        Self { scripts, summary }
+    }
+
+    /// `None` when there is nothing to compare with.
+    fn against_baseline(&self, analysis: &Analysis) -> Option<Compared> {
+        let baseline = analysis.baseline.as_ref()?;
+        // An older version of ours may have written it otherwise. Then the baseline is analyzed
+        // again, and after it this run.
+        let other = Self::deserialize(&baseline.summary).ok()?;
+        let comparison = self.summary.against(&other.summary);
+        Some(Compared {
+            baseline: baseline.run,
+            same_scripts: self.scripts == other.scripts,
+            same_load: comparison.is_same_load(),
+            comparison,
+        })
+    }
 }
 
 impl Findings {
@@ -103,9 +144,13 @@ impl WorkerJobs {
                     tracing::info!(%run, "analysis handed back");
                     return self.store.hand_back_analysis(id).await;
                 }
-                End::Done(Ok(keys)) => {
-                    let done = Some((&keys, CALCULATION));
-                    let unused = self.store.finish_analysis(id, done).await?;
+                End::Done(Ok((keys, reference))) => {
+                    let done = FinishedAnalysis {
+                        keys: &keys,
+                        calculation: CALCULATION,
+                        summary: &reference,
+                    };
+                    let unused = self.store.finish_analysis(id, Some(done)).await?;
                     tracing::info!(%run, "analysis done");
                     unused
                 }
@@ -131,11 +176,11 @@ impl WorkerJobs {
         Ok(())
     }
 
-    /// Returns where everything is.
+    /// Returns where everything is, and what other runs can be compared with.
     async fn find_and_store(
         &self,
         analysis: &Arc<Analysis>,
-    ) -> Result<End<AnalysisKeys>, StorageError> {
+    ) -> Result<End<(AnalysisKeys, Value)>, StorageError> {
         let signals = Signals::default();
         let work = self.find(analysis, &signals);
         let wanted = || self.store.analysis_is_wanted(analysis.id);
@@ -149,7 +194,7 @@ impl WorkerJobs {
         let sending = self.send_files(analysis, &findings);
         let end = sending.instrument(info_span!("store analysis")).await?;
         Ok(match end {
-            End::Done(done) => End::Done(done.map(|()| findings.keys)),
+            End::Done(done) => End::Done(done.map(|()| (findings.keys, findings.reference))),
             End::Stopped => End::Stopped,
             End::Outdated => End::Outdated,
         })
@@ -273,9 +318,8 @@ impl WorkerJobs {
             let read = self.write_rows(analysis, &known, folder.path(), signals)?;
             (analysis.keys.clone(), Rows::New(read))
         };
-        let slas = analysis.slas.as_ref();
-        let (result, cascades) = info_span!("query rows")
-            .in_scope(|| self.query(&known, rows, slas, folder.path(), signals))?;
+        let (result, cascades, reference) = info_span!("query rows")
+            .in_scope(|| self.query(analysis, &known, rows, folder.path(), signals))?;
         for (name, text) in [
             ("result", serde_json::to_vec(&result)),
             ("cascades", serde_json::to_vec(&cascades)),
@@ -284,10 +328,12 @@ impl WorkerJobs {
             let text = text.map_err(|_| Trouble::Panicked)?;
             std::fs::write(folder.path().join(name), text)?;
         }
+        let reference = serde_json::to_value(&reference).map_err(|_| Trouble::Panicked)?;
         Ok(Findings {
             folder,
             keys,
             has_new_rows,
+            reference,
         })
     }
 
@@ -385,12 +431,12 @@ impl WorkerJobs {
 
     fn query(
         &self,
+        analysis: &Analysis,
         known: &Known,
         rows: Rows,
-        slas: Option<&Slas>,
         folder: &Path,
         signals: &Signals,
-    ) -> Result<(AnalysisResult, Cascades), Trouble> {
+    ) -> Result<(AnalysisResult, Cascades, Reference), Trouble> {
         let script = &known.script;
         let resources = Resources {
             memory: self.queries.memory,
@@ -414,8 +460,15 @@ impl WorkerJobs {
                             .await?
                     }
                 };
-                let result = run.result(script, known.by, &cascades, slas).await?;
-                Ok((result, cascades))
+                let slas = analysis.slas.as_ref();
+                let mut result = run.result(script, known.by, &cascades, slas).await?;
+                let phases: Vec<Phase> = result.phases.iter().map(|one| one.phase).collect();
+                let summary = run.summary(script, &phases, &cascades).await?;
+                let reference = Reference::new(analysis, summary);
+                if let Some(judged) = &mut result.judged {
+                    judged.against = reference.against_baseline(analysis);
+                }
+                Ok((result, cascades, reference))
             }
             .await;
             global::meter("redthread")

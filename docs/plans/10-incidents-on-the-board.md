@@ -160,7 +160,7 @@ Touches `crates/service/src/analyzing.rs`, `crates/storage/src/` (`analyses.rs`,
 
 Done when:
 
-- [ ] Regression gives one incident against the clean run, and none alone. Load only gives its notes and no incident.
+- [ ] Regression gives one incident against the clean run, and none alone. Load only gives no incident either, and no note: its response times rise by 25% with each step, and a note needs 50%.
 - [ ] Making another run the baseline changes the comparison of every run, and new limits analyze each run once.
 
 ### 9. Moving phases
@@ -254,6 +254,12 @@ One session: 1 to 10. Two sessions: the second takes 5 while the first builds 1 
 - **The figures have p90 and p95,** for the whole run and each phase.
 - **Labels that a person put on an element** count for the rows too.
 - **An upload to S3 is noted before its first part,** so that the next start can end what a killed worker left.
+- **The comparison waits for limits too,** because it gives incidents.
+- **Better is the same rule the other way round.** `pipeline.md` only said what is worse.
+- **Load only has no notes.** The point in section 8 asked for them, but each of its steps is only 25% slower, and a note needs 50%.
+- **Load only is compared with two result files.** One alone has about 180 samples of each request in a step, and a comparison needs 200.
+- **A finished run asks for its result every 10 seconds only when it has a comparison.** Someone else can change the baseline or the limits. The baseline itself, and a campaign without one, show such a change when someone comes back to the window.
+- **The incidents against the baseline stand next to the others,** in `against`, not among them. When the load differs, they are only for information.
 
 ## Evidence
 
@@ -295,6 +301,20 @@ One session: 1 to 10. Two sessions: the second takes 5 while the first builds 1 
 | Rounding, limits that only a phase breaks, too few samples | `web/src/ui/against.test.ts` and `web/src/ui/readResult.test.tsx` |
 | Accessibility, and the demo | `expectAccessible` in each of these, "every state of RunResults is accessible" in `web/e2e/components.spec.mjs`, and `web/e2e/ready-run.spec.mjs` |
 | Names, and failures that go back to another element, in the result | `every_scenario_gives_its_broken_limits_and_incidents` in `tests/analyses.rs` |
+
+**Section 8, against the baseline.** The tests are written but have not run yet, so nothing is ticked. Without another file, they are in `tests/analyses.rs`.
+
+| Done when | Tests |
+|---|---|
+| Regression against the clean run, and alone. Load only from two injectors, so that its first step is really compared. | `a_regression_only_shows_against_the_baseline` |
+| Another run as the baseline, and a result that comes too late | `another_baseline_compares_every_run_again` |
+| New limits analyze each run once | `new_limits_analyze_the_baseline_and_the_others_once` |
+| New figures of the baseline, the same ones again, and none | `new_figures_of_the_baseline_compare_the_others_again` |
+| What is better is listed, and is no incident | `the_baseline_is_only_beaten_by_a_clear_difference` in `crates/analysis/tests/incidents.rs` |
+| The page: what got worse, other scripts and another load | "a run says what got worse since the baseline, and what makes the comparison weaker" in `web/e2e/run-results.spec.mjs`, and `web/src/ui/readResult.test.tsx` |
+| The page: another baseline, without a reload | "another baseline changes the comparison without a reload" in `web/e2e/run-results.spec.mjs` |
+| The page: the reason when nothing could be compared, the phases that were left out, and when it asks again | `web/src/ui/readResult.test.tsx` |
+| The notes under the phases | "notes stand under the phases" in `web/src/ui/readResult.test.tsx`. Load only has none: its response times rise too little, as `more_load_alone_is_none` in `crates/analysis/tests/incidents.rs` says. |
 
 ## Noticed, not done
 

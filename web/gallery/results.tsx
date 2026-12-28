@@ -4,6 +4,7 @@ import { measured, newRun } from "../src/api/fake/newRun";
 import type { ReadSla } from "../src/generated/ReadSla";
 import type { Slas as Rules } from "../src/generated/analysis/Slas";
 import { Choice } from "../src/ui/Choice";
+import { AgainstBaseline } from "../src/ui/AgainstBaseline";
 import { AnalysisState } from "../src/ui/AnalysisState";
 import { RunChart } from "../src/ui/RunChart";
 import { RunResults } from "../src/ui/RunResults";
@@ -11,7 +12,7 @@ import { type PastRun, RunTimeline } from "../src/ui/RunTimeline";
 import { SlaBars } from "../src/ui/SlaBars";
 import { SlaBox } from "../src/ui/SlaBox";
 import { Stats } from "../src/ui/Stats";
-import { labelResult, stressResult } from "./madeResult";
+import { comparedResult, labelResult, stressResult } from "./madeResult";
 
 const run = newRun(false);
 const { at, users, p90, failed } = measured();
@@ -56,6 +57,7 @@ export const Charts = () => (
 
 const ANALYSES = [
   { value: "done", name: "Judged", analysis: { state: "read", result: stressResult } },
+  { value: "compared", name: "Compared", analysis: { state: "read", result: comparedResult } },
   {
     value: "limits",
     name: "Without limits",
@@ -73,6 +75,7 @@ export function Results() {
   const [state, setState] = useState("done");
   const analysis = ANALYSES.find(({ value }) => value === state)?.analysis ?? ANALYSES[0].analysis;
   const { result } = analysis;
+  const compared = result?.judged?.against;
   return (
     <>
       <Choice label="State of the analysis" options={ANALYSES} chosen={state} onChoose={setState} />
@@ -82,7 +85,11 @@ export function Results() {
         waitsForScript={false}
         hasResults
       />
-      <RunResults result={result} limits={result ? <SlaBars result={result} /> : null} />
+      <RunResults result={result} limits={result ? <SlaBars result={result} /> : null}>
+        {result && compared ? (
+          <AgainstBaseline result={result} compared={compared} baseline="Average 1" />
+        ) : null}
+      </RunResults>
     </>
   );
 }

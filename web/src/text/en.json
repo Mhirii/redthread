@@ -362,6 +362,16 @@
         "many": "{count} users"
       },
       "tooFew": "too few to say",
+      "notes": {
+        "label": "Slower, but no problem",
+        "kinds": {
+          "warm_up": "Slow at first",
+          "rises_with_users": "Slower with more users",
+          "slower_step": "Slower than in the step before"
+        },
+        "when": "From {start} to {end}. No problem by itself.",
+        "whenWith": "From {start} to {end}, beginning at {users}. No problem by itself."
+      },
       "noScript": {
         "threads": "From the active threads, because there is no script that says how the load changes.",
         "unknown": "There is no script, and the results don't say how the load changed, so the whole run counts as one phase."
@@ -370,6 +380,23 @@
     "different": {
       "title": "Different from {run}",
       "how": "Found by comparing the two scripts."
+    },
+    "against": {
+      "title": "Against the baseline",
+      "baseline": "{run} is the baseline of this campaign.",
+      "otherScripts": "The two runs have different scripts, so a difference can come from the test itself.",
+      "otherLoad": "This run had {users} users at most, and the baseline {before}. So the comparison is only for information.",
+      "none": "Nothing could be compared. It needs the same names in both scripts, and 200 samples in the same phase of both runs.",
+      "enough": "{compared} of {all} requests and user actions had enough samples in both runs to be compared.",
+      "leftOut": "Not compared, because of too few samples or no counterpart: {phases}.",
+      "same": "Nothing that was compared is clearly better or worse.",
+      "place": "{action}, {phase}",
+      "errors": "{now} errors without consequences, {before} in the baseline",
+      "median": "Median {now}, {before} in the baseline",
+      "slower": "Slower",
+      "faster": "Faster",
+      "moreErrors": "More errors",
+      "fewerErrors": "Fewer errors"
     },
     "sla": {
       "title": "SLA",

@@ -3,10 +3,11 @@
 use std::collections::{BTreeMap, HashMap};
 
 use redthread_core::{
-    AgainstBaseline, Amount, Breaks, Cascades, Course, ElementId, Incident, Measure, Percentile,
-    Phase, PhaseKind, SampleKind, SampleOf, Sign,
+    AgainstBaseline, Amount, Breaks, Cascades, Course, Difference, ElementId, Incident, Measure,
+    Percentile, Phase, PhaseKind, SampleKind, SampleOf, Sign,
 };
 use redthread_script::Script;
+use serde::{Deserialize, Serialize};
 
 use crate::incidents::{attributed, share, time};
 use crate::limits::{COMPARED_SAMPLES, MEDIAN, MORE_ERRORS, WORSE, WORSE_TIMES};
@@ -17,13 +18,15 @@ use crate::{Error, Run};
 /// every edit of the script.
 type Path = (Vec<String>, usize);
 
-/// What two runs are compared by.
+/// What two runs are compared by. It is stored, and one that can't be read any more counts as none.
+#[derive(Serialize, Deserialize)]
 pub struct Summary {
     phases: Vec<Phase>,
     /// In the order of the script.
     elements: Vec<(Path, Element)>,
 }
 
+#[derive(Serialize, Deserialize)]
 struct Element {
     id: ElementId,
     kind: SampleKind,
@@ -31,7 +34,7 @@ struct Element {
     parts: Vec<Part>,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Serialize, Deserialize)]
 struct Part {
     samples: u64,
     /// Without those that go back to another failure.
@@ -109,50 +112,20 @@ impl Summary {
         let others: BTreeMap<&Path, &Element> = (baseline.elements.iter())
             .map(|(path, element)| (path, element))
             .collect();
-        let incident = |(at, phase): (usize, &Phase)| {
-            let other = same_phase(&baseline.phases, &self.phases, at)?;
-            let worse = self.elements.iter().flat_map(|(path, element)| {
-                let before = others.get(path).map(|element| element.parts[other]);
-                let part = element.parts[at];
-                let signs = before.map_or([None, None], |before| worse(part, before));
-                let sign = move |(measure, normal, worst)| Sign {
-                    of: SampleOf::Element(element.id),
-                    measure,
-                    window: phase.window,
-                    normal,
-                    worst,
-                };
-                let signs = signs.into_iter().flatten().map(sign);
-                signs.map(move |sign| (sign, element.kind, part))
-            });
-            let worse: Vec<_> = worse.collect();
-            let signal = worse.iter().map(|(sign, ..)| sign.measure.signal()).min()?;
-            let requests = |wanted: bool| -> u64 {
-                let of_kind = worse.iter().filter(|(sign, kind, _)| {
-                    let is_request = *kind != SampleKind::UserAction;
-                    sign.measure.signal() == signal && is_request == wanted
-                });
-                let samples = of_kind.map(|(sign, _, part)| match sign.measure {
-                    Measure::Errors => part.failures,
-                    _ => part.samples,
-                });
-                samples.sum()
+        let (mut differences, mut incidents) = (Vec::new(), Vec::new());
+        for (at, phase) in self.phases.iter().enumerate() {
+            let Some(other) = same_phase(&baseline.phases, &self.phases, at) else {
+                continue;
             };
-            Some(Incident {
-                signal,
-                course: Course::Shift,
-                breaks: Breaks::Nothing,
-                window: phase.window,
-                ramp: None,
-                phases: vec![at],
-                samples: match requests(true) {
-                    0 => requests(false),
-                    requests => requests,
-                },
-                signs: worse.into_iter().map(|(sign, ..)| sign).collect(),
-                consequences: BTreeMap::new(),
-            })
-        };
+            let mut found = Vec::new();
+            for (path, element) in &self.elements {
+                if let Some(before) = others.get(path) {
+                    found.extend(element.differences(at, before.parts[other]));
+                }
+            }
+            incidents.extend(incident(at, phase, &found));
+            differences.extend(found.into_iter().map(|(difference, _)| difference));
+        }
         let is_compared = |(path, element): &(Path, Element), at: usize| {
             let same = same_phase(&baseline.phases, &self.phases, at);
             let parts = others.get(path).zip(same);
@@ -167,11 +140,76 @@ impl Summary {
             compared: self.elements.iter().filter(in_any).count(),
             elements: self.elements.len(),
             phases: phases.clone().filter(has_any).collect(),
-            incidents: (self.phases.iter().enumerate())
-                .filter_map(incident)
-                .collect(),
+            differences,
+            incidents,
         }
     }
+}
+
+impl Element {
+    /// What is clearly better or worse in a phase, with its samples there.
+    fn differences(&self, phase: usize, before: Part) -> Vec<(Difference, Part)> {
+        let part = self.parts[phase];
+        let difference = |measure, before, now, is_better| {
+            let difference = Difference {
+                of: SampleOf::Element(self.id),
+                kind: self.kind,
+                measure,
+                phase,
+                before,
+                now,
+                is_better,
+            };
+            (difference, part)
+        };
+        let is_worse = worse(part, before).into_iter().flatten();
+        let is_worse =
+            is_worse.map(|(measure, before, now)| difference(measure, before, now, false));
+        // Better is what would be worse the other way round.
+        let is_better = worse(before, part).into_iter().flatten();
+        let is_better =
+            is_better.map(|(measure, now, before)| difference(measure, before, now, true));
+        is_worse.chain(is_better).collect()
+    }
+}
+
+/// `None` when nothing in the phase is worse.
+fn incident(at: usize, phase: &Phase, found: &[(Difference, Part)]) -> Option<Incident> {
+    let worse = found.iter().filter(|(one, _)| !one.is_better);
+    let worse: Vec<&(Difference, Part)> = worse.collect();
+    let signal = worse.iter().map(|(one, _)| one.measure.signal()).min()?;
+    let samples = |of_requests: bool| -> u64 {
+        let of_kind = worse.iter().filter(|(one, _)| {
+            let is_request = one.kind != SampleKind::UserAction;
+            one.measure.signal() == signal && is_request == of_requests
+        });
+        let samples = of_kind.map(|(one, part)| match one.measure {
+            Measure::Errors => part.failures,
+            _ => part.samples,
+        });
+        samples.sum()
+    };
+    let sign = |one: &Difference| Sign {
+        of: one.of.clone(),
+        measure: one.measure,
+        window: phase.window,
+        normal: one.before,
+        worst: one.now,
+    };
+    Some(Incident {
+        signal,
+        course: Course::Shift,
+        breaks: Breaks::Nothing,
+        window: phase.window,
+        ramp: None,
+        phases: vec![at],
+        samples: match samples(true) {
+            0 => samples(false),
+            requests => requests,
+        },
+        signs: worse.iter().map(|(one, _)| sign(one)).collect(),
+        consequences: BTreeMap::new(),
+    })
 }
 
 /// The first ramp-up is compared with the first ramp-up, the second step with the second step. A

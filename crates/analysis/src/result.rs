@@ -15,13 +15,13 @@ use crate::{DefaultMethod, Error, Method, Run};
 
 /// The version of our calculation. It grows with every change that can give other rows or another
 /// result for the same files.
-pub const CALCULATION: i32 = 3;
+pub const CALCULATION: i32 = 4;
 
 const PERCENTILES: [Percentile; 2] = [Percentile::P90, Percentile::P95];
 
 impl Run {
     /// `grouped_by` says whether `script` is the one of the run, or an empty one. Without limits,
-    /// it stops after the figures.
+    /// it stops after the figures. The comparison with the baseline is left to the caller.
     pub async fn result(
         &self,
         script: &Script,
@@ -48,6 +48,7 @@ impl Run {
                 Some(Judged {
                     detected: detected.await?,
                     verdicts,
+                    against: None,
                 })
             }
             None => None,

@@ -4,7 +4,7 @@ use redthread_core::{CampaignId, ProjectId, RunId, RunKind, Slas, UserId};
 use sqlx::types::Json;
 use uuid::Uuid;
 
-use crate::analyses::ask_campaign;
+use crate::analyses::{ask_campaign, baseline_of, lock_campaign};
 use crate::live::tell;
 use crate::{Result, StorageError, Store};
 
@@ -163,13 +163,14 @@ impl Store {
         .bind(Json(slas))
         .fetch_optional(&mut *transaction)
         .await?;
-        ask_campaign(&mut transaction, Uuid::from_u128(campaign.0)).await?;
+        ask_campaign(&mut transaction, Uuid::from_u128(campaign.0), None).await?;
         transaction.commit().await?;
         Ok(row.map(read_campaign))
     }
 
     /// Gives the run the next number of its campaign. Two at once wait for each other on the
-    /// campaign's row. `None` when the campaign is gone.
+    /// campaign's row. `None` when the campaign is gone. It asks for no analysis: a new run has no
+    /// figures, and with a baseline before it, it isn't the one that counts.
     pub async fn add_run(
         &self,
         campaign: CampaignId,
@@ -261,23 +262,32 @@ impl Store {
         Ok(id.map(|id: Uuid| ProjectId(id.as_u128())))
     }
 
-    /// `None` when the run is gone.
+    /// Asks for the analysis of every run of the campaign again when another one is the baseline
+    /// now. `None` when the run is gone.
     pub async fn describe_run(
         &self,
         run: RunId,
         name: Option<&str>,
         kind: Option<RunKind>,
     ) -> Result<Option<RunRow>> {
+        let run = Uuid::from_u128(run.0);
         let mut transaction = self.pool.begin().await?;
-        let row = sqlx::query_as(
+        let Some(campaign) = lock_campaign(&mut transaction, run).await? else {
+            return Ok(None);
+        };
+        let before = baseline_of(&mut transaction, campaign).await?;
+        let row: Option<Row> = sqlx::query_as(
             "UPDATE runs SET name = $2, kind = $3 WHERE id = $1
              RETURNING id, campaign_id, number, name, kind, created_at",
         )
-        .bind(Uuid::from_u128(run.0))
+        .bind(run)
         .bind(name)
         .bind(kind.map(RunKind::as_str))
         .fetch_optional(&mut *transaction)
         .await?;
+        if baseline_of(&mut transaction, campaign).await? != before {
+            ask_campaign(&mut transaction, campaign, None).await?;
+        }
         let row = row.map(read_run).transpose()?;
         if let Some(run) = &row {
             tell(&mut transaction, Uuid::from_u128(run.campaign.0), None).await?;

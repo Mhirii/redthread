@@ -1,10 +1,12 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 
 import { analysisQuery, campaignQuery, runQuery, whatIsMissing } from "../api/queries";
 import type { AnalysisResult } from "../generated/analysis/AnalysisResult";
 import { fill, text } from "../text/en";
 import { LOADING_WAITS } from "../theme/times";
 import { AboutRun } from "./AboutRun";
+import { AgainstBaseline } from "./AgainstBaseline";
 import { AnalysisState } from "./AnalysisState";
 import { BoardLink } from "./BoardLink";
 import { boxLook } from "./box";
@@ -36,6 +38,17 @@ function Actions({ result }: { result: AnalysisResult }) {
   );
 }
 
+/** Someone else's new limits come with a new result, so the campaign is asked for again. */
+function useNewLimits(campaign: string | undefined, result: AnalysisResult | null | undefined) {
+  const queries = useQueryClient();
+  const before = useRef(result);
+  useEffect(() => {
+    const isNew = before.current !== undefined && result !== before.current;
+    before.current = result;
+    if (isNew && campaign) void queries.invalidateQueries(campaignQuery(campaign));
+  }, [queries, campaign, result]);
+}
+
 /** A run with its files and its numbers: dropping files, watching them being read and analyzed, and
  *  saying what was guessed. */
 export function RunPage({ run: id }: { run: string }) {
@@ -48,6 +61,13 @@ export function RunPage({ run: id }: { run: string }) {
   const asked = found.data?.script;
   const waitsForScript = asked?.state === "refused" && asked.refusal?.code === "choose_main";
   const analysis = useQuery(analysisQuery(id, waitsForScript));
+  useNewLimits(found.data?.run.campaign, analysis.data?.result);
+  const compared = analysis.data?.result?.judged?.against;
+  // The page also works without its name.
+  const baseline = useQuery({
+    ...runQuery(compared?.baseline ?? ""),
+    enabled: Boolean(compared),
+  });
   const files = found.data?.files ?? [];
   const add = useAddFiles(id, files);
   const notTaken = useNotTaken(id);
@@ -91,6 +111,13 @@ export function RunPage({ run: id }: { run: string }) {
                 </CampaignSla>
               }
             >
+              {result && compared ? (
+                <AgainstBaseline
+                  result={result}
+                  compared={compared}
+                  baseline={baseline.data ? runName(baseline.data.run) : null}
+                />
+              ) : null}
               {result && !isJudged ? <Actions result={result} /> : null}
             </RunResults>
             <AboutRun run={run} files={files} />

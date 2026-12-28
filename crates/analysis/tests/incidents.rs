@@ -1084,6 +1084,19 @@ async fn the_baseline_is_only_beaten_by_a_clear_difference() {
     assert_eq!(signals(200, (200, 1), (200, 2)).await, []);
     // Faster is no problem.
     assert_eq!(signals(200, (200, 2), (100, 0)).await, []);
+    // But it is listed, by the same rules.
+    let better = async |before: (i64, i64), after: (i64, i64)| {
+        let baseline = run(200, 100, before.0, before.1).await;
+        let comparison = run(200, 100, after.0, after.1).await.against(&baseline);
+        assert_eq!(comparison.incidents, []);
+        let differences = comparison.differences.iter();
+        let listed = differences.map(|one| (one.measure.signal(), one.is_better));
+        listed.collect::<Vec<_>>()
+    };
+    assert_eq!(better((240, 0), (200, 0)).await, [(Signal::Latency, true)]);
+    assert_eq!(better((239, 0), (200, 0)).await, []);
+    assert_eq!(better((200, 2), (200, 0)).await, [(Signal::Errors, true)]);
+    assert_eq!(better((200, 2), (200, 1)).await, []);
 
     // Too few samples to say anything.
     let few = run(199, 100, 200, 0)

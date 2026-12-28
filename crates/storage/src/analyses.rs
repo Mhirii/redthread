@@ -3,7 +3,7 @@
 use jiff::SignedDuration;
 use redthread_core::{ProjectId, ReadingState, RunId, Slas};
 use sqlx::PgConnection;
-use sqlx::types::Json;
+use sqlx::types::{Json, JsonValue};
 use uuid::Uuid;
 
 use crate::corrections::{Corrections, corrections};
@@ -37,6 +37,26 @@ pub struct Analysis {
     pub stored: Option<StoredRows>,
     /// The limits of the campaign, once a person confirmed them.
     pub slas: Option<Slas>,
+    /// `None` when this run is the baseline, or there is none with figures.
+    pub baseline: Option<Baseline>,
+}
+
+/// The run that the others of its campaign are compared with.
+#[derive(Debug)]
+pub struct Baseline {
+    pub run: RunId,
+    /// As its last analysis gave it.
+    pub summary: JsonValue,
+}
+
+/// What an attempt found.
+#[derive(Clone, Copy, Debug)]
+pub struct FinishedAnalysis<'a> {
+    pub keys: &'a AnalysisKeys,
+    /// The version of our calculation.
+    pub calculation: i32,
+    /// What other runs are compared with. Only `service` knows what is in it.
+    pub summary: &'a JsonValue,
 }
 
 #[derive(Debug)]
@@ -144,17 +164,24 @@ pub(crate) async fn ask_analysis(connection: &mut PgConnection, run: Uuid) -> Re
     Ok(())
 }
 
-/// Asks for every analysis of a campaign again, after its limits changed. The rows stay as they
-/// are. Runs without results that can be read have nothing to compare.
-pub(crate) async fn ask_campaign(connection: &mut PgConnection, campaign: Uuid) -> Result<()> {
+/// Asks for every analysis of a campaign again, after its limits or its baseline changed. The rows
+/// stay as they are. Runs without results that can be read have nothing to compare. The caller
+/// holds the campaign's row, or two at once could wait for each other.
+pub(crate) async fn ask_campaign(
+    connection: &mut PgConnection,
+    campaign: Uuid,
+    but: Option<Uuid>,
+) -> Result<()> {
     // All of them before the first job: who holds one of these rows may wait for the queue.
     let asked: Vec<(Uuid, i32)> = sqlx::query_as(
         "UPDATE analyses SET version = version + 1, state = 'waiting', starts = 0,
              rows_version = CASE WHEN rows_version = version THEN version + 1 END
          WHERE state <> 'refused' AND run_id IN (SELECT id FROM runs WHERE campaign_id = $1)
+             AND run_id IS DISTINCT FROM $2
          RETURNING run_id, version",
     )
     .bind(campaign)
+    .bind(but)
     .fetch_all(&mut *connection)
     .await?;
     for (run, version) in asked {
@@ -165,10 +192,40 @@ pub(crate) async fn ask_campaign(connection: &mut PgConnection, campaign: Uuid) 
     Ok(())
 }
 
+/// Takes the row of a run's campaign until the end of the transaction, so that neither its limits
+/// nor its baseline change meanwhile. `None` when the run is gone.
+pub(crate) async fn lock_campaign(
+    connection: &mut PgConnection,
+    run: Uuid,
+) -> Result<Option<Uuid>> {
+    Ok(sqlx::query_scalar(
+        "SELECT id FROM campaigns
+         WHERE id = (SELECT campaign_id FROM runs WHERE id = $1) FOR NO KEY UPDATE",
+    )
+    .bind(run)
+    .fetch_optional(connection)
+    .await?)
+}
+
+/// The run that the others of a campaign are compared with, also before it has figures.
+pub(crate) async fn baseline_of(
+    connection: &mut PgConnection,
+    campaign: Uuid,
+) -> Result<Option<Uuid>> {
+    Ok(sqlx::query_scalar(
+        "SELECT id FROM runs WHERE campaign_id = $1 AND kind = 'baseline'
+         ORDER BY number LIMIT 1",
+    )
+    .bind(campaign)
+    .fetch_optional(connection)
+    .await?)
+}
+
 impl Store {
     /// Asks again for each result of an older version of our calculation, and for the runs with
     /// results that were read and never analyzed, because an older worker didn't ask. One that
-    /// failed is left alone. Returns how many there were.
+    /// failed is left alone. Baselines come first, because their new figures ask for the other runs
+    /// again. Returns how many there were.
     pub async fn ask_missing_analyses(&self, calculation: i32) -> Result<usize> {
         let found: Vec<(Uuid, bool)> = sqlx::query_as(concat!(
             "SELECT runs.id, analyses.state IS NOT DISTINCT FROM 'waiting'
@@ -179,7 +236,8 @@ impl Store {
                          AND files.kind = 'jtl' AND files.state = 'uploaded'
                          AND files.reading = 'read' AND NOT files.left_out)
                      AND ",
-            nothing_before!("runs.id")
+            nothing_before!("runs.id"),
+            " ORDER BY runs.kind IS NOT DISTINCT FROM 'baseline' DESC"
         ))
         .bind(calculation)
         .fetch_all(&self.pool)
@@ -205,15 +263,18 @@ impl Store {
     pub async fn begin_analysis(&self, id: AnalysisId, most: i32) -> Result<Option<Analysis>> {
         let run = Uuid::from_u128(id.run.0);
         let mut transaction = self.pool.begin().await?;
-        // Before the version, and locked until the end, so that these are the limits of that
-        // version. Whoever changes them also takes the campaign first.
-        let slas: Option<Option<Json<Slas>>> = sqlx::query_scalar(
-            "SELECT CASE WHEN slas_confirmed THEN slas END FROM campaigns
+        // Before the version, and locked until the end, so that these are the limits and the
+        // baseline of that version. Whoever changes them also takes the campaign first.
+        let campaign: Option<(Uuid, Option<Json<Slas>>)> = sqlx::query_as(
+            "SELECT id, CASE WHEN slas_confirmed THEN slas END FROM campaigns
              WHERE id = (SELECT campaign_id FROM runs WHERE id = $1) FOR SHARE",
         )
         .bind(run)
         .fetch_optional(&mut *transaction)
         .await?;
+        let Some((campaign, slas)) = campaign else {
+            return Ok(None);
+        };
         let starts: Option<i32> = sqlx::query_scalar(concat!(
             "UPDATE analyses SET
                  state = CASE WHEN starts >= $3 THEN 'failed' ELSE 'reading' END,
@@ -267,6 +328,19 @@ impl Store {
         .bind(run)
         .fetch_one(&mut *transaction)
         .await?;
+        let baseline: Option<(Uuid, Json<JsonValue>)> =
+            match baseline_of(&mut transaction, campaign).await? {
+                Some(baseline) if baseline != run => {
+                    sqlx::query_as(
+                        "SELECT run_id, summary FROM analyses
+                         WHERE run_id = $1 AND summary IS NOT NULL",
+                    )
+                    .bind(baseline)
+                    .fetch_optional(&mut *transaction)
+                    .await?
+                }
+                _ => None,
+            };
         transaction.commit().await?;
         Ok(Some(Analysis {
             id,
@@ -277,7 +351,11 @@ impl Store {
             has_script,
             last_upload,
             stored,
-            slas: slas.flatten().map(|slas| slas.0),
+            slas: slas.map(|slas| slas.0),
+            baseline: baseline.map(|(run, summary)| Baseline {
+                run: RunId(run.as_u128()),
+                summary: summary.0,
+            }),
         }))
     }
 
@@ -357,49 +435,60 @@ impl Store {
         Ok(())
     }
 
-    /// Notes that the rows and the result are stored, and by which version of our calculation.
-    /// `None` when the run has no results that can be read. Returns the objects that nothing needs
-    /// any more: those of older versions, or its own when it came too late.
+    /// Notes that the rows and the result are stored. `None` when the run has no results that can
+    /// be read. When it is the baseline and what the others are compared with changed, it asks for
+    /// them again. Returns the objects that nothing needs any more: those of older versions, or its
+    /// own when it came too late.
     pub async fn finish_analysis(
         &self,
         id: AnalysisId,
-        done: Option<(&AnalysisKeys, i32)>,
+        done: Option<FinishedAnalysis<'_>>,
     ) -> Result<Vec<String>> {
         let run = Uuid::from_u128(id.run.0);
         let mut transaction = self.pool.begin().await?;
-        let written: Option<Vec<String>> = sqlx::query_scalar(
-            "SELECT written FROM analyses
+        let campaign = lock_campaign(&mut transaction, run).await?;
+        let summary = done.map(|done| Json(done.summary));
+        let before: Option<(Vec<String>, bool)> = sqlx::query_as(
+            "SELECT written, summary IS DISTINCT FROM $3 FROM analyses
              WHERE run_id = $1 AND version = $2 AND state = 'reading' FOR UPDATE",
         )
         .bind(run)
         .bind(id.version)
+        .bind(summary)
         .fetch_optional(&mut *transaction)
         .await?;
-        let Some(mut written) = written else {
+        let Some((mut written, has_new_summary)) = before else {
             drop(transaction);
             return match done {
-                Some((keys, _)) => self.unused_analysis(id, keys).await,
+                Some(done) => self.unused_analysis(id, done.keys).await,
                 None => Ok(Vec::new()),
             };
         };
         let (state, kept) = match done {
-            Some((keys, _)) => (ReadingState::Read, keys.all()),
+            Some(done) => (ReadingState::Read, done.keys.all()),
             None => (ReadingState::Refused, Vec::new()),
         };
         written.retain(|key| !kept.contains(key));
         sqlx::query(
             "UPDATE analyses SET state = $2, calculation = $3, rows_key = $4, object_key = $5,
-                 written = $6, rows_version = version
+                 written = $6, summary = $7, rows_version = version
              WHERE run_id = $1",
         )
         .bind(run)
         .bind(state.as_str())
-        .bind(done.map(|(_, calculation)| calculation))
-        .bind(done.map(|(keys, _)| &keys.folder))
-        .bind(done.map(|(keys, _)| &keys.result))
+        .bind(done.map(|done| done.calculation))
+        .bind(done.map(|done| &done.keys.folder))
+        .bind(done.map(|done| &done.keys.result))
         .bind(kept)
+        .bind(summary)
         .execute(&mut *transaction)
         .await?;
+        if has_new_summary
+            && let Some(campaign) = campaign
+            && baseline_of(&mut transaction, campaign).await? == Some(run)
+        {
+            ask_campaign(&mut transaction, campaign, Some(run)).await?;
+        }
         transaction.commit().await?;
         Ok(written)
     }

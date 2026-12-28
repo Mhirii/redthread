@@ -12,7 +12,7 @@ import { counted } from "../text/when";
 
 const words = text.results.phases;
 
-const keyOf = (of: SampleOf) => ("element" in of ? of.element : of.label);
+export const keyOf = (of: SampleOf) => ("element" in of ? of.element : of.label);
 export const isOf = (of: SampleOf, other: SampleOf) =>
   "element" in of === "element" in other && keyOf(of) === keyOf(other);
 

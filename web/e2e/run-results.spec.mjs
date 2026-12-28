@@ -244,3 +244,98 @@ test("leaving out the only results says so", async ({ page, email }) => {
   await page.getByRole("button", { name: text.files.useIt }).click();
   await expect(stat(page, stats.requests)).toHaveText("1", WORKED_OUT);
 });
+
+const send = async (page, method, url, data) => {
+  const headers = { Origin: new URL(page.url()).origin };
+  const reply = await page.request.fetch(url, { method, data, headers });
+  expect(reply.ok()).toBe(true);
+  return reply;
+};
+const describeRun = (page, run, name, kind) =>
+  send(page, "PUT", `/api/runs/${run}`, { name, kind });
+
+/** Another run of the same campaign, with the files of a scenario. */
+async function nextRun(page, run, name, scenario, ...more) {
+  const { campaign } = (await (await page.request.get(`/api/runs/${run}`)).json()).run;
+  const made = await send(page, "POST", `/api/campaigns/${campaign}/runs`, { name, kind: null });
+  const { id } = await made.json();
+  await page.goto(`/runs/${id}`);
+  await expect(heading(page, name)).toBeVisible();
+  await choose(page, file(scenario, "results.jtl"), file(scenario, "script.jmx"), ...more);
+  return id;
+}
+
+/** The first run of a campaign with limits, as its baseline. */
+async function openBaseline(page, email) {
+  const run = await openRun(page, email);
+  await describeRun(page, run, "Clean", "baseline");
+  await saveLimits(page, "clean-run");
+  await choose(page, file("clean-run", "results.jtl"), file("clean-run", "script.jmx"));
+  await expect(stat(page, stats.over)).toHaveText(/^0 of \d+$/u, WORKED_OUT);
+  return run;
+}
+
+const comparison = (page) => page.getByRole("region", { name: words.against.title });
+const isBaseline = (run) => words.against.baseline.replace("{run}", run);
+
+test("a run says what got worse since the baseline, and what makes the comparison weaker", async ({
+  page,
+  email,
+}) => {
+  test.slow();
+  const clean = await openBaseline(page, email);
+  await expect(comparison(page)).toHaveCount(0);
+
+  await nextRun(page, clean, "Slow", "regression");
+  await expect(comparison(page)).toContainText(isBaseline("Clean"), WORKED_OUT);
+  const { affected } = expectedOf("regression").against_baseline.incidents[0];
+  const rows = comparison(page).getByRole("listitem");
+  await expect(rows).toHaveCount(affected.length);
+  for (const { element } of affected) {
+    const row = rows.filter({ hasText: element.split(" > ").at(-1) }).first();
+    // oxlint-disable-next-line no-await-in-loop -- one row after the other
+    await expect(row).toContainText(phases.kinds.steady);
+    // oxlint-disable-next-line no-await-in-loop -- the same
+    await expect(row).toContainText(words.against.slower);
+  }
+  await expect(comparison(page)).not.toContainText(words.against.otherScripts);
+  await expectAccessible(page);
+
+  // From two injectors, because one alone has no request with 200 samples in a step.
+  const second = read("load-only", "results.jtl").trimEnd().split("\n").slice(0, -1).join("\n");
+  const other = {
+    ...file("load-only", "results.jtl"),
+    name: "second.jtl",
+    buffer: Buffer.from(second),
+  };
+  await nextRun(page, clean, "More users", "load-only", other);
+  await expect(comparison(page)).toContainText(words.against.otherScripts, WORKED_OUT);
+  await expect(comparison(page)).toContainText(
+    words.against.otherLoad.replace("{users}", "120").replace("{before}", "35"),
+    WORKED_OUT,
+  );
+  await expect(comparison(page)).toContainText(/[1-9]\d* of \d+ requests and user actions/u);
+  // The clean run has only one level.
+  await expect(comparison(page)).toContainText("Climb, up to 80 users; Step 2, 80 users");
+  await expect(comparison(page)).toContainText(words.against.same);
+  await expectAccessible(page);
+});
+
+test("another baseline changes the comparison without a reload", async ({ page, email }) => {
+  test.slow();
+  const clean = await openBaseline(page, email);
+  const slow = await nextRun(page, clean, "Slow", "regression");
+  // Leaving the page earlier would stop its upload.
+  await expect(comparison(page)).toContainText(isBaseline("Clean"), WORKED_OUT);
+  await nextRun(page, clean, "Slow again", "regression");
+  await expect(comparison(page)).toContainText(isBaseline("Clean"), WORKED_OUT);
+  await expect(comparison(page)).toContainText(words.against.slower);
+  await markPage(page);
+
+  // As long as both are one, the first counts.
+  await describeRun(page, slow, "Slow", "baseline");
+  await describeRun(page, clean, "Clean", "load");
+  await expect(comparison(page)).toContainText(isBaseline("Slow"), WORKED_OUT);
+  await expect(comparison(page)).toContainText(words.against.same);
+  await expectNoReload(page);
+});

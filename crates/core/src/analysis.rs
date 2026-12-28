@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Amount, ElementId, Millis, Ratio, Skipped, TimeWindow, Timestamp};
+use crate::{Amount, ElementId, Millis, Ratio, RunId, Skipped, TimeWindow, Timestamp};
 
 /// Whether a row stands for one request or for a whole user action. They never add up, because
 /// the row of a user action holds the time of its requests.
@@ -197,6 +197,8 @@ pub struct MainAction {
 pub struct Judged {
     pub verdicts: SlaVerdicts,
     pub detected: Detected,
+    /// `None` for the baseline itself, and as long as the campaign has none with figures.
+    pub against: Option<Compared>,
 }
 
 /// An element of the script that a result is about.
@@ -510,8 +512,24 @@ pub struct Detected {
     pub notes: Vec<Note>,
 }
 
+/// One number of one element in a phase that is clearly better or worse than in the baseline.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Difference {
+    pub of: SampleOf,
+    pub kind: SampleKind,
+    pub measure: Measure,
+    /// The position in the phases of this run.
+    pub phase: usize,
+    /// What the baseline has.
+    pub before: Amount,
+    pub now: Amount,
+    pub is_better: bool,
+}
+
 /// A run against the baseline.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct AgainstBaseline {
     /// The most at one time. 0 when nobody knows.
     pub users: u64,
@@ -521,6 +539,8 @@ pub struct AgainstBaseline {
     pub elements: usize,
     /// The positions of the phases in which any of them has.
     pub phases: Vec<usize>,
+    /// Phase by phase, each in the order of the script.
+    pub differences: Vec<Difference>,
     /// One for each phase that is worse. In its signs, normal is what the baseline has.
     pub incidents: Vec<Incident>,
 }
@@ -534,6 +554,18 @@ impl AgainstBaseline {
         );
         fewer == 0 || more * 10 <= fewer * 11
     }
+}
+
+/// A run against the baseline of its campaign.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Compared {
+    pub baseline: RunId,
+    /// When false, a difference can come from the test itself.
+    pub same_scripts: bool,
+    /// When false, the comparison is only for information.
+    pub same_load: bool,
+    pub comparison: AgainstBaseline,
 }
 
 #[cfg(test)]

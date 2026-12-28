@@ -244,6 +244,7 @@ function analyze(points: Points, sla: Slas | null, edges: readonly number[]): An
         unknown: [],
       },
       detected: { incidents: [], notes: [] },
+      against: null,
     },
     elements: ACTIONS.map(({ name }) => ({ id: name, names: [name], is_transaction: true })),
   };

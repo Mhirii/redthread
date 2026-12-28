@@ -79,6 +79,9 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | Every object and upload of an analysis is noted in Postgres before it is written | Whatever a killed worker left can be found and deleted |
 | Phases and figures show before SLAs are set | They are true without limits, and help to choose them. Only the verdict and the incidents wait |
 | The cascades of a run are stored next to its rows | They need what only the results say, and new limits must not read those again |
+| What runs are compared by is stored in Postgres, for every run | It is small, any run can become the baseline, and one transaction can see that it changed and ask for the other runs |
+| New limits don't make the baseline ask for the other runs | Only a summary that differs does. Otherwise each run would be analyzed twice. |
+| With several baselines, the one with the lowest number counts | It is the same one every time, and nobody has to choose |
 | S3 API only, RustFS by default, not MinIO | MinIO is no longer maintained. Azure Blob is out because it doesn't speak S3. |
 | The binary serves the front end; no Nginx or Caddy in production | One thing to deploy |
 | React Flow with PixiJS threads on top, not tldraw | No licence to buy and no logo |

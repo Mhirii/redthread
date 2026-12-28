@@ -20,6 +20,7 @@ import {
   withoutConsequences,
 } from "./readResult";
 import { RunChart } from "./RunChart";
+import { RunNotes } from "./RunNotes";
 import { type Cell, Table } from "./Table";
 
 const words = text.results.phases;
@@ -191,6 +192,7 @@ export function PhasesBox({ result, main, edges }: Props) {
           cells: [{ value: since(phase.window.start - start) }, ...cellsOf(place)],
         }))}
       />
+      <RunNotes result={result} />
     </section>
   );
 }

@@ -2,13 +2,16 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
-import { labelResult, stressResult } from "../../gallery/madeResult";
+import { comparedResult, labelResult, stressResult } from "../../gallery/madeResult";
 import type { AnalysisResult } from "../generated/analysis/AnalysisResult";
 import type { Limit } from "../generated/analysis/Limit";
 import type { LimitCheck } from "../generated/analysis/LimitCheck";
 import type { SlaVerdict } from "../generated/analysis/SlaVerdict";
 import type { RunAnalysis } from "../generated/RunAnalysis";
+import { asksAfter } from "../api/queries";
 import { text } from "../text/en";
+import { PROGRESS_ASKS, RESULT_ASKS } from "../theme/times";
+import { AgainstBaseline } from "./AgainstBaseline";
 import { AnalysisState } from "./AnalysisState";
 import { actionsOf, overOf, phaseNames, totalsOf } from "./readResult";
 import { RunResults } from "./RunResults";
@@ -128,6 +131,7 @@ test("a limit that only a phase breaks is said, and marked in that phase", () =>
         unknown: [],
       },
       detected: { incidents: [], notes: [] },
+      against: null,
     },
   };
   expect(lines(<SlaBars result={result} />)[0]).toBe(
@@ -188,4 +192,84 @@ test("without a script, nothing looks as if the limits held", () => {
   // Neither does it say that the script has no such name.
   expect(lines(<SlaBars result={labelResult} />)).toEqual(["Pay", "1.8 s", "POST /pay", "400 ms"]);
   expect(shown).toContain(text.results.phases.noScript.threads);
+});
+
+const against = comparedResult.judged?.against;
+if (!against) throw new Error("The made-up run has a baseline");
+const compared = (more: Partial<typeof against> = {}) =>
+  lines(
+    <AgainstBaseline
+      result={comparedResult}
+      compared={{ ...against, ...more }}
+      baseline="Average 1"
+    />,
+  );
+
+test("what got better or worse says where, with before and now", () => {
+  const shown = compared();
+  expect(shown).toContain("Average 1 is the baseline of this campaign.");
+  expect(shown).toContain(
+    "3 of 5 requests and user actions had enough samples in both runs to be compared.",
+  );
+  expect(shown.slice(-9)).toEqual([
+    "Pay, Step 1, 400 users",
+    "Median 480 ms, 300 ms in the baseline",
+    "Slower",
+    "Pay, Step 2, 800 users",
+    // Rounded to one digit, a few errors would look like none.
+    "8% errors without consequences, 0.02% in the baseline",
+    "More errors",
+    "Sellers &gt; Export, Step 2, 800 users",
+    "Median 700 ms, 2 s in the baseline",
+    "Faster",
+  ]);
+});
+
+test("other scripts and another load are said, each when it is so", () => {
+  const { otherScripts } = text.results.against;
+  const load = "This run had 800 users at most, and the baseline 400.";
+  expect(compared()).toContain(otherScripts);
+  expect(compared().join(" ")).toContain(load);
+  expect(compared({ same_scripts: true })).not.toContain(otherScripts);
+  expect(compared({ same_load: true }).join(" ")).not.toContain(load);
+});
+
+test("nothing better or worse is only said when something could be compared", () => {
+  const { none, same } = text.results.against;
+  const comparison = { ...against.comparison, differences: [] };
+  expect(compared({ comparison })).toContain(same);
+  const nothing = compared({ comparison: { ...comparison, compared: 0, phases: [] } });
+  expect(nothing.at(-1)).toBe(none);
+  expect(nothing).not.toContain(same);
+});
+
+test("phases that couldn't be compared are named", () => {
+  const start = "Not compared, because of too few samples or no counterpart:";
+  const shown = compared().filter((line) => line.startsWith(start));
+  expect(shown).toHaveLength(1);
+  expect(shown[0]).toContain("Climb, up to 800 users");
+  expect(shown[0]).not.toContain("Step");
+  const phases = comparedResult.phases.map((_, at) => at);
+  const all = compared({ comparison: { ...against.comparison, phases } });
+  expect(all.join(" ")).not.toContain(start);
+});
+
+test("notes stand under the phases", () => {
+  const shown = lines(<RunResults result={comparedResult} limits={null} />);
+  const { kinds } = text.results.phases.notes;
+  expect(shown.indexOf(kinds.rises_with_users)).toBeGreaterThan(
+    shown.lastIndexOf("Step 2, 800 users"),
+  );
+  expect(shown.join(" ")).toContain("beginning at 400 users");
+  expect(lines(<RunResults result={stressResult} limits={null} />)).not.toContain(
+    kinds.rises_with_users,
+  );
+});
+
+test("a finished result is asked for again, because another run can change it", () => {
+  expect(asksAfter({ state: "reading", result: stressResult }, false)).toBe(PROGRESS_ASKS);
+  expect(asksAfter({ state: "read", result: comparedResult }, false)).toBe(RESULT_ASKS);
+  // The baseline itself, or a campaign without one.
+  expect(asksAfter({ state: "read", result: stressResult }, false)).toBe(false);
+  expect(asksAfter({ state: "waiting", result: stressResult }, true)).toBe(false);
 });

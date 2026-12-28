@@ -55,16 +55,19 @@ Try hard first, then fail clearly.
 
 - One job per run, after its files are read and its script is matched, and again whenever one of these changes. It stores the rows as Parquet, then phases, figures, and users and p90 for every 10 s of the main action: the one that breaks its limit most, or else the user action with the most samples.
 - The result also says how each element is called, and how many failures of each go back to a request outside it or to an outage.
-- With confirmed SLAs, the result also has the verdict and the incidents with their consequences. Without them, it stops after the figures.
+- With confirmed SLAs, the result also has the verdict, the incidents with their consequences, and the comparison with the baseline. Without them, it stops after the figures.
 - What starts it again, in the same transaction as the change:
 
   | What changed | Which runs | Rows again |
   |---|---|---|
   | Files, their settings, the main script, a label or dependency that a person corrected | This one | Yes |
   | The SLAs | All of the campaign that have results | No, unless they are just being written |
+  | Another run is the baseline, or none | All of the campaign that have results | No |
+  | New figures or another script of the baseline, once its own analysis is done | All others of the campaign that have results | No |
   | Our calculation, after an update. An hourly job looks for results of an older version, and for runs with results that were read and never analyzed. It leaves alone what failed. | Those | Yes |
 
-- New SLAs only need the stored rows, and the cascades stored next to them. If these are gone or were written by an older calculation, the results are read again.
+- New SLAs analyze each run once. The baseline then gives the same figures as before, so it asks for no other run.
+- New SLAs and another baseline only need the stored rows, and the cascades stored next to them. If these are gone or were written by an older calculation, the results are read again.
 - Without a script, or with one that can't be used, rows are grouped by label, and the result says so. SLAs name what is in the script, so without one they aren't checked. With two possible main scripts, it waits for the choice.
 - A late result is dropped, and rows and results that nothing needs are deleted. Tries and waits are those of a file.
 
@@ -191,8 +194,11 @@ One detector finds spikes, bursts and change points, in fixed windows of 30 s. I
 
 **Against the baseline**
 
+- The baseline is the run of the type "baseline" with the lowest number in the campaign. It is compared with nothing itself. Without one, or as long as it has no figures, nothing is compared. A run without a script is compared with nothing either. The result says which run was used.
+- `redthread analyze` takes the run that `--baseline` names.
 - Each phase is compared with the same one of the baseline: the first ramp-up with the first ramp-up, the second step with the second step. Elements are matched by the names from the thread group down, because an `ElementId` changes with every edit of the script.
 - Worse is a median that is 20% and 20 ms slower, or an error rate one point higher, with 200 samples on both sides. Each worse phase is one incident.
+- Better is the same the other way round: the baseline would be worse than this run. It is listed, and is no incident.
 - The output says how many requests and user actions could be compared, and which phases couldn't.
 - When the peak users differ by over 10%, the comparison is only for information. The output also says when the scripts differ.
 

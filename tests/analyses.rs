@@ -6,14 +6,16 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use redthread_core::{
-    AnalysisResult, Breaks, ElementId, Figures, FileId, GroupedBy, Judged, Limit, Measure, Millis,
-    Outcome, Percentile, PhaseKind, Role, RunId, SampleKind, SampleOf, Signal,
+    Amount, AnalysisResult, Breaks, Compared, ElementId, Figures, FileId, GroupedBy, Judged, Limit,
+    Measure, Millis, Outcome, Percentile, PhaseKind, Role, RunId, SampleKind, SampleOf, Signal,
 };
 use redthread_storage::queue::Jobs;
-use redthread_storage::{AnalysisId, Bytes, MatchingId, Objects, ReadingId};
+use redthread_storage::{
+    AnalysisId, AnalysisKeys, Bytes, FinishedAnalysis, MatchingId, Objects, ReadingId,
+};
 use redthread_testgen::expected::{self, Expected, IncidentKind, Metric};
 use redthread_testgen::{Scenario, elements, generate, samples};
-use redthread_tests::desk::{Desk, as_it_comes};
+use redthread_tests::desk::{Desk, as_it_comes, path_of};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
@@ -171,6 +173,16 @@ async fn asked(desk: &Desk, pool: &PgPool) -> AnalysisId {
         run: RunId(id_of(&desk.run)),
         version,
     }
+}
+
+/// What a worker says at the end, when only its keys matter.
+fn finished(keys: &AnalysisKeys) -> Option<FinishedAnalysis<'_>> {
+    static NOTHING: Value = Value::Null;
+    Some(FinishedAnalysis {
+        keys,
+        calculation: 1,
+        summary: &NOTHING,
+    })
 }
 
 /// How many objects hold rows, and how many a result.
@@ -430,7 +442,7 @@ async fn a_second_start_leaves_one_set_of_rows(options: PgPoolOptions, database:
     assert!(size > 1_000, "the rows were written again");
 
     // It wasn't dead after all, and must not take away what the other one stored.
-    let done = Some((&dead.keys, 1));
+    let done = finished(&dead.keys);
     assert_eq!(
         store.finish_analysis(id, done).await.unwrap(),
         [""; 0],
@@ -707,7 +719,7 @@ async fn every_scenario_gives_its_broken_limits_and_incidents(
     // The same ones for every scenario.
     confirm_yaml(&mut desk, generate(Scenario::CleanRun, 1).unwrap().slas).await;
     for scenario in SCENARIOS {
-        // They need the comparison with the baseline.
+        // They have a test of their own, against the baseline.
         if matches!(scenario, Scenario::Regression | Scenario::LoadOnly) {
             continue;
         }
@@ -1013,13 +1025,13 @@ async fn limits_changed_twice_give_one_result_with_the_second(
 
     // The first one is too late, and must not take the rows with it.
     let keys = begun.stored.unwrap().keys;
-    let unused = store.finish_analysis(late, Some((&keys, 2))).await.unwrap();
+    let unused = store.finish_analysis(late, finished(&keys)).await.unwrap();
     assert_eq!(unused, std::slice::from_ref(&keys.result));
     desk.server.work().await;
     let found = result(&mut desk).await;
     assert_eq!(limit(found.judged), Limit::Average(Millis(9)));
     assert_eq!(stored(&desk), (4, 1));
-    let unused = store.finish_analysis(late, Some((&keys, 2))).await.unwrap();
+    let unused = store.finish_analysis(late, finished(&keys)).await.unwrap();
     assert_eq!(unused, [keys.result]);
 
     // A file that changed in between: the rows are written again, and the limits still count.
@@ -1143,4 +1155,317 @@ async fn the_main_action_breaks_its_limit_most(_: PgPoolOptions, database: PgCon
     confirm_average(&mut desk, 600_000).await;
     desk.server.work().await;
     assert_eq!(result(&mut desk).await.main.unwrap().of, usual);
+}
+
+/// Sets the type of the desk's run.
+async fn set_kind(desk: &mut Desk, kind: Option<&str>) {
+    let body = json!({ "name": null, "kind": kind });
+    let path = desk.run.clone();
+    let reply = desk.editor.send("PUT", &path, Some(body)).await;
+    assert_eq!(reply.status, 200, "{}", reply.body);
+}
+
+/// The desk's run next to the baseline of its campaign.
+async fn against(desk: &mut Desk, run: &str) -> Option<Compared> {
+    run.clone_into(&mut desk.run);
+    result(desk).await.judged.unwrap().against
+}
+
+/// 300 requests that all take so long.
+fn steady(millis: u64) -> String {
+    let mut results = "timeStamp,elapsed,label,threadName,success\n".to_owned();
+    for number in 0..300_i64 {
+        let start = 1_772_528_400_000 + number * 1_000;
+        results += &format!("{start},{millis},Pay,Group 1-1,true\n");
+    }
+    results
+}
+
+/// The median before and now, and whether it is better.
+type Differs = Option<(u64, u64, bool)>;
+
+/// The baseline of a run, and how the only request differs.
+fn medians(compared: Option<Compared>) -> Option<(u128, Differs)> {
+    let compared = compared?;
+    let comparison = compared.comparison;
+    assert_eq!((comparison.compared, comparison.elements), (1, 1));
+    assert!(compared.same_scripts && compared.same_load);
+    let worse = comparison.differences.iter().filter(|one| !one.is_better);
+    assert_eq!(comparison.incidents.len(), worse.count());
+    let millis = |amount| match amount {
+        Amount::Time { millis } => millis.0,
+        other => panic!("{other:?} is no time"),
+    };
+    let differs = match &comparison.differences[..] {
+        [] => None,
+        [one] => Some((millis(one.before), millis(one.now), one.is_better)),
+        more => panic!("{more:?}"),
+    };
+    Some((compared.baseline.0, differs))
+}
+
+/// Three analyzed runs of a campaign with limits that hold. Their request takes 100, 200 and 400 ms.
+async fn three_runs(desk: &mut Desk) -> [String; 3] {
+    confirm_average(desk, 600_000).await;
+    let mut runs = Vec::new();
+    for millis in [100, 200, 400] {
+        if millis > 100 {
+            desk.next_run().await;
+        }
+        desk.upload("results.jtl", steady(millis).as_bytes()).await;
+        desk.upload("script.jmx", SMALL_SCRIPT.as_bytes()).await;
+        runs.push(desk.run.clone());
+    }
+    desk.server.work().await;
+    runs.try_into().unwrap()
+}
+
+/// Every run was analyzed so many times since `before`, from the rows it had.
+async fn analyzed_from_the_rows(
+    pool: &PgPool,
+    before: &BTreeMap<u128, (i32, Option<String>)>,
+    times: i32,
+) {
+    let after = versions(pool).await;
+    assert_eq!(after.len(), before.len());
+    for (run, (version, folder)) in &after {
+        assert_eq!(*version, before[run].0 + times);
+        assert_eq!(*folder, before[run].1, "the rows stay");
+    }
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_regression_only_shows_against_the_baseline(
+    _: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut desk = Desk::new(&database).await;
+    let clean = desk.run.clone();
+    set_kind(&mut desk, Some("baseline")).await;
+    let mut runs = Vec::new();
+    for scenario in [Scenario::CleanRun, Scenario::Regression, Scenario::LoadOnly] {
+        if scenario != Scenario::CleanRun {
+            desk.next_run().await;
+        }
+        let data = generate(scenario, 1).unwrap();
+        desk.upload("results.jtl", &data.results).await;
+        desk.upload("script.jmx", &data.script).await;
+        if scenario == Scenario::LoadOnly {
+            // One injector alone has no request with 200 samples in a step.
+            let second = generate(scenario, 2).unwrap();
+            desk.upload("second.jtl", &second.results).await;
+        }
+        runs.push((desk.run.clone(), data));
+    }
+    let [_, (regression, data), (load_only, _)] = &runs[..] else {
+        panic!("{} runs", runs.len());
+    };
+    desk.server.work().await;
+    desk.run.clone_from(regression);
+    assert_eq!(result(&mut desk).await.judged, None, "nobody set limits");
+    confirm_yaml(&mut desk, data.slas).await;
+    desk.server.work().await;
+
+    assert_eq!(against(&mut desk, &clean).await, None, "with itself");
+    desk.run.clone_from(regression);
+    let paths = paths(&mut desk).await;
+    let judged = result(&mut desk).await.judged.unwrap();
+    assert_eq!(judged.detected.incidents, [], "alone");
+    let compared = judged.against.unwrap();
+    assert_eq!(compared.baseline, RunId(id_of(&clean)));
+    assert!(compared.same_scripts && compared.same_load);
+    let comparison = compared.comparison;
+    let [incident] = &comparison.incidents[..] else {
+        panic!("{:#?}", comparison.incidents);
+    };
+    assert_eq!(incident.signal, Signal::Latency);
+    let expected: Expected = serde_json::from_str(data.expected).unwrap();
+    let expected = expected.against_baseline.unwrap().incidents;
+    let expected = &expected[0];
+    for (found, expected) in [
+        (incident.window.start(), expected.cause_window.start),
+        (incident.window.end(), expected.cause_window.end),
+    ] {
+        let off = found.as_millis().abs_diff(expected.as_millisecond());
+        assert!(off <= 60_000, "{off} ms");
+    }
+    let name = |of: &SampleOf| match of {
+        SampleOf::Element(id) => paths[id].as_str(),
+        SampleOf::Label(label) => panic!("{label} is in the script"),
+    };
+    let listed = expected.affected.iter().map(|one| one.element.as_str());
+    let listed: BTreeSet<&str> = listed.collect();
+    let signs = incident.signs.iter().map(|one| name(&one.of));
+    assert_eq!(signs.collect::<BTreeSet<_>>(), listed);
+    // The page lists the same without the incident.
+    let differences = comparison.differences.iter();
+    let differing = differences.clone().map(|one| name(&one.of));
+    assert_eq!(differing.collect::<BTreeSet<_>>(), listed);
+    for one in differences {
+        assert!(!one.is_better);
+        assert_eq!(one.phase, incident.phases[0]);
+    }
+
+    // Other scripts and more users, and still no incident.
+    desk.run.clone_from(load_only);
+    let judged = result(&mut desk).await.judged.unwrap();
+    assert_eq!(judged.detected.incidents, []);
+    let compared = judged.against.unwrap();
+    assert_eq!(compared.comparison.incidents, []);
+    assert!(!compared.same_scripts && !compared.same_load);
+    let users = (
+        compared.comparison.users,
+        compared.comparison.baseline_users,
+    );
+    assert_eq!(users, (120, 35));
+    let comparison = compared.comparison;
+    assert!(comparison.compared > 0);
+    assert_eq!(comparison.phases, [1], "the clean run has only one level");
+    assert_eq!(comparison.differences, []);
+}
+
+#[sqlx::test(migrations = false)]
+async fn another_baseline_compares_every_run_again(
+    options: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut desk = Desk::new(&database).await;
+    let pool: PgPool = options.connect_with(database).await.unwrap();
+    let runs = three_runs(&mut desk).await;
+    let [first, second, third] = &runs;
+    for run in &runs {
+        assert_eq!(against(&mut desk, run).await, None, "there is no baseline");
+    }
+    // Only the stored rows can say anything from here on.
+    lose_results(&desk, &pool).await;
+
+    let before = versions(&pool).await;
+    desk.run.clone_from(first);
+    set_kind(&mut desk, Some("baseline")).await;
+    desk.server.work().await;
+    analyzed_from_the_rows(&pool, &before, 1).await;
+    let baseline = id_of(first);
+    assert_eq!(against(&mut desk, first).await, None);
+    for (run, now) in [(second, 200), (third, 400)] {
+        let found = medians(against(&mut desk, run).await);
+        assert_eq!(found, Some((baseline, Some((100, now, false)))));
+    }
+
+    // The lowest number counts, so neither a second one nor a name changes anything.
+    let before = versions(&pool).await;
+    desk.run.clone_from(third);
+    set_kind(&mut desk, Some("baseline")).await;
+    let body = json!({ "name": "Monday", "kind": "baseline" });
+    let reply = desk.editor.send("PUT", first, Some(body)).await;
+    assert_eq!(reply.status, 200);
+    assert_eq!(versions(&pool).await, before);
+
+    desk.run.clone_from(first);
+    set_kind(&mut desk, Some("load")).await;
+    desk.server.work().await;
+    analyzed_from_the_rows(&pool, &before, 1).await;
+    let baseline = id_of(third);
+    assert_eq!(against(&mut desk, third).await, None);
+    for (run, now) in [(first, 100), (second, 200)] {
+        let found = medians(against(&mut desk, run).await);
+        assert_eq!(found, Some((baseline, Some((400, now, true)))));
+    }
+
+    // One that began with the old baseline comes too late.
+    confirm_average(&mut desk, 500_000).await;
+    let store = desk.server.store.clone();
+    desk.run.clone_from(second);
+    let late = asked(&desk, &pool).await;
+    let begun = store.begin_analysis(late, 5).await.unwrap().unwrap();
+    assert_eq!(begun.baseline.unwrap().run, RunId(baseline));
+    desk.run.clone_from(third);
+    set_kind(&mut desk, None).await;
+    let keys = begun.stored.unwrap().keys;
+    let unused = store.finish_analysis(late, finished(&keys)).await.unwrap();
+    assert_eq!(unused, [keys.result]);
+    desk.server.work().await;
+    for run in &runs {
+        assert_eq!(against(&mut desk, run).await, None, "there is none again");
+    }
+}
+
+#[sqlx::test(migrations = false)]
+async fn new_limits_analyze_the_baseline_and_the_others_once(
+    options: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut desk = Desk::new(&database).await;
+    let pool: PgPool = options.connect_with(database).await.unwrap();
+    let runs = three_runs(&mut desk).await;
+    // Not the first run, so that one is analyzed before the baseline and one after it.
+    desk.run.clone_from(&runs[1]);
+    set_kind(&mut desk, Some("baseline")).await;
+    desk.server.work().await;
+    let before = versions(&pool).await;
+    confirm_average(&mut desk, 500_000).await;
+    desk.server.work().await;
+    analyzed_from_the_rows(&pool, &before, 1).await;
+    let baseline = id_of(&runs[1]);
+    for (run, differs) in [(&runs[0], (200, 100, true)), (&runs[2], (200, 400, false))] {
+        let found = medians(against(&mut desk, run).await);
+        assert_eq!(found, Some((baseline, Some(differs))));
+        let judged = result(&mut desk).await.judged;
+        assert_eq!(limit(judged), Limit::Average(Millis(500_000)));
+    }
+}
+
+#[sqlx::test(migrations = false)]
+async fn new_figures_of_the_baseline_compare_the_others_again(
+    options: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut desk = Desk::new(&database).await;
+    let pool: PgPool = options.connect_with(database).await.unwrap();
+    let [first, second, third] = three_runs(&mut desk).await;
+    desk.run.clone_from(&first);
+    set_kind(&mut desk, Some("baseline")).await;
+    desk.server.work().await;
+    let old = path_of_results(&mut desk).await;
+
+    // The same figures again concern nobody else.
+    let before = versions(&pool).await;
+    desk.set(&old, as_it_comes(), true).await;
+    desk.set(&old, as_it_comes(), false).await;
+    desk.server.work().await;
+    let own = BTreeSet::from([id_of(&first)]);
+    assert_eq!(asked_since(&pool, &before).await, own);
+
+    let before = versions(&pool).await;
+    desk.set(&old, as_it_comes(), true).await;
+    let new = desk.upload("new.jtl", steady(300).as_bytes()).await;
+    assert_eq!(asked_since(&pool, &before).await, own);
+    desk.server.work().await;
+    let after = versions(&pool).await;
+    assert_ne!(after[&id_of(&first)].1, before[&id_of(&first)].1);
+    let baseline = id_of(&first);
+    for (run, differs) in [(&second, (300, 200, true)), (&third, (300, 400, false))] {
+        let (version, folder) = &after[&id_of(run)];
+        let (version_before, folder_before) = &before[&id_of(run)];
+        assert_eq!(*version, version_before + 1);
+        assert_eq!(folder, folder_before, "the rows stay");
+        let found = medians(against(&mut desk, run).await);
+        assert_eq!(found, Some((baseline, Some(differs))));
+    }
+
+    // Without any figures there is nothing to compare with.
+    desk.run.clone_from(&first);
+    desk.set(&new, as_it_comes(), true).await;
+    desk.server.work().await;
+    assert_eq!(desk.analysis().await["state"], "refused");
+    for run in [&second, &third] {
+        assert_eq!(against(&mut desk, run).await, None);
+    }
+}
+
+/// The results of the desk's run, as a path.
+async fn path_of_results(desk: &mut Desk) -> String {
+    let files = desk.files().await;
+    let mut files = files.as_array().unwrap().iter();
+    let results = files.find(|file| file["name"] == "results.jtl").unwrap();
+    path_of(results)
 }

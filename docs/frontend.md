@@ -189,6 +189,10 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 - `RunResults` shows the numbers, the phases and the limits, on the page of a real run and on the demo, `/demo/checkout/new-run`. The pages around it stay apart, because only one has real files.
 - Figures and verdicts come from the server. The browser never averages a percentile and never judges. The demo has no server, so its made-up run works them out itself, in the same type.
 - The page asks every 2 seconds while a run is analyzed. Until then it shows the last result, and says what is still missing: the analysis, the limits, or a script. Without a script no limit is checked, and the page says that too.
+- When the result has a comparison, it asks every 10 seconds for a finished one too, because another baseline or new limits can come from another page or person. The baseline itself and a campaign without one don't ask. They show such a change when someone comes back to the window.
+- With a new result, it asks for the limits again, because they can be new as well.
+- "Against the baseline" names the run it was compared with, and lists what is clearly better or worse, phase by phase. It names the phases that couldn't be compared, or says that nothing could. It has one line when the scripts differ, and one when the load does. The baseline itself doesn't have it.
+- Slowness that is no incident, such as "Slower with more users", stands under the phases.
 
 **The report**
 
