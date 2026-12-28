@@ -61,10 +61,17 @@ zip = { version = "=9.10.1", default-features = false, features = ["deflate-flat
 allow_attributes_without_reason = "deny"
 unwrap_used = "deny"
 
+# Keeps `target/` small and builds fast. Crash traces still show file and line in our own code.
+[profile.dev]
+debug = "line-tables-only"
+
 # Password hashing is made to be slow, and far too slow without optimisation.
 [profile.dev.package]
 argon2.opt-level = 3
 blake2.opt-level = 3
+
+[profile.dev.package."*"]
+debug = false
 
 # What the browser downloads. See web/scripts/physics.mjs.
 [profile.wasm]
