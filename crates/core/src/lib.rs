@@ -16,10 +16,10 @@ mod typescript;
 
 pub use access::{NotAnId, ProjectId, Role, SessionId, UnknownRole, UserId, WorkspaceId};
 pub use analysis::{
-    AgainstBaseline, Attributed, Breaks, Cascades, Cause, Course, Detected, Figures, Incident,
-    Limit, LimitCheck, Limits, Measure, NotAPercentile, Note, NoteKind, Outage, Outcome,
-    Percentile, Phase, PhaseKind, PhaseSource, Phases, Ramp, SampleKind, SampleOf, Sign, Signal,
-    SlaVerdict, SlaVerdicts, Slas,
+    AgainstBaseline, AnalysisResult, Attributed, Breaks, Cascades, Cause, Course, Detected,
+    Figures, GroupedBy, Incident, Limit, LimitCheck, Limits, MainAction, Measure, MeasuredPhase,
+    NotAPercentile, Note, NoteKind, Outage, Outcome, Percentile, Phase, PhaseKind, PhaseSource,
+    Phases, Ramp, SampleKind, SampleOf, Sign, Signal, SlaVerdict, SlaVerdicts, Slas, TimePoint,
 };
 pub use board::*;
 pub use campaign::{BadName, MAX_NAME_LENGTH, RunKind, UnknownRunKind, clean_name};

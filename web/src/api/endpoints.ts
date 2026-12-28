@@ -15,11 +15,14 @@ import type { Me } from "../generated/Me";
 import type { NewName } from "../generated/NewName";
 import type { NewUpload } from "../generated/NewUpload";
 import type { Project } from "../generated/Project";
+import type { ReadSla } from "../generated/ReadSla";
 import type { Run } from "../generated/Run";
 import type { RunFile } from "../generated/RunFile";
 import type { RunWithFiles } from "../generated/RunWithFiles";
 import type { ScriptResults } from "../generated/script/ScriptResults";
 import type { Session } from "../generated/Session";
+import type { SlaFile } from "../generated/SlaFile";
+import type { Slas } from "../generated/analysis/Slas";
 import type { StepOnBoard } from "../generated/StepOnBoard";
 import type { Stepped } from "../generated/Stepped";
 import type { Workspace } from "../generated/Workspace";
@@ -63,6 +66,11 @@ export function createApi(client: Client) {
       read<Campaign>(await client("POST", `/api/projects/${of(project)}/campaigns`, { name })),
     renameCampaign: async (id: string, name: string) =>
       read<Campaign>(await client("PUT", `/api/campaigns/${of(id)}`, { name } satisfies NewName)),
+    saveSla: async (campaign: string, body: Slas) =>
+      read<Campaign>(await client("PUT", `/api/campaigns/${of(campaign)}/sla`, body)),
+    /** Saves nothing. */
+    readSla: async (campaign: string, body: SlaFile) =>
+      read<ReadSla>(await client("POST", `/api/campaigns/${of(campaign)}/sla/read`, body)),
     runs: async (campaign: string) =>
       read<ListedRun[]>(await client("GET", `/api/campaigns/${of(campaign)}/runs`)),
     run: async (id: string) => read<RunWithFiles>(await client("GET", `/api/runs/${of(id)}`)),

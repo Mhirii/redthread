@@ -1,5 +1,6 @@
 /* The made-up run of the "New run" page: the checkout after its fix. */
-import type { Points, RunResults, Sla } from "../results";
+import type { Slas } from "../../generated/analysis/Slas";
+import type { Points, RunResults } from "../results";
 
 const MINUTE = 60_000;
 const LASTS = 60 * MINUTE;
@@ -66,7 +67,10 @@ function measured(): Points {
   };
 }
 
-const SLA: Sla = { average: 1_000, p90: 2_000, failed: 0.01 };
+const SLA: Slas = {
+  default: { average: 1_000, percentiles: { 90: 2_000 }, error_rate: 10_000 },
+  overrides: { Export: { average: 5_000, percentiles: { 90: 10_000 }, error_rate: null } },
+};
 
 /** What was measured is the same in both. The first run has nothing before it. */
 export function newRun(first: boolean): RunResults {
@@ -86,13 +90,7 @@ export function newRun(first: boolean): RunResults {
       { name: "Checkout", average: 560, p90: 1_200, failed: 0.002 },
       { name: "Payment", average: 480, p90: 1_000, failed: 0.003 },
       { name: "Refund", average: 1_400, p90: 2_900, failed: 0.004 },
-      {
-        name: "Export",
-        average: 3_100,
-        p90: 6_000,
-        failed: 0,
-        ...(first ? {} : { own: { average: 5_000, p90: 10_000 } }),
-      },
+      { name: "Export", average: 3_100, p90: 6_000, failed: 0 },
     ],
     files: [
       {

@@ -3,6 +3,7 @@
 //! Every function takes an [`AuthContext`], except the ones that have no user yet or never will:
 //! login, refresh, the [`Operator`]'s commands and the jobs.
 
+mod analyzing;
 mod auth;
 mod board;
 mod campaigns;
@@ -23,15 +24,17 @@ mod workspaces;
 use redthread_core::{BadName, OpError, UndoError};
 use redthread_storage::{StorageError, Store};
 
+pub use analyzing::Queries;
 pub use auth::{AuthContext, LOGIN_WINDOW, Login, Tokens};
 pub use board::Step;
-pub use campaigns::{Campaign, Run};
+pub use campaigns::{Campaign, CampaignSla, Run};
 pub use files::{Download, File, Files, RunScript};
 pub use live::{BoardChange, BoardEvent, BoardPage, OpenPage};
 pub use operator::{Operator, OperatorError, WorkerJobs};
 pub use password::{MIN_PASSWORD_LENGTH, WeakPassword};
 pub use projects::Project;
 pub use reading::Reading;
+pub use redthread_analysis::SlaError;
 pub use redthread_ingest::Limits;
 pub use redthread_storage::ObjectError;
 pub use sessions::Session;
@@ -83,6 +86,8 @@ pub enum ServiceError {
     Board(#[from] OpError),
     #[error(transparent)]
     Undo(#[from] UndoError),
+    #[error("these can't be the limits of a campaign")]
+    BadLimits,
     #[error(transparent)]
     Files(#[from] ObjectError),
     #[error(transparent)]

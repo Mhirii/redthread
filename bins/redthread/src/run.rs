@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use jiff::SignedDuration;
 use redthread_api::{PublicUrl, ReplacedText, WebSettings};
-use redthread_service::{Files, Health, JwtKey, Limits, Reading, Service, WorkerJobs};
+use redthread_service::{Files, Health, JwtKey, Limits, Queries, Reading, Service, WorkerJobs};
 use redthread_storage::queue::{WorkerSettings, run_worker};
 use redthread_storage::{Objects, S3, S3Settings, Store};
 use tokio::net::TcpListener;
@@ -206,6 +206,12 @@ async fn run_jobs(
     };
     let session_retention = SignedDuration::from_hours(24 * i64::from(work.session_retention_days));
     let upload_retention = SignedDuration::from_hours(24 * i64::from(work.upload_retention_days));
+    let queries = Queries {
+        memory: usize::try_from(work.query_memory_mb)
+            .unwrap_or(usize::MAX)
+            .saturating_mul(1 << 20),
+        disk: u64::from(work.query_disk_gb) * GB,
+    };
     while !*stop.borrow() {
         let jobs = WorkerJobs {
             store: store.clone(),
@@ -213,6 +219,7 @@ async fn run_jobs(
             objects: Arc::clone(objects),
             upload_retention,
             reading: reading.clone(),
+            queries,
             stop: stop.clone(),
         };
         let reporter = jobs.clone();

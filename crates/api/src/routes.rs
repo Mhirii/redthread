@@ -104,6 +104,16 @@ pub(crate) fn routes() -> Vec<Route<AppState>> {
             put(campaigns::rename_campaign),
         ),
         closed(
+            Method::PUT,
+            "/api/campaigns/{id}/sla",
+            put(campaigns::set_sla),
+        ),
+        closed(
+            Method::POST,
+            "/api/campaigns/{id}/sla/read",
+            post(campaigns::read_sla),
+        ),
+        closed(
             Method::GET,
             "/api/campaigns/{id}/runs",
             get(campaigns::runs),
@@ -172,6 +182,7 @@ pub(crate) fn routes() -> Vec<Route<AppState>> {
             put(files::set_read_settings),
         ),
         closed(Method::GET, "/api/runs/{id}/script", get(files::script)),
+        closed(Method::GET, "/api/runs/{id}/analysis", get(files::analysis)),
         closed(
             Method::PUT,
             "/api/runs/{id}/script/labels",

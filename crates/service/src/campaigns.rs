@@ -1,5 +1,6 @@
 use jiff::Timestamp;
-use redthread_core::{CampaignId, ProjectId, Role, RunId, RunKind, clean_name};
+use redthread_analysis::{SlaError, read_slas};
+use redthread_core::{CampaignId, ProjectId, Role, RunId, RunKind, Slas, clean_name};
 use redthread_storage::{CampaignRow, RunFiles, RunRow};
 
 use crate::{AuthContext, Result, Service, ServiceError};
@@ -9,6 +10,17 @@ pub struct Campaign {
     pub id: CampaignId,
     pub project: ProjectId,
     pub name: String,
+    /// Empty without limits, and for a viewer, who may not know them.
+    pub sla: Option<CampaignSla>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct CampaignSla {
+    pub rules: Slas,
+    /// Whether a person said that they fit. Until then they count as not set.
+    pub confirmed: bool,
+    /// The campaign they were copied from, until a person confirms them.
+    pub from: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -38,13 +50,19 @@ impl Run {
     }
 }
 
-impl From<CampaignRow> for Campaign {
-    fn from(row: CampaignRow) -> Self {
-        Self {
-            id: row.id,
-            project: row.project,
-            name: row.name,
-        }
+fn read(row: CampaignRow, role: Role) -> Campaign {
+    let confirmed = row.slas_confirmed;
+    let from = row.slas_from.filter(|_| !confirmed);
+    let slas = row.slas.filter(|_| role.includes(Role::Edit));
+    Campaign {
+        id: row.id,
+        project: row.project,
+        name: row.name,
+        sla: slas.map(|rules| CampaignSla {
+            rules,
+            confirmed,
+            from,
+        }),
     }
 }
 
@@ -70,9 +88,10 @@ impl Service {
     ) -> Result<Campaign> {
         let row = self.store.campaign(campaign).await?;
         let found = row.ok_or(ServiceError::NotFound)?;
-        self.require_project_role(context, found.project, needed)
+        let project = self
+            .require_project_role(context, found.project, needed)
             .await?;
-        Ok(found.into())
+        Ok(read(found, project.role))
     }
 
     /// A viewer may not know that a run exists, so for them a role that is too low also answers
@@ -107,10 +126,12 @@ impl Service {
         context: &AuthContext,
         project: ProjectId,
     ) -> Result<Vec<Campaign>> {
-        self.require_project_role(context, project, Role::View)
-            .await?;
+        let role = self
+            .require_project_role(context, project, Role::View)
+            .await?
+            .role;
         let rows = self.store.campaigns(project).await?;
-        Ok(rows.into_iter().map(Campaign::from).collect())
+        Ok(rows.into_iter().map(|row| read(row, role)).collect())
     }
 
     pub async fn campaign(&self, context: &AuthContext, campaign: CampaignId) -> Result<Campaign> {
@@ -131,7 +152,7 @@ impl Service {
             .store
             .add_campaign(project, name, context.user())
             .await?;
-        let created = Campaign::from(row.ok_or(ServiceError::NotFound)?);
+        let created = read(row.ok_or(ServiceError::NotFound)?, Role::Edit);
         tracing::info!(user = %context.user(), campaign = %created.id, "campaign created");
         Ok(created)
     }
@@ -147,7 +168,38 @@ impl Service {
         let name = clean_name(name)?;
         let row = self.store.rename_campaign(campaign, name).await?;
         tracing::info!(user = %context.user(), %campaign, "campaign renamed");
-        Ok(row.ok_or(ServiceError::NotFound)?.into())
+        Ok(read(row.ok_or(ServiceError::NotFound)?, Role::Edit))
+    }
+
+    /// Saves the limits of all runs of a campaign. From then on they count.
+    pub async fn set_sla(
+        &self,
+        context: &AuthContext,
+        campaign: CampaignId,
+        rules: &Slas,
+    ) -> Result<Campaign> {
+        self.require_campaign_role(context, campaign, Role::Edit)
+            .await?;
+        // Postgres can't store a zero character.
+        let broken = |name: &String| name.trim().is_empty() || name.contains('\0');
+        if rules.is_empty() || rules.overrides.keys().any(broken) {
+            return Err(ServiceError::BadLimits);
+        }
+        let row = self.store.set_slas(campaign, rules).await?;
+        tracing::info!(user = %context.user(), %campaign, "limits saved");
+        Ok(read(row.ok_or(ServiceError::NotFound)?, Role::Edit))
+    }
+
+    /// Turns the YAML of `docs/pipeline.md` into limits, and saves nothing.
+    pub async fn read_sla(
+        &self,
+        context: &AuthContext,
+        campaign: CampaignId,
+        text: &str,
+    ) -> Result<Result<Slas, SlaError>> {
+        self.require_campaign_role(context, campaign, Role::Edit)
+            .await?;
+        Ok(read_slas(text))
     }
 
     /// Only for editors. A client gets the runs of public cards with the board.

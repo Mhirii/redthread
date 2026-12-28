@@ -589,10 +589,15 @@ async fn a_file_goes_through_two_servers_and_s3(_: PgPoolOptions, database: PgCo
         let found = one.client.get(run).await.json();
         let files = found["files"].as_array().unwrap().iter();
         let states: Vec<_> = files.map(|f| &f["state"]).collect();
-        states == ["refused", "read", "read"] && found["script"]["state"] == "read"
+        let analysis = one.client.get(&format!("{run}/analysis")).await.json();
+        states == ["refused", "read", "read"]
+            && found["script"]["state"] == "read"
+            && analysis["state"] == "read"
     })
     .await;
     let answer = one.client.get(&format!("{run}/script")).await;
+    assert!(answer.body.contains("marked-label"), "{}", answer.body);
+    let answer = one.client.get(&format!("{run}/analysis")).await;
     assert!(answer.body.contains("marked-label"), "{}", answer.body);
 
     let bucket = &storage[1].1;
@@ -612,6 +617,19 @@ async fn a_file_goes_through_two_servers_and_s3(_: PgPoolOptions, database: PgCo
         assert_eq!(trace(&work, "reading started"), asked, "one trace");
         assert!(asked.contains(|c| c != '0'));
     }
+    // The analysis is asked for by the last of several jobs, so by one of the uploads.
+    let traces = |log: &str, message: &str| -> Vec<String> {
+        let lines = log.lines().filter(|line| line.contains(message));
+        let entries = lines.map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap());
+        let trace =
+            |entry: serde_json::Value| entry["span"]["trace_id"].as_str().map(str::to_owned);
+        entries.filter_map(trace).collect()
+    };
+    let (uploads, analyses) = (
+        traces(&requests, "upload finished"),
+        traces(&work, "analysis started"),
+    );
+    assert!(!analyses.is_empty() && analyses.iter().all(|trace| uploads.contains(trace)));
     let logs = requests + &work;
     let sent = collector.received();
     for span in [
@@ -620,6 +638,9 @@ async fn a_file_goes_through_two_servers_and_s3(_: PgPoolOptions, database: PgCo
         "read file",
         "match file",
         "store result",
+        "write rows",
+        "query rows",
+        "store analysis",
     ] {
         assert!(sent.contains(span), "no span {span}");
     }
@@ -629,6 +650,8 @@ async fn a_file_goes_through_two_servers_and_s3(_: PgPoolOptions, database: PgCo
         "redthread.files.read",
         "redthread.files.waiting",
         "redthread.s3.duration",
+        "redthread.job.duration",
+        "redthread.query.memory",
     ] {
         assert!(sent.contains(metric), "no metric {metric}");
     }

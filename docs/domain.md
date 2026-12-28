@@ -74,7 +74,7 @@ The AI gives this in the chat and files it as a request. The engineer publishes 
 - History and live updates skip hidden changes. Viewers get no position numbers of the board, so there are no gaps to notice.
 - A viewer asking for a hidden item gets the same "not found" as for one that never existed.
 - Red threads are drawn per person from the items they can see. If a step is hidden, the thread runs between the visible ones.
-- Of a campaign, a viewer gets its name and what is public on its board. They learn of a run only through a public card: its name and type, and its number only when it has no name. The number of any other run would tell how many there are.
+- Of a campaign, a viewer gets its name and what is public on its board. They learn of a run only through a public card: its name and type, and its number only when it has no name. The number of any other run would tell how many there are. The limits of a campaign are left out.
 - Whoever stands behind something public, as its author or by checking it, is named to viewers too. So is the day it was added.
 - Viewers get no raw files, SQL or run-wide data, only what is on public cards. Otherwise they could find a hidden problem in the data itself.
 
@@ -393,6 +393,30 @@ pub enum PhaseSource { Plan, OffPlan, Threads, Unknown }
 pub struct Phases {
     pub phases: Vec<Phase>, // one after the other, over the whole run
     pub source: PhaseSource,
+}
+
+/// By label when there is no script that can be used.
+pub enum GroupedBy { Script, Label }
+
+pub struct MeasuredPhase { pub phase: Phase, pub figures: Vec<Figures> }
+
+/// 10 s of a run.
+pub struct TimePoint {
+    pub at: Timestamp,
+    pub users: Option<u64>,
+    pub p90: Option<Millis>,
+}
+
+/// The user action with the most samples.
+pub struct MainAction { pub of: SampleOf, pub kind: SampleKind, pub points: Vec<TimePoint> }
+
+/// What the analysis of a run stores in S3 and the page shows.
+pub struct AnalysisResult {
+    pub grouped_by: GroupedBy,
+    pub source: PhaseSource,
+    pub phases: Vec<MeasuredPhase>,
+    pub figures: Vec<Figures>, // of the whole run
+    pub main: Option<MainAction>,
 }
 
 /// A time in which nearly everything failed.

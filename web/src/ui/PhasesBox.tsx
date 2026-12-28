@@ -1,12 +1,13 @@
 import { useRef, useState } from "react";
 
-import type { RunResults, Sla } from "../api/results";
+import type { RunResults } from "../api/results";
 import { amountText } from "../board/amounts";
+import type { Slas } from "../generated/analysis/Slas";
 import { fill, text } from "../text/en";
 import { hour } from "../text/when";
 import { boxLook } from "./box";
 import { Button } from "./Button";
-import { limitsOf, numbersOf } from "./measured";
+import { isOver, limitsOf, numbersOf } from "./measured";
 import { PhaseEdges } from "./PhaseEdges";
 import { RunChart } from "./RunChart";
 import { Table } from "./Table";
@@ -22,15 +23,14 @@ function since(millis: number) {
 }
 
 /** The run over its time, and its numbers in each phase. Both come from the same points. */
-export function PhasesBox({ run, sla }: { run: RunResults; sla: Sla | null }) {
+export function PhasesBox({ run, sla }: { run: RunResults; sla: Slas | null }) {
   const { start, lasts, main, points, phases } = run;
   const title = useRef<HTMLHeadingElement>(null);
   const [moved, setMoved] = useState<readonly number[] | null>(null);
   const edges = moved ?? run.edges;
   const numbers = numbersOf(points, edges, lasts);
   const names = phases.map((kind) => words.kinds[kind]);
-  const action = run.actions.find(({ name }) => name === main);
-  const limits = sla ? limitsOf(action ?? {}, sla) : null;
+  const limits = sla ? limitsOf(main, sla) : null;
   const p90 = fill(words.p90, { action: main });
   return (
     <section aria-labelledby="phases" className={`flex flex-col gap-3 ${boxLook}`}>
@@ -83,14 +83,14 @@ export function PhasesBox({ run, sla }: { run: RunResults; sla: Sla | null }) {
                 slow === null
                   ? words.none
                   : amountText({ type: "time", millis: Math.round(slow / 10) * 10 }),
-              wrong: limits !== null && slow !== null && slow > limits.p90,
+              wrong: limits !== null && slow !== null && isOver(slow, limits.p90),
             },
             {
               value:
                 failed === null
                   ? words.none
                   : fill(text.board.values.share, { number: (failed * 100).toFixed(2) }),
-              wrong: limits !== null && failed !== null && failed > limits.failed,
+              wrong: limits !== null && failed !== null && isOver(failed, limits.failed),
             },
           ],
         }))}

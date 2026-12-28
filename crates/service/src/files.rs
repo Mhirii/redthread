@@ -9,6 +9,7 @@ use redthread_core::{
     clean_name, part_count, part_length,
 };
 use redthread_storage::{Bytes, FileRow, NewFile, ObjectError, Objects};
+use serde_json::Value;
 use tracing::Instrument;
 use uuid::Uuid;
 
@@ -366,6 +367,34 @@ impl Service {
                 };
                 download.first = Some(download.read().await?);
                 return Ok(download);
+            }
+        }
+        Err(ServiceError::NotFound)
+    }
+
+    /// Whether the analysis of a run is up to date, and the last result, which is an
+    /// `AnalysisResult`. It goes out as it was stored, also when an older version wrote it. No
+    /// state when the run has no results.
+    pub async fn analysis(
+        &self,
+        context: &AuthContext,
+        run: RunId,
+    ) -> Result<(Option<ReadingState>, Option<Value>)> {
+        self.require_run_role(context, run).await?;
+        let objects = &self.files.objects;
+        // A newer result can replace the object between the two questions.
+        for _ in 0..2 {
+            let Some(found) = self.store.analysis_state(run).await? else {
+                return Ok((None, None));
+            };
+            let Some(key) = found.object_key else {
+                return Ok((Some(found.state), None));
+            };
+            if let Some(size) = objects.size(&key).await? {
+                let text = objects.read(&key, 0..size).await?;
+                let result = serde_json::from_slice(&text)
+                    .map_err(|_| ServiceError::Internal("a stored result can't be read"))?;
+                return Ok((Some(found.state), Some(result)));
             }
         }
         Err(ServiceError::NotFound)

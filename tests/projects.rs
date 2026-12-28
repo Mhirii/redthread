@@ -70,7 +70,7 @@ async fn edit_creates_and_view_does_not(_: PgPoolOptions, database: PgConnectOpt
     let body = json!({ "name": "Spring release" });
     let campaign = create(&mut editor, &campaigns, body.clone()).await;
     let expected = json!({
-        "id": campaign, "project": project["id"], "name": "Spring release"
+        "id": campaign, "project": project["id"], "name": "Spring release", "sla": null
     });
     let campaign_path = format!("/api/campaigns/{campaign}");
     assert_eq!(editor.get(&campaign_path).await.json(), expected);

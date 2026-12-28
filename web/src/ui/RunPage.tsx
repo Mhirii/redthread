@@ -5,6 +5,7 @@ import { fill, text } from "../text/en";
 import { LOADING_WAITS } from "../theme/times";
 import { AboutRun } from "./AboutRun";
 import { BoardLink } from "./BoardLink";
+import { CampaignSla } from "./CampaignSla";
 import { CantShow } from "./CantShow";
 import { DropArea } from "./DropArea";
 import { GuessedForYou } from "./GuessedForYou";
@@ -53,6 +54,7 @@ export function RunPage({ run: id }: { run: string }) {
           <div className="flex min-w-0 flex-col gap-6 lg:col-span-3">
             {script ? <ScriptState run={id} script={script} files={files} /> : null}
             <AboutRun run={run} files={files} />
+            <CampaignSla campaign={campaign.data} />
             <GuessedForYou files={files} />
           </div>
         </div>

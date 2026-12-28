@@ -11,6 +11,7 @@ use crate::{Amount, ElementId, Millis, Ratio, Skipped, TimeWindow, Timestamp};
 /// the row of a user action holds the time of its requests.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum SampleKind {
     UserAction,
     Request,
@@ -24,6 +25,7 @@ pub struct NotAPercentile;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "u8")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Percentile(u8);
 
 impl Percentile {
@@ -54,6 +56,7 @@ impl TryFrom<u8> for Percentile {
 /// Where samples come from.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum SampleOf {
     Element(ElementId),
     /// A label that no element of the script has.
@@ -62,6 +65,7 @@ pub enum SampleOf {
 
 /// The samples of one element in a part of a run.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Figures {
     pub of: SampleOf,
     pub kind: SampleKind,
@@ -97,6 +101,7 @@ impl Figures {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum PhaseKind {
     /// Before the first level.
     RampUp,
@@ -111,6 +116,7 @@ pub enum PhaseKind {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Phase {
     pub kind: PhaseKind,
     pub window: TimeWindow,
@@ -121,6 +127,7 @@ pub struct Phase {
 /// What the phases of a run go by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum PhaseSource {
     /// The load in the script.
     Plan,
@@ -137,6 +144,62 @@ pub struct Phases {
     /// One after the other, over the whole run.
     pub phases: Vec<Phase>,
     pub source: PhaseSource,
+}
+
+/// What the rows of a run are grouped by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum GroupedBy {
+    /// The elements of the script.
+    Script,
+    /// There is no script that can be used.
+    Label,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct MeasuredPhase {
+    pub phase: Phase,
+    pub figures: Vec<Figures>,
+}
+
+/// 10 s of a run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct TimePoint {
+    /// Their start.
+    pub at: Timestamp,
+    /// The most at one time. `None` when the results don't say.
+    pub users: Option<u64>,
+    /// Of the samples that start in them. `None` without any.
+    pub p90: Option<Millis>,
+}
+
+/// The one user action that the chart of a run shows.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct MainAction {
+    pub of: SampleOf,
+    /// Without user actions, it is something else.
+    pub kind: SampleKind,
+    /// One after the other, over the whole run.
+    pub points: Vec<TimePoint>,
+}
+
+/// What the analysis of a run shows. It is stored, so a new field needs a default for older ones.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct AnalysisResult {
+    pub grouped_by: GroupedBy,
+    /// What the phases go by.
+    pub source: PhaseSource,
+    /// One after the other, over the whole run.
+    pub phases: Vec<MeasuredPhase>,
+    /// Of the whole run.
+    pub figures: Vec<Figures>,
+    /// `None` without rows.
+    pub main: Option<MainAction>,
 }
 
 /// A time in which nearly everything failed, so nothing says that one request took others along.
@@ -190,6 +253,7 @@ pub enum Limit {
 
 /// The limits of a user action or a request. What isn't there isn't checked.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Limits {
     pub average: Option<Millis>,
     pub percentiles: BTreeMap<Percentile, Millis>,
@@ -219,11 +283,20 @@ impl Limits {
 
 /// What a client agrees on for a test.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Slas {
     /// For every transaction: a user action that is in no other one, or a request in none.
     pub default: Limits,
     /// By the name of a user action or a request.
     pub overrides: BTreeMap<String, Limits>,
+}
+
+impl Slas {
+    /// Whether nothing at all is limited.
+    pub fn is_empty(&self) -> bool {
+        let mut all = self.overrides.values().chain([&self.default]);
+        all.all(|limits| limits.list().is_empty())
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -417,5 +490,33 @@ impl AgainstBaseline {
             self.users.max(self.baseline_users),
         );
         fewer == 0 || more * 10 <= fewer * 11
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Limits, Millis, Percentile, Ratio, Slas};
+
+    #[test]
+    fn limits_read_back_as_written() {
+        let limits = Limits {
+            average: None,
+            percentiles: [(Percentile::P90, Millis(2_000))].into(),
+            error_rate: Some(Ratio::new(10_000).unwrap()),
+        };
+        let slas = Slas {
+            default: Limits::default(),
+            overrides: [("Pay".to_owned(), limits)].into(),
+        };
+        let text = serde_json::to_string(&slas).unwrap();
+        let expected = concat!(
+            r#"{"default":{"average":null,"percentiles":{},"error_rate":null},"#,
+            r#""overrides":{"Pay":{"average":null,"percentiles":{"90":2000},"error_rate":10000}}}"#
+        );
+        assert_eq!(text, expected);
+        assert_eq!(serde_json::from_str::<Slas>(&text).unwrap(), slas);
+        assert!(serde_json::from_str::<Slas>(&text.replace("90", "101")).is_err());
+        assert!(!slas.is_empty());
+        assert!(Slas::default().is_empty());
     }
 }

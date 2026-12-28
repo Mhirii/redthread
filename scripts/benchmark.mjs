@@ -24,7 +24,12 @@ const PROGRAMS = [
     in: "crates/script",
     title: "Match it, and check its dependencies",
   },
-  { name: "analyze", crate: "analysis", in: "crates/analysis", title: "Analyse it" },
+  {
+    name: "analyze",
+    crate: "analysis",
+    in: "crates/analysis",
+    title: "From the last file read to the incidents, without Postgres and S3",
+  },
   {
     name: "open_board",
     crate: "tests",

@@ -5,9 +5,9 @@ use std::collections::BTreeMap;
 use datafusion::arrow::array::{Array, Int64Array};
 use datafusion::arrow::record_batch::RecordBatch;
 use datafusion::common::ScalarValue;
-use redthread_core::{Figures, Millis, Percentile, SampleKind, SampleOf, TimeWindow};
+use redthread_core::{Figures, Millis, Percentile, SampleKind, SampleOf, TimeWindow, Timestamp};
 
-use crate::read::{integers, texts};
+use crate::read::{integers, texts, times};
 use crate::run::{down_to_bucket, up_to_bucket};
 use crate::{Error, Run};
 
@@ -63,6 +63,60 @@ impl Method for DefaultMethod {
     }
 }
 
+const OVER_TIME: &str = "
+    SELECT bucket, elapsed, samples
+    FROM counts
+    WHERE kind = $kind AND element IS NOT DISTINCT FROM $element
+        AND label IS NOT DISTINCT FROM $label
+    ORDER BY bucket, elapsed";
+
+impl Run {
+    /// A percentile of one element or label, for each 10 s in which samples of it started.
+    pub(crate) async fn over_time(
+        &self,
+        of: &SampleOf,
+        kind: SampleKind,
+        percentile: Percentile,
+    ) -> Result<BTreeMap<Timestamp, Millis>, Error> {
+        let (element, label) = match of {
+            SampleOf::Element(element) => (Some(element.to_string()), None),
+            SampleOf::Label(label) => (None, Some(label.clone())),
+        };
+        let kind = match kind {
+            SampleKind::UserAction => "transaction",
+            SampleKind::Request => "request",
+            SampleKind::Unknown => "unknown",
+        };
+        let values = vec![
+            ("kind", ScalarValue::from(kind)),
+            ("element", ScalarValue::Utf8(element)),
+            ("label", ScalarValue::Utf8(label)),
+        ];
+        let table = self.context.sql(OVER_TIME).await?;
+        let mut buckets: BTreeMap<Timestamp, Vec<(u64, u64)>> = BTreeMap::new();
+        for batch in table.with_param_values(values)?.collect().await? {
+            let at = times(&batch, 0)?;
+            let (elapsed, samples) = (integers(&batch, 1)?, integers(&batch, 2)?);
+            for row in 0..batch.num_rows() {
+                let bucket = buckets.entry(Timestamp::from_millis(at.value(row)));
+                let count = (count(&elapsed, row), count(&samples, row));
+                bucket.or_default().push(count);
+            }
+        }
+        let buckets = buckets.into_iter();
+        Ok(buckets
+            .map(|(at, times)| {
+                let samples = times.iter().map(|(_, samples)| samples).sum();
+                (at, Millis(nearest_rank(&times, samples, percentile)))
+            })
+            .collect())
+    }
+}
+
+fn count(column: &Int64Array, row: usize) -> u64 {
+    u64::try_from(column.value(row)).unwrap_or(0)
+}
+
 /// The time between the two in which the test ran.
 fn length(run: &Run, start: i64, end: i64) -> Millis {
     let Some(span) = run.span() else {
@@ -88,7 +142,6 @@ fn lines(batch: &RecordBatch) -> Result<Vec<Line>, Error> {
         integers(batch, 4)?,
         integers(batch, 5)?,
     );
-    let count = |column: &Int64Array, row: usize| u64::try_from(column.value(row)).unwrap_or(0);
     let line = |row: usize| {
         let of = if elements.is_valid(row) {
             let id = elements.value(row).parse();

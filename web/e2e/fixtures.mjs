@@ -137,7 +137,9 @@ export const jtl = (name, lines) => ({
   buffer: Buffer.from(`timeStamp,elapsed,label,threadName,success\n${lines.join("\n")}\n`),
 });
 
-export const choose = (page, ...files) => page.locator("input[type=file]").setInputFiles(files);
+/** The files of a run. The limits further down take a file too. */
+export const choose = (page, ...files) =>
+  page.locator("input[type=file][multiple]").setInputFiles(files);
 
 /** Lands on a run without files. */
 export async function openRun(page, email) {

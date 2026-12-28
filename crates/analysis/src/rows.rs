@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::io::{Read, Seek, Write};
 use std::rc::Rc;
 
+use redthread_core::ElementId;
 use redthread_ingest::jmx::clean_label;
 use redthread_ingest::jtl::{self, Row, Settings, Summary};
 use redthread_script::{Checked, Checker, Dependencies, Labels, Match, Matcher, Script};
@@ -31,6 +32,7 @@ pub struct RunWriter<'a, W: Write + Send> {
     rows: Table<W, Rows>,
     needs: Table<W, Needs>,
     files: u32,
+    chosen: Vec<(String, ElementId)>,
 }
 
 impl<'a, W: Write + Send> RunWriter<'a, W> {
@@ -46,7 +48,13 @@ impl<'a, W: Write + Send> RunWriter<'a, W> {
             rows: Table::new(rows)?,
             needs: Table::new(needs)?,
             files: 0,
+            chosen: Vec::new(),
         })
+    }
+
+    /// Takes what people said about labels, for the files that are added from now on.
+    pub fn choose(&mut self, labels: Vec<(String, ElementId)>) {
+        self.chosen = labels;
     }
 
     /// Adds one file of results. The first one has the number 0. After an error, both Parquet
@@ -57,6 +65,7 @@ impl<'a, W: Write + Send> RunWriter<'a, W> {
         settings: &Settings,
     ) -> Result<FileRead, Error> {
         let mut matcher = Matcher::new(self.script);
+        matcher.choose(self.chosen.iter().cloned());
         let mut file = File {
             number: self.files,
             checker: Checker::new(self.script, self.dependencies),

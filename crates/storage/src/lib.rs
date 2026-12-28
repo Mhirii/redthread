@@ -1,6 +1,7 @@
 //! Postgres, S3, the job queue and migrations.
 
 mod accounts;
+mod analyses;
 mod attempts;
 mod board;
 mod campaigns;
@@ -23,6 +24,7 @@ use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 
 pub use accounts::{Account, NewAccountError};
+pub use analyses::{Analysis, AnalysisId, AnalysisKeys, AnalysisState};
 pub use attempts::{AttemptId, AttemptLimits};
 pub use board::OpenBoard;
 pub use bytes::Bytes;

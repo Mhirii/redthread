@@ -51,6 +51,12 @@ Try hard first, then fail clearly.
 - **Several results** are added up. Labels lose their tokens first, so `/x?token=a` and `/x?token=b` become one.
 - The answer is one file in S3. The one before stays available until the next is ready.
 
+**Analysis of a run**
+
+- One job per run, after its files are read and its script is matched, and again whenever one of these changes. It stores the rows as Parquet, then phases, figures, and users and p90 for every 10 s of the user action with the most samples.
+- Without a script, or with one that can't be used, rows are grouped by label, and the result says so. With two possible main scripts, it waits for the choice.
+- A late result is dropped, and rows and results that nothing needs are deleted. Tries and waits are those of a file.
+
 **Hostile files**
 
 Anything uploaded or typed may be an attack.
@@ -112,10 +118,11 @@ Tools disagree on percentiles, and people will compare. The method is a setting 
 - A limit may be reached, not passed. With fewer than 20 samples, the answer is "too few to say".
 - The verdict is for the whole run, with each phase next to it.
 - Metrics: average, p90 and error rate by default; p95 and other percentiles optional.
-- **Required before analysis.** There are no built-in values. Files are parsed right away, but SLA checks and detection wait until SLAs are set.
-- Ask once, not at every upload: SLAs are set on the campaign and apply to all its runs. A new campaign starts with those of the project's last one, to confirm or change.
+- **Required for a verdict.** There are no built-in values. Files are parsed and phases and figures are shown right away, but SLA checks and detection wait until SLAs are set.
+- Ask once, not at every upload: SLAs are set on the campaign and apply to all its runs. One limit is enough, and what has none isn't checked.
+- A new campaign starts with a copy from the project's newest campaign with confirmed SLAs, and shows its name. **Until a person saves the copy, it counts as not set**, and no other campaign copies it.
 - Through MCP, `set_sla` does the same, and a run without SLAs returns a clear error saying so.
-- Set in the UI, or in a YAML file:
+- Set in the UI. A YAML file can fill in the form, and nothing is saved until a person does. A wrong file changes nothing, and the answer names the line:
 
 ```yaml
 default:

@@ -15,6 +15,7 @@ use redthread_core::{
 };
 use redthread_service::{AuthContext, Download, ServiceError};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use ts_rs::TS;
 
 use crate::AppState;
@@ -135,6 +136,16 @@ pub(crate) struct RunScript {
     /// Why there is no answer.
     #[ts(type = "import(\"./script/ScriptRefusal\").ScriptRefusal | null")]
     refusal: Option<ScriptRefusal>,
+}
+
+/// What `/api/runs/{id}/analysis` says.
+#[derive(Serialize, TS)]
+pub(crate) struct RunAnalysis {
+    /// Null when the run has no results.
+    state: Option<RunFileState>,
+    /// The last one, also while a newer one is worked out.
+    #[ts(type = "import(\"./analysis/AnalysisResult\").AnalysisResult | null")]
+    result: Option<Value>,
 }
 
 #[derive(Deserialize, TS)]
@@ -314,6 +325,19 @@ pub(crate) async fn script(
         (header::CONTENT_LENGTH, HeaderValue::from(results.size)),
     ];
     Ok((headers, content(results)).into_response())
+}
+
+pub(crate) async fn analysis(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+    Path(run): Path<String>,
+) -> Result<Json<RunAnalysis>> {
+    let run = id(&run)?;
+    let (state, result) = state.service.analysis(&context, run).await?;
+    Ok(Json(RunAnalysis {
+        state: state.map(RunFileState::from),
+        result,
+    }))
 }
 
 fn content(download: Download) -> Stream {

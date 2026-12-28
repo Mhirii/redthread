@@ -42,7 +42,7 @@ const REPORT: Duration = Duration::from_secs(15);
 /// Everything about reading that the operator can set.
 #[derive(Clone, Debug)]
 pub struct Reading {
-    /// Holds one file per job while it is read.
+    /// Holds one file per job while it is read, and the rows of the run that is analyzed.
     pub folder: PathBuf,
     pub jtl: Limits,
     pub jmx: Limits,
@@ -58,7 +58,11 @@ pub(crate) struct Signals {
 }
 
 impl Signals {
-    fn stopped(&self) -> bool {
+    pub(crate) fn broken(&self) -> bool {
+        self.broken.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn stopped(&self) -> bool {
         self.stop.load(Ordering::Relaxed)
     }
 }
@@ -75,6 +79,15 @@ impl Drop for StopWhenDropped {
 pub(crate) struct Watched {
     file: File,
     signals: Signals,
+}
+
+impl Watched {
+    pub(crate) fn new(file: File, signals: &Signals) -> Self {
+        Self {
+            file,
+            signals: signals.clone(),
+        }
+    }
 }
 
 impl Read for Watched {
@@ -115,6 +128,9 @@ pub(crate) enum Trouble {
     /// It was read before, so it isn't the file.
     #[error("a file that was read before can't be read any more")]
     ReadBefore,
+    /// What a query says can hold a label, so this is only its kind.
+    #[error("{0}")]
+    Analysis(&'static str),
 }
 
 impl From<io::Error> for Trouble {
@@ -216,16 +232,13 @@ impl WorkerJobs {
             FileKind::Jtl => self.reading.jtl,
             FileKind::Jmx => self.reading.jmx,
         };
-        let watched = Watched {
-            file,
-            signals: signals.clone(),
-        };
+        let watched = Watched::new(file, signals);
         let span = tracing::info_span!("read file");
         let read = tokio::task::spawn_blocking(move || {
             span.in_scope(|| parse(watched, kind, &settings, limits))
         })
         .await?;
-        if signals.broken.load(Ordering::Relaxed) {
+        if signals.broken() {
             return Err(Trouble::Disk(io::ErrorKind::Other));
         }
         let outcome = match read {
@@ -236,7 +249,12 @@ impl WorkerJobs {
     }
 
     /// Copies the file from S3, and returns it at its start with its hash.
-    async fn fetch(&self, id: FileId, key: &str, size: u64) -> Result<(File, Vec<u8>), Trouble> {
+    pub(crate) async fn fetch(
+        &self,
+        id: FileId,
+        key: &str,
+        size: u64,
+    ) -> Result<(File, Vec<u8>), Trouble> {
         let folder = self.reading.folder.clone();
         // It has no name, so it is gone with the process, however that ends.
         let mut file = tokio::task::spawn_blocking(move || tempfile::tempfile_in(folder)).await??;
@@ -281,10 +299,7 @@ impl WorkerJobs {
         let (copy, _) = fetching
             .instrument(tracing::info_span!("fetch file"))
             .await?;
-        let watched = Watched {
-            file: copy,
-            signals: signals.clone(),
-        };
+        let watched = Watched::new(copy, signals);
         let span = tracing::info_span!("match file");
         let read = tokio::task::spawn_blocking(move || span.in_scope(|| read(watched))).await?;
         read.map_err(|_| Trouble::ReadBefore)

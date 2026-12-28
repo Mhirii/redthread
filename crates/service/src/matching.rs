@@ -15,7 +15,9 @@ use redthread_ingest::{Error, jtl};
 use redthread_script::{
     Checked, Checker, Dependencies, Labels, Match, Matcher, ProblemKind, Reason, Script, unpacked,
 };
-use redthread_storage::{Bytes, Corrections, Matching, MatchingId, ObjectError, StorageError};
+use redthread_storage::{
+    Bytes, Corrections, Matching, MatchingFile, MatchingId, ObjectError, StorageError,
+};
 use tracing::Instrument;
 use uuid::Uuid;
 
@@ -121,9 +123,11 @@ impl WorkerJobs {
         self.objects.finish(key, upload, &tags).await
     }
 
-    async fn match_files(&self, matching: &Matching, signals: &Signals) -> Result<Answer, Trouble> {
-        let files = &matching.files;
-        let corrections = matching.corrections.clone();
+    pub(crate) async fn read_scripts(
+        &self,
+        files: &[MatchingFile],
+        signals: &Signals,
+    ) -> Result<Vec<ScriptFile>, Trouble> {
         let mut scripts = Vec::new();
         for file in files.iter().filter(|file| file.kind == FileKind::Jmx) {
             let limits = self.reading.jmx;
@@ -136,6 +140,13 @@ impl WorkerJobs {
                 jmx,
             });
         }
+        Ok(scripts)
+    }
+
+    async fn match_files(&self, matching: &Matching, signals: &Signals) -> Result<Answer, Trouble> {
+        let files = &matching.files;
+        let corrections = matching.corrections.clone();
+        let scripts = self.read_scripts(files, signals).await?;
         let made = tokio::task::spawn_blocking(move || Model::new(scripts, corrections)).await?;
         let model = match made {
             Ok(model) => Arc::new(model),
@@ -155,7 +166,7 @@ impl WorkerJobs {
     }
 }
 
-struct ScriptFile {
+pub(crate) struct ScriptFile {
     id: FileId,
     name: String,
     chosen: bool,
@@ -163,11 +174,11 @@ struct ScriptFile {
 }
 
 /// The script of a run with everything it includes.
-struct Model {
+pub(crate) struct Model {
     main: FileId,
-    script: Script,
-    dependencies: Dependencies,
-    corrections: Corrections,
+    pub(crate) script: Script,
+    pub(crate) dependencies: Dependencies,
+    pub(crate) corrections: Corrections,
 }
 
 /// What the results of a run add up to.
@@ -185,7 +196,10 @@ struct Totals {
 }
 
 impl Model {
-    fn new(mut scripts: Vec<ScriptFile>, corrections: Corrections) -> Result<Self, ScriptRefusal> {
+    pub(crate) fn new(
+        mut scripts: Vec<ScriptFile>,
+        corrections: Corrections,
+    ) -> Result<Self, ScriptRefusal> {
         let at = main_script(&scripts)?;
         let main = scripts.remove(at);
         // The newest first, so a corrected file replaces the one before it.

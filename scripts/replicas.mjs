@@ -1,7 +1,7 @@
 // Two servers behind plain round-robin and two workers, as real processes: a file is uploaded
 // through both servers, the worker that reads it is killed, and the other one has to come to the
-// same result as an undisturbed reading. And two people change one board through both servers, one
-// of which is stopped on the way.
+// same result as an undisturbed reading, and the same with one that analyzes a run. And two people
+// change one board through both servers, one of which is stopped on the way.
 import { execFileSync, spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtempSync, openAsBlob, statSync } from "node:fs";
@@ -17,7 +17,7 @@ import { binaryPath, buildBinary } from "./dev/binary.mjs";
 import { postgres, s3 } from "./dev/config.mjs";
 import { ensureContainers } from "./dev/docker.mjs";
 import { createDatabase, dropDatabase } from "./dev/postgres.mjs";
-import { createBucket, deleteBucket } from "./dev/s3.mjs";
+import { createBucket, deleteBucket, listKeys } from "./dev/s3.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 /** Enough for a few seconds of reading. */
@@ -219,6 +219,31 @@ async function until(runId, ready) {
   }
 }
 
+/** Waits until the results of a run are analyzed, and returns what they show. */
+async function analyzed(runId) {
+  const deadline = Date.now() + 120_000;
+  for (;;) {
+    const { state, result } = await call("GET", `/api/runs/${runId}/analysis`);
+    if (state === "read") return result;
+    if (Date.now() > deadline || ["refused", "failed"].includes(state)) {
+      throw new Error(`the analysis is ${state}`);
+    }
+    await sleep(100);
+  }
+}
+
+/** Waits until a worker analyzes a run, and returns that worker. */
+async function analyst(runId, workers) {
+  const deadline = Date.now() + 120_000;
+  const started = (line) => line.includes("analysis started") && line.includes(runId);
+  for (;;) {
+    const found = workers.find(({ lines }) => lines.some(started));
+    if (found) return found;
+    if (Date.now() > deadline) throw new Error("no worker started the analysis");
+    await sleep(10);
+  }
+}
+
 function check(right, what) {
   if (!right) throw new Error(what);
   console.log(`  ${what}`);
@@ -259,7 +284,12 @@ try {
   victim.child.kill("SIGKILL");
   const survived = await until(disturbed, ({ state }) => state === "read");
   check(started(victim) === 1 && started(other) === 1, "the other worker took over, once");
+  const read = Date.now();
+  const shown = await analyzed(disturbed);
+  const seconds = ((Date.now() - read) / 1000).toFixed(1);
+  console.log(`  ${seconds} s from the last file read to the result`);
 
+  const third = await start("worker", "worker started");
   const calm = await newRun("Calm");
   await upload(calm, results);
   const undisturbed = await until(calm, ({ state }) => state === "read");
@@ -268,6 +298,19 @@ try {
     `both readings have the same ${survived.outcome.rows} rows`,
   );
 
+  const second = await analyst(calm, [other, third]);
+  second.child.kill("SIGKILL");
+  check(isDeepStrictEqual(await analyzed(calm), shown), "another worker came to the same result");
+  const said = (what, { lines }) =>
+    lines.some((line) => line.includes(what) && line.includes(calm));
+  const others = [other, third].filter((worker) => worker !== second);
+  check(
+    !said("analysis done", second) && others.some((worker) => said("analysis done", worker)),
+    "it was not the one that was killed",
+  );
+  const keys = await listKeys(bucket);
+  const count = (part) => keys.filter((key) => key.includes(`/${part}/${calm}/`)).length;
+  check(count("rows") === 3 && count("analyses") === 1, "S3 holds one set of rows");
   const [{ id: project }] = await call("GET", "/api/projects");
   const [{ id: campaign }] = await call("GET", `/api/projects/${project}/campaigns`);
   const editors = [cookies, bens].map((cookie) => new Editor(campaign, cookie));

@@ -108,6 +108,13 @@ impl Desk {
         assert_eq!(reply.status, 200, "{}", reply.body);
     }
 
+    /// The analysis of the run, as the front end gets it.
+    pub async fn analysis(&mut self) -> Value {
+        let reply = self.editor.get(&format!("{}/analysis", self.run)).await;
+        assert_eq!(reply.status, 200, "{}", reply.body);
+        reply.json()
+    }
+
     pub async fn files(&mut self) -> Value {
         self.editor.get(&self.run).await.json()["files"].clone()
     }

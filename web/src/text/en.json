@@ -350,22 +350,49 @@
       "change": "Change",
       "changeSla": "Change the SLA",
       "fromCampaign": "Taken from this campaign. It counts for all its runs.",
-      "ask": "What is allowed? This is asked once, and counts for every run of this campaign.",
-      "confirm": "Taken from {name}, the last campaign of this project. Change what is different, or save it as it is.",
+      "ask": "What is allowed? This is asked once, and counts for every run of this campaign. An empty field isn't checked.",
+      "confirm": "Taken from {name}. It counts once you save it. Change what is different, or save it as it is.",
       "guess": "from the last campaign",
-      "allowed": "Average {average}, p90 {p90}, errors {failed}.",
-      "own": "{name} may take {limit}.",
+      "earlier": "an earlier campaign of this project",
+      "allowed": {
+        "average": "average {limit}",
+        "percentile": "p{percent} {limit}",
+        "failed": "errors {limit}"
+      },
+      "allowedAll": "All actions: {limits}.",
+      "own": "{name}: {limits}.",
+      "all": "All actions",
       "fields": {
         "average": "Average, ms",
         "p90": "p90, ms",
-        "failed": "Errors, %"
+        "failed": "Errors, %",
+        "others": "Other percentiles, ms"
       },
+      "othersHint": "Such as p95: 4000, p99: 6000.",
+      "action": "Action, as the script calls it",
+      "ownHint": "An empty field takes the limit of all actions.",
+      "newAction": "Another action",
+      "addAction": "Add limits for one action",
+      "remove": "Remove",
+      "file": "Fill in from a YAML file",
+      "filled": "Filled in from the file. Look it over, then save.",
+      "refused": {
+        "not_understood": "Line {line} of the file isn't understood.",
+        "unknown_limit": "Line {line}: {name} isn't a limit. Use avg_ms, p90_ms, another percentile such as p95_ms, or error_rate.",
+        "not_a_time": "Line {line}: {name} needs whole milliseconds, such as 1500.",
+        "not_a_share": "Line {line}: error_rate is a share from 0 to 1, such as 0.01 for 1%.",
+        "no_limit": "There is no limit in this file."
+      },
+      "unchanged": "Nothing was changed.",
       "wrong": {
-        "average": "Write a number above 0, such as 1000.",
-        "p90": "Write a number above 0, such as 2000.",
-        "failed": "Write a number from 0 to 100."
+        "average": "Write a whole number above 0, such as 1000.",
+        "p90": "Write a whole number above 0, such as 2000.",
+        "failed": "Write a number from 0 to 100.",
+        "others": "Write them as p95: 4000, p99: 6000. p90 has a field of its own.",
+        "name": "Write the name of the action. Each one can be here once.",
+        "none": "Set at least one limit."
       },
-      "save": "Save",
+      "save": "Save the SLA",
       "cancel": "Cancel",
       "actions": "p90 of each action",
       "of": "{value} of {limit} s",

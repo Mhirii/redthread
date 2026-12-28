@@ -10,12 +10,14 @@ use crate::board::{
     BoardAction, BoardNews, ChangeBoard, Changed, Say, StepOnBoard, Stepped, WholeBoard,
 };
 use crate::campaigns::{
-    Campaign, DescribeRun, ListedRun, NewName, Project, ProjectWorkspace, Run, RunFileCounts,
+    Campaign, CampaignSla, DescribeRun, ListedRun, NewName, Project, ProjectWorkspace, ReadSla,
+    Run, RunFileCounts, SlaFile,
 };
 use crate::corrections::{AnswerDependency, ChooseLabel};
 use crate::error::{ErrorBody, ErrorCode, InTheWay};
 use crate::files::{
-    FileSettings, NewUpload, RunFile, RunFileKind, RunFileState, RunScript, RunWithFiles,
+    FileSettings, NewUpload, RunAnalysis, RunFile, RunFileKind, RunFileState, RunScript,
+    RunWithFiles,
 };
 use crate::handlers::{
     ChangePassword, LoginRequest, Me, Session, SessionKind, SessionState, Workspace,
@@ -39,6 +41,7 @@ fn files() -> Vec<(String, String)> {
         file::<StepOnBoard>(),
         file::<Stepped>(),
         file::<Campaign>(),
+        file::<CampaignSla>(),
         file::<ChangeBoard>(),
         file::<Changed>(),
         file::<ChangePassword>(),
@@ -55,7 +58,9 @@ fn files() -> Vec<(String, String)> {
         file::<NewUpload>(),
         file::<Project>(),
         file::<ProjectWorkspace>(),
+        file::<ReadSla>(),
         file::<Run>(),
+        file::<RunAnalysis>(),
         file::<RunFileCounts>(),
         file::<RunFile>(),
         file::<RunScript>(),
@@ -65,6 +70,7 @@ fn files() -> Vec<(String, String)> {
         file::<Session>(),
         file::<SessionKind>(),
         file::<SessionState>(),
+        file::<SlaFile>(),
         file::<Workspace>(),
     ]
 }

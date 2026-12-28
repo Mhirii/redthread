@@ -1,11 +1,13 @@
 import { useState } from "react";
 
-import type { Sla } from "../src/api/results";
 import { newRun } from "../src/api/fake/newRun";
+import type { ReadSla } from "../src/generated/ReadSla";
+import type { Slas as Rules } from "../src/generated/analysis/Slas";
 import { Choice } from "../src/ui/Choice";
 import { PhasesBox } from "../src/ui/PhasesBox";
 import { RunChart } from "../src/ui/RunChart";
 import { type PastRun, RunTimeline } from "../src/ui/RunTimeline";
+import { SlaBars } from "../src/ui/SlaBars";
 import { SlaBox } from "../src/ui/SlaBox";
 import { Stats } from "../src/ui/Stats";
 
@@ -56,12 +58,19 @@ const STATES = [
   { value: "first", name: "First run" },
   { value: "last", name: "From the last campaign" },
 ];
-const LAST = { campaign: "Checkout Q2", sla: { average: 800, p90: 1_500, failed: 0.005 } };
+const LAST: { campaign: string; sla: Rules } = {
+  campaign: "Checkout Q2",
+  sla: {
+    default: { average: 800, percentiles: { 90: 1_500, 99: 4_000 }, error_rate: 5_000 },
+    overrides: { Export: { average: null, percentiles: { 90: 9_000 }, error_rate: null } },
+  },
+};
+const REFUSED: ReadSla = { code: "unknown_limit", line: 3, name: "max_ms" };
 
 /** The SLA in one state at a time, because their fields have the same names. */
 export function Slas() {
   const [state, setState] = useState("known");
-  const [sla, setSla] = useState<Sla | null>(run.sla);
+  const [sla, setSla] = useState<Rules | null>(run.sla);
   return (
     <>
       <Choice
@@ -76,10 +85,12 @@ export function Slas() {
       <SlaBox
         key={state}
         sla={sla}
-        actions={run.actions}
         onChange={setSla}
+        onRead={async () => Promise.resolve(REFUSED)}
         {...(state === "last" ? { last: LAST } : {})}
-      />
+      >
+        {sla ? <SlaBars actions={run.actions} sla={sla} /> : null}
+      </SlaBox>
     </>
   );
 }

@@ -22,7 +22,7 @@ use tracing::field::Empty;
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 use uuid::Uuid;
 
-use crate::{MatchingId, ReadingId, Result, StorageError, Store};
+use crate::{AnalysisId, MatchingId, ReadingId, Result, StorageError, Store};
 
 /// The work behind each job. Every job must be safe to run twice.
 pub trait Jobs: Send + Sync + 'static {
@@ -32,6 +32,9 @@ pub trait Jobs: Send + Sync + 'static {
     fn read_file(&self, id: ReadingId) -> impl Future<Output = Result<()>> + Send;
 
     fn match_script(&self, id: MatchingId) -> impl Future<Output = Result<()>> + Send;
+
+    /// Runs one at a time, for all replicas together.
+    fn analyze_run(&self, id: AnalysisId) -> impl Future<Output = Result<()>> + Send;
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -136,6 +139,42 @@ impl TaskHandler for MatchScript {
     }
 }
 
+#[derive(Clone)]
+struct AnalyzeRunWork(Arc<dyn Fn(AnalysisId) -> Work + Send + Sync>);
+
+impl fmt::Debug for AnalyzeRunWork {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("AnalyzeRunWork")
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct AnalyzeRun {
+    run: Uuid,
+    version: i32,
+    trace: Option<String>,
+}
+
+impl TaskHandler for AnalyzeRun {
+    const IDENTIFIER: &'static str = "analyze_run";
+
+    async fn run(self, context: WorkerContext) -> impl IntoTaskHandlerResult {
+        let Some(work) = context.get_ext::<AnalyzeRunWork>() else {
+            return Err("the job has no code".to_owned());
+        };
+        let id = AnalysisId {
+            run: RunId(self.run.as_u128()),
+            version: self.version,
+        };
+        let parent = self.trace.as_deref().and_then(read_trace);
+        observed(Self::IDENTIFIER, parent, (work.0)(id)).await
+    }
+}
+
+/// The jobs in it run one after the other. An analysis takes long, so with more at once, uploads
+/// could be left without a worker.
+const ANALYSES: &str = "analyses";
+
 /// Asks for a file to be read, once the transaction is committed and `wait` is over. Takes the place
 /// of a job for the same file that hasn't started.
 pub(crate) async fn add_reading(
@@ -153,6 +192,7 @@ pub(crate) async fn add_reading(
         ReadFile::IDENTIFIER,
         Json(&job),
         format!("read {}", id.file),
+        None,
         wait,
     )
     .await
@@ -174,6 +214,29 @@ pub(crate) async fn add_matching(
         MatchScript::IDENTIFIER,
         Json(&job),
         format!("match {}", id.run),
+        None,
+        wait,
+    )
+    .await
+}
+
+/// Asks for the analysis of a run, in the same way.
+pub(crate) async fn add_analysis(
+    connection: &mut PgConnection,
+    id: AnalysisId,
+    wait: SignedDuration,
+) -> Result<()> {
+    let job = AnalyzeRun {
+        run: Uuid::from_u128(id.run.0),
+        version: id.version,
+        trace: write_trace(),
+    };
+    add_job(
+        connection,
+        AnalyzeRun::IDENTIFIER,
+        Json(&job),
+        format!("analyze {}", id.run),
+        Some(ANALYSES),
         wait,
     )
     .await
@@ -184,16 +247,18 @@ async fn add_job<T: Serialize + Sync>(
     name: &str,
     job: Json<&T>,
     key: String,
+    queue: Option<&str>,
     wait: SignedDuration,
 ) -> Result<()> {
     sqlx::query(
         "SELECT graphile_worker.add_job(
              identifier => $1, payload => $2::json, job_key => $3,
-             run_at => now() + make_interval(secs => $4))",
+             queue_name => $4, run_at => now() + make_interval(secs => $5))",
     )
     .bind(name)
     .bind(job)
     .bind(key)
+    .bind(queue)
     .bind(wait.as_secs_f64())
     .execute(connection)
     .await?;
@@ -282,6 +347,11 @@ pub async fn run_worker(
         let jobs = Arc::clone(&matcher);
         Box::pin(async move { jobs.match_script(id).await })
     }));
+    let analyst = Arc::clone(&jobs);
+    let analyze_run = AnalyzeRunWork(Arc::new(move |id| {
+        let jobs = Arc::clone(&analyst);
+        Box::pin(async move { jobs.analyze_run(id).await })
+    }));
     let read_file = ReadFileWork(Arc::new(move |id| {
         let jobs = Arc::clone(&jobs);
         Box::pin(async move { jobs.read_file(id).await })
@@ -303,9 +373,11 @@ pub async fn run_worker(
         .add_extension(clean_up)
         .add_extension(read_file)
         .add_extension(match_script)
+        .add_extension(analyze_run)
         .define_job::<CleanUp>()
         .define_job::<ReadFile>()
         .define_job::<MatchScript>()
+        .define_job::<AnalyzeRun>()
         .with_cron(SCHEDULE)
         .map_err(|error| queue_error(&error))?
         .init()

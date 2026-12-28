@@ -190,7 +190,7 @@ async fn several_results_add_up(_: PgPoolOptions, database: PgConnectOptions) {
         none["elements"].as_array().unwrap().len(),
         one["elements"].as_array().unwrap().len()
     );
-    // Each answer replaced the one before.
+    // Each answer replaced the one before, and nothing is left of an analysis without results.
     assert_eq!(desk.server.objects.held(), (0, 4));
 }
 
@@ -253,7 +253,8 @@ async fn included_files_come_from_the_run(_: PgPoolOptions, database: PgConnectO
     );
     let reply = desk.editor.get(&format!("{}/script", desk.run)).await;
     assert_eq!((reply.status, reply.error()), (404, "not_found".into()));
-    assert_eq!(desk.server.objects.held(), (0, 4));
+    // Four files, and the rows and the result of the analysis, which goes by labels now.
+    assert_eq!(desk.server.objects.held(), (0, 4 + 4));
 }
 
 #[sqlx::test(migrations = false)]

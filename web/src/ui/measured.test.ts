@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
 import { newRun } from "../api/fake/newRun";
+import type { Slas } from "../generated/analysis/Slas";
 import { against, numbersOf, overIn, roundUp, typedNumber } from "./measured";
 
 const run = newRun(false);
@@ -35,13 +36,24 @@ test("a phase without time has no numbers", () => {
 });
 
 test("an action is over any of its limits, and its own limits count first", () => {
-  const sla = { average: 1_000, p90: 2_000, failed: 0.01 };
+  const sla: Slas = {
+    default: { average: 1_000, percentiles: { 90: 2_000 }, error_rate: 10_000 },
+    overrides: { Export: { average: 5_000, percentiles: { 90: 10_000 }, error_rate: null } },
+  };
   const fine = { name: "Login", average: 900, p90: 1_900, failed: 0.01 };
   expect(against(fine, sla).over).toBe(false);
   expect(against({ ...fine, average: 1_001 }, sla).over).toBe(true);
   expect(against({ ...fine, failed: 0.011 }, sla).over).toBe(true);
-  expect(against({ ...fine, p90: 6_000, own: { p90: 10_000 } }, sla).over).toBe(false);
+  expect(against({ ...fine, name: "Export", p90: 6_000 }, sla).over).toBe(false);
   expect(overIn(run.actions, sla)).toBe(2);
+});
+
+test("a limit that isn't set isn't checked", () => {
+  const slow = { name: "Login", average: 9_000, p90: 9_000, failed: 0.02 };
+  const none = { average: null, percentiles: {}, error_rate: null };
+  expect(against(slow, { default: none, overrides: {} }).over).toBe(false);
+  const { broken } = against(slow, { default: { ...none, error_rate: 10_000 }, overrides: {} });
+  expect(broken).toEqual(["failed"]);
 });
 
 test("an axis ends on a number whose half is round too", () => {

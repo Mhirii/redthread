@@ -21,9 +21,15 @@ pub struct MemoryObjects {
     content: Arc<Mutex<Content>>,
     count: Arc<AtomicUsize>,
     down: Arc<AtomicBool>,
+    waiting: Arc<AtomicBool>,
 }
 
 impl MemoryObjects {
+    /// Parts only arrive when this is over.
+    pub fn set_waiting(&self, waiting: bool) {
+        self.waiting.store(waiting, Ordering::SeqCst);
+    }
+
     pub fn set_down(&self, down: bool) {
         self.down.store(down, Ordering::SeqCst);
     }
@@ -86,6 +92,9 @@ impl Objects for MemoryObjects {
         Box::pin(async move {
             // Long enough for a second sender of the same part to get in.
             tokio::time::sleep(Duration::from_millis(20)).await;
+            while self.waiting.load(Ordering::SeqCst) {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
             let tag = self.next();
             let mut content = self.open()?;
             let parts = content

@@ -1,6 +1,7 @@
 use jiff::Timestamp;
 use jiff_sqlx::Timestamp as Stored;
-use redthread_core::{CampaignId, ProjectId, RunId, RunKind, UserId};
+use redthread_core::{CampaignId, ProjectId, RunId, RunKind, Slas, UserId};
+use sqlx::types::Json;
 use uuid::Uuid;
 
 use crate::live::tell;
@@ -11,6 +12,11 @@ pub struct CampaignRow {
     pub id: CampaignId,
     pub project: ProjectId,
     pub name: String,
+    pub slas: Option<Slas>,
+    /// Whether a person said that they fit. Until then they count as not set.
+    pub slas_confirmed: bool,
+    /// The name of the campaign they were copied from.
+    pub slas_from: Option<String>,
 }
 
 #[derive(Debug)]
@@ -34,11 +40,24 @@ pub struct RunFiles {
     pub stopped: i64,
 }
 
-fn read_campaign((id, project, name): (Uuid, Uuid, String)) -> CampaignRow {
+type Campaign = (Uuid, Uuid, String, Option<Json<Slas>>, bool, Option<String>);
+
+/// What [`read_campaign`] takes, also after `RETURNING`.
+macro_rules! campaign_columns {
+    () => {
+        "id, project_id, name, slas, slas_confirmed,
+         (SELECT source.name FROM campaigns source WHERE source.id = campaigns.slas_from)"
+    };
+}
+
+fn read_campaign((id, project, name, slas, slas_confirmed, slas_from): Campaign) -> CampaignRow {
     CampaignRow {
         id: CampaignId(id.as_u128()),
         project: ProjectId(project.as_u128()),
         name,
+        slas: slas.map(|slas| slas.0),
+        slas_confirmed,
+        slas_from,
     }
 }
 
@@ -60,18 +79,26 @@ fn read_run((id, campaign, number, name, kind, created_at): Row) -> Result<RunRo
 
 // None of these checks who is asking. `service` does.
 impl Store {
-    /// `None` when the project is gone.
+    /// With a copy of the limits of the newest campaign that has confirmed ones. `None` when the
+    /// project is gone.
     pub async fn add_campaign(
         &self,
         project: ProjectId,
         name: &str,
         by: UserId,
     ) -> Result<Option<CampaignRow>> {
-        let row = sqlx::query_as(
-            "INSERT INTO campaigns (id, workspace_id, project_id, name, created_by)
-             SELECT $1, workspace_id, id, $3, $4 FROM projects WHERE id = $2
-             RETURNING id, project_id, name",
-        )
+        let row = sqlx::query_as(concat!(
+            "INSERT INTO campaigns
+                 (id, workspace_id, project_id, name, created_by, slas, slas_from)
+             SELECT $1, p.workspace_id, p.id, $3, $4, last.slas, last.id
+             FROM projects p LEFT JOIN LATERAL (
+                 SELECT c.id, c.slas FROM campaigns c
+                 WHERE c.project_id = p.id AND c.slas_confirmed
+                 ORDER BY c.created_at DESC, c.id LIMIT 1
+             ) last ON true
+             WHERE p.id = $2 RETURNING ",
+            campaign_columns!()
+        ))
         .bind(Uuid::new_v4())
         .bind(Uuid::from_u128(project.0))
         .bind(name)
@@ -83,10 +110,11 @@ impl Store {
 
     /// Newest first.
     pub async fn campaigns(&self, project: ProjectId) -> Result<Vec<CampaignRow>> {
-        let rows = sqlx::query_as(
-            "SELECT id, project_id, name FROM campaigns WHERE project_id = $1
-             ORDER BY created_at DESC, id",
-        )
+        let rows = sqlx::query_as(concat!(
+            "SELECT ",
+            campaign_columns!(),
+            " FROM campaigns WHERE project_id = $1 ORDER BY created_at DESC, id"
+        ))
         .bind(Uuid::from_u128(project.0))
         .fetch_all(&self.pool)
         .await?;
@@ -94,10 +122,14 @@ impl Store {
     }
 
     pub async fn campaign(&self, campaign: CampaignId) -> Result<Option<CampaignRow>> {
-        let row = sqlx::query_as("SELECT id, project_id, name FROM campaigns WHERE id = $1")
-            .bind(Uuid::from_u128(campaign.0))
-            .fetch_optional(&self.pool)
-            .await?;
+        let row = sqlx::query_as(concat!(
+            "SELECT ",
+            campaign_columns!(),
+            " FROM campaigns WHERE id = $1"
+        ))
+        .bind(Uuid::from_u128(campaign.0))
+        .fetch_optional(&self.pool)
+        .await?;
         Ok(row.map(read_campaign))
     }
 
@@ -107,11 +139,25 @@ impl Store {
         campaign: CampaignId,
         name: &str,
     ) -> Result<Option<CampaignRow>> {
-        let row = sqlx::query_as(
-            "UPDATE campaigns SET name = $2 WHERE id = $1 RETURNING id, project_id, name",
-        )
+        let row = sqlx::query_as(concat!(
+            "UPDATE campaigns SET name = $2 WHERE id = $1 RETURNING ",
+            campaign_columns!()
+        ))
         .bind(Uuid::from_u128(campaign.0))
         .bind(name)
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(row.map(read_campaign))
+    }
+
+    /// Saves limits that a person confirmed. `None` when the campaign is gone.
+    pub async fn set_slas(&self, campaign: CampaignId, slas: &Slas) -> Result<Option<CampaignRow>> {
+        let row = sqlx::query_as(concat!(
+            "UPDATE campaigns SET slas = $2, slas_confirmed = true WHERE id = $1 RETURNING ",
+            campaign_columns!()
+        ))
+        .bind(Uuid::from_u128(campaign.0))
+        .bind(Json(slas))
         .fetch_optional(&self.pool)
         .await?;
         Ok(row.map(read_campaign))

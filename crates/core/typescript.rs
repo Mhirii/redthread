@@ -1,5 +1,5 @@
-//! The front end's types of the board, of reading files and of script results are written from these, and committed. This fails when they
-//! differ. To write them again:
+//! The front end's types of the board, of reading files, of script results and of the analysis are
+//! written from these, and committed. This fails when they differ. To write them again:
 //! `REGENERATE_TYPES=1 cargo test -p redthread-core typescript`
 
 use std::any::TypeId;
@@ -9,8 +9,8 @@ use std::path::PathBuf;
 use ts_rs::{Config, TS, TypeVisitor};
 
 use crate::{
-    AgentRequest, Board, Changes, HistoryEntry, Message, Op, OpRecord, Proposal, ReadOutcome,
-    ReadSettings, ScriptRefusal, ScriptResults,
+    AgentRequest, AnalysisResult, Board, Changes, HistoryEntry, Message, Op, OpRecord, Proposal,
+    ReadOutcome, ReadSettings, ScriptRefusal, ScriptResults, Slas,
 };
 
 /// The first line ts-rs writes, which tells its files from the others in the folder.
@@ -68,6 +68,11 @@ fn script(files: &mut Files) {
     files.visit::<ScriptRefusal>();
 }
 
+fn analysis(files: &mut Files) {
+    files.visit::<Slas>();
+    files.visit::<AnalysisResult>();
+}
+
 #[test]
 fn the_committed_board_types_are_up_to_date() {
     compare("board", gather(board));
@@ -81,6 +86,11 @@ fn the_committed_reading_types_are_up_to_date() {
 #[test]
 fn the_committed_script_types_are_up_to_date() {
     compare("script", gather(script));
+}
+
+#[test]
+fn the_committed_analysis_types_are_up_to_date() {
+    compare("analysis", gather(analysis));
 }
 
 fn compare(name: &str, files: BTreeMap<String, String>) {

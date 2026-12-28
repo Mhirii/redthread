@@ -4175,6 +4175,7 @@ dependencies = [
  "jsonwebtoken",
  "opentelemetry",
  "rand 0.10.5",
+ "redthread-analysis",
  "redthread-core",
  "redthread-ingest",
  "redthread-script",
@@ -4233,6 +4234,7 @@ dependencies = [
 name = "redthread-tests"
 version = "0.0.0"
 dependencies = [
+ "csv",
  "flate2",
  "jiff",
  "jsonwebtoken",

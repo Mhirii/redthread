@@ -1,15 +1,12 @@
 /* What a run measured, as the page of a read run shows it. Written by hand until the server has it.
    Times are in milliseconds, and shares go from 0 to 1. */
-
-export type Sla = { average: number; p90: number; failed: number };
+import type { Slas } from "../generated/analysis/Slas";
 
 export type Action = {
   name: string;
   average: number;
   p90: number;
   failed: number;
-  /** Where this one has a limit of its own. */
-  own?: Partial<Sla>;
 };
 
 export type PhaseKind = "ramp_up" | "steady" | "ramp_down";
@@ -58,6 +55,6 @@ export type RunResults = {
   files: readonly ReadFile[];
   /** Nothing to compare the first run of a campaign with, and no SLA yet. */
   compared: { run: string; differences: readonly Difference[] } | null;
-  sla: Sla | null;
+  sla: Slas | null;
   guesses: readonly Guess[];
 };

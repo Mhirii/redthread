@@ -16,6 +16,7 @@ import { BoardLink } from "./BoardLink";
 import { LOADING_WAITS } from "../theme/times";
 import { boxLook } from "./box";
 import { Button } from "./Button";
+import { CampaignSla } from "./CampaignSla";
 import { CantShow } from "./CantShow";
 import { Icon } from "./Icon";
 import { List, ListRow } from "./List";
@@ -115,6 +116,7 @@ export function CampaignPage({
           <p>{words.empty}</p>
         )}
       </section>
+      <CampaignSla campaign={campaign.data} />
     </main>
   );
 }

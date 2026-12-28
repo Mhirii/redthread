@@ -1,7 +1,8 @@
 import { type ReactNode, useState } from "react";
 
-import type { Difference, Guess, RunResults, Sla } from "../api/results";
+import type { Difference, Guess, RunResults } from "../api/results";
 import { amountText } from "../board/amounts";
+import type { Slas } from "../generated/analysis/Slas";
 import { fill, text } from "../text/en";
 import { amount } from "../text/size";
 import { day, hour } from "../text/when";
@@ -12,6 +13,7 @@ import { overIn } from "./measured";
 import { PageTitle } from "./PageTitle";
 import { PhasesBox } from "./PhasesBox";
 import { type Decision, ReadRunFiles } from "./ReadRunFiles";
+import { SlaBars } from "./SlaBars";
 import { SlaBox } from "./SlaBox";
 import { Stats } from "./Stats";
 import { useKeptFocus } from "./useKeptFocus";
@@ -89,7 +91,7 @@ type Props = {
 /** A run whose files are read: its numbers, its phases, and everything that was guessed. */
 export function ReadyRun({ run, end, onPut }: Props) {
   useKeptFocus();
-  const [sla, setSla] = useState<Sla | null>(run.sla);
+  const [sla, setSla] = useState<Slas | null>(run.sla);
   const [decided, setDecided] = useState<ReadonlyMap<string, Decision>>(new Map());
   const [removed, setRemoved] = useState<readonly string[]>([]);
   const { name, start, lasts, points, actions, compared } = run;
@@ -108,7 +110,11 @@ export function ReadyRun({ run, end, onPut }: Props) {
     if (undecided) return fill(words.put.decide, { name: undecided.name });
     return sla ? words.put.ready : words.put.sla;
   };
-  const slaBox = <SlaBox sla={sla} actions={actions} onChange={setSla} />;
+  const slaBox = (
+    <SlaBox sla={sla} onChange={setSla}>
+      {sla ? <SlaBars actions={actions} sla={sla} /> : null}
+    </SlaBox>
+  );
   return (
     <div className="flex min-h-dvh flex-col">
       <main className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-6 p-6 pb-8">

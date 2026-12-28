@@ -181,7 +181,7 @@ impl IntoResponse for ApiError {
                 ServiceError::FileTooBig => {
                     (StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::FileTooBig)
                 }
-                ServiceError::NotAScript | ServiceError::BadLabel => {
+                ServiceError::NotAScript | ServiceError::BadLabel | ServiceError::BadLimits => {
                     (StatusCode::BAD_REQUEST, ErrorCode::BadRequest)
                 }
                 ServiceError::BadPart => (StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::BadPart),

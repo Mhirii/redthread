@@ -244,3 +244,18 @@ fn a_file_that_makes_no_sense_says_why() {
         assert!(error.contains(message), "{text}: {error}");
     }
 }
+
+#[test]
+fn a_wrong_value_comes_with_its_line() {
+    for (text, line) in [
+        ("default:\n  avg_ms: 5\n  max_ms: 9\n", "line 3: `max_ms`"),
+        ("default:\n  p90_ms: soon\n", "line 2: `p90_ms`"),
+        (
+            "overrides:\n  Pay:\n    error_rate: 5\n",
+            "line 3: `error_rate`",
+        ),
+    ] {
+        let error = read_slas(text).expect_err(text).to_string();
+        assert!(error.starts_with(line), "{text}: {error}");
+    }
+}

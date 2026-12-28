@@ -2,6 +2,7 @@
    operator replaces, and sends those along in index.html. */
 import type { Failure } from "../api/client";
 import type { Refusal } from "../generated/reading/Refusal";
+import type { ReadSla } from "../generated/ReadSla";
 import type { SessionKind } from "../generated/SessionKind";
 import type { SessionState } from "../generated/SessionState";
 import english from "./en.json" with { type: "json" };
@@ -26,6 +27,7 @@ export function replaceLines(lines: Lines, replaced: Record<string, string>) {
 export const text = structuredClone(english) satisfies {
   errors: Record<Failure, string>;
   refusals: Record<Refusal["code"], string>;
+  results: { sla: { refused: Record<Exclude<ReadSla["code"], "read">, string> } };
   sessions: { kinds: Record<SessionKind, string>; states: Record<SessionState, string> };
 };
 

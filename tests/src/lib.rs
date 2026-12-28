@@ -14,7 +14,9 @@ use std::time::Duration;
 use jiff::SignedDuration;
 use redthread_api::{PublicUrl, ReplacedText, WebSettings};
 use redthread_core::{Role, WorkspaceId};
-use redthread_service::{Files, Health, JwtKey, Limits, Operator, Reading, Service, WorkerJobs};
+use redthread_service::{
+    Files, Health, JwtKey, Limits, Operator, Queries, Reading, Service, WorkerJobs,
+};
 use redthread_storage::Store;
 use redthread_storage::queue::{WorkerSettings, run_worker};
 use serde_json::Value;
@@ -149,6 +151,10 @@ impl TestServer {
                 folder: std::env::temp_dir(),
                 jtl: Limits::JTL,
                 jmx: Limits::JMX,
+            },
+            queries: Queries {
+                memory: 512 * 1024 * 1024,
+                disk: 1024 * 1024 * 1024,
             },
             stop: self.stop.subscribe(),
         }

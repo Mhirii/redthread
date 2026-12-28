@@ -9,6 +9,7 @@ use redthread_core::{
 };
 use redthread_script::Script;
 use serde::Deserialize;
+use serde_saphyr::Spanned;
 
 use crate::{Error, Method, Run};
 
@@ -17,16 +18,18 @@ const FEWEST_SAMPLES: u64 = 20;
 
 #[derive(Debug, thiserror::Error)]
 pub enum SlaError {
-    #[error("{0}")]
-    Yaml(String),
+    /// It isn't YAML, or has other parts than `default` and `overrides`.
+    #[error("{message}")]
+    Yaml { line: u64, message: String },
     #[error(
-        "`{0}` isn't a limit. Use avg_ms, p90_ms, any other percentile such as p95_ms, or error_rate"
+        "line {line}: `{name}` isn't a limit. Use avg_ms, p90_ms, any other percentile such as \
+         p95_ms, or error_rate"
     )]
-    UnknownMetric(String),
-    #[error("`{0}` needs whole milliseconds, such as 1500")]
-    NoTime(String),
-    #[error("`error_rate` is a share from 0 to 1, such as 0.01 for 1%")]
-    NoShare,
+    UnknownMetric { line: u64, name: String },
+    #[error("line {line}: `{name}` needs whole milliseconds, such as 1500")]
+    NoTime { line: u64, name: String },
+    #[error("line {line}: `error_rate` is a share from 0 to 1, such as 0.01 for 1%")]
+    NoShare { line: u64 },
     #[error("there is no limit in it")]
     Empty,
 }
@@ -34,9 +37,12 @@ pub enum SlaError {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct File {
-    default: Option<BTreeMap<String, Written>>,
-    overrides: Option<BTreeMap<String, BTreeMap<String, Written>>>,
+    default: Option<WrittenLimits>,
+    overrides: Option<BTreeMap<String, WrittenLimits>>,
 }
+
+/// By name, and with the line each is on.
+type WrittenLimits = BTreeMap<String, Spanned<Written>>;
 
 #[derive(Deserialize)]
 #[serde(untagged)]
@@ -48,40 +54,48 @@ enum Written {
 
 /// Reads the YAML of `docs/pipeline.md`.
 pub fn read_slas(text: &str) -> Result<Slas, SlaError> {
-    let file: File = serde_saphyr::from_str(text)
-        .map_err(|error| SlaError::Yaml(error.without_snippet().to_string()))?;
+    let file: File = serde_saphyr::from_str(text).map_err(|error| {
+        let error = error.without_snippet();
+        SlaError::Yaml {
+            // Without a place, it is about the whole file.
+            line: error.location().map_or(1, |place| place.line()),
+            message: error.to_string(),
+        }
+    })?;
     let overrides = file.overrides.unwrap_or_default().into_iter();
     let overrides = overrides.map(|(name, written)| Ok((name, limits(&written)?)));
     let slas = Slas {
         default: limits(&file.default.unwrap_or_default())?,
         overrides: overrides.collect::<Result<_, SlaError>>()?,
     };
-    let is_empty = |limits: &Limits| limits.list().is_empty();
-    if is_empty(&slas.default) && slas.overrides.values().all(is_empty) {
+    if slas.is_empty() {
         return Err(SlaError::Empty);
     }
     Ok(slas)
 }
 
-fn limits(written: &BTreeMap<String, Written>) -> Result<Limits, SlaError> {
+fn limits(written: &WrittenLimits) -> Result<Limits, SlaError> {
     let mut limits = Limits::default();
     for (name, value) in written {
-        let value = match value {
+        let line = value.referenced.line();
+        let value = match &value.value {
             Written::Number(value) => *value,
             // Neither a time nor a share.
             Written::Text(_) => f64::NAN,
         };
         if name == "error_rate" {
-            limits.error_rate = Some(share(value).ok_or(SlaError::NoShare)?);
+            limits.error_rate = Some(share(value).ok_or(SlaError::NoShare { line })?);
             continue;
         }
-        let time = || millis(value).ok_or_else(|| SlaError::NoTime(name.clone()));
+        let name = name.clone();
+        let time = |name| millis(value).ok_or(SlaError::NoTime { line, name });
         if name == "avg_ms" {
-            limits.average = Some(time()?);
+            limits.average = Some(time(name)?);
         } else {
-            let percentile = percentile(name);
-            let percentile = percentile.ok_or_else(|| SlaError::UnknownMetric(name.clone()))?;
-            limits.percentiles.insert(percentile, time()?);
+            let Some(percentile) = percentile(&name) else {
+                return Err(SlaError::UnknownMetric { line, name });
+            };
+            limits.percentiles.insert(percentile, time(name)?);
         }
     }
     Ok(limits)
