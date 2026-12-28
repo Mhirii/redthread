@@ -162,6 +162,7 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | Before v0, browser tests run only in Chromium, and no speed test runs before a merge | Both cost minutes before every merge, for a tool without users yet |
 | Slower benchmarks warn, they don't fail | A feature may be worth its cost |
 | Only synthetic data in the repo | Potentially sensitive data must never leak |
+| Claude Code may read the real files in `local-data/`, but never change or delete them | They come from a test environment, and only with them does it see how the app does in real work |
 | No hook that blocks edits to tests, lint settings or CI files | Such changes are often wanted, and the pull request review catches the bad ones |
 | Worktree ports are 7700 to 7799 | Five-digit ports starting with 77 are above the highest possible port, 65535 |
 | No work against hostile files beyond the limits that exist | It is an internal tool, and the files come from colleagues |
