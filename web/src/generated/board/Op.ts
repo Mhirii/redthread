@@ -38,4 +38,8 @@ level: Level | null, content: NodeContent, } | { "type": "edit_node", id: NodeId
 /**
  * The board position its author had read.
  */
-base_seq: Seq, ops: Array<Op>, reason: string, publish_case: PublishCase | null, } | { "type": "decide_proposal", id: ProposalId, accepted: boolean, } | { "type": "write_paragraph", id: ParagraphId, version: ReportVersion, section: Section, order: number, text: string, rests_on: Array<NodeId>, } | { "type": "remove_paragraph", id: ParagraphId, } | { "type": "restore", };
+base_seq: Seq, ops: Array<Op>, reason: string, publish_case: PublishCase | null, } | { "type": "decide_proposal", id: ProposalId, accepted: boolean, } | { "type": "write_paragraph", id: ParagraphId, 
+/**
+ * The board position its author had read. In a proposal, the one of the proposal counts.
+ */
+base_seq: Seq, version: ReportVersion, section: Section, order: number, text: string, rests_on: Array<NodeId>, } | { "type": "remove_paragraph", id: ParagraphId, } | { "type": "restore", };

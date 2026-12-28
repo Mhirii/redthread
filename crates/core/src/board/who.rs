@@ -3,7 +3,7 @@
 //! (`may_accept`), and that notes start private (`first_level`). What a person entered is safe from
 //! both (`keeps_what_a_person_entered`).
 
-use super::entered::replaces_a_persons;
+use super::entered::{changes_left_out, replaces_a_persons};
 use super::{
     Actor, Board, Filled, ItemId, Level, NodeId, NodeKind, Op, OpError, Part, Proposal, Visibility,
 };
@@ -124,14 +124,21 @@ fn sets_left_out(op: &Op) -> bool {
 }
 
 /// Holds for what an AI or an algorithm does directly and for what an AI accepts, whoever wrote the
-/// proposal. `replaced` is what the op just replaced on the board.
+/// proposal. `replaced` is what the op just replaced on the board. Which results count is a
+/// person's choice too, whoever wrote the card.
 pub(super) fn keeps_what_a_person_entered(
     board: &Board,
     actor: &Actor,
     replaced: &[Part],
 ) -> Result<(), OpError> {
+    if actor.is_person() {
+        return Ok(());
+    }
+    if replaced.iter().any(|part| changes_left_out(board, part)) {
+        return Err(OpError::NotAllowed);
+    }
     let theirs = |part| replaces_a_persons(board, actor.user(), part);
-    if !actor.is_person() && replaced.iter().any(theirs) {
+    if replaced.iter().any(theirs) {
         return Err(OpError::EnteredByAPerson);
     }
     Ok(())

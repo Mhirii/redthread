@@ -40,7 +40,8 @@ pub struct Paragraph {
     pub order: u32,
     pub text: String,
     pub rests_on: BTreeSet<NodeId>,
-    /// The board position it was written from.
+    /// The board position its author had read, or where a proposal was accepted: it is refused
+    /// when a card changed in between.
     pub written_from: Seq,
     /// Set once a person changes it.
     pub edited_by: Option<UserId>,

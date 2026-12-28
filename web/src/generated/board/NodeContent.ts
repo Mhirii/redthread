@@ -4,8 +4,8 @@ import type { NodeKind } from "./NodeKind";
 
 export type NodeContent = { title: string, body: string, kind: NodeKind, 
 /**
- * What a person wrote or confirmed, so that an AI doesn't replace it. The fields that say
- * themselves where they come from aren't listed: the sentence of evidence, a time, a
- * decision and an answer.
+ * What a person wrote or confirmed, so that an AI doesn't replace it. Two fields
+ * aren't listed, because they say themselves where they come from: the sentence of evidence
+ * and a time.
  */
 by_person: Array<Field>, };

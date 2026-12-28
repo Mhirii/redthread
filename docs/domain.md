@@ -138,7 +138,7 @@ If the deletion fails: "Not everything could be deleted. The project stays hidde
 
 Hypothesis status: `open`, `confirmed`, `ruled_out`. Ruling out needs a reason. A root cause is open or confirmed. A card never starts confirmed, and a hypothesis that becomes a root cause, or the other way round, is open again.
 
-**Time left out of the numbers.** A hypothesis or root cause can name a run and a time range whose results can't be trusted. It counts only while the card is confirmed. A person sets it: an AI or algorithm can only suggest it, and no permission lets an AI accept it, because it changes numbers a client reads.
+**Time left out of the numbers.** A hypothesis or root cause can name a run and a time range whose results can't be trusted. It counts only while the card is confirmed. A person sets it: an AI or algorithm can only suggest it, and no permission lets an AI accept it, because it changes numbers a client reads. For the same reason an AI can't confirm, reopen or remove a card in a way that changes which results count.
 
 **Evidence** is a node in the data. On the board it is a file, stacked under each card it is linked to. The app draws it from a short spec, which names the file and the lines, columns or time range to read. The app reads the values itself, so a drawing can't show something the file doesn't say. A screenshot is shown as it is.
 
@@ -185,14 +185,21 @@ Everything they want to change is a suggestion, except this:
 
 | Who | Without asking | Accepts suggestions |
 |---|---|---|
-| AI, for a person | Add a note, which starts private. Make something less visible. Fill in a sentence, side or time that is still open. Write report text. Deny a suggestion, with the `approve` permission. | Only with the `approve` permission. It can then confirm a hypothesis or root cause, so that v0 works through MCP alone. Never one that publishes or that leaves time out. |
+| AI, for a person | Add a note, private unless it says otherwise. Make something less visible. Fill in a sentence, side or time that is still open. Write report text. Deny a suggestion, with the `approve` permission. | Only with the `approve` permission. It can then confirm a hypothesis or root cause, so that v0 works through MCP alone. Never one that publishes or that changes which results count. |
 | Algorithm | Add symptoms and the problems they go in. Update a symptom's measurements. Write report text. | Never |
 
-**Neither ever replaces or removes what a person entered,** whatever the permission: not a title, a text, a value, a decision, an answer, a place, a link or a report paragraph. An AI suggests it, and a person accepts. The board remembers this per field, and saving a value again is how a person confirms what an AI filled in.
+**Neither ever replaces or removes what a person entered,** whatever the permission: not a title, a text, a value, a decision, an answer, a place, a link or a report paragraph. Neither removes anything a person checked or published. An AI suggests it, and a person accepts.
+
+- The board remembers this per field. It follows who wrote the value, not who accepted it.
+- Saving a value again is how a person confirms what an AI filled in. In a form with several values, only the ones they changed become theirs.
+- A place on the board always counts as a person's.
+- An empty field is open again, except a decision: reopening a card is one too.
+
+**Suggestions**
 
 - Whoever accepts a suggestion is the author of the change and can undo it. The item also names who suggested it.
 - A suggestion can hold several changes. All of them happen or none.
-- It can't confirm or rule out a card it adds.
+- It can't confirm or rule out a card it adds, or publish something it changes.
 - It goes stale when something it touches is removed or its content changes. Moving a card doesn't count. A stale one has to be made again.
 - Only a person can undo and redo.
 

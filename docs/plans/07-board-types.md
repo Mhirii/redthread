@@ -1,6 +1,6 @@
 # 7. Board types and op log format
 
-Status: approved
+Status: done
 
 ## Goal
 
@@ -486,20 +486,20 @@ Records are JSON. Op names and field names are fixed text and are never renamed 
 
 ## Acceptance criteria
 
-- [ ] Replaying any valid log gives the same board as making the changes, also after a round trip through JSON.
-- [ ] Undoing then redoing any sequence gives back the same board, apart from positions in the log.
-- [ ] Undoing a batch gives back the board before it, when nothing in it was public.
-- [ ] No undo or redo makes anything public.
-- [ ] A refused batch changes nothing.
-- [ ] After any sequence, every link has both its cards, every card its problem, everything public a verified version, and no public idea was published unconfirmed. Links only join allowed pairs, without circles among those everyone on the team sees.
-- [ ] Every rule given to "Change" and every refusal listed above has a test that breaks it and expects the refusal.
-- [ ] For every op, a table says whether a person, an AI and an algorithm may do it, with and without a proposal, and a test runs all of it.
-- [ ] A new op can't be added without a row in that table and in the format file: it doesn't compile, or the test fails.
-- [ ] Someone else's private item gives exactly the same error as a missing one.
-- [ ] Undo names who changed what since, and not when it is hidden from the user.
-- [ ] A record from a newer format is refused with an error that says so.
-- [ ] The TypeScript types compile, and a test fails when they are out of date.
-- [ ] The architecture test passes unchanged.
+- [x] Replaying any valid log gives the same board as making the changes, also after a round trip through JSON.
+- [x] Undoing then redoing any sequence gives back the same board, apart from positions in the log.
+- [x] Undoing a batch gives back the board before it, when nothing in it was public.
+- [x] No undo or redo makes anything public.
+- [x] A refused batch changes nothing.
+- [x] After any sequence, every link has both its cards, every card its problem, everything public a verified version, and no public idea was published unconfirmed. Links only join allowed pairs, without circles among those everyone on the team sees.
+- [x] Every rule given to "Change" and every refusal listed above has a test that breaks it and expects the refusal.
+- [x] For every op, a table says whether a person, an AI and an algorithm may do it, with and without a proposal, and a test runs all of it.
+- [x] A new op can't be added without a row in that table and in the format file: it doesn't compile, or the test fails.
+- [x] Someone else's private item gives exactly the same error as a missing one.
+- [x] Undo names who changed what since, and not when it is hidden from the user.
+- [x] A record from a newer format is refused with an error that says so.
+- [x] The TypeScript types compile, and a test fails when they are out of date.
+- [x] The architecture test passes unchanged.
 
 ## Tests
 
@@ -576,18 +576,19 @@ Checked on 2026-12-28, on macOS. The tests are in `crates/core/tests/board/`, un
 | The state is valid after any sequence | `the_rules_hold_after_every_step` |
 | Every rule and refusal has a test | `rules.rs` and `proposals.rs`, one test per group, and the full table of links in `links_join_only_allowed_pairs` |
 | Who may do what, for every op | `every_op_is_allowed_to_the_right_actors`, with and without a proposal |
-| A new op needs a row and a record | That test's `match` has no catch-all, and `the_first_format_still_reads` compares the file with the list of ops |
+| A new op needs a row and a record | That test's `match` has no catch-all, and `the_first_format_still_reads` compares the file with the list of ops. `every_stored_name_is_in_the_file` does it for every other name. |
 | Private looks like missing | `a_private_item_looks_missing_to_others`, `a_problem_is_hidden_with_its_last_visible_card`, `what_is_hidden_is_not_given_away` |
 | Undo names who, unless hidden | `undo.rs`: `it_stops_only_on_the_same_part`, `it_says_nothing_about_hidden_items` |
 | A newer format is refused | `a_newer_format_is_refused_by_name` |
 | TypeScript compiles and stays up to date | `tsc`, and `the_committed_board_types_are_up_to_date` in `crates/core/typescript.rs` |
+| An AI never replaces what a person entered (added while building) | `entered.rs`, one case per field, and `an_ai_never_replaces_what_a_person_wrote` on random batches, which follows the texts without trusting the marks |
 | Architecture test unchanged | `tests/architecture.rs` passes and isn't in the diff |
 
 **What differs from the plan, all small**
 
 | What | Why |
 |---|---|
-| `Propose` carries `base_seq` | Only the caller knows which board the author had read |
+| `Propose` and `WriteParagraph` carry `base_seq` | Only the caller knows which board the author had read. For a paragraph `core` was to fill it in, but then a card that changed while someone was writing would never show. |
 | `Propose` leaves nothing to undo | Nothing on the board changed. You take a suggestion back by denying it. Otherwise Ctrl+Z after your AI suggested something would undo that, not your last change. |
 | Accepting a request to publish leaves nothing to undo either | The item stays public, so the request can't wait again. Its other changes can be undone. |
 | `AddNode` can leave the level out, and `core` fills it in | "Notes start private" is then in one place |
@@ -595,8 +596,11 @@ Checked on 2026-12-28, on macOS. The tests are in `crates/core/tests/board/`, un
 | A proposal is tried out when it is written | One that nobody could ever accept is refused at once |
 | A proposal about something that is gone can only be decided by its author | Nobody can tell any more whether that was private |
 | An AI never replaces what a person entered, in any field, also by accepting. The card, the link's reason and the problem's name got marks for it. | Decided while building: the plan only named a time and a paragraph. One check on what an op replaced covers every op, in `entered.rs`. |
-| It can't remove a card or link a person added, or move a card that was placed, either | `product.md` says so: never overwrites, moves or deletes |
-| An AI with `approve` can't accept time left out | The addition says a person sets it |
+| It can't remove what a person added, checked or published, or move a card that was placed, either | `product.md` says so: never overwrites, moves or deletes what a person confirmed or entered |
+| An AI with `approve` can't accept time left out, nor confirm, reopen or remove a card when that changes which results count | The addition says a person sets it, because a client reads those numbers |
+| `Filled` has a value for algorithms | Otherwise a problem named by detection says an AI named it |
+| A proposal can't publish what it also changes | Nobody can have checked it, so it could never be accepted |
+| Undo stops on a problem you can no longer see | Changing it directly is refused too |
 | An AI with `approve` can also say no | `mcp.md` gives `resolve_proposal` both answers |
 | A paragraph can't rest on a private card | Everyone on the team reads it |
 | `Amount` names its fields, `Part` boxes cards and links, `Role` is `CardRole` | JSON, size, and a name already taken |
@@ -609,6 +613,8 @@ Checked on 2026-12-28, on macOS. The tests are in `crates/core/tests/board/`, un
 
 ## Noticed, not done
 
+- An AI can add a note that the whole team sees, without asking. The plan only says that notes start private.
+- An algorithm may give a new problem a place. It then counts as placed by a person. Detection in task 10 should leave it empty.
 - `pipeline.md` says "internal by default, like everything else". Notes are the exception.
 - `pipeline.md` lets Reconcile suggest "nodes to merge". No op merges two cards, only problems. Task 11 can suggest removing one and moving its links, or ask for an op.
 - An AI with `approve` can accept moving a card to another problem when nobody placed it by hand. The board doesn't record who chose the problem.

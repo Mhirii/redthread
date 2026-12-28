@@ -34,10 +34,54 @@ fn the_first_format_still_reads() {
     assert_eq!(serde_json::from_str::<Board>(last).unwrap(), board);
     // A new op needs a new format, and a file with its record.
     assert_eq!(ops, all_names().into_iter().collect());
-    let error = serde_json::from_str::<Part>(r#"{"type":"?"}"#).unwrap_err();
+    assert_eq!(parts, names_of::<Part>(TAGGED).into_iter().collect());
+}
+
+const TAGGED: &str = r#"{"type":"?"}"#;
+const PLAIN: &str = r#""?""#;
+
+/// Every name a type can have, as `serde` lists them when it meets one it doesn't know.
+fn names_of<T: serde::de::DeserializeOwned>(unknown: &str) -> Vec<String> {
+    let error = serde_json::from_str::<T>(unknown).err().unwrap();
     let error = error.to_string();
-    let all = error.split('`').skip(3).step_by(2).map(str::to_owned);
-    assert_eq!(parts, all.collect());
+    let names: Vec<_> = (error.split('`').skip(3).step_by(2))
+        .map(str::to_owned)
+        .collect();
+    assert!(names.len() > 1, "{error}");
+    names
+}
+
+/// Renaming any of them would break old boards. Then this fails, or the test above.
+#[test]
+fn every_stored_name_is_in_the_file() {
+    for names in [
+        names_of::<Actor>(TAGGED),
+        names_of::<Amount>(TAGGED),
+        names_of::<BatchKind>(TAGGED),
+        names_of::<CardRole>(PLAIN),
+        names_of::<DrawingKind>(PLAIN),
+        names_of::<EvidenceContent>(TAGGED),
+        names_of::<Field>(PLAIN),
+        names_of::<Filled>(TAGGED),
+        names_of::<FixStatus>(PLAIN),
+        names_of::<HypothesisStatus>(TAGGED),
+        names_of::<ItemId>(TAGGED),
+        names_of::<Level>(PLAIN),
+        names_of::<LinkKind>(PLAIN),
+        names_of::<NodeKind>(TAGGED),
+        names_of::<ProposalStatus>(PLAIN),
+        names_of::<ReportVersion>(PLAIN),
+        names_of::<Section>(TAGGED),
+        names_of::<Side>(PLAIN),
+        names_of::<Source>(TAGGED),
+        names_of::<TimeSource>(PLAIN),
+        names_of::<Verdict>(TAGGED),
+        names_of::<Visibility<String>>(r#"{"level":"?"}"#),
+    ] {
+        for name in names {
+            assert!(V1.contains(&format!("\"{name}\"")), "{name}");
+        }
+    }
 }
 
 #[test]

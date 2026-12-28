@@ -84,7 +84,7 @@ The whole product depends on detection finding what an engineer would find. So t
 | Position | Optional, relative to the problem, in whole board units | 8, 9 |
 | Evidence spec | The kind of drawing, and a file with lines, columns and a time range, or a query on the run. Freehand strokes beside it. | 11, 16 |
 | Evidence that takes no side | A third link, `about` | 9, 11 |
-| Filled in by the AI | A mark on the sentence and the side: open, AI or person. Time says where it comes from. | 11 |
+| Filled in by the AI | A mark on the sentence, the side, a link's reason and a problem's name: open, AI, algorithm or person. Time says where it comes from. A card lists its other fields that a person entered. | 11 |
 | Recommendation status | Open, done or worked, the effort in words, and a list of values before and after | 11, 12 |
 | Answer on a question | The text, who gave it and when. An AI's suggested answer is a normal suggestion. | 9, 11 |
 | Report paragraph | Its text, its cards, the board position it was written from, and who edited it | 12 |

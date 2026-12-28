@@ -5,6 +5,10 @@ use redthread_core::*;
 use crate::help::*;
 use crate::rules::full;
 
+fn remove(id: u128) -> Op {
+    Op::RemoveNode { id: NodeId(id) }
+}
+
 fn changed(item: Subject, by: Actor) -> impl Fn(&UndoError) -> bool {
     move |error| {
         let UndoError::ChangedSince {
@@ -47,22 +51,6 @@ fn move_to(id: u128, problem: u128) -> Op {
             place: None,
         },
     }
-}
-
-fn level(item: ItemId, level: Level) -> Op {
-    Op::SetLevel { item, level }
-}
-
-fn remove(id: u128) -> Op {
-    Op::RemoveNode { id: NodeId(id) }
-}
-
-fn verify(item: ItemId) -> Op {
-    Op::Verify { item }
-}
-
-fn publish(item: ItemId) -> Op {
-    Op::Publish { item }
 }
 
 #[test]
@@ -426,6 +414,7 @@ fn an_old_text_brought_back_counts_as_new() {
     let mut campaign = full();
     let write = Op::WriteParagraph {
         id: ParagraphId(1),
+        base_seq: Seq(0),
         version: ReportVersion::Internal,
         section: Section::Summary,
         order: 0,
@@ -440,4 +429,40 @@ fn an_old_text_brought_back_counts_as_new() {
     let paragraph = &campaign.board.paragraphs()[&ParagraphId(1)];
     assert!(paragraph.content_seq > base);
     assert!(paragraph.written_from < base);
+}
+
+#[test]
+fn it_says_nothing_about_a_problem_that_became_hidden() {
+    let mut campaign = full();
+    let own = Op::AddNode {
+        id: NodeId(98),
+        home: Some(Home {
+            problem: ProblemId(2),
+            place: None,
+        }),
+        level: Some(Level::Internal),
+        content: content(symptom(1)),
+    };
+    campaign.try_do(&person(BEN), vec![own]).unwrap();
+    let id = ProblemId(2);
+    let rename = Op::RenameProblem {
+        id,
+        name: "New".to_owned(),
+    };
+    let put = Op::PlaceProblem {
+        id,
+        place: Some(Place { x: 1, y: 1 }),
+    };
+    let mut undone = campaign.clone();
+    for op in [rename, put] {
+        let mut campaign = campaign.clone();
+        let batch = campaign.try_do(&person(ANA), vec![op]).unwrap();
+        campaign.clone().undo(ANA, batch).unwrap();
+        let hide = vec![level(node(98), Level::Private)];
+        campaign.try_do(&person(BEN), hide).unwrap();
+        assert_eq!(campaign.undo(ANA, batch), Err(UndoError::Hidden));
+    }
+    // A problem that is gone isn't hidden.
+    let batch = undone.try_do(&person(ANA), vec![add_problem(9)]).unwrap();
+    undone.undo(ANA, batch).unwrap();
 }

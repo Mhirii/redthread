@@ -273,8 +273,12 @@ fn cases_on_cards() -> Vec<Case> {
         case(cause(true), cause(false), edit(title, None, 40)),
         case(
             set_time(TimeSource::Human),
+            Op::SetTime {
+                id: NodeId(20),
+                time: None,
+            },
+            // The same time stays hers.
             set_time(TimeSource::Data),
-            edit(title, None, 20),
         ),
         case(
             moved(1, place(1)),
@@ -519,4 +523,206 @@ fn a_mark_comes_back_with_its_text() {
     by_ai(&campaign, again.clone()).unwrap();
     campaign.undo(ANA, batch).unwrap();
     assert_eq!(by_ai(&campaign, again), Err(OpError::EnteredByAPerson));
+}
+
+/// Ana accepts an edit for its title. The rest of it repeats what she wrote, which stays hers.
+#[test]
+fn a_mark_survives_the_same_value() {
+    let mut campaign = suggested();
+    let mut arrow = link(1, 20, 30, LinkKind::About);
+    if let Op::AddLink { content, .. } = &mut arrow {
+        content.rationale = "Hers".to_owned();
+        content.side_by = Filled::Person;
+    }
+    let reason = |text: &str| Op::EditLink {
+        id: LinkId(1),
+        rationale: text.to_owned(),
+    };
+    let side = |side| Op::SetSide {
+        id: LinkId(1),
+        side,
+    };
+    let rename = |name: &str| Op::RenameProblem {
+        id: ProblemId(1),
+        name: name.to_owned(),
+    };
+    let hers = vec![
+        edit(None, Some("Hers"), 20),
+        edit(None, Some("Hers"), 10),
+        set_time(TimeSource::Human),
+        rename("Hers"),
+        arrow,
+    ];
+    campaign.try_do(&person(ANA), hers).unwrap();
+    let again = vec![
+        edit(Some("Its"), Some("Hers"), 20),
+        edit(Some("Its"), Some("Hers"), 10),
+        set_time(TimeSource::Ai),
+        rename("Hers"),
+        reason("Hers"),
+        side(Side::Neither),
+    ];
+    let suggestion = propose(1, campaign.board.seq(), again);
+    campaign.try_do(&agent(ANA), vec![suggestion]).unwrap();
+    campaign.accept(&person(ANA), &[1]).unwrap();
+    for op in [
+        edit(None, Some("Its"), 20),
+        edit(None, Some("Its"), 10),
+        Op::SetTime {
+            id: NodeId(20),
+            time: None,
+        },
+        rename("Its"),
+        reason("Its"),
+        side(Side::For),
+    ] {
+        let refused = Err(OpError::EnteredByAPerson);
+        assert_eq!(by_ai(&campaign, op.clone()), refused, "{op:?}");
+    }
+    by_ai(&campaign, edit(Some("Its own"), None, 20)).unwrap();
+}
+
+/// She changed one value of a form. The others are still the AI's.
+#[test]
+fn a_person_owns_only_what_they_changed() {
+    let mut campaign = suggested();
+    by_ai_for_good(&mut campaign, fix(FixStatus::Open, "An hour", "Pool"));
+    by_ai_for_good(&mut campaign, findings(Some("p95"), Some(3)));
+    let ops = vec![
+        fix(FixStatus::Done, "An hour", "Pool"),
+        findings(Some("p95"), Some(4)),
+    ];
+    campaign.try_do(&person(ANA), ops).unwrap();
+    by_ai(&campaign, fix(FixStatus::Done, "A day", "Heap")).unwrap();
+    let detection = algorithm(None);
+    let measured = vec![findings(Some("p99"), Some(4))];
+    campaign.clone().try_do(&detection, measured).unwrap();
+    for op in [
+        fix(FixStatus::Open, "An hour", "Pool"),
+        findings(Some("p95"), Some(3)),
+    ] {
+        assert_eq!(by_ai(&campaign, op), Err(OpError::EnteredByAPerson));
+    }
+}
+
+fn by_ai_for_good(campaign: &mut Campaign, op: Op) {
+    let id = campaign.board.seq().0;
+    let suggestion = propose(u128::from(id) + 1000, campaign.board.seq(), vec![op]);
+    campaign.try_do(&agent(ANA), vec![suggestion]).unwrap();
+    let accepted = campaign.accept(&agent(ANA), &[u128::from(id) + 1000]);
+    accepted.unwrap();
+}
+
+#[test]
+fn reopening_and_the_role_are_decisions_too() {
+    let role = |role| Op::SetRole {
+        id: NodeId(31),
+        role,
+    };
+    for (first, hers, again) in [
+        (
+            decide(32, Verdict::Confirmed),
+            decide(32, Verdict::Open),
+            decide(32, Verdict::Confirmed),
+        ),
+        (cause(true), cause(false), cause(true)),
+        (
+            edit(Some("Its"), None, 31),
+            role(CardRole::RootCause),
+            role(CardRole::Hypothesis),
+        ),
+    ] {
+        let mut campaign = suggested();
+        by_ai_for_good(&mut campaign, first);
+        campaign.try_do(&person(ANA), vec![hers]).unwrap();
+        assert_eq!(by_ai(&campaign, again), Err(OpError::EnteredByAPerson));
+    }
+    // Nobody decided about a new card yet, whoever added it.
+    let mut campaign = suggested();
+    campaign
+        .try_do(&person(ANA), vec![add(99, hypothesis())])
+        .unwrap();
+    by_ai(&campaign, decide(99, Verdict::Confirmed)).unwrap();
+}
+
+/// What a person wrote in a suggestion is theirs, also when an AI accepted it.
+#[test]
+fn it_is_the_authors_whoever_accepts() {
+    for (hers, again) in [
+        (answer(Some("Yes")), answer(Some("No"))),
+        (decide(32, Verdict::Confirmed), decide(32, Verdict::Open)),
+        (
+            link(1, 31, 32, LinkKind::Causes),
+            Op::RemoveLink { id: LinkId(1) },
+        ),
+    ] {
+        let mut campaign = suggested();
+        let suggestion = propose(1, campaign.board.seq(), vec![hers]);
+        campaign.try_do(&person(ANA), vec![suggestion]).unwrap();
+        campaign.accept(&agent(ANA), &[1]).unwrap();
+        assert_eq!(by_ai(&campaign, again), Err(OpError::EnteredByAPerson));
+    }
+}
+
+#[test]
+fn ai_removes_nothing_a_person_checked_or_published() {
+    let merge = Op::MergeProblems {
+        from: ProblemId(1),
+        into: ProblemId(2),
+    };
+    let arrow = link(1, 10, 11, LinkKind::Recurs);
+    let mut linked = suggested();
+    by_ai_for_good(&mut linked, arrow);
+    let on = |id| vec![verify(id), publish(id)];
+    for (checked, remove) in [
+        (vec![verify(node(10))], Op::RemoveNode { id: NodeId(10) }),
+        (on(node(10)), Op::RemoveNode { id: NodeId(10) }),
+        (vec![verify(ItemId::Problem(ProblemId(1)))], merge),
+        (
+            [on(node(10)), on(node(11)), on(ItemId::Link(LinkId(1)))].concat(),
+            Op::RemoveLink { id: LinkId(1) },
+        ),
+    ] {
+        by_ai(&linked, remove.clone()).unwrap();
+        let mut campaign = linked.clone();
+        campaign.try_do(&person(ANA), checked).unwrap();
+        let refused = Err(OpError::EnteredByAPerson);
+        assert_eq!(by_ai(&campaign, remove.clone()), refused, "{remove:?}");
+    }
+}
+
+/// Confirming, reopening or removing a card with time left out changes numbers a client reads.
+#[test]
+fn ai_never_changes_which_results_count() {
+    let left_out = Op::SetLeftOut {
+        id: NodeId(32),
+        left_out: Some(LeftOut {
+            run: RunId(1),
+            window: window(1, 2),
+        }),
+    };
+    // An AI's window, so that nothing on the card is a person's.
+    let mut campaign = suggested();
+    let suggestion = propose(1, campaign.board.seq(), vec![left_out]);
+    campaign.try_do(&agent(ANA), vec![suggestion]).unwrap();
+    campaign.accept(&person(ANA), &[1]).unwrap();
+    let confirm = decide(32, Verdict::Confirmed);
+    assert_eq!(by_ai(&campaign, confirm.clone()), Err(OpError::NotAllowed));
+    by_ai(&campaign, edit(Some("New"), None, 32)).unwrap();
+
+    campaign.try_do(&person(ANA), vec![confirm]).unwrap();
+    by_ai(&campaign, edit(Some("New"), None, 32)).unwrap();
+    for op in [decide(32, Verdict::Open), Op::RemoveNode { id: NodeId(32) }] {
+        assert_eq!(by_ai(&campaign, op), Err(OpError::NotAllowed));
+    }
+}
+
+#[test]
+fn an_algorithm_has_its_own_mark() {
+    let mut campaign = suggested();
+    let detection = algorithm(None);
+    campaign.try_do(&detection, vec![add_problem(3)]).unwrap();
+    let name = "detection".to_owned();
+    let by = &campaign.board.problems()[&ProblemId(3)].name.by;
+    assert_eq!(*by, Filled::Algorithm { name });
 }

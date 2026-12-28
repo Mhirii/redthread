@@ -39,9 +39,9 @@ pub struct NodeContent {
     pub title: String,
     pub body: String,
     pub kind: NodeKind,
-    /// What a person wrote or confirmed, so that an AI doesn't replace it. The fields that say
-    /// themselves where they come from aren't listed: the sentence of evidence, a time, a
-    /// decision and an answer.
+    /// What a person wrote or confirmed, so that an AI doesn't replace it. Two fields
+    /// aren't listed, because they say themselves where they come from: the sentence of evidence
+    /// and a time.
     pub by_person: BTreeSet<Field>,
 }
 
@@ -50,6 +50,8 @@ pub struct NodeContent {
 #[serde(rename_all = "snake_case")]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Field {
+    /// Hypothesis or root cause.
+    Role,
     Title,
     Body,
     Runs,
@@ -62,8 +64,9 @@ pub enum Field {
     /// What evidence shows.
     Shown,
     Strokes,
-    /// Of a recommendation.
+    /// Of a recommendation, or what was decided about an idea, also when it was reopened.
     Status,
+    Answer,
     Effort,
     Values,
     /// The runs around a change.
@@ -157,6 +160,7 @@ pub struct Answer {
 pub enum Filled {
     Open,
     Ai { agent: String },
+    Algorithm { name: String },
     Person,
 }
 

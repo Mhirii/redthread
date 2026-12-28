@@ -224,3 +224,15 @@ pub fn propose(id: u128, base: Seq, ops: Vec<Op>) -> Op {
         publish_case: None,
     }
 }
+
+pub fn verify(item: ItemId) -> Op {
+    Op::Verify { item }
+}
+
+pub fn publish(item: ItemId) -> Op {
+    Op::Publish { item }
+}
+
+pub fn level(item: ItemId, level: Level) -> Op {
+    Op::SetLevel { item, level }
+}

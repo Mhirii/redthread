@@ -82,6 +82,7 @@ pub fn all_names() -> Vec<String> {
 fn write_paragraph(id: u128) -> Op {
     Op::WriteParagraph {
         id: ParagraphId(id),
+        base_seq: Seq(0),
         version: ReportVersion::Internal,
         section: Section::Summary,
         order: 0,
@@ -368,8 +369,15 @@ fn ai_keeps_what_a_person_entered() {
         assert_eq!(result, Err(OpError::EnteredByAPerson));
     }
     let base = campaign.board.seq();
+    let other_time = Op::SetTime {
+        id: NodeId(20),
+        time: Some(ObservedTime {
+            window: window(3, 4),
+            source: TimeSource::Ai,
+        }),
+    };
     let ops = vec![
-        propose(5, base, vec![set_time(TimeSource::Ai)]),
+        propose(5, base, vec![other_time]),
         propose(6, base, vec![write_paragraph(1)]),
         propose(7, base, vec![Op::RemoveParagraph { id: ParagraphId(1) }]),
     ];

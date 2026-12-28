@@ -315,6 +315,7 @@ impl Dice<'_> {
                     } else {
                         self.new_id(next)
                     }),
+                    base_seq: Seq(0),
                     version: self.pick(&[ReportVersion::Internal, ReportVersion::Client]),
                     section: Section::Summary,
                     order: 0,
@@ -604,6 +605,47 @@ fn may_join(link: LinkKind, from: &NodeKind, to: &NodeKind) -> bool {
     starts.contains(&from.as_str()) && ends.contains(&to.as_str())
 }
 
+/// The texts on a board, by where they are, apart from those hidden from this user.
+fn texts(board: &Board, user: Option<UserId>) -> BTreeMap<String, String> {
+    fn open<T>(visibility: &Visibility<T>, user: Option<UserId>) -> bool {
+        !matches!(visibility, Visibility::Private { owner } if user != Some(*owner))
+    }
+    let open_card = |id| open(&board.nodes()[id].visibility, user);
+    let mut found = BTreeMap::new();
+    for (id, problem) in board.problems() {
+        found.insert(format!("{id:?} name"), problem.name.text.clone());
+    }
+    for (id, node) in board.nodes().iter().filter(|(id, _)| open_card(id)) {
+        found.insert(format!("{id:?} title"), node.content.title.clone());
+        found.insert(format!("{id:?} body"), node.content.body.clone());
+    }
+    for (id, link) in board.links() {
+        if open(&link.visibility, user) && open_card(&link.from) && open_card(&link.to) {
+            found.insert(format!("{id:?} reason"), link.content.rationale.clone());
+        }
+    }
+    found.retain(|_, text| !text.is_empty());
+    found
+}
+
+/// Where an op writes a text.
+fn writes(op: &Op) -> Vec<String> {
+    let (id, fields) = match op {
+        Op::AddProblem { id, .. } | Op::RenameProblem { id, .. } => {
+            (format!("{id:?}"), vec!["name"])
+        }
+        Op::AddNode { id, .. } => (format!("{id:?}"), vec!["title", "body"]),
+        Op::EditNode { id, title, body } => {
+            let title = title.as_ref().map(|_| "title");
+            let body = body.as_ref().map(|_| "body");
+            (format!("{id:?}"), title.into_iter().chain(body).collect())
+        }
+        Op::AddLink { id, .. } | Op::EditLink { id, .. } => (format!("{id:?}"), vec!["reason"]),
+        _ => return Vec::new(),
+    };
+    fields.iter().map(|field| format!("{id} {field}")).collect()
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(400))]
 
@@ -666,6 +708,60 @@ proptest! {
                     assert_eq!(shape(&undone.board), shape(&after.board));
                 }
             }
+        });
+    }
+
+    /// Follows what people wrote by itself, without the marks on the board.
+    #[test]
+    fn an_ai_never_replaces_what_a_person_wrote(steps in steps()) {
+        let mut theirs = BTreeSet::<String>::new();
+        walk(&steps, |before, after| {
+            let records = &after.log[before.log.len()..];
+            let Some(first) = records.first() else { return };
+            let everything = |board: &Board| {
+                let users = [None, Some(ANA), Some(BEN), Some(CARL)];
+                let all = users.into_iter().flat_map(|user| texts(board, user));
+                all.collect::<BTreeMap<_, _>>()
+            };
+            if first.batch_kind != BatchKind::Change {
+                // Undo brings back marks too, which this doesn't follow.
+                let (old, new) = (everything(&before.board), everything(&after.board));
+                theirs.retain(|key| old.get(key) == new.get(key));
+                for part in records.iter().flat_map(|record| &record.before) {
+                    let item = match part {
+                        Part::ProblemName { id, .. } => format!("{id:?} "),
+                        Part::NodeContent { id, .. } => format!("{id:?} "),
+                        Part::LinkContent { id, .. } => format!("{id:?} "),
+                        _ => continue,
+                    };
+                    theirs.retain(|key| !key.starts_with(&item));
+                }
+                return;
+            }
+            if !matches!(first.actor, Actor::Person { .. }) {
+                let seen = texts(&before.board, first.actor.user());
+                let now = everything(&after.board);
+                for key in theirs.iter().filter(|key| seen.contains_key(*key)) {
+                    assert_eq!(seen.get(key), now.get(key), "{key} {records:?}");
+                }
+            }
+            let (old, new) = (everything(&before.board), everything(&after.board));
+            theirs.retain(|key| old.get(key) == new.get(key));
+            for record in records {
+                let author = match record.from_proposal {
+                    Some(id) => &after.board.proposals()[&id].actor,
+                    None => &record.actor,
+                };
+                if matches!(author, Actor::Person { .. }) {
+                    theirs.extend(writes(&record.op));
+                } else {
+                    // The same text again stays the person's.
+                    let changed = |key: &String| old.get(key) != new.get(key);
+                    let written = writes(&record.op);
+                    theirs.retain(|key| !(written.contains(key) && changed(key)));
+                }
+            }
+            theirs.retain(|key| new.contains_key(key));
         });
     }
 

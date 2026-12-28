@@ -198,6 +198,7 @@ fn a_proposal_goes_stale_when_what_it_read_changes() {
 fn a_paragraph_goes_stale_with_its_cards() {
     let write = Op::WriteParagraph {
         id: ParagraphId(1),
+        base_seq: Seq(0),
         version: ReportVersion::Internal,
         section: Section::Summary,
         order: 0,
@@ -372,6 +373,7 @@ fn a_card_made_private_takes_its_proposals_along() {
 fn a_removed_paragraph_is_not_brought_back() {
     let write = |id| Op::WriteParagraph {
         id: ParagraphId(id),
+        base_seq: Seq(0),
         version: ReportVersion::Internal,
         section: Section::Summary,
         order: 0,
@@ -391,4 +393,58 @@ fn a_removed_paragraph_is_not_brought_back() {
     assert!(stale(&campaign, 1));
     assert!(!stale(&campaign, 2));
     campaign.accept(&person(BEN), &[2]).unwrap();
+}
+
+/// Nobody can have checked what the same proposal changes, so it could never be accepted.
+#[test]
+fn a_request_to_publish_changes_nothing_else_on_the_item() {
+    let ask = |ops| match propose(1, Seq(1), ops) {
+        Op::Propose {
+            id,
+            base_seq,
+            ops,
+            reason,
+            ..
+        } => Op::Propose {
+            id,
+            base_seq,
+            ops,
+            reason,
+            publish_case: Some(PublishCase {
+                impact: "They see it".to_owned(),
+                if_hidden: "They ask".to_owned(),
+            }),
+        },
+        op => op,
+    };
+    let rename = Op::RenameProblem {
+        id: ProblemId(1),
+        name: "New".to_owned(),
+    };
+    let mut campaign = full();
+    let edit = Op::EditLink {
+        id: LinkId(1),
+        rationale: "New".to_owned(),
+    };
+    let arrow = link(1, 10, 11, LinkKind::Recurs);
+    let on = |id| publish(ItemId::Link(LinkId(id)));
+    for ops in [
+        vec![retitle(10, "New"), publish(node(10))],
+        vec![add(99, symptom(1)), publish(node(99))],
+        vec![rename, publish(ItemId::Problem(ProblemId(1)))],
+        vec![arrow.clone(), edit, on(1)],
+    ] {
+        let refused = campaign.clone().try_do(&agent(ANA), vec![ask(ops)]);
+        assert_eq!(refused, Err(OpError::NotVerified));
+    }
+    // Accepting a new link is its check.
+    let cards = [10, 11].map(|id| vec![verify(node(id)), publish(node(id))]);
+    campaign.try_do(&person(ANA), cards.concat()).unwrap();
+    let ops = vec![retitle(20, "New"), arrow, on(1)];
+    let mut request = ask(ops);
+    if let Op::Propose { base_seq, .. } = &mut request {
+        *base_seq = campaign.board.seq();
+    }
+    campaign.try_do(&agent(ANA), vec![request]).unwrap();
+    campaign.accept(&person(ANA), &[1]).unwrap();
 }

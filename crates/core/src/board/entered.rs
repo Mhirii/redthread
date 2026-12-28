@@ -3,9 +3,9 @@
 use std::collections::BTreeSet;
 
 use super::{
-    Actor, Answer, BeforeAfter, Board, Consequence, EvidenceContent, Field, Filled, FixStatus,
-    HypothesisStatus, LeftOut, Link, Measured, Node, NodeContent, NodeKind, Op, Part, Problem,
-    ProblemName, RunId, Stamp, Stroke, TimeSource,
+    Actor, Answer, BeforeAfter, Board, CardRole, Consequence, EvidenceContent, Field, Filled,
+    FixStatus, HypothesisStatus, LeftOut, Link, Measured, Node, NodeContent, NodeKind, Op, Part,
+    Problem, ProblemName, RunId, Stamp, Stroke, TimeSource,
 };
 use crate::UserId;
 
@@ -20,12 +20,16 @@ enum Value<'a> {
     Consequences(&'a [Consequence]),
     Shown(&'a EvidenceContent),
     Strokes(&'a [Stroke]),
+    Role(CardRole),
     Status(FixStatus),
+    /// Confirmed or ruled out, or neither.
+    Decision(Option<bool>, &'a str),
     Values(&'a [BeforeAfter]),
 }
 
 impl Field {
-    const ALL: [Self; 15] = [
+    const ALL: [Self; 17] = [
+        Self::Role,
         Self::Title,
         Self::Body,
         Self::Runs,
@@ -37,6 +41,7 @@ impl Field {
         Self::Shown,
         Self::Strokes,
         Self::Status,
+        Self::Answer,
         Self::Effort,
         Self::Values,
         Self::After,
@@ -74,8 +79,21 @@ impl NodeContent {
             (Field::Strokes, NodeKind::Evidence { strokes, .. }) => {
                 (!strokes.is_empty()).then_some(Value::Strokes(strokes))
             }
+            (Field::Role, NodeKind::Hypothesis { .. }) => Some(Value::Role(CardRole::Hypothesis)),
+            (Field::Role, NodeKind::RootCause { .. }) => Some(Value::Role(CardRole::RootCause)),
             (Field::Status, NodeKind::Recommendation { status, .. }) => {
-                (*status != FixStatus::Open).then_some(Value::Status(*status))
+                Some(Value::Status(*status))
+            }
+            (Field::Status, NodeKind::Hypothesis { status, .. }) => Some(match status {
+                HypothesisStatus::Open => Value::Decision(None, ""),
+                HypothesisStatus::Confirmed { .. } => Value::Decision(Some(true), ""),
+                HypothesisStatus::RuledOut { reason, .. } => Value::Decision(Some(false), reason),
+            }),
+            (Field::Status, NodeKind::RootCause { confirmed, .. }) => {
+                Some(Value::Decision(confirmed.as_ref().map(|_| true), ""))
+            }
+            (Field::Answer, NodeKind::OpenQuestion { answer, .. }) => {
+                answer.as_ref().and_then(|answer| text(&answer.text))
             }
             (Field::Effort, NodeKind::Recommendation { effort, .. }) => text(effort),
             (
@@ -88,32 +106,36 @@ impl NodeContent {
         }
     }
 
-    /// Marks a new card.
+    /// Marks a new card. That it starts open is nobody's choice.
     pub(super) fn mark_new(&mut self, author: &Actor) {
-        self.by_person = BTreeSet::new();
-        self.mark(author, &Field::ALL);
+        let chosen = |field: &Field| {
+            !matches!(
+                self.value(*field),
+                None | Some(Value::Status(FixStatus::Open) | Value::Decision(None, _))
+            )
+        };
+        self.by_person = match author {
+            Actor::Person { .. } => Field::ALL.into_iter().filter(chosen).collect(),
+            _ => BTreeSet::new(),
+        };
     }
 
-    /// Marks an edited card. Saving a value again is how a person confirms it.
+    /// Marks an edited card. A person who saves the values that are there confirms them. If they
+    /// changed one of several that go together, only that one is theirs.
     pub(super) fn mark_edited(&mut self, was: &Self, author: &Actor, op: &Op) {
+        let same = |field: &Field| self.value(*field) == was.value(*field);
         let mut marks = was.by_person.clone();
-        marks.retain(|field| self.value(*field) == was.value(*field));
-        self.by_person = marks;
-        self.mark(author, op.fields());
-    }
-
-    fn mark(&mut self, author: &Actor, fields: &[Field]) {
+        marks.retain(same);
         if author.is_person() {
-            let filled = fields
-                .iter()
-                .copied()
-                .filter(|it| self.value(*it).is_some());
-            let filled: Vec<_> = filled.collect();
-            self.by_person.extend(filled);
+            let sent = op.fields();
+            let together = !matches!(op, Op::EditNode { .. }) && !sent.iter().all(same);
+            let theirs = sent.iter().filter(|field| !(together && same(field)));
+            marks.extend(theirs.filter(|field| self.value(**field).is_some()));
         }
+        self.by_person = marks;
     }
 
-    /// The person's decision about the card.
+    /// The decision a person took or accepted.
     fn decision(&self) -> Option<&Stamp> {
         match &self.kind {
             NodeKind::Hypothesis {
@@ -126,6 +148,7 @@ impl NodeContent {
         .filter(|stamp| stamp.by.is_person())
     }
 
+    /// The answer a person gave or accepted.
     fn answer(&self) -> Option<&Answer> {
         match &self.kind {
             NodeKind::OpenQuestion { answer, .. } => answer.as_ref(),
@@ -134,7 +157,7 @@ impl NodeContent {
         .filter(|answer| answer.by.by.is_person())
     }
 
-    /// What a person entered in the fields that say themselves where they come from.
+    /// The sentence a person wrote on evidence.
     fn sentence(&self) -> Option<&str> {
         match &self.kind {
             NodeKind::Evidence {
@@ -179,6 +202,9 @@ impl Op {
                 (None, Some(_)) => &[Field::Body],
                 (None, None) => &[],
             },
+            Self::SetRole { .. } => &[Field::Role],
+            Self::SetHypothesis { .. } | Self::SetCause { .. } => &[Field::Status],
+            Self::AnswerQuestion { .. } => &[Field::Answer],
             Self::SetRuns { .. } => &[Field::Runs],
             Self::SetWouldSettle { .. } => &[Field::WouldSettle],
             Self::SetLeftOut { .. } => &[Field::LeftOut],
@@ -192,24 +218,27 @@ impl Op {
 }
 
 impl Problem {
+    /// Named, placed, checked or published by a person.
     fn is_a_persons(&self) -> bool {
-        self.name.by == Filled::Person || self.place.is_some()
+        let checked = self.verified.is_some() || self.visibility.is_public();
+        self.name.by == Filled::Person || self.place.is_some() || checked
     }
 }
 
 impl Node {
     fn is_a_persons(&self) -> bool {
-        let made = self.suggested_by.is_none() && self.added.by.is_person();
+        let maker = self.suggested_by.as_ref().unwrap_or(&self.added.by);
         let placed = self.home.is_some_and(|home| home.place.is_some());
-        made || placed || self.content.has_any()
+        let checked = self.verified.is_some() || self.visibility.is_public();
+        maker.is_person() || placed || checked || self.content.has_any()
     }
 }
 
 impl Link {
     fn is_a_persons(&self) -> bool {
-        let made = self.suggested_by.is_none() && self.added.by.is_person();
-        let content = &self.content;
-        made || content.side_by == Filled::Person || content.rationale_by == Filled::Person
+        let maker = self.suggested_by.as_ref().unwrap_or(&self.added.by);
+        let marks = [&self.content.side_by, &self.content.rationale_by];
+        maker.is_person() || self.visibility.is_public() || marks.contains(&&Filled::Person)
     }
 }
 
@@ -262,5 +291,20 @@ pub(super) fn replaces_a_persons(now: &Board, user: Option<UserId>, part: &Part)
         | Part::LinkLevel { .. }
         | Part::Verified { .. }
         | Part::Proposal { .. } => false,
+    }
+}
+
+/// Whether an op changed which results count: a card with time left out was confirmed, reopened or
+/// removed.
+pub(super) fn changes_left_out(now: &Board, part: &Part) -> bool {
+    match part {
+        Part::Node { was, .. } => {
+            (was.as_ref()).is_some_and(|node| node.content.kind.left_out().is_some())
+        }
+        Part::NodeContent { id, was, .. } => {
+            let node = now.nodes.get(id);
+            node.and_then(|node| node.content.kind.left_out()) != was.kind.left_out()
+        }
+        _ => false,
     }
 }

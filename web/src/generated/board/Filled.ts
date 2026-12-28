@@ -3,4 +3,4 @@
 /**
  * Who filled in a sentence, a side, a reason or a name.
  */
-export type Filled = { "type": "open" } | { "type": "ai", agent: string, } | { "type": "person" };
+export type Filled = { "type": "open" } | { "type": "ai", agent: string, } | { "type": "algorithm", name: string, } | { "type": "person" };

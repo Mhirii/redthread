@@ -9,8 +9,8 @@ use super::{
     Actor, BeforeAfter, Board, CardRole, EvidenceContent, Filled, Home, HypothesisStatus, ItemId,
     LONG_TEXT_CHARS, LeftOut, Level, Lines, Link, LinkContent, LinkId, LinkKind, Measured, Node,
     NodeContent, NodeId, NodeKind, ObservedTime, Op, OpError, Part, ProposalStatus, PublishCase,
-    ReportVersion, RunId, SHORT_TEXT_CHARS, STROKE_POINTS, Section, Source, Stroke, TITLE_CHARS,
-    TimeSource, Verdict,
+    ReportVersion, RunId, SHORT_TEXT_CHARS, STROKE_POINTS, Section, Seq, Source, Stroke,
+    TITLE_CHARS, TimeSource, Verdict,
 };
 use crate::UserId;
 
@@ -242,12 +242,14 @@ impl Rules<'_> {
             }
 
             Op::WriteParagraph {
+                base_seq,
                 version,
                 section,
                 text,
                 rests_on,
                 ..
             } => {
+                refuse_if(*base_seq > board.seq, OpError::FromTheFuture)?;
                 short_enough(text, LONG_TEXT_CHARS)?;
                 self.check_paragraph(board, *version, *section, rests_on)?;
             }
@@ -482,6 +484,9 @@ impl Rules<'_> {
                 | Op::Restore { .. } => return Err(OpError::NotInAProposal),
                 Op::Publish { item } => {
                     self.seen(&trial, item)?;
+                    // Nobody can have checked what this same proposal changes.
+                    let unchecked = trial.changed_after(board.seq, item);
+                    refuse_if(unchecked, OpError::NotVerified)?;
                     Op::Publish { item }
                 }
                 op => {
@@ -538,6 +543,19 @@ impl Rules<'_> {
             refuse_if(!proven || !seen, OpError::UnprovenCard)?;
         }
         Ok(())
+    }
+}
+
+impl Board {
+    /// Whether an item's content changed after a position. A new link doesn't count, because
+    /// accepting it is the check.
+    fn changed_after(&self, seq: Seq, item: ItemId) -> bool {
+        match item {
+            ItemId::Problem(id) => (self.problems.get(&id)).is_some_and(|it| it.content_seq > seq),
+            ItemId::Node(id) => (self.nodes.get(&id)).is_some_and(|it| it.content_seq > seq),
+            ItemId::Link(id) => (self.links.get(&id))
+                .is_some_and(|it| it.content_seq > seq && it.content_seq != it.added.seq),
+        }
     }
 }
 

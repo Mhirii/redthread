@@ -155,6 +155,8 @@ pub enum Op {
 
     WriteParagraph {
         id: ParagraphId,
+        /// The board position its author had read. In a proposal, the one of the proposal counts.
+        base_seq: Seq,
         version: ReportVersion,
         section: Section,
         order: u32,

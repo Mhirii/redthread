@@ -3,4 +3,4 @@
 /**
  * A field of a card.
  */
-export type Field = "title" | "body" | "runs" | "would_settle" | "left_out" | "measured" | "consequences" | "run" | "shown" | "strokes" | "status" | "effort" | "values" | "after" | "before";
+export type Field = "role" | "title" | "body" | "runs" | "would_settle" | "left_out" | "measured" | "consequences" | "run" | "shown" | "strokes" | "status" | "answer" | "effort" | "values" | "after" | "before";

@@ -7,9 +7,9 @@ use std::mem;
 use super::item::BoardItem;
 use super::{
     Actor, Answer, Board, CampaignId, CardRole, Filled, Home, HypothesisStatus, ItemId, Level,
-    Link, LinkId, LinkKind, Node, NodeContent, NodeId, NodeKind, Op, OpError, OpRecord, Paragraph,
-    Part, Problem, ProblemId, ProblemName, Proposal, ProposalId, ProposalStatus, Seq, Side, Stamp,
-    Verdict, Verification, Visibility,
+    Link, LinkId, LinkKind, Node, NodeContent, NodeId, NodeKind, ObservedTime, Op, OpError,
+    OpRecord, Paragraph, Part, Problem, ProblemId, ProblemName, Proposal, ProposalId,
+    ProposalStatus, Seq, Side, Stamp, TimeSource, Verdict, Verification, Visibility,
 };
 use crate::Timestamp;
 
@@ -114,8 +114,9 @@ impl Entry<'_> {
             }
             Op::RenameProblem { id, name } => {
                 vec![self.edit(&mut board.problems, *id, |old| {
+                    let same = old.text == *name;
                     old.text.clone_from(name);
-                    old.by = author.mark();
+                    old.by = author.mark_over(&old.by, same, name);
                     Ok(())
                 })?]
             }
@@ -217,14 +218,18 @@ impl Entry<'_> {
             }
             Op::EditLink { id, rationale } => {
                 vec![self.edit(&mut board.links, *id, |content| {
+                    let same = content.rationale == *rationale;
                     content.rationale.clone_from(rationale);
-                    content.rationale_by = author.mark_of(rationale);
+                    content.rationale_by = author.mark_over(&content.rationale_by, same, rationale);
                     Ok(())
                 })?]
             }
             Op::SetSide { id, side } => vec![self.edit(&mut board.links, *id, |content| {
+                let same = content.kind == side.link_kind();
                 content.kind = side.link_kind();
-                content.side_by = author.mark();
+                if !(same && content.side_by == Filled::Person) {
+                    content.side_by = author.mark();
+                }
                 Ok(())
             })?],
             Op::RemoveLink { id } => vec![self.put_link(board, *id, None)],
@@ -295,6 +300,7 @@ impl Entry<'_> {
 
             Op::WriteParagraph {
                 id,
+                base_seq,
                 version,
                 section,
                 order,
@@ -313,7 +319,10 @@ impl Entry<'_> {
                     order: *order,
                     text: text.clone(),
                     rests_on: rests_on.clone(),
-                    written_from: self.seq,
+                    written_from: match self.from_proposal {
+                        Some(_) => self.seq,
+                        None => *base_seq,
+                    },
                     edited_by,
                     content_seq: self.seq,
                 };
@@ -341,9 +350,10 @@ impl Entry<'_> {
                     content.title.clone_from(title);
                 }
                 if let Some(body) = body {
+                    let same = content.body == *body;
                     content.body.clone_from(body);
                     if let NodeKind::Evidence { body_by, .. } = kind {
-                        *body_by = author.mark_of(body);
+                        *body_by = author.mark_over(body_by, same, body);
                     }
                 }
             }
@@ -376,7 +386,13 @@ impl Entry<'_> {
             (
                 Op::SetTime { time, .. },
                 NodeKind::Symptom { time: old, .. } | NodeKind::Evidence { time: old, .. },
-            ) => *old = *time,
+            ) => {
+                let window = |time: &Option<ObservedTime>| time.map(|time| time.window);
+                let by_hand = old.is_some_and(|time| time.source == TimeSource::Human);
+                if author.is_person() || !by_hand || window(old) != window(time) {
+                    *old = *time;
+                }
+            }
             (
                 Op::SetFindings {
                     measured,
@@ -700,9 +716,19 @@ impl Actor {
     pub(super) fn mark(&self) -> Filled {
         match self {
             Self::Person { .. } => Filled::Person,
-            Self::Agent { name, .. } | Self::Algorithm { name, .. } => Filled::Ai {
+            Self::Agent { name, .. } => Filled::Ai {
                 agent: name.clone(),
             },
+            Self::Algorithm { name, .. } => Filled::Algorithm { name: name.clone() },
+        }
+    }
+
+    /// The mark on a text it wrote over another one. The same text stays the person's.
+    fn mark_over(&self, was: &Filled, same: bool, text: &str) -> Filled {
+        if same && *was == Filled::Person {
+            Filled::Person
+        } else {
+            self.mark_of(text)
         }
     }
 

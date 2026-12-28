@@ -73,18 +73,6 @@ fn confirm_cause(id: u128) -> Op {
     }
 }
 
-fn verify(item: ItemId) -> Op {
-    Op::Verify { item }
-}
-
-fn publish(item: ItemId) -> Op {
-    Op::Publish { item }
-}
-
-fn level(item: ItemId, level: Level) -> Op {
-    Op::SetLevel { item, level }
-}
-
 fn new_card(kind: NodeKind, title: &str, body: &str) -> Op {
     let Op::AddNode {
         id, home, level, ..
@@ -109,6 +97,7 @@ fn new_card(kind: NodeKind, title: &str, body: &str) -> Op {
 fn paragraph(version: ReportVersion, section: Section, rests_on: &[u128]) -> Op {
     Op::WriteParagraph {
         id: ParagraphId(1),
+        base_seq: Seq(0),
         version,
         section,
         order: 0,
@@ -685,6 +674,7 @@ fn texts_have_limits() {
             LONG_TEXT_CHARS,
             Box::new(|text| Op::WriteParagraph {
                 id: ParagraphId(1),
+                base_seq: Seq(0),
                 version: ReportVersion::Internal,
                 section: Section::Summary,
                 order: 0,
@@ -1245,4 +1235,45 @@ fn a_problem_is_hidden_with_its_last_visible_card() {
     let remove = Op::RemoveNode { id: card(10) };
     done(&mut campaign, vec![remove]);
     campaign.try_do(&person(BEN), vec![rename]).unwrap();
+}
+
+#[test]
+fn a_paragraph_says_which_board_its_author_had_read() {
+    let mut campaign = full();
+    let write = |id, base_seq| {
+        let mut op = paragraph(ReportVersion::Internal, Section::Summary, &[10]);
+        if let Op::WriteParagraph {
+            id: new,
+            base_seq: base,
+            ..
+        } = &mut op
+        {
+            (*new, *base) = (ParagraphId(id), base_seq);
+        }
+        op
+    };
+    let read = campaign.board.seq();
+    done(&mut campaign, vec![retitle(10, "New")]);
+    let ahead = Seq(campaign.board.seq().0 + 1);
+    refused(
+        &campaign,
+        write(1, Seq(ahead.0 + 1)),
+        OpError::FromTheFuture,
+    );
+    done(&mut campaign, vec![write(1, read)]);
+    let paragraph = |campaign: &Campaign, id| {
+        let paragraph = &campaign.board.paragraphs()[&ParagraphId(id)];
+        (paragraph.written_from, paragraph.content_seq)
+    };
+    let card = campaign.board.nodes()[&card(10)].content_seq;
+    let (from, _) = paragraph(&campaign, 1);
+    assert_eq!(from, read);
+    assert!(from < card, "it needs a look");
+
+    // A proposal goes stale instead, so once accepted it is up to date.
+    let suggestion = propose(1, campaign.board.seq(), vec![write(2, read)]);
+    campaign.try_do(&agent(ANA), vec![suggestion]).unwrap();
+    campaign.accept(&person(ANA), &[1]).unwrap();
+    let (from, written) = paragraph(&campaign, 2);
+    assert_eq!(from, written);
 }
