@@ -34,6 +34,8 @@ export class Wires {
   #under: SVGSVGElement | null = null;
   #over: SVGSVGElement | null = null;
   #hangs: Hangs | null = null;
+  /** No pins. The threads run from the edge of one card to the edge of the other. */
+  #plain = false;
   /** Where everything stands, and the same with what is held now. */
   #base: Scene | null = null;
   #scene: Scene | null = null;
@@ -57,6 +59,12 @@ export class Wires {
     this.#hangs = hangs;
     hangs?.look(this.#view);
     this.#hang(new Set());
+    this.#draw();
+  }
+
+  /** Whether the theme has pins to hang a thread from. */
+  pinless(plain: boolean) {
+    this.#plain = plain;
     this.#draw();
   }
 
@@ -167,7 +175,7 @@ export class Wires {
         .filter((one) => !inside.includes(one) && touches(one.cause, one.effect))
         .map(thread),
     );
-    if (isFar) this.#over?.replaceChildren(...inside.map(thread));
+    if (isFar || this.#plain) this.#over?.replaceChildren(...inside.map(thread));
     else this.#over?.replaceChildren(...(this.#hangs ? [] : this.#pinned(scene)));
   }
 

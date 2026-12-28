@@ -84,8 +84,8 @@ impl ReportRun {
     }
 }
 
-/// The runs that broke a limit, those that a finding is about, and the baseline. All of them when
-/// that leaves none.
+/// The runs that broke a limit, those that a finding is about, the baseline and the latest one, which
+/// says whether a fix helped. All of them when there is only the latest.
 pub fn what_matters(runs: &[ReportRun], sight: &Sight) -> Vec<ReportRun> {
     let cards = sight.causes().flat_map(|cause| sight.chain(cause.id));
     let mut named: BTreeSet<RunId> = BTreeSet::new();
@@ -105,12 +105,17 @@ pub fn what_matters(runs: &[ReportRun], sight: &Sight) -> Vec<ReportRun> {
     let matters = runs
         .iter()
         .filter(|it| it.broke_a_limit() || named.contains(&it.id) || baseline == Some(it.id));
-    let matters: Vec<ReportRun> = matters.cloned().collect();
+    let mut matters: BTreeSet<RunId> = matters.map(|it| it.id).collect();
     if matters.is_empty() {
-        runs.to_vec()
-    } else {
-        matters
+        return runs.to_vec();
     }
+    // Files can be added in any order, so its number doesn't say when it ran.
+    let latest = runs
+        .iter()
+        .max_by_key(|it| (it.window().map(|it| it.end()), it.number));
+    matters.extend(latest.map(|it| it.id));
+    let kept = runs.iter().filter(|it| matters.contains(&it.id));
+    kept.cloned().collect()
 }
 
 /// What the page says about a run beside its sentences.

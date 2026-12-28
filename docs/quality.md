@@ -93,7 +93,7 @@ Changes to docs only skip it.
 
 **Heavy set, local**
 
-- Playwright on Chromium, in every theme that is built
+- Playwright on Chromium. All tests run in Casebook. `themes.spec.mjs` covers what differs in the other themes, and checks their pages for accessibility.
 - The multi-replica test
 - The storage tests against both S3 implementations, RustFS and SeaweedFS (`node scripts/storage.mjs`)
 - Two servers behind round-robin and two workers, one killed while it reads and one while it analyzes, and two people on one board while one server stops (`node scripts/replicas.mjs`)

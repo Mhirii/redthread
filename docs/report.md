@@ -77,7 +77,7 @@ How each part looks and behaves is under "Report" in [HANDOFF.md](../design/HAND
 Exports always use the team's own style, whatever theme someone uses. The formats, and which version brings them, are at the top of this page.
 
 - **Choices:** for us or for the client, and which runs. "Every run" and "Only what matters" tick them, and each can then be ticked by hand.
-- **What matters** is a run that broke a limit, one that a finding is about, and the baseline. When that is none, it is every run. For a client it is the first choice.
+- **What matters** is a run that broke a limit, one that a finding is about, the baseline, and the latest run, because it says whether a fix helped. When only the latest would be left, it is every run. For a client it is the first choice.
 - **Times** in a file are in the timezone of the stored report, or else of whoever downloads it. The file names it once.
 - A run without current results is left out, and the app says so before the download.
 - For slides, a preview shows every one.

@@ -29,11 +29,11 @@ Each is one pull request, one after the other, because all of them change `theme
 
 **In:** Clean's values, a flat board, no seal, straight stacks, and the red thread as a plain curve without pins, which is a new drawing: low effects shows pins. A box "Theme" on the sessions page, with a small picture of each finished theme. The server keeps the choice per person, and the app asks for it after the login. The browser remembers the last one, so the loading and login pages and the demo have it too, and tests set it there. The contrast test reads each theme by itself: today it would only see the last one in the file. **Out:** a settings page, and following the system's light or dark. **Files:** a migration (`users.theme`), `crates/storage/`, `crates/service/`, `crates/api/` (`/api/me` and a new `PUT /api/me/theme`), `tests/`; in `web/src/`: `theme/`, a new `state/theme.ts`, `start.ts`, `main.tsx`, `routes/login.tsx`, `api/`, a new `ui/ThemeBox.tsx`, `ui/SessionsPage.tsx`, `board/` (`wires.ts`, `paths.ts`, `useWires.ts`), `en.json`; `scripts/contrast.test.mjs`, a switch in `web/gallery/main.tsx`, a new `web/e2e/themes.spec.mjs`. **Done when:**
 
-- [ ] The contrast test passes for Casebook and Clean, and names the theme of a pair that is too weak.
-- [ ] Picking Clean changes the page at once, and the same person has it after logging in from another browser (`themes.spec.mjs`).
-- [ ] After a reload, the loading screen is in Clean already (`themes.spec.mjs`).
-- [ ] The demo board in Clean shows no dots, pins, seals or canvas, and its red thread is a plain curve (`themes.spec.mjs`).
-- [ ] The accessibility check finds nothing in Clean on the page of all components and on the sessions page (`themes.spec.mjs`).
+- [x] The contrast test passes for Casebook and Clean, and names the theme of a pair that is too weak.
+- [x] Picking Clean changes the page at once, and the same person has it after logging in from another browser (`themes.spec.mjs`).
+- [x] After a reload, the loading screen is in Clean already (`themes.spec.mjs`).
+- [x] The demo board in Clean shows no dots, pins, seals or canvas, and its red thread is a plain curve (`themes.spec.mjs`).
+- [x] The accessibility check finds nothing in Clean on the page of all components and on the sessions page (`themes.spec.mjs`).
 
 ### 2. Detective's pages
 

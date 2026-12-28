@@ -268,6 +268,11 @@ async fn closed_routes_show_nothing_of_another_workspace(
                 let body = json!({ "name": "Mine", "public_only": false });
                 assert_eq!(newcomer.send(&method, path, Some(body)).await.status, 201);
             }
+            ("PUT", "/api/me/theme") => {
+                let body = json!({ "theme": "clean" });
+                assert_eq!(intruder.send(&method, path, Some(body)).await.status, 204);
+                assert_eq!(victim.get("/api/me").await.json()["theme"], "casebook");
+            }
             ("PUT", "/api/me/password") => {
                 let body = json!({
                     "current": PASSWORD, "new": "another long password"

@@ -164,6 +164,7 @@ impl Hidden {
                 // These only ever end something, or are about the person asking.
                 "/api/auth/logout"
                 | "/api/me/password"
+                | "/api/me/theme"
                 | "/api/sessions/{id}/revoke"
                 | "/api/sessions/revoke-others"
                 | "/api/projects/{id}/banished"

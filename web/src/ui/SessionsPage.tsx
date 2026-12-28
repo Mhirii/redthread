@@ -12,6 +12,7 @@ import { Loading } from "./Loading";
 import { ErrorNotice } from "./Notice";
 import { PageTitle } from "./PageTitle";
 import { SessionsList } from "./SessionsList";
+import { ThemeBox } from "./ThemeBox";
 import { toast } from "./toast";
 import { TokensBox } from "./TokensBox";
 
@@ -103,6 +104,7 @@ export function SessionsPage({ onLoggedOut, below }: Props) {
         </div>
       </section>
 
+      <ThemeBox />
       <ChangePasswordForm />
       {sessions.data ? (
         <TokensBox tokens={sessions.data.filter(({ kind }) => kind === "token")} />

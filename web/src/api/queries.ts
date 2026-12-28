@@ -9,6 +9,8 @@ import type { RunAnalysis } from "../generated/RunAnalysis";
 import type { RunWithFiles } from "../generated/RunWithFiles";
 import { PROGRESS_ASKS, RESULT_ASKS } from "../theme/times";
 
+export const meQuery = queryOptions({ queryKey: ["me"], queryFn: api.me });
+
 export const sessionsQuery = queryOptions({ queryKey: ["sessions"], queryFn: api.sessions });
 
 /** The made-up run, as the first one of its campaign or as a later one. */

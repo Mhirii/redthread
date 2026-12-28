@@ -186,3 +186,20 @@ async fn cleanup_deletes_only_what_ended_long_ago(
         assert_eq!(left, ["recent"]);
     }
 }
+
+#[sqlx::test(migrations = false)]
+async fn a_theme_follows_its_person(_: PgPoolOptions, database: PgConnectOptions) {
+    let server = TestServer::start(&database).await;
+    let mut client = server.person("ada").await;
+    let mut other = server.person("ben").await;
+    let mut choose = async |theme: &str| {
+        let body = json!({ "theme": theme });
+        let reply = client.send("PUT", "/api/me/theme", Some(body)).await;
+        reply.status
+    };
+    assert_eq!(choose("clean").await, 204);
+    assert_eq!(choose("light").await, 400);
+    let mut elsewhere = log_in(&server, "ada").await;
+    assert_eq!(elsewhere.get("/api/me").await.json()["theme"], "clean");
+    assert_eq!(other.get("/api/me").await.json()["theme"], "casebook");
+}

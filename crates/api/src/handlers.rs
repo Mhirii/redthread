@@ -6,7 +6,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::{Extension, Json};
 use axum_extra::extract::CookieJar;
 use jiff::Timestamp;
-use redthread_core::{Role, UserId, WorkspaceId};
+use redthread_core::{Role, Theme, UserId, WorkspaceId};
 use redthread_service::{AuthContext, Health, Login, ServiceError};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -101,17 +101,36 @@ pub(crate) struct Me {
     #[ts(type = "string")]
     id: UserId,
     email: String,
+    #[ts(type = r#""casebook" | "clean" | "detective""#)]
+    theme: Theme,
 }
 
 pub(crate) async fn me(
     State(state): State<AppState>,
     Extension(context): Extension<AuthContext>,
 ) -> Result<Json<Me>> {
-    let email = state.service.email(&context).await?;
+    let (email, theme) = state.service.me(&context).await?;
     Ok(Json(Me {
         id: context.user(),
         email,
+        theme,
     }))
+}
+
+#[derive(Deserialize, TS)]
+pub(crate) struct ChooseTheme {
+    #[ts(type = r#""casebook" | "clean" | "detective""#)]
+    theme: Theme,
+}
+
+pub(crate) async fn choose_theme(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+    body: Body<ChooseTheme>,
+) -> Result<StatusCode> {
+    let body = read(body)?;
+    state.service.choose_theme(&context, body.theme).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(Deserialize, TS)]

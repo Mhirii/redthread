@@ -8,8 +8,7 @@
     /* One pixel of the screen, in units of the board. */
     --pixel: 1;
     --xy-background-color: transparent;
-    background: radial-gradient(var(--board-dot) 1px, transparent 1.3px) 0 0 / 24px 24px
-      var(--surface-board);
+    background: var(--board-ground);
   }
   .board [role="application"]:focus-visible {
     outline-offset: -3px;
@@ -486,6 +485,13 @@
     inset: 0;
   }
 
+  [data-theme="clean"] .card-seal {
+    display: none;
+  }
+  [data-theme="clean"] .card[data-kind="root_cause"][data-state="confirmed"] .card-foot {
+    min-height: 0;
+  }
+
   /* Threads and links, in the units of the board. A canvas draws the threads that hang. */
   .board[data-low] {
     --shadow-card: 0 0 transparent;
@@ -510,6 +516,9 @@
   .thread {
     stroke: var(--thread);
     stroke-width: 3.6px;
+  }
+  [data-theme="clean"] .thread {
+    stroke-width: 2.4px;
   }
   .board[data-level="far"] .thread {
     stroke-width: calc(max(9, var(--pixel) * 2) * 1px);
@@ -587,6 +596,10 @@
     left: 14px;
     z-index: -2;
     transform: rotate(0.9deg);
+  }
+  [data-theme="clean"] .stack::before,
+  [data-theme="clean"] .stack::after {
+    transform: none;
   }
 
   /* From 62 to 34%: what kind it is and a larger title, as much of it as fits. A number too, when

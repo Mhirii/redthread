@@ -165,6 +165,10 @@ fn only_what_matters_leaves_out_the_other_runs() {
     all.push(other);
     let ids = |sight| -> Vec<RunId> { what_matters(&all, sight).iter().map(|it| it.id).collect() };
     assert_eq!(ids(&desk.sight(Client, &[])), [BASELINE, LOAD]);
+    // A clean run after the fix is the best news.
+    let mut after = all.clone();
+    after[2].result = result(48 * 60, 0);
+    assert_eq!(what_matters(&after, &desk.sight(Client, &[])).len(), 3);
     // Nothing is over a limit, nothing was found and there is no baseline.
     let quiet = &all[2..];
     assert_eq!(what_matters(quiet, &desk.sight(Client, &[])).len(), 1);

@@ -26,10 +26,11 @@ Each person picks one of three themes. It is saved per user, and Casebook is the
 | Clean | Near black and flat, with no decoration on the board |
 | Detective | A brown board, where each kind of card is its own piece of paper |
 
-- Casebook is built first. Clean and Detective come once most of the project works ([tasks.md](tasks.md)). A light version comes later still.
+- Casebook and Clean are built, and Detective comes next. A light version comes later still.
+- **The picker is on the sessions page.** The server keeps the choice, so it is the same on every computer, and `GET /api/me` says it after the login. The browser remembers the last one, so the loading and login pages have it too.
 - **The detective idea lives on the board.** Other pages only take its typefaces and colours.
 - **One set of components, with tokens per theme.** A component never asks which theme is on. Only cards, evidence files and the thread have rules per theme. The PixiJS canvas and the charts read the same tokens.
-- No colour, size, corner, shadow, duration or typeface is written directly in a component. [theme.css](../web/src/theme/theme.css) holds the tokens and Casebook's values. Those of Clean and Detective wait in [design/theme.css](../design/theme.css) until they are built.
+- No colour, size, corner, shadow, duration or typeface is written directly in a component. [theme.css](../web/src/theme/theme.css) holds the tokens and the values of the themes that are built. Those of Detective wait in [design/theme.css](../design/theme.css) until it is built.
 - Spacing keeps Tailwind's scale, where 1 is 4 px. `STYLE.md` names the same steps in pixels.
 - Tables, forms, numbers and errors stay in a plain readable font, buttons look like buttons, and contrast meets WCAG AA. Handwriting fonts are for titles and short labels only.
 - The report on screen follows the theme. [Exports](report.md#export) always use the team's style.
@@ -71,6 +72,7 @@ From back to front:
 
 Other links, and a thread into another problem, run under the cards, so that they never cross a text. They are SVG on the board itself. So are all red threads below 34%, where they are plain curves, and in low effects.
 
+- In Clean, a red thread runs from the edge of one card to the edge of the other, so there is no canvas, no PixiJS and no WASM. A newly confirmed one is simply there.
 - The canvas and the lines ignore the mouse. Once links can be clicked, clicks go to invisible, wider React Flow edges beneath.
 - In Casebook and Detective, pins sit at the top edge of cards. Threads avoid crossing a card's text where they can.
 - Thread physics and drawing run outside React's render loop.

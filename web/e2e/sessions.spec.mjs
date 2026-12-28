@@ -83,6 +83,8 @@ test("sessions are managed with the keyboard alone", async ({ page, email, elsew
   await page.keyboard.press("Tab");
   await expect(button(page, text.sessions.logOutOthers)).toBeFocused();
   await page.keyboard.press("Tab");
+  await expect(button(page, text.theme.names.casebook)).toBeFocused();
+  await page.keyboard.press("Tab");
   await page.keyboard.type(password);
   await page.keyboard.press("Tab");
   await expect(button(page, text.fields.showPassword).first()).toBeFocused();

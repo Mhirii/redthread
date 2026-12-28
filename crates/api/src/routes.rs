@@ -83,6 +83,7 @@ pub(crate) fn routes() -> Vec<Route<AppState>> {
             "/api/me/password",
             put(handlers::change_password),
         ),
+        closed(Method::PUT, "/api/me/theme", put(handlers::choose_theme)),
         closed(Method::GET, "/api/sessions", get(handlers::sessions)),
         closed(
             Method::POST,

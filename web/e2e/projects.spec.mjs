@@ -142,6 +142,7 @@ test("a viewer sees names and can change nothing", async ({ page, email }) => {
   await expectAccessible(page);
 
   await link(page, "Webshop").click();
+  await expect(heading(page, "Webshop")).toBeVisible();
   await expectAccessible(page);
   await link(page, "Checkout Q3").click();
   await expect(page.getByText(text.board.nothingShared)).toBeVisible();

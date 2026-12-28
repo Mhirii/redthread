@@ -21,7 +21,7 @@ import { TextField } from "../ui/TextField";
 import { useHistory, useTalk } from "./backend";
 import { type FileLook, nameOf } from "./detail";
 import { eventsOf } from "./history";
-import { numeral } from "./numeral";
+import { useNumeral } from "./numeral";
 
 const words = text.board.panel;
 
@@ -40,6 +40,7 @@ type BodyProps = { body: string; files: readonly FileLook[]; onShow: (file: stri
 
 /** "[8]" points at the eighth file of the card. */
 function Body({ body, files, onShow }: BodyProps) {
+  const numeral = useNumeral();
   return body.split(POINTS_AT).map((part, index) => {
     // Every second part is what stood in the brackets.
     const file = index % 2 === 1 ? files[Number(part) - 1] : undefined;

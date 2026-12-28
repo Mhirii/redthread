@@ -1,4 +1,4 @@
-use redthread_core::UserId;
+use redthread_core::{Theme, UserId};
 use uuid::Uuid;
 
 use crate::{Result, StorageError, Store};
@@ -58,5 +58,31 @@ impl Store {
                 .fetch_optional(&self.pool)
                 .await?,
         )
+    }
+
+    /// The email of a user, and how Redthread looks for them.
+    pub async fn person(&self, user: UserId) -> Result<Option<(String, Theme)>> {
+        let row: Option<(String, String)> =
+            sqlx::query_as("SELECT email, theme FROM users WHERE id = $1")
+                .bind(Uuid::from_u128(user.0))
+                .fetch_optional(&self.pool)
+                .await?;
+        row.map(|(email, theme)| {
+            let theme = theme
+                .parse()
+                .map_err(|_| StorageError::Unavailable("unknown theme".to_owned()))?;
+            Ok((email, theme))
+        })
+        .transpose()
+    }
+
+    /// False when there is no such user.
+    pub async fn set_theme(&self, user: UserId, theme: Theme) -> Result<bool> {
+        let changed = sqlx::query("UPDATE users SET theme = $2 WHERE id = $1")
+            .bind(Uuid::from_u128(user.0))
+            .bind(theme.as_str())
+            .execute(&self.pool)
+            .await?;
+        Ok(changed.rows_affected() > 0)
     }
 }

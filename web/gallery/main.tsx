@@ -12,6 +12,7 @@ import { createRoot } from "react-dom/client";
 
 import { ApiFailure } from "../src/api/client";
 import type { Session } from "../src/generated/Session";
+import { showLastTheme, showTheme } from "../src/state/theme";
 import { BoardLink } from "../src/ui/BoardLink";
 import { Button } from "../src/ui/Button";
 import { ChooseFiles, DropArea } from "../src/ui/DropArea";
@@ -27,6 +28,7 @@ import { Password } from "../src/ui/Password";
 import { Busy, ProgressBar } from "../src/ui/Progress";
 import { RowLink } from "../src/ui/RowLink";
 import { TextField } from "../src/ui/TextField";
+import { PickTheme } from "../src/ui/ThemeBox";
 import { toast } from "../src/ui/toast";
 import { Toaster } from "../src/ui/Toaster";
 import { NewToken, TokensBox } from "../src/ui/TokensBox";
@@ -194,6 +196,9 @@ function Gallery() {
           <BoardLink to="/about">A link on the board</BoardLink>
         </RouterContextProvider>
       </section>
+      <Part name="Theme">
+        <PickTheme themes={["casebook", "clean", "detective"]} onChoose={showTheme} />
+      </Part>
       <Part name="Button">
         <Row>
           <Button look="main">Write report</Button>
@@ -438,6 +443,7 @@ function Gallery() {
   );
 }
 
+showLastTheme();
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root element");
 createRoot(root).render(
