@@ -565,6 +565,27 @@ The code review and QA, on their own, found the same serious mistake: **saving t
 - **A run without a name is called "Run 1"** everywhere, and its name can be emptied again.
 - **Runs are listed in the order of their number,** as on the board.
 
+**Pull request 7**
+
+| Done when | Proven by |
+|---|---|
+| Dropped, uploaded, read and shown, in three browsers | `new-run.spec.mjs`: `a script and its results are dropped, uploaded, read and shown` |
+| Reload during the reading, and during the upload | `new-run.spec.mjs`: `a reload during the reading shows how far it is` and `an upload that stopped goes on with what is missing`, which sends only the second of three parts |
+| A login that expires during the upload | `new-run.spec.mjs`: `a login that expires during the upload doesn't stop it`, with three parts of up to 8 MiB, ten times in each browser |
+| Each refused file says what is wrong, where, and what to do | `run.test.tsx` checks the sentence of every refusal code, and the server tests of pull request 3 give each file of `testgen` its code. Three of them go through the browser. |
+| Nothing from the fake backend, and no hidden part on the page | The page's queries only use the real API. The parts aren't built. |
+
+Fourteen faults were planted by hand, one at a time. The tests caught eight at first. Tests now catch the other six too: a different file with the same name, the browser's question before closing, the moment a file counts as sent, asking until the script is put together, dropping in a real browser, and the timezone of whoever looks.
+
+The code review found two serious mistakes, both fixed and tested: **"Send the rest" sent parts again that the server already had,** and **what someone typed about a run was gone when the first file arrived.** It also doubted the login test, which only used a tiny file. With whole parts it did fail in Safari's engine: the server refuses a part before it has read all of it, and Safari then waited ten minutes for the rest of that refusal. Fixed too: a small file waited behind all of a big one, a half-sent file couldn't be left out, someone else's upload was called stopped, and nothing showed which script is the main one. Four faults planted in these fixes were all caught.
+
+**Decided for Ahmed** while building:
+
+- **The form about the run shows before the first file too,** so a run can be named early. The drawing only has the drop area there.
+- **"Drop the results and the script here"** instead of the drawn "Drop everything from the test here", until logs and metrics can be read.
+- **After a choice between several scripts,** the chosen one says so, and the others keep a button to change it.
+- **The main script is asked for with name and size,** since two versions often have the same name.
+
 ## Noticed, not done
 
 - **A server that dies, or a browser that hangs up, between starting an upload in S3 and saving its row** leaves an empty upload in S3 that the cleanup can't see. A rule in the storage itself can delete those.
