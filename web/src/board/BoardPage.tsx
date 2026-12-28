@@ -76,7 +76,7 @@ export function BoardPage({ campaign, ...rest }: Props) {
         }}
       />
     ) : null;
-  if (known.size === 0) {
+  if (known.size === 0 && cards.length > 0) {
     return (
       <>
         <LoadingScreen now={text.board.loading} />

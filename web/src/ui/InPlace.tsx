@@ -4,13 +4,15 @@ type Props = {
   label: string;
   value: string;
   onSave: (value: string) => void;
+  /** Left with a key, so the focus needs a new place. */
+  onDone?: () => void;
   /** A title is one line, and can't be empty. */
   lines?: boolean;
   placeholder?: string;
 };
 
 /** Text that is edited where it stands. It saves when someone leaves it, and Esc takes it back. */
-export function InPlace({ label, value, onSave, lines = false, placeholder }: Props) {
+export function InPlace({ label, value, onSave, onDone, lines = false, placeholder }: Props) {
   const [typed, setTyped] = useState<string | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const shown = typed ?? value;
@@ -32,6 +34,7 @@ export function InPlace({ label, value, onSave, lines = false, placeholder }: Pr
     if (done && (!lines || event.ctrlKey || event.metaKey)) {
       event.preventDefault();
       event.currentTarget.blur();
+      onDone?.();
     }
   };
   return (
@@ -47,9 +50,10 @@ export function InPlace({ label, value, onSave, lines = false, placeholder }: Pr
       onKeyDown={onKeyDown}
       onBlur={() => {
         const next = (typed ?? value).trim();
-        setTyped(null);
-        if (next === value || (!lines && next === "")) return;
-        onSave(next);
+        const same = next === value || (!lines && next === "");
+        // What is saved stays, or the field would shrink for a moment and move what is below it.
+        setTyped(same ? null : next);
+        if (!same) onSave(next);
       }}
       className="-mx-1.5 block w-full resize-none overflow-hidden rounded-s bg-transparent px-1.5 wrap-anywhere placeholder:text-ink-muted hover:tint-hover focus-visible:outline-offset-0"
     />

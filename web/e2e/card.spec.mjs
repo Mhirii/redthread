@@ -44,6 +44,9 @@ test("a card opens, fans out, changes and is undone without a mouse", async ({ p
 
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(press(page, panel.ruleOut)).toBeFocused();
+  await page.keyboard.press("Enter");
   const reason = page.getByRole("textbox", { name: panel.reason.label });
   await expect(reason).toBeFocused();
   await page.keyboard.press("Enter");
@@ -224,4 +227,34 @@ test("with reduced motion the fan is there at once", async ({ page }) => {
     .first()
     .evaluate((element) => Number.parseFloat(getComputedStyle(element).animationDuration));
   expect(time).toBeLessThan(0.001);
+});
+
+test("nothing typed is lost, and the keys go on where they should", async ({ page }) => {
+  await openByKey(page, "Locks on the orders table");
+  await page.getByRole("tab", { name: panel.tab.discussion }).click();
+  const note = page.getByRole("textbox", { name: panel.discussion.write });
+  await note.fill("Half a thought");
+  await page.getByRole("tab", { name: panel.tab.history }).click();
+  await page.getByRole("tab", { name: panel.tab.discussion }).click();
+  await expect(note).toHaveValue("Half a thought");
+
+  const title = page.getByRole("textbox", { name: panel.title });
+  await title.fill("Locks on two tables");
+  await title.press("Enter");
+  await expect(toast(page, panel.saved.title)).toBeVisible();
+  await expect(press(page, panel.confirm)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(inside(page)).toHaveCount(0);
+  await expect(canvas(page)).toBeFocused();
+});
+
+test("a card out of sight comes back before its files fan out", async ({ page }) => {
+  await goTo(page, "Connection pool exhausted");
+  await page.mouse.move(600, 500);
+  await page.mouse.wheel(4000, 0);
+  await canvas(page).press("f");
+  await expect(fan(page).getByRole("button").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(fan(page)).toHaveCount(0);
+  await expect(canvas(page)).toBeFocused();
 });

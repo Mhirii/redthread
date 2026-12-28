@@ -17,7 +17,7 @@ import { Tabs } from "../ui/Tabs";
 import { TextField } from "../ui/TextField";
 import { useActions, useTalk } from "./backend";
 import { type Detail, shownWith } from "./detail";
-import { PanelEvidence } from "./PanelEvidence";
+import { Facts, PanelEvidence } from "./PanelEvidence";
 import { PanelHistory, PanelTalk } from "./PanelTalk";
 
 const words = text.board.panel;
@@ -73,6 +73,13 @@ function RuleOut({ onSave, onCancel }: { onSave: (reason: string) => void; onCan
 
 function Decisions({ detail, onDecide }: { detail: Detail; onDecide: (verdict: Verdict) => void }) {
   const [asking, setAsking] = useState(false);
+  const buttons = useRef<HTMLDivElement>(null);
+  const cancelled = useRef(false);
+  useEffect(() => {
+    if (asking || !cancelled.current) return;
+    cancelled.current = false;
+    buttons.current?.querySelector<HTMLElement>("[data-rule-out]")?.focus();
+  }, [asking]);
   const { kind, decision } = detail;
   if (!decision) return null;
   if (asking && decision === "open") {
@@ -83,6 +90,7 @@ function Decisions({ detail, onDecide }: { detail: Detail; onDecide: (verdict: V
           onDecide({ type: "ruled_out", reason });
         }}
         onCancel={() => {
+          cancelled.current = true;
           setAsking(false);
         }}
       />
@@ -90,7 +98,7 @@ function Decisions({ detail, onDecide }: { detail: Detail; onDecide: (verdict: V
   }
   const isCause = kind === "root_cause";
   return (
-    <div className="mt-3 flex flex-wrap gap-2">
+    <div ref={buttons} className="mt-3 flex flex-wrap gap-2">
       {decision === "decided" ? (
         <Button
           data-decision=""
@@ -113,6 +121,7 @@ function Decisions({ detail, onDecide }: { detail: Detail; onDecide: (verdict: V
       )}
       {decision === "open" && !isCause ? (
         <Button
+          data-rule-out=""
           onClick={() => {
             setAsking(true);
           }}
@@ -160,21 +169,22 @@ function Unseen({
   );
 }
 
-function Shown({ detail, links }: { detail: Detail; links: { link: string; card: string }[] }) {
+function Shown({ detail, links }: { detail: Detail; links: ReturnType<typeof shownWith> }) {
   const { publish } = words;
   const { amount, title, body } = detail;
   return (
     <>
       <div className="mt-4 rounded-m border border-border-control bg-surface-card px-4 py-3 wrap-anywhere">
         <p className="text-lg font-semibold">{[amount, title].filter(Boolean).join(" ")}</p>
-        {body ? <p className="mt-1 text-ink-muted">{body}</p> : null}
+        {body ? <p className="mt-1 mb-3 text-ink-muted">{body}</p> : null}
+        <Facts detail={detail} />
       </div>
       {links.length > 0 ? (
         <>
           <p className="mt-4">{publish.links}</p>
           <ul className="mt-1 list-disc pl-5">
-            {links.map(({ link, card }) => (
-              <li key={link}>{fill(publish.link, { card })}</li>
+            {links.map(({ link, card, thread }) => (
+              <li key={link}>{fill(thread ? publish.thread : publish.link, { card })}</li>
             ))}
           </ul>
         </>
@@ -197,6 +207,7 @@ export function CardPanel({ campaign, detail, opened, onOpen, onClose }: Props) 
   const { change } = useActions();
   const { talk } = useTalk(detail.id);
   const { ask, dialog } = useConfirm();
+  const [draft, setDraft] = useState("");
   const [askedForClient, setAskedForClient] = useState(false);
   const panel = useRef<HTMLElement>(null);
   /** What was pressed goes away once it is done. */
@@ -204,19 +215,22 @@ export function CardPanel({ campaign, detail, opened, onOpen, onClose }: Props) 
   const { id, kind, level, title, body, suggested } = detail;
   const { saved } = words;
 
-  const focusFirst = useEffectEvent(() => {
-    const close = panel.current?.querySelector<HTMLElement>("[data-close]");
+  const focusFirst = () => {
     const decision = panel.current?.querySelector<HTMLElement>("[data-decision]");
-    (decision ?? close)?.focus({ preventScroll: true });
+    (decision ?? panel.current)?.focus({ preventScroll: true });
+  };
+  const onOpened = useEffectEvent(() => {
+    if (opened.byKey) focusFirst();
   });
-  const byKey = useRef(opened.byKey);
   useEffect(() => {
-    if (byKey.current) focusFirst();
-  }, []);
+    onOpened();
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- also when it was open already
+  }, [opened.time]);
+  const onPressed = useEffectEvent(focusFirst);
   useEffect(() => {
     if (!pressed.current || document.activeElement !== document.body) return;
     pressed.current = false;
-    focusFirst();
+    onPressed();
   });
 
   const item = nodeItem(id);
@@ -240,7 +254,11 @@ export function CardPanel({ campaign, detail, opened, onOpen, onClose }: Props) 
       open: saved.reopened,
     };
     // Whoever confirms it has also read it.
-    act(confirmed ? [op, { type: "verify", item }] : [op], said[verdict.type]);
+    act(
+      confirmed ? [op, { type: "verify", item }] : [op],
+      said[verdict.type],
+      !(confirmed && level === "public"),
+    );
   };
 
   const publish = () => {
@@ -258,7 +276,8 @@ export function CardPanel({ campaign, detail, opened, onOpen, onClose }: Props) 
         confirm: lines.confirm,
       },
       () => {
-        const items = [item, ...links.map(({ link }) => ({ type: "link", id: link }) as const)];
+        const added = links.filter(({ known }) => !known);
+        const items = [item, ...added.map(({ link }) => ({ type: "link", id: link }) as const)];
         act(
           items.map((one) => ({ type: "publish", item: one })),
           saved.public,
@@ -341,6 +360,7 @@ export function CardPanel({ campaign, detail, opened, onOpen, onClose }: Props) 
                 onSave={(next) => {
                   edit({ title: next }, saved.title);
                 }}
+                onDone={focusFirst}
               />
             )}
           </div>
@@ -357,6 +377,7 @@ export function CardPanel({ campaign, detail, opened, onOpen, onClose }: Props) 
                 onSave={(next) => {
                   edit({ body: next }, saved.text);
                 }}
+                onDone={focusFirst}
               />
             )}
           </div>
@@ -387,7 +408,14 @@ export function CardPanel({ campaign, detail, opened, onOpen, onClose }: Props) 
             name: words.tab.discussion,
             count: talk.data?.length ?? 0,
             content: (
-              <PanelTalk campaign={campaign} card={id} files={detail.files} onShow={showFile} />
+              <PanelTalk
+                campaign={campaign}
+                card={id}
+                files={detail.files}
+                onShow={showFile}
+                typed={draft}
+                onType={setDraft}
+              />
             ),
           },
           {

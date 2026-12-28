@@ -2,12 +2,13 @@
 import type { CampaignBoard } from "../api/board";
 import type { Op } from "../generated/board/Op";
 import type { OpRecord } from "../generated/board/OpRecord";
+import type { Timestamp } from "../generated/board/Timestamp";
 import { fill, text } from "../text/en";
 import { nameOf } from "./detail";
 
 const words = text.board.panel.history;
 
-export type Event = { id: string; who: string; robot: boolean; at: number; what: string };
+export type Event = { id: string; who: string; robot: boolean; at: Timestamp; what: string };
 
 function wordsFor(op: Op): string {
   switch (op.type) {

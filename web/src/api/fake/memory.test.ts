@@ -129,6 +129,36 @@ test("showing a card to the client is passed over by undo", async () => {
   expect(card?.visibility).toMatchObject({ level: "public", shown: { title: "Pool is full" } });
 });
 
+test("undo on a card that the client sees leaves the check to what they see", async () => {
+  const api = inMemory(checkoutStart());
+  const start = await api.load();
+  const id = cardNamed(start, "Connection pool exhausted");
+  const item = { type: "node", id } as const;
+  await api.change([{ type: "verify", item }]);
+  await api.change([{ type: "publish", item }]);
+  await api.change([{ type: "edit_node", id, title: "Pool is full", body: null }]);
+  await api.change([{ type: "verify", item }]);
+  const done = await api.undo();
+  if (!("campaign" in done)) throw new Error("nothing was undone");
+  // The client reads the new title, so nobody checked the old one.
+  expect(done.campaign.board.nodes[id]).toMatchObject({
+    content: { title: "Connection pool exhausted" },
+    visibility: { shown: { title: "Pool is full" } },
+    verified: null,
+  });
+});
+
+test("undo doesn't change who sees a card that the client sees by now", async () => {
+  const api = inMemory(checkoutStart());
+  const id = cardNamed(await api.load(), "Connection pool exhausted");
+  const item = { type: "node", id } as const;
+  await api.change([{ type: "verify", item }]);
+  await api.change([{ type: "set_level", item, level: "private" }]);
+  await api.change([{ type: "set_level", item, level: "internal" }]);
+  await api.change([{ type: "publish", item }]);
+  expect(await api.undo()).toEqual({ refused: "public" });
+});
+
 test("a new change leaves nothing to redo", async () => {
   const api = inMemory(checkoutStart());
   const id = cardNamed(await api.load(), "Locks on the orders table");
@@ -162,6 +192,14 @@ test("a drawing shows only values that are in its file", () => {
   });
   const beyond = { ...source, lines: [{ first: 40, last: 60 }] };
   expect(readDrawing("bars", beyond, file)).toEqual({ type: "missing" });
+  const partly = { ...source, lines: [{ first: 2, last: 40 }] };
+  expect(readDrawing("bars", partly, file)).toEqual({ type: "missing" });
+  // The unit stands in the first line, also when the evidence is further down.
+  const last = { ...source, lines: [{ first: 4, last: 4 }], highlight: [] };
+  expect(readDrawing("bars", last, file)).toEqual({
+    type: "drawing",
+    drawing: { kind: "bars", unit: "s", bars: [{ name: "Later", value: 9, red: false }] },
+  });
   expect(readDrawing("bars", source, undefined)).toEqual({ type: "missing" });
 });
 

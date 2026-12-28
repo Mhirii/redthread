@@ -4,7 +4,7 @@ import { createContext, use } from "react";
 
 import type { BoardApi, CampaignBoard, Undone } from "../api/board";
 import type { Op } from "../generated/board/Op";
-import { text } from "../text/en";
+import { fill, text } from "../text/en";
 import { whatWentWrong } from "../ui/Notice";
 import { toast } from "../ui/toast";
 import type { FileLook } from "./detail";
@@ -62,7 +62,11 @@ export function useActions(): Actions {
       const done: Undone = await (await api())[way]();
       if ("campaign" in done) {
         show(done.campaign);
-        say(back ? saved.undone : saved.redone, {
+        const [card] = done.changed.flatMap((id) => done.campaign.board.nodes[id] ?? []);
+        const name = card?.content.title || card?.content.body;
+        const line = back ? saved.undone : saved.redone;
+        // It may be another card than the opened one.
+        say(name ? fill(saved.which, { line, card: name }) : line, {
           label: back ? REDO : UNDO,
           run: () => {
             take(back ? "redo" : "undo");

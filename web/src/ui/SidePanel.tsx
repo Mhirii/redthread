@@ -31,16 +31,17 @@ export function SidePanel({ top, end, title, head, children, close, onClose, ref
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Esc closes it from anywhere inside
     <section
       ref={ref}
+      tabIndex={-1}
       aria-labelledby={titleId}
       onKeyDown={onKeyDown}
-      className="side-panel z-(--layer-panel) flex min-h-0 flex-none flex-col border-l border-border-control bg-surface-panel text-ink"
+      className="side-panel z-(--layer-panel) flex min-h-0 flex-none flex-col border-l border-border-control bg-surface-panel text-ink focus-visible:-outline-offset-2"
     >
       <div className="flex-none px-5 pt-3">
         <div className="flex items-center gap-2 text-sm text-ink-muted">
           {top}
           <span className="ml-auto flex flex-none items-center gap-1">
             {end}
-            <IconButton icon="close" label={close} data-close="" onClick={onClose} />
+            <IconButton icon="close" label={close} onClick={onClose} />
           </span>
         </div>
         <h2 id={titleId} className="sr-only">

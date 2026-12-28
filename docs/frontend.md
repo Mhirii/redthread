@@ -142,7 +142,7 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 **Opened card**
 
 - A click or Enter opens the card in a panel beside the board. The board makes room for it, and stays usable. Esc, a click on the empty board, a search or another run closes it.
-- What a card says is edited where it stands. Enter or leaving saves it, and Esc takes back what was typed.
+- What a card says is edited where it stands. Enter or leaving saves it, and Esc takes back what was typed. In the longer text, Enter starts a new line and Ctrl+Enter saves.
 - Confirming also counts as checking, because whoever confirms has read it.
 - Choosing Client for something that nobody checked or confirmed says so, with the button that helps. Otherwise it asks first and shows what the client will read. Links to cards that the client already sees are shown with it, and files never are.
 - If a card that the client sees is changed, the panel says that they still see the old text until someone checks it.

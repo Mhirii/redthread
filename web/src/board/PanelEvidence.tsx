@@ -128,33 +128,11 @@ function Neighbours({
   );
 }
 
-type Props = {
-  detail: Detail;
-  shown: string | null;
-  onShow: (file: string) => void;
-  onOpen: (card: string) => void;
-};
-
-export function PanelEvidence({ detail, shown, onShow, onOpen }: Props) {
-  const { why, bars, failed, values, files, neighbours } = detail;
-  const { kind, settle, ruledOut, answer, effort } = detail;
-  const shows = [why, bars, settle, ruledOut, answer, effort].some(Boolean);
-  const lists = [failed, values, files, neighbours].some(({ length }) => length > 0);
-  if (!shows && !lists) return <p className="text-ink-muted">{words.files.none}</p>;
+/** What belongs to the card itself, and is shown to the client with it. */
+export function Facts({ detail }: { detail: Detail }) {
+  const { kind, answer, bars, failed, values, effort } = detail;
   return (
     <>
-      {why ? (
-        <PanelPart title={words.why}>
-          <p data-kind-colour={kind} className="kind-box wrap-anywhere">
-            {why}
-          </p>
-        </PanelPart>
-      ) : null}
-      {ruledOut ? (
-        <PanelPart title={words.ruledOut}>
-          <p className="wrap-anywhere">{ruledOut}</p>
-        </PanelPart>
-      ) : null}
       {answer ? (
         <PanelPart title={words.answer}>
           <p className="wrap-anywhere">{answer}</p>
@@ -183,6 +161,38 @@ export function PanelEvidence({ detail, shown, onShow, onOpen }: Props) {
         <Values values={values} to={kind === "recommendation" ? "should" : "did"} />
       ) : null}
       {effort ? <p className="mb-6">{fill(words.effort, { effort })}</p> : null}
+    </>
+  );
+}
+
+type Props = {
+  detail: Detail;
+  shown: string | null;
+  onShow: (file: string) => void;
+  onOpen: (card: string) => void;
+};
+
+export function PanelEvidence({ detail, shown, onShow, onOpen }: Props) {
+  const { why, bars, failed, values, files, neighbours } = detail;
+  const { kind, settle, ruledOut, answer, effort } = detail;
+  const shows = [why, bars, settle, ruledOut, answer, effort].some(Boolean);
+  const lists = [failed, values, files, neighbours].some(({ length }) => length > 0);
+  if (!shows && !lists) return <p className="text-ink-muted">{words.files.none}</p>;
+  return (
+    <>
+      {why ? (
+        <PanelPart title={words.why}>
+          <p data-kind-colour={kind} className="kind-box wrap-anywhere">
+            {why}
+          </p>
+        </PanelPart>
+      ) : null}
+      {ruledOut ? (
+        <PanelPart title={words.ruledOut}>
+          <p className="wrap-anywhere">{ruledOut}</p>
+        </PanelPart>
+      ) : null}
+      <Facts detail={detail} />
       {files.length > 0 ? <Files files={files} shown={shown} onShow={onShow} /> : null}
       <Clock files={files} moment={detail.moment} />
       {settle ? (

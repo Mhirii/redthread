@@ -313,7 +313,7 @@
         "changed": "The client still sees the old text",
         "changedWhy": "They see the new one once someone has checked it.",
         "reopened": "The client still sees this as confirmed",
-        "reopenedWhy": "Confirm it again, or show it only to your team.",
+        "reopenedWhy": "Confirm it again and they see what is here now, or show it only to your team.",
         "done": "I checked it"
       },
       "publish": {
@@ -323,7 +323,8 @@
         "link": "The link to {card}",
         "files": "The files under it stay with your team.",
         "keep": "Keep it internal",
-        "confirm": "Show it"
+        "confirm": "Show it",
+        "thread": "The red thread to {card}"
       },
       "tab": {
         "evidence": "Evidence",
@@ -446,7 +447,8 @@
         "redone": "Done again",
         "nothingToUndo": "Nothing to take back",
         "nothingToRedo": "Nothing to do again",
-        "isPublic": "The client can see it. Make it internal first."
+        "isPublic": "The client can see it. Make it internal first.",
+        "which": "{line}: {card}"
       }
     },
     "fan": {

@@ -106,8 +106,6 @@ function Dialogs() {
   );
 }
 
-const queries = new QueryClient();
-
 /** Projects and campaigns in their list, and the form for a new one. */
 function Names() {
   const [name, setName] = useState("Checkout Q3");

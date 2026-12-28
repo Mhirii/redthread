@@ -39,6 +39,18 @@ const leavesNothing = (board: Board, op: Op) =>
 type Item<T> = { visibility: Visibility<T>; verified: unknown; content_seq: number };
 type Items<T> = { [id in string]?: T };
 
+/** What the client sees stays checked, and a text counts as checked only if it is what they see. */
+function giveBackCheck<T, I extends Item<T>>(
+  back: I,
+  { before, after, current }: { before: I; after: I; current: I },
+  text: keyof I | undefined,
+) {
+  const { visibility } = current;
+  if (visibility.level !== "public" || !text) return;
+  if (before[text] === after[text]) back.verified = current.verified;
+  else if (JSON.stringify(visibility.shown) !== JSON.stringify(before[text])) back.verified = null;
+}
+
 /** Takes back the parts that a batch changed, and leaves the others as they are now. */
 function giveBack<T, I extends Item<T>>(
   items: { was: Items<I>; now: Items<I>; today: Items<I> },
@@ -57,6 +69,7 @@ function giveBack<T, I extends Item<T>>(
     } else {
       const back = { ...current };
       for (const part of parts) if (before[part] !== after[part]) back[part] = before[part];
+      giveBackCheck(back, { before, after, current }, parts[0]);
       const levels = [before.visibility, after.visibility, current.visibility];
       // Nor does it show anything to the client again.
       if (levels[0] !== levels[1] && !levels.some(isPublic)) {
@@ -69,18 +82,21 @@ function giveBack<T, I extends Item<T>>(
 }
 
 const changedIds = (was: Board, now: Board) =>
-  (["problems", "nodes", "links"] as const).flatMap((kind) =>
+  (["nodes", "links", "problems"] as const).flatMap((kind) =>
     [...new Set([...Object.keys(was[kind]), ...Object.keys(now[kind])])].filter(
       (id) => was[kind][id] !== now[kind][id],
     ),
   );
 
-/** Something new that the client sees by now would disappear. */
+/** Something that the client sees by now would disappear. */
 const hidesPublic = ({ was, now }: Done, today: Board) =>
   (["nodes", "links"] as const).some((kind) =>
     Object.keys(now[kind]).some((id) => {
-      const current = today[kind][id];
-      return !was[kind][id] && current && isPublic(current.visibility);
+      const [before, after, current] = [was[kind][id], now[kind][id], today[kind][id]];
+      if (!after || !current || !isPublic(current.visibility)) return false;
+      if (!before) return true;
+      const levels = [before.visibility, after.visibility];
+      return levels[0] !== levels[1] && !levels.some(isPublic);
     }),
   );
 
@@ -150,9 +166,10 @@ export function inMemory({ campaign, files = {}, talk = [], log = [] }: Start): 
       proposals: done.was.proposals === done.now.proposals ? board.proposals : done.was.proposals,
     };
     records.push(entry);
-    restored.set(entry.seq, changedIds(was, board));
+    const changed = changedIds(was, board);
+    restored.set(entry.seq, changed);
     to.push({ batch, was, now: board });
-    return { campaign: look() };
+    return { campaign: look(), changed };
   }
 
   return {
@@ -192,12 +209,13 @@ export function inMemory({ campaign, files = {}, talk = [], log = [] }: Start): 
         if (content.type === "text") return content;
         if (content.type === "file") return { type: "missing" };
         const { source } = content;
-        const file =
-          source.type === "file"
-            ? (files[source.file] ??
-              sampleFile(content.kind, id, new Date(2026, 8, 11, 14, 23).getTime()))
-            : undefined;
-        return readDrawing(content.kind, source, file);
+        if (source.type !== "file") return { type: "missing" };
+        const file = files[source.file];
+        if (file !== undefined) return readDrawing(content.kind, source, file);
+        // A made-up file is only as long as what is drawn.
+        const start = new Date(2026, 8, 11, 14, 23).getTime();
+        const whole = { ...source, lines: [] };
+        return readDrawing(content.kind, whole, sampleFile(content.kind, id, start));
       }),
     talk: (card) => later(() => said.filter(({ target }) => target.id === card)),
     say: (card, body) =>

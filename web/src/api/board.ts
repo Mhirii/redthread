@@ -27,7 +27,8 @@ export type CampaignBoard = {
 
 /** Why something can't be taken back. */
 export type UndoRefusal = "nothing" | "public";
-export type Undone = { campaign: CampaignBoard } | { refused: UndoRefusal };
+/** `changed` holds what is different now, a card first. */
+export type Undone = { campaign: CampaignBoard; changed: string[] } | { refused: UndoRefusal };
 
 export type BoardApi = {
   load: () => Promise<CampaignBoard>;

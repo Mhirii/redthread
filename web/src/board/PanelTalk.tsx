@@ -58,11 +58,13 @@ type TalkProps = {
   card: string;
   files: readonly FileLook[];
   onShow: (file: string) => void;
+  /** Kept by the panel, so that another tab doesn't lose it. */
+  typed: string;
+  onType: (typed: string) => void;
 };
 
-export function PanelTalk({ campaign, card, files, onShow }: TalkProps) {
+export function PanelTalk({ campaign, card, files, onShow, typed, onType }: TalkProps) {
   const { talk, say } = useTalk(card);
-  const [typed, setTyped] = useState("");
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState<Error | null>(null);
   const send = async () => {
@@ -71,7 +73,7 @@ export function PanelTalk({ campaign, card, files, onShow }: TalkProps) {
     setSending(true);
     try {
       await say(body);
-      setTyped("");
+      onType("");
       setFailed(null);
     } catch (error) {
       setFailed(error instanceof Error ? error : new Error(String(error)));
@@ -109,7 +111,7 @@ export function PanelTalk({ campaign, card, files, onShow }: TalkProps) {
           lines={3}
           value={typed}
           onChange={(event) => {
-            setTyped(event.target.value);
+            onType(event.target.value);
           }}
           onKeyDown={(event) => {
             if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {

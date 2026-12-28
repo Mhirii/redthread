@@ -195,17 +195,22 @@ function drawingOf(kind: DrawingKind, lines: Line[]): Drawing {
   }
 }
 
+/** Their first line names the columns, so it is always read. */
+const TABLES: ReadonlySet<DrawingKind> = new Set(["curve", "trace", "bars", "heat"]);
+
 /** Reads only what the source points at. */
 export function readDrawing(kind: DrawingKind, source: Source, file: string | undefined): Reading {
   if (source.type !== "file" || file === undefined) return { type: "missing" };
   const all = file.split("\n");
   const { lines: ranges, highlight } = source;
   // Every range has to be there, or the drawing would leave something out without saying it.
-  if (ranges.some(({ first }) => first > all.length)) return { type: "missing" };
+  if (ranges.some(({ last }) => last > all.length)) return { type: "missing" };
   const picked = all.flatMap((words, index) =>
     ranges.length === 0 || within(index + 1, ranges)
       ? [{ words, red: within(index + 1, highlight) }]
       : [],
   );
-  return { type: "drawing", drawing: drawingOf(kind, picked) };
+  const named = TABLES.has(kind) && ranges.length > 0 && !within(1, ranges);
+  const names = named ? [{ words: all[0] ?? "", red: false }] : [];
+  return { type: "drawing", drawing: drawingOf(kind, [...names, ...picked]) };
 }

@@ -41,7 +41,9 @@ export function Fan({ detail, bounds, byKey, onPick, onClosed }: Props) {
   const place = (element: HTMLDivElement | null) => {
     const board = bounds();
     const stack = stackOf(id);
-    if (element && !hand && board && stack) setHand(deal(stack, board, count, height));
+    if (!element || hand) return;
+    if (board && stack) setHand(deal(stack, board, count, height));
+    else onClosed();
   };
   const lift = (index: number) => {
     setUp(index);
@@ -59,8 +61,10 @@ export function Fan({ detail, bounds, byKey, onPick, onClosed }: Props) {
       if (event.pointerType !== "mouse") return;
       const { target, clientX: x, clientY: y } = event;
       const stack = stackOf(id);
-      const onStack =
-        stack && x > stack.left && x < stack.right && y > stack.top && y < stack.bottom + FAN.below;
+      // Also on the way from one to the other.
+      const top = Math.min(stack?.top ?? 0, hand?.top ?? 0);
+      const bottom = Math.max(stack?.bottom ?? 0, hand?.top ?? 0) + FAN.below;
+      const onStack = stack && x > stack.left && x < stack.right && y > top && y < bottom;
       if (onStack || (target instanceof Element && target.closest(".fan-card"))) {
         clearTimeout(away);
         away = undefined;
@@ -75,7 +79,21 @@ export function Fan({ detail, bounds, byKey, onPick, onClosed }: Props) {
       clearTimeout(away);
       document.removeEventListener("pointermove", watch);
     };
-  }, [byKey, id]);
+  }, [byKey, id, hand]);
+
+  // Opened with the mouse, the focus is still somewhere else.
+  useEffect(() => {
+    const press = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      setLeaving(true);
+    };
+    document.addEventListener("keydown", press, true);
+    return () => {
+      document.removeEventListener("keydown", press, true);
+    };
+  }, []);
 
   const onKeyDown = (event: KeyboardEvent) => {
     const steps: Record<string, number> = {
@@ -85,8 +103,7 @@ export function Fan({ detail, bounds, byKey, onPick, onClosed }: Props) {
       ArrowUp: -1,
     };
     const step = event.key === "Tab" ? (event.shiftKey ? -1 : 1) : steps[event.key];
-    if (event.key === "Escape") setLeaving(true);
-    else if (step) lift(((up ?? 0) + step + count) % count);
+    if (step) lift(((up ?? 0) + step + count) % count);
     else return;
     event.preventDefault();
     event.stopPropagation();

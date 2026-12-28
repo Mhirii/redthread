@@ -9,12 +9,14 @@ import type { NodeContent } from "../generated/board/NodeContent";
 import type { Op } from "../generated/board/Op";
 import type { Proposal } from "../generated/board/Proposal";
 import type { Stroke } from "../generated/board/Stroke";
+import type { Timestamp } from "../generated/board/Timestamp";
 import type { UserId } from "../generated/board/UserId";
 import { fill, text } from "../text/en";
 import type { Bar } from "../ui/Bars";
 import { againstLimit, amountNumber, amountText } from "./amounts";
 import { seesLink } from "./links";
 import { type CardKind, runName } from "./look";
+import { linksOf } from "./threads";
 
 const words = text.board.panel;
 
@@ -68,7 +70,7 @@ export type Detail = {
   files: FileLook[];
   neighbours: Neighbour[];
   /** When it went wrong, for the drawings over time. */
-  moment: number | null;
+  moment: Timestamp | null;
 };
 
 type Found = { content: NodeContent; node: Node | null; proposal: Proposal | null };
@@ -201,7 +203,7 @@ function neighboursOf(campaign: CampaignBoard, id: string): Neighbour[] {
 }
 
 /** When the first of these symptoms started. */
-function momentOf({ board }: CampaignBoard, cards: string[]): number | null {
+function momentOf({ board }: CampaignBoard, cards: string[]): Timestamp | null {
   const starts = cards.flatMap((card) => {
     const kind = board.nodes[card]?.content.kind;
     return kind?.type === "symptom" && kind.time ? [kind.time.window.start] : [];
@@ -295,13 +297,21 @@ export function detailOf(campaign: CampaignBoard, id: string): Detail | null {
   };
 }
 
-/** The links that the client sees together with this card. */
-export function shownWith({ board, me }: CampaignBoard, id: string) {
+/** The links that the client sees together with this card. Some were shown before. */
+export function shownWith(campaign: CampaignBoard, id: string) {
+  const { board, me } = campaign;
+  const threads = new Set(linksOf(campaign).threads.map((thread) => thread.id));
   return Object.values(board.links).flatMap((link) => {
     if (!link || (link.from !== id && link.to !== id) || !seesLink(board, me, link)) return [];
     const other = board.nodes[link.from === id ? link.to : link.from];
     if (other?.visibility.level !== "public" || !link.verified) return [];
-    if (link.visibility.level === "public") return [];
-    return [{ link: link.id, card: other.content.title || other.content.body }];
+    return [
+      {
+        link: link.id,
+        card: other.content.title || other.content.body,
+        thread: threads.has(link.id),
+        known: link.visibility.level === "public",
+      },
+    ];
   });
 }

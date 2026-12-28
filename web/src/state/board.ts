@@ -10,6 +10,8 @@ export type Opened = {
   file: string | null;
   /** Then the panel takes the focus. */
   byKey: boolean;
+  /** Counts up each time, also for the card that is open already. */
+  time: number;
 };
 
 type BoardState = {
@@ -42,11 +44,11 @@ export const useBoardState = create<BoardState>()((set) => ({
     set({ current });
   },
   open: (card, { byKey, file }) => {
-    set({
+    set(({ opened }) => ({
       current: card,
       fan: null,
-      opened: { card, tab: "evidence", file: file ?? null, byKey },
-    });
+      opened: { card, tab: "evidence", file: file ?? null, byKey, time: (opened?.time ?? 0) + 1 },
+    }));
   },
   close: () => {
     set({ opened: null });

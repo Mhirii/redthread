@@ -128,7 +128,17 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
     if (inside) focusBoard();
   };
   const spreadOut = (id: string, byKey: boolean) => {
-    if (cardWith(id)?.card.stack) spread({ card: id, byKey });
+    const card = cardWith(id);
+    if (!card?.card.stack) return;
+    const deal = () => {
+      spread({ card: id, byKey });
+    };
+    // One that was out of sight is drawn first, and measured a frame later.
+    if (byKey && camera.follow(card.box, true)) {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(deal);
+      });
+    } else deal();
   };
   const hover = useStackHover((id) => {
     if (!fan) spreadOut(id, false);
@@ -208,6 +218,8 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
       },
       "0": camera.showAll,
     };
+    // Nothing has the focus, so nothing else hears it.
+    if (document.activeElement === document.body) actions["Escape"] = closePanel;
     const action = actions[event.key];
     if (!action) return;
     event.preventDefault();
@@ -402,10 +414,14 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
           byKey={fan.byKey}
           onPick={(file, byKey) => {
             open(fanned.id, { byKey, ...(file ? { file } : {}) });
+            if (!byKey) focusBoard();
           }}
           onClosed={() => {
+            const { activeElement } = document;
+            // Someone may be typing in the panel meanwhile.
+            const lost = activeElement === document.body || activeElement?.closest(".fan");
             spread(null);
-            focusBoard();
+            if (fan.byKey || lost) focusBoard();
           }}
         />
       ) : null}

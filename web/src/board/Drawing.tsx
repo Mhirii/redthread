@@ -61,9 +61,11 @@ type Of<K extends Shown["kind"]> = Extract<Shown, { kind: K }>;
 function Curve({ points, limit, unit }: Of<"curve">) {
   const [left, right, bottom, top] = [40, 278, 126, 14];
   const most = Math.max(...points.map(([, value]) => value), limit ?? 0, Number.EPSILON);
-  const step = limit ? limit / 2 : rounded(most / 2);
+  // Half full has to look half full.
+  const whole = unit === "%" && most <= 100;
+  const step = limit ? limit / 2 : whole ? 50 : rounded(most / 2);
   const ticks = [0, step, step * 2];
-  const highest = Math.max(most, step * 2) * (limit ? 1.12 : 1);
+  const highest = whole ? 100 : Math.max(most, step * 2) * (limit ? 1.12 : 1);
   const start = points[0]?.[0] ?? 0;
   const span = (points.at(-1)?.[0] ?? start) - start || 1;
   const y = (value: number) => (bottom - (value / highest) * (bottom - top)).toFixed(1);
@@ -88,6 +90,11 @@ function Curve({ points, limit, unit }: Of<"curve">) {
           </g>
         );
       })}
+      {unit === "%" ? null : (
+        <text x={left} y="10" className="small quiet">
+          {unit}
+        </text>
+      )}
       <path d={`M${line}V${bottom}H${left}Z`} className="area" />
       <path d={`M${line}`} className="line" />
       <text x={left} y={HEIGHT - 8} className="small quiet">

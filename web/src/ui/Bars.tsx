@@ -22,7 +22,7 @@ export function Bars({ label, bars, overWords }: Props) {
     <ul role="list" aria-label={label} className="grid gap-1 text-sm">
       {bars.map(({ id, name, value, share, over }) => (
         <li key={id} className="flex items-center gap-2">
-          <span className="w-25 flex-none truncate">{name}</span>
+          <span className="w-2/5 max-w-55 flex-none leading-tight wrap-anywhere">{name}</span>
           <span aria-hidden="true" className="flex-1">
             <span
               className={`block h-3.5 min-w-0.5 rounded-s ${over ? "bg-symptom" : "bg-ink-muted opacity-60"}`}

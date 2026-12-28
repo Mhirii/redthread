@@ -1,5 +1,6 @@
 import { text, fill } from "../text/en";
 import { Icon } from "../ui/Icon";
+import { ErrorNotice } from "../ui/Notice";
 import { Busy } from "../ui/Progress";
 import { useReading } from "./backend";
 import type { FileLook } from "./detail";
@@ -23,14 +24,21 @@ export function FileSide({ side }: { side: FileLook["side"] }) {
 
 function Read({ file, small }: { file: FileLook; small: boolean }) {
   const { data: reading, error } = useReading(file);
-  if (!reading && !error) {
+  if (error) {
+    return (
+      <div className="drawing-space grid content-center">
+        <ErrorNotice error={error} />
+      </div>
+    );
+  }
+  if (!reading) {
     return (
       <div className="drawing-space grid place-items-center">
         <Busy>{words.loading}</Busy>
       </div>
     );
   }
-  if (reading?.type === "drawing") {
+  if (reading.type === "drawing") {
     const more = leftOut(reading.drawing);
     return (
       <>
@@ -41,11 +49,11 @@ function Read({ file, small }: { file: FileLook; small: boolean }) {
       </>
     );
   }
-  if (reading?.type === "picture") {
+  if (reading.type === "picture") {
     const alt = fill(words.picture, { name: file.title });
     return <img src={reading.src} alt={alt} className="drawing-space object-contain" />;
   }
-  if (reading?.type === "text") {
+  if (reading.type === "text") {
     return <p className="drawing-space overflow-y-auto whitespace-pre-line">{reading.text}</p>;
   }
   return (
