@@ -22,6 +22,7 @@ Read only what the job needs.
 | Stack, access, storage, scaling, observability, repo layout | [architecture.md](docs/architecture.md) |
 | MCP tools and shipped skills | [mcp.md](docs/mcp.md) |
 | Theme, motion, board, front end tooling | [frontend.md](docs/frontend.md) |
+| How each screen looks and behaves | [design/](design/HANDOFF.md) |
 | Report | [report.md](docs/report.md) |
 | Tests, gates, real data | [quality.md](docs/quality.md) |
 | Plans, worktrees, how we work | [development.md](docs/development.md) |
@@ -43,7 +44,7 @@ Each fact lives in one file. If code changes something documented, change the do
 - No `unwrap` outside tests.
 - Typed timestamps and durations, never bare numbers.
 - No state in memory or on local disk that another replica would need.
-- No colours or durations outside the token files. No user-facing text outside the text files.
+- No colours, sizes, corners, shadows, durations or fonts outside the token files. No user-facing text outside the text files.
 - Front end state follows [Where state lives](docs/frontend.md#front-end-tooling). Don't add front end libraries without asking.
 - No dependency, font or image without a licence from the allowed list.
 - Read the current docs before using DataFusion, `rmcp`, `graphile_worker`, React Flow or PixiJS.

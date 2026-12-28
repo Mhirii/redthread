@@ -1,0 +1,677 @@
+[
+ {
+  "color": "ink",
+  "on": "surface-panel",
+  "min": 4.5
+ },
+ {
+  "color": "ink",
+  "on": "surface-field",
+  "min": 4.5
+ },
+ {
+  "color": "ink",
+  "on": "surface-card",
+  "min": 4.5
+ },
+ {
+  "color": "ink",
+  "on": "surface-quiet",
+  "min": 4.5
+ },
+ {
+  "color": "ink",
+  "on": "surface-symptom",
+  "min": 4.5
+ },
+ {
+  "color": "ink",
+  "on": "surface-hypothesis",
+  "min": 4.5
+ },
+ {
+  "color": "ink",
+  "on": "surface-cause",
+  "min": 4.5
+ },
+ {
+  "color": "ink",
+  "on": "surface-recommendation",
+  "min": 4.5
+ },
+ {
+  "color": "ink",
+  "on": "surface-change",
+  "min": 4.5
+ },
+ {
+  "color": "ink",
+  "on": "surface-question",
+  "min": 4.5
+ },
+ {
+  "color": "ink",
+  "on": "surface-note",
+  "min": 4.5
+ },
+ {
+  "color": "ink",
+  "on": "surface-stack",
+  "min": 4.5
+ },
+ {
+  "color": "ink",
+  "on": "surface-file",
+  "min": 4.5
+ },
+ {
+  "color": "ink",
+  "on": "surface-picture",
+  "min": 4.5
+ },
+ {
+  "color": "ink",
+  "on": "surface-selected",
+  "min": 4.5
+ },
+ {
+  "color": "ink-muted",
+  "on": "surface-panel",
+  "min": 4.5
+ },
+ {
+  "color": "ink-muted",
+  "on": "surface-field",
+  "min": 4.5
+ },
+ {
+  "color": "ink-muted",
+  "on": "surface-card",
+  "min": 4.5
+ },
+ {
+  "color": "ink-muted",
+  "on": "surface-quiet",
+  "min": 4.5
+ },
+ {
+  "color": "ink-muted",
+  "on": "surface-symptom",
+  "min": 4.5
+ },
+ {
+  "color": "ink-muted",
+  "on": "surface-hypothesis",
+  "min": 4.5
+ },
+ {
+  "color": "ink-muted",
+  "on": "surface-cause",
+  "min": 4.5
+ },
+ {
+  "color": "ink-muted",
+  "on": "surface-recommendation",
+  "min": 4.5
+ },
+ {
+  "color": "ink-muted",
+  "on": "surface-change",
+  "min": 4.5
+ },
+ {
+  "color": "ink-muted",
+  "on": "surface-question",
+  "min": 4.5
+ },
+ {
+  "color": "ink-muted",
+  "on": "surface-note",
+  "min": 4.5
+ },
+ {
+  "color": "ink-muted",
+  "on": "surface-stack",
+  "min": 4.5
+ },
+ {
+  "color": "ink-muted",
+  "on": "surface-file",
+  "min": 4.5
+ },
+ {
+  "color": "ink-muted",
+  "on": "surface-picture",
+  "min": 4.5
+ },
+ {
+  "color": "ink-hand",
+  "on": "surface-question",
+  "min": 4.5
+ },
+ {
+  "color": "ink-hand",
+  "on": "surface-note",
+  "min": 4.5
+ },
+ {
+  "color": "on-bar",
+  "on": "surface-bar",
+  "min": 4.5
+ },
+ {
+  "color": "on-bar-muted",
+  "on": "surface-bar",
+  "min": 4.5
+ },
+ {
+  "color": "on-board",
+  "on": "surface-board",
+  "min": 4.5
+ },
+ {
+  "color": "on-board",
+  "on": "board-light",
+  "min": 4.5
+ },
+ {
+  "color": "on-board-muted",
+  "on": "surface-board",
+  "min": 4.5
+ },
+ {
+  "color": "on-board-muted",
+  "on": "board-light",
+  "min": 4.5
+ },
+ {
+  "color": "on-selected",
+  "on": "surface-selected",
+  "min": 4.5
+ },
+ {
+  "color": "on-inverse",
+  "on": "surface-inverse",
+  "min": 4.5
+ },
+ {
+  "color": "on-action",
+  "on": "action",
+  "min": 4.5
+ },
+ {
+  "color": "on-danger",
+  "on": "danger",
+  "min": 4.5
+ },
+ {
+  "color": "symptom",
+  "on": "surface-panel",
+  "min": 4.5
+ },
+ {
+  "color": "symptom",
+  "on": "surface-field",
+  "min": 4.5
+ },
+ {
+  "color": "symptom",
+  "on": "surface-card",
+  "min": 4.5
+ },
+ {
+  "color": "symptom",
+  "on": "surface-quiet",
+  "min": 4.5
+ },
+ {
+  "color": "symptom",
+  "on": "surface-file",
+  "min": 4.5
+ },
+ {
+  "color": "symptom",
+  "on": "surface-picture",
+  "min": 4.5
+ },
+ {
+  "color": "symptom",
+  "on": "surface-cause",
+  "min": 4.5
+ },
+ {
+  "color": "symptom",
+  "on": "surface-symptom",
+  "min": 4.5
+ },
+ {
+  "color": "hypothesis",
+  "on": "surface-panel",
+  "min": 4.5
+ },
+ {
+  "color": "hypothesis",
+  "on": "surface-field",
+  "min": 4.5
+ },
+ {
+  "color": "hypothesis",
+  "on": "surface-card",
+  "min": 4.5
+ },
+ {
+  "color": "hypothesis",
+  "on": "surface-quiet",
+  "min": 4.5
+ },
+ {
+  "color": "hypothesis",
+  "on": "surface-file",
+  "min": 4.5
+ },
+ {
+  "color": "hypothesis",
+  "on": "surface-picture",
+  "min": 4.5
+ },
+ {
+  "color": "hypothesis",
+  "on": "surface-cause",
+  "min": 4.5
+ },
+ {
+  "color": "hypothesis",
+  "on": "surface-hypothesis",
+  "min": 4.5
+ },
+ {
+  "color": "cause",
+  "on": "surface-panel",
+  "min": 4.5
+ },
+ {
+  "color": "cause",
+  "on": "surface-field",
+  "min": 4.5
+ },
+ {
+  "color": "cause",
+  "on": "surface-card",
+  "min": 4.5
+ },
+ {
+  "color": "cause",
+  "on": "surface-quiet",
+  "min": 4.5
+ },
+ {
+  "color": "cause",
+  "on": "surface-file",
+  "min": 4.5
+ },
+ {
+  "color": "cause",
+  "on": "surface-picture",
+  "min": 4.5
+ },
+ {
+  "color": "cause",
+  "on": "surface-cause",
+  "min": 4.5
+ },
+ {
+  "color": "good",
+  "on": "surface-panel",
+  "min": 4.5
+ },
+ {
+  "color": "good",
+  "on": "surface-field",
+  "min": 4.5
+ },
+ {
+  "color": "good",
+  "on": "surface-card",
+  "min": 4.5
+ },
+ {
+  "color": "good",
+  "on": "surface-quiet",
+  "min": 4.5
+ },
+ {
+  "color": "good",
+  "on": "surface-file",
+  "min": 4.5
+ },
+ {
+  "color": "good",
+  "on": "surface-picture",
+  "min": 4.5
+ },
+ {
+  "color": "good",
+  "on": "surface-cause",
+  "min": 4.5
+ },
+ {
+  "color": "good",
+  "on": "surface-recommendation",
+  "min": 4.5
+ },
+ {
+  "color": "change",
+  "on": "surface-panel",
+  "min": 4.5
+ },
+ {
+  "color": "change",
+  "on": "surface-field",
+  "min": 4.5
+ },
+ {
+  "color": "change",
+  "on": "surface-card",
+  "min": 4.5
+ },
+ {
+  "color": "change",
+  "on": "surface-quiet",
+  "min": 4.5
+ },
+ {
+  "color": "change",
+  "on": "surface-file",
+  "min": 4.5
+ },
+ {
+  "color": "change",
+  "on": "surface-picture",
+  "min": 4.5
+ },
+ {
+  "color": "change",
+  "on": "surface-cause",
+  "min": 4.5
+ },
+ {
+  "color": "change",
+  "on": "surface-change",
+  "min": 4.5
+ },
+ {
+  "color": "question",
+  "on": "surface-panel",
+  "min": 4.5
+ },
+ {
+  "color": "question",
+  "on": "surface-field",
+  "min": 4.5
+ },
+ {
+  "color": "question",
+  "on": "surface-card",
+  "min": 4.5
+ },
+ {
+  "color": "question",
+  "on": "surface-quiet",
+  "min": 4.5
+ },
+ {
+  "color": "question",
+  "on": "surface-file",
+  "min": 4.5
+ },
+ {
+  "color": "question",
+  "on": "surface-picture",
+  "min": 4.5
+ },
+ {
+  "color": "question",
+  "on": "surface-cause",
+  "min": 4.5
+ },
+ {
+  "color": "question",
+  "on": "surface-question",
+  "min": 4.5
+ },
+ {
+  "color": "note",
+  "on": "surface-panel",
+  "min": 4.5
+ },
+ {
+  "color": "note",
+  "on": "surface-field",
+  "min": 4.5
+ },
+ {
+  "color": "note",
+  "on": "surface-card",
+  "min": 4.5
+ },
+ {
+  "color": "note",
+  "on": "surface-quiet",
+  "min": 4.5
+ },
+ {
+  "color": "note",
+  "on": "surface-file",
+  "min": 4.5
+ },
+ {
+  "color": "note",
+  "on": "surface-picture",
+  "min": 4.5
+ },
+ {
+  "color": "note",
+  "on": "surface-cause",
+  "min": 4.5
+ },
+ {
+  "color": "note",
+  "on": "surface-note",
+  "min": 4.5
+ },
+ {
+  "color": "info",
+  "on": "surface-panel",
+  "min": 4.5
+ },
+ {
+  "color": "info",
+  "on": "surface-field",
+  "min": 4.5
+ },
+ {
+  "color": "info",
+  "on": "surface-card",
+  "min": 4.5
+ },
+ {
+  "color": "info",
+  "on": "surface-quiet",
+  "min": 4.5
+ },
+ {
+  "color": "info",
+  "on": "surface-file",
+  "min": 4.5
+ },
+ {
+  "color": "info",
+  "on": "surface-picture",
+  "min": 4.5
+ },
+ {
+  "color": "info",
+  "on": "surface-cause",
+  "min": 4.5
+ },
+ {
+  "color": "info",
+  "on": "surface-hypothesis",
+  "min": 4.5
+ },
+ {
+  "color": "good",
+  "on": "surface-hypothesis",
+  "min": 4.5
+ },
+ {
+  "color": "good",
+  "on": "surface-question",
+  "min": 4.5
+ },
+ {
+  "color": "symptom",
+  "on": "surface-hypothesis",
+  "min": 4.5
+ },
+ {
+  "color": "stamp",
+  "on": "surface-quiet",
+  "min": 4.5
+ },
+ {
+  "color": "on-tag",
+  "on": "on-board-good",
+  "min": 4.5
+ },
+ {
+  "color": "on-tag",
+  "on": "on-board-warning",
+  "min": 4.5
+ },
+ {
+  "color": "on-tag",
+  "on": "on-board-info",
+  "min": 4.5
+ },
+ {
+  "color": "on-board-good",
+  "on": "surface-board",
+  "min": 4.5
+ },
+ {
+  "color": "on-board-good",
+  "on": "board-light",
+  "min": 4.5
+ },
+ {
+  "color": "on-board-warning",
+  "on": "surface-board",
+  "min": 4.5
+ },
+ {
+  "color": "on-board-warning",
+  "on": "board-light",
+  "min": 4.5
+ },
+ {
+  "color": "on-board-info",
+  "on": "surface-board",
+  "min": 4.5
+ },
+ {
+  "color": "on-board-info",
+  "on": "board-light",
+  "min": 4.5
+ },
+ {
+  "color": "thread",
+  "on": "surface-board",
+  "min": 3
+ },
+ {
+  "color": "thread",
+  "on": "board-light",
+  "min": 3
+ },
+ {
+  "color": "thread-pin",
+  "on": "surface-board",
+  "min": 3
+ },
+ {
+  "color": "focus",
+  "on": "surface-panel",
+  "min": 3
+ },
+ {
+  "color": "focus",
+  "on": "surface-field",
+  "min": 3
+ },
+ {
+  "color": "focus",
+  "on": "surface-card",
+  "min": 3
+ },
+ {
+  "color": "focus",
+  "on": "surface-file",
+  "min": 3
+ },
+ {
+  "color": "focus-on-board",
+  "on": "surface-board",
+  "min": 3
+ },
+ {
+  "color": "focus-on-board",
+  "on": "board-light",
+  "min": 3
+ },
+ {
+  "color": "focus-on-board",
+  "on": "surface-bar",
+  "min": 3
+ },
+ {
+  "color": "border-field",
+  "on": "surface-panel",
+  "min": 3
+ },
+ {
+  "color": "border-field",
+  "on": "surface-field",
+  "min": 3
+ },
+ {
+  "color": "border-field",
+  "on": "surface-card",
+  "min": 3
+ },
+ {
+  "color": "action",
+  "on": "surface-panel",
+  "min": 3
+ },
+ {
+  "color": "action",
+  "on": "surface-card",
+  "min": 3
+ },
+ {
+  "color": "action-on-board",
+  "on": "surface-bar",
+  "min": 3
+ },
+ {
+  "color": "action-on-board",
+  "on": "surface-board",
+  "min": 3
+ },
+ {
+  "color": "on-action-on-board",
+  "on": "action-on-board",
+  "min": 4.5
+ }
+]

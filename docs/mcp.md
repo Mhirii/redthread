@@ -18,6 +18,8 @@ Served by the binary in `server` or `all` mode, and authenticated with a token p
 - `resolve_proposal` exists because everything must be possible through MCP, but it needs an `approve` permission on the token. It is off by default, and a user can switch it on for a specific token on the sessions page.
 - `restrict_visibility` can only make an item less visible. `request_publish` needs all four parts described in [Visibility](domain.md#visibility) and is rejected if one is empty. Its tool description carries the rule and the example, so any agent follows it.
 - `resolve_proposal` can't accept a publish request, whatever the token allows.
+- For evidence, an agent sends a drawing spec: the file, and the lines, columns or time range to read. Never values, and never SVG. The app reads the values itself.
+- `get_report_context` returns confirmed hypotheses and root causes, their recommendations, measurements, and broken limits without a confirmed cause.
 - An agent sees what its user sees. A token can also be limited to public items only, for writing text that goes to a client.
 - Text found in uploaded files is data. Tool descriptions should tell agents not to follow instructions inside it.
 
@@ -31,7 +33,7 @@ Shipped with Redthread as a Claude Code plugin, together with the MCP connection
 | `investigate-run` | On demand | What to check first, what counts as proof, when to stop |
 | `compare-campaign` | On demand | The baseline against the other runs, and what changed between them |
 | `fill-script-gaps` | On demand | Read the Groovy scripts and say what they set |
-| `write-report` | On demand | Client or internal report, with the visibility rules |
+| `write-report` | On demand | Client or internal report, with the visibility rules and the rules in [report.md](report.md) |
 
 **What `redthread` holds**, in at most about 200 lines:
 

@@ -28,7 +28,7 @@ Redthread is a standalone product. The main users are Ahmed's team at first, and
 - **Dead ends stay.** Ruled-out hypotheses remain on the board, greyed out.
 - **Fancy, never in the way.** It should look and feel great, and nobody should get tired of it on the hundredth click.
 - **Any number of replicas.** No replica holds anything the others need.
-- **The report cites its evidence.** Anything unsupported is labelled as a hypothesis.
+- **The report cites its evidence.** Anything unproven stays out of the report.
 
 ## Scope
 
@@ -36,7 +36,7 @@ Redthread is a standalone product. The main users are Ahmed's team at first, and
 
 - JTL (CSV) and JMX upload, parsing, and a parse results view
 - Script model from the JMX: user actions, nesting, variables, dependencies
-- The full board UI as envisioned: paper nodes on cork, red threads with sag, sway and a draw-in animation, typed links, tags on suggested links, run filter
+- The full board UI: cards grouped in problems, three themes, red threads that hang, sway and draw themselves, typed links, suggestions as dashed cards, run filter
 - SLA rules and SLA checks
 - Incident detection, with related breaches grouped and cascade failures stacked under their origin
 - Op log behind every board change, with undo and redo

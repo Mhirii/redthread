@@ -1,0 +1,341 @@
+/* Redthread theme for Tailwind 4. Put data-theme="casebook | clean | detective" on <html>. */
+@import "tailwindcss";
+
+@font-face{font-family:"Geist";font-weight:400;font-style:normal;src:url("./fonts/Geist-400.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"Geist";font-weight:500;font-style:normal;src:url("./fonts/Geist-500.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"Geist";font-weight:600;font-style:normal;src:url("./fonts/Geist-600.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"Bodoni Moda";font-weight:500;font-style:normal;src:url("./fonts/BodoniModa-500.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"Abril Fatface";font-weight:400;font-style:normal;src:url("./fonts/AbrilFatface-400.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"Old Standard TT";font-weight:400;font-style:normal;src:url("./fonts/OldStandardTT-400.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"Old Standard TT";font-weight:700;font-style:normal;src:url("./fonts/OldStandardTT-700.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"Old Standard TT";font-weight:400;font-style:italic;src:url("./fonts/OldStandardTT-400-italic.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"Special Elite";font-weight:400;font-style:normal;src:url("./fonts/SpecialElite-400.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"La Belle Aurore";font-weight:400;font-style:normal;src:url("./fonts/LaBelleAurore-400.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"Montserrat";font-weight:400;font-style:normal;src:url("./fonts/Montserrat-400.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"Montserrat";font-weight:600;font-style:normal;src:url("./fonts/Montserrat-600.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"Montserrat";font-weight:700;font-style:normal;src:url("./fonts/Montserrat-700.woff2") format("woff2");font-display:swap}
+
+/* Values that are the same in every theme. The defaults of Tailwind are switched off, so nothing off the scale compiles. */
+@theme static{
+  --color-*:initial;--text-*:initial;--radius-*:initial;--shadow-*:initial;--font-*:initial;--ease-*:initial;
+  --spacing:4px;
+  --text-sm:13px;--text-sm--line-height:18px;
+  --text-base:14px;--text-base--line-height:20px;
+  --text-lg:16px;--text-lg--line-height:22px;
+  --text-xl:20px;--text-xl--line-height:26px;
+  --text-2xl:26px;--text-2xl--line-height:32px;
+  --text-3xl:32px;--text-3xl--line-height:38px;
+  --text-4xl:44px;--text-4xl--line-height:50px;
+  --radius-s:4px;--radius-m:8px;--radius-l:12px;--radius-full:999px;
+  --font-title:'Bodoni Moda', Georgia, serif;
+  --font-ui:Geist, system-ui, sans-serif;
+  --font-card:Geist, system-ui, sans-serif;
+  --font-typed:Geist, system-ui, sans-serif;
+  --font-hand:Geist, system-ui, sans-serif;
+  --font-deck:Montserrat,Arial,sans-serif;
+  --ease-out:cubic-bezier(.2,.9,.3,1);
+  --ease-spring:cubic-bezier(.2,1.2,.3,1);
+}
+
+:root{
+  --lead-read:26px;--control-s:32px;--control-m:36px;--control-l:44px;
+  --speed-fast:.12s;--speed-base:.22s;--speed-slow:.42s;--speed-thread:1.3s;--speed-loop:1.6s;
+  --layer-tools:4;--layer-panel:6;--layer-tray:7;--layer-review:8;--layer-rope:30;--layer-fan:40;--layer-scrim:41;--layer-dialog:42;--layer-drag:44;--layer-menu:45;--layer-toast:50;
+  --deck-paper:#ffffff;--deck-navy:#1b2430;--deck-band:#2a3646;--deck-teal:#3f8f86;--deck-sand:#f0eee8;--deck-table-head:#4a6a8f;--deck-row:#eef0f3;--deck-row-alt:#dde2e9;--deck-breach:#c81e1e;--deck-ink:#262626;--deck-ink-muted:#5f6672;--deck-line:#d5dae3;--deck-art:#141b25;--deck-art-line:#7fa9b8;
+}
+@media(hover:none){:root{--control-s:40px;--control-m:44px;--control-l:48px}}
+@media(prefers-reduced-motion:reduce){:root{--speed-fast:.01ms;--speed-base:.01ms;--speed-slow:.01ms;--speed-thread:.01ms;--speed-loop:.01ms;}}
+
+:root,[data-theme=casebook]{
+  color-scheme:dark;
+  --surface-board:#191c27;
+  --board-dot:#2b3040;
+  --board-light:#191c27;
+  --surface-bar:#12141c;
+  --surface-panel:#1f2331;
+  --surface-field:#151823;
+  --surface-selected:#2b3145;
+  --surface-card:#242938;
+  --surface-quiet:#191c27;
+  --surface-symptom:#242938;
+  --surface-hypothesis:#242938;
+  --surface-cause:#3a2230;
+  --surface-recommendation:#242938;
+  --surface-change:#242938;
+  --surface-question:#191c27;
+  --surface-note:#191c27;
+  --surface-stack:#151823;
+  --surface-stack-under:#242938;
+  --surface-file:#151823;
+  --surface-picture:#151823;
+  --surface-inverse:#eff1f7;
+  --ink:#eff1f7;
+  --ink-muted:#a7aec2;
+  --ink-hand:#eff1f7;
+  --on-bar:#eff1f7;
+  --on-bar-muted:#a7aec2;
+  --on-board:#dfe3ee;
+  --on-board-muted:#8f97ae;
+  --on-selected:#ffffff;
+  --on-inverse:#191c27;
+  --action:#eff1f7;
+  --on-action:#191c27;
+  --action-on-board:#eff1f7;
+  --on-action-on-board:#191c27;
+  --danger:#c8202b;
+  --on-danger:#ffffff;
+  --symptom:#f7a94b;
+  --hypothesis:#b9a0ff;
+  --cause:#ff6163;
+  --good:#7fd992;
+  --change:#4fd0c6;
+  --question:#f0d264;
+  --note:#c3c9d8;
+  --info:#73b4ff;
+  --on-board-good:#7fd992;
+  --on-board-warning:#f7a94b;
+  --on-board-info:#8fc3ff;
+  --on-tag:#15181f;
+  --thread:#ff4d4f;
+  --thread-pin:#ff4d4f;
+  --thread-shadow:#000000;
+  --thread-shine:#ffffff;
+  --stamp:#a7aec2;
+  --focus:#73b4ff;
+  --focus-on-board:#73b4ff;
+  --border-card:#2c3142;
+  --border-soft:#333a4d;
+  --border-control:#525a72;
+  --border-field:#737c98;
+  --border-group:#dfe3ee0d;
+  --scrim:#000000b8;
+  --radius-s:4px;  --radius-m:8px;  --radius-l:12px;
+  --shadow-card:0 1px 0 #ffffff0f inset, 0 8px 20px #0000004d;  --shadow-float:0 14px 40px #00000073;  --shadow-lift:0 26px 50px #000000a6;
+  --font-title:'Bodoni Moda', Georgia, serif;  --font-ui:Geist, system-ui, sans-serif;  --font-card:Geist, system-ui, sans-serif;  --font-typed:Geist, system-ui, sans-serif;  --font-hand:Geist, system-ui, sans-serif;
+  --weight-title:500;
+}
+
+[data-theme=clean]{
+  color-scheme:dark;
+  --surface-board:#111214;
+  --board-dot:#111214;
+  --board-light:#111214;
+  --surface-bar:#0c0d0e;
+  --surface-panel:#151619;
+  --surface-field:#0e0f11;
+  --surface-selected:#24262b;
+  --surface-card:#191a1d;
+  --surface-quiet:#111214;
+  --surface-symptom:#191a1d;
+  --surface-hypothesis:#191a1d;
+  --surface-cause:#241618;
+  --surface-recommendation:#191a1d;
+  --surface-change:#191a1d;
+  --surface-question:#111214;
+  --surface-note:#111214;
+  --surface-stack:#141517;
+  --surface-stack-under:#191a1d;
+  --surface-file:#141517;
+  --surface-picture:#141517;
+  --surface-inverse:#f0f1f3;
+  --ink:#f0f1f3;
+  --ink-muted:#9da2ab;
+  --ink-hand:#f0f1f3;
+  --on-bar:#f0f1f3;
+  --on-bar-muted:#9da2ab;
+  --on-board:#e6e8ec;
+  --on-board-muted:#8f949d;
+  --on-selected:#ffffff;
+  --on-inverse:#111214;
+  --action:#5b62d6;
+  --on-action:#ffffff;
+  --action-on-board:#5b62d6;
+  --on-action-on-board:#ffffff;
+  --danger:#c8202b;
+  --on-danger:#ffffff;
+  --symptom:#f5ab55;
+  --hypothesis:#bba6f5;
+  --cause:#f55f64;
+  --good:#86d494;
+  --change:#5accc0;
+  --question:#ecd06c;
+  --note:#cdd0d4;
+  --info:#7db5f5;
+  --on-board-good:#86d494;
+  --on-board-warning:#f5ab55;
+  --on-board-info:#8fc3ff;
+  --on-tag:#15181f;
+  --thread:#f2555a;
+  --thread-pin:#f2555a;
+  --thread-shadow:#000000;
+  --thread-shine:#ffffff;
+  --stamp:#9da2ab;
+  --focus:#7d9bff;
+  --focus-on-board:#7d9bff;
+  --border-card:#26282c;
+  --border-soft:#2a2c32;
+  --border-control:#3a3d44;
+  --border-field:#6b707b;
+  --border-group:#e6e8ec0d;
+  --scrim:#000000b8;
+  --radius-s:4px;  --radius-m:8px;  --radius-l:12px;
+  --shadow-card:0 1px 2px #00000040;  --shadow-float:0 14px 40px #00000073;  --shadow-lift:0 26px 50px #000000a6;
+  --font-title:Geist, system-ui, sans-serif;  --font-ui:Geist, system-ui, sans-serif;  --font-card:Geist, system-ui, sans-serif;  --font-typed:Geist, system-ui, sans-serif;  --font-hand:Geist, system-ui, sans-serif;
+  --weight-title:600;
+}
+
+[data-theme=detective]{
+  color-scheme:light;
+  --surface-board:#3a281d;
+  --board-dot:#3a281d;
+  --board-light:#443022;
+  --surface-bar:#22150e;
+  --surface-panel:#f6edda;
+  --surface-field:#fffaf0;
+  --surface-selected:#e3d0a8;
+  --surface-card:#efe2c6;
+  --surface-quiet:#efe2c6;
+  --surface-symptom:#e8dcc0;
+  --surface-hypothesis:#f4ead2;
+  --surface-cause:#f7ecd6;
+  --surface-recommendation:#fbf4e2;
+  --surface-change:#d8bc87;
+  --surface-question:#f4e3a8;
+  --surface-note:#eadbb6;
+  --surface-stack:#d9c49a;
+  --surface-stack-under:#cbb484;
+  --surface-file:#fbf5e6;
+  --surface-picture:#ecdfc2;
+  --surface-inverse:#fbf5e6;
+  --ink:#291a10;
+  --ink-muted:#594632;
+  --ink-hand:#2b3d5c;
+  --on-bar:#f0dcae;
+  --on-bar-muted:#cdb88c;
+  --on-board:#efdcb4;
+  --on-board-muted:#c4a877;
+  --on-selected:#291a10;
+  --on-inverse:#291a10;
+  --action:#3a281d;
+  --on-action:#f7eedb;
+  --action-on-board:#d6b36a;
+  --on-action-on-board:#22150e;
+  --danger:#a3141d;
+  --on-danger:#ffffff;
+  --symptom:#8d4a08;
+  --hypothesis:#5a3a7a;
+  --cause:#b3151f;
+  --good:#2f5f2c;
+  --change:#0f534e;
+  --question:#7a5600;
+  --note:#4b3a2a;
+  --info:#23507a;
+  --on-board-good:#9ecb95;
+  --on-board-warning:#eeb066;
+  --on-board-info:#8fc0ea;
+  --on-tag:#15181f;
+  --thread:#ef3b3f;
+  --thread-pin:#d9b265;
+  --thread-shadow:#000000;
+  --thread-shine:#ffffff;
+  --stamp:#9c2a22;
+  --focus:#8a5a10;
+  --focus-on-board:#f0c66a;
+  --border-card:#a98f68;
+  --border-soft:#d3c19c;
+  --border-control:#a48a63;
+  --border-field:#8a7250;
+  --border-group:#c9a56a59;
+  --scrim:#000000b8;
+  --radius-s:2px;  --radius-m:2px;  --radius-l:3px;
+  --shadow-card:0 2px 3px #0000004d, 0 9px 16px #0000005c;  --shadow-float:0 14px 40px #00000073;  --shadow-lift:0 26px 50px #000000a6;
+  --font-title:'Abril Fatface', Georgia, serif;  --font-ui:Geist, system-ui, sans-serif;  --font-card:'Old Standard TT', Georgia, serif;  --font-typed:'Special Elite', 'Courier New', monospace;  --font-hand:'La Belle Aurore', cursive;
+  --weight-title:400;
+}
+
+/* Colour names for utilities: bg-surface-panel, text-ink, border-border-field */
+@theme inline{
+  --color-surface-board:var(--surface-board);
+  --color-board-dot:var(--board-dot);
+  --color-board-light:var(--board-light);
+  --color-surface-bar:var(--surface-bar);
+  --color-surface-panel:var(--surface-panel);
+  --color-surface-field:var(--surface-field);
+  --color-surface-selected:var(--surface-selected);
+  --color-surface-card:var(--surface-card);
+  --color-surface-quiet:var(--surface-quiet);
+  --color-surface-symptom:var(--surface-symptom);
+  --color-surface-hypothesis:var(--surface-hypothesis);
+  --color-surface-cause:var(--surface-cause);
+  --color-surface-recommendation:var(--surface-recommendation);
+  --color-surface-change:var(--surface-change);
+  --color-surface-question:var(--surface-question);
+  --color-surface-note:var(--surface-note);
+  --color-surface-stack:var(--surface-stack);
+  --color-surface-stack-under:var(--surface-stack-under);
+  --color-surface-file:var(--surface-file);
+  --color-surface-picture:var(--surface-picture);
+  --color-surface-inverse:var(--surface-inverse);
+  --color-ink:var(--ink);
+  --color-ink-muted:var(--ink-muted);
+  --color-ink-hand:var(--ink-hand);
+  --color-on-bar:var(--on-bar);
+  --color-on-bar-muted:var(--on-bar-muted);
+  --color-on-board:var(--on-board);
+  --color-on-board-muted:var(--on-board-muted);
+  --color-on-selected:var(--on-selected);
+  --color-on-inverse:var(--on-inverse);
+  --color-action:var(--action);
+  --color-on-action:var(--on-action);
+  --color-action-on-board:var(--action-on-board);
+  --color-on-action-on-board:var(--on-action-on-board);
+  --color-danger:var(--danger);
+  --color-on-danger:var(--on-danger);
+  --color-symptom:var(--symptom);
+  --color-hypothesis:var(--hypothesis);
+  --color-cause:var(--cause);
+  --color-good:var(--good);
+  --color-change:var(--change);
+  --color-question:var(--question);
+  --color-note:var(--note);
+  --color-info:var(--info);
+  --color-on-board-good:var(--on-board-good);
+  --color-on-board-warning:var(--on-board-warning);
+  --color-on-board-info:var(--on-board-info);
+  --color-on-tag:var(--on-tag);
+  --color-thread:var(--thread);
+  --color-thread-pin:var(--thread-pin);
+  --color-thread-shadow:var(--thread-shadow);
+  --color-thread-shine:var(--thread-shine);
+  --color-stamp:var(--stamp);
+  --color-focus:var(--focus);
+  --color-focus-on-board:var(--focus-on-board);
+  --color-border-card:var(--border-card);
+  --color-border-soft:var(--border-soft);
+  --color-border-control:var(--border-control);
+  --color-border-field:var(--border-field);
+  --color-border-group:var(--border-group);
+  --color-scrim:var(--scrim);
+  --color-deck-paper:var(--deck-paper);
+  --color-deck-navy:var(--deck-navy);
+  --color-deck-band:var(--deck-band);
+  --color-deck-teal:var(--deck-teal);
+  --color-deck-sand:var(--deck-sand);
+  --color-deck-table-head:var(--deck-table-head);
+  --color-deck-row:var(--deck-row);
+  --color-deck-row-alt:var(--deck-row-alt);
+  --color-deck-breach:var(--deck-breach);
+  --color-deck-ink:var(--deck-ink);
+  --color-deck-ink-muted:var(--deck-ink-muted);
+  --color-deck-line:var(--deck-line);
+  --color-deck-art:var(--deck-art);
+  --color-deck-art-line:var(--deck-art-line);
+}
+
+/* Tailwind would copy the value of a shadow into the class, so these read it at run time */
+@utility shadow-card{box-shadow:var(--shadow-card)}
+@utility shadow-float{box-shadow:var(--shadow-float)}
+@utility shadow-lift{box-shadow:var(--shadow-lift)}
+
+@custom-variant detective (&:where([data-theme=detective],[data-theme=detective] *));
+@custom-variant clean (&:where([data-theme=clean],[data-theme=clean] *));

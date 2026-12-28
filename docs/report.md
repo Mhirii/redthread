@@ -16,16 +16,50 @@ Markdown is the single source.
 - With an external agent, write the client version in a fresh session with a public-only token. A session that has already read internal items can let them slip.
 - After writing, search the client version for the titles and distinctive values of internal items, and show any match before export.
 
-**Leaving something out is fine; saying the opposite is not.** A separate check compares the client version with the internal items and warns the editor privately when they contradict each other, for example "all SLAs passed" when a hidden card shows the test was invalid. The editor decides what to change. The warning never appears in the report or to viewers.
+**Leaving something out is fine; saying the opposite is not.** Before an export, a separate check compares the client version with the internal items and warns the editor privately when they contradict each other, for example "all SLAs passed" when a hidden card shows the test was invalid. It also looks for things nothing explains, such as a gap in a chart, and offers a neutral sentence. The editor decides what to change. The warning never appears in the report or to viewers.
 
-Structure:
+## Structure
 
-1. Summary and verdict against the SLAs
-2. Campaign: runs, load model, environment
-3. Results per run, compared with the baseline
-4. Findings, one per red thread, from symptom to root cause
-5. Recommendations, linked to the root causes they fix
-6. Ruled out, and why
-7. Open questions and unconfirmed hypotheses
+Written from the board, section by section:
 
-Every claim references a node ID. Without AI, the report is filled from a template. An agent can then improve the wording through MCP.
+1. **Summary**, with the verdict against the SLAs
+2. **How we tested:** runs, load model, environment
+3. **Results**, per run and per scenario, compared with the baseline
+4. **Findings**, one per confirmed cause, from symptom to root cause
+5. **Recommendations**, linked to the root causes they fix
+
+How each part looks and behaves is under "Report" in [HANDOFF.md](../design/HANDOFF.md#report).
+
+**Only proven things**
+
+- The report holds confirmed hypotheses and root causes, their recommendations, and measurements. Open ideas, questions and ruled out ideas never appear, in no version and no export.
+- If a limit is broken and no cause is confirmed, the report gives the number and the limit, and says nothing about why. The editor sees these listed as "Limits without a cause".
+- An assumption behind an unanswered question is shown to the editor next to the report, never in it.
+
+**Results**
+
+- Pick a run and a scenario. The chart comes first (users, response time, hits, errors), then what stands out, then the table with broken limits in red.
+- The averages in the chart and the table must match.
+- Time left out of the numbers is shaded, and the report says so. Only time that a confirmed card marks as invalid can be left out, never ramp-up. This is the only exception to "Nothing is excluded" in [pipeline.md](pipeline.md).
+
+**Text**
+
+- On screen, each sentence shows the cards it rests on, and pressing one opens the evidence beside the text. The client version and exports show none.
+- Every paragraph can be edited in place. Once edited it belongs to the person, and an update leaves it alone.
+- If a card behind a sentence changes, the sentence is marked. A new run offers an update.
+- Without AI, the report is filled from fixed sentences. An agent can then improve the wording through MCP.
+
+**Client version**
+
+- No finding or recommendation shows until someone ticks it, and only checked ones can be ticked. Ticking makes it public, with the dialog and the rules in [domain.md](domain.md#visibility), so it can't be undone with Ctrl+Z.
+- Hidden parts show as dashed lines, to the editor only. The summary may only use what is shown.
+- Edits in one version don't carry over to the other.
+- An AI that wants something shown makes the [four-part request](domain.md#visibility).
+
+## Export
+
+Exports always use the team's own style, whatever theme someone uses. The formats, and which version brings them, are at the top of this page.
+
+- **Choices:** for us or for the client, and every run or only what matters.
+- For slides, a preview shows every one.
+- **Order of the slides:** title, content, summary, design, test overview. Then for each run a divider, and a chart and table for the whole run and for every scenario. Then before and after, observations, conclusion, recommendations.

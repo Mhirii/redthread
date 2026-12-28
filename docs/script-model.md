@@ -62,7 +62,7 @@ SLAs are the one thing always required, once per campaign ([pipeline.md](pipelin
 1. Guess, mark the guess, and make it easy to correct.
 2. Ask only if the answer changes the result. If a script is unclear but nothing around it failed in this run, nobody gets asked.
 3. Try the AI before the user, when one is available.
-4. Questions never pop up. They wait in one tray, sorted by how much they would change the report, behind one small counter on the board.
-5. Unanswered questions never block the board or the report. The report states the assumption it used.
+4. Questions never pop up. They wait on the board as dashed cards, counted and filtered by "For you", with those that would change the report most first.
+5. Unanswered questions never block the board or the report. The editor sees the assumption next to the report. The report itself doesn't mention it.
 
 This also covers imports: a missing CSV timezone gets a best guess, for example by lining the metric up with the load curve, and a visible "guessed" tag.

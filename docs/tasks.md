@@ -2,7 +2,7 @@
 
 The ordered task list with its status, and what each phase must reach.
 
-Login first, so nothing is ever built without it. Then the parser, then a check that detection works on real tests, then the whole front end, then make it work one feature at a time. The board is the product, so its feel gets settled early and shows what the backend really needs.
+Login first, so nothing is ever built without it. Then the parser, then a check that detection works on real tests. Then the whole front end, which doesn't wait for that check. Then make it work one feature at a time. The board is the product, so its feel gets settled early and shows what the backend really needs.
 
 ## Big tasks
 
@@ -17,12 +17,13 @@ Login first, so nothing is ever built without it. Then the parser, then a check 
 | 5 | Reality check: `anonymize`, detection on real runs with text output only, and a Heimr trial | P1 | 4 | to do |
 | 6 | Upload and parse results view | P1 | 2, 3, 4 | to do |
 | 7 | Board types and op log format | P1 | 1 | to do |
-| 8 | Full front end on the fake backend | P1 | 5, 6, 7 | to do |
-| 9 | Real board storage: nodes, links, accept and deny, visibility | P1 | 2, 7, 8 | to do |
+| 8 | Full front end on the fake backend | P1 | 6, 7 | to do |
+| 9 | Real board storage: nodes, links, accept and deny, visibility. Banishing and obliterating a project. | P1 | 2, 7, 8 | to do |
 | 10 | Incidents and cascades on the board, with the SLA settings | P1 | 4, 9 | to do |
 | 11 | MCP server, script gaps and reconcile | P1 | 9, 10 | to do |
 | 12 | Red threads from confirmed chains, then the Markdown report, client and internal | P1 | 9, 10 | to do |
-| 13 | Full run on real data | P1 | 1 to 12 | to do |
+| After 12 | Clean and Detective, and the theme picker | P1 | 8, 12 | to do |
+| 13 | Full run on real data | P1 | 1 to 12, and the row above | to do |
 | 14 | JMeter logs and injector problems | P2 | 10 | to do |
 | 15 | Metrics CSV upload | P2 | 10 | to do |
 | 16 | Screenshots as evidence | P2 | 9 | to do |
@@ -42,14 +43,14 @@ Task 7 can run in parallel with 3 to 6. The phases below give the detail.
 | Task | Also brings |
 |---|---|
 | 6 | Projects, campaigns and runs, and roles on a project; the S3 client and its storage tests; the container image, production Compose, licences file and smoke test; the full multi-replica test; a trace that follows a job through the queue; the local Grafana stack and dashboard; the check that migrations apply to the previous version |
-| 8 | Final look of the login and sessions pages, theme switch, Plain tone, operator's text file, About page, automated contrast check |
+| 8 | As its first pull request, which doesn't wait for tasks 6 and 7: the theme file, the typefaces, and the final look of the login and sessions pages with the components they need. Then the operator's text file, About page, automated contrast check. |
 | 11 | MCP tokens on the sessions page, and telling people from agents |
 | 22 | The page to manage people |
 
 **Phase 1: login and parsing work for real**
 
 1. Cargo workspace, Claude Code and git hooks, worktrees, the fast set, the PR workflow, and a first `testgen` with the login cascade and clean run scenarios
-2. Server, Postgres, login and the sessions page ([Access](architecture.md#access)), before any other endpoint exists. This includes the `AuthContext` type, closed-by-default routes and the test that checks every route, the single binary with its three modes, the embedded front end, the job queue with worker recovery on (session cleanup is its first job), OpenTelemetry, and light and dark tokens. The only UI is the login and sessions pages.
+2. Server, Postgres, login and the sessions page ([Access](architecture.md#access)), before any other endpoint exists. This includes the `AuthContext` type, closed-by-default routes and the test that checks every route, the single binary with its three modes, the embedded front end, the job queue with worker recovery on (session cleanup is its first job), OpenTelemetry, and colour tokens. The only UI is the login and sessions pages.
 3. JTL and JMX parsing, label matching, nesting
 4. Variables, dependencies, self-check
 5. Reality check (below)
@@ -59,7 +60,7 @@ Done when a logged-in user can upload a real JTL and JMX pair, and the result sh
 
 **The reality check**
 
-The whole product depends on detection finding what an engineer would find. So test that before building the front end.
+The whole product depends on detection finding what an engineer would find. So test that early. The front end may start before it.
 
 - Build `redthread anonymize` first, so a problem in real data can be debugged without opening the raw files. What it keeps and replaces is in [quality.md](quality.md#quality-gates).
 - `redthread analyze <folder>` runs the SLA checks, phases, incidents and cascades, and prints plain text. No server, no board.
@@ -67,13 +68,28 @@ The whole product depends on detection finding what an engineer would find. So t
 - **The answer key is the report already written for those tests.** Ahmed drops it next to the files. Claude Code runs `analyze` first, then compares its output with the report, and lists what was found, missed and extra. Ahmed only reads that list.
 - The report is used for comparing, never as input to detection, and rules are not tuned to match these three tests only.
 - It passes if it finds the report's main problems, adds no more than a handful of false ones per run, and the baseline comes out mostly clean. An extra finding may be a real problem the report missed, so Ahmed judges those.
-- If it fails, fix the detection first. The front end doesn't start.
-- Before phase 2, try Heimr on a synthetic JTL and note what it finds that Redthread doesn't.
+- If it fails, fix the detection first.
+- In task 5, try Heimr on a synthetic JTL and note what it finds that Redthread doesn't.
 
 **Phase 2: the whole front end**
 
 7. Board types and op log format in `core`, with TypeScript types generated from them
-8. Every screen and animation as envisioned ([frontend.md](frontend.md)), including dark and low-effects modes. Only login, upload and parse results are real; the rest runs on a fake backend.
+8. Every screen and animation as designed ([frontend.md](frontend.md)), in Casebook, by keyboard alone, passing the accessibility check, and in low-effects mode too. Only login, upload and parse results are real; the rest runs on a fake backend. The plan settles where the arranging of cards runs, because only the browser knows how tall a card is.
+
+**To settle in the plan of task 7.** These points come from the [design](../design/HANDOFF.md#data-model), and changing them later is expensive.
+
+| Point | What it needs | Also used by |
+|---|---|---|
+| Problem | An id, a name, a place on the board, and its cards. Every card is in exactly one. Created, renamed, moved and merged through ops. A new incident starts one or joins an existing one. | 9, 10 |
+| Position | Optional, and relative to the problem. Empty means the board arranges the card. Set means a person placed it. | 8, 9 |
+| Evidence spec | The kind of drawing (`curve`, `log`, `trace`, `values`, `bars`, `heat`, `plan`, `code`), the file, and the lines, columns or time range to read. Plus an optional freehand mark on top. | 11, 16 |
+| Evidence that takes no side | A file can speak for a card, against it, or neither | 9, 11 |
+| Filled in by the AI | Per field (side, sentence, time), until a person confirms or changes it | 11 |
+| Recommendation status | Open, done and worked. Also the effort, and the values before and after. | 11, 12 |
+| Answer on a question | The text, who gave it, and a suggested answer from an AI | 9, 11 |
+| Report paragraph | Its text, the cards it rests on, the version of the board it was written from, and whether a person edited it | 12 |
+
+The behaviour in the design needs a few more: loose files, "Check again" on a card, time left out of the numbers, who may see a problem's name, and the theme of each user. The schema comment "Internal by default" no longer holds for notes. Two more are out of date: "sorts the question tray", and "Not on the board until accepted", because suggestions are drawn there now.
 
 Two rules keep this phase from being thrown away:
 
@@ -84,10 +100,10 @@ Give this phase a fixed time limit and move on when it runs out. The limit is a 
 
 **Phase 3: make it work, one feature at a time**
 
-9. Board stored for real: nodes, links, accept and deny, op log, visibility and its leak test
+9. Board stored for real: nodes, links, accept and deny, op log, visibility and its leak test. Banishing and obliterating a project.
 10. SLA checks, incidents and cascades onto the board
 11. MCP server, including script gaps and reconcile
-12. Red threads from confirmed chains, then the Markdown report
+12. Red threads from confirmed chains, then the Markdown report. After it, Clean and Detective with the theme picker.
 13. Full run on real data, using a JTL and JMX pair from a test whose problem is already known. Then the optional items.
 
 Finish each feature end to end, tests included, before starting the next.
@@ -103,7 +119,7 @@ Finish each feature end to end, tests included, before starting the next.
 - The 200-card board meets the performance targets, and low-effects mode works.
 - A viewer can't find a hidden item anywhere, and the client report never mentions one.
 - It passes the multi-replica test.
-- Every screen works in light and dark.
+- Every screen works in all three themes, by keyboard alone, and passes the accessibility check.
 - `docker compose up` starts everything on a clean machine.
 
 ## Starting a task

@@ -9,7 +9,7 @@ Stack, access, storage, scaling, observability and the repo layout.
 | Board | React Flow: pan, zoom, drag, cards as React components |
 | Threads | PixiJS (WebGL), one transparent canvas over the cards |
 | Physics | Our own small `physics` crate in Rust, compiled to WASM |
-| UI animation | Motion: stamps, paper tags, notepad |
+| UI animation | Motion: fan, cards making room, panels |
 | Multiplayer, later | Yjs, or broadcasting the op log if that proves enough |
 | Query engine | Apache DataFusion over Parquet |
 | State | Postgres |
@@ -36,7 +36,7 @@ Redthread must be sellable with no licence to buy and no third-party logo or "ma
 - Checked on npm: React, React Flow, PixiJS, Motion and Yjs are all MIT.
 - React Flow shows a small link by default. Hide it with `proOptions={{ hideAttribution: true }}`; MIT allows that.
 - tldraw is ruled out, because commercial use needs a paid licence or a watermark.
-- Fonts, textures and icons follow the same rule: OFL, CC0 or made by us. No stock images with unclear terms.
+- Fonts, textures and icons follow the same rule: OFL, CC0 or made by us. Typefaces may also be Apache-2.0. No stock images with unclear terms.
 - MIT and Apache still require shipping their notices. Generate a third-party licences file at build time and link it from the About page.
 - CI fails on any licence outside the allowed list, for Rust (cargo-deny) and npm packages alike.
 
@@ -158,7 +158,7 @@ web/src/
   routes/      one file per route: login, projects, campaign, upload, report, settings
   board/       canvas, cards, threads
   ui/          shared themed components
-  theme/       colours, durations, fonts
+  theme/       three themes: colours, sizes, durations, typefaces
   api/         real client and fake backend
   state/       Zustand stores
   generated/   types from Rust, routes and WASM bindings; never edited by hand
@@ -167,6 +167,7 @@ skills/        the Claude Code plugin: skills and MCP connection
 tests/         end to end, multi-replica, leak, benchmarks
 deploy/        Dockerfile, Compose, later Helm
 docs/          one file per topic, plus plans/ with one work plan per job
+design/        the agreed look and behaviour of the front end; reference only
 local-data/    potentially sensitive test data; ignored by git
 ```
 
