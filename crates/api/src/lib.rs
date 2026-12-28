@@ -1,5 +1,6 @@
 //! HTTP and live updates. Calls `service`, never `storage`.
 
+mod banishing;
 mod board;
 mod campaigns;
 mod cookies;

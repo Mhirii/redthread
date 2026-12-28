@@ -88,6 +88,8 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | Edges come with the guess they were made for, and another one is refused | Otherwise edges for an older guess would count as if they fitted |
 | Detection goes by the moved phases too | A person who moves an edge says when the level began, and an incident must name a phase that the page shows |
 | With several baselines, the one with the lowest number counts | It is the same one every time, and nobody has to choose |
+| Obliterating a project leaves old versions in S3, so the bucket must not keep any | `object_store` can't delete them |
+| The dialog says that backups keep a copy until they expire, without a date, and nothing is said when a banished project is obliterated after its days | Redthread doesn't know when backups expire, and the project's name is gone by then |
 | S3 API only, RustFS by default, not MinIO | MinIO is no longer maintained. Azure Blob is out because it doesn't speak S3. |
 | The binary serves the front end; no Nginx or Caddy in production | One thing to deploy |
 | React Flow with PixiJS threads on top, not tldraw | No licence to buy and no logo |

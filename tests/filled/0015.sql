@@ -1,0 +1,2 @@
+UPDATE projects SET banished_at = now(), banished_by = '00000000-0000-4000-8000-000000000001'
+    WHERE id = '00000000-0000-4000-8000-000000000032';

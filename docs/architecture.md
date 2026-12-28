@@ -89,6 +89,7 @@ Redthread runs with one replica or many, without sticky sessions. One binary has
   - A worker that stops hands the file it reads back, and that start doesn't count.
   - It has one maintainer and is still before 1.0. Pin the exact version and keep it behind our own small queue interface, so it can be replaced.
 - **Analysis:** the job `analyze_run` writes the rows of a run to S3, and then what they show. It is asked for whenever a file or a correction changes, whenever matching ends, and for a whole campaign when its SLAs or its baseline change, or for one run when a person moves its phases, then from the rows in S3. What other runs are compared with is a short summary of each run in Postgres, so an analysis never needs the rows of the baseline, and nothing waits for it. When the baseline ends with another summary than before, it asks for the other runs in the same transaction. The hourly job asks for what an update made old. It does nothing while a file is still read or matched. Only one runs at a time in the whole installation, through a named queue, so uploads always have a worker. DataFusion has a runtime of its own there, up to `QUERY_MEMORY_MB` (512) of memory and `QUERY_DISK_GB` (20) in `TEMP_FOLDER`.
+- **Obliteration:** the job `obliterate_project` waits for the running jobs of the project, then deletes its files and its rows. It is asked for by an admin, and by the hourly cleanup once `BANISHED_RETENTION_DAYS` are over. After a failure it is tried again, at the latest an hour later.
 - **Scheduled work**, such as session cleanup, goes through the same queue, so it runs once and not once per replica.
 - **Live updates:** Postgres `LISTEN`/`NOTIFY` between replicas, then server-sent events to the browser. Notifications carry only the campaign and the op number, because their size is limited. Each server has one listener for all its open pages. The first event of a page is the whole board, and later ones only what is different for this person. After a lost connection, a page gets the whole board again.
 - **Op order:** the op number is assigned under a lock on the campaign, so two replicas can't write the same one.
@@ -96,7 +97,7 @@ Redthread runs with one replica or many, without sticky sessions. One binary has
   - A server claims a part in Postgres before sending it. Otherwise, two copies sent at once could leave S3 and Postgres with a different one, and the upload could never finish. A claim ends after 2 minutes, in case its server died.
   - Finishing can be asked again at any point, also after a server died between S3 and Postgres.
   - Each server holds at most 8 parts in memory.
-  - Keys in S3 start with the project's ID and never hold a name.
+  - Keys in S3 start with the project's ID and never hold a name. Obliterating a project deletes everything in that folder.
   - When S3 is down, only what needs a file fails. `/readyz` checks Postgres alone.
 - **MCP:** run `rmcp` in stateless mode, for older clients too. Long jobs, such as parsing and reconcile, use the Tasks extension when the client supports it, and `get_job_status` otherwise.
 - **Login rate limits** are counted in Postgres, and all replicas share the same JWT keys from config.

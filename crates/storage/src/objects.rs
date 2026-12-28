@@ -51,6 +51,10 @@ pub trait Objects: fmt::Debug + Send + Sync + 'static {
 
     fn read<'a>(&'a self, key: &'a str, range: Range<u64>) -> ObjectWork<'a, Bytes>;
 
+    /// The keys of every finished file in this folder and the ones below. A folder whose name only
+    /// starts the same is another one.
+    fn list<'a>(&'a self, folder: &'a str) -> ObjectWork<'a, Vec<String>>;
+
     /// Fine when it is gone already.
     fn delete<'a>(&'a self, key: &'a str) -> ObjectWork<'a, ()>;
 }

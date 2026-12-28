@@ -9,7 +9,9 @@ use axum_extra::extract::CookieJar;
 use redthread_service::Health;
 
 use crate::error::ApiError;
-use crate::{AppState, board, campaigns, cookies, corrections, files, frontend, handlers, phases};
+use crate::{
+    AppState, banishing, board, campaigns, cookies, corrections, files, frontend, handlers, phases,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Access {
@@ -86,6 +88,32 @@ pub(crate) fn routes() -> Vec<Route<AppState>> {
             Method::PUT,
             "/api/projects/{id}",
             put(campaigns::rename_project),
+        ),
+        closed(
+            Method::PUT,
+            "/api/projects/{id}/banished",
+            put(banishing::banish),
+        ),
+        closed(
+            Method::DELETE,
+            "/api/projects/{id}/banished",
+            delete(banishing::bring_back),
+        ),
+        closed(Method::GET, "/api/banished", get(banishing::banished)),
+        closed(
+            Method::GET,
+            "/api/projects/{id}/contents",
+            get(banishing::contents),
+        ),
+        closed(
+            Method::POST,
+            "/api/projects/{id}/obliteration",
+            post(banishing::obliterate),
+        ),
+        closed(
+            Method::GET,
+            "/api/projects/{id}/obliteration",
+            get(banishing::obliteration),
         ),
         closed(
             Method::GET,

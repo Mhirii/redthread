@@ -115,3 +115,10 @@ docker compose up --detach --build
 Once versions are published, set `REDTHREAD_VERSION` in `.env` instead of building, log in once with `docker login ghcr.io`, and run `docker compose up --detach`.
 
 Stopping takes up to 45 seconds, because running requests and jobs get to finish. `docker compose down` keeps the data. Adding `--volumes` deletes it for good.
+
+## File storage
+
+Redthread needs a bucket on any S3-compatible storage. Set it up like this:
+
+- **Without versions.** Obliterating a project deletes its files, but not older versions of them. RustFS keeps none unless told to.
+- **With a rule that deletes unfinished uploads** (`AbortIncompleteMultipartUpload`). A crash in the middle of an upload can leave parts that no list shows. Give the rule more days than `UPLOAD_RETENTION_DAYS`, which is 7 unless you change it.

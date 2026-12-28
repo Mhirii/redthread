@@ -50,12 +50,23 @@ async fn keeps_its_promises(objects: &dyn Objects) {
     assert_eq!(read, whole[PART - 5..PART + 5]);
     assert!(objects.read(&key, 0..size).await.unwrap() == whole);
 
+    // Only what is in the folder, however deep, and not its neighbour with a longer name.
+    let project = key.split('/').next().unwrap();
+    let neighbour = format!("{project}0/files/a");
+    let upload = objects.start(&neighbour).await.unwrap();
+    let only = objects.send_part(&neighbour, &upload, 1, part(1, 10));
+    let only = [(1, only.await.unwrap())];
+    objects.finish(&neighbour, &upload, &only).await.unwrap();
+    assert_eq!(objects.list(project).await, Ok(vec![key.clone()]));
+    objects.delete(&neighbour).await.unwrap();
+
     // Gone, and fine to ask again.
     for _ in 0..2 {
         assert_eq!(objects.delete(&key).await, Ok(()));
         assert_eq!(objects.size(&key).await, Ok(None));
     }
     assert_eq!(objects.read(&key, 0..5).await, Err(ObjectError::Refused));
+    assert_eq!(objects.list(project).await, Ok(Vec::new()));
 
     let upload = objects.start(&key).await.unwrap();
     objects

@@ -19,6 +19,10 @@ name = "architecture"
 path = "architecture.rs"
 
 [[test]]
+name = "banishing"
+path = "banishing.rs"
+
+[[test]]
 name = "board"
 path = "board.rs"
 
@@ -49,6 +53,10 @@ path = "login.rs"
 [[test]]
 name = "migrations"
 path = "migrations.rs"
+
+[[test]]
+name = "obliterating"
+path = "obliterating.rs"
 
 [[test]]
 name = "projects"

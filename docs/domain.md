@@ -94,10 +94,10 @@ The AI gives this in the chat and files it as a request. The engineer publishes 
 
 ## Deleting a project
 
-- **Banish:** the project disappears for everyone and can be brought back for 30 days, set in config. Then it is obliterated.
+- **Banish:** the project disappears for everyone, and open pages of it end. Its admins can bring it back for 30 days (`BANISHED_RETENTION_DAYS`). Then it is obliterated, in the name of the person who banished it. Its name stays taken until then, and what is being read or analyzed is finished.
 - **Obliterate:** gone at once and for good. Admins only, after typing the project's name.
-- Obliterating removes rows, op log, conversations, files and old file versions in S3, Parquet, local caches and queued jobs. A job verifies that nothing is left and reports it.
-- What stays is one line with the project's ID, who did it and when. No name and no content.
+- Obliterating removes rows, op log, conversations, files in S3, Parquet, local caches and queued jobs. A job verifies that nothing is left and reports it. When something is, the project stays hidden and the job tries again. Old file versions stay, so the bucket [must not keep any](../README.md#file-storage).
+- What stays is one line with the project's ID, who did it, when it was asked for and when it was done. No name and no content.
 - Backups made earlier still hold the data until they expire, and the dialog says so. After a restore, the list of obliterated IDs is applied again, so a dead project doesn't come back.
 
 **The words**
@@ -112,12 +112,11 @@ Humour is welcome here, with one rule: the dialog states the facts plainly first
 
 - Done: "Checkout Q3" has been banished. It's somewhere cold, thinking about what it did.
 - Brought back: "Checkout Q3" is back from exile. It doesn't want to talk about it.
-- After 30 days: Nobody came back for "Checkout Q3". It has faded into oblivion.
 
 *Obliterate*
 
 > **Obliterate "Checkout Q3"?**
-> This permanently deletes 12 runs, 214 cards and 8.3 GB of files. It can't be undone. Backups keep a copy until 3 March.
+> This permanently deletes 12 runs, 214 cards and 8.3 GB of files. It can't be undone. Backups keep a copy until they expire.
 > Type the project's name to confirm.
 > [Obliterate it] [Spare it]
 

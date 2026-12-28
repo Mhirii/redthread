@@ -5,6 +5,7 @@
 
 mod analyzing;
 mod auth;
+mod banishing;
 mod board;
 mod campaigns;
 mod corrections;
@@ -14,6 +15,7 @@ mod incidents;
 mod label;
 mod live;
 mod matching;
+mod obliterating;
 mod operator;
 mod password;
 mod phases;
@@ -24,11 +26,13 @@ mod talk;
 mod token;
 mod workspaces;
 
+use jiff::SignedDuration;
 use redthread_core::{BadEdges, BadName, OpError, UndoError};
 use redthread_storage::{StorageError, Store};
 
 pub use analyzing::Queries;
 pub use auth::{AuthContext, LOGIN_WINDOW, Login, Tokens};
+pub use banishing::{BanishedProject, Obliteration, ObliterationState, ProjectContents};
 pub use board::Step;
 pub use campaigns::{Campaign, CampaignSla, Run};
 pub use files::{Download, File, Files, RunAnalysis, RunScript};
@@ -39,7 +43,7 @@ pub use projects::Project;
 pub use reading::Reading;
 pub use redthread_analysis::SlaError;
 pub use redthread_ingest::Limits;
-pub use redthread_storage::ObjectError;
+pub use redthread_storage::{Left, ObjectError};
 pub use sessions::Session;
 pub use token::{ACCESS_LIFETIME, JwtKey, REFRESH_LIFETIME, ShortKey};
 pub use workspaces::Workspace;
@@ -66,6 +70,8 @@ pub enum ServiceError {
     BadName(#[from] BadName),
     #[error("this name is taken")]
     NameTaken,
+    #[error("this isn't the name of the project")]
+    WrongName,
     #[error("only JTL and JMX files can be uploaded")]
     UnsupportedFile,
     #[error("the file is empty")]
@@ -114,16 +120,24 @@ pub struct Service {
     hasher: password::Hasher,
     files: Files,
     news: live::Channel,
+    /// How long a banished project can be brought back.
+    banished_retention: SignedDuration,
 }
 
 impl Service {
-    pub fn new(store: Store, key: JwtKey, files: Files) -> Self {
+    pub fn new(
+        store: Store,
+        key: JwtKey,
+        files: Files,
+        banished_retention: SignedDuration,
+    ) -> Self {
         Self {
             store,
             key,
             hasher: password::Hasher::default(),
             files,
             news: live::Channel::default(),
+            banished_retention,
         }
     }
 }

@@ -30,6 +30,9 @@ import type { StepOnBoard } from "../generated/StepOnBoard";
 import type { Stepped } from "../generated/Stepped";
 import type { Workspace } from "../generated/Workspace";
 import { type Client, read } from "./client";
+import type { BanishedProject } from "../generated/BanishedProject";
+import type { Obliteration } from "../generated/Obliteration";
+import type { ProjectContents } from "../generated/ProjectContents";
 
 /** IDs come from the address too, where anyone can write anything. */
 const of = encodeURIComponent;
@@ -73,6 +76,18 @@ export function createApi(client: Client) {
       read<Project>(await client("POST", `/api/workspaces/${of(workspace)}/projects`, { name })),
     renameProject: async (id: string, name: string) =>
       read<Project>(await client("PUT", `/api/projects/${of(id)}`, { name } satisfies NewName)),
+    /** It disappears for everyone, and can be brought back for a while. */
+    banish: (project: string) => client("PUT", `/api/projects/${of(project)}/banished`),
+    bringBack: (project: string) => client("DELETE", `/api/projects/${of(project)}/banished`),
+    /** Only those that this person may bring back. */
+    banished: async () => read<BanishedProject[]>(await client("GET", "/api/banished")),
+    contents: async (project: string) =>
+      read<ProjectContents>(await client("GET", `/api/projects/${of(project)}/contents`)),
+    /** Deletes it for good. The answer comes before the work is done. */
+    obliterate: (project: string, name: string) =>
+      client("POST", `/api/projects/${of(project)}/obliteration`, { name }),
+    obliteration: async (project: string) =>
+      read<Obliteration>(await client("GET", `/api/projects/${of(project)}/obliteration`)),
     campaigns: async (project: string) =>
       read<Campaign[]>(await client("GET", `/api/projects/${of(project)}/campaigns`)),
     campaign: async (id: string) => read<Campaign>(await client("GET", `/api/campaigns/${of(id)}`)),

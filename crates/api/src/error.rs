@@ -79,6 +79,7 @@ pub(crate) enum ErrorCode {
     WeakPassword,
     BadName,
     NameTaken,
+    WrongName,
     UnsupportedFile,
     EmptyFile,
     FileTooBig,
@@ -177,6 +178,7 @@ impl IntoResponse for ApiError {
                 }
                 ServiceError::BadName(_) => (StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::BadName),
                 ServiceError::NameTaken => (StatusCode::CONFLICT, ErrorCode::NameTaken),
+                ServiceError::WrongName => (StatusCode::BAD_REQUEST, ErrorCode::WrongName),
                 ServiceError::UnsupportedFile => {
                     (StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::UnsupportedFile)
                 }

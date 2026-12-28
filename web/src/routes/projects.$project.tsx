@@ -12,6 +12,7 @@ function Project() {
       key={project}
       project={project}
       onCreated={(campaign) => void navigate({ to: "/campaigns/$campaign", params: { campaign } })}
+      onGone={async () => navigate({ to: "/projects" })}
     />
   );
 }

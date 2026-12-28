@@ -10,6 +10,7 @@ workspace = true
 
 [dependencies]
 bytes.workspace = true
+futures-util.workspace = true
 graphile_worker.workspace = true
 jiff.workspace = true
 jiff-sqlx.workspace = true

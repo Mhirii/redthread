@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use jiff::SignedDuration;
 use redthread_analysis::CALCULATION;
-use redthread_core::{Role, UserId, WorkspaceId, clean_name};
+use redthread_core::{ProjectId, Role, UserId, WorkspaceId, clean_name};
 use redthread_storage::queue::Jobs;
 use redthread_storage::{
     AnalysisId, MatchingId, NewAccountError, Objects, ReadingId, StorageError, Store,
@@ -139,6 +139,8 @@ pub struct WorkerJobs {
     pub objects: Arc<dyn Objects>,
     /// How long an upload can wait for its next part.
     pub upload_retention: SignedDuration,
+    /// How long a banished project can be brought back.
+    pub banished_retention: SignedDuration,
     pub reading: Reading,
     pub queries: Queries,
     /// Turns true when this worker has to stop.
@@ -157,7 +159,18 @@ impl Jobs for WorkerJobs {
             .await?;
         let uploads = self.delete_abandoned_uploads().await?;
         let analyses = self.store.ask_missing_analyses(CALCULATION).await?;
-        tracing::info!(sessions, attempts, uploads, analyses, "cleaned up");
+        let projects = self
+            .store
+            .ask_overdue_obliterations(self.banished_retention)
+            .await?;
+        tracing::info!(
+            sessions,
+            attempts,
+            uploads,
+            analyses,
+            projects,
+            "cleaned up"
+        );
         Ok(())
     }
 
@@ -171,6 +184,10 @@ impl Jobs for WorkerJobs {
 
     async fn analyze_run(&self, id: AnalysisId) -> Result<(), StorageError> {
         self.analyze(id).await
+    }
+
+    async fn obliterate_project(&self, id: ProjectId) -> Result<(), StorageError> {
+        self.obliterate(id).await
     }
 }
 

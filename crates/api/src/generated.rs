@@ -6,6 +6,9 @@ use std::path::PathBuf;
 
 use ts_rs::{Config, TS};
 
+use crate::banishing::{
+    BanishedProject, Left, Obliterate, Obliteration, ObliterationState, ProjectContents,
+};
 use crate::board::{
     AddIncidents, AddedIncidents, BoardAction, BoardNews, ChangeBoard, Changed, Say, StepOnBoard,
     Stepped, WholeBoard,
@@ -37,6 +40,7 @@ fn files() -> Vec<(String, String)> {
         file::<AddIncidents>(),
         file::<AddedIncidents>(),
         file::<AnswerDependency>(),
+        file::<BanishedProject>(),
         file::<BoardAction>(),
         file::<BoardNews>(),
         file::<WholeBoard>(),
@@ -54,12 +58,17 @@ fn files() -> Vec<(String, String)> {
         file::<ErrorBody>(),
         file::<ErrorCode>(),
         file::<InTheWay>(),
+        file::<Left>(),
         file::<LoginRequest>(),
         file::<Me>(),
         file::<FileSettings>(),
         file::<NewName>(),
         file::<NewUpload>(),
+        file::<Obliterate>(),
+        file::<Obliteration>(),
+        file::<ObliterationState>(),
         file::<Project>(),
+        file::<ProjectContents>(),
         file::<ProjectWorkspace>(),
         file::<ReadSla>(),
         file::<Run>(),

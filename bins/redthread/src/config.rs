@@ -62,6 +62,11 @@ pub struct Common {
     /// Where to send logs, metrics and traces over OTLP. Nothing is sent when unset.
     #[arg(long, env = "OTEL_EXPORTER_OTLP_ENDPOINT", hide_env_values = true)]
     pub otlp_endpoint: Option<String>,
+    /// How long a banished project can be brought back before it is obliterated. The same for
+    /// servers and workers.
+    #[arg(long, env = "BANISHED_RETENTION_DAYS", default_value_t = 30,
+          value_parser = clap::value_parser!(u16).range(1..))]
+    pub banished_retention_days: u16,
     #[command(flatten)]
     pub storage: Storage,
 }

@@ -33,6 +33,8 @@ pub use objects::MemoryObjects;
 pub const PUBLIC_URL: &str = "http://test.localhost:4000";
 pub const JWT_KEY: &str = "a key for tests only, nothing to protect";
 pub const PASSWORD: &str = "correct horse battery";
+/// How long the servers under test keep a banished project.
+pub const BANISHED: SignedDuration = SignedDuration::from_hours(30 * 24);
 /// The biggest JTL the servers under test take.
 pub const JTL_LIMIT: u64 = 100 * 1024 * 1024;
 pub const CHROME: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 \
@@ -100,7 +102,12 @@ impl TestServer {
             objects: Arc::new(objects.clone()),
             jtl_limit: JTL_LIMIT,
         };
-        let service = Service::new(store.clone(), JwtKey::new(JWT_KEY).unwrap(), files);
+        let service = Service::new(
+            store.clone(),
+            JwtKey::new(JWT_KEY).unwrap(),
+            files,
+            BANISHED,
+        );
         let settings = WebSettings {
             public_url: PublicUrl::parse(PUBLIC_URL, false).unwrap(),
             // The client below plays the proxy, so a test can choose its address.
@@ -147,6 +154,7 @@ impl TestServer {
             session_retention: SignedDuration::from_hours(24),
             objects: Arc::new(self.objects.clone()),
             upload_retention: SignedDuration::from_hours(7 * 24),
+            banished_retention: BANISHED,
             reading: Reading {
                 folder: std::env::temp_dir(),
                 jtl: Limits::JTL,

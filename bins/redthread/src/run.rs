@@ -121,6 +121,8 @@ async fn serve(
     let store = Store::connect(&secret("DATABASE_URL")?, connections).await?;
     store.migrate().await?;
 
+    let banished_retention =
+        SignedDuration::from_hours(24 * i64::from(common.banished_retention_days));
     let health = Health::new(store.clone());
     let mut live = None;
     let router = match web {
@@ -130,7 +132,7 @@ async fn serve(
                 objects: Arc::clone(&objects),
                 jtl_limit: web.jtl_limit,
             };
-            let service = Service::new(store.clone(), web.key, files);
+            let service = Service::new(store.clone(), web.key, files, banished_retention);
             service.warm_up().await?;
             live = Some(service.clone());
             redthread_api::server(service, health, web.settings, stop.clone())
@@ -146,7 +148,15 @@ async fn serve(
     };
     let jobs = async {
         if let Some((reading, work)) = work {
-            run_jobs(&store, &objects, &work, &reading, stop.clone()).await;
+            run_jobs(
+                &store,
+                &objects,
+                &work,
+                &reading,
+                banished_retention,
+                stop.clone(),
+            )
+            .await;
         }
         Ok(())
     };
@@ -197,6 +207,7 @@ async fn run_jobs(
     objects: &Arc<dyn Objects>,
     work: &Work,
     reading: &Reading,
+    banished_retention: SignedDuration,
     stop: watch::Receiver<bool>,
 ) {
     let settings = WorkerSettings {
@@ -218,6 +229,7 @@ async fn run_jobs(
             session_retention,
             objects: Arc::clone(objects),
             upload_retention,
+            banished_retention,
             reading: reading.clone(),
             queries,
             stop: stop.clone(),

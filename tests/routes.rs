@@ -108,6 +108,13 @@ async fn closed_routes_show_nothing_of_another_workspace(
             ("GET", "/api/projects/{id}" | "/api/projects/{id}/campaigns") => {
                 same_as_unknown(&mut intruder, &method, path, &project, None).await;
             }
+            ("PUT" | "DELETE", "/api/projects/{id}/banished")
+            | ("GET", "/api/projects/{id}/contents" | "/api/projects/{id}/obliteration") => {
+                same_as_unknown(&mut intruder, &method, path, &project, None).await;
+            }
+            ("POST", "/api/projects/{id}/obliteration") => {
+                same_as_unknown(&mut intruder, &method, path, &project, Some(&name)).await;
+            }
             ("PUT", "/api/projects/{id}") | ("POST", "/api/projects/{id}/campaigns") => {
                 same_as_unknown(&mut intruder, &method, path, &project, Some(&name)).await;
             }
@@ -198,7 +205,10 @@ async fn closed_routes_show_nothing_of_another_workspace(
                 same_as_unknown(&mut intruder, &method, path, &run, Some(&about_run)).await;
             }
             // Only ever about the person asking.
-            ("GET", "/api/me" | "/api/sessions" | "/api/workspaces" | "/api/projects") => {
+            (
+                "GET",
+                "/api/me" | "/api/sessions" | "/api/workspaces" | "/api/projects" | "/api/banished",
+            ) => {
                 let reply = intruder.get(path).await;
                 assert_eq!(reply.status, 200, "{path}");
                 for secret in ["victim", &session, &workspace.to_string(), &project] {

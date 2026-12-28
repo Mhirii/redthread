@@ -32,6 +32,7 @@ import { Drawings, Fanned, Files, PanelParts } from "./panel";
 import { Asking, Reconciling, Reviewing, Suggested } from "./suggestions";
 import { Adding, Bar, Cards, Problems, Said, SmallParts, Threads } from "./board";
 import { Slides, Ticking } from "./client";
+import { Deleting } from "./deletion";
 import { Paragraphs, Picking } from "./report";
 import { Charts, Putting, Results, Slas } from "./results";
 import { FileRows, Guesses, Scripts } from "./run";
@@ -267,6 +268,9 @@ function Gallery() {
       </Part>
       <Part name="Dialog">
         <Dialogs />
+      </Part>
+      <Part name="Deleting a project">
+        <Deleting />
       </Part>
       <Part name="Toast">
         <Row>

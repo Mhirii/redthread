@@ -5,10 +5,11 @@ use std::ops::Range;
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
+use futures_util::TryStreamExt;
 use object_store::aws::{AmazonS3, AmazonS3Builder, AmazonS3ConfigKey};
 use object_store::multipart::{MultipartStore, PartId};
 use object_store::path::Path;
-use object_store::{ClientOptions, Error, ObjectStoreExt, RetryConfig};
+use object_store::{ClientOptions, Error, ObjectStore, ObjectStoreExt, RetryConfig};
 use opentelemetry::{KeyValue, global};
 use tracing::Instrument;
 
@@ -221,6 +222,17 @@ impl Objects for S3 {
         traced("read", async move {
             self.0
                 .get_range(&Path::from(key), range)
+                .await
+                .map_err(kind)
+        })
+    }
+
+    fn list<'a>(&'a self, folder: &'a str) -> ObjectWork<'a, Vec<String>> {
+        traced("list", async move {
+            self.0
+                .list(Some(&Path::from(folder)))
+                .map_ok(|found| found.location.to_string())
+                .try_collect()
                 .await
                 .map_err(kind)
         })

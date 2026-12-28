@@ -38,7 +38,7 @@ type Row = (
     Option<Stored>,
 );
 
-fn role(text: Option<String>) -> Result<Option<Role>> {
+pub(crate) fn role(text: Option<String>) -> Result<Option<Role>> {
     text.map(|text| text.parse())
         .transpose()
         .map_err(|_| StorageError::Unavailable("unknown role".to_owned()))
@@ -59,7 +59,7 @@ fn read(
     })
 }
 
-/// What user `$1` can see, all of it or only project `$2`.
+/// What user `$1` can see, all of it or only project `$2`. A banished one is there for nobody.
 const VISIBLE: &str = "SELECT p.id, p.name, w.id, w.name, wr.role, pr.role,
          (SELECT count(*) FROM campaigns c WHERE c.project_id = p.id),
          (SELECT max(r.created_at) FROM runs r JOIN campaigns c ON c.id = r.campaign_id
@@ -69,6 +69,7 @@ const VISIBLE: &str = "SELECT p.id, p.name, w.id, w.name, wr.role, pr.role,
      LEFT JOIN workspace_roles wr ON wr.workspace_id = p.workspace_id AND wr.user_id = $1
      LEFT JOIN project_roles pr ON pr.project_id = p.id AND pr.user_id = $1
      WHERE (wr.role IS NOT NULL OR pr.role IS NOT NULL) AND ($2::uuid IS NULL OR p.id = $2)
+         AND p.banished_at IS NULL
      ORDER BY p.name, p.id";
 
 impl Store {

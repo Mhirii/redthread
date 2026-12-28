@@ -46,7 +46,9 @@ export function ConfirmDialog({ question, open, onClosed, onKeep, onConfirm }: P
             }}
             className={`w-full max-w-140 rounded-l border border-border-control bg-surface-panel px-6 py-5 text-ink shadow-float ${fade}`}
           >
-            <AlertDialog.Title className="title text-xl">{question.title}</AlertDialog.Title>
+            <AlertDialog.Title className="title text-xl wrap-anywhere">
+              {question.title}
+            </AlertDialog.Title>
             <AlertDialog.Description className="mt-2 wrap-anywhere">
               {question.consequence}
             </AlertDialog.Description>

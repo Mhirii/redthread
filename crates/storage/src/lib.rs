@@ -11,6 +11,7 @@ mod incidents;
 mod live;
 mod messages;
 mod objects;
+mod obliterations;
 mod phases;
 mod projects;
 pub mod queue;
@@ -38,6 +39,9 @@ pub use corrections::Corrections;
 pub use files::{AbandonedFile, FileRow, NewFile};
 pub use live::News;
 pub use objects::{ObjectError, ObjectWork, Objects};
+pub use obliterations::{
+    Asked, ContentRow, KeptProject, Left, ObliterationRow, StartedObliteration,
+};
 pub use phases::StoredEdges;
 pub use projects::{NewProjectError, ProjectRow};
 pub use reading::{FinishedReading, ReadingId, ReadingRow};

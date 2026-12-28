@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { api } from "../api";
 import {
@@ -13,6 +14,7 @@ import { BoardLink } from "./BoardLink";
 import { LOADING_WAITS } from "../theme/times";
 import { boxLook } from "./box";
 import { CantShow } from "./CantShow";
+import { DeleteProject } from "./DeleteProject";
 import { List } from "./List";
 import { LoadingScreen } from "./LoadingScreen";
 import { NamedRow } from "./NamedRow";
@@ -60,13 +62,18 @@ function NewCampaign({
 export function ProjectPage({
   project: id,
   onCreated,
+  onGone,
 }: {
   project: string;
   onCreated: (campaign: string) => void;
+  /** Leaves the page of a project that isn't there any more. */
+  onGone: () => Promise<void>;
 }) {
   const queries = useQueryClient();
-  const project = useQuery(projectQuery(id));
-  const campaigns = useQuery(campaignsQuery(id));
+  // Asking again would put "no page here" in the place of what the person still reads.
+  const [going, setGoing] = useState(false);
+  const project = useQuery({ ...projectQuery(id), enabled: !going });
+  const campaigns = useQuery({ ...campaignsQuery(id), enabled: !going });
   const broken = whatIsMissing(project, campaigns);
   if (broken) return <CantShow title={words.broken} what={broken} />;
   if (!project.data || !campaigns.data)
@@ -109,6 +116,15 @@ export function ProjectPage({
         )}
       </section>
       {editor ? <NewCampaign project={id} onCreated={onCreated} /> : null}
+      {role === "admin" ? (
+        <DeleteProject
+          project={{ id, name }}
+          onGoing={() => {
+            setGoing(true);
+          }}
+          onGone={onGone}
+        />
+      ) : null}
     </main>
   );
 }

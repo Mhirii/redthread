@@ -22,12 +22,25 @@ pub struct MemoryObjects {
     count: Arc<AtomicUsize>,
     down: Arc<AtomicBool>,
     waiting: Arc<AtomicBool>,
+    holding: Arc<AtomicBool>,
+    /// How many more files can be deleted before it goes down.
+    deletions: Arc<Mutex<Option<usize>>>,
 }
 
 impl MemoryObjects {
     /// Parts only arrive when this is over.
     pub fn set_waiting(&self, waiting: bool) {
         self.waiting.store(waiting, Ordering::SeqCst);
+    }
+
+    /// Files are only read when this is over.
+    pub fn hold_reads(&self, holding: bool) {
+        self.holding.store(holding, Ordering::SeqCst);
+    }
+
+    /// Goes down in the middle of deleting several files.
+    pub fn go_down_after(&self, deletions: usize) {
+        *self.deletions.lock().unwrap() = Some(deletions);
     }
 
     pub fn set_down(&self, down: bool) {
@@ -153,6 +166,9 @@ impl Objects for MemoryObjects {
 
     fn read<'a>(&'a self, key: &'a str, range: Range<u64>) -> ObjectWork<'a, Bytes> {
         Box::pin(async move {
+            while self.holding.load(Ordering::SeqCst) {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
             let content = self.open()?;
             let data = content.files.get(key).ok_or(ObjectError::Refused)?;
             let place = |byte: u64| usize::try_from(byte).unwrap().min(data.len());
@@ -160,8 +176,28 @@ impl Objects for MemoryObjects {
         })
     }
 
+    fn list<'a>(&'a self, folder: &'a str) -> ObjectWork<'a, Vec<String>> {
+        Box::pin(async move {
+            let content = self.open()?;
+            let inside = |key: &&String| {
+                key.strip_prefix(folder)
+                    .is_some_and(|rest| rest.starts_with('/'))
+            };
+            Ok(content.files.keys().filter(inside).cloned().collect())
+        })
+    }
+
     fn delete<'a>(&'a self, key: &'a str) -> ObjectWork<'a, ()> {
         Box::pin(async move {
+            let mut deletions = self.deletions.lock().unwrap();
+            match *deletions {
+                Some(0) => {
+                    *deletions = None;
+                    self.set_down(true);
+                }
+                Some(more) => *deletions = Some(more - 1),
+                None => {}
+            }
             self.open()?.files.remove(key);
             Ok(())
         })

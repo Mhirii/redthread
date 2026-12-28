@@ -162,10 +162,15 @@ impl Hidden {
                 "/api/auth/logout"
                 | "/api/me/password"
                 | "/api/sessions/{id}/revoke"
-                | "/api/sessions/revoke-others" => continue,
-                "/api/me" | "/api/sessions" | "/api/workspaces" | "/api/projects" => vec![""],
+                | "/api/sessions/revoke-others"
+                | "/api/projects/{id}/banished" => continue,
+                "/api/me" | "/api/sessions" | "/api/workspaces" | "/api/projects"
+                | "/api/banished" => vec![""],
                 "/api/workspaces/{id}" | "/api/workspaces/{id}/projects" => vec![&workspace],
-                "/api/projects/{id}" | "/api/projects/{id}/campaigns" => vec![&project],
+                "/api/projects/{id}"
+                | "/api/projects/{id}/campaigns"
+                | "/api/projects/{id}/contents"
+                | "/api/projects/{id}/obliteration" => vec![&project],
                 "/api/campaigns/{id}"
                 | "/api/campaigns/{id}/sla"
                 | "/api/campaigns/{id}/sla/read"
@@ -180,6 +185,7 @@ impl Hidden {
                 | "/api/runs/{id}/files"
                 | "/api/runs/{id}/analysis"
                 | "/api/runs/{id}/phases"
+                | "/api/runs/{id}/board"
                 | "/api/runs/{id}/script"
                 | "/api/runs/{id}/script/labels"
                 | "/api/runs/{id}/script/dependencies" => vec![&self.run, shown],
@@ -193,7 +199,7 @@ impl Hidden {
                 for card in [&self.public, &self.internal, &self.private] {
                     let path = path.replace("{id}", id).replace("{number}", "1");
                     let path = path.replace("{card}", card);
-                    let answer = if path.ends_with("/board") {
+                    let answer = if method.as_str() == "GET" && path.ends_with("/board") {
                         let mut events = client.follow(&path).await;
                         events.soon().await.1.to_string()
                     } else {

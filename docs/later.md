@@ -37,6 +37,11 @@ Known gaps left for later, one line each.
 
 ## Upload and storage
 
+- **An upload that starts together with an obliteration** (`crates/storage/src/obliterations.rs`): it can leave parts in S3 without a row. The bucket rule in the README removes them.
+- **An admin who loses the role during an obliteration** (`crates/service/src/obliterating.rs`): they can still read whether it is done. The answer has no name and no content.
+- **The obliterate dialog** (`web/src/ui/ObliterateDialog.tsx`): when the answer to its request gets lost, or the page is loaded again, it no longer says how far it is.
+- **Days left of a banished project** (`web/src/ui/DeleteProject.tsx`): the dialog says 30 days, whatever `BANISHED_RETENTION_DAYS` says.
+
 ## Security
 
 ## Installation

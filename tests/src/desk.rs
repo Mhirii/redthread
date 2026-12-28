@@ -1,8 +1,9 @@
 //! The usual start of a test about files.
 
-use redthread_core::PART_SIZE;
+use redthread_core::{PART_SIZE, Role};
 use serde_json::{Value, json};
 use sqlx::postgres::PgConnectOptions;
+use uuid::Uuid;
 
 use crate::{Client, PASSWORD, TestServer};
 
@@ -49,6 +50,57 @@ impl Desk {
             campaign: format!("/api/campaigns/{campaign}"),
             run: format!("/api/runs/{run}"),
         }
+    }
+
+    /// The project the run is in, as a path.
+    pub async fn project(&mut self) -> String {
+        let campaign = self.editor.get(&self.campaign).await.json();
+        format!("/api/projects/{}", campaign["project"].as_str().unwrap())
+    }
+
+    /// Someone else with this role on the editor's workspace, logged in.
+    pub async fn member(&self, name: &str, role: Role) -> Client {
+        let email = format!("{name}@example.com");
+        let operator = &self.server.operator;
+        operator.add_user(&email, PASSWORD).await.unwrap();
+        let done = operator.set_role(&email, "editor's workspace", role);
+        done.await.unwrap();
+        let mut client = self.server.client();
+        assert_eq!(client.log_in(&email, PASSWORD).await.status, 204);
+        client
+    }
+
+    /// Goes on with a new project in the same workspace, with a campaign and a run.
+    pub async fn next_project(&mut self, name: &str) {
+        let workspaces = self.editor.get("/api/workspaces").await.json();
+        let workspace = workspaces[0]["id"].as_str().unwrap();
+        let mut path = format!("/api/workspaces/{workspace}/projects");
+        for next in ["/api/projects/{}/campaigns", "/api/campaigns/{}"] {
+            let body = json!({ "name": name });
+            let reply = self.editor.send("POST", &path, Some(body)).await;
+            assert_eq!(reply.status, 201, "{}", reply.body);
+            path = next.replace("{}", reply.json()["id"].as_str().unwrap());
+        }
+        self.campaign = path;
+        self.next_run().await;
+    }
+
+    /// Puts a problem with one card on the board, and returns the card.
+    pub async fn add_card(&mut self, title: &str, level: &str) -> String {
+        let [problem, card, batch] = [(); 3].map(|()| Uuid::new_v4().to_string());
+        let content = json!({
+            "title": title, "body": "", "kind": { "type": "note" }, "by_person": []
+        });
+        let ops = json!([
+            { "type": "add_problem", "id": problem, "name": title, "place": null },
+            { "type": "add_node", "id": card, "home": { "problem": problem, "place": null },
+              "level": level, "content": content },
+        ]);
+        let body = json!({ "batch": batch, "ops": ops });
+        let path = format!("{}/board/changes", self.campaign);
+        let reply = self.editor.send("POST", &path, Some(body)).await;
+        assert_eq!(reply.status, 200, "{}", reply.body);
+        card
     }
 
     pub async fn announce(&mut self, name: &str, size: usize) -> Value {
