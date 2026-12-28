@@ -20,7 +20,7 @@ pub use analysis::{
     Course, Detected, Difference, Edges, Figures, GroupedBy, Incident, Judged, Limit, LimitCheck,
     Limits, MainAction, Measure, MeasuredPhase, MovedEdges, NamedElement, NotAPercentile, Note,
     NoteKind, Outage, Outcome, Percentile, Phase, PhaseKind, PhaseSource, Phases, Ramp, SampleKind,
-    SampleOf, Sign, Signal, SlaVerdict, SlaVerdicts, Slas, TimePoint,
+    SampleOf, Sign, Signal, SlaVerdict, SlaVerdicts, Slas, TimePoint, Timeout,
 };
 pub use board::*;
 pub use campaign::{BadName, MAX_NAME_LENGTH, RunKind, UnknownRunKind, clean_name};

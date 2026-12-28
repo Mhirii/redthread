@@ -213,6 +213,7 @@ fn incident(at: usize, phase: &Phase, found: &[(Difference, Part)]) -> Option<In
         window: phase.window,
         normal: one.before,
         worst: one.now,
+        whole_level: false,
     };
     Some(Incident {
         signal,
@@ -226,6 +227,7 @@ fn incident(at: usize, phase: &Phase, found: &[(Difference, Part)]) -> Option<In
             requests => requests,
         },
         signs: worse.iter().map(|(one, _)| sign(one)).collect(),
+        timeouts: Vec::new(),
         consequences: BTreeMap::new(),
     })
 }

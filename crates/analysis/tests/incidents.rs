@@ -1112,6 +1112,132 @@ async fn the_baseline_is_only_beaten_by_a_clear_difference() {
     assert!(!with(90).await.is_same_load());
 }
 
+#[tokio::test]
+async fn a_limit_broken_over_whole_levels_is_one_incident() {
+    // 4 a minute are too few for a window, and it is never faster.
+    let users = |second: i64| if second < 600 { 50 } else { 100 };
+    let results = results_of(1, 1_200, 4, users, |_, _, _| (500, true));
+    let slas = "default: { avg_ms: 300 }";
+    let found = found(script(1).as_bytes(), results.as_bytes(), slas).await;
+    let [incident] = &found.incidents[..] else {
+        panic!("{:#?}", found.incidents);
+    };
+    let is = (incident.signal, incident.breaks, incident.samples);
+    assert_eq!(is, (Signal::Sla, Breaks::Run, 80));
+    assert_eq!(incident.phases, [0, 1]);
+    let (start, end) = seconds(incident.window);
+    assert!(start == 0 && end >= 1_180, "{start} {end}");
+    assert_eq!(incident.signs.len(), 1);
+    assert!(incident.signs[0].whole_level);
+
+    // What begins in the ramp-up and breaks the limit of the level is not said again.
+    let found = climb(slas, |second| {
+        (if second < 720 { 5_000 } else { 200 }, true)
+    });
+    let found = found.await;
+    let windows: Vec<_> = (found.incidents.iter())
+        .map(|one| seconds(one.window))
+        .collect();
+    assert_eq!(windows, [(0, 720)]);
+}
+
+#[tokio::test]
+async fn errors_of_a_rare_request_are_found_in_longer_windows() {
+    // 2 in 30 s, next to one that works.
+    let results = results(2, 1_200, 4, |request, _, second| {
+        (100, request == 1 || !(600..960).contains(&second))
+    });
+    let found = found(script(2).as_bytes(), results.as_bytes(), NO_LIMIT).await;
+    let [incident] = &found.incidents[..] else {
+        panic!("{:#?}", found.incidents);
+    };
+    assert_eq!(incident.signal, Signal::Errors);
+    assert_eq!(seconds(incident.window), (600, 960));
+}
+
+#[tokio::test]
+async fn failures_that_take_as_long_as_each_other_are_a_timeout() {
+    // Both fail for 5 minutes, one after about 30 s and the other at once.
+    let results = results(2, 1_200, 60, |request, number, second| {
+        match (request, (600..900).contains(&second)) {
+            (0, true) if number % 3 > 0 => (30_000 + 5 * number, false),
+            (_, true) => (5, false),
+            _ => (200, true),
+        }
+    });
+    let found = found(script(2).as_bytes(), results.as_bytes(), NO_LIMIT).await;
+    let [incident] = &found.incidents[..] else {
+        panic!("{:#?}", found.incidents);
+    };
+    let [timeout] = &incident.timeouts[..] else {
+        panic!("{:#?}", incident.timeouts);
+    };
+    assert_eq!(found.name(&timeout.of), "Users > A0");
+    assert!((30_000..30_150).contains(&timeout.after.0), "{timeout:?}");
+}
+
+#[tokio::test]
+async fn nobody_knows_the_users_before_the_first_answer() {
+    // It comes after 15 s, and only an answer says how many there are.
+    let found = climb(NO_LIMIT, |_| (15_000, false)).await;
+    let [incident] = &found.incidents[..] else {
+        panic!("{:#?}", found.incidents);
+    };
+    assert_eq!(seconds(incident.window).0, 0);
+    let unknown = Ramp::Break {
+        users: 0,
+        recovers: false,
+    };
+    assert_eq!(incident.ramp, Some(unknown));
+}
+
+#[tokio::test]
+async fn only_the_time_of_an_incident_says_what_it_breaks() {
+    // The slow part breaks the average of the run, and the failures before it are fast.
+    let results = results(1, 1_200, 60, |_, _, second| {
+        let elapsed = if (600..900).contains(&second) {
+            1_000
+        } else {
+            200
+        };
+        (elapsed, !(120..240).contains(&second))
+    });
+    let slas = "default: { avg_ms: 250 }";
+    let found = found(script(1).as_bytes(), results.as_bytes(), slas).await;
+    let incidents = found.incidents.iter();
+    let incidents: Vec<_> = incidents.map(|one| (one.signal, one.breaks)).collect();
+    let expected = [
+        (Signal::Sla, Breaks::Run),
+        (Signal::Errors, Breaks::Nothing),
+    ];
+    assert_eq!(incidents, expected);
+}
+
+#[tokio::test]
+async fn a_limit_that_follows_its_request_takes_in_nothing_else() {
+    // The minutes of the limit reach half into what another request does after the failures.
+    let other = r#"<HTTPSamplerProxy testname="Other" enabled="true"/><hashTree/>"#;
+    let around = "<TransactionController";
+    let script = VISIT.replace(around, &(other.to_owned() + around));
+    let mut results = visits(|number| (100, !(270..390).contains(&(number / 4))));
+    for second in 0..600 {
+        let start = START + second * 1_000;
+        let elapsed = if (390..450).contains(&second) {
+            500
+        } else {
+            200
+        };
+        results += &format!("{start},{elapsed},Other,OK,Users 1-2,true\n");
+    }
+    let slas = "default: { error_rate: 0.01 }";
+    let found = found(script.as_bytes(), results.as_bytes(), slas).await;
+    let incidents: Vec<_> = (found.incidents.iter())
+        .map(|one| (one.signal, seconds(one.window)))
+        .collect();
+    let expected = [(Signal::Errors, (270, 390)), (Signal::Latency, (390, 450))];
+    assert_eq!(incidents, expected);
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(48))]
 

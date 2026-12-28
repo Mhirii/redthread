@@ -184,10 +184,12 @@ One detector finds spikes, bursts and change points, in fixed windows of 30 s. I
 |---|---|
 | Median of the samples that worked, per request and user action | 1.5 times normal, and 5 MAD and 50 ms above it. A window needs 10 samples, so it widens to 60 or 120 s, for the whole run or only where the request gets rare. |
 | Their p90 | Twice normal, and 5 MAD and 50 ms above it. A window needs 20 samples. |
-| Errors, without those that go back to another failure | 3 failures and 1%, and either 3 times normal or 20 points above it |
+| Errors, without those that go back to another failure | 3 failures and 1%, and either 3 times normal or 20 points above it. A request that never has 3 failures in 30 s gets windows of 60 or 120 s. |
 | Requests per active thread, per thread group | 30% below normal, on levels only. Windows in which most requests fail don't count. |
 | SLA | One window of 60 s over the limit, with 30 samples, and 3 failures for an error limit. Two others in a row end it. |
 
+- A response time or error limit that is broken over a **whole level**, by the verdict of its phase, is an incident even when no window shows it: what is always slow has itself as normal, and what runs rarely has too few samples in a window. There is one per user action, and levels in a row are one. It is left out when an incident already has such a sign for the user action in that level, or for what is inside it and is behind at least half. An error limit needs 3 failures that don't go back to something outside.
+- **Cut off:** when at least 20 failures of a request in an incident, and at least half of them, took the same time within 1%, and that is 1 s or more, the incident says after how long.
 - An outage in which no request alone has enough failures is an incident too.
 - In ramp-down only errors and SLAs count, because everything else changes there anyway.
 - A user action that the end of the test cuts off is left out. JMeter may count its pauses as response time.
@@ -196,7 +198,7 @@ One detector finds spikes, bursts and change points, in fixed windows of 30 s. I
 
 - A response time that is out of line while there are over 10% more users than at its best is a note, "rises with users". It is an incident when it is also out of line for windows with as many users, 10% more or fewer, or when a limit breaks or errors rise.
 - A step that is 1.5 times and 50 ms slower than the one before is a note too, "slower than the step before". Without over 10% more users, or when it is over in a later step with as many, it is an incident.
-- What begins while users are added and ends before all of them are there is a **warm-up**. What is still there then is a **break**, given with the users at its start, and it recovers when it ends before the step does. A warm-up of response times alone is a note. A broken limit alone doesn't say with how many users it began, because its first window needs too many samples.
+- What begins while users are added and ends before all of them are there is a **warm-up**. What is still there then is a **break**, given with the users at its start, and it recovers when it ends before the step does. A warm-up of response times alone is a note. A broken limit alone doesn't say with how many users it began, because its first window needs too many samples. Neither does what begins before the first answer, because only answers say how many users there are.
 - What an incident lists isn't in a note for the same time.
 
 **Against the baseline**
@@ -214,6 +216,7 @@ One detector finds spikes, bursts and change points, in fixed windows of 30 s. I
 - The error limit of a user action goes with the failing request in it that explains at least half. It joins nothing and is no incident beside it. Without such a sign, the limit is the incident, and each request with a fifth of the failures is named with it.
 - The worst sign names the incident: errors, then SLA, latency, throughput.
 - Up to 2 minutes is a spike, longer is a burst, and until the end of its phase is a shift. The end of a ramp-up or climb doesn't count, unless the run ends there.
+- An incident breaks a limit of the run only when one of its elements also breaks it in the time of the incident: by a sign for the limit, by its error rate in that time, or by the verdict of a phase inside it.
 - First come incidents behind a broken limit of the run, then those that break one for a while, then the rest, each by affected samples.
 
 ## Traps that compile and still give wrong results

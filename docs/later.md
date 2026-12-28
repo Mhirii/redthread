@@ -19,6 +19,17 @@ Known gaps left for later, one line each.
 ## Detection
 
 - **An action that only ran in time that is left out** (`crates/analysis/src/slas.rs`): the page says that the results have nothing about it.
+- **Static files inside a page** (`crates/ingest`): they are read with their page, but aren't counted, so nothing says which of them is slow or fails.
+- **The time of each request in a long incident** (`analyze/print.rs`): only the time of the whole incident is printed, although each sign has its own.
+- **The tail of an incident** (`are_one` in `incidents.rs`): it can become a second incident, because the two touch but don't overlap.
+- **Two incidents for one problem** (`detected` in `incidents.rs`): this can happen because "lasts a whole level" is judged for each sign, before they are grouped.
+- **Headlines and lists** (`analyze/print.rs`): a headline names no request, and the lists under it are long and in the order of the script.
+- **"errors X%, Y% at best"** (`analyze/print.rs`): X is the worst 30 s of the incident, or a longer window for rare requests, and nothing says so.
+- **A run that ends with a ramp-down** (`phases.rs`): its end can be called a climb or a step.
+- **A short incident in a level** (`incidents.rs`): it hides that the same limit is broken for the whole level.
+- **Rare failures spread over many requests** (`incidents.rs`): in a ramp-up, a few refused logins in each of several requests are no incident. They only show in the limits of that phase.
+- **Failures with two or more fixed times** (`timeouts` in `incidents.rs`): "Cut off after" is only said when at least half of a request's failures took the same time.
+- **When nearly everything fails** (`add_whole_levels` in `incidents.rs`): each user action over its limit is an incident, although one that covers the whole test says most of it.
 
 ## Upload and storage
 

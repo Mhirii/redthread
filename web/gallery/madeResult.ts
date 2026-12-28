@@ -174,6 +174,7 @@ export const comparedResult: AnalysisResult = {
             window: { start: START + 8 * MINUTE, end: START + 20 * MINUTE },
             normal: { type: "time", millis: 300 },
             worst: { type: "time", millis: 900 },
+            whole_level: false,
           })),
         },
       ],

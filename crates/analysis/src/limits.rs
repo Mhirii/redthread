@@ -2,7 +2,7 @@
 
 /// Times are in buckets of 10 s.
 pub(crate) const WINDOW: usize = 3;
-/// For response times, the first of these in which a request has enough samples.
+/// The first of these in which a request has enough samples, or for errors enough failures.
 pub(crate) const WIDTHS: [usize; 3] = [WINDOW, 2 * WINDOW, 4 * WINDOW];
 /// The best part of a phase says what is normal: 5 minutes, or half of a shorter phase.
 pub(crate) const BEST: usize = 30;
@@ -34,11 +34,23 @@ pub(crate) const ERROR_POINTS: f64 = 0.2;
 /// What fails so often at its best never worked, so none of it is normal.
 pub(crate) const FAILING: f64 = 0.5;
 
+/// Failures that took as long as each other look like a timeout: so many of them, one in so many of
+/// all failures, and none longer than this percentage of the shortest.
+pub(crate) const TIMEOUT_FAILURES: u64 = 20;
+pub(crate) const TIMEOUT_SHARE: u64 = 2;
+pub(crate) const TIMEOUT_SPREAD: u64 = 101;
+/// In milliseconds. What fails sooner was refused.
+pub(crate) const TIMEOUT: u64 = 1_000;
+
 /// Of the normal requests per active thread.
 pub(crate) const THROUGHPUT: f64 = 0.7;
 
 pub(crate) const SLA_WINDOW: usize = 6;
 pub(crate) const SLA_SAMPLES: u64 = 30;
+
+/// What is inside a user action explains a limit that it breaks for a whole level, when it is behind
+/// one in so many of its failures, or of the time over the limit.
+pub(crate) const EXPLAINED: u64 = 2;
 
 pub(crate) const SPIKE: usize = 12;
 /// What lasts for a whole level can begin so much later and end so much earlier.

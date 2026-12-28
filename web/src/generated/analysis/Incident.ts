@@ -6,6 +6,7 @@ import type { Ramp } from "./Ramp";
 import type { Sign } from "./Sign";
 import type { Signal } from "./Signal";
 import type { TimeWindow } from "./TimeWindow";
+import type { Timeout } from "./Timeout";
 
 /**
  * Signs at the same time, with what they led to.
@@ -27,6 +28,10 @@ phases: Array<number>,
  * By element, in the order of the script.
  */
 signs: Array<Sign>, 
+/**
+ * For the requests in its signs, in the same order.
+ */
+timeouts: Array<Timeout>, 
 /**
  * Elements with failures that go back to this, and how many.
  */

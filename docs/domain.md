@@ -507,10 +507,14 @@ pub struct Sign {
     pub window: TimeWindow,
     pub normal: Amount, // or the limit
     pub worst: Amount,
+    pub whole_level: bool, // the worst of a limit is that of a level, not of a minute
 }
 
 pub enum Course { Spike, Burst, Shift }
 pub enum Breaks { Run, Window, Nothing }
+
+/// Most failures of a request took as long as each other.
+pub struct Timeout { pub of: SampleOf, pub after: Millis }
 
 pub struct Incident {
     pub signal: Signal,
@@ -520,6 +524,7 @@ pub struct Incident {
     pub ramp: Option<Ramp>, // when it begins while users are added
     pub phases: Vec<usize>,
     pub signs: Vec<Sign>,
+    pub timeouts: Vec<Timeout>, // for the requests in its signs
     pub consequences: BTreeMap<ElementId, u64>, // failures that go back to it
     pub samples: u64, // affected
 }

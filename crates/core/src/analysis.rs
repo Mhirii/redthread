@@ -488,6 +488,9 @@ pub struct Sign {
     /// What is normal, or the limit.
     pub normal: Amount,
     pub worst: Amount,
+    /// Whether the worst is that of a whole level, and not of a minute in it. Only for limits.
+    #[serde(default)]
+    pub whole_level: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -529,6 +532,14 @@ pub enum Breaks {
     Nothing,
 }
 
+/// Most failures of a request took as long as each other, so something gave up then.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Timeout {
+    pub of: SampleOf,
+    pub after: Millis,
+}
+
 /// Signs at the same time, with what they led to.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -544,6 +555,9 @@ pub struct Incident {
     pub phases: Vec<usize>,
     /// By element, in the order of the script.
     pub signs: Vec<Sign>,
+    /// For the requests in its signs, in the same order.
+    #[serde(default)]
+    pub timeouts: Vec<Timeout>,
     /// Elements with failures that go back to this, and how many.
     pub consequences: BTreeMap<ElementId, u64>,
     /// Failed ones if it is about errors, otherwise all in its time. Those of user actions only

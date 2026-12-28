@@ -11,4 +11,8 @@ export type Sign = { of: SampleOf, measure: Measure, window: TimeWindow,
 /**
  * What is normal, or the limit.
  */
-normal: Amount, worst: Amount, };
+normal: Amount, worst: Amount, 
+/**
+ * Whether the worst is that of a whole level, and not of a minute in it. Only for limits.
+ */
+whole_level: boolean, };

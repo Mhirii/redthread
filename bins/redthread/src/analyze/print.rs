@@ -8,7 +8,7 @@ use redthread_analysis::FileRead;
 use redthread_core::{
     Amount, Breaks, Cause, Course, ElementId, Incident, Limit, LimitCheck, Measure, Millis,
     NoteKind, Outcome, Percentile, Phase, PhaseKind, PhaseSource, Ramp, Ratio, SampleOf, Sign,
-    Signal, SlaVerdict, TimeWindow, Timestamp,
+    Signal, SlaVerdict, TimeWindow, Timeout, Timestamp,
 };
 use redthread_ingest::jtl::Column;
 use redthread_script::{ProblemKind, Reason, Script};
@@ -203,7 +203,7 @@ fn incidents(
             one.ramp
                 .map(|ramp| format!("    {}", during_the_ramp(ramp))),
         );
-        lines.extend(signs(&one.signs, names, "at best"));
+        lines.extend(signs(&one.signs, &one.timeouts, names, "at best"));
         if !one.consequences.is_empty() {
             lines.push("    Failed because of it:".to_owned());
         }
@@ -217,16 +217,30 @@ fn incidents(
     lines
 }
 
-/// One line for each element. `normal` says what the normal number is.
-fn signs(signs: &[Sign], names: &HashMap<ElementId, String>, normal: &str) -> Vec<String> {
+/// One line for each element, and one for its timeout. `normal` says what the normal number is.
+fn signs(
+    signs: &[Sign],
+    timeouts: &[Timeout],
+    names: &HashMap<ElementId, String>,
+    normal: &str,
+) -> Vec<String> {
     let of_one = signs.chunk_by(|one, next| one.of == next.of);
-    let lines = of_one.map(|signs| {
-        let name = match &signs[0].of {
+    let lines = of_one.flat_map(|signs| {
+        let of = &signs[0].of;
+        let name = match of {
             SampleOf::Element(element) => &names[element],
             SampleOf::Label(label) => label,
         };
         let signs: Vec<String> = signs.iter().map(|one| sign(one, normal)).collect();
-        format!("    {name}: {}", signs.join("; "))
+        let timeout = timeouts.iter().find(|one| one.of == *of);
+        let timeout = timeout.map(|one| {
+            // They differ by up to 1%, so more digits say nothing.
+            let tenths = (one.after.0 + 50) / 100;
+            format!("      Cut off after {} s", decimals(tenths, 10))
+        });
+        [format!("    {name}: {}", signs.join("; "))]
+            .into_iter()
+            .chain(timeout)
     });
     lines.collect()
 }
@@ -244,7 +258,7 @@ fn during_the_ramp(ramp: Ramp) -> String {
                 true => "is over while all of them are there",
                 false => "lasts as long as all of them are there",
             };
-            format!("It begins {users} while more are added, and {end}.")
+            format!("It begins{users} while more are added, and {end}.")
         }
     }
 }
@@ -269,7 +283,7 @@ fn notes(findings: &Findings, names: &HashMap<ElementId, String>, zone: &TimeZon
             NoteKind::SlowerStep => "in the step before",
             NoteKind::WarmUp | NoteKind::RisesWithUsers => "at best",
         };
-        lines.extend(signs(&one.signs, names, normal));
+        lines.extend(signs(&one.signs, &[], names, normal));
     }
     lines
 }
@@ -332,7 +346,7 @@ fn worse(
         };
         let phases = during(findings, &one.phases);
         lines.push(format!("  {}. {what} during: {phases}", at + 1));
-        lines.extend(signs(&one.signs, names, "in the baseline"));
+        lines.extend(signs(&one.signs, &[], names, "in the baseline"));
     }
     lines
 }
@@ -377,7 +391,11 @@ fn sign(sign: &Sign, normal: &str) -> String {
         Measure::Errors => format!("errors {worst}, {normal}"),
         Measure::Limit(limit) => {
             let (metric, limit) = metric(limit);
-            format!("{metric} {worst} in a minute, limit {limit}")
+            let part = match sign.whole_level {
+                true => "over a whole level",
+                false => "in a minute",
+            };
+            format!("{metric} {worst} {part}, limit {limit}")
         }
         Measure::Percentile(percentile) => {
             let name = percentile_name(percentile);
