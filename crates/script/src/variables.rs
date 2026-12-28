@@ -36,6 +36,10 @@ impl<'a> Variables<'a> {
         }
     }
 
+    pub(crate) fn names(&self) -> impl Iterator<Item = &'a str> {
+        self.0.keys().copied()
+    }
+
     /// The text without its references. `None` when only the test knew one of them.
     pub(crate) fn resolve(&self, text: &str) -> Option<String> {
         let mut steps = STEPS;
@@ -95,7 +99,7 @@ fn default(call: &str) -> Option<&str> {
 }
 
 /// Splits at the commas that aren't inside a reference.
-fn arguments(text: &str) -> Vec<&str> {
+pub(crate) fn arguments(text: &str) -> Vec<&str> {
     let mut found = Vec::new();
     let mut inside = 0_usize;
     let mut start = 0;

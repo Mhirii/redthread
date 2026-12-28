@@ -41,6 +41,7 @@ Small made-up scripts were run in JMeter 5.6.3 on 2026-12-28, outside the repo. 
 | An extractor finds nothing and has a default value | The variable gets the default |
 | It finds nothing and has no default | Regex, Boundary and CSS **keep the old value**. JSON, JMESPath and both XPath kinds empty it. So do the first three when "Use empty default value" is ticked. |
 | An extractor on a controller | Runs after every request under it, so a later one can overwrite the value |
+| Several managers apply to one request. Which one counts? | Header Managers add up, and the closest one with a name wins. HTTP Request Defaults fill what is empty, the closest first. Of Cookie and Authorization Managers, only the **outermost** is used. |
 | Do variables outlive an iteration? | Yes, until the thread ends |
 | Are they shared between thread groups? | No |
 | "Start next loop" after an error | The rest of the iteration never runs. A Once Only Controller runs again if its own request failed, and only then. |
@@ -295,5 +296,6 @@ Filled in at the end.
 - **Controllers read variables too.** `If ${loggedIn}` makes requests disappear when the login fails, without any error.
 - **Requests that don't depend on the failed one** also never run when the next loop starts. The docs only ask to count the dependent ones.
 - **The Result Status Action Handler** can change the action after an error for part of a script. The docs only name the thread group's setting.
+- **JMeter 5.6.3 loses the arguments of inner HTTP Request Defaults** after a few iterations when outer ones exist too. We count them as sent, as the script says.
 - **Other ways to set a variable from a request**, such as a JDBC Request, `${__regexFunction}` and plugins. Their variables are listed as without a source.
 - **Assertions that read a variable** make a request fail when it is missing. The docs only name URL, headers and body.

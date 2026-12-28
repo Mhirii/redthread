@@ -77,6 +77,7 @@ pub const DEPENDENCIES: &[Needs] = &[
     needs("Kept nothing", "Read kept", "kept"),
     // Passed on by the reader's own script, and by a request that is a script.
     guess("Log in", "Read pre", "fromPre"),
+    guess("Log in", "Read pre", "token"),
     guess("Log in", "Make fromScript", "token"),
     guess("Log in", "Read script", "fromScript"),
     guess("Make fromScript", "Read script", "fromScript"),
