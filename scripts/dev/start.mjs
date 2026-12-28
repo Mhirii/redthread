@@ -176,6 +176,8 @@ export async function start() {
       try {
         await startLocked(root, name, undo);
       } catch (error) {
+        // An interrupt already undoes everything, and ends the process when it has.
+        await undo.check();
         await undo.run();
         throw error;
       } finally {

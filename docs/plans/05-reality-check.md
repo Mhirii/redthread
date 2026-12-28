@@ -295,4 +295,3 @@ The review found that the figures of a whole run lost the samples before its fir
 - **For pull request 8:** a fixed window can begin just before a fault or end just after it, so an incident can be exactly 60 s off.
 - **Two JTLs with the rows of one thread scattered over both** can swap requests of the same name, because each file is matched on its own. Injectors don't write such files.
 - **Labels with a credential in free text,** such as `Authorization: Bearer …` or JSON, keep it. `clean_label` only knows forms like `token=…`.
-- **An environment that is interrupted** while another session copies the database template can leave its database behind (`scripts/dev/postgres.mjs`).
