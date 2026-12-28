@@ -38,9 +38,9 @@ Touches `crates/storage/` (a migration, `campaigns.rs`), `crates/service/src/cam
 
 Done when:
 
-- [ ] A new campaign shows the limits of the last one and its name. After one click they count.
-- [ ] The YAML example of `pipeline.md` fills the form. A wrong file gives a sentence with the line, and changes nothing.
-- [ ] An editor can change limits, and a viewer can't.
+- [x] A new campaign shows the limits of the last one and its name. After one click they count.
+- [x] The YAML example of `pipeline.md` fills the form. A wrong file gives a sentence with the line, and changes nothing.
+- [x] An editor can change limits, and a viewer can't.
 
 ### 2. The analysis job
 
@@ -59,10 +59,10 @@ Touches `crates/storage/` (a migration, `queue.rs`, `scripts.rs`, new `analyses.
 
 Done when:
 
-- [ ] For every scenario of `testgen`, uploading its files through the API gives the phases of its expected file, and the figures that plain sorting of its rows gives. A JTL alone gives figures too.
-- [ ] Two files that finish at the same moment, a script that fails, and one that is left out each end with a result.
+- [x] For every scenario of `testgen`, uploading its files through the API gives the phases of its expected file, and the figures that plain sorting of its rows gives. A JTL alone gives figures too.
+- [x] Two files that finish at the same moment, a script that fails, and one that is left out each end with a result.
 - [ ] A worker killed in the middle: the analysis finishes on another one, and S3 holds one set of rows.
-- [ ] While ten analyses wait, a new file starts being read.
+- [x] While ten analyses wait, a new file starts being read.
 - [ ] The benchmark prints the time from the last file read to the result.
 
 ### 3. Verdict and incidents
@@ -80,10 +80,10 @@ Touches `crates/storage/src/` (`analyses.rs`, `campaigns.rs`), `crates/service/s
 
 Done when:
 
-- [ ] For every scenario except regression and load only, which need 5.9, the broken limits and incidents are those of its expected file.
-- [ ] A test for each line of the table: the right runs are analyzed again, and no others.
-- [ ] Changing the limits twice quickly gives one result, with the second limits.
-- [ ] The hourly job leaves alone a run without a JTL and one that failed.
+- [x] For every scenario except regression and load only, which need 5.9, the broken limits and incidents are those of its expected file.
+- [x] A test for each line of the table: the right runs are analyzed again, and no others.
+- [x] Changing the limits twice quickly gives one result, with the second limits.
+- [x] The hourly job leaves alone a run without a JTL and one that failed.
 
 ### 4. The run page with real numbers
 
@@ -97,9 +97,9 @@ Touches `web/src/ui/` (`RunPage.tsx`, `ReadyRun.tsx`, `PhasesBox.tsx`, `RunChart
 
 Done when:
 
-- [ ] The login cascade and a test with three steps, uploaded in the browser, show the numbers of their expected files.
-- [ ] The page says that it is analyzing, that limits are missing, or that it failed. It shows what is ready meanwhile, and the rest without a reload.
-- [ ] The accessibility check finds nothing, and the demo's tests pass.
+- [x] The login cascade and a test with three steps, uploaded in the browser, show the numbers of their expected files.
+- [x] The page says that it is analyzing, that limits are missing, or that it failed. It shows what is ready meanwhile, and the rest without a reload.
+- [x] The accessibility check finds nothing, and the demo's tests pass.
 
 ### 5. What a symptom holds
 
@@ -160,8 +160,8 @@ Touches `crates/service/src/analyzing.rs`, `crates/storage/src/` (`analyses.rs`,
 
 Done when:
 
-- [ ] Regression gives one incident against the clean run, and none alone. Load only gives no incident either, and no note: its response times rise by 25% with each step, and a note needs 50%.
-- [ ] Making another run the baseline changes the comparison of every run, and new limits analyze each run once.
+- [x] Regression gives one incident against the clean run, and none alone. Load only gives no incident either, and no note: its response times rise by 25% with each step, and a note needs 50%.
+- [x] Making another run the baseline changes the comparison of every run, and new limits analyze each run once.
 
 ### 9. Moving phases
 
@@ -173,9 +173,9 @@ Touches `crates/storage/` (a migration), `crates/service/`, `crates/api/`, `web/
 
 Done when:
 
-- [ ] Moving an edge, by mouse and by keyboard, changes the figures per phase, and survives a reload and new limits.
-- [ ] In the login cascade, the incident stays the same, and names its new phase.
-- [ ] The demo's tests for moving edges, by mouse and by keyboard, also run on the real page.
+- [x] Moving an edge, by mouse and by keyboard, changes the figures per phase, and survives a reload and new limits.
+- [x] In the login cascade, the incident stays the same, and names its new phase.
+- [x] The demo's tests for moving edges, by mouse and by keyboard, also run on the real page.
 
 ### 10. Time left out
 
@@ -189,9 +189,9 @@ Touches `crates/core/src/board/` (`rules.rs`, `entered.rs`), `crates/service/src
 
 Done when:
 
-- [ ] Confirming a card with a window changes the verdict, and undoing that brings the old one back.
-- [ ] The incidents are the same before and after. A private card changes nothing.
-- [ ] A window over the ramp-up only leaves out what comes after it.
+- [x] Confirming a card with a window changes the verdict, and undoing that brings the old one back.
+- [x] The incidents are the same before and after. A private card changes nothing.
+- [x] A window over the ramp-up only leaves out what comes after it.
 
 ## Out of scope
 
@@ -271,12 +271,12 @@ One session: 1 to 10. Two sessions: the second takes 5 while the first builds 1 
 
 ## Evidence
 
-1. Limits of a campaign. These tests are written and still have to run, so nothing is ticked yet.
+1. Limits of a campaign.
    - The limits of the last campaign: `a_new_campaign_starts_with_the_limits_of_the_last_one` in `tests/slas.rs`, and "limits come from a file, and count for the next campaign after one click" in `web/e2e/limits.spec.mjs`.
    - The YAML file: `a_yaml_file_is_read_and_not_saved` in `tests/slas.rs`, `a_wrong_value_comes_with_its_line` in `crates/analysis/tests/slas.rs`, and the same browser test.
    - Who can change them: `an_editor_changes_limits_and_a_viewer_does_not` in `tests/slas.rs`, and `closed_routes_show_nothing_of_another_workspace` in `tests/routes.rs`.
 
-**Section 2, the analysis job.** The tests are written but have not run yet, so nothing is ticked.
+**Section 2, the analysis job.**
 
 | Done when | Tests |
 |---|---|
@@ -284,9 +284,11 @@ One session: 1 to 10. Two sessions: the second takes 5 while the first builds 1 
 | Two files at once, a script that fails, one that is left out | `files_that_finish_together_give_one_result`, `a_script_that_cannot_be_used_leaves_the_labels` in `tests/analyses.rs` |
 | A worker killed in the middle, stopped, or too late | `scripts/replicas.mjs`, and `a_second_start_leaves_one_set_of_rows` and `a_stop_or_another_file_during_an_analysis_leaves_nothing` in `tests/analyses.rs` |
 | A new file while ten analyses wait | `a_new_file_is_read_while_ten_analyses_wait` in `tests/analyses.rs` |
-| The time from the last file read to the result | `scripts/benchmark.mjs` with `crates/analysis/examples/analyze.rs`, and `scripts/replicas.mjs` with Postgres and S3 |
+| The time from the last file read to the result | `scripts/benchmark.mjs` with `crates/analysis/examples/analyze.rs` (3.0 s for a JTL of 200 MB), and `scripts/replicas.mjs` with Postgres and S3 |
 
-**Section 3, verdict and incidents.** The tests are in `tests/analyses.rs`. They are written but have not run yet, so nothing is ticked.
+Two boxes stay open until the heavy set runs at the end: the killed worker, which `scripts/replicas.mjs` shows, and the time that the benchmark prints.
+
+**Section 3, verdict and incidents.** The tests are in `tests/analyses.rs`.
 
 | Done when | Tests |
 |---|---|
@@ -298,7 +300,7 @@ One session: 1 to 10. Two sessions: the second takes 5 while the first builds 1 
 | The hourly job leaves alone a run without a JTL and one that failed | `the_hourly_job_finds_old_and_missing_analyses` |
 | The main action (section 2) | `the_main_action_breaks_its_limit_most` |
 
-**Section 4, the run page.** The browser tests are in `web/e2e/run-results.spec.mjs`. They are written but have not run yet, so nothing is ticked.
+**Section 4, the run page.** The browser tests are in `web/e2e/run-results.spec.mjs`.
 
 | Done when | Tests |
 |---|---|
@@ -310,7 +312,7 @@ One session: 1 to 10. Two sessions: the second takes 5 while the first builds 1 
 | Accessibility, and the demo | `expectAccessible` in each of these, "every state of RunResults is accessible" in `web/e2e/components.spec.mjs`, and `web/e2e/ready-run.spec.mjs` |
 | Names, and failures that go back to another element, in the result | `every_scenario_gives_its_broken_limits_and_incidents` in `tests/analyses.rs` |
 
-**Section 8, against the baseline.** The tests are written but have not run yet, so nothing is ticked. Without another file, they are in `tests/analyses.rs`.
+**Section 8, against the baseline.** Without another file, they are in `tests/analyses.rs`.
 
 | Done when | Tests |
 |---|---|
@@ -324,7 +326,7 @@ One session: 1 to 10. Two sessions: the second takes 5 while the first builds 1 
 | The page: the reason when nothing could be compared, the phases that were left out, and when it asks again | `web/src/ui/readResult.test.tsx` |
 | The notes under the phases | "notes stand under the phases" in `web/src/ui/readResult.test.tsx`. Load only has none: its response times rise too little, as `more_load_alone_is_none` in `crates/analysis/tests/incidents.rs` says. |
 
-**Section 9, moving phases.** The tests are written but have not run yet, so nothing is ticked. Without another file, they are in `tests/analyses.rs`.
+**Section 9, moving phases.** Without another file, they are in `tests/analyses.rs`.
 
 | Done when | Tests |
 |---|---|
@@ -340,7 +342,7 @@ One session: 1 to 10. Two sessions: the second takes 5 while the first builds 1 
 | Where the page puts the edges | `web/src/ui/movedEdges.test.ts` |
 | The demo | `web/e2e/ready-run.spec.mjs`, as before |
 
-**Section 10, time left out.** The tests are written but have not run yet, so nothing is ticked.
+**Section 10, time left out.**
 
 | Done when | Tests |
 |---|---|

@@ -195,8 +195,8 @@ Also here:
 Done when:
 
 - [x] Either the check passed, or two rounds were run and `tasks.md` still says "in progress" for task 5, until Ahmed decides.
-- [ ] The list was made after the output was saved, and Ahmed has it, with the expected files of the five new scenarios. No merge waits for his review.
-- [ ] No commit holds a label, thread group, host, address, company name or measured value from the real files or the report.
+- [x] The list was made after the output was saved, and Ahmed has it, with the expected files of the five new scenarios. No merge waits for his review.
+- [x] No commit holds a label, thread group, host, address, company name or measured value from the real files or the report.
 - [x] The Heimr list is in this plan.
 
 ## Out of scope

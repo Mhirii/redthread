@@ -31,6 +31,20 @@ Known gaps left for later, one line each.
 - **Failures with two or more fixed times** (`timeouts` in `incidents.rs`): "Cut off after" is only said when at least half of a request's failures took the same time.
 - **When nearly everything fails** (`add_whole_levels` in `incidents.rs`): each user action over its limit is an incident, although one that covers the whole test says most of it.
 
+## Run page
+
+- **The chart of a very long run** (`points` in the result, `RunChart.tsx`): it has a point for every 10 s, also for empty ones, so a long run or files far apart send and draw a lot. Later the server should take wider steps for long runs.
+
 ## Upload and storage
 
 ## Security
+
+## Possibilities
+
+Found while checking how far the work is. None of this is planned or has to be done.
+
+- **A drawing that an agent suggested** (`web/e2e/readings.spec.mjs`): the browser test adds the evidence as a person. It could also accept an agent's suggestion first.
+- **Forty names on an incident card** (`web/e2e/`): screenshots show no overlap, but no browser test measures it.
+- **The official MCP inspector** (`crates/mcp`): the server was never tried with it. It needs a download.
+- **Reconcile** (`tests/`): no test runs it against a real server. Two of its rules have no test: it asks again only after a stop, and a request waits while no AI is connected.
+- **A shorter heavy set** (`scripts/check.mjs`, `scripts/e2e.mjs`, `scripts/storage.mjs`): one server build for all checks, the storage tests, the two servers and the browser tests side by side, SeaweedFS only for a release, and the environments of several worktrees only when their files change.
