@@ -5,4 +5,8 @@ import type { ScriptProblemKind } from "./ScriptProblemKind";
 /**
  * Part of the script that couldn't be followed.
  */
-export type ScriptProblem = { element: ElementId, kind: ScriptProblemKind, };
+export type ScriptProblem = { element: ElementId, kind: ScriptProblemKind, 
+/**
+ * The file that an Include Controller names, without its folder.
+ */
+file: string | null, };

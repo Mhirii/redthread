@@ -593,6 +593,34 @@ fn the_list_of_unmatched_labels_stops_at_a_thousand() {
     assert_eq!((totals.unmatched, totals.unlisted), (1_501, 500));
 }
 
+/// A new token in each row would otherwise push every other label out of the list.
+#[test]
+fn labels_are_counted_without_their_credentials() {
+    let script = script(&[group("Buyers", &[request("a")])]);
+    let mut labels: Vec<String> = (0..1_500).map(|n| format!("/x?token=t{n}")).collect();
+    labels.extend((0..2).map(|n| format!("/cart;jsessionid=1A2B{n}?item=5")));
+    labels.push("/checkout".to_owned());
+    let lines: Vec<Line> = labels
+        .iter()
+        .map(|label| (0, 5, label.as_str(), T))
+        .collect();
+    let (_, totals) = run(&script, csv(&lines).as_bytes());
+    let listed: Vec<_> = totals
+        .unmatched_labels
+        .iter()
+        .map(|one| (one.label.as_str(), one.rows))
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            ("/x?token=«removed»", 1_500),
+            ("/cart;jsessionid=«removed»?item=5", 2),
+            ("/checkout", 1),
+        ]
+    );
+    assert_eq!(totals.unlisted, 0);
+}
+
 #[test]
 fn a_thread_that_never_ends_a_transaction_is_not_held_forever() {
     let script = script(&[group(

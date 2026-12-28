@@ -151,6 +151,12 @@ fn includes() {
             ("Buyers > i3".to_owned(), ProblemKind::NoFragment),
         ]
     );
+    let files: Vec<_> = script
+        .problems
+        .iter()
+        .map(|one| one.file.as_deref())
+        .collect();
+    assert_eq!(files, [Some("none.jmx"), Some("empty.jmx")]);
 }
 
 #[test]

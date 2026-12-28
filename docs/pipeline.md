@@ -47,7 +47,7 @@ Try hard first, then fail clearly.
 
 - One job per run puts its script and its results together, again whenever one of its files is read, left out or chosen as the main script. It waits while a file is still being read, so the order of the uploads never matters, and reads the results a second time.
 - **The main script** is the one that no other script of the run includes. If several are left, a person chooses in the settings of a file.
-- **Included files** come only from the run, by name without the folder. A missing one is listed with the element that asks for it.
+- **Included files** come only from the run, by name without the folder. The newest counts when two have the same name. A missing one is listed by name, with the element that asks for it.
 - **Several results** are added up. Labels lose their tokens first, so `/x?token=a` and `/x?token=b` become one.
 - The answer is one file in S3. The one before stays available until the next is ready.
 

@@ -1,6 +1,6 @@
 # 6. Projects, campaigns, runs, upload and parse results
 
-Status: approved. Pull requests 1 and 2 are merged, 3 is ready.
+Status: approved. Pull requests 1, 2 and 3 are merged, 5 is ready.
 
 ## Goal
 
@@ -505,15 +505,22 @@ QA on the real program found no failure in twenty kinds of files, killed and sto
 | The order of the uploads changes nothing | `script_results.rs` |
 | Two JTLs give the sum of both | `script_results.rs`: `several_results_add_up` |
 | An included file completes the tree, and is named when missing | `script_results.rs`: `included_files_come_from_the_run` |
-| A label is stored without its token | `script_results.rs` |
+| A label is stored without its token | `script_results.rs`, and `labels_are_counted_without_their_credentials` in `redthread-script` |
+| Only those with edit get the answer | `script_results.rs`: `only_editors_get_the_answer` |
+| No planted name, label or request in telemetry | `binary.rs`: `a_file_goes_through_two_servers_and_s3` |
 
-PLANTED5
+Twelve faults were planted by hand, one at a time, and the tests caught nine. The other three showed that nothing told a guess from a match, noticed an answer worked out while a file was still being read, or checked that a failed file asks for a new answer. Tests now do all three.
+
+The code review found labels counted before their tokens were removed, a session ID left in the path of a label, uploads left in S3 when a file changed at the wrong moment, a missing file that wasn't named, and an old include that won over its corrected copy. All are fixed, with a test for each except the uploads left in S3.
+
+QA with the real program compared every number with its own count, for both scenarios, every order of uploads, two and three JTLs, includes, a killed worker and S3 away and back. It found that two people choosing the main script at the same moment could get an error, and that a JTL could be chosen as one. Both are fixed and tested.
 
 **Decided for Ahmed** while building:
 
 - **The results are read a second time** for the script, by a job of its own. Doing both at once would only work when the script comes first, and would read everything again whenever a script changes.
 - **While a new answer is worked out, the old one stays,** marked as waiting.
-- **At most 1,000 different unmatched labels** are listed, those with the most rows first. The rest is counted.
+- **At most 1,000 different unmatched labels** are listed, the first ones in the file. The rest is only counted.
+- **Of two included files with the same name, the newer one counts,** so uploading a corrected one is enough.
 - **A file that fails for good doesn't stop the others.** The answer then comes from the files that could be read.
 
 ## Noticed, not done

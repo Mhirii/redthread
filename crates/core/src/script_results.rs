@@ -97,11 +97,13 @@ pub enum UnmatchedReason {
 }
 
 /// Part of the script that couldn't be followed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ScriptProblem {
     pub element: ElementId,
     pub kind: ScriptProblemKind,
+    /// The file that an Include Controller names, without its folder.
+    pub file: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

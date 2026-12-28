@@ -10,12 +10,12 @@ use redthread_core::{
     PART_SIZE, ScriptProblem, ScriptProblemKind, ScriptRefusal, ScriptResults, Skipped,
     UnmatchedLabel, UnmatchedReason, WithoutSource,
 };
-use redthread_ingest::jmx::{self, Jmx, clean_label};
+use redthread_ingest::jmx::{self, Jmx};
 use redthread_ingest::{Error, jtl};
 use redthread_script::{
     Checked, Checker, Dependencies, Labels, Match, Matcher, ProblemKind, Reason, Script,
 };
-use redthread_storage::{Bytes, Matching, MatchingFile, MatchingId, StorageError};
+use redthread_storage::{Bytes, Matching, MatchingFile, MatchingId, ObjectError, StorageError};
 use tracing::Instrument;
 use uuid::Uuid;
 
@@ -40,15 +40,21 @@ impl WorkerJobs {
         let unused = if matching.files.iter().any(|file| file.kind == FileKind::Jmx) {
             tracing::info!(run = %id.run, files = matching.files.len(), "matching started");
             let signals = Signals::default();
-            let work = self.match_and_keep(&matching, &signals);
+            let work = self.match_files(&matching.files, &signals);
             let wanted = || self.store.matching_is_wanted(id);
-            match self.until_stopped(work, wanted, &signals).await? {
+            let done = match self.until_stopped(work, wanted, &signals).await? {
                 End::Outdated => return Ok(()),
                 End::Stopped => {
                     tracing::info!(run = %id.run, "matching handed back");
                     return self.store.hand_back_matching(id).await;
                 }
-                End::Done(Ok(kept)) => {
+                // Not a part of the work, which can end halfway and would leave a rest in S3.
+                End::Done(Ok(Ok(answer))) => self.keep(&matching, answer).await.map(Ok),
+                End::Done(Ok(Err(refusal))) => Ok(Err(refusal)),
+                End::Done(Err(trouble)) => Err(trouble),
+            };
+            match done {
+                Ok(kept) => {
                     let answer = kept.as_deref();
                     let unused = self.store.finish_matching(id, answer).await?;
                     let found = if kept.is_ok() {
@@ -59,7 +65,7 @@ impl WorkerJobs {
                     tracing::info!(run = %id.run, found, "matching done");
                     unused
                 }
-                End::Done(Err(trouble)) => {
+                Err(trouble) => {
                     let wait = wait_after(matching.starts);
                     if let Some(wait) = wait {
                         let seconds = wait.as_secs();
@@ -81,39 +87,38 @@ impl WorkerJobs {
         Ok(())
     }
 
-    /// The key of the answer in S3.
-    async fn match_and_keep(
-        &self,
-        matching: &Matching,
-        signals: &Signals,
-    ) -> Result<Result<String, ScriptRefusal>, Trouble> {
-        let answer = match self.match_files(&matching.files, signals).await? {
-            Err(refusal) => return Ok(Err(refusal)),
-            Ok(answer) => answer,
-        };
+    /// Stores the answer in S3, and returns its key.
+    async fn keep(&self, matching: &Matching, answer: ScriptResults) -> Result<String, Trouble> {
         let text = tokio::task::spawn_blocking(move || serde_json::to_vec(&answer)).await?;
         // Only fails for types that JSON can't hold.
         let text = Bytes::from(text.map_err(|_| Trouble::Panicked)?);
         let run = matching.id.run;
         let key = format!("{}/scripts/{run}/{}", matching.project, Uuid::new_v4());
-        let keeping = self.keep(&key, text);
-        keeping
+        let sending = async {
+            let upload = self.objects.start(&key).await?;
+            let sent = self.send(&key, &upload, &text).await;
+            if sent.is_err()
+                && let Err(error) = self.objects.abandon(&key, &upload).await
+            {
+                tracing::warn!(%run, %error, "a part of the script results is left in S3");
+            }
+            sent
+        };
+        sending
             .instrument(tracing::info_span!("store result"))
             .await?;
-        Ok(Ok(key))
+        Ok(key)
     }
 
-    async fn keep(&self, key: &str, text: Bytes) -> Result<(), Trouble> {
-        let upload = self.objects.start(key).await?;
+    async fn send(&self, key: &str, upload: &str, text: &Bytes) -> Result<(), ObjectError> {
         let size = usize::try_from(PART_SIZE).unwrap_or(usize::MAX);
         let mut tags = Vec::new();
         for (number, start) in (1..).zip((0..text.len()).step_by(size)) {
             let part = text.slice(start..text.len().min(start + size));
-            let tag = self.objects.send_part(key, &upload, number, part).await?;
+            let tag = self.objects.send_part(key, upload, number, part).await?;
             tags.push((number, tag));
         }
-        self.objects.finish(key, &upload, &tags).await?;
-        Ok(())
+        self.objects.finish(key, upload, &tags).await
     }
 
     async fn match_files(
@@ -183,8 +188,10 @@ impl Model {
     fn new(mut scripts: Vec<ScriptFile>) -> Result<Self, ScriptRefusal> {
         let at = main_script(&scripts)?;
         let main = scripts.remove(at);
+        // The newest first, so a corrected file replaces the one before it.
         let included: Vec<(String, Jmx)> = scripts
             .into_iter()
+            .rev()
             .map(|file| (unpacked(&file.name).to_owned(), file.jmx))
             .collect();
         let script = Script::new(&main.jmx, &included).map_err(|error| {
@@ -323,6 +330,7 @@ impl Model {
                 .iter()
                 .map(|problem| ScriptProblem {
                     element: problem.element,
+                    file: problem.file.clone(),
                     kind: match problem.kind {
                         ProblemKind::MissingFile => ScriptProblemKind::MissingFile,
                         ProblemKind::NoFragment => ScriptProblemKind::NoFragment,
@@ -346,9 +354,7 @@ impl Totals {
                 Reason::UnknownName => UnmatchedReason::UnknownName,
                 Reason::TooMuchWork => UnmatchedReason::TooMuchWork,
             };
-            // Two labels can be the same without their credentials.
-            let label = (clean_label(&one.label), reason);
-            *self.unmatched.entry(label).or_default() += one.rows;
+            self.unmatched.insert((one.label, reason), one.rows);
         }
         self.unlisted += labels.unlisted;
         self.hidden.extend(labels.hidden);

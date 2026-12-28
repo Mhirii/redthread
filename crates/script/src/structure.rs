@@ -44,10 +44,12 @@ pub struct Script {
 }
 
 /// Part of the script that couldn't be followed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Problem {
     pub element: ElementId,
     pub kind: ProblemKind,
+    /// The file that an Include Controller names, without its folder.
+    pub file: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -341,7 +343,7 @@ impl<'a> Builder<'a> {
             self.target(element)?
         };
         let Some(target) = target else {
-            self.problem(place.id, ProblemKind::MissingModule);
+            self.problem(place.id, ProblemKind::MissingModule, None);
             return Ok(());
         };
         let id = next_id(place.id, b"module");
@@ -409,12 +411,12 @@ impl<'a> Builder<'a> {
         // Written on Windows, where both are the same file.
         let position = named(|a, b| a == b).or_else(|| named(str::eq_ignore_ascii_case));
         let Some(position) = position else {
-            self.problem(place.id, ProblemKind::MissingFile);
+            self.problem(place.id, ProblemKind::MissingFile, wanted);
             return Ok(());
         };
         let elements = &included[position].1.elements;
         let Some(fragment) = fragment(elements) else {
-            self.problem(place.id, ProblemKind::NoFragment);
+            self.problem(place.id, ProblemKind::NoFragment, wanted);
             return Ok(());
         };
         let hash = self
@@ -448,8 +450,12 @@ impl<'a> Builder<'a> {
         Ok(())
     }
 
-    fn problem(&mut self, element: ElementId, kind: ProblemKind) {
-        self.script.problems.push(Problem { element, kind });
+    fn problem(&mut self, element: ElementId, kind: ProblemKind, file: Option<&str>) {
+        self.script.problems.push(Problem {
+            element,
+            kind,
+            file: file.map(str::to_owned),
+        });
     }
 }
 

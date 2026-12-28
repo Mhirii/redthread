@@ -68,6 +68,8 @@ pub enum ServiceError {
     PartsMissing,
     #[error("there is no timezone with this name")]
     UnknownTimezone,
+    #[error("only a script can be the main one")]
+    NotAScript,
     #[error(transparent)]
     Files(#[from] ObjectError),
     #[error(transparent)]

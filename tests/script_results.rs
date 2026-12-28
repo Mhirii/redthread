@@ -3,8 +3,8 @@
 
 use std::collections::BTreeMap;
 
-use redthread_core::FileId;
-use redthread_storage::ReadingId;
+use redthread_core::{FileId, Role, RunId};
+use redthread_storage::{MatchingId, ReadingId};
 use redthread_testgen::{Scenario, elements, generate, samples};
 use redthread_tests::desk::{Desk, as_it_comes};
 use serde_json::{Value, json};
@@ -204,6 +204,7 @@ async fn included_files_come_from_the_run(_: PgPoolOptions, database: PgConnectO
     let problems = without["problems"].as_array().unwrap();
     assert_eq!(problems.len(), 1);
     assert_eq!(problems[0]["kind"], "missing_file");
+    assert_eq!(problems[0]["file"], samples::INCLUDED.0);
     assert!(paths(&without).contains_key(problems[0]["element"].as_str().unwrap()));
 
     let (name, included) = samples::INCLUDED;
@@ -224,6 +225,19 @@ async fn included_files_come_from_the_run(_: PgPoolOptions, database: PgConnectO
         ["No error page", "Is JSON", "Logged in", "Fast enough"]
     );
 
+    // A corrected file replaces the one before it.
+    let text = String::from_utf8(included.to_vec()).unwrap();
+    let text = text.replace("GET /ping", "GET /health");
+    let corrected = desk.upload(name, text.as_bytes()).await;
+    desk.server.work().await;
+    let again = paths(&answer(&mut desk).await);
+    let has = |step: &str| again.values().any(|path| path.ends_with(step));
+    assert!(
+        has("T15_Search > GET /health") && !has("T15_Search > GET /ping"),
+        "{again:?}"
+    );
+    desk.set(&corrected, as_it_comes(), true).await;
+
     // Without the main one, the other is a script of its own. Without any, nothing is left.
     desk.set(&main, as_it_comes(), true).await;
     desk.server.work().await;
@@ -239,7 +253,25 @@ async fn included_files_come_from_the_run(_: PgPoolOptions, database: PgConnectO
     );
     let reply = desk.editor.get(&format!("{}/script", desk.run)).await;
     assert_eq!((reply.status, reply.error()), (404, "not_found".into()));
-    assert_eq!(desk.server.objects.held(), (0, 3));
+    assert_eq!(desk.server.objects.held(), (0, 4));
+}
+
+#[sqlx::test(migrations = false)]
+async fn only_editors_get_the_answer(_: PgPoolOptions, database: PgConnectOptions) {
+    let mut desk = Desk::new(&database).await;
+    desk.upload("script.jmx", samples::SCRIPT).await;
+    desk.server.work().await;
+    answer(&mut desk).await;
+    let outsider = desk.server.person("outsider").await;
+    let viewer = desk.server.person("viewer").await;
+    let operator = &desk.server.operator;
+    let email = "viewer@example.com";
+    let role = operator.set_role(email, "editor's workspace", Role::View);
+    role.await.unwrap();
+    for mut person in [outsider, viewer] {
+        let reply = person.get(&format!("{}/script", desk.run)).await;
+        assert_eq!((reply.status, reply.error()), (404, "not_found".into()));
+    }
 }
 
 #[sqlx::test(migrations = false)]
@@ -263,28 +295,57 @@ async fn a_person_chooses_between_two_scripts(_: PgPoolOptions, database: PgConn
         assert_eq!(answer(&mut desk).await["script"], id);
     }
     assert_eq!(desk.file(&second).await["main_script"], false);
+
+    let results = desk.upload("results.jtl", samples::RESULTS).await;
+    let body = json!({ "settings": as_it_comes(), "left_out": false, "main_script": true });
+    let path = format!("{results}/settings");
+    let reply = desk.editor.send("PUT", &path, Some(body)).await;
+    assert_eq!((reply.status, reply.error()), (400, "bad_request".into()));
+
+    // Two people at the same moment: the later one wins, and neither gets an error.
+    let mut other = desk.editor.clone();
+    let body = json!({ "settings": as_it_comes(), "left_out": false, "main_script": true });
+    for _ in 0..10 {
+        let [one, two] = [&first, &second].map(|file| format!("{file}/settings"));
+        let (one, two) = tokio::join!(
+            desk.editor.send("PUT", &one, Some(body.clone())),
+            other.send("PUT", &two, Some(body.clone()))
+        );
+        assert_eq!((one.status, two.status), (200, 200));
+        let files = desk.files().await;
+        let chosen = files.as_array().unwrap().iter();
+        assert_eq!(chosen.filter(|file| file["main_script"] == true).count(), 1);
+    }
 }
 
-/// The workers never found an end to it, so the others don't wait for it any longer.
+/// The others wait for a file until the workers gave up on it.
 #[sqlx::test(migrations = false)]
 async fn a_file_that_fails_leaves_the_others(_: PgPoolOptions, database: PgConnectOptions) {
     let mut desk = Desk::new(&database).await;
     let data = generate(Scenario::CleanRun, 1).unwrap();
+    // The first answer is asked for when the script was read, the second by the new file.
     desk.upload("script.jmx", &data.script).await;
+    desk.server.work().await;
     let bad = desk.upload("results.jtl", &data.results).await;
+    let run: uuid::Uuid = desk.run.rsplit('/').next().unwrap().parse().unwrap();
+    let matching = |version| MatchingId {
+        run: RunId(run.as_u128()),
+        version,
+    };
+    let store = desk.server.store.clone();
     let id: uuid::Uuid = bad.rsplit('/').next().unwrap().parse().unwrap();
     let id = ReadingId {
         file: FileId(id.as_u128()),
         version: 1,
     };
     for _ in 0..5 {
-        desk.server
-            .store
-            .begin_reading(id, 5)
-            .await
-            .unwrap()
-            .unwrap();
+        store.begin_reading(id, 5).await.unwrap().unwrap();
     }
+    let second = store.begin_matching(matching(2), 5).await.unwrap();
+    assert!(second.is_none(), "{second:?}");
+    store.begin_reading(id, 5).await.unwrap().unwrap();
+    let third = store.begin_matching(matching(3), 5).await.unwrap();
+    assert_eq!(third.unwrap().files.len(), 1);
     desk.server.work().await;
     assert_eq!(desk.file(&bad).await["state"], "failed");
     assert_eq!(rows(&answer(&mut desk).await), BTreeMap::new());
@@ -296,7 +357,18 @@ async fn a_file_that_fails_leaves_the_others(_: PgPoolOptions, database: PgConne
         "waiting"
     );
     desk.server.work().await;
-    assert_eq!(rows(&answer(&mut desk).await), truth(Scenario::CleanRun));
+    let rows_now = rows(&answer(&mut desk).await);
+    assert_eq!(rows_now, truth(Scenario::CleanRun));
+
+    // Each change asked again, so far five times. An answer for the one before comes too late.
+    desk.set(&bad, as_it_comes(), true).await;
+    let sixth = store.begin_matching(matching(6), 5).await.unwrap();
+    assert_eq!(sixth.unwrap().files.len(), 1);
+    desk.set(&bad, as_it_comes(), false).await;
+    let unused = store.finish_matching(matching(6), Ok("late")).await;
+    assert_eq!(unused.unwrap().as_deref(), Some("late"));
+    desk.server.work().await;
+    assert_eq!(rows(&answer(&mut desk).await), rows_now);
 }
 
 #[sqlx::test(migrations = false)]
@@ -314,4 +386,36 @@ async fn labels_are_stored_without_their_tokens(_: PgPoolOptions, database: PgCo
     let expected = json!([{ "label": "/x?token=«removed»", "reason": "unknown_name", "rows": 3 }]);
     assert_eq!(found["unmatched"], expected);
     assert!(!found.to_string().contains("marked-"));
+}
+
+/// Two requests with the same name in the same group, and one with a name of its own.
+const TWINS: &str = r#"<jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3"><hashTree>
+<TestPlan testname="Plan"/><hashTree>
+<ThreadGroup testname="Group"/><hashTree>
+<HTTPSamplerProxy testname="Twin"/><hashTree/>
+<HTTPSamplerProxy testname="Twin"/><hashTree/>
+<HTTPSamplerProxy testname="Alone"/><hashTree/>
+</hashTree></hashTree></hashTree></jmeterTestPlan>"#;
+
+#[sqlx::test(migrations = false)]
+async fn a_guess_is_not_a_match(_: PgPoolOptions, database: PgConnectOptions) {
+    let mut desk = Desk::new(&database).await;
+    desk.upload("script.jmx", TWINS.as_bytes()).await;
+    let mut results = String::from("timeStamp,elapsed,label,threadName,success\n");
+    for label in ["Twin", "Alone", "Twin", "Alone", "Alone"] {
+        results += &format!("1772528400000,12,{label},Group 1-1,true\n");
+    }
+    desk.upload("results.jtl", results.as_bytes()).await;
+    desk.server.work().await;
+    let found = answer(&mut desk).await;
+    let elements = found["elements"].as_array().unwrap().iter();
+    let mut counted = BTreeMap::new();
+    for one in elements {
+        let (matched, guessed) = counted
+            .entry(one["element"]["name"].as_str().unwrap())
+            .or_insert((0, 0));
+        *matched += one["matched"].as_u64().unwrap();
+        *guessed += one["guessed"].as_u64().unwrap();
+    }
+    assert_eq!((counted["Twin"], counted["Alone"]), ((0, 2), (3, 0)));
 }

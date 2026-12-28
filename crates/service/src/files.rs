@@ -328,7 +328,10 @@ impl Service {
         left_out: bool,
         main_script: bool,
     ) -> Result<File> {
-        self.require_file(context, file).await?;
+        let found = self.require_file(context, file).await?;
+        if main_script && found.kind != FileKind::Jmx {
+            return Err(ServiceError::NotAScript);
+        }
         check_settings(settings)?;
         if !self
             .store

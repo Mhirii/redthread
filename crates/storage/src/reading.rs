@@ -231,6 +231,16 @@ impl Store {
     ) -> Result<bool> {
         let id = Uuid::from_u128(file.0);
         let mut transaction = self.pool.begin().await?;
+        if main_script {
+            // Two people can choose at the same moment, and only one script can be the main one.
+            sqlx::query(
+                "SELECT FROM runs WHERE id = (SELECT run_id FROM files WHERE id = $1)
+                 FOR NO KEY UPDATE",
+            )
+            .bind(id)
+            .execute(&mut *transaction)
+            .await?;
+        }
         let before: Option<(Uuid, Json<ReadSettings>, String, String, bool, bool)> =
             sqlx::query_as(
                 "SELECT run_id, read_settings, state, reading, left_out, main_script FROM files

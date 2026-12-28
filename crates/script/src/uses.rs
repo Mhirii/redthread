@@ -270,6 +270,7 @@ impl<'a> Reader<'a, '_> {
                 self.found.problems.push(Problem {
                     element,
                     kind: ProblemKind::UnknownVariable,
+                    file: None,
                 });
                 return Ok(());
             }

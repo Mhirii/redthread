@@ -98,6 +98,11 @@ enum Value<'a> {
     Bare,
 }
 
+/// `/cart;jsessionid=1A2B?item=5`
+fn is_session_in_path(before: &str, name: &str) -> bool {
+    before.ends_with(';') && name.eq_ignore_ascii_case("jsessionid")
+}
+
 impl Cleaner {
     pub(super) fn pay(&self, steps: usize) {
         self.left.set(self.left.get().saturating_sub(steps + 1));
@@ -145,7 +150,7 @@ impl Cleaner {
             at += word.len();
             let in_query = before.ends_with(['?', '&']) && after.starts_with('=');
             let looked_for = match kind {
-                Kind::Name => in_query,
+                Kind::Name => in_query || is_session_in_path(before, word),
                 Kind::Pattern => false,
                 Kind::Text | Kind::Check | Kind::Code => true,
             };
@@ -244,9 +249,9 @@ impl Cleaner {
                     clean.push_str(&rest[..end]);
                     return gap + end;
                 }
-                // `/cart;jsessionid=1A2B?item=5`
-                let in_path = before.ends_with(';') && name.eq_ignore_ascii_case("jsessionid");
-                let query = rest[..end].find('?').filter(|_| in_path);
+                let query = rest[..end]
+                    .find('?')
+                    .filter(|_| is_session_in_path(before, name));
                 (0, query.unwrap_or(end))
             }
         };
