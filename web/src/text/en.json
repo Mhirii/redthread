@@ -346,6 +346,164 @@
     },
     "numbers": "The run in numbers"
   },
+  "report": {
+    "title": "Report",
+    "tab": "{title} – Redthread",
+    "loading": "Opening the report",
+    "broken": "The report can't be shown",
+    "open": "Write report",
+    "back": "Back to the board",
+    "update": "Update",
+    "version": "Internal version",
+    "tests": {
+      "one": "{count} test",
+      "many": "{count} tests"
+    },
+    "about": "{tests}, {from} to {to}. {version}",
+    "empty": {
+      "title": "No report yet",
+      "what": "It gets written from the board: {causes}, {fixes} and {runs}. Open ideas stay on the board.",
+      "causes": {
+        "one": "{count} confirmed cause",
+        "many": "{count} confirmed causes"
+      },
+      "fixes": {
+        "one": "{count} recommendation",
+        "many": "{count} recommendations"
+      },
+      "runs": {
+        "one": "{count} run",
+        "many": "{count} runs"
+      },
+      "write": "Write it",
+      "noAi": "It uses the fixed sentences. An AI can improve them later."
+    },
+    "outline": "Sections",
+    "parts": {
+      "summary": "Summary",
+      "how": "How we tested",
+      "results": "Results",
+      "findings": "Findings",
+      "fixes": "Recommendations"
+    },
+    "numbered": "{number}. {title}",
+    "paragraph": "Paragraph",
+    "source": "Source: {kind}, {name}",
+    "changed": "\"{card}\" changed on the board. Check this sentence.",
+    "gone": "A card behind this is gone. Check this sentence.",
+    "how": {
+      "label": "Scenarios",
+      "scenario": "Scenario",
+      "steps": "Steps",
+      "share": "Share of users"
+    },
+    "results": {
+      "run": "Show run",
+      "scenario": "Show scenario",
+      "all": "All scenarios",
+      "chart": "Users, average response time, hits and errors from {start} to {end}",
+      "leftOut": "left out",
+      "users": "Users",
+      "time": "Average response time",
+      "hits": "Hits",
+      "errors": "Errors",
+      "table": "{what}, in seconds",
+      "action": "Action",
+      "step": "Step",
+      "failed": "Failed",
+      "requests": "Requests",
+      "average": "Average",
+      "p90": "p90",
+      "p95": "p95",
+      "p99": "p99",
+      "none": "–"
+    },
+    "compared": {
+      "title": "Before and after the fixes",
+      "what": "At full load"
+    },
+    "findings": {
+      "none": "No cause is confirmed yet.",
+      "reopened": "This cause is no longer confirmed on the board. An update takes the finding out, with anything you wrote in it.",
+      "chain": "From what was seen to its cause",
+      "file": "{what} Source: {source}, {run}.",
+      "sources": {
+        "curve": "metrics",
+        "log": "logs",
+        "trace": "trace",
+        "bars": "JMeter results",
+        "heat": "JMeter results",
+        "plan": "database",
+        "code": "configuration",
+        "values": "measurements"
+      },
+      "other": "attachment"
+    },
+    "fixes": {
+      "none": "Nothing is recommended yet.",
+      "done": "Done",
+      "worked": "Done, it worked"
+    },
+    "beside": {
+      "label": "Beside the report",
+      "title": "Tied to the board",
+      "how": "Every claim shows the card it comes from. Press one to see the evidence.",
+      "upToDate": "Up to date with the board.",
+      "newRun": "{run} is not in here yet",
+      "newRuns": "New runs are not in here yet",
+      "covers": "The report covers {covered} runs, the board has {all}.",
+      "moved": "The board moved on",
+      "movedBy": {
+        "one": "{count} card changed since this was written.",
+        "many": "{count} cards changed since this was written."
+      },
+      "update": "Update the report",
+      "own": {
+        "one": "{count} paragraph in your own words. An update won't touch it.",
+        "many": "{count} paragraphs in your own words. An update won't touch them."
+      },
+      "noCause": "Limits without a cause",
+      "noCauseWhy": "The report gives the numbers. It says nothing about why until you confirm a cause.",
+      "left": "Not in the report",
+      "leftWhat": "{ideas}, {questions} and {ruledOut} stay on the board. They never reach a report or an export.",
+      "ideas": {
+        "one": "{count} open idea",
+        "many": "{count} open ideas"
+      },
+      "questions": {
+        "one": "{count} question",
+        "many": "{count} questions"
+      },
+      "ruledOut": {
+        "one": "{count} ruled out idea",
+        "many": "{count} ruled out ideas"
+      },
+      "paragraph": "This paragraph",
+      "click": "Click into the text to change it.",
+      "restsOnChanged": {
+        "one": "It rests on a card that changed.",
+        "many": "It rests on {count} cards that changed."
+      },
+      "stillTrue": "Still true",
+      "undo": "Back to the written text",
+      "restsOn": "It rests on",
+      "measured": "Straight from the measurements",
+      "measuredWhy": "It comes from the chart and the table, not from a card.",
+      "noCard": "No card behind it",
+      "noCardWhy": "It describes the setup, not a result.",
+      "close": "Back",
+      "openCard": "Open on the board",
+      "goneCard": "This card isn't on the board any more.",
+      "yours": "Your words. An update leaves them alone."
+    },
+    "saved": {
+      "updated": "The report is up to date",
+      "own": {
+        "one": "The report is up to date. {count} paragraph stayed in your words.",
+        "many": "The report is up to date. {count} paragraphs stayed in your words."
+      }
+    }
+  },
   "script": {
     "failed": "The script couldn't be put together with the results because of a problem on our side.",
     "chooseMain": "Which script did the test run?",

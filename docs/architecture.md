@@ -183,6 +183,7 @@ bins/
 web/src/
   routes/      one file per route: login, projects, campaign, upload, report, settings
   board/       canvas, cards, threads
+  report/      the report and what it rests on
   ui/          shared themed components
   theme/       three themes: colours, sizes, durations, typefaces
   api/         real client and fake backend
@@ -199,4 +200,4 @@ local-data/    potentially sensitive test data; ignored by git
 
 - **Dependencies go one way.** `api` and `mcp` call `service` and never `storage`, or permissions and visibility get bypassed. A test checks it.
 - **`physics`** has a module per effect (`rope.rs` first), plus `world.rs` with one shared clock and sleep rule, so an idle board stops completely. It only computes positions and knows nothing about cards or colours. The front end reads all positions from one shared buffer. Only numbers cross over, so it exports plain functions, listed in `lib.rs` and `web/src/board/physics.ts`, and needs no binding tool. Vite builds it when something asks for it, so building the front end needs the Rust compiler.
-- `routes/` files stay thin: load data, lay out the page. Real components live in `board/` and `ui/`.
+- `routes/` files stay thin: load data, lay out the page. Real components live in `board/`, `report/` and `ui/`.

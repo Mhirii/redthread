@@ -51,7 +51,9 @@ const written = (what: ChartLine["what"], value: number) =>
   what === "time" ? amountText({ type: "time", millis: value }) : whole.format(value);
 
 const share = (part: number, all: number) => `${((part / all) * 100).toFixed(2)}%`;
-const mostOf = ({ values }: ChartLine) => roundUp(Math.max(0, ...values));
+/** Less than one of something in a second is close to none, and looks like it. */
+const mostOf = ({ what, values }: ChartLine) =>
+  roundUp(Math.max(what === "time" ? 0 : 1, ...values));
 
 function pathOf({ values }: ChartLine, at: readonly number[], lasts: number, most: number) {
   const places = values.map((value, index) => {

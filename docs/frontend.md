@@ -182,6 +182,13 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 - The edges of the phases are a slider too, on top of the chart. A phase's numbers are averages of the very points that are drawn. The server will send them for real runs, because percentiles can't be averaged.
 - Until the server has results, only the demo shows this page: `/demo/checkout/new-run`. The page of a real run shows none of it.
 
+**The report**
+
+- The server writes it and says for every sentence which cards it rests on, which of them changed since, and whether a person wrote it. The page only shows that. What it says is in [report.md](report.md).
+- Until the server has reports, only the demo shows this page: `/demo/checkout/report`. The board leads to it with "Write report". A reload starts over.
+- Each paragraph is one editable block. It saves when someone leaves it.
+- The run and the scenario are in the address.
+
 ## Keyboard and accessibility
 
 - Everything works without a mouse. The board is one Tab stop, and the arrow keys move inside it. [KEYBOARD.md](../design/KEYBOARD.md) lists the keys, where the focus goes and what a screen reader hears. It leaves out redo, which is Ctrl+Shift+Z.

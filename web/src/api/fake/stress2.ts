@@ -5,6 +5,7 @@ import type { Op } from "../../generated/board/Op";
 import type { Run } from "../../generated/Run";
 import type { Fact } from "../board";
 import { curveFile } from "./files";
+import { NOT_DONE } from "./findings";
 import { idOf } from "./ids";
 
 export type Suggested = { reason: string; ops: Op[] };
@@ -242,7 +243,7 @@ export function stress2({ campaign, runs, idFor }: Known): NewRun {
               type: "edit_node",
               id,
               title: null,
-              body: "Not done yet. Login failed again for 38 s in Stress 2.",
+              body: NOT_DONE,
             },
           ],
         ),
