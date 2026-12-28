@@ -584,7 +584,7 @@ Test counts, checks and the review are filled in at the end.
 | `proptest` without its default features | They put a crate in the lock file that made the architecture test fail |
 | `MessageId` and `RequestId` | The types need them |
 
-**Bug hunt.** Eight Haiku agents gave 41 findings, 14 of them different. Two Sonnet agents judged each one. Five were real and are fixed, each with a test: two about who decides on a proposal for a private card, time left out, problems that hold only other people's private cards, and removed paragraphs. The others are what the plan asks for, or [open questions](#open-questions).
+**Bug hunt.** Eight Haiku agents gave 40 findings, 14 of them different. Two Sonnet agents judged each one. Four were real: two about who decides on a proposal for a private card, time left out, and problems that hold only other people's private cards. One of the two found a fifth, removed paragraphs. All five are fixed, each with a test. The others are what the plan asks for, or [open questions](#open-questions).
 
 **Planted bugs.** Of 433 small bugs planted in the rules, 99 didn't compile, 312 were caught by the named tests, and 22 were not. Tests were added for those that matter.
 
