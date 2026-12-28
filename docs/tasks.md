@@ -14,7 +14,7 @@ Login first, so nothing is ever built without it. Then the parser, then a check 
 | 2 | Login, sessions page, workspaces and permission checks | P1 | 1 | done |
 | 3 | JTL and JMX parsing: user actions, nesting, label matching | P1 | 1 | done |
 | 4 | Script model: variables, dependencies, self-check | P1 | 3 | done |
-| 5 | Reality check: `anonymize`, detection on real runs with text output only, and a Heimr trial | P1 | 4 | to do |
+| 5 | Reality check: detection on real runs with text output only, and a Heimr trial | P1 | 4 | in progress |
 | 6 | Upload and parse results view | P1 | 2, 3, 4 | in progress |
 | After 6 | Installation and dashboard: the container image, production Compose, licences file, smoke test, and the local Grafana with its dashboard | P1 | 6 | to do |
 | 7 | Board types and op log format | P1 | 1 | done |
@@ -67,11 +67,11 @@ Done when a logged-in user can upload a real JTL and JMX pair, and the result sh
 
 The whole product depends on detection finding what an engineer would find. So test that early. The front end may start before it.
 
-- Build `redthread anonymize` first, so a problem in real data can be debugged without opening the raw files. What it keeps and replaces is in [quality.md](quality.md#quality-gates).
+- There is no `redthread anonymize`. Claude Code may read the real files to debug a problem, but never changes them.
 - `redthread analyze <folder>` runs the SLA checks, phases, incidents and cascades, and prints plain text. No server, no board.
 - Run it on three real tests from one campaign: baseline, average and peak.
 - **The answer key is the report already written for those tests.** Ahmed drops it next to the files. Claude Code runs `analyze` first, then compares its output with the report, and lists what was found, missed and extra. Ahmed only reads that list.
-- The report is used for comparing, never as input to detection, and rules are not tuned to match these three tests only.
+- The report is used for comparing, never as input to detection. Only the agreed limits may come from it, because they were agreed, not found. Rules are not tuned to match these three tests only.
 - It passes if it finds the report's main problems, adds no more than a handful of false ones per run, and the baseline comes out mostly clean. An extra finding may be a real problem the report missed, so Ahmed judges those.
 - If it fails, fix the detection first.
 - In task 5, try Heimr on a synthetic JTL and note what it finds that Redthread doesn't.
