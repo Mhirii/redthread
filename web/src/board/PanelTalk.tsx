@@ -1,5 +1,12 @@
 /* The discussion of a card, and what happened to it. */
-import { type FormEvent, Fragment, useRef, useState } from "react";
+import {
+  type Dispatch,
+  type FormEvent,
+  Fragment,
+  type SetStateAction,
+  useRef,
+  useState,
+} from "react";
 
 import type { CampaignBoard } from "../api/board";
 import type { Message as Said } from "../generated/board/Message";
@@ -61,7 +68,7 @@ type TalkProps = {
   onShow: (file: string) => void;
   /** Kept by the panel, so that another tab doesn't lose it. */
   typed: string;
-  onType: (typed: string) => void;
+  onType: Dispatch<SetStateAction<string>>;
   /** Null for a suggestion, which has to be decided on first. */
   onAsk: ((question: string) => Promise<boolean>) | null;
   /** What the AI reads for an answer right now. */
@@ -90,7 +97,8 @@ export function PanelTalk({ campaign, card, files, onShow, typed, onType, ...pro
     setSending(true);
     try {
       const kept = await post(body);
-      if (kept) onType("");
+      // Someone may have gone on typing.
+      if (kept) onType((now) => (now === typed ? "" : now));
       setFailed(null);
     } catch (error) {
       setFailed(error instanceof Error ? error : new Error(String(error)));

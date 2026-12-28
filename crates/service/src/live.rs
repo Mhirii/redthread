@@ -6,7 +6,8 @@ use std::time::Duration;
 use jiff::Timestamp;
 use opentelemetry::{global, metrics::UpDownCounter};
 use redthread_core::{
-    Board, CampaignId, Changes, Role, UserId, Viewer, changes, next_redo, next_undo, visible_to,
+    Board, CampaignId, Changes, NodeId, Role, UserId, Viewer, changes, has_card, next_redo,
+    next_undo, visible_to,
 };
 use redthread_storage::StorageError;
 use tokio::sync::broadcast::{self, error::RecvError};
@@ -46,6 +47,8 @@ pub struct BoardPage {
     pub can_undo: bool,
     pub can_redo: bool,
     pub board: Board,
+    /// How much was said about each card that this person sees.
+    talk: BTreeMap<NodeId, i64>,
 }
 
 /// What is different since the last event. Empty where nothing is.
@@ -59,6 +62,8 @@ pub struct BoardChange {
     pub people: Option<BTreeMap<UserId, String>>,
     pub can_undo: Option<bool>,
     pub can_redo: Option<bool>,
+    /// The cards about which something new was said.
+    pub talk: Vec<NodeId>,
 }
 
 #[derive(Debug)]
@@ -171,13 +176,18 @@ impl Service {
         let newest = own.iter().rev().find(|record| record.seq <= seq);
         let newest = newest.map_or(0, |record| record.seq.0);
         let runs = self.store.runs(campaign).await?;
+        let viewer = Viewer::Team(user);
+        let mut talk = self.store.message_counts(campaign).await?;
+        let board = visible_to(&board, viewer);
+        talk.retain(|card, _| has_card(&board, *card));
         let page = BoardPage {
             project,
             runs: runs.into_iter().map(|(run, _)| run.into()).collect(),
             people: self.store.people_of(campaign).await?,
             can_undo: next_undo(&own, user).is_some(),
             can_redo: next_redo(&own, user).is_some(),
-            board: visible_to(&board, Viewer::Team(user)),
+            board,
+            talk,
         };
         Ok((page, newest))
     }
@@ -209,7 +219,10 @@ impl OpenPage {
                 self.sent = page.clone();
                 return Ok(Some(BoardEvent::Whole(Box::new(page))));
             }
+            let said = page.talk.iter();
+            let said = said.filter(|(card, count)| before.talk.get(card) != Some(count));
             let change = BoardChange {
+                talk: said.map(|(card, _)| *card).collect(),
                 seq: page.board.seq().0,
                 changes: changes(&before.board, &page.board),
                 project: different(&before.project, page.project.clone()),
@@ -222,7 +235,9 @@ impl OpenPage {
             // that shows. For anyone else, an event without one would tell of something hidden. So
             // what else is different, like a new colleague, comes with the next one.
             let own = newest > before.board.seq().0;
-            if own || !change.changes.is_empty() || change.runs.is_some() {
+            let shows =
+                !change.changes.is_empty() || change.runs.is_some() || !change.talk.is_empty();
+            if own || shows {
                 self.sent = page;
                 return Ok(Some(BoardEvent::Changed(Box::new(change))));
             }

@@ -16,6 +16,7 @@ mod password;
 mod projects;
 mod reading;
 mod sessions;
+mod talk;
 mod token;
 mod workspaces;
 

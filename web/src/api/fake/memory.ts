@@ -1,4 +1,5 @@
 /* A board in memory that takes changes, and takes them back. */
+import { historyOf } from "./history";
 import { apply } from "../../board/apply";
 import { refuseLink } from "../../board/links";
 import { asksInFull, isStale } from "../../board/proposals";
@@ -219,7 +220,8 @@ export function inMemory(given: Start): BoardApi {
   const records = [...log];
   const said = [...talk];
   /** Which items an undo changed. */
-  const restored = new Map<number, string[]>();
+  /** What an undo, a redo or a merge changed, and which cards it brought back. */
+  const restored = new Map<number, { changed: string[]; came: string[] }>();
   const undos: Done[] = [];
   const redos: Done[] = [];
   let last = 5_000_000;
@@ -264,7 +266,11 @@ export function inMemory(given: Start): BoardApi {
         refuse(board, me, op);
         kept ||= op.type !== "decide_proposal" && !leavesNothing(board, op);
         const entry = record(op, batch, { type: "change" }, by, from);
+        const before = board;
         board = apply(board, entry) ?? board;
+        if (op.type === "merge_problems") {
+          restored.set(entry.seq, { changed: changedIds(before, board), came: [] });
+        }
         added.push(entry);
       }
     } catch (error) {
@@ -435,7 +441,7 @@ export function inMemory(given: Start): BoardApi {
     };
     records.push(entry);
     const changed = changedIds(was, board);
-    restored.set(entry.seq, changed);
+    restored.set(entry.seq, { changed, came: changed.filter((id) => !was.nodes[id]) });
     return { was, now: { batch }, changed };
   }
 
@@ -555,12 +561,15 @@ export function inMemory(given: Start): BoardApi {
       }),
     history: (card) =>
       later(() =>
-        records.filter(({ op, seq }) => {
-          // A yes is seen in what it changed.
-          const denied = op.type === "decide_proposal" && !op.accepted && board.proposals[op.id];
-          if (denied) return denied.ops.some((one) => touches(one, card));
-          return touches(op, card) || restored.get(seq)?.includes(card);
-        }),
+        historyOf(
+          records.filter(({ op, seq }) => {
+            // A yes is seen in what it changed.
+            const denied = op.type === "decide_proposal" && !op.accepted && board.proposals[op.id];
+            if (denied) return denied.ops.some((one) => touches(one, card));
+            return touches(op, card) || restored.get(seq)?.changed.includes(card);
+          }),
+          ({ seq }) => restored.get(seq)?.came.includes(card) ?? false,
+        ),
       ),
   };
 }

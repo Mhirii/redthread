@@ -164,9 +164,9 @@ Touches `crates/core/src/board/` (new `history.rs`), `crates/storage/` (a migrat
 
 Done when:
 
-- [ ] Both tabs work on the real board. A message and a new entry show up in another browser.
-- [ ] A card that was private, then internal, starts its history with "appeared" for everyone but its owner.
-- [ ] No route sends an `OpRecord`.
+- [x] Both tabs work on the real board. A message and a new entry show up in another browser.
+- [x] A card that was private, then internal, starts its history with "appeared" for everyone but its owner.
+- [x] No route sends an `OpRecord`.
 
 ### 9. What a client sees
 
@@ -406,5 +406,22 @@ One session: 1 to 9, then 10 to 12. Two sessions: the second takes 6 while the f
 - A change whose answer is lost is sent once more after 3 seconds, with the same ID, so it is done once. If that fails too, it goes away and the line says that the server can't be reached.
 - The board goes to a new card as soon as it shows, on the demo too. Waiting for the server could close a card that was opened in the meantime.
 - Someone else's change in the way of an undo is named: "ana changed “…” since, so it stays."
+
+**8. Discussion and history.** Checked on 2026-12-28.
+
+| Criterion | How it was shown |
+|---|---|
+| Both tabs work, and reach another browser | `two people work on one board` in `web/e2e/real-board.spec.mjs`, and `tests/talk.rs` for the server |
+| A card that was private starts with "appeared" for everyone but its owner | `a_card_that_was_private_only_tells_its_owner` in `tests/talk.rs`, and `crates/core/tests/board/history.rs` |
+| No route sends an `OpRecord` | The history has a type of its own, which holds no change. The same test looks for what a record holds. |
+
+The history of one card took 1.2 s in a release build, for 3,200 changes of a board with 200 cards, on a busy computer.
+
+**Decided for Ahmed** while building:
+
+- A card that comes back, after it was private or removed, says "appeared" again. Which of the two it was isn't said.
+- Messages are about cards only. Links and suggestions have no discussion on the board.
+- The history gives the team the reason for ruling out, also after that was undone.
+- What is said can't be changed or taken back, and undo leaves it alone, as on the demo.
 
 ## Noticed, not done

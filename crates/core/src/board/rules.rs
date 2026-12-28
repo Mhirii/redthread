@@ -702,7 +702,7 @@ fn short_enough(text: &str, most: usize) -> Result<(), OpError> {
     refuse_if(text.chars().count() > most, OpError::TextTooLong)
 }
 
-fn filled(text: &str, most: usize) -> Result<(), OpError> {
+pub(super) fn filled(text: &str, most: usize) -> Result<(), OpError> {
     refuse_if(text.trim().is_empty(), OpError::EmptyText)?;
     short_enough(text, most)
 }

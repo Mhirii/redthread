@@ -70,6 +70,7 @@ The AI gives this in the chat and files it as a request. The engineer publishes 
 **Hidden means never sent.** The server filters in the service layer, so the UI, the API, MCP, live updates, exports and file downloads all follow the same rule. Hiding something in the browser doesn't count. That includes the indirect ways to notice it:
 
 - Counts on evidence stacks, on problems and in "For you" only count what that person can see.
+- The history of a card says who, when and what kind of change, never the change itself. Only the team also reads the reason for ruling it out. It starts with "appeared" for whoever couldn't see the card before.
 - History and live updates skip hidden changes. Viewers get their own position numbers, so there are no gaps to notice.
 - A viewer asking for a hidden item gets the same "not found" as for one that never existed.
 - Red threads are drawn per person from the items they can see. If a step is hidden, the thread runs between the visible ones.
@@ -229,6 +230,7 @@ The types are in `crates/core/src/`, and TypeScript gets them in `web/src/genera
 | Who may do what | `board/who.rs` |
 | The other rules | `board/rules.rs` |
 | What each person sees, and what changed for them | `board/visible.rs` |
+| What happened to a card, as each person may know it | `board/history.rs` |
 | Messages and requests to an AI | `board/conversation.rs` |
 | IDs, time, amounts | `access.rs`, `time.rs`, `board/ids.rs`, `board/amount.rs` |
 

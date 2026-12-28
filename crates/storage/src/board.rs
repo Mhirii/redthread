@@ -121,8 +121,19 @@ impl Store {
         records_of(&mut connection, Uuid::from_u128(campaign.0), user).await
     }
 
+    /// Every change of a board, oldest first.
+    pub async fn records(&self, campaign: CampaignId) -> Result<Vec<OpRecord>> {
+        let records: Vec<String> = sqlx::query_scalar(
+            "SELECT record::text FROM board_records WHERE campaign_id = $1 ORDER BY seq",
+        )
+        .bind(Uuid::from_u128(campaign.0))
+        .fetch_all(&self.pool)
+        .await?;
+        read_records(&records)
+    }
+
     /// The emails of everyone who can edit in this campaign's project, and of those who once
-    /// changed its board.
+    /// changed its board or said something about it.
     pub async fn people_of(&self, campaign: CampaignId) -> Result<BTreeMap<UserId, String>> {
         let rows: Vec<(Uuid, String)> = sqlx::query_as(
             "SELECT id, email FROM users WHERE id IN (
@@ -135,6 +146,8 @@ impl Store {
                  WHERE c.id = $1 AND r.role <> 'view'
                  UNION
                  SELECT user_id FROM board_records WHERE campaign_id = $1
+                 UNION
+                 SELECT user_id FROM messages WHERE campaign_id = $1
              )",
         )
         .bind(Uuid::from_u128(campaign.0))

@@ -15,7 +15,7 @@ import { api } from "./index";
 import { isHidden } from "./queries";
 
 /** What the server has so far. */
-export const BOARD_PARTS: Parts = { change: true, files: false, ai: false, talk: false };
+export const BOARD_PARTS: Parts = { change: true, files: false, ai: false, talk: true };
 
 /** Nothing asks for it. `openBoard` writes it. */
 export const boardQuery = (campaign: string) =>
@@ -187,6 +187,7 @@ export function openBoard(campaign: string, client: QueryClient): OpenBoard {
 
   /** One after the other, also when the answer to one is lost. Each can build on the one before. */
   let last: Promise<unknown> = Promise.resolve();
+  let unsaid: { card: string; message: { id: string; body: string } } | null = null;
   const inTurn = <T>(request: () => Promise<T>): Promise<T> => {
     const mine = last.then(async () => send(request));
     last = mine.catch(() => null);
@@ -272,10 +273,23 @@ export function openBoard(campaign: string, client: QueryClient): OpenBoard {
     read: notYet,
     upload: notYet,
     fillIn: notYet,
-    talk: notYet,
-    say: notYet,
-    history: notYet,
+    talk: async (card) => api.messages(campaign, card),
+    say: async (card, body) => {
+      // The same one again when nobody knows whether it was kept.
+      if (unsaid?.card !== card || unsaid.message.body !== body) {
+        unsaid = { card, message: { id: newId(), body } };
+      }
+      const { message } = unsaid;
+      const said = await inTurn(async () => api.say(campaign, card, message));
+      unsaid = null;
+      return said;
+    },
+    history: async (card) => api.cardHistory(campaign, card),
   };
+
+  /** Of the card that is open. */
+  const loadAgain = (...what: ["talk" | "history", string?]) =>
+    void client.invalidateQueries({ queryKey: [...queryKey, ...what] });
 
   const follow: OpenBoard["follow"] = async (signal, tell) => {
     const once = async () => {
@@ -288,10 +302,15 @@ export function openBoard(campaign: string, client: QueryClient): OpenBoard {
             known = whole(page, me);
             show();
             tell(null);
+            // Something may have been said while there was no stream.
+            loadAgain("talk");
+            loadAgain("history");
           },
           changes: (news) => {
             known = known && withNews(known, news);
             show();
+            loadAgain("history");
+            for (const card of news.talk) loadAgain("talk", card);
           },
         });
         if (came && performance.now() - opened < LIVE_TRIES) {

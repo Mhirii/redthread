@@ -129,6 +129,21 @@ pub(crate) fn routes() -> Vec<Route<AppState>> {
             "/api/campaigns/{id}/board/redo",
             post(board::redo),
         ),
+        closed(
+            Method::GET,
+            "/api/campaigns/{id}/board/cards/{card}/messages",
+            get(board::messages),
+        ),
+        closed(
+            Method::POST,
+            "/api/campaigns/{id}/board/cards/{card}/messages",
+            post(board::say).layer(DefaultBodyLimit::max(board::CHANGE_LIMIT)),
+        ),
+        closed(
+            Method::GET,
+            "/api/campaigns/{id}/board/cards/{card}/history",
+            get(board::history),
+        ),
         closed(Method::PUT, "/api/runs/{id}", put(campaigns::describe_run)),
         closed(Method::GET, "/api/runs/{id}", get(files::run)),
         closed(

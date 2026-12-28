@@ -60,8 +60,8 @@ test("an accepted idea is on the board as open, by the person, and one undo take
   }
   const [first] = ideas;
   const history = await api.history(first?.card ?? "");
-  expect(history.at(-1)?.actor.type).toBe("person");
-  expect(history.at(-1)?.from_proposal).toBe(first?.id);
+  const accepted = history.find(({ what }) => what.type === "accepted");
+  expect(accepted?.who.type).toBe("person");
   const undone = await api.undo();
   if ("refused" in undone) throw new Error(undone.refused);
   expect(seen(undone.campaign.board)).toEqual(seen(start.board));
@@ -253,11 +253,7 @@ test("a denial is in the history of its card", async () => {
   const [first] = decisionsOf(campaign, work).waiting;
   const { id = "", card = "" } = first ?? {};
   await api.change([{ type: "decide_proposal", id, accepted: false }]);
-  expect((await api.history(card)).at(-1)?.op).toEqual({
-    type: "decide_proposal",
-    id,
-    accepted: false,
-  });
+  expect((await api.history(card)).at(-1)?.what).toEqual({ type: "denied" });
 });
 
 test("nobody is asked to show what the client already sees", async () => {

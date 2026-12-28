@@ -220,6 +220,30 @@ test("two people work on one board", async ({ page, email, browser }) => {
   await expect(card(theirs, "Checkout is slow")).toHaveAttribute("data-faded", "true");
   await theirs.keyboard.press("Escape");
 
+  // Said, and both see it in the history of the card too.
+  const { discussion, history, tab } = words.panel;
+  for (const each of [page, theirs]) {
+    await goTo(each, "The index is missing");
+    await canvas(each).press("Enter");
+    await each.getByRole("tab", { name: tab.discussion }).click();
+    await expect(each.getByText(discussion.none)).toBeVisible();
+  }
+  await page.getByRole("textbox", { name: discussion.write }).fill("It has none since May.");
+  await button(page, discussion.send).click();
+  await expect(theirs.locator(".side-panel")).toContainText("It has none since May.");
+  await expectAccessible(theirs);
+  await theirs.getByRole("tab", { name: tab.history }).click();
+  const happened = theirs.getByRole("list", { name: history.title }).getByRole("listitem");
+  await expect(happened).toHaveCount(2);
+  await button(page, words.panel.ruleOut).click();
+  await page.keyboard.type("It is there");
+  await page.keyboard.press("Enter");
+  await expect(happened).toHaveCount(3);
+  await expect(happened.first()).toContainText("It is there");
+  await expectAccessible(theirs);
+  await page.keyboard.press("Escape");
+  await theirs.keyboard.press("Escape");
+
   // Confirmed.
   await goTo(page, "The pool is too small");
   await page.keyboard.press("Enter");

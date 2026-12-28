@@ -7,7 +7,10 @@ use axum::extract::{Path, State};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::{Extension, Json};
 use futures_util::{Stream, StreamExt, stream};
-use redthread_core::{Action, BatchId, Board, CampaignId, Changes, Op, ProposalId, UserId};
+use redthread_core::{
+    Action, BatchId, Board, CampaignId, Changes, HistoryEntry, Message, MessageId, NodeId, Op,
+    ProposalId, UserId,
+};
 use redthread_service::{AuthContext, BoardEvent, Step};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -50,6 +53,9 @@ pub(crate) struct BoardNews {
     people: Option<BTreeMap<UserId, String>>,
     can_undo: Option<bool>,
     can_redo: Option<bool>,
+    /// The cards about which something new was said.
+    #[ts(type = "Array<string>")]
+    talk: Vec<NodeId>,
 }
 
 type Sent = std::result::Result<Event, axum::Error>;
@@ -75,6 +81,7 @@ fn as_event(event: BoardEvent) -> Sent {
             people: change.people,
             can_undo: change.can_undo,
             can_redo: change.can_redo,
+            talk: change.talk,
         }),
     }
 }
@@ -195,4 +202,46 @@ async fn step(
     let done = state.service.step_on_board(&context, campaign, batch, step);
     let (seq, changes) = done.await?;
     Ok(Json(Stepped { seq, changes }))
+}
+
+#[derive(Deserialize, TS)]
+pub(crate) struct Say {
+    /// Made by the browser. Sent again after a lost answer, it is said once.
+    #[ts(type = "string")]
+    id: MessageId,
+    body: String,
+}
+
+/// Everything that was said about a card, from the oldest.
+pub(crate) async fn messages(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+    Path((campaign, card)): Path<(String, String)>,
+) -> Result<Json<Vec<Message>>> {
+    let (campaign, card): (CampaignId, NodeId) = (id(&campaign)?, id(&card)?);
+    let said = state.service.messages(&context, campaign, card).await?;
+    Ok(Json(said))
+}
+
+pub(crate) async fn say(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+    Path((campaign, card)): Path<(String, String)>,
+    body: Body<Say>,
+) -> Result<Json<Vec<Message>>> {
+    let (campaign, card): (CampaignId, NodeId) = (id(&campaign)?, id(&card)?);
+    let Say { id, body } = read(body)?;
+    let said = state.service.say(&context, campaign, card, id, body);
+    Ok(Json(said.await?))
+}
+
+/// What happened to a card, from the oldest.
+pub(crate) async fn history(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+    Path((campaign, card)): Path<(String, String)>,
+) -> Result<Json<Vec<HistoryEntry>>> {
+    let (campaign, card): (CampaignId, NodeId) = (id(&campaign)?, id(&card)?);
+    let history = state.service.card_history(&context, campaign, card);
+    Ok(Json(history.await?))
 }

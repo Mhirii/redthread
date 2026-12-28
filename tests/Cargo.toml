@@ -63,6 +63,10 @@ name = "storage"
 path = "storage.rs"
 
 [[test]]
+name = "talk"
+path = "talk.rs"
+
+[[test]]
 name = "undo"
 path = "undo.rs"
 

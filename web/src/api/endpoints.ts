@@ -1,3 +1,6 @@
+import type { HistoryEntry } from "../generated/board/HistoryEntry";
+import type { Message } from "../generated/board/Message";
+import type { Say } from "../generated/Say";
 import type { Campaign } from "../generated/Campaign";
 import type { AnswerDependency } from "../generated/AnswerDependency";
 import type { ChangeBoard } from "../generated/ChangeBoard";
@@ -24,6 +27,9 @@ import { type Client, read } from "./client";
 
 /** IDs come from the address too, where anyone can write anything. */
 const of = encodeURIComponent;
+
+const ofCard = (campaign: string, card: string, what: "messages" | "history") =>
+  `/api/campaigns/${of(campaign)}/board/cards/${of(card)}/${what}`;
 
 /** Results that were stored before people could correct them don't have these three. */
 const whole = ({ guesses, chosen, dependencies, ...others }: ScriptResults): ScriptResults => ({
@@ -84,6 +90,12 @@ export function createApi(client: Client) {
           batch,
         } satisfies StepOnBoard),
       ),
+    messages: async (campaign: string, card: string) =>
+      read<Message[]>(await client("GET", ofCard(campaign, card, "messages"))),
+    say: async (campaign: string, card: string, body: Say) =>
+      read<Message[]>(await client("POST", ofCard(campaign, card, "messages"), body)),
+    cardHistory: async (campaign: string, card: string) =>
+      read<HistoryEntry[]>(await client("GET", ofCard(campaign, card, "history"))),
     changePassword: (body: ChangePassword) => client("PUT", "/api/me/password", body),
   };
 }

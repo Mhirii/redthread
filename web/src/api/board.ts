@@ -8,7 +8,7 @@ import type { FileId } from "../generated/board/FileId";
 import type { Message } from "../generated/board/Message";
 import type { NodeId } from "../generated/board/NodeId";
 import type { Op } from "../generated/board/Op";
-import type { OpRecord } from "../generated/board/OpRecord";
+import type { HistoryEntry } from "../generated/board/HistoryEntry";
 import type { ProposalId } from "../generated/board/ProposalId";
 import type { RequestId } from "../generated/board/RequestId";
 import type { Timestamp } from "../generated/board/Timestamp";
@@ -129,5 +129,5 @@ export type BoardApi = {
   talk: (card: NodeId) => Promise<Message[]>;
   say: (card: NodeId, body: string) => Promise<Message[]>;
   /** What happened to a card, from the oldest. */
-  history: (card: NodeId) => Promise<OpRecord[]>;
+  history: (card: NodeId) => Promise<HistoryEntry[]>;
 };

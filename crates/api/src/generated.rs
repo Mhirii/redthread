@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use ts_rs::{Config, TS};
 
 use crate::board::{
-    BoardAction, BoardNews, ChangeBoard, Changed, StepOnBoard, Stepped, WholeBoard,
+    BoardAction, BoardNews, ChangeBoard, Changed, Say, StepOnBoard, Stepped, WholeBoard,
 };
 use crate::campaigns::{
     Campaign, DescribeRun, ListedRun, NewName, Project, ProjectWorkspace, Run, RunFileCounts,
@@ -35,6 +35,7 @@ fn files() -> Vec<(String, String)> {
         file::<BoardAction>(),
         file::<BoardNews>(),
         file::<WholeBoard>(),
+        file::<Say>(),
         file::<StepOnBoard>(),
         file::<Stepped>(),
         file::<Campaign>(),
