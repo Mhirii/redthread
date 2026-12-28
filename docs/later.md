@@ -55,20 +55,9 @@ Known gaps left for later, one line each.
 - **Licence of the Rust standard library** (`web/scripts/notices.mjs`): it ships in the binary, and no tool lists it, so the licences file leaves it out.
 - **Licences on another processor** (`web/scripts/notices.mjs`): the file always lists the packages for x86-64, also in an image built for ARM.
 
-## Possibilities
-
-Found while checking how far the work is. None of this is planned or has to be done.
-
-- **A drawing that an agent suggested** (`web/e2e/readings.spec.mjs`): the browser test adds the evidence as a person. It could also accept an agent's suggestion first.
-- **Forty names on an incident card** (`web/e2e/`): screenshots show no overlap, but no browser test measures it.
-- **The official MCP inspector** (`crates/mcp`): the server was never tried with it. It needs a download.
-- **Reconcile** (`tests/`): no test runs it against a real server. Two of its rules have no test: it asks again only after a stop, and a request waits while no AI is connected.
-- **A shorter heavy set** (`scripts/check.mjs`, `scripts/e2e.mjs`, `scripts/storage.mjs`): one server build for all checks, the storage tests, the two servers and the browser tests side by side, SeaweedFS only for a release, and the environments of several worktrees only when their files change.
-
 ## AI agents
 
 - **Numbers of the MCP server** (`grafana/mcp.json`): nothing loads this dashboard before the local Grafana is there, so its metric names were never tried.
-- **MCP inspector** (`crates/mcp/`): the server was never tried with it, only with our own tests.
 - **A lost upload script** (`crates/mcp/src/setup.rs`): an agent can't get it again. It leaves the file out and announces a new one.
 - **A tool call sent again after a lost answer** (`crates/mcp/src/suggest.rs`): it makes a second suggestion. An agent can also ask twice to publish the same card.
 - **How sure an AI is, and what it rests on** (`web/src/board/ReviewBar.tsx`): neither shows while a suggestion is reviewed.
@@ -83,9 +72,18 @@ Found while checking how far the work is. None of this is planned or has to be d
 - **Preview and checks of that version** (plan 12, the client half of part 10).
 - **What an agent writes for a client** (plan 12, the client half of part 11).
 - **New routes** (`tests/leaks.rs`): they are in its list, without cases of their own for a client.
-
 - **New tools with a token for public things** (`tests/leaks.rs`): the walk over the tools doesn't try them as a client. They read through `visible_to` like the others.
 - **What the history says about an AI** (`crates/core/tests/board/`): the tests on random boards don't look at what a suggestion rests on, its model, how sure it is, and why it was denied.
-
 - **Requests to an AI** (`tests/requests.rs`): never tried by a client, or with a token for public things.
 
+## Possibilities
+
+Found while checking how far the work is. None of this is planned or has to be done.
+
+- **A drawing that an agent suggested** (`web/e2e/readings.spec.mjs`): the browser test adds the evidence as a person. It could also accept an agent's suggestion first.
+- **Forty names on an incident card** (`web/e2e/`): screenshots show no overlap, but no browser test measures it.
+- **The official MCP inspector** (`crates/mcp`): the server was never tried with it. It needs a download.
+- **Reconcile** (`tests/`): no test runs it against a real server. Two of its rules have no test: it asks again only after a stop, and a request waits while no AI is connected.
+- **A shorter heavy set** (`scripts/check.mjs`, `scripts/e2e.mjs`, `scripts/storage.mjs`): one server build for all checks, the storage tests, the two servers and the browser tests side by side, SeaweedFS only for a release, and the environments of several worktrees only when their files change.
+- **The count of what obliterating deletes** (`crates/storage/src/obliterations.rs`): it leaves out requests to an AI. The rows themselves are deleted.
+- **Two requests with the same name on a card** (`crates/service/src/incidents.rs`): both show the same value under "Over each whole run".

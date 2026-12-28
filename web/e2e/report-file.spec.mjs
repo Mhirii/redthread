@@ -147,7 +147,8 @@ test("a client's file holds the published chain and nothing else", async ({
   const theirs = await context.newPage();
   await logIn(theirs, viewer);
   await theirs.goto(`/campaigns/${campaign}`);
-  await expect(theirs.getByRole("heading", { name, exact: true })).toBeVisible();
+  // A client lands on the board, and never on the campaign page with its button.
+  await expect(theirs).toHaveURL(/\/board$/u);
   await expect(button(theirs, words.open)).toHaveCount(0);
   const file = `/api/campaigns/${campaign}/report.md?version=client&runs=every&timezone=UTC`;
   expect((await theirs.request.get(file)).status()).toBe(404);

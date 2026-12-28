@@ -113,9 +113,9 @@ Touches `crates/core/` (`board/node.rs`, `tests/format/`), `crates/testgen/src/b
 
 Done when:
 
-- [ ] `v1.jsonl` and `v2.jsonl` still give their boards, and `apply.ts` gives the same as `core`.
-- [ ] `visible_to` keeps the new fields of hidden cards from a client, with the marker test of 9.2.
-- [ ] The demo looks as before.
+- [x] `v1.jsonl` and `v2.jsonl` still give their boards, and `apply.ts` gives the same as `core`.
+- [x] `visible_to` keeps the new fields of hidden cards from a client, with the marker test of 9.2.
+- [x] The demo looks as before.
 
 ### 6. Incidents become cards
 
@@ -132,11 +132,11 @@ Touches `crates/core/src/board/` (new `incidents.rs`), `crates/storage/` (a migr
 
 Done when:
 
-- [ ] The login cascade gives one symptom, with exactly the elements in `consequences` and `failed_containers` of its expected file.
-- [ ] Forty slow requests give one card with forty names.
-- [ ] A second click writes no record. After new limits, it adds the new incidents and changes no card.
-- [ ] A removed card stays away. One that went with an undo of the click comes back. This is tested in `core`, because the route for undo comes with 9.5.
-- [ ] Two people clicking at once on two servers get each incident once.
+- [x] The login cascade gives one symptom, with exactly the elements in `consequences` and `failed_containers` of its expected file.
+- [x] Forty slow requests give one card with forty names.
+- [x] A second click writes no record. After new limits, it adds the new incidents and changes no card.
+- [x] A removed card stays away. One that went with an undo of the click comes back. This is tested in `core`, because the route for undo comes with 9.5.
+- [x] Two people clicking at once on two servers get each incident once.
 
 ### 7. The button and the cards
 
@@ -147,7 +147,7 @@ Touches `web/src/board/` (`detail.ts`, `look.ts`, `CardPanel.tsx`), `web/src/ui/
 
 Done when:
 
-- [ ] One browser test goes from an empty campaign to the card "Login fails", without the demo, with the other failures in its stack.
+- [x] One browser test goes from an empty campaign to the card "Login fails", without the demo, with the other failures in its stack.
 - [ ] With forty names, nothing overlaps or is cut off, and every name can be reached by keyboard.
 
 ### 8. Against the baseline
@@ -351,6 +351,21 @@ Two boxes stay open until the heavy set runs at the end: the killed worker, whic
 | A window over the ramp-up | The same test, and `whole_buckets_after_the_ramp_up_are_left_out` in `crates/analysis/src/left_out.rs` |
 | An AI can't make such a card private | `ai_never_makes_time_left_out_private` in `crates/core/tests/board/entered.rs` |
 | The shading and the sentence | "time that is left out is shaded, and the page says how much" in `web/src/ui/readResult.test.tsx` |
+
+**Sections 5 to 7, from incidents to cards.** Checked on 2026-12-28. The tests are in `crates/core/tests/board/`, `tests/incidents.rs` and `web/e2e/first-card.spec.mjs`.
+
+| Criterion | How it was shown |
+|---|---|
+| Older format files | `format.rs`, and `cases.test.ts` in the browser |
+| The new fields of hidden cards | `visible.rs`, with a marker in each of them |
+| The demo | Its browser tests, and `a card without any of it looks as before` |
+| The login cascade | `the_login_cascade_is_one_card_with_what_it_explains` |
+| Forty slow requests | `forty_slow_requests_are_one_card_with_forty_names` |
+| A second click | `a_second_click_only_adds_what_is_new` |
+| Removed, or undone | `a_card_that_a_person_removed_stays_away` and `one_undo_takes_everything_back_and_the_next_click_brings_it_again`, on the server also `one_undo_takes_the_cards_back_and_a_click_brings_them_again` |
+| Two people at once | `clicks_at_once_on_two_servers_give_each_incident_once` |
+| From an empty campaign to "Login fails" | `a failed login becomes one card, with the other failures in its stack` |
+| Forty names on the screen | `a card about forty requests names one and counts the others, and opened it names all`. No browser test measures the overlap, so the box stays open. |
 
 ## Noticed, not done
 

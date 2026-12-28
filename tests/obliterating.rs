@@ -134,6 +134,9 @@ async fn fill(desk: &mut Desk, pool: &PgPool) -> Vec<String> {
              (campaign_id, workspace_id, node_id, run_id, path, signal, starts_at, ends_at)
          SELECT campaign_id, workspace_id, gen_random_uuid(), id, ARRAY[$2], 'errors', now(), now()
          FROM runs WHERE id = $1",
+        "INSERT INTO agent_requests (id, campaign_id, workspace_id, requested_by, kind, prompt, claim)
+         SELECT gen_random_uuid(), campaign_id, workspace_id, created_by, 'ask', $2, 1
+         FROM runs WHERE id = $1",
     ] {
         let done = sqlx::query(query)
             .bind(id_of(&desk.run).parse::<Uuid>().unwrap())

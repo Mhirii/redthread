@@ -56,6 +56,9 @@ fn body_for(method: &str, path: &str) -> Option<Value> {
         ("POST", "/api/campaigns/{id}/board/cards/{card}/messages") => {
             json!({ "id": id, "body": "Why?" })
         }
+        ("POST", "/api/campaigns/{id}/board/requests") => {
+            json!({ "id": id, "kind": "ask", "card": id, "prompt": "Why?" })
+        }
         ("POST", "/api/runs/{id}/files") => {
             json!({ "name": "a.jtl", "size": 4, "injector": null, "settings": as_it_comes() })
         }
@@ -102,7 +105,15 @@ async fn a_banished_project_is_there_for_nobody(_: PgPoolOptions, database: PgCo
         assert_eq!(access, Access::LoggedIn);
         let id = real.rsplit('/').next().unwrap();
         let path = route.replace("{id}", id).replace("{card}", &card);
-        let path = path.replace("{number}", "1");
+        let path = path
+            .replace("{number}", "1")
+            .replace("{request}", &Uuid::new_v4().to_string());
+        let path = match route {
+            "/api/campaigns/{id}/report.md" => {
+                format!("{path}?version=client&runs=every&timezone=UTC")
+            }
+            _ => path,
+        };
         let mut body = body_for(method, route);
         if for_admins && method == "POST" {
             body = Some(json!({ "name": "Checkout" }));

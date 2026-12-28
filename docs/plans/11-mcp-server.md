@@ -1,6 +1,6 @@
 # 11. MCP server
 
-Status: draft
+Status: approved
 
 ## Goal
 
@@ -44,10 +44,10 @@ Touches `crates/storage/` (a migration, new `tokens.rs`, `sessions.rs`), `crates
 
 Done when:
 
-- [ ] A token is shown once and stored hashed. After revoking it, the next call is refused.
-- [ ] A token can't create or change a token, a session or a password.
-- [ ] With `public_only`, an admin's token gets what a client gets, on every route that takes tokens.
-- [ ] The browser's own uploads work as before.
+- [x] A token is shown once and stored hashed. After revoking it, the next call is refused.
+- [x] A token can't create or change a token, a session or a password.
+- [x] With `public_only`, an admin's token gets what a client gets, on every route that takes tokens.
+- [x] The browser's own uploads work as before.
 
 ### 2. The server, and reading
 
@@ -63,8 +63,8 @@ Touches `crates/mcp/`, `crates/api/src/` (`lib.rs`, `routes.rs`), `bins/redthrea
 Done when:
 
 - [ ] The official MCP inspector and an older client (2025-11-25) list the tools and call one, on two servers in turn.
-- [ ] For every scenario, the results equal those of `GET /api/runs/{id}/analysis`.
-- [ ] The walk passes.
+- [x] For every scenario, the results equal those of `GET /api/runs/{id}/analysis`.
+- [x] The walk passes.
 
 ### 3. What the board keeps about an AI
 
@@ -81,10 +81,10 @@ Touches `crates/core/` (`board/`, `tests/`), `web/src/board/` (`apply.ts`, `hist
 
 Done when:
 
-- [ ] Older format files still give their boards, also `SetFindings` on a symptom with phases, and `apply.ts` gives the same as `core`.
-- [ ] The history tab shows the four facts, in the demo too.
-- [ ] A private card in "rests on" is nowhere in what a colleague or a client gets.
-- [ ] A suggestion with each op has a text and can be accepted in the demo.
+- [x] Older format files still give their boards, also `SetFindings` on a symptom with phases, and `apply.ts` gives the same as `core`.
+- [x] The history tab shows the four facts, in the demo too.
+- [x] A private card in "rests on" is nowhere in what a colleague or a client gets.
+- [x] A suggestion with each op has a text and can be accepted in the demo.
 
 ### 4. Suggesting
 
@@ -98,9 +98,9 @@ Touches `crates/mcp/`, `crates/service/src/board.rs`, `tests/`.
 
 Done when:
 
-- [ ] An agent with `approve` takes a board with symptoms to a confirmed root cause with a red thread, only with tools.
-- [ ] Without `approve`, every yes and no is refused. Publishing and checking are refused for every token.
-- [ ] A request with an empty part is refused, and so is a second one after a no.
+- [x] An agent with `approve` takes a board with symptoms to a confirmed root cause with a red thread, only with tools.
+- [x] Without `approve`, every yes and no is refused. Publishing and checking are refused for every token.
+- [x] A request with an empty part is refused, and so is a second one after a no.
 
 ### 5. Queries and drawings
 
@@ -132,10 +132,10 @@ Touches `crates/core/src/board/conversation.rs`, `crates/storage/` (a migration)
 
 Done when:
 
-- [ ] Two agents claiming at once: one gets it.
-- [ ] Asking in the browser, and answering with a script that speaks MCP, shows the steps and the answer in the card's discussion without a reload.
-- [ ] A stopped request takes nothing more, and nobody else can read it.
-- [ ] Without a token, the board's browser tests pass.
+- [x] Two agents claiming at once: one gets it.
+- [x] Asking in the browser, and answering with a script that speaks MCP, shows the steps and the answer in the card's discussion without a reload.
+- [x] A stopped request takes nothing more, and nobody else can read it.
+- [x] Without a token, the board's browser tests pass.
 
 ### 7. Reconcile
 
@@ -184,8 +184,8 @@ Touches `crates/mcp/`, `crates/api/src/` (`error.rs`, `files.rs`, `routes.rs`), 
 
 Done when:
 
-- [ ] A 200 MB JTL goes up with the loop, is stopped halfway and finished by a second start that sends only the missing parts.
-- [ ] An agent goes from an empty workspace to the incidents of `list_incidents` only with tools, also with a file that asks for its date order.
+- [x] A 200 MB JTL goes up with the loop, is stopped halfway and finished by a second start that sends only the missing parts.
+- [x] An agent goes from an empty workspace to the incidents of `list_incidents` only with tools, also with a file that asks for its date order.
 
 ### 10. Script gaps
 
@@ -273,5 +273,76 @@ One session: 1 to 11. Two sessions: 3 beside 1 and 2, then 9 beside 4, then 5 be
 - **The skill tests run by hand.** They need a paid login that CI doesn't have.
 
 ## Evidence
+
+**1. Tokens.** Checked on 2026-12-28. The tests are in `tests/tokens.rs`.
+
+| Criterion | How it was shown |
+|---|---|
+| Shown once, stored hashed, refused once revoked | `a_token_is_shown_once_and_works_until_revoked` |
+| No tokens, sessions or passwords | `what_only_a_person_may_do_refuses_a_token` |
+| `public_only` | `a_public_only_token_gets_what_a_client_gets` |
+| Uploads of the browser | `tests/files.rs` and the browser tests |
+
+**2. The server, and reading.** Checked on 2026-12-28. The tests are in `tests/mcp.rs` and `tests/leaks.rs`.
+
+| Criterion | How it was shown |
+|---|---|
+| The inspector and an older client | `old_and_new_clients_use_two_servers_in_turn` for both versions. The inspector was not run, so the box stays open. |
+| The results of the app | `the_results_are_those_of_the_app` |
+| The walk | `every_tool_keeps_what_is_hidden` |
+
+**Decided for Ahmed** while building 1 and 2:
+
+- "Log out everywhere else" and a new password also end the tokens.
+- `approve` is off at first.
+- Undo, redo and renaming a project are refused for a token.
+
+**3. What the board keeps about an AI.** Checked on 2026-12-28. The tests are in `crates/core/tests/board/`.
+
+| Criterion | How it was shown |
+|---|---|
+| Older format files | `format.rs`, and `cases.test.ts` in the browser |
+| The four facts | `the_history_says_how_sure_an_ai_was_what_led_to_it_and_why_not` |
+| A private card in "rests on" | `a_colleagues_private_card_is_as_one_that_never_was` in `tests/suggesting.rs` |
+| Each op as a suggestion in the demo | `suggestions.test.ts` |
+
+**4. Suggesting.** Checked on 2026-12-28. The tests are in `tests/suggesting.rs`.
+
+| Criterion | How it was shown |
+|---|---|
+| From symptoms to a confirmed cause | `an_agent_goes_from_symptoms_to_a_confirmed_cause` |
+| Without `approve`, and never publishing or checking | `a_token_decides_only_with_approve_and_never_publishes_or_checks` |
+| A request with an empty part, or a second one after a no | `a_request_to_publish_is_complete_and_not_repeated` |
+
+**9. Setup by an agent.** Checked on 2026-12-28. The tests are in `tests/setup.rs`.
+
+| Criterion | How it was shown |
+|---|---|
+| 200 MB, stopped halfway | `a_big_file_goes_on_where_it_stopped` |
+| From an empty workspace to incidents | `an_agent_goes_from_nothing_to_incidents` |
+
+**Decided for Ahmed** while building 3, 4 and 9:
+
+- `set_sla` replaces all limits of the campaign, and its answer gives the old ones.
+- One call of `propose_ops` is one suggestion, whatever is in it.
+- After a no, only evidence that the agent's person can see counts as new.
+- Why someone said no is asked only right after the no.
+- The model shows for everything an AI does.
+
+**6. Requests and the tray.** Checked on 2026-12-28. The tests are in `tests/requests.rs` and `web/e2e/requests.spec.mjs`.
+
+| Criterion | How it was shown |
+|---|---|
+| Two agents at once | `one_of_two_agents_gets_a_request` |
+| Asked in the browser, answered over MCP | `an answer comes into the discussion while the board is open` |
+| A stopped request, and nobody else | `a_stopped_request_takes_nothing_more` and `a_request_is_only_for_the_one_who_asked` |
+| Without a token | The browser tests of the board |
+
+**Decided for Ahmed** while building 6:
+
+- A question is also written into the discussion of its card. When the AI fails, only the person who asked reads why.
+- When that person no longer sees the card, the answer stays in their tray.
+- A card has one open recheck for each person.
+- The tray keeps the 20 newest finished requests.
 
 ## Noticed, not done

@@ -486,9 +486,7 @@ test("what the board can't do yet is not there", async ({ page, email }) => {
   await page.keyboard.press("?");
   const keys = page.getByRole("dialog");
   await expect(keys).toContainText(words.keysList.undo);
-  for (const line of [words.keysList.paste, words.keysList.review]) {
-    await expect(keys).not.toContainText(line);
-  }
+  await expect(keys).not.toContainText(words.keysList.paste);
 });
 
 const item = (id) => ({ type: "node", id });

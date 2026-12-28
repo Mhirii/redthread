@@ -645,7 +645,9 @@ async fn only_the_report_writes_its_paragraphs(_: PgPoolOptions, database: PgCon
         },
         at: Timestamp::from_millis(1),
     };
-    let old = suggest(json!([write]));
+    let mut old = suggest(json!([write]));
+    // It was made after the paragraph, so nothing but this rule stands in its way.
+    old["base_seq"] = json!(open.board.seq().0 + 1);
     let ops = serde_json::from_value(json!([write, old])).unwrap();
     let (board, records) = core_change(&open.board, &batch, Action::Do(ops)).unwrap();
     open.save(&board, &records).await.unwrap();
@@ -658,7 +660,7 @@ async fn only_the_report_writes_its_paragraphs(_: PgPoolOptions, database: PgCon
         for ops in [json!([op]), json!([suggest(json!([op]))])] {
             let body = json!({ "batch": new_id(), "ops": ops });
             let reply = case.desk.editor.send("POST", &path, Some(body)).await;
-            assert_eq!(reply.json()["code"], "change_not_allowed", "{ops}");
+            assert_eq!(reply.error(), "change_not_allowed", "{ops}");
             let context = service
                 .authenticate_token(&case.approving_token)
                 .await
@@ -676,7 +678,7 @@ async fn only_the_report_writes_its_paragraphs(_: PgPoolOptions, database: PgCon
     }
     let body = json!({ "batch": new_id(), "accept": [old["id"]] });
     let reply = case.desk.editor.send("POST", &path, Some(body)).await;
-    assert_eq!(reply.json()["code"], "change_not_allowed");
+    assert_eq!(reply.error(), "change_not_allowed");
     case.resolve(&old["id"], true).await.unwrap_err();
     assert_eq!(case.board().await, before);
     case.deny_in_the_app(&old["id"]).await;

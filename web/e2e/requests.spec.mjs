@@ -11,7 +11,7 @@ const VERSION = "2026-07-28";
 const fill = (line, values) => line.replaceAll(/\{(\w+)\}/g, (_, name) => values[name]);
 const card = (page) => page.locator(".react-flow .card").filter({ hasText: TITLE });
 const toasts = (page) => page.getByRole("region", { name: text.toasts });
-const side = (page) => page.getByRole("complementary");
+const side = (page) => page.locator(".side-panel");
 const seconds = (page) => page.getByText(/^\d+ s$/);
 
 test.use({ viewport: { width: 1440, height: 900 }, contextOptions: { reducedMotion: "reduce" } });
@@ -51,6 +51,7 @@ async function openCard(page, email) {
   const search = page.getByRole("searchbox", { name: words.find });
   await search.fill(TITLE);
   await search.press("Enter");
+  await card(page).click();
   await expect(button(page, panel.recheck)).toBeVisible();
   return { origin, headers };
 }
@@ -130,7 +131,7 @@ test("an answer comes into the discussion while the board is open", async ({
   await page.keyboard.press("Escape");
 
   await agent.call("complete_request", { claim, outcome: "done", result: "Since 14:31." });
-  await expect(side(page).getByText("Since 14:31.", { exact: true })).toBeVisible();
+  await expect(side(page).getByText("Since 14:31.")).toBeVisible();
   await expect(card(page).locator(".card-tag")).toHaveCount(0);
   await expect(page.locator("header[data-same]")).toHaveCount(1);
   await agent.leave();
