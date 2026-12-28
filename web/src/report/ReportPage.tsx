@@ -22,6 +22,7 @@ import { Beside } from "./Beside";
 import { Findings, Fixes } from "./Findings";
 import { forClient } from "./clientSees";
 import { HiddenLines } from "./HiddenLine";
+import { MeasuredTable } from "./MeasuredTable";
 import { Outline, useOutline } from "./Outline";
 import { type Editing, ReportParagraph } from "./ReportParagraph";
 import { comparedTitle } from "./exported";
@@ -147,6 +148,10 @@ function Document({ written, client, spokes, looking, onLook, editing }: Documen
             }))}
           />
         ) : null}
+        {how.tables.map((table, index) => (
+          // oxlint-disable-next-line react/no-array-index-key -- the server gives a table no name
+          <MeasuredTable key={index} label={words.how.label} table={table} />
+        ))}
         {how.limits.map(paragraph)}
       </Part>
       <Part id="results" title={words.parts.results}>

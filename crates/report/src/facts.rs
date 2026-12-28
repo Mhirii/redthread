@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use jiff::tz::TimeZone;
 use redthread_core::{
     AnalysisResult, Board, NodeId, NodeKind, Outcome, ReportVersion, RunId, RunKind, SampleOf,
-    Slas, TimeWindow,
+    ScenarioPoint, Slas, TimeWindow,
 };
 
 use crate::findings::findings;
@@ -118,6 +118,17 @@ pub struct RunFacts {
     pub users: u64,
     /// How many requests and user actions broke a limit. `None` without limits.
     pub over: Option<usize>,
+    /// Not in any number, because a confirmed card says so.
+    pub left_out: Vec<TimeWindow>,
+    pub lines: Vec<RunLines>,
+}
+
+/// What a chart draws.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RunLines {
+    /// `None` for the whole run.
+    pub scenario: Option<String>,
+    pub points: Vec<ScenarioPoint>,
 }
 
 impl RunFacts {
@@ -128,6 +139,10 @@ impl RunFacts {
             let broken = broken.filter(|it| it.run.outcome == Outcome::Broken);
             broken.map(|it| it.element).collect::<BTreeSet<_>>().len()
         });
+        let lines = run.result.scenarios.iter().map(|it| RunLines {
+            scenario: it.name.clone(),
+            points: it.points.clone(),
+        });
         let users = run.result.phases.iter().map(|it| it.phase.users).max();
         Self {
             id: run.id,
@@ -135,6 +150,8 @@ impl RunFacts {
             window: run.window(),
             users: users.unwrap_or_default(),
             over,
+            left_out: run.result.left_out.clone(),
+            lines: lines.collect(),
         }
     }
 }

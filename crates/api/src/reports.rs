@@ -8,7 +8,8 @@ use axum::http::{HeaderValue, header};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 use redthread_core::{
-    BatchId, CampaignId, NodeId, ParagraphId, ReportVersion, RunId, Section, TimeWindow,
+    BatchId, CampaignId, NodeId, ParagraphId, ReportVersion, RunId, ScenarioPoint, Section,
+    TimeWindow,
 };
 use redthread_service::{AuthContext, ServiceError, Wording};
 use serde::{Deserialize, Serialize};
@@ -114,6 +115,8 @@ pub(crate) struct WhichReport {
 #[derive(Serialize, TS)]
 pub(crate) struct ReportPage {
     title: String,
+    /// The few numbers that say the most.
+    stats: Vec<ReportStat>,
     sections: Vec<ReportSection>,
     /// Those that it covers.
     runs: Vec<ReportedRun>,
@@ -138,6 +141,58 @@ pub(crate) struct ReportedRun {
     users: u64,
     /// How many requests and user actions broke a limit. `None` without limits.
     over: Option<usize>,
+    /// Not in any number, because a confirmed card says so.
+    #[ts(type = "Array<import(\"./analysis/TimeWindow\").TimeWindow>")]
+    left_out: Vec<TimeWindow>,
+    lines: Vec<ReportLines>,
+}
+
+/// What a chart draws.
+#[derive(Serialize, TS)]
+pub(crate) struct ReportLines {
+    /// `None` for the whole run.
+    scenario: Option<String>,
+    #[ts(type = "Array<import(\"./analysis/ScenarioPoint\").ScenarioPoint>")]
+    points: Vec<ScenarioPoint>,
+}
+
+#[derive(Serialize, TS)]
+pub(crate) struct ReportStat {
+    value: String,
+    name: String,
+}
+
+/// The same words and numbers as in the file.
+#[derive(Serialize, TS)]
+pub(crate) struct ReportTable {
+    /// The first one names the rows.
+    columns: Vec<String>,
+    rows: Vec<Vec<ReportCell>>,
+    note: Option<String>,
+}
+
+#[derive(Serialize, TS)]
+pub(crate) struct ReportCell {
+    text: String,
+    /// It breaks a limit.
+    over: bool,
+}
+
+impl From<redthread_service::Table> for ReportTable {
+    fn from(table: redthread_service::Table) -> Self {
+        let rows = table.rows.into_iter().map(|row| {
+            let cells = row.into_iter().map(|it| ReportCell {
+                text: it.text,
+                over: it.is_over,
+            });
+            cells.collect()
+        });
+        Self {
+            columns: table.columns.into_iter().map(|it| it.name).collect(),
+            rows: rows.collect(),
+            note: table.note,
+        }
+    }
 }
 
 #[derive(Serialize, TS)]
@@ -155,6 +210,7 @@ pub(crate) struct ReportSection {
     place: Section,
     heading: String,
     sentences: Vec<ReportSentence>,
+    tables: Vec<ReportTable>,
 }
 
 #[derive(Serialize, TS)]
@@ -176,6 +232,7 @@ impl From<redthread_service::StoredReport> for ReportPage {
         let sections = report.sections.into_iter().map(|it| ReportSection {
             place: it.place,
             heading: it.heading,
+            tables: it.tables.into_iter().map(ReportTable::from).collect(),
             sentences: it
                 .sentences
                 .into_iter()
@@ -194,14 +251,28 @@ impl From<redthread_service::StoredReport> for ReportPage {
             window: it.window,
             users: it.users,
             over: it.over,
+            left_out: it.left_out,
+            lines: it
+                .lines
+                .into_iter()
+                .map(|it| ReportLines {
+                    scenario: it.scenario,
+                    points: it.points,
+                })
+                .collect(),
         });
         let without_cause = report.without_cause.into_iter();
         let without_cause = without_cause.map(|it| LimitWithoutCause {
             name: it.name,
             card: it.card,
         });
+        let stats = report.stats.into_iter().map(|it| ReportStat {
+            value: it.value,
+            name: it.name,
+        });
         Self {
             title: report.title,
+            stats: stats.collect(),
             sections: sections.collect(),
             runs: runs.collect(),
             new_runs: report.new_runs,

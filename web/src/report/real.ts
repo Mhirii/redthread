@@ -27,19 +27,58 @@ function chainOf(campaign: CampaignBoard, { sentences }: ReportSection, cause: s
   });
 }
 
+/** The points of the server cover this long, in milliseconds. */
+const EACH = 10_000;
+const MINUTE = 60_000;
+
+type Lines = Pick<View, "at" | "users" | "time" | "hits" | "errors">;
+
+const inSecond = (count: number) => (count * 1000) / EACH;
+
+function linesOf({ lines, window }: ReportedRun, scenario: string | null): Lines {
+  const all = lines.find((one) => one.scenario === scenario);
+  // A test with one scenario may only have that one.
+  const points = (all ?? (scenario === null ? lines[0] : undefined))?.points ?? [];
+  const start = window?.start ?? 0;
+  return {
+    at: points.map(({ at }) => Math.max(0, at - start)),
+    users: points.map(({ users: running }) => running),
+    time: points.map(({ average }) => average),
+    hits: points.map(({ samples }) => inSecond(samples)),
+    errors: points.map(({ failures }) => inSecond(failures)),
+  };
+}
+
+/** The response time of each minute, next to the longest one. */
+function spokesOf(runs: readonly ReportedRun[]) {
+  const [worst] = runs.toSorted((a, b) => (b.over ?? 0) - (a.over ?? 0));
+  if (!worst) return [];
+  const { at, time } = linesOf(worst, null);
+  const minutes = new Map<number, number>();
+  for (const [index, value] of time.entries()) {
+    const minute = Math.floor((at[index] ?? 0) / MINUTE);
+    minutes.set(minute, Math.max(minutes.get(minute) ?? 0, value ?? 0));
+  }
+  const all = [...minutes.values()];
+  const most = Math.max(...all, 1);
+  return all.map((value) => value / most);
+}
+
 /** One without sentences is there too: nothing stood out in it. */
-const viewOf = (scenario: string | null, says: string[]): View => ({
+const viewOf = (
+  run: ReportedRun,
+  scenario: string | null,
+  says: string[],
+  table: View["table"],
+): View => ({
   scenario,
   ran: "",
-  at: [],
-  users: [],
-  time: [],
-  hits: [],
-  errors: [],
+  ...linesOf(run, scenario),
   observed: [],
   says,
   concludes: null,
   rows: [],
+  table,
   verdict: "",
 });
 
@@ -48,7 +87,7 @@ function runOf(run: ReportedRun, sections: readonly ReportSection[]): RunReport 
   const own = sections.flatMap((section): View[] => {
     const { place } = section;
     if (place.type !== "results" || place.run !== id) return [];
-    return [viewOf(place.scenario, idsOf(section))];
+    return [viewOf(run, place.scenario, idsOf(section), section.tables[0] ?? null)];
   });
   return {
     id,
@@ -58,11 +97,15 @@ function runOf(run: ReportedRun, sections: readonly ReportSection[]): RunReport 
     load: most > 0 ? counted(users, most) : "",
     over,
     leftOut: null,
-    views: own.length > 0 ? own : [viewOf(null, [])],
+    gaps: run.left_out.map(({ start, end }) => ({
+      from: start - (window?.start ?? 0),
+      to: end - (window?.start ?? 0),
+    })),
+    views: own.length > 0 ? own : [viewOf(run, null, [], null)],
   };
 }
 
-function writtenOf(campaign: CampaignBoard, { title, sections, runs }: ReportPage): Written {
+function writtenOf(campaign: CampaignBoard, { title, stats, sections, runs }: ReportPage): Written {
   const all = sections.flatMap(({ place, sentences }) =>
     sentences.map(({ id, text: said, rests_on, edited }): [string, Sentence] => [
       id,
@@ -82,9 +125,9 @@ function writtenOf(campaign: CampaignBoard, { title, sections, runs }: ReportPag
     from: windows.length > 0 ? Math.min(...windows.map(({ start }) => start)) : null,
     to: windows.length > 0 ? Math.max(...windows.map(({ end }) => end)) : null,
     lead,
-    stats: [],
+    stats,
     summary: told.filter((id) => id !== lead),
-    how: { says: how ? idsOf(how) : [], limits: [], scenarios: [] },
+    how: { says: how ? idsOf(how) : [], limits: [], scenarios: [], tables: how?.tables ?? [] },
     runs: reported,
     compared: null,
     findings: sections.flatMap((section): Finding[] => {
@@ -131,7 +174,7 @@ export function reportOf(campaign: CampaignBoard, page: ReportPage): Report {
       ruledOut: count((node) => isIdea(node, "ruled_out")),
       questions: count(({ content: { kind } }) => kind.type === "open_question" && !kind.answer),
     },
-    spokes: [],
+    spokes: spokesOf(runs),
     client: null,
   };
 }

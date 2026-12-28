@@ -9,6 +9,7 @@ mod numbers;
 mod paragraphs;
 mod results;
 mod sight;
+mod stats;
 mod stored;
 mod summary;
 mod words;
@@ -18,11 +19,13 @@ use std::collections::BTreeSet;
 use redthread_core::{NodeId, RunId};
 
 pub use facts::{
-    Facts, ReportRun, RunFacts, Unexplained, WithoutCause, what_matters, without_cause, write,
+    Facts, ReportRun, RunFacts, RunLines, Unexplained, WithoutCause, what_matters, without_cause,
+    write,
 };
 pub use markdown::markdown;
 pub use paragraphs::{paragraph_ids, updates};
 pub use sight::Sight;
+pub use stats::{Stat, stats};
 pub use stored::{Said, Wording, as_stored, new_runs};
 pub use words::Words;
 

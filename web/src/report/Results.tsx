@@ -6,6 +6,7 @@ import { PickOne } from "../ui/PickOne";
 import { RunChart } from "../ui/RunChart";
 import { RunTimeline } from "../ui/RunTimeline";
 import { Table } from "../ui/Table";
+import { MeasuredTable } from "./MeasuredTable";
 import { type Editing, ReportParagraph } from "./ReportParagraph";
 
 const words = text.report.results;
@@ -33,7 +34,7 @@ function cellsOf(row: ResultRow) {
 type ChartProps = { run: RunReport; view: View; still?: boolean };
 
 export function ViewChart({ run, view, still }: ChartProps) {
-  const { start, lasts, leftOut } = run;
+  const { start, lasts, gaps } = run;
   const label = fill(words.chart, { start: hour(start), end: hour(start + lasts) });
   return (
     <RunChart
@@ -48,7 +49,7 @@ export function ViewChart({ run, view, still }: ChartProps) {
         { what: "errors", name: words.errors, side: "right", values: view.errors },
       ]}
       {...(still ? { still } : {})}
-      parts={leftOut ? [{ ...leftOut, name: words.leftOut, tint: "muted" }] : []}
+      parts={gaps.map(({ from, to }) => ({ from, to, name: words.leftOut, tint: "muted" }))}
     />
   );
 }
@@ -103,7 +104,9 @@ export function Results({ written, looking, onLook, editing }: Props) {
         <p aria-live="polite" className="mt-4 mb-3 text-ink-muted">
           {view.ran}
         </p>
-      ) : null}
+      ) : (
+        <div className="h-5" />
+      )}
       {/* Each one starts without a moment that was looked at in another. */}
       {view.at.length > 0 ? <ViewChart key={said} run={run} view={view} /> : null}
       <div className="my-2">
@@ -126,6 +129,7 @@ export function Results({ written, looking, onLook, editing }: Props) {
           rows={view.rows.map((row) => ({ id: row.name, name: row.name, cells: cellsOf(row) }))}
         />
       ) : null}
+      {view.table ? <MeasuredTable label={label} table={view.table} /> : null}
       <div className="mt-2">
         {view.concludes ? (
           <ReportParagraph key={view.concludes} sentence={sentences[view.concludes]} {...editing} />

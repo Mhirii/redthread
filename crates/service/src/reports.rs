@@ -10,8 +10,8 @@ use redthread_core::{
     ReportVersion, Role, Section, change,
 };
 use redthread_report::{
-    Facts, Report, ReportRun, RunFacts, Said, Sight, WithoutCause, Wording, Words, as_stored,
-    markdown, new_runs, updates, what_matters, without_cause, write,
+    Facts, Part, Report, ReportRun, RunFacts, Said, Sight, Stat, Table, WithoutCause, Wording,
+    Words, as_stored, markdown, new_runs, stats, updates, what_matters, without_cause, write,
 };
 use redthread_storage::{RunFiles, RunRow, StoredResult};
 use tracing::{Instrument, info_span};
@@ -52,6 +52,8 @@ pub struct Unexplained {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StoredReport {
     pub title: String,
+    /// The few numbers that say the most.
+    pub stats: Vec<Stat>,
     pub sections: Vec<StoredSection>,
     /// Those that it covers.
     pub runs: Vec<RunFacts>,
@@ -67,6 +69,8 @@ pub struct StoredSection {
     pub place: Section,
     pub heading: String,
     pub sentences: Vec<StoredSentence>,
+    /// As they are now, of the runs that the report covers.
+    pub tables: Vec<Table>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -246,34 +250,61 @@ impl Service {
         let report = info_span!("write report").in_scope(|| write(&facts, words));
         let all = Said::all(&report, version, &board);
         let new = new_runs(&all, measured.runs.iter().map(|it| it.id));
-        let facts = measured.runs.iter().map(|it| RunFacts::of(it, words));
-        let (new_runs, runs): (Vec<_>, Vec<_>) = facts.partition(|it| new.contains(&it.id));
-        let mut sections: Vec<StoredSection> = Vec::new();
-        for said in all {
-            if said.stored.is_none() {
-                continue;
-            }
-            let place = Section::from(said.place);
-            if sections.last().is_none_or(|it| it.place != place) {
-                let own = report.sections.iter().find(|it| it.place == *said.place);
-                sections.push(StoredSection {
-                    place: place.clone(),
-                    heading: own.map(|it| it.heading.clone()).unwrap_or_default(),
-                    sentences: Vec::new(),
-                });
-            }
-            if let Some(section) = sections.last_mut() {
-                section.sentences.push(StoredSentence {
-                    id: said.id,
-                    text: said.text().to_owned(),
-                    rests_on: said.written.rests_on.clone(),
-                    is_edited: said.current().is_some_and(|it| it.edited_by.is_some()),
-                    instead: said.instead().map(str::to_owned),
-                });
-            }
-        }
+        let tested = measured.runs.iter().map(|it| RunFacts::of(it, words));
+        let (new_runs, runs): (Vec<_>, Vec<_>) = tested.partition(|it| new.contains(&it.id));
+        // The numbers are of the same runs as the sentences.
+        let covered: Vec<ReportRun> = measured
+            .runs
+            .iter()
+            .filter(|it| !new.contains(&it.id))
+            .cloned()
+            .collect();
+        let facts = Facts {
+            runs: &covered,
+            ..facts
+        };
+        let is_written = all.iter().any(|it| it.stored.is_some());
+        let numbers = if is_written {
+            write(&facts, words).sections
+        } else {
+            Vec::new()
+        };
+        let sections = numbers
+            .into_iter()
+            .filter_map(|section| {
+                let own = all
+                    .iter()
+                    .filter(|it| *it.place == section.place && it.stored.is_some());
+                let sentences: Vec<_> = own
+                    .map(|said| StoredSentence {
+                        id: said.id,
+                        text: said.text().to_owned(),
+                        rests_on: said.written.rests_on.clone(),
+                        is_edited: said.current().is_some_and(|it| it.edited_by.is_some()),
+                        instead: said.instead().map(str::to_owned),
+                    })
+                    .collect();
+                let tables = match section.place.part() {
+                    Part::HowWeTested | Part::Results => section.tables,
+                    // The page has no place for the others yet.
+                    Part::Summary | Part::Findings | Part::Recommendations => Vec::new(),
+                };
+                let is_empty = sentences.is_empty() && tables.is_empty();
+                (!is_empty).then(|| StoredSection {
+                    place: Section::from(&section.place),
+                    heading: section.heading,
+                    sentences,
+                    tables,
+                })
+            })
+            .collect();
         Ok(StoredReport {
             title: report.title.clone(),
+            stats: if is_written {
+                stats(&facts, words)
+            } else {
+                Vec::new()
+            },
             sections,
             runs,
             new_runs: new_runs.into_iter().map(|it| it.name).collect(),

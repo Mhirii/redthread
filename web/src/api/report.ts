@@ -5,6 +5,7 @@ import type { FixStatus } from "../generated/board/FixStatus";
 import type { NodeId } from "../generated/board/NodeId";
 import type { Paragraph } from "../generated/board/Paragraph";
 import type { RunId } from "../generated/board/RunId";
+import type { ReportTable } from "../generated/ReportTable";
 
 export type Sla = { average: number; p90: number; failed: number };
 
@@ -38,8 +39,8 @@ export type View = {
   ran: string;
   /** The same moments for every line. */
   at: number[];
-  users: number[];
-  time: number[];
+  users: (number | null)[];
+  time: (number | null)[];
   /** Each second. */
   hits: number[];
   errors: number[];
@@ -49,6 +50,8 @@ export type View = {
   says: string[];
   concludes: string | null;
   rows: ResultRow[];
+  /** The same as in the file, instead of the rows. */
+  table: ReportTable | null;
   /** What the table comes to. */
   verdict: string;
 };
@@ -63,6 +66,8 @@ export type RunReport = {
   over: number | null;
   /** Not in any number, because a confirmed card says so. */
   leftOut: { from: number; to: number } | null;
+  /** All of the time that is left out, which the chart shades. */
+  gaps: { from: number; to: number }[];
   views: View[];
 };
 
@@ -109,6 +114,8 @@ export type Written = {
     says: string[];
     limits: string[];
     scenarios: { name: string; steps: number; share: number }[];
+    /** The same as in the file, instead of the scenarios. */
+    tables: ReportTable[];
   };
   runs: RunReport[];
   compared: Compared | null;

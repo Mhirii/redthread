@@ -352,6 +352,7 @@ function write(campaign: CampaignBoard, { board, proven, says: saysWhy, version 
       says: [say("how", HOW, [])],
       limits: [say("limits", LIMITS, [])],
       scenarios: scenariosUntil(runs.length - 1),
+      tables: [],
     },
     runs,
     compared,
@@ -376,7 +377,7 @@ function aboutBoard(campaign: CampaignBoard, versions: ReadonlyMap<NodeId, numbe
   const latest = runs.length > STRESS_2 ? STRESS_2 : STRESS;
   const stress = measuredIn({ id: "", name: "", day: 0 }, STRESS, false, "why");
   const times = stress?.views[0]?.time.filter((_, place) => place % 2 === 0) ?? [];
-  const most = Math.max(...times);
+  const most = Math.max(...times.map((time) => time ?? 0));
   return {
     board: {
       causes: count(isKind("root_cause")),
@@ -392,7 +393,7 @@ function aboutBoard(campaign: CampaignBoard, versions: ReadonlyMap<NodeId, numbe
       ruledOut: hypotheses("ruled_out"),
       questions: count(({ content: { kind } }) => kind.type === "open_question" && !kind.answer),
     },
-    spokes: times.map((time) => time / most),
+    spokes: times.map((time) => (time ?? 0) / most),
   };
 }
 

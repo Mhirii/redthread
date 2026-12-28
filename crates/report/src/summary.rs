@@ -50,9 +50,18 @@ fn ran(facts: &Facts, words: &Words) -> Option<String> {
     ))
 }
 
-struct Broken {
-    name: String,
-    verdict: SlaVerdict,
+pub(crate) struct Broken {
+    pub name: String,
+    pub verdict: SlaVerdict,
+}
+
+/// What the limits come to, over all runs.
+pub(crate) struct Judged {
+    /// How many requests and user actions have one.
+    pub checked: usize,
+    /// Those that broke one.
+    pub names: Vec<String>,
+    pub furthest: Option<Broken>,
 }
 
 /// Whether one is further over its limit than another. Without fractions, so nothing is rounded.
@@ -72,9 +81,8 @@ fn is_further(one: &SlaVerdict, other: &SlaVerdict) -> bool {
     }
 }
 
-fn verdict(facts: &Facts, words: &Words) -> Vec<Sentence> {
+pub(crate) fn judged(facts: &Facts, words: &Words) -> Judged {
     let written = &words.report.written;
-    let lines = &written.summary;
     let mut checked: BTreeSet<String> = BTreeSet::new();
     let mut names: Vec<String> = Vec::new();
     let mut furthest: Option<Broken> = None;
@@ -108,7 +116,21 @@ fn verdict(facts: &Facts, words: &Words) -> Vec<Sentence> {
             }
         }
     }
-    let all = checked.len();
+    Judged {
+        checked: checked.len(),
+        names,
+        furthest,
+    }
+}
+
+fn verdict(facts: &Facts, words: &Words) -> Vec<Sentence> {
+    let written = &words.report.written;
+    let lines = &written.summary;
+    let Judged {
+        checked: all,
+        names,
+        furthest,
+    } = judged(facts, words);
     if all == 0 {
         return Vec::new();
     }

@@ -55,7 +55,7 @@ pub use redthread_analysis::{
     Sentence, SlaError,
 };
 pub use redthread_ingest::Limits;
-pub use redthread_report::{Wording, Words as ReportWords};
+pub use redthread_report::{Table, Wording, Words as ReportWords};
 pub use redthread_storage::{Left, ObjectError, RequestRow as Request};
 pub use reports::{
     ReportFile, ReportRuns, StoredReport, StoredSection, StoredSentence, Unexplained,

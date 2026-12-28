@@ -35,7 +35,7 @@ function Chain({ finding, onSource }: { finding: Finding } & Pick<Editing, "onSo
             onClick={() => {
               onSource(card);
             }}
-            className={`flex min-w-0 flex-1 cursor-pointer flex-col items-start rounded-m border bg-surface-field px-3 py-2 text-left text-sm wrap-anywhere hover:tint-hover ${kind === "root_cause" ? "border-cause" : "border-border-control"}`}
+            className={`flex min-w-0 flex-1 cursor-pointer flex-col items-start rounded-m border bg-surface-field px-3 py-2 text-left text-sm wrap-anywhere hover:border-ink ${kind === "root_cause" ? "border-cause" : "border-border-control"}`}
           >
             <span data-kind-colour={kind} className="flex items-center gap-1.5 kind-ink">
               <Icon name={kind} size={13} />

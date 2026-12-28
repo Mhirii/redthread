@@ -84,6 +84,7 @@ impl Counted {
 #[derive(Clone, Debug, Deserialize)]
 pub(crate) struct Written {
     pub about: String,
+    pub stats: StatWords,
     pub summary: SummaryWords,
     pub how: HowWords,
     pub results: ResultWords,
@@ -94,6 +95,16 @@ pub(crate) struct Written {
     pub phases: PhaseWords,
     pub amounts: AmountWords,
     pub list: ListWords,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct StatWords {
+    pub part: String,
+    pub over: String,
+    pub furthest: String,
+    pub failed: String,
+    pub users: String,
+    pub tests: String,
 }
 
 #[derive(Clone, Debug, Deserialize)]

@@ -492,7 +492,7 @@ impl From<&Figures> for Shown {
     }
 }
 
-fn share(failures: u64, samples: u64) -> Ratio {
+pub(crate) fn share(failures: u64, samples: u64) -> Ratio {
     let millionths = u128::from(failures) * 1_000_000 / u128::from(samples.max(1));
     let millionths = u32::try_from(millionths).unwrap_or(u32::MAX);
     // More failures than samples can't be.

@@ -593,6 +593,14 @@
   "report": {
     "written": {
       "about": "Performance tests of {project}.",
+      "stats": {
+        "part": "{part} of {all}",
+        "over": "actions over a limit",
+        "furthest": "{metric} of {action}, {limit} is allowed",
+        "failed": "failed in {run}",
+        "users": "users at the same time, at most",
+        "tests": "tests"
+      },
       "summary": {
         "ranOn": {
           "one": "We ran {count} test on {date}.",

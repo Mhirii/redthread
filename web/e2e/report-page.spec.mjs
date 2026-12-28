@@ -1,6 +1,7 @@
 /* The report of a real campaign as a page, from the login cascade. */
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import {
@@ -104,6 +105,31 @@ test("a report is written from the board, and a sentence shows what it rests on"
   await sentence(page, "Login fails:").click();
   await expect(beside.getByRole("button", { name: "Login fails" })).toBeVisible();
   await expect(beside.getByRole("table").first()).toBeVisible();
+
+  // Each run has its chart, and the numbers of the downloaded file.
+  const report = page.getByRole("article");
+  await expect(report.getByRole("slider", { name: /average response time/iu })).toBeVisible();
+  const downloaded = page.waitForEvent("download");
+  await button(page, words.file.open).click();
+  await button(page, words.file.download).click();
+  const got = await readFile(await (await downloaded).path(), "utf8");
+  const table = report.getByRole("table", { name: "Run 1, in seconds" });
+  const shown = await table
+    .getByRole("row")
+    .evaluateAll((rows) => rows.map((row) => [...row.children].map((cell) => cell.textContent)));
+  expect(shown.length).toBeGreaterThan(3);
+  const [, results] = got.split(`## ${words.parts.results}`);
+  const written = results
+    .split("\n")
+    .filter((line) => line.startsWith("|") && !/^\|[\s|:-]+$/u.test(line))
+    .map((line) =>
+      line
+        .slice(1, -1)
+        .split(/(?<!\\)\|/u)
+        .map((cell) => cell.replaceAll(/\*\*|\\/gu, "").trim()),
+    );
+  expect(written.slice(0, shown.length)).toEqual(shown);
+  await expectAccessible(page);
 
   // It is still there after a reload, and the board says that it's written.
   await page.reload();
