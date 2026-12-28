@@ -1,6 +1,6 @@
 # After 12. Clean and Detective, and the theme picker
 
-Status: draft
+Status: approved
 
 ## Goal
 
