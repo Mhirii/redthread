@@ -13,12 +13,11 @@ flate2.workspace = true
 jiff.workspace = true
 quick-xml.workspace = true
 rand_chacha.workspace = true
+redthread-core.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
 zip.workspace = true
-
-[dev-dependencies]
-serde_json.workspace = true
 
 [lints]
 workspace = true

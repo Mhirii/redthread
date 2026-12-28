@@ -460,7 +460,7 @@ fn step(campaign: &mut Campaign, numbers: &[u16], next: &mut u128) -> Result<(),
     done.map(drop).map_err(|it| it.to_string())
 }
 
-fn steps() -> impl Strategy<Value = Vec<Vec<u16>>> {
+pub fn steps() -> impl Strategy<Value = Vec<Vec<u16>>> {
     let numbers = prop::collection::vec(any::<u16>(), 80);
     prop::collection::vec(numbers, 1..60)
 }
@@ -487,7 +487,7 @@ fn started() -> Campaign {
 /// The IDs below 100 belong to the start and to made-up ones.
 const FIRST_ID: u128 = 100;
 
-fn walk(steps: &[Vec<u16>], mut after: impl FnMut(&Campaign, &Campaign)) -> Campaign {
+pub fn walk(steps: &[Vec<u16>], mut after: impl FnMut(&Campaign, &Campaign)) -> Campaign {
     let mut campaign = started();
     let mut next = FIRST_ID;
     for numbers in steps {

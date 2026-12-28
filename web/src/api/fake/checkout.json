@@ -1,0 +1,1501 @@
+{
+  "runs": [
+    {
+      "name": "Baseline",
+      "day": 9,
+      "kind": "baseline"
+    },
+    {
+      "name": "Average 1",
+      "day": 11,
+      "kind": "load"
+    },
+    {
+      "name": "Average 2",
+      "day": 15,
+      "kind": "load"
+    },
+    {
+      "name": "Stress",
+      "day": 17,
+      "kind": "stress"
+    },
+    {
+      "name": "Peak",
+      "day": 18,
+      "kind": "other"
+    },
+    {
+      "name": "Endurance",
+      "day": 19,
+      "kind": "other"
+    }
+  ],
+  "problems": [
+    {
+      "name": "Checkout is slow",
+      "cards": [
+        {
+          "id": "a5",
+          "kind": "change",
+          "title": "Pool raised from 20 to 50",
+          "body": "Found by comparing the two JMX files and the deploy log.",
+          "by": "ai",
+          "runs": [3],
+          "values": [
+            {
+              "what": "Pool raised from 20 to 50",
+              "before": "20",
+              "after": "50"
+            }
+          ]
+        },
+        {
+          "id": "a1",
+          "kind": "symptom",
+          "title": "Checkout p90",
+          "body": "30 requests failed after it.",
+          "by": "algorithm",
+          "runs": [3],
+          "at": "14:31",
+          "measured": {
+            "metric": "p90",
+            "value": {
+              "type": "time",
+              "millis": 4200
+            },
+            "limit": {
+              "type": "time",
+              "millis": 2000
+            },
+            "perRun": [
+              {
+                "type": "time",
+                "millis": 900
+              },
+              {
+                "type": "time",
+                "millis": 1400
+              },
+              {
+                "type": "time",
+                "millis": 1700
+              },
+              {
+                "type": "time",
+                "millis": 4200
+              },
+              {
+                "type": "time",
+                "millis": 3100
+              },
+              {
+                "type": "time",
+                "millis": 1500
+              }
+            ]
+          },
+          "failed": [
+            {
+              "name": "POST /payment",
+              "samples": 14
+            },
+            {
+              "name": "POST /confirm",
+              "samples": 9
+            },
+            {
+              "name": "GET /receipt",
+              "samples": 7
+            }
+          ],
+          "linked": ["a6"]
+        },
+        {
+          "id": "a2",
+          "kind": "symptom",
+          "title": "Payment p90",
+          "body": "Climbs with checkout, 4 s behind it.",
+          "by": "algorithm",
+          "runs": [3],
+          "at": "14:31",
+          "measured": {
+            "metric": "p90",
+            "value": {
+              "type": "time",
+              "millis": 3100
+            },
+            "limit": {
+              "type": "time",
+              "millis": 2000
+            },
+            "perRun": [
+              {
+                "type": "time",
+                "millis": 700
+              },
+              {
+                "type": "time",
+                "millis": 900
+              },
+              {
+                "type": "time",
+                "millis": 1100
+              },
+              {
+                "type": "time",
+                "millis": 3100
+              },
+              {
+                "type": "time",
+                "millis": 2200
+              },
+              {
+                "type": "time",
+                "millis": 900
+              }
+            ]
+          },
+          "linked": ["a6"]
+        },
+        {
+          "id": "a3",
+          "kind": "symptom",
+          "title": "Throughput stuck",
+          "body": "Stays at 412 a second while users keep growing.",
+          "by": "algorithm",
+          "runs": [3],
+          "at": "14:32",
+          "measured": {
+            "metric": "throughput",
+            "value": {
+              "type": "per_second",
+              "thousandths": 412000
+            },
+            "limit": {
+              "type": "per_second",
+              "thousandths": 600000
+            },
+            "perRun": [
+              {
+                "type": "per_second",
+                "thousandths": 21000
+              },
+              {
+                "type": "per_second",
+                "thousandths": 164000
+              },
+              {
+                "type": "per_second",
+                "thousandths": 322000
+              },
+              {
+                "type": "per_second",
+                "thousandths": 412000
+              },
+              {
+                "type": "per_second",
+                "thousandths": 405000
+              },
+              {
+                "type": "per_second",
+                "thousandths": 166000
+              }
+            ]
+          },
+          "linked": ["a6"]
+        },
+        {
+          "id": "a6",
+          "kind": "hypothesis",
+          "title": "Connection pool exhausted",
+          "body": "All 50 connections are in use from 14:31, 20 s before latency climbs.",
+          "state": "confirmed",
+          "runs": [3, 4],
+          "linked": ["a10"],
+          "files": [
+            {
+              "kind": "curve",
+              "title": "Pool in use",
+              "body": "All 50 connections are taken at 14:31:04 and never come back.",
+              "side": "for"
+            },
+            {
+              "kind": "log",
+              "title": "orders-svc log",
+              "body": "First \"pool is full\" line is 20 s before latency climbs.",
+              "side": "for"
+            },
+            {
+              "kind": "trace",
+              "title": "A slow checkout, 14:33",
+              "body": "2.3 s of 4.2 s is spent waiting for a connection.",
+              "side": "for"
+            },
+            {
+              "kind": "curve",
+              "title": "Requests waiting",
+              "body": "Nobody waits before 14:31. 340 wait at the worst point.",
+              "side": "for"
+            },
+            {
+              "kind": "values",
+              "title": "Slow query",
+              "body": "Each query holds its connection for 1.9 s.",
+              "side": "for"
+            },
+            {
+              "kind": "bars",
+              "title": "Checkout p90 by pool size",
+              "body": "A bigger pool only delays the problem.",
+              "side": "for"
+            },
+            {
+              "kind": "heat",
+              "title": "Latency by users",
+              "body": "Slow responses begin at the user count that fills the pool.",
+              "side": "for"
+            },
+            {
+              "kind": "curve",
+              "title": "Database CPU",
+              "body": "The database is only at 46%, so it is not simply overloaded.",
+              "side": "against"
+            }
+          ]
+        },
+        {
+          "id": "a7",
+          "kind": "hypothesis",
+          "title": "Garbage collection pauses",
+          "body": "No pause above 40 ms in any log.",
+          "state": "ruled_out",
+          "runs": [3],
+          "linked": ["a1"],
+          "files": [
+            {
+              "kind": "log",
+              "title": "GC log",
+              "body": "Longest pause is 38 ms.",
+              "side": "against"
+            },
+            {
+              "kind": "curve",
+              "title": "Heap used",
+              "body": "Flat for the whole run.",
+              "side": "against"
+            }
+          ]
+        },
+        {
+          "id": "a8",
+          "kind": "hypothesis",
+          "title": "Payment provider is slow",
+          "body": "Its own time stays at 900 ms in every run.",
+          "by": "ai",
+          "state": "ruled_out",
+          "runs": [3],
+          "linked": ["a2", "h1"],
+          "files": [
+            {
+              "kind": "bars",
+              "title": "Provider time by run",
+              "body": "The same in all runs.",
+              "side": "against"
+            }
+          ]
+        },
+        {
+          "id": "a9",
+          "kind": "hypothesis",
+          "title": "Locks on the orders table",
+          "body": "Two long transactions overlap with the climb. Too little data to say more.",
+          "by": "ai",
+          "runs": [3],
+          "wouldSettle": "The lock wait log for 14:25 to 14:45.",
+          "linked": ["a1"],
+          "files": [
+            {
+              "kind": "values",
+              "title": "Lock waits",
+              "body": "Some waiting, but not enough to explain 2 s.",
+              "side": "for"
+            }
+          ]
+        },
+        {
+          "id": "a10",
+          "kind": "root_cause",
+          "title": "Missing index on orders.customer_id",
+          "body": "Each checkout scans 4.1 million rows and holds its connection for 1.9 s.",
+          "state": "confirmed",
+          "runs": [3, 4],
+          "linked": ["i2"],
+          "files": [
+            {
+              "kind": "plan",
+              "title": "Query plan",
+              "body": "A full scan of orders, because there is no index to use.",
+              "side": "for"
+            },
+            {
+              "kind": "values",
+              "title": "Slow query",
+              "body": "4.1 million rows read to return 12.",
+              "side": "for"
+            },
+            {
+              "kind": "log",
+              "title": "Schema history",
+              "body": "The index was dropped by migration 214 in July.",
+              "side": "for"
+            }
+          ]
+        },
+        {
+          "id": "a11",
+          "kind": "recommendation",
+          "title": "Add the index, then retest at 1,500 users",
+          "body": "Brings checkout back to 1.2 s in a trial on staging.",
+          "values": [
+            {
+              "what": "Checkout p90",
+              "before": "4.2 s",
+              "after": "1.2 s"
+            },
+            {
+              "what": "Query time",
+              "before": "1.9 s",
+              "after": "4 ms"
+            },
+            {
+              "what": "Pool in use",
+              "before": "50 of 50",
+              "after": "11 of 50"
+            }
+          ],
+          "effort": "Half an hour",
+          "linked": ["a10"]
+        },
+        {
+          "id": "a12",
+          "kind": "open_question",
+          "title": "Which pool size runs in production?",
+          "body": "The test used 50. If production still has 20, it breaks earlier.",
+          "by": "ai",
+          "linked": ["a6"]
+        },
+        {
+          "id": "a13",
+          "kind": "note",
+          "title": "",
+          "body": "Ask the DB team who dropped the index in July.",
+          "private": true
+        }
+      ]
+    },
+    {
+      "name": "Search slows above 800 users",
+      "cards": [
+        {
+          "id": "b6",
+          "kind": "change",
+          "title": "Search index rebuilt with new synonyms",
+          "body": "14 September, between the two average runs.",
+          "by": "ai",
+          "runs": [2],
+          "values": [
+            {
+              "what": "Search index rebuilt with new synonyms",
+              "before": "1,200 synonyms",
+              "after": "31,000 synonyms"
+            }
+          ]
+        },
+        {
+          "id": "b1",
+          "kind": "symptom",
+          "title": "Search p90",
+          "body": "Gets worse with every step of users.",
+          "by": "algorithm",
+          "runs": [2, 3],
+          "at": "10:12",
+          "measured": {
+            "metric": "p90",
+            "value": {
+              "type": "time",
+              "millis": 2600
+            },
+            "limit": {
+              "type": "time",
+              "millis": 2000
+            },
+            "perRun": [
+              {
+                "type": "time",
+                "millis": 600
+              },
+              {
+                "type": "time",
+                "millis": 900
+              },
+              {
+                "type": "time",
+                "millis": 2600
+              },
+              {
+                "type": "time",
+                "millis": 3400
+              },
+              {
+                "type": "time",
+                "millis": 2900
+              },
+              {
+                "type": "time",
+                "millis": 1000
+              }
+            ]
+          },
+          "linked": ["b3"]
+        },
+        {
+          "id": "b2",
+          "kind": "symptom",
+          "title": "Autocomplete p90",
+          "body": "Same start time as search.",
+          "by": "algorithm",
+          "runs": [2, 3],
+          "at": "10:13",
+          "measured": {
+            "metric": "p90",
+            "value": {
+              "type": "time",
+              "millis": 1400
+            },
+            "limit": {
+              "type": "time",
+              "millis": 500
+            },
+            "perRun": [
+              {
+                "type": "time",
+                "millis": 100
+              },
+              {
+                "type": "time",
+                "millis": 200
+              },
+              {
+                "type": "time",
+                "millis": 1400
+              },
+              {
+                "type": "time",
+                "millis": 1700
+              },
+              {
+                "type": "time",
+                "millis": 1500
+              },
+              {
+                "type": "time",
+                "millis": 200
+              }
+            ]
+          },
+          "linked": ["b3"]
+        },
+        {
+          "id": "b3",
+          "kind": "hypothesis",
+          "title": "Search nodes short on CPU",
+          "body": "Two of six nodes sit at 96% above 800 users.",
+          "by": "ai",
+          "runs": [2, 3],
+          "wouldSettle": "The shard layout, to see why two nodes get most of the work.",
+          "linked": ["b1", "b2"],
+          "files": [
+            {
+              "kind": "curve",
+              "title": "CPU, busiest node",
+              "body": "96% from 10:11, a minute before search slows.",
+              "side": "for"
+            },
+            {
+              "kind": "heat",
+              "title": "CPU by node",
+              "body": "The load is uneven: two nodes hot, four idle.",
+              "side": "for"
+            }
+          ]
+        },
+        {
+          "id": "b4",
+          "kind": "hypothesis",
+          "title": "31,000 synonyms make every query heavier",
+          "body": "The slowdown starts with the first run after the rebuild.",
+          "by": "ai",
+          "state": "suggested",
+          "runs": [2, 3],
+          "reason": "Average 1 and Average 2 differ in three things. Only this one touches search, and query time doubled even at 50 users.",
+          "linked": ["b1", "b6"],
+          "files": [
+            {
+              "kind": "bars",
+              "title": "One search at 50 users",
+              "body": "Twice as slow after the rebuild, without any load.",
+              "side": "for"
+            }
+          ]
+        },
+        {
+          "id": "b5",
+          "kind": "hypothesis",
+          "title": "Cold cache after restart",
+          "body": "Search stays slow for the whole hour.",
+          "state": "ruled_out",
+          "runs": [2],
+          "linked": ["b1"],
+          "files": [
+            {
+              "kind": "curve",
+              "title": "Cache hit rate",
+              "body": "Back to normal after 4 minutes.",
+              "side": "against"
+            }
+          ]
+        },
+        {
+          "id": "b7",
+          "kind": "recommendation",
+          "title": "Spread the shards over all six nodes",
+          "body": "Four of six nodes are nearly idle.",
+          "by": "ai",
+          "state": "suggested",
+          "values": [
+            {
+              "what": "Busiest node",
+              "before": "96%",
+              "after": "about 60%"
+            },
+            {
+              "what": "Search p90",
+              "before": "2.6 s",
+              "after": "not tested"
+            }
+          ],
+          "effort": "One hour",
+          "reason": "Adding nodes would not help while two of them do most of the work.",
+          "linked": ["b3"]
+        },
+        {
+          "id": "b8",
+          "kind": "open_question",
+          "title": "How many search nodes does production have?",
+          "body": "Six were used in the test.",
+          "by": "ai",
+          "linked": ["b3"]
+        }
+      ]
+    },
+    {
+      "name": "Login fails for 40 seconds",
+      "cards": [
+        {
+          "id": "c7",
+          "kind": "change",
+          "title": "Token service 2.3 to 2.4",
+          "body": "Released two days before the stress run.",
+          "by": "ai",
+          "runs": [3],
+          "values": [
+            {
+              "what": "Token service 2.3 to 2.4",
+              "before": "2.3",
+              "after": "2.4"
+            }
+          ]
+        },
+        {
+          "id": "c1",
+          "kind": "symptom",
+          "title": "Login fails for 40 s",
+          "body": "118 requests failed after it.",
+          "by": "algorithm",
+          "runs": [3],
+          "at": "14:44",
+          "measured": {
+            "metric": "errors",
+            "value": {
+              "type": "share",
+              "ratio": 1000000
+            },
+            "limit": {
+              "type": "share",
+              "ratio": 10000
+            },
+            "perRun": [
+              {
+                "type": "share",
+                "ratio": 0
+              },
+              {
+                "type": "share",
+                "ratio": 0
+              },
+              {
+                "type": "share",
+                "ratio": 1000
+              },
+              {
+                "type": "share",
+                "ratio": 1000000
+              },
+              {
+                "type": "share",
+                "ratio": 2000
+              },
+              {
+                "type": "share",
+                "ratio": 0
+              }
+            ]
+          },
+          "failed": [
+            {
+              "name": "GET /cart",
+              "samples": 52
+            },
+            {
+              "name": "POST /checkout",
+              "samples": 41
+            },
+            {
+              "name": "GET /account",
+              "samples": 25
+            }
+          ],
+          "linked": ["c3"]
+        },
+        {
+          "id": "c3",
+          "kind": "hypothesis",
+          "title": "The token service restarted",
+          "body": "It came back 41 s later, the same length as the failure.",
+          "state": "confirmed",
+          "runs": [3],
+          "linked": ["c5"],
+          "files": [
+            {
+              "kind": "log",
+              "title": "Kubernetes events",
+              "body": "Killed at 14:44:07, ready again at 14:44:48.",
+              "side": "for"
+            },
+            {
+              "kind": "curve",
+              "title": "Token service memory",
+              "body": "Hits its 512 MB limit just before.",
+              "side": "for"
+            }
+          ]
+        },
+        {
+          "id": "c4",
+          "kind": "hypothesis",
+          "title": "A rate limit kicked in",
+          "body": "No 429 responses anywhere.",
+          "by": "ai",
+          "state": "ruled_out",
+          "runs": [3],
+          "linked": ["c1"],
+          "files": [
+            {
+              "kind": "values",
+              "title": "Response codes",
+              "body": "Only connection errors.",
+              "side": "against"
+            }
+          ]
+        },
+        {
+          "id": "c5",
+          "kind": "root_cause",
+          "title": "Token service only has 512 MB",
+          "body": "Version 2.4 keeps every issued token in memory.",
+          "state": "confirmed",
+          "runs": [3],
+          "files": [
+            {
+              "kind": "code",
+              "title": "Release notes 2.4",
+              "body": "The new cache has no size limit.",
+              "side": "for"
+            }
+          ]
+        },
+        {
+          "id": "c6",
+          "kind": "recommendation",
+          "title": "Limit the token cache, and give it 1 GB",
+          "body": "The limit is the real fix. The memory buys time.",
+          "values": [
+            {
+              "what": "Restarts per run",
+              "before": "1",
+              "after": "0 expected"
+            },
+            {
+              "what": "Memory at 1,500 users",
+              "before": "512 MB",
+              "after": "not tested"
+            }
+          ],
+          "effort": "One day",
+          "linked": ["c5"]
+        }
+      ]
+    },
+    {
+      "name": "Errors at peak",
+      "cards": [
+        {
+          "id": "f7",
+          "kind": "change",
+          "title": "Autoscaling limit 6 to 10",
+          "body": "Changed for the peak run only.",
+          "runs": [4],
+          "values": [
+            {
+              "what": "Autoscaling limit 6 to 10",
+              "before": "6 pods",
+              "after": "10 pods"
+            }
+          ]
+        },
+        {
+          "id": "f1",
+          "kind": "symptom",
+          "title": "503 on checkout",
+          "body": "Starts 90 s into the peak.",
+          "by": "algorithm",
+          "runs": [4],
+          "at": "11:02",
+          "measured": {
+            "metric": "errors",
+            "value": {
+              "type": "share",
+              "ratio": 24000
+            },
+            "limit": {
+              "type": "share",
+              "ratio": 10000
+            },
+            "perRun": [
+              {
+                "type": "share",
+                "ratio": 0
+              },
+              {
+                "type": "share",
+                "ratio": 0
+              },
+              {
+                "type": "share",
+                "ratio": 2000
+              },
+              {
+                "type": "share",
+                "ratio": 9000
+              },
+              {
+                "type": "share",
+                "ratio": 24000
+              },
+              {
+                "type": "share",
+                "ratio": 0
+              }
+            ]
+          },
+          "linked": ["f3"]
+        },
+        {
+          "id": "f2",
+          "kind": "symptom",
+          "title": "Traffic doubles by itself",
+          "body": "The scripts send 1,100 users of load. The app sees twice that.",
+          "by": "algorithm",
+          "runs": [4],
+          "at": "11:03",
+          "linked": ["f3"]
+        },
+        {
+          "id": "f3",
+          "kind": "hypothesis",
+          "title": "The gateway gives up and tries again",
+          "body": "It waits 3 s, then sends the same checkout twice more.",
+          "by": "ai",
+          "state": "confirmed",
+          "runs": [4],
+          "linked": ["f4"],
+          "files": [
+            {
+              "kind": "trace",
+              "title": "One checkout, sent three times",
+              "body": "Two extra copies, each after exactly 3 s.",
+              "side": "for"
+            },
+            {
+              "kind": "values",
+              "title": "Requests per order",
+              "body": "2.1 on average during the peak.",
+              "side": "for"
+            }
+          ]
+        },
+        {
+          "id": "f6",
+          "kind": "hypothesis",
+          "title": "New pods start too slowly",
+          "body": "A pod needs 70 s before it takes traffic.",
+          "runs": [4],
+          "wouldSettle": "A peak run with ten pods already started.",
+          "linked": ["f1", "f7"],
+          "files": [
+            {
+              "kind": "curve",
+              "title": "Pods ready",
+              "body": "Six pods until 11:04, although ten were asked for.",
+              "side": "for"
+            }
+          ]
+        },
+        {
+          "id": "f4",
+          "kind": "root_cause",
+          "title": "Gateway timeout is shorter than checkout",
+          "body": "3 s at the gateway, 4.2 s for a slow checkout.",
+          "state": "confirmed",
+          "runs": [4],
+          "linked": ["a1"],
+          "files": [
+            {
+              "kind": "code",
+              "title": "gateway.yaml",
+              "body": "Three tries, 3 s each.",
+              "side": "for"
+            }
+          ]
+        },
+        {
+          "id": "f5",
+          "kind": "recommendation",
+          "title": "Wait 10 s and never resend a checkout",
+          "body": "A repeated checkout can charge twice.",
+          "values": [
+            {
+              "what": "503 errors",
+              "before": "2.4%",
+              "after": "below 0.1%"
+            },
+            {
+              "what": "Requests per order",
+              "before": "2.1",
+              "after": "1.0"
+            }
+          ],
+          "effort": "Half an hour",
+          "linked": ["f4"]
+        }
+      ]
+    },
+    {
+      "name": "Memory climbs for 8 hours",
+      "cards": [
+        {
+          "id": "e1",
+          "kind": "symptom",
+          "title": "orders-svc memory",
+          "body": "Grows by 240 MB every hour, even at night load.",
+          "by": "algorithm",
+          "runs": [5],
+          "at": "22:00",
+          "linked": ["e4"]
+        },
+        {
+          "id": "e2",
+          "kind": "symptom",
+          "title": "Time spent collecting garbage",
+          "body": "9% at the end of the run.",
+          "by": "algorithm",
+          "runs": [5],
+          "at": "04:00",
+          "measured": {
+            "metric": "garbage collection",
+            "value": {
+              "type": "share",
+              "ratio": 90000
+            },
+            "limit": {
+              "type": "share",
+              "ratio": 50000
+            },
+            "perRun": [
+              {
+                "type": "share",
+                "ratio": 10000
+              },
+              {
+                "type": "share",
+                "ratio": 10000
+              },
+              {
+                "type": "share",
+                "ratio": 10000
+              },
+              {
+                "type": "share",
+                "ratio": 20000
+              },
+              {
+                "type": "share",
+                "ratio": 20000
+              },
+              {
+                "type": "share",
+                "ratio": 90000
+              }
+            ]
+          },
+          "linked": ["e4"]
+        },
+        {
+          "id": "e3",
+          "kind": "symptom",
+          "title": "Checkout drifts",
+          "body": "Still inside the SLA, but not for a second night.",
+          "by": "algorithm",
+          "runs": [5],
+          "at": "05:30",
+          "measured": {
+            "metric": "p90",
+            "value": {
+              "type": "time",
+              "millis": 1900
+            },
+            "limit": {
+              "type": "time",
+              "millis": 2000
+            },
+            "perRun": [
+              {
+                "type": "time",
+                "millis": 900
+              },
+              {
+                "type": "time",
+                "millis": 1400
+              },
+              {
+                "type": "time",
+                "millis": 1700
+              },
+              {
+                "type": "time",
+                "millis": 4200
+              },
+              {
+                "type": "time",
+                "millis": 3100
+              },
+              {
+                "type": "time",
+                "millis": 1900
+              }
+            ]
+          },
+          "linked": ["e4"]
+        },
+        {
+          "id": "e4",
+          "kind": "hypothesis",
+          "title": "Abandoned carts are never removed",
+          "body": "Carts in memory grow in step with the heap.",
+          "runs": [5],
+          "wouldSettle": "A heap dump screenshot from the last hour.",
+          "linked": ["e1"],
+          "files": [
+            {
+              "kind": "curve",
+              "title": "Carts in memory",
+              "body": "Only ever goes up.",
+              "side": "for"
+            },
+            {
+              "kind": "curve",
+              "title": "Heap used",
+              "body": "Same shape as the carts.",
+              "side": "for"
+            }
+          ]
+        },
+        {
+          "id": "e5",
+          "kind": "hypothesis",
+          "title": "A metrics label with the order number",
+          "body": "One new time series for each order would also grow forever.",
+          "by": "ai",
+          "state": "suggested",
+          "runs": [5],
+          "reason": "The metrics endpoint returned 1.2 MB in the first hour and 19 MB in the last. A label holding the order number would do that.",
+          "linked": ["e1"],
+          "files": [
+            {
+              "kind": "bars",
+              "title": "Size of the metrics page",
+              "body": "16 times bigger after 8 hours.",
+              "side": "for"
+            }
+          ]
+        },
+        {
+          "id": "e6",
+          "kind": "hypothesis",
+          "title": "Just the cache warming up",
+          "body": "Would have levelled off within an hour.",
+          "state": "ruled_out",
+          "runs": [5],
+          "linked": ["e1"]
+        },
+        {
+          "id": "e7",
+          "kind": "open_question",
+          "title": "How long should an abandoned cart live?",
+          "body": "The answer becomes the fix.",
+          "by": "ai",
+          "linked": ["e4"]
+        },
+        {
+          "id": "e8",
+          "kind": "recommendation",
+          "title": "Expire carts after the time you decide",
+          "body": "Waits for the open question.",
+          "by": "ai",
+          "state": "suggested",
+          "values": [
+            {
+              "what": "Growth per hour",
+              "before": "240 MB",
+              "after": "near 0"
+            }
+          ],
+          "effort": "Two hours",
+          "reason": "Every cart in memory older than 30 minutes was never opened again in this run.",
+          "linked": ["e4"]
+        }
+      ]
+    },
+    {
+      "name": "The test itself",
+      "cards": [
+        {
+          "id": "d1",
+          "kind": "symptom",
+          "title": "Injector 3 ran out of memory",
+          "body": "It used all of its 4 GB and stopped sending load for 12 minutes.",
+          "by": "algorithm",
+          "runs": [3],
+          "at": "14:52",
+          "linked": ["d3"]
+        },
+        {
+          "id": "d2",
+          "kind": "symptom",
+          "title": "14:50 to 15:02 is unreliable",
+          "body": "Left out of every number on this board.",
+          "by": "algorithm",
+          "runs": [3],
+          "at": "14:50",
+          "measured": {
+            "metric": "duration",
+            "value": {
+              "type": "time",
+              "millis": 720000
+            },
+            "limit": null,
+            "perRun": []
+          },
+          "linked": ["d1"]
+        },
+        {
+          "id": "d3",
+          "kind": "hypothesis",
+          "title": "A listener keeps every response",
+          "body": "The only injector with View Results Tree on.",
+          "by": "ai",
+          "state": "confirmed",
+          "runs": [3],
+          "linked": ["d4"],
+          "files": [
+            {
+              "kind": "code",
+              "title": "checkout.jmx, line 1,204",
+              "body": "Switched on in the file used by injector 3.",
+              "side": "for"
+            }
+          ]
+        },
+        {
+          "id": "d6",
+          "kind": "hypothesis",
+          "title": "Too many threads on one injector",
+          "body": "The other three carried the same 375.",
+          "state": "ruled_out",
+          "runs": [3],
+          "linked": ["d1"]
+        },
+        {
+          "id": "d4",
+          "kind": "root_cause",
+          "title": "View Results Tree was left on",
+          "body": "Someone was debugging and saved the file.",
+          "state": "confirmed",
+          "runs": [3],
+          "files": [
+            {
+              "kind": "values",
+              "title": "Difference between injectors",
+              "body": "Same script, except for one listener.",
+              "side": "for"
+            }
+          ]
+        },
+        {
+          "id": "d5",
+          "kind": "recommendation",
+          "title": "Remove the listener and repeat the stress run",
+          "body": "Also add a check that refuses it.",
+          "values": [
+            {
+              "what": "Injector memory",
+              "before": "4 GB",
+              "after": "about 1.4 GB"
+            }
+          ],
+          "effort": "One run",
+          "linked": ["d4"]
+        },
+        {
+          "id": "d7",
+          "kind": "note",
+          "title": "",
+          "body": "Tell the client the stress run will be repeated. The findings stand without those 12 minutes."
+        }
+      ]
+    },
+    {
+      "name": "Order export times out",
+      "cards": [
+        {
+          "id": "i1",
+          "kind": "symptom",
+          "title": "Export stops at 30 s",
+          "body": "Every export of more than a month.",
+          "by": "algorithm",
+          "runs": [2, 3],
+          "at": "10:40",
+          "measured": {
+            "metric": "p90",
+            "value": {
+              "type": "time",
+              "millis": 30000
+            },
+            "limit": {
+              "type": "time",
+              "millis": 10000
+            },
+            "perRun": [
+              {
+                "type": "time",
+                "millis": 4000
+              },
+              {
+                "type": "time",
+                "millis": 11000
+              },
+              {
+                "type": "time",
+                "millis": 30000
+              },
+              {
+                "type": "time",
+                "millis": 30000
+              },
+              {
+                "type": "time",
+                "millis": 30000
+              },
+              {
+                "type": "time",
+                "millis": 12000
+              }
+            ]
+          },
+          "linked": ["i2"]
+        },
+        {
+          "id": "i2",
+          "kind": "root_cause",
+          "title": "The same missing index as checkout",
+          "body": "The export filters on the same column.",
+          "by": "ai",
+          "state": "suggested",
+          "runs": [2, 3],
+          "reason": "Both queries filter on orders.customer_id, and both plans show the same full scan. One index would fix both.",
+          "linked": ["i1", "a10"],
+          "files": [
+            {
+              "kind": "plan",
+              "title": "Export query plan",
+              "body": "The same full scan of orders.",
+              "side": "for"
+            }
+          ]
+        },
+        {
+          "id": "i4",
+          "kind": "open_question",
+          "title": "Does anyone use the export during the day?",
+          "body": "If not, it can wait.",
+          "linked": ["i1"]
+        }
+      ]
+    },
+    {
+      "name": "Product images are slow",
+      "cards": [
+        {
+          "id": "g1",
+          "kind": "symptom",
+          "title": "Images p90",
+          "body": "Only in the runs with more than 400 users.",
+          "by": "algorithm",
+          "runs": [2, 3],
+          "at": "10:05",
+          "measured": {
+            "metric": "p90",
+            "value": {
+              "type": "time",
+              "millis": 1800
+            },
+            "limit": {
+              "type": "time",
+              "millis": 1000
+            },
+            "perRun": [
+              {
+                "type": "time",
+                "millis": 200
+              },
+              {
+                "type": "time",
+                "millis": 400
+              },
+              {
+                "type": "time",
+                "millis": 1800
+              },
+              {
+                "type": "time",
+                "millis": 2400
+              },
+              {
+                "type": "time",
+                "millis": 2100
+              },
+              {
+                "type": "time",
+                "millis": 400
+              }
+            ]
+          },
+          "linked": ["g2"]
+        },
+        {
+          "id": "g2",
+          "kind": "hypothesis",
+          "title": "The test skips the CDN",
+          "body": "Requests go straight to the web servers. Real customers would not notice this.",
+          "runs": [2, 3],
+          "wouldSettle": "One run through the CDN.",
+          "linked": ["g1"],
+          "files": [
+            {
+              "kind": "log",
+              "title": "Web server log",
+              "body": "No CDN header on any image request.",
+              "side": "for"
+            }
+          ]
+        },
+        {
+          "id": "g3",
+          "kind": "hypothesis",
+          "title": "Images are not compressed",
+          "body": "They are, at 82 kB on average.",
+          "by": "ai",
+          "state": "ruled_out",
+          "runs": [2],
+          "linked": ["g1"]
+        },
+        {
+          "id": "g4",
+          "kind": "open_question",
+          "title": "Should the test go through the CDN?",
+          "body": "It costs money, but it is closer to real life.",
+          "linked": ["g2"]
+        }
+      ]
+    },
+    {
+      "name": "Payment sandbox",
+      "cards": [
+        {
+          "id": "h1",
+          "kind": "symptom",
+          "title": "Payment never below 900 ms",
+          "body": "Even with one user.",
+          "by": "algorithm",
+          "runs": [0, 1, 2, 3],
+          "measured": {
+            "metric": "p90",
+            "value": {
+              "type": "time",
+              "millis": 900
+            },
+            "limit": {
+              "type": "time",
+              "millis": 950
+            },
+            "perRun": [
+              {
+                "type": "time",
+                "millis": 900
+              },
+              {
+                "type": "time",
+                "millis": 900
+              },
+              {
+                "type": "time",
+                "millis": 910
+              },
+              {
+                "type": "time",
+                "millis": 920
+              },
+              {
+                "type": "time",
+                "millis": 910
+              },
+              {
+                "type": "time",
+                "millis": 900
+              }
+            ]
+          },
+          "linked": ["h2"]
+        },
+        {
+          "id": "h2",
+          "kind": "hypothesis",
+          "title": "The sandbox is slower than the real thing",
+          "body": "The provider says 250 ms in production.",
+          "runs": [0, 1],
+          "wouldSettle": "Real payment times from production.",
+          "linked": ["h1"]
+        },
+        {
+          "id": "h3",
+          "kind": "note",
+          "title": "",
+          "body": "Provider contact replied: the sandbox is limited on purpose.",
+          "private": true
+        }
+      ]
+    },
+    {
+      "name": "Everything else that changed",
+      "cards": [
+        {
+          "id": "j1",
+          "kind": "change",
+          "title": "Java 21.0.4 to 21.0.5",
+          "body": "No difference found in any run.",
+          "by": "ai",
+          "runs": [2],
+          "values": [
+            {
+              "what": "Java 21.0.4 to 21.0.5",
+              "before": "21.0.4",
+              "after": "21.0.5"
+            }
+          ]
+        },
+        {
+          "id": "j2",
+          "kind": "change",
+          "title": "Log level set to debug",
+          "body": "Only on orders-svc. Costs about 3% CPU.",
+          "by": "ai",
+          "runs": [3],
+          "values": [
+            {
+              "what": "Log level set to debug",
+              "before": "info",
+              "after": "debug"
+            }
+          ]
+        },
+        {
+          "id": "j3",
+          "kind": "change",
+          "title": "New cart switched on for everyone",
+          "body": "Was 10% of users before.",
+          "runs": [5],
+          "values": [
+            {
+              "what": "New cart switched on for everyone",
+              "before": "10%",
+              "after": "100%"
+            }
+          ]
+        },
+        {
+          "id": "j4",
+          "kind": "change",
+          "title": "Test data refreshed",
+          "body": "Orders table grew from 3.2 to 4.1 million rows.",
+          "by": "ai",
+          "runs": [1],
+          "values": [
+            {
+              "what": "Test data refreshed",
+              "before": "3.2 M",
+              "after": "4.1 M"
+            }
+          ],
+          "linked": ["a10"]
+        },
+        {
+          "id": "j5",
+          "kind": "note",
+          "title": "",
+          "body": "Peak was run in the morning on purpose, so backups are not in it."
+        }
+      ]
+    }
+  ]
+}
