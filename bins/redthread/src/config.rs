@@ -2,8 +2,10 @@
 
 use std::net::IpAddr;
 use std::path::PathBuf;
+use std::str::FromStr;
 
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, Parser, Subcommand, ValueEnum};
+use jiff::tz::TimeZone;
 use redthread_core::{MAX_PARTS, PART_SIZE, Role};
 
 pub const GB: u64 = 1 << 30;
@@ -40,6 +42,8 @@ pub enum Command {
     /// Manage people. Passwords are read from standard input.
     #[command(subcommand)]
     User(UserCommand),
+    /// Print which limits the runs in a folder break. It needs no server and changes no file.
+    Analyze(AnalyzeConfig),
 }
 
 /// A setting that is secret, so it has no flag: other users of the machine can see those.
@@ -180,4 +184,74 @@ pub enum UserCommand {
     },
     /// Set a new password and log the person out everywhere.
     ResetPassword { email: String },
+}
+
+#[derive(Args)]
+pub struct AnalyzeConfig {
+    /// Holds the .jtl files and the .jmx of one run, or a folder like that for each run.
+    pub folder: PathBuf,
+    /// A YAML file with the limits, such as:
+    ///   default:
+    ///     avg_ms: 1000
+    ///     p90_ms: 2000
+    ///     error_rate: 0.01
+    ///   overrides:
+    ///     "Checkout":
+    ///       p90_ms: 3000
+    #[arg(long, value_name = "FILE", verbatim_doc_comment)]
+    pub slas: Option<PathBuf>,
+    /// The files of a run, its script too, instead of looking for them. Their paths start at the
+    /// folder. Give it once for each run.
+    #[arg(long = "run", value_name = "NAME=FILE,FILE")]
+    pub runs: Vec<NamedRun>,
+    /// The timezone of results that don't say theirs, such as Europe/Zurich. The output uses it too.
+    #[arg(long, value_parser = timezone)]
+    pub timezone: Option<TimeZone>,
+    /// The order in dates such as 03/04/2026.
+    #[arg(long)]
+    pub date_order: Option<DateOrder>,
+    /// What the time of each row is. JMeter writes the start, unless it was told otherwise.
+    #[arg(long, default_value = "start")]
+    pub row_time: RowTime,
+    /// Continue when more than 1% of the lines are broken, without them.
+    #[arg(long)]
+    pub accept_broken: bool,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+pub enum DateOrder {
+    #[value(name = "year-first")]
+    Year,
+    #[value(name = "day-first")]
+    Day,
+    #[value(name = "month-first")]
+    Month,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+pub enum RowTime {
+    Start,
+    End,
+}
+
+#[derive(Clone)]
+pub struct NamedRun {
+    pub name: String,
+    pub files: Vec<PathBuf>,
+}
+
+impl FromStr for NamedRun {
+    type Err = String;
+
+    fn from_str(text: &str) -> Result<Self, String> {
+        let run = text.split_once('=').map(|(name, files)| Self {
+            name: name.to_owned(),
+            files: files.split(',').map(PathBuf::from).collect(),
+        });
+        run.ok_or_else(|| "write it as name=results.jtl,script.jmx".to_owned())
+    }
+}
+
+fn timezone(name: &str) -> Result<TimeZone, String> {
+    TimeZone::get(name).map_err(|_| "it isn't a timezone such as Europe/Zurich".to_owned())
 }

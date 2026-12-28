@@ -107,6 +107,10 @@ Tools disagree on percentiles, and people will compare. The method is a setting 
 **SLA rules, kept simple**
 
 - A default for all transactions, plus overrides per transaction.
+- A **transaction** is a user action that is in no other one, or a request outside any. An override may also name one inside, by the name it has in the script. Then only the limits of the override count for it.
+- An override changes only the limits it names. The others stay those of the default.
+- A limit may be reached, not passed. With fewer than 20 samples, the answer is "too few to say".
+- The verdict is for the whole run, with each phase next to it.
 - Metrics: average, p90 and error rate by default; p95 and other percentiles optional.
 - **Required before analysis.** There are no built-in values. Files are parsed right away, but SLA checks and detection wait until SLAs are set.
 - Ask once, not at every upload: SLAs are set on the campaign and apply to all its runs. A new campaign starts with those of the project's last one, to confirm or change.

@@ -48,6 +48,20 @@ pub struct Script {
     pub(crate) flows: Vec<Flow>,
 }
 
+impl Script {
+    /// Whether JMeter writes rows for the element at this position when it runs. It never does for
+    /// a Flow Control Action.
+    pub fn has_rows(&self, at: usize) -> bool {
+        let is_action = |one: &ScriptElement| {
+            matches!(
+                one.kind,
+                ElementKind::Transaction { .. } | ElementKind::Sampler
+            )
+        };
+        self.elements.get(at).is_some_and(is_action) && !self.flows[at].is_silent()
+    }
+}
+
 /// Part of the script that couldn't be followed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Problem {
@@ -474,7 +488,7 @@ impl<'a> Builder<'a> {
 }
 
 /// The names of the files that the Include Controllers of a script ask for, without their folders.
-pub fn included_files(jmx: &Jmx) -> Vec<String> {
+pub(crate) fn included_files(jmx: &Jmx) -> Vec<String> {
     let mut names = Vec::new();
     let mut open: Vec<&Element> = jmx.elements.iter().collect();
     while let Some(element) = open.pop() {

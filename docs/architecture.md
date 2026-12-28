@@ -77,7 +77,7 @@ Redthread must be sellable with no licence to buy and no third-party logo or "ma
 
 ## Scaling
 
-Redthread runs with one replica or many, without sticky sessions. One binary has three modes: `server`, `worker` and `all`. Small installs run `all`; bigger ones scale servers and workers separately, so a heavy JTL never slows the API.
+Redthread runs with one replica or many, without sticky sessions. One binary has three modes: `server`, `worker` and `all`. Small installs run `all`; bigger ones scale servers and workers separately, so a heavy JTL never slows the API. `redthread analyze <folder> --slas <file>` is the same binary without any of that: it reads the files of a folder and prints what they show.
 
 - **No shared state in memory or on local disk.** Everything lives in Postgres or S3. Local disk is only a cache of Parquet files that can be lost at any time, with a size limit, and holds each file while it is read (`TEMP_FOLDER`, up to 4 files at once, each as big as its upload).
 - **Jobs:** `graphile_worker` on Postgres, so two workers never take the same job.

@@ -1,0 +1,39 @@
+Run load-only
+  Script: script.jmx
+  Results: results.jtl, 19,984 rows
+  Time: 3 Mar 2026, 09:00:03 to 09:20:00 UTC, 19 min 57 s
+
+Phases
+  From the load in the script.
+  09:00:00 to 09:02:00  ramp-up, up to 20 users
+  09:02:00 to 09:06:50  step, 20 users
+  09:06:50 to 09:08:40  climb, up to 40 users
+  09:08:40 to 09:13:30  step, 40 users
+  09:13:30 to 09:15:20  climb, up to 60 users
+  09:15:20 to 09:20:10  step, 60 users
+
+Limits that hold
+  TG_01 - Shoppers > Set cart reference: average 2 ms of 500 ms, p90 3 ms of 800 ms, errors 0% of 1%
+  TG_01 - Shoppers > T01_Login: average 277 ms of 500 ms, p90 371 ms of 800 ms, errors 0% of 1%
+  TG_01 - Shoppers > T02_Browse catalogue: average 134 ms of 500 ms, p90 177 ms of 800 ms, errors 0% of 1%
+  TG_01 - Shoppers > T03_My account: average 197 ms of 500 ms, p90 264 ms of 800 ms, errors 0% of 1%
+  TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm: average 589 ms of 1 s, p90 780 ms of 1.5 s, errors 0% of 1%
+  TG_02 - More shoppers > Set cart reference: average 2 ms of 500 ms, p90 3 ms of 800 ms, errors 0% of 1%
+  TG_02 - More shoppers > T01_Login: average 308 ms of 500 ms, p90 412 ms of 800 ms, errors 0% of 1%
+  TG_02 - More shoppers > T02_Browse catalogue: average 146 ms of 500 ms, p90 190 ms of 800 ms, errors 0% of 1%
+  TG_02 - More shoppers > T03_My account: average 219 ms of 500 ms, p90 278 ms of 800 ms, errors 0% of 1%
+  TG_02 - More shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm: average 639 ms of 1 s, p90 807 ms of 1.5 s, errors 0% of 1%
+  TG_03 - Even more shoppers > Set cart reference: average 2 ms of 500 ms, p90 3 ms of 800 ms, errors 0% of 1%
+  TG_03 - Even more shoppers > T01_Login: average 337 ms of 500 ms, p90 443 ms of 800 ms, errors 0% of 1%
+  TG_03 - Even more shoppers > T02_Browse catalogue: average 158 ms of 500 ms, p90 197 ms of 800 ms, errors 0% of 1%
+  TG_03 - Even more shoppers > T03_My account: average 245 ms of 500 ms, p90 288 ms of 800 ms, errors 0% of 1%
+  TG_03 - Even more shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm: average 697 ms of 1 s, p90 864 ms of 1.5 s, errors 0% of 1%
+
+Guessed
+  738 rows of "GET /api/items" are taken for TG_01 - Shoppers > T02_Browse catalogue > GET /api/items
+  731 rows of "GET /api/items" are taken for TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > GET /api/items
+  477 rows of "GET /api/items" are taken for TG_02 - More shoppers > T02_Browse catalogue > GET /api/items
+  468 rows of "GET /api/items" are taken for TG_02 - More shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > GET /api/items
+  218 rows of "GET /api/items" are taken for TG_03 - Even more shoppers > T02_Browse catalogue > GET /api/items
+  213 rows of "GET /api/items" are taken for TG_03 - Even more shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > GET /api/items
+

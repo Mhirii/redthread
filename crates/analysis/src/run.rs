@@ -16,6 +16,7 @@ use redthread_core::{ElementId, ElementKind, TimeWindow, Timestamp};
 use redthread_script::Script;
 
 use crate::Error;
+use crate::read::times;
 
 /// In milliseconds. All that is counted over time is counted in whole ones.
 pub(crate) const BUCKET: i64 = 10_000;
@@ -84,6 +85,22 @@ impl Run {
         }
         let span = span(&context, SPAN).await?;
         Ok(Self { context, span })
+    }
+
+    /// Whether some files of the run only begin after the others have ended.
+    pub async fn has_a_gap_between_files(&self) -> Result<bool, Error> {
+        let answer = self.context.sql(FILES).await?.collect().await?;
+        let mut last: Option<i64> = None;
+        for batch in &answer {
+            let (start, end) = (times(batch, 0)?, times(batch, 1)?);
+            for row in 0..batch.num_rows() {
+                if last.is_some_and(|last| last < start.value(row)) {
+                    return Ok(true);
+                }
+                last = last.max(Some(end.value(row)));
+            }
+        }
+        Ok(false)
     }
 
     /// From the first start to the last end, with its pauses. `None` without rows.
@@ -219,6 +236,9 @@ async fn register(context: &SessionContext, name: &str, path: &Path) -> Result<(
     let options = ParquetReadOptions::default().file_extension("");
     Ok(context.register_parquet(name, path, options).await?)
 }
+
+const FILES: &str =
+    "SELECT min(start) AS start, max(ended) FROM timed GROUP BY file ORDER BY start";
 
 const SPAN: &str = "SELECT min(start), max(ended) FROM timed";
 
