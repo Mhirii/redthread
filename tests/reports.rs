@@ -644,12 +644,39 @@ async fn a_reopened_cause_is_not_in_the_file_without_an_update(
     database: PgConnectOptions,
 ) {
     let mut cascade = Cascade::new(&database).await;
+    let nodes = cascade.board().await["nodes"].clone();
+    let home = &nodes[&cascade.symptom]["home"]["problem"];
+    let run = cascade.desk.run.rsplit('/').next().unwrap();
+    let other = new_id();
+    let ops = json!([
+        { "type": "add_node", "id": other, "level": "internal",
+          "home": { "problem": home, "place": null },
+          "content": { "title": "The disk is full", "body": "Nobody empties it.", "by_person": [],
+              "kind": { "type": "root_cause", "runs": [run], "confirmed": null,
+                  "left_out": null } } },
+        causes(&other, &cascade.symptom),
+        { "type": "set_cause", "id": other, "confirmed": true },
+    ]);
+    cascade.change(ops).await;
     cascade.update("internal").await;
     cascade.edit(INDEX, "The index was never there.").await;
-    let open = json!([{ "type": "set_cause", "id": cascade.cause, "confirmed": false }]);
-    cascade.change(open).await;
     let file = cascade.file("internal").await;
-    assert!(!file.contains("## Findings") && !file.contains("The index was never there."));
+    assert!(
+        part(&file, "\n## Summary").contains("The index on sessions is missing"),
+        "{file}"
+    );
+
+    let reopen = |id: &str| json!([{ "type": "set_cause", "id": id, "confirmed": false }]);
+    // The other one stays, and nothing in the file names this one any more.
+    cascade.change(reopen(&cascade.cause.clone())).await;
+    let file = cascade.file("internal").await;
+    assert!(file.contains("The disk is full"), "{file}");
+    assert!(!file.contains("The index on sessions is missing"), "{file}");
+    assert!(!file.contains("The index was never there."), "{file}");
+
+    cascade.change(reopen(&other)).await;
+    let file = cascade.file("internal").await;
+    assert!(!file.contains("## Findings") && !file.contains("The disk is full"));
     let page = cascade.page().await;
     assert!(
         !page

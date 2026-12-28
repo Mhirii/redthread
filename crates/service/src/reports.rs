@@ -238,9 +238,9 @@ impl Service {
         let report = info_span!("write report").in_scope(|| write(&facts, words));
         let mut sections: Vec<StoredSection> = Vec::new();
         for said in Said::all(&report, version, &board) {
-            let Some(paragraph) = said.stored else {
+            if said.stored.is_none() {
                 continue;
-            };
+            }
             let place = Section::from(said.place);
             if sections.last().is_none_or(|it| it.place != place) {
                 let own = report.sections.iter().find(|it| it.place == *said.place);
@@ -253,9 +253,9 @@ impl Service {
             if let Some(section) = sections.last_mut() {
                 section.sentences.push(StoredSentence {
                     id: said.id,
-                    text: paragraph.text.clone(),
+                    text: said.text().to_owned(),
                     rests_on: said.written.rests_on.clone(),
-                    is_edited: paragraph.edited_by.is_some(),
+                    is_edited: said.current().is_some_and(|it| it.edited_by.is_some()),
                     instead: said.instead().map(str::to_owned),
                 });
             }

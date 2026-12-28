@@ -42,24 +42,32 @@ impl<'a> Said<'a> {
             .collect()
     }
 
-    pub fn text(&self) -> &'a str {
+    /// The stored paragraph, as long as everything that it rested on still counts. What it says
+    /// about a cause that was reopened must not be told any more.
+    pub fn current(&self) -> Option<&'a Paragraph> {
+        let counts = &self.written.rests_on;
         self.stored
+            .filter(|it| it.rests_on.iter().all(|card| counts.contains(card)))
+    }
+
+    pub fn text(&self) -> &'a str {
+        self.current()
             .map_or(&self.written.text, |paragraph| &paragraph.text)
     }
 
     /// What the writer would say now, when that isn't what it said back then.
     pub fn instead(&self) -> Option<&'a str> {
-        let was = self.stored?.fixed.as_ref();
+        let was = self.current()?.fixed.as_ref();
         (was != Some(&self.written.text)).then_some(&self.written.text)
     }
 
     /// `None` for one that isn't stored.
     pub fn reworded(&self, version: ReportVersion, board: &Board, wording: Wording) -> Option<Op> {
-        let stored = self.stored?;
+        self.stored?;
         let text = match wording {
             Wording::Own(text) => text.trim().to_owned(),
             Wording::Written => self.written.text.clone(),
-            Wording::StillTrue => stored.text.clone(),
+            Wording::StillTrue => self.text().to_owned(),
         };
         let place = self.place;
         Some(write_paragraph(

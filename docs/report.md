@@ -58,7 +58,7 @@ How each part looks and behaves is under "Report" in [HANDOFF.md](../design/HAND
 - A sentence that the report no longer has stays stored and shows nowhere. It is back when its cause is confirmed again.
 - One undo of the person who asked takes the whole update back.
 - **A sentence is marked** when it would be written differently now. A person can write their own, take the written one back, or say that it is still true. A sentence that is still true counts as theirs from then on.
-- **The file** has the stored sentences, and the written one where nothing is stored. Tables, titles and what is proven are always as they are now.
+- **The file** has the stored sentences, and the written one where nothing is stored, or where a card behind the stored one no longer counts, such as a cause that was reopened. Tables, titles and what is proven are always as they are now.
 - **The timezone** of whoever writes the report first stays that of the campaign, for both versions.
 
 **Client version**
