@@ -5,6 +5,7 @@ import { api } from "../api";
 import type { CampaignBoard } from "../api/board";
 import { campaignReportQuery, campaignQuery } from "../api/queries";
 import { newId } from "../board/ids";
+import type { SentenceWording } from "../generated/SentenceWording";
 import { text } from "../text/en";
 import { counted } from "../text/when";
 import { CantShow } from "../ui/CantShow";
@@ -42,7 +43,19 @@ export function OpenReport({ id, campaign, ...props }: Props) {
       return api.writeReport(id, { batch: newId(), version: "internal", timezone });
     },
     onSuccess: ({ seq: now }) => {
-      setSeq(now);
+      setSeq((before) => Math.max(before, now));
+    },
+    onError: (error) => {
+      toast({ message: whatWentWrong(error) });
+    },
+  });
+  const word = useMutation({
+    mutationFn: async ({ sentence, wording }: { sentence: string; wording: SentenceWording }) =>
+      api.wordSentence(id, sentence, { batch: newId(), version: "internal", wording }),
+    // Two at once would each start from the text before the other.
+    scope: { id: `report ${id}` },
+    onSuccess: ({ seq: now }) => {
+      setSeq((before) => Math.max(before, now));
     },
     onError: (error) => {
       toast({ message: whatWentWrong(error) });
@@ -71,8 +84,14 @@ export function OpenReport({ id, campaign, ...props }: Props) {
           },
         });
       }}
-      onEdit={null}
-      onKeep={() => {}}
+      onEdit={(sentence, said) => {
+        const wording: SentenceWording =
+          said === null ? { type: "written" } : { type: "own", text: said };
+        word.mutate({ sentence, wording });
+      }}
+      onKeep={(sentence) => {
+        word.mutate({ sentence, wording: { type: "still_true" } });
+      }}
       next={named.data ? <DownloadReport campaign={named.data} look="main" /> : null}
       {...props}
     />

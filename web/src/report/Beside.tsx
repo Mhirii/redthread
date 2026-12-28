@@ -62,7 +62,7 @@ function Asked({
   children,
   button,
 }: {
-  title?: string;
+  title?: string | undefined;
   children: string;
   button: ReactNode;
 }) {
@@ -176,16 +176,16 @@ function Overview({
 function AboutParagraph({
   campaign,
   sentence,
-  isFixed,
   ...actions
-}: { campaign: CampaignBoard; sentence: Sentence; isFixed: boolean } & Actions) {
-  const { id, rests_on, measured: isMeasured, changed, edited } = sentence;
+}: { campaign: CampaignBoard; sentence: Sentence } & Actions) {
+  const { id, rests_on, measured: isMeasured, changed, edited, instead } = sentence;
   const [only] = rests_on.length === 1 ? rests_on : [];
   const detail = only ? detailOf(campaign, only) : null;
   return (
     <>
-      {changed.length > 0 ? (
+      {changed.length > 0 || instead !== null ? (
         <Asked
+          title={instead === null ? undefined : words.instead}
           button={
             <Button
               onClick={() => {
@@ -196,17 +196,17 @@ function AboutParagraph({
             </Button>
           }
         >
-          {counted(words.restsOnChanged, changed.length)}
+          {instead ?? counted(words.restsOnChanged, changed.length)}
         </Asked>
       ) : null}
-      {isFixed && !edited ? null : <Quiet>{edited ? words.yours : words.click}</Quiet>}
-      {edited && !isFixed ? (
+      <Quiet>{edited ? words.yours : words.click}</Quiet>
+      {edited || instead !== null ? (
         <Button
           onClick={() => {
             actions.onUndo(id);
           }}
         >
-          {words.undo}
+          {edited ? words.undo : words.takeOver}
         </Button>
       ) : null}
       <div className="mt-6">
@@ -300,13 +300,11 @@ type Props = {
   sentence: string | null;
   heading: RefObject<HTMLHeadingElement | null>;
   onClient: ClientActions;
-  /** Nothing in the text can be changed. */
-  isFixed: boolean;
 } & Actions;
 
 /** What the text rests on, and what the editor has to know about it. */
 export function Beside(props: Props) {
-  const { campaign, report, card, sentence, heading, onClient, isFixed, ...actions } = props;
+  const { campaign, report, card, sentence, heading, onClient, ...actions } = props;
   const chosen = sentence === null ? undefined : report.written?.sentences[sentence];
   const kind = card ? kindOf(campaign, card) : null;
   return (
@@ -333,13 +331,7 @@ export function Beside(props: Props) {
       {card ? (
         <AboutCard campaign={campaign} card={card} {...actions} />
       ) : chosen ? (
-        <AboutParagraph
-          key={chosen.id}
-          campaign={campaign}
-          sentence={chosen}
-          isFixed={isFixed}
-          {...actions}
-        />
+        <AboutParagraph key={chosen.id} campaign={campaign} sentence={chosen} {...actions} />
       ) : report.client ? (
         <>
           {report.newRuns.length > 0 ? <News report={report} onUpdate={actions.onUpdate} /> : null}

@@ -107,9 +107,17 @@ function runOf(run: ReportedRun, sections: readonly ReportSection[]): RunReport 
 
 function writtenOf(campaign: CampaignBoard, { title, stats, sections, runs }: ReportPage): Written {
   const all = sections.flatMap(({ place, sentences }) =>
-    sentences.map(({ id, text: said, rests_on, edited }): [string, Sentence] => [
+    sentences.map(({ id, text: said, rests_on, edited, instead }): [string, Sentence] => [
       id,
-      { id, text: said, rests_on, edited, measured: place.type !== "how_we_tested", changed: [] },
+      {
+        id,
+        text: said,
+        rests_on,
+        edited,
+        measured: place.type !== "how_we_tested",
+        changed: [],
+        instead,
+      },
     ]),
   );
   const sentences = Object.fromEntries(all);
@@ -127,7 +135,13 @@ function writtenOf(campaign: CampaignBoard, { title, stats, sections, runs }: Re
     lead,
     stats,
     summary: told.filter((id) => id !== lead),
-    how: { says: how ? idsOf(how) : [], limits: [], scenarios: [], tables: how?.tables ?? [] },
+    how: {
+      // What only a person can say asks for it there.
+      says: how?.sentences.map(({ id }) => id) ?? [],
+      limits: [],
+      scenarios: [],
+      tables: how?.tables ?? [],
+    },
     runs: reported,
     compared: null,
     findings: sections.flatMap((section): Finding[] => {

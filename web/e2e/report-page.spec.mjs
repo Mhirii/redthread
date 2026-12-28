@@ -80,7 +80,7 @@ async function explained(page, email) {
 }
 
 const sentence = (page, said) =>
-  page.getByRole("article").getByRole("button", { name: said }).first();
+  page.getByRole("article").getByRole("textbox").filter({ hasText: said }).first();
 
 test("a report is written from the board, and a sentence shows what it rests on", async ({
   page,
@@ -136,4 +136,65 @@ test("a report is written from the board, and a sentence shows what it rests on"
   await expect(page.getByRole("heading", { name: CAUSE })).toBeVisible();
   await page.getByRole("link", { name: words.back }).click();
   await expect(page.getByRole("link", { name: words.title, exact: true })).toBeVisible();
+});
+
+test("own words stay after an update, and what changed is marked until someone says it's still true", async ({
+  page,
+  email,
+}) => {
+  test.slow();
+  const { campaign, change, symptom } = await explained(page, email);
+  await page.goto(`/campaigns/${campaign}/report`);
+  await button(page, words.empty.write).click();
+  const report = page.getByRole("article");
+  const beside = page.getByRole("complementary", { name: words.beside.label });
+  const field = (said) => report.getByRole("textbox").filter({ hasText: said });
+  const mine = "Nobody could log in, because the session store was full.";
+
+  await field(WHY).focus();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type(mine);
+  await page.keyboard.press("Escape");
+  await expect(beside).toContainText(words.beside.yours);
+  await page.reload();
+  await expect(field(mine)).toBeVisible();
+
+  // Another analysis measures something else.
+  const measured = {
+    metric: "error_rate",
+    value: { type: "share", ratio: 123_000 },
+    limit: { type: "share", ratio: 10_000 },
+    per_run: [],
+  };
+  await change({ type: "set_findings", id: symptom, measured, consequences: [] });
+  const marks = report.getByText(words.moved);
+  await expect(marks).toHaveCount(1);
+  await field("Login fails:").focus();
+  await expect(beside).toContainText("12.3%");
+  await expectAccessible(page);
+  await button(page, words.beside.stillTrue).click();
+  await expect(marks).toHaveCount(0);
+
+  const made = await page.request.post(`/api/campaigns/${campaign}/runs`, {
+    data: { name: null, kind: null },
+    headers: { Origin: new URL(page.url()).origin },
+  });
+  const { id: second } = await made.json();
+  await page.goto(`/runs/${second}`);
+  await choose(page, {
+    name: "results.jtl",
+    mimeType: "text/plain",
+    buffer: readFileSync(path.join(process.env.E2E_SCENARIOS, "clean-run", "results.jtl")),
+  });
+  const analysis = async () => (await page.request.get(`/api/runs/${second}/analysis`)).json();
+  await expect.poll(async () => (await analysis()).result, { timeout: 60_000 }).toBeTruthy();
+
+  await page.goto(`/campaigns/${campaign}/report`);
+  await expect(beside).toContainText(words.beside.newRun.replace("{run}", "Run 2"));
+  await expect(report.getByText("Run 2")).toHaveCount(0);
+  await button(page, words.beside.update).click();
+  await expect(beside).toContainText(words.beside.upToDate);
+  await expect(report.getByText("Run 2").first()).toBeVisible();
+  await expect(field(mine)).toBeVisible();
+  await expectAccessible(page);
 });

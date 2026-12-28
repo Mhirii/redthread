@@ -19,10 +19,11 @@ const PLAIN: Sentence = {
   measured: false,
   edited: false,
   changed: [],
+  instead: null,
 };
 
 /** A sentence that rests on cards, chosen, without a card, after a change, after one is gone,
- *  and two that can't be changed. */
+ *  one that would say something else now, one that nobody has written. */
 export function Paragraphs() {
   const editing: Editing = {
     campaign,
@@ -48,12 +49,10 @@ export function Paragraphs() {
         {...editing}
         sentence={{ ...PLAIN, id: "gone", rests_on: [gone], changed: [gone] }}
       />
-      <ReportParagraph {...editing} onEdit={null} sentence={{ ...PLAIN, id: "fixed" }} />
+      <ReportParagraph {...editing} sentence={{ ...PLAIN, id: "moved", instead: "It took 5 s." }} />
       <ReportParagraph
         {...editing}
-        onEdit={null}
-        current="read"
-        sentence={{ ...PLAIN, id: "read" }}
+        sentence={{ ...PLAIN, id: "missing", text: "", rests_on: [] }}
       />
     </>
   );

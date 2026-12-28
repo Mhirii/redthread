@@ -148,7 +148,7 @@ function write(campaign: CampaignBoard, { board, proven, says: saysWhy, version 
   const named = (names: readonly string[]) => names.map((name) => story.get(name)?.id ?? "");
   const sentences: Record<string, Sentence> = {};
   const say = (id: string, text: string, rests_on: NodeId[], measured = false) => {
-    sentences[id] = { id, text, rests_on, measured, edited: false, changed: [] };
+    sentences[id] = { id, text, rests_on, measured, edited: false, changed: [], instead: null };
     return id;
   };
   /** Says it only while everything behind it is proven. */

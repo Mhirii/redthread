@@ -17,6 +17,8 @@ export type Sentence = Pick<Paragraph, "id" | "text" | "rests_on"> & {
   edited: boolean;
   /** Cards behind it that changed since. */
   changed: NodeId[];
+  /** What it would say now, when that is something else than back then. */
+  instead: string | null;
 };
 
 export type ResultRow = {

@@ -19,8 +19,7 @@ export type Editing = {
   onEnter: (sentence: string) => void;
   /** From the paragraph to what stands beside the report. */
   onLeave: () => void;
-  /** Null while nothing can be changed. */
-  onEdit: ((sentence: string, text: string) => void) | null;
+  onEdit: (sentence: string, text: string) => void;
   /** Shows a card beside the text. */
   onSource: (card: string) => void;
 };
@@ -41,7 +40,7 @@ export function ReportParagraph(props: Props) {
     const next = field.innerText.trim();
     // A paragraph without words would only be a gap.
     if (next === "") field.textContent = sentence.text;
-    else if (next !== sentence.text) onEdit?.(sentence.id, next);
+    else if (next !== sentence.text) onEdit(sentence.id, next);
   });
   // Nobody hears a field lose the focus when its page goes away.
   useLayoutEffect(
@@ -51,9 +50,9 @@ export function ReportParagraph(props: Props) {
     [],
   );
   if (!sentence) return null;
-  const { id, text: written, rests_on, changed } = sentence;
+  const { id, text: written, rests_on, changed, instead } = sentence;
   const [first] = changed;
-  const isMarked = first !== undefined;
+  const isMarked = first !== undefined || instead !== null;
   const leave = (event: KeyboardEvent) => {
     if (event.key !== "Escape") return;
     event.preventDefault();
@@ -75,38 +74,24 @@ export function ReportParagraph(props: Props) {
         lead ? "title text-2xl" : "text-lg"
       } ${current === id ? "tint-hover" : ""} ${isMarked ? "border-l-3 border-symptom pl-3.25" : ""}`}
     >
-      {onEdit ? (
-        <span
-          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- fields can't stand in a line with what follows them
-          role="textbox"
-          aria-multiline="true"
-          aria-label={words.paragraph}
-          tabIndex={0}
-          contentEditable="plaintext-only"
-          suppressContentEditableWarning
-          spellCheck={false}
-          onFocus={() => {
-            onEnter(id);
-          }}
-          onBlur={save}
-          className="whitespace-pre-line outline-none"
-        >
-          {written}
-        </span>
-      ) : (
-        <button
-          type="button"
-          // Or Safari's Tab key skips it.
-          tabIndex={0}
-          aria-expanded={current === id}
-          onClick={() => {
-            onEnter(id);
-          }}
-          className="inline cursor-pointer rounded-s text-left whitespace-pre-line"
-        >
-          {written}
-        </button>
-      )}
+      <span
+        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- fields can't stand in a line with what follows them
+        role="textbox"
+        aria-multiline="true"
+        aria-label={words.paragraph}
+        tabIndex={0}
+        contentEditable="plaintext-only"
+        suppressContentEditableWarning
+        spellCheck={false}
+        onFocus={() => {
+          onEnter(id);
+        }}
+        onBlur={save}
+        data-empty={written === "" ? words.missing : undefined}
+        className="whitespace-pre-line outline-none"
+      >
+        {written}
+      </span>
       {(sources ? rests_on : []).slice(0, MOST_SOURCES).map((card) => {
         const kind = kindOf(campaign, card);
         if (!kind || kind === "evidence") return null;
@@ -127,9 +112,11 @@ export function ReportParagraph(props: Props) {
       })}
       {isMarked ? (
         <p className="mt-1 font-ui text-sm font-medium text-symptom">
-          {kindOf(campaign, first)
-            ? fill(words.changed, { card: titleOf(campaign, first) })
-            : words.gone}
+          {first === undefined
+            ? words.moved
+            : kindOf(campaign, first)
+              ? fill(words.changed, { card: titleOf(campaign, first) })
+              : words.gone}
         </p>
       ) : null}
     </div>

@@ -28,6 +28,7 @@ Known gaps left for later, one line each.
 - **Incidents in the client's file** (`crates/report/src/results.rs`): it names them all, also those whose cards are internal.
 - **Publishing a cause** (`web/src/board/detail.ts`): the question before it doesn't name a thread that a client then sees across an internal hypothesis.
 - **Limits without a cause** (`web/src/ui/ReportFileDialog.tsx`): the dialog counts what only the client can't see, and not the limits that nothing explains at all.
+- **Typing again before a sentence is saved** (`web/src/report/ReportParagraph.tsx`): the answer to the first save puts that text back, and what was typed in between is gone.
 
 ## Detection
 

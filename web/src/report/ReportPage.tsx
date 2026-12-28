@@ -182,7 +182,7 @@ type Props = {
   /** Writes it, or brings it up to date. */
   onWrite: () => void;
   /** Null goes back to what was written. */
-  onEdit: ((sentence: string, text: string | null) => void) | null;
+  onEdit: (sentence: string, text: string | null) => void;
   onKeep: (sentence: string) => void;
   /** Shows a card on the board. */
   onOpen: (card: string) => void;
@@ -374,7 +374,6 @@ export function ReportPage(props: Props) {
             sentence={sentence}
             heading={heading}
             onClient={onClient}
-            isFixed={onEdit === null}
             onUpdate={() => {
               onWrite();
               toHeading();
@@ -384,7 +383,7 @@ export function ReportPage(props: Props) {
               toHeading();
             }}
             onUndo={(id) => {
-              onEdit?.(id, null);
+              onEdit(id, null);
               toHeading();
             }}
             onSource={show}

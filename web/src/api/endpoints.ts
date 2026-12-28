@@ -36,6 +36,7 @@ import type { StepOnBoard } from "../generated/StepOnBoard";
 import type { Stepped } from "../generated/Stepped";
 import type { TokenSettings } from "../generated/TokenSettings";
 import type { Unexplained } from "../generated/Unexplained";
+import type { WordSentence } from "../generated/WordSentence";
 import type { Workspace } from "../generated/Workspace";
 import { READING_WAITS } from "../theme/times";
 import type { WriteReport } from "../generated/WriteReport";
@@ -133,6 +134,14 @@ export function createApi(client: Client) {
     /** The first time and for each update. */
     writeReport: async (campaign: string, body: WriteReport) =>
       read<Changed>(await client("POST", `/api/campaigns/${of(campaign)}/report`, body)),
+    wordSentence: async (campaign: string, sentence: string, body: WordSentence) =>
+      read<Changed>(
+        await client(
+          "PUT",
+          `/api/campaigns/${of(campaign)}/report/sentences/${of(sentence)}`,
+          body,
+        ),
+      ),
     unexplained: async (campaign: string) =>
       read<Unexplained>(await client("GET", `/api/campaigns/${of(campaign)}/report/unexplained`)),
     runs: async (campaign: string) =>

@@ -765,6 +765,8 @@
     "source": "Source: {kind}, {name}",
     "changed": "\"{card}\" changed on the board. Check this sentence.",
     "gone": "A card behind this is gone. Check this sentence.",
+    "moved": "The numbers or cards behind this changed. Check this sentence.",
+    "missing": "What was it tested on? Click here to describe the environment.",
     "how": {
       "label": "Scenarios",
       "scenario": "Scenario",
@@ -856,7 +858,9 @@
         "one": "It rests on a card that changed.",
         "many": "It rests on {count} cards that changed."
       },
+      "instead": "It would say something else now",
       "stillTrue": "Still true",
+      "takeOver": "Take the new text",
       "undo": "Back to the written text",
       "restsOn": "It rests on",
       "measured": "Straight from the measurements",
