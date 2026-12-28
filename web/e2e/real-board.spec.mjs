@@ -436,8 +436,11 @@ test("the work on a board, by keyboard, is there after a reload", async ({ page,
   await button(page, words.adding.card.open).press("Enter");
   await button(page, words.kinds.note).press("Enter");
   await page.getByLabel(words.adding.card.asks.note, { exact: true }).fill("Ask about it");
+  // The card shows before the server has it, and a reload would stop it on its way.
+  const stored = page.waitForResponse((reply) => reply.url().endsWith("/board/changes"));
   await page.keyboard.press("Enter");
   await expect(card(page, "Ask about it")).toHaveAttribute("aria-label", /Private\.$/);
+  expect((await stored).status()).toBe(200);
 
   await page.reload();
   await expect(page.getByRole("heading", { name: "Checkout crawls" })).toBeVisible();
@@ -537,7 +540,7 @@ test("someone who may only look sees what is shared, and nothing to change it", 
   await change({ type: "add_problem", id: randomUUID(), name: "Login fails", place: null });
   await expect(panel).not.toContainText("Twenty connections.");
   await change({ type: "verify", item: item(shown) });
-  await panel.getByRole("tab", { name: tab.evidence }).click();
+  await panel.getByRole("tab", { name: tab.measurements }).click();
   await expect(panel).toContainText("Twenty connections.");
   await change({ type: "set_level", item: item(shown), level: "internal" });
   await expect(theirs.getByText(words.nothingShared)).toBeVisible();
