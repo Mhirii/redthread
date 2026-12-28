@@ -6,8 +6,8 @@ use jiff::{SignedDuration, Timestamp};
 
 use crate::random::Random;
 use crate::script::{
-    AUTHORIZATION, HOST, Http, Kind, NOT_FOUND, PRODUCTS, Sampler, Step, THINK_BASE, THINK_RANGE,
-    TOKEN, ThreadGroup, USERS, WAREHOUSES,
+    AUTHORIZATION, Extract, HOST, Http, Kind, NOT_FOUND, PRODUCTS, Sampler, Step, THINK_BASE,
+    THINK_RANGE, TOKEN, ThreadGroup, USERS, WAREHOUSES,
 };
 
 /// Median of a request refused for lack of a token.
@@ -72,6 +72,7 @@ pub(crate) struct Row {
     pub connect: SignedDuration,
     pub group: usize,
     pub thread: u32,
+    pub iteration: u64,
 }
 
 pub(crate) struct Thread {
@@ -85,6 +86,16 @@ pub(crate) struct Run {
     /// In the order JMeter writes them.
     pub rows: Vec<Row>,
     pub threads: Vec<Thread>,
+    /// How often each element never ran because an error ended the iteration.
+    pub skipped: BTreeMap<String, u64>,
+}
+
+/// What a thread does after a step.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Next {
+    Step,
+    Loop,
+    Stop,
 }
 
 pub(crate) fn run(
@@ -96,6 +107,7 @@ pub(crate) fn run(
     let mut run = Run {
         rows: Vec::new(),
         threads: Vec::new(),
+        skipped: BTreeMap::new(),
     };
     for (group_index, group) in groups.iter().enumerate() {
         let end = begin.checked_add(group.duration)?;
@@ -114,15 +126,18 @@ pub(crate) fn run(
                 fault: fault.filter(|fault| group_index == 0 && number <= fault.threads),
                 connected: false,
                 rows: Vec::new(),
+                next_loop: group.next_loop,
+                skipped: &mut run.skipped,
             };
             worker.run(group)?;
             let last = worker.rows.iter().map(|row| row.finish).max();
+            let mut rows = worker.rows;
             run.threads.push(Thread {
                 group: group_index,
                 start,
                 stop: last.map_or(end, |last| end.max(last)),
             });
-            run.rows.append(&mut worker.rows);
+            run.rows.append(&mut rows);
         }
     }
     // Stable, so each thread's rows keep their order.
@@ -142,20 +157,23 @@ struct Worker<'a> {
     fault: Option<&'a LoginFault>,
     connected: bool,
     rows: Vec<Row>,
+    next_loop: bool,
+    skipped: &'a mut BTreeMap<String, u64>,
 }
 
 impl Worker<'_> {
     fn run(&mut self, group: &ThreadGroup) -> Result<(), jiff::Error> {
         for iteration in 1_u64.. {
             self.read_data_sets(group, iteration);
-            for step in &group.steps {
-                let running = match step {
+            for (at, step) in group.steps.iter().enumerate() {
+                let next = match step {
                     Step::Sampler(one) => match self.sample(one, iteration)? {
                         Some(row) => {
+                            let next = self.after(row.as_ref());
                             self.rows.extend(row);
-                            true
+                            next
                         }
-                        None => false,
+                        None => Next::Stop,
                     },
                     Step::Transaction {
                         name,
@@ -163,12 +181,45 @@ impl Worker<'_> {
                         samplers,
                     } => self.transaction(name, *parent_sample, samplers, iteration)?,
                 };
-                if !running {
-                    return Ok(());
+                match next {
+                    Next::Step => {}
+                    Next::Loop => {
+                        self.skip(&group.steps[at + 1..]);
+                        break;
+                    }
+                    Next::Stop => return Ok(()),
                 }
             }
         }
         Ok(())
+    }
+
+    fn after(&self, row: Option<&Row>) -> Next {
+        if self.next_loop && row.is_some_and(|row| !row.success) {
+            Next::Loop
+        } else {
+            Next::Step
+        }
+    }
+
+    fn skip(&mut self, steps: &[Step]) {
+        for step in steps {
+            match step {
+                Step::Sampler(one) => self.skip_samplers("", std::slice::from_ref(one)),
+                Step::Transaction { name, samplers, .. } => {
+                    let element = format!("{} > {name}", self.path);
+                    *self.skipped.entry(element).or_default() += 1;
+                    self.skip_samplers(&format!(" > {name}"), samplers);
+                }
+            }
+        }
+    }
+
+    fn skip_samplers(&mut self, inside: &str, samplers: &[Sampler]) {
+        for one in samplers.iter().filter(|one| one.enabled) {
+            let element = format!("{}{inside} > {}", self.path, one.name);
+            *self.skipped.entry(element).or_default() += 1;
+        }
     }
 
     /// A simplification of the shared CSV files: rows are dealt out by thread and iteration.
@@ -219,6 +270,7 @@ impl Worker<'_> {
             connect: SignedDuration::ZERO,
             group: self.group,
             thread: self.number,
+            iteration,
         };
         match &one.kind {
             Kind::Groovy { sets, .. } => {
@@ -266,6 +318,17 @@ impl Worker<'_> {
             .unwrap_or(u32::MAX);
         row.url = Some(format!("https://{HOST}{path}"));
         if let Some(extract) = &http.extract {
+            if !row.success
+                && matches!(
+                    extract,
+                    Extract::Regex {
+                        keeps_old: true,
+                        ..
+                    }
+                )
+            {
+                return;
+            }
             let value = match (row.success, extract.variable()) {
                 (false, _) => NOT_FOUND.to_owned(),
                 (true, TOKEN) => format!("tok-{}-{iteration}", self.number),
@@ -288,40 +351,51 @@ impl Worker<'_> {
             .is_some_and(|fault| fault.from <= start && start < fault.until);
         if logs_in && failing {
             Status::ServerError
-        } else if http.auth && self.variables.get(TOKEN).is_none_or(|t| t == NOT_FOUND) {
+        } else if http.auth
+            && !http.open
+            && self.variables.get(TOKEN).is_none_or(|t| t == NOT_FOUND)
+        {
             Status::Unauthorized
         } else {
             Status::Ok
         }
     }
 
-    /// Returns whether the thread goes on.
     fn transaction(
         &mut self,
         name: &str,
         parent_sample: bool,
         samplers: &[Sampler],
         iteration: u64,
-    ) -> Result<bool, jiff::Error> {
+    ) -> Result<Next, jiff::Error> {
         let begin = self.now;
         let outside = self.path.len();
         self.path.push_str(" > ");
         self.path.push_str(name);
         let mut children = Vec::new();
-        let mut running = true;
-        for one in samplers {
-            match self.sample(one, iteration)? {
-                Some(row) => children.extend(row),
-                None => {
-                    running = false;
-                    break;
+        let mut next = Next::Step;
+        for (at, one) in samplers.iter().enumerate() {
+            next = match self.sample(one, iteration)? {
+                Some(row) => {
+                    let next = self.after(row.as_ref());
+                    children.extend(row);
+                    next
                 }
+                None => Next::Stop,
+            };
+            if next == Next::Loop {
+                self.skip_samplers("", &samplers[at + 1..]);
+            }
+            if next != Next::Step {
+                break;
             }
         }
+        // JMeter finishes the controller's row before it starts the next loop.
+        let running = next != Next::Stop;
         let summary = if parent_sample {
-            Some(self.parent(name, begin, running, &children)?)
+            Some(self.parent(name, begin, running, &children, iteration)?)
         } else {
-            self.total(name, begin, running, &children)?
+            self.total(name, begin, running, &children, iteration)?
         };
         self.path.truncate(outside);
         // A parent sample is written before the requests under it, any other total after them.
@@ -337,7 +411,7 @@ impl Worker<'_> {
             self.rows.append(&mut children);
             self.rows.extend(summary);
         }
-        Ok(running)
+        Ok(next)
     }
 
     /// The row after the requests, or none when no request ran.
@@ -347,6 +421,7 @@ impl Worker<'_> {
         begin: Timestamp,
         complete: bool,
         children: &[Row],
+        iteration: u64,
     ) -> Result<Option<Row>, jiff::Error> {
         let Some(last) = children.last() else {
             return Ok(None);
@@ -367,7 +442,7 @@ impl Worker<'_> {
             success: failing == 0,
             latency: sum(children, |row| row.latency),
             connect: sum(children, |row| row.connect),
-            ..self.transaction_row(name, children)
+            ..self.transaction_row(name, children, iteration)
         }))
     }
 
@@ -378,8 +453,9 @@ impl Worker<'_> {
         begin: Timestamp,
         complete: bool,
         children: &[Row],
+        iteration: u64,
     ) -> Result<Row, jiff::Error> {
-        let row = self.transaction_row(name, children);
+        let row = self.transaction_row(name, children, iteration);
         let Some(last) = children.last() else {
             return Ok(Row {
                 start: begin,
@@ -424,7 +500,7 @@ impl Worker<'_> {
     }
 
     /// What every controller row has in common.
-    fn transaction_row(&self, name: &str, children: &[Row]) -> Row {
+    fn transaction_row(&self, name: &str, children: &[Row], iteration: u64) -> Row {
         Row {
             start: self.now,
             elapsed: SignedDuration::ZERO,
@@ -445,6 +521,7 @@ impl Worker<'_> {
             connect: SignedDuration::ZERO,
             group: self.group,
             thread: self.number,
+            iteration,
         }
     }
 

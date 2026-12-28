@@ -2,6 +2,8 @@
 
 use jiff::SignedDuration;
 
+use crate::Twist;
+
 pub(crate) const HOST: &str = "shop.example.test";
 pub(crate) const NOT_FOUND: &str = "NOT_FOUND";
 pub(crate) const TOKEN: &str = "token";
@@ -41,6 +43,8 @@ pub(crate) struct ThreadGroup {
     pub threads: u32,
     pub ramp_up: SignedDuration,
     pub duration: SignedDuration,
+    /// A failed request ends the iteration. Otherwise the thread goes on.
+    pub next_loop: bool,
     pub steps: Vec<Step>,
 }
 
@@ -73,6 +77,8 @@ pub(crate) struct Http {
     pub path: &'static str,
     /// Sends the token in a Header Manager of its own.
     pub auth: bool,
+    /// Answers without a token too.
+    pub open: bool,
     pub body: Option<&'static str>,
     pub extract: Option<Extract>,
     pub median: SignedDuration,
@@ -87,6 +93,8 @@ pub(crate) enum Extract {
     Regex {
         variable: &'static str,
         regex: &'static str,
+        /// Without a default value, the variable keeps its old one when nothing is found.
+        keeps_old: bool,
     },
 }
 
@@ -103,6 +111,7 @@ fn get(path: &'static str, median_ms: i64, response_bytes: u32) -> Http {
         method: "GET",
         path,
         auth: false,
+        open: false,
         body: None,
         extract: None,
         median: SignedDuration::from_millis(median_ms),
@@ -138,11 +147,11 @@ fn transaction(name: &'static str, parent_sample: bool, samplers: Vec<Sampler>) 
     }
 }
 
-pub(crate) fn thread_groups() -> Vec<ThreadGroup> {
-    vec![shoppers(), stock_feed()]
+pub(crate) fn thread_groups(twist: Twist) -> Vec<ThreadGroup> {
+    vec![shoppers(twist), stock_feed()]
 }
 
-fn shoppers() -> ThreadGroup {
+fn shoppers(twist: Twist) -> ThreadGroup {
     let cart_reference = Sampler {
         name: "Set cart reference",
         enabled: true,
@@ -160,9 +169,17 @@ fn shoppers() -> ThreadGroup {
         )
     };
     let session = Http {
-        extract: Some(Extract::Json {
-            variable: TOKEN,
-            path: "$.token",
+        extract: Some(if twist.keeps_token {
+            Extract::Regex {
+                variable: TOKEN,
+                regex: r#""token"\s*:\s*"([^"]+)""#,
+                keeps_old: true,
+            }
+        } else {
+            Extract::Json {
+                variable: TOKEN,
+                path: "$.token",
+            }
         }),
         ..post(
             "/api/session",
@@ -175,6 +192,7 @@ fn shoppers() -> ThreadGroup {
         extract: Some(Extract::Regex {
             variable: "orderId",
             regex: r#""orderId"\s*:\s*"([^"]+)""#,
+            keeps_old: false,
         }),
         ..with_token(post(
             "/api/cart/items",
@@ -184,11 +202,17 @@ fn shoppers() -> ThreadGroup {
         ))
     };
 
+    let account = Http {
+        open: twist.open_account,
+        ..with_token(get("/api/me", 30, 760))
+    };
+
     ThreadGroup {
         name: "TG_01 - Shoppers",
         threads: 30,
         ramp_up: SignedDuration::from_secs(120),
         duration: SignedDuration::from_mins(20),
+        next_loop: twist.next_loop,
         steps: vec![
             Step::Sampler(cart_reference),
             Step::Sampler(old_login),
@@ -215,7 +239,7 @@ fn shoppers() -> ThreadGroup {
                 "T03_My account",
                 true,
                 vec![
-                    sampler("GET /api/me", with_token(get("/api/me", 30, 760))),
+                    sampler("GET /api/me", account),
                     sampler(
                         "GET /api/orders?status=open&page=1",
                         with_token(get("/api/orders?status=open&page=1", 120, 4_470)),
@@ -250,6 +274,7 @@ fn stock_feed() -> ThreadGroup {
         threads: 5,
         ramp_up: SignedDuration::from_secs(20),
         duration: SignedDuration::from_mins(20),
+        next_loop: false,
         steps: vec![Step::Sampler(sampler(
             "GET /api/stock/${warehouse}",
             get("/api/stock/${warehouse}", 20, 340),

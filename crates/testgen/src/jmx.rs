@@ -193,7 +193,12 @@ fn think_timer(xml: &mut Xml) -> io::Result<()> {
 fn thread_group(xml: &mut Xml, group: &ThreadGroup) -> io::Result<()> {
     let tag = "ThreadGroup";
     element(xml, tag, "ThreadGroupGui", group.name, true, |xml| {
-        string(xml, "ThreadGroup.on_sample_error", "continue")?;
+        let on_error = if group.next_loop {
+            "startnextloop"
+        } else {
+            "continue"
+        };
+        string(xml, "ThreadGroup.on_sample_error", on_error)?;
         xml.create_element("elementProp")
             .with_attributes([
                 ("name", "ThreadGroup.main_controller"),
@@ -347,14 +352,23 @@ fn extractor(xml: &mut Xml, extract: &Extract) -> io::Result<()> {
                 )
             })?;
         }
-        Extract::Regex { variable, regex } => {
+        Extract::Regex {
+            variable,
+            regex,
+            keeps_old,
+        } => {
+            let default = if *keeps_old {
+                ""
+            } else {
+                crate::script::NOT_FOUND
+            };
             let (tag, gui) = ("RegexExtractor", "RegexExtractorGui");
             element(xml, tag, gui, &name, true, |xml| {
                 string(xml, "RegexExtractor.useHeaders", "false")?;
                 string(xml, "RegexExtractor.refname", variable)?;
                 string(xml, "RegexExtractor.regex", regex)?;
                 string(xml, "RegexExtractor.template", "$1$")?;
-                string(xml, "RegexExtractor.default", crate::script::NOT_FOUND)?;
+                string(xml, "RegexExtractor.default", default)?;
                 string(xml, "RegexExtractor.match_number", "1")
             })?;
         }

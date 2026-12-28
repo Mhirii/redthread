@@ -5,12 +5,12 @@ use std::io::{BufWriter, Write};
 use jiff::SignedDuration;
 
 use crate::output::{self, JTL_HEADER};
-use crate::{Error, RUN_LENGTH, Scenario, simulated};
+use crate::{Error, RUN_LENGTH, Scenario, Twist, simulated};
 
 /// Writes the login cascade's rows over and over, each repeat one run later than the one
 /// before, until the first whole line at or past `bytes`. Memory doesn't grow with `bytes`.
 pub fn write_big(seed: u64, bytes: u64, out: &mut impl Write) -> Result<(), Error> {
-    let simulated = simulated(Scenario::LoginCascade, seed)?;
+    let simulated = simulated(Scenario::LoginCascade, seed, Twist::default())?;
     // Only the time differs between repeats, so the rest of each line is built once.
     let mut lines = Vec::with_capacity(simulated.run.rows.len());
     for row in &simulated.run.rows {

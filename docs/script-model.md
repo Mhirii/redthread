@@ -21,11 +21,22 @@ The JMX says how the test was meant to work. The JTL says what happened. Redthre
 
 For each request, work out:
 
-- which variables it sets, through Regex, JSON, Boundary and XPath extractors (CSS and JMESPath too)
-- which variables it reads, by finding every `${name}` in its URL, headers and body
+- which variables it sets, through Regex, JSON, Boundary and XPath extractors (CSS and JMESPath too), and through scripts
+- which variables it reads, by finding every `${name}` in its URL, headers and body, and `vars.get("name")` in its scripts
 - therefore which requests and user actions depend on it, and which ones will fail if it fails
 
 Extractors apply by JMeter scope: one placed at controller level runs for every sampler under it. Variables from a CSV Data Set or User Defined Variables have no producing request, so they create no dependency.
+
+For each variable a request reads, walk back through its thread group:
+
+- **The nearest request that always runs and always replaces the value is the source.** One that may not run (in an If, Once Only or similar), or that can leave the old value, counts too but doesn't hide the ones before it.
+- **A failed extractor can leave the old value.** Regex, Boundary and CSS do when they have no default value. The others empty the variable.
+- **Later in the script** counts only when a loop inside the thread group holds both.
+- **Scripts and ForEach Controllers pass a value on.** When a script makes `authHeader` from the login's `token`, whoever reads `authHeader` needs the login.
+- **Threads never share variables**, so nothing crosses thread groups.
+- **A variable that nothing sets before it is read** is listed with its reader. So is one from a CSV file whose names aren't in the script.
+- **Managers combine as in JMeter.** The closest header with a name wins, the closest default fills what is empty, and of Cookie and Authorization Managers only the outermost counts.
+- **At most 100,000 dependencies.** Reads after that are counted, not followed.
 
 The thread group's "action after a sampler error" matters too. If it starts the next loop, dependent requests don't fail, they never run. Count those as skipped, not as healthy.
 
@@ -33,8 +44,9 @@ The thread group's "action after a sampler error" matters too. If it starts the 
 
 Login fails, the token is empty, and the next thirty requests return 401. The board shows one symptom, "Login failed", with the other thirty stacked under it as consequences.
 
-- Attribute a failure to an earlier one only within the same thread and iteration, and only along a dependency.
-- The JTL doesn't record the iteration, so infer it from sample order within a thread.
+- Attribute a failure to an earlier one only within the same thread and iteration, and only along a dependency. One exception: a request that doesn't run every time, such as a login in a Once Only Controller, counts with its last run in the thread.
+- The JTL doesn't record the iteration, so infer it from sample order within a thread. A row that comes at or before the previous one in the script starts a new iteration, except when a loop repeats it, or a controller mixes the order and it hasn't run yet. A loop repeats up to its count. One that the command line can change, as in `${__P(loops,1)}`, counts as unknown. After an error that starts the next loop, so does the next row.
+- Two iterations look like one when nothing in the rows shows where the first ends, as in a script that is only a loop of unknown length, or only an Interleave or Random Controller.
 - Don't attribute when unrelated requests fail at the same time. That looks like a general outage, not a cascade.
 - SLA error rates still use every failed request. Show the rate without consequences next to it, never instead of it.
 
@@ -42,16 +54,23 @@ Login fails, the token is empty, and the next thirty requests return 401. The bo
 
 If the model says B depends on A, the JTL should show B failing right after A fails in the same thread. Compare B's failure rate after A fails with its rate after A succeeds.
 
-- It matches: the dependency is marked consistent.
-- It doesn't: it is marked contradicted and shown, because the model is wrong somewhere.
-- A never failed: it stays not tested.
+| Runs of B | Result |
+|---|---|
+| Fewer than 5 after A failed, or none after it succeeded | Not tested |
+| B fails in less than half of those after A failed | Contradicted, and shown: the model is wrong somewhere, or B doesn't really need the value |
+| In at least half, and at least twice as often as after A succeeded | Consistent |
+| In at least half, but nearly as often after A succeeded | Not tested, because B fails anyway |
+
+- The counts are kept with the result, for each run. Several JTLs of a run are checked one by one and added up.
+- A run of B is left out when something else set the variable since A ran (B itself too, as when each page gives the address of the next), or when A failed and left the old value.
+- Without the thread column nothing can be checked, and the rows without one are counted.
 
 ## AI step
 
 Code runs first and does everything it can. What is left goes to the AI, mostly JSR223 scripts:
 
-- Simple `vars.put("name", ...)` calls are caught by pattern matching and marked as guessed.
-- Anything else becomes a gap. The AI sees only that script and its neighbours, not the whole JMX.
+- Simple `vars.put("name", ...)` and `vars.get("name")` calls are caught by pattern matching and marked as guessed.
+- Any other use of variables becomes a gap, next to what was recognised: a name put together at run time, `vars` handed to something else, a language we don't read, or a script in a file of its own. A script that never touches variables is not a gap. The AI sees only that script and its neighbours, not the whole JMX.
 - AI answers are guesses with their own line style until the JTL check or a human confirms them.
 - Cache answers by a hash of the script content, so the same script isn't analysed again for every run in a campaign.
 - Without a built-in AI, gaps wait in the MCP queue for an agent such as Claude Code. A gap reaches the user only if it passes the rule in [Asking the user](#asking-the-user).

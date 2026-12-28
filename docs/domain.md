@@ -317,20 +317,32 @@ pub enum Provenance { Static, Pattern, Ai { agent: String }, Human }
 
 pub enum JtlCheck { NotTested, Consistent, Contradicted }
 
-/// `to` reads a variable that `from` sets.
+/// `to` reads a variable that `from` sets, itself or through a script.
 pub struct Dependency {
-    pub id: DependencyId,
+    pub id: DependencyId, // from both elements and the variable
     pub from: ElementId,
     pub to: ElementId,
-    pub variable: String,
+    pub variable: String, // the one `to` reads
     pub provenance: Provenance,
-    pub jtl_check: JtlCheck,
 }
+
+/// What one run says about a dependency. Two runs can share a JMX, so it's kept per run.
+/// `JtlCheck` is worked out from the counts.
+pub struct Outcomes { pub runs: u64, pub failed: u64 }
+
+pub struct DependencyCheck {
+    pub dependency: DependencyId,
+    pub after_failure: Outcomes, // of `to`, after `from` failed
+    pub after_success: Outcomes,
+}
+
+/// Times that `element` never ran because `because_of` failed and ended the iteration.
+pub struct Skipped { pub element: ElementId, pub because_of: ElementId, pub times: u64 }
 
 /// Something code could not work out, e.g. what a Groovy script sets.
 pub struct ScriptGap {
     pub element: ElementId,
     pub content_hash: String, // cache key for the answer
-    pub excerpt: String,      // secrets already scrubbed
+    pub excerpt: String,      // secrets already scrubbed, at most 64 kB, empty for a script in a file
 }
 ```

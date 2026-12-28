@@ -36,13 +36,27 @@ impl<'a> Variables<'a> {
         }
     }
 
-    /// The text without its references. `None` when only the test knew one of them.
-    pub(crate) fn resolve(&self, text: &str) -> Option<String> {
-        let mut steps = STEPS;
-        self.expand(text, DEPTH, &mut steps)
+    pub(crate) fn names(&self) -> impl Iterator<Item = &'a str> {
+        self.values.keys().copied()
     }
 
-    fn expand(&self, text: &str, depth: usize, steps: &mut usize) -> Option<String> {
+    /// The text without its references. `None` when only the test knew one of them.
+    pub(crate) fn resolve(&self, text: &str) -> Option<String> {
+        self.expand(text, true, DEPTH, &mut STEPS.clone())
+    }
+
+    /// The same, and `None` too when the command line may have given another value.
+    pub(crate) fn resolve_fixed(&self, text: &str) -> Option<String> {
+        self.expand(text, false, DEPTH, &mut STEPS.clone())
+    }
+
+    fn expand(
+        &self,
+        text: &str,
+        defaults: bool,
+        depth: usize,
+        steps: &mut usize,
+    ) -> Option<String> {
         *steps = steps.checked_sub(1)?;
         let depth = depth.checked_sub(1)?;
         self.read.set(self.read.get().saturating_add(text.len()));
@@ -55,10 +69,11 @@ impl<'a> Variables<'a> {
                 Piece::Text(text) => whole.push_str(&text),
                 Piece::Reference(inside) => {
                     let value = match inside.strip_prefix("__") {
-                        Some(call) => default(call)?,
+                        Some(call) if defaults => default(call)?,
+                        Some(_) => return None,
                         None => self.values.get(inside)?,
                     };
-                    whole.push_str(&self.expand(value, depth, steps)?);
+                    whole.push_str(&self.expand(value, defaults, depth, steps)?);
                 }
             }
             if whole.len() > LENGTH {
@@ -95,7 +110,7 @@ fn default(call: &str) -> Option<&str> {
 }
 
 /// Splits at the commas that aren't inside a reference.
-fn arguments(text: &str) -> Vec<&str> {
+pub(crate) fn arguments(text: &str) -> Vec<&str> {
     let mut found = Vec::new();
     let mut inside = 0_usize;
     let mut start = 0;
@@ -130,6 +145,7 @@ mod tests {
             ("twice", "${more}${more}"),
             ("more", "${twice}${twice}"),
             ("secret", REMOVED),
+            ("loops", "${__P(loops,1)}"),
         ]);
         let variables = Variables {
             values,
@@ -153,6 +169,14 @@ mod tests {
         ];
         for (text, expected) in cases {
             assert_eq!(variables.resolve(text).as_deref(), expected, "{text}");
+        }
+        for (text, expected) in [
+            ("${again}0", Some("250")),
+            ("${__P(threads,10)}", None),
+            ("${loops}", None),
+        ] {
+            let found = variables.resolve_fixed(text);
+            assert_eq!(found.as_deref(), expected, "{text}");
         }
     }
 

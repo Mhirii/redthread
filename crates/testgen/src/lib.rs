@@ -1,5 +1,6 @@
 //! Synthetic JMX, JTL and metrics with known faults.
 
+use std::collections::BTreeMap;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -31,6 +32,27 @@ pub enum Scenario {
     CleanRun,
     /// Login fails for some threads, and the requests using its token return 401.
     LoginCascade,
+}
+
+/// Changes to [`Scenario::LoginCascade`]. The default changes nothing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Twist {
+    /// The shoppers start the next loop after an error.
+    pub next_loop: bool,
+    /// `GET /api/me` sends the token, but answers without one too.
+    pub open_account: bool,
+    /// The login's extractor has no default value, so a failed login leaves the old token.
+    pub keeps_token: bool,
+}
+
+/// What [`twisted`] knows about its own run.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Truth {
+    /// The iteration of each row of the results, from 1 in each thread.
+    pub iterations: Vec<u64>,
+    /// How often each element, named from the thread group down, never ran because an error
+    /// ended the iteration.
+    pub skipped: BTreeMap<String, u64>,
 }
 
 /// The four files of a generated run.
@@ -65,7 +87,7 @@ struct Simulated {
     expected: &'static str,
 }
 
-fn simulated(scenario: Scenario, seed: u64) -> Result<Simulated, Error> {
+fn simulated(scenario: Scenario, seed: u64, twist: Twist) -> Result<Simulated, Error> {
     let begin: Timestamp = RUN_START.parse()?;
     let end = begin.checked_add(RUN_LENGTH)?;
     let (fault, expected) = match scenario {
@@ -79,7 +101,7 @@ fn simulated(scenario: Scenario, seed: u64) -> Result<Simulated, Error> {
             include_str!("../expected/login-cascade.json"),
         ),
     };
-    let groups = script::thread_groups();
+    let groups = script::thread_groups(twist);
     let run = simulate::run(&groups, begin, seed, fault.as_ref())?;
     Ok(Simulated {
         groups,
@@ -92,13 +114,31 @@ fn simulated(scenario: Scenario, seed: u64) -> Result<Simulated, Error> {
 
 /// The same scenario and seed always give the same bytes.
 pub fn generate(scenario: Scenario, seed: u64) -> Result<Dataset, Error> {
-    let simulated = simulated(scenario, seed)?;
+    let simulated = simulated(scenario, seed, Twist::default())?;
     Ok(Dataset {
         script: jmx::write(&simulated.groups)?,
         results: variant::write(&simulated, &Variant::default())?,
         metrics: output::metrics(&simulated.run, simulated.begin, simulated.end, seed)?,
         expected: simulated.expected,
     })
+}
+
+/// The script and results of a scenario with `twist`, and what a correct reading of them gives.
+pub fn twisted(
+    scenario: Scenario,
+    seed: u64,
+    twist: Twist,
+) -> Result<(Vec<u8>, Vec<u8>, Truth), Error> {
+    let simulated = simulated(scenario, seed, twist)?;
+    let truth = Truth {
+        iterations: simulated.run.rows.iter().map(|row| row.iteration).collect(),
+        skipped: simulated.run.skipped.clone(),
+    };
+    Ok((
+        jmx::write(&simulated.groups)?,
+        variant::write(&simulated, &Variant::default())?,
+        truth,
+    ))
 }
 
 impl Dataset {

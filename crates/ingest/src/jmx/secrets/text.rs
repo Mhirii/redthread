@@ -3,6 +3,7 @@
 use std::borrow::Cow;
 use std::cell::Cell;
 
+use super::super::references::end_of_reference;
 use super::REMOVED;
 use super::names::{is_secret_name, is_secret_setting};
 
@@ -594,9 +595,13 @@ impl Cleaner {
 
     /// How far the reference at the start of `text` goes, those inside it included.
     pub(super) fn reference(&self, text: &str) -> Option<usize> {
-        if !text.starts_with("${") {
-            return None;
+        let inside = text.strip_prefix("${")?;
+        if inside.starts_with("__") {
+            let end = end_of_reference(inside);
+            self.pay(end.unwrap_or(text.len()));
+            return end.map(|end| end + 3);
         }
+        // Groovy's own can hold any code.
         let mut open = 0;
         for (at, byte) in text.bytes().enumerate() {
             match byte {
@@ -615,18 +620,24 @@ impl Cleaner {
         None
     }
 
-    /// Cleans what a reference gives its function. A variable is only a name, so it stays.
+    /// Cleans what a reference gives its function, and code or a default value in a script's own
+    /// `${...}`. A variable is only a name, so it stays.
     /// `secret` says that the whole is a credential.
     pub(super) fn in_reference(&self, reference: &str, secret: bool, depth: usize) -> String {
         let Some(depth) = depth.checked_sub(1) else {
             return REMOVED.to_owned();
         };
-        let call = reference[2..reference.len() - 1]
+        let inside = &reference[2..reference.len() - 1];
+        let call = inside
             .strip_prefix("__")
-            .and_then(|call| call.strip_suffix(')'))
             .and_then(|call| call.split_once('('));
         let Some((function, arguments)) = call else {
-            return reference.to_owned();
+            return format!("${{{}}}", self.in_own(inside, secret, depth));
+        };
+        // JMeter runs it without its last `)` too, or with more after it.
+        let (arguments, end) = match arguments.strip_suffix(')') {
+            Some(arguments) => (arguments, ")"),
+            None => (arguments, ""),
         };
         self.pay(arguments.len());
         // Which arguments can be a credential: the value that a name gets or falls back to, or
@@ -675,7 +686,24 @@ impl Cleaner {
                 clean.join(",")
             }
         };
-        format!("${{__{function}({clean})}}")
+        format!("${{__{function}({clean}{end}}}")
+    }
+
+    /// A name, a name with a default value as in `${DB_PASSWORD:-abc}`, or code.
+    fn in_own(&self, inside: &str, secret: bool, depth: usize) -> String {
+        self.pay(inside.len());
+        if inside.contains(['"', '\'', '(', '/', '`']) && !inside.contains("://") {
+            return self.code(inside, secret, depth);
+        }
+        match inside.split_once(':') {
+            Some((name, value)) if secret || is_secret_name(name) => {
+                let sign = if value.starts_with('-') { "-" } else { "" };
+                let value = self.secret(&value[sign.len()..], depth);
+                format!("{name}:{sign}{value}")
+            }
+            Some(_) => self.text(inside, Kind::Text, depth),
+            None => inside.to_owned(),
+        }
     }
 }
 

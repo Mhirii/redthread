@@ -13,7 +13,7 @@ Login first, so nothing is ever built without it. Then the parser, then a check 
 | 1 | Repo, CI and synthetic test data | P1 | - | done |
 | 2 | Login, sessions page, workspaces and permission checks | P1 | 1 | done |
 | 3 | JTL and JMX parsing: user actions, nesting, label matching | P1 | 1 | done |
-| 4 | Script model: variables, dependencies, self-check | P1 | 3 | to do |
+| 4 | Script model: variables, dependencies, self-check | P1 | 3 | done |
 | 5 | Reality check: `anonymize`, detection on real runs with text output only, and a Heimr trial | P1 | 4 | to do |
 | 6 | Upload and parse results view | P1 | 2, 3, 4 | in progress |
 | After 6 | Installation and dashboard: the container image, production Compose, licences file, smoke test, and the local Grafana with its dashboard | P1 | 6 | to do |
