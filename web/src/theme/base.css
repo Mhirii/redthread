@@ -103,6 +103,10 @@
 }
 
 /* A row that scrolls sideways without showing that it does. */
-@utility no-scrollbar {
+/* A row that scrolls sideways. Its end fades out, which shows that there is more. */
+@utility scroll-row {
+  overflow-x: auto;
+  scroll-padding-inline: 24px;
   scrollbar-width: none;
+  mask-image: linear-gradient(to right, black calc(100% - 24px), transparent);
 }

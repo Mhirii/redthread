@@ -262,7 +262,7 @@ There is no limit ([decision 3](#decisions)). The build prints the sizes, and ea
 | PixiJS, without the parts we don't use | about 110 |
 | Our own code, CSS and the WASM file | not known yet, about 105 left |
 
-After pull request 3 the first load is 175.6 kB, or 272.9 kB with the board.
+After pull request 3 the first load is 175.6 kB, or 273 kB with the board.
 
 The opened card, forms, Reconcile and uPlot (22 kB) load when first used. Pull request 3 adds the board to the sizes the build prints.
 

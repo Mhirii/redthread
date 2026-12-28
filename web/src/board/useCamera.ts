@@ -1,7 +1,7 @@
 /* Moves the board. The camera changes every frame, so it stays in React Flow and out of React: only
    the level of detail is state, because it changes what is drawn. */
 import type { ReactFlowInstance } from "@xyflow/react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 
 import { fill, text } from "../text/en";
 import { ZOOM_TO_READ } from "../theme/sizes";
@@ -35,11 +35,15 @@ export function useCamera(all: Box) {
   /** Where it is, and where it is on its way to. */
   const view = useRef<View | null>(null);
   const goal = useRef<View | null>(null);
+  /** All of it is shown, and nobody moved it since. */
+  const fitted = useRef(true);
   const [start, setStart] = useState<View | null>(null);
   const [level, setLevel] = useState<Level>("near");
 
   const screen = () => {
-    const { clientWidth: width = 0, clientHeight: height = 0 } = frame.current ?? {};
+    // The React Compiler can't read defaults inside braces, and then skips all of this.
+    const width = frame.current?.clientWidth ?? 0;
+    const height = frame.current?.clientHeight ?? 0;
     return { width, height };
   };
 
@@ -64,8 +68,12 @@ export function useCamera(all: Box) {
     }
   };
 
-  const show = (now: View) => {
+  const show = (now: View, byHand = false) => {
     view.current = now;
+    if (byHand) {
+      goal.current = null;
+      fitted.current = false;
+    }
     draw(now);
     setLevel(levelOf(now.zoom));
   };
@@ -85,12 +93,32 @@ export function useCamera(all: Box) {
 
   const fly = (to: View, atOnce = false) => {
     goal.current = to;
+    fitted.current = false;
     const duration = atOnce || calm() ? 0 : BOARD_MOVES;
     void flow.current?.setViewport(to, { duration }).then(() => {
       if (goal.current === to) goal.current = null;
     });
   };
   const now = () => goal.current ?? view.current;
+  const showAll = (atOnce = false) => {
+    fly(fit(all, screen()), atOnce);
+    fitted.current = true;
+  };
+
+  const onResize = useEffectEvent(() => {
+    if (fitted.current) showAll(true);
+    else if (view.current) draw(view.current);
+  });
+  useEffect(() => {
+    if (!frame.current) return undefined;
+    const observer = new ResizeObserver(() => {
+      onResize();
+    });
+    observer.observe(frame.current);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
 
   return {
     frame,
@@ -105,7 +133,11 @@ export function useCamera(all: Box) {
       flow.current = instance;
     },
     showAll: () => {
-      fly(fit(all, screen()));
+      showAll();
+    },
+    /** A press stops a flight, so the second one of a double click lets it go on. */
+    goOn: () => {
+      if (goal.current) fly(goal.current);
     },
     showBox: (box: Box) => {
       fly(fit(box, screen()));

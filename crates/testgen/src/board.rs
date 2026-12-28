@@ -192,8 +192,7 @@ impl Writer {
     }
 
     /// The 90th percentile of a hundred answers in each run.
-    fn measured(&mut self, run: usize) -> (Measured, usize) {
-        let mut slowest = (0, 0);
+    fn measured(&mut self, run: usize) -> Measured {
         let per_run: Vec<_> = RUNS
             .iter()
             .enumerate()
@@ -202,22 +201,20 @@ impl Writer {
                 let mut answers: Vec<_> = (0..100).map(|_| self.random.latency(median)).collect();
                 answers.sort_unstable();
                 let millis = answers[89].as_millis() as u64;
-                slowest = slowest.max((millis, index));
                 let amount = Amount::Time {
                     millis: Millis(millis),
                 };
                 (run_id(index), amount)
             })
             .collect();
-        let measured = Measured {
+        Measured {
             metric: "p90".to_owned(),
             value: per_run[run].1,
             limit: Some(Amount::Time {
                 millis: Millis(1_000),
             }),
             per_run,
-        };
-        (measured, slowest.1)
+        }
     }
 
     fn files(&mut self, card: NodeId, incident: usize, count: usize) -> Result<(), OpError> {
@@ -277,7 +274,7 @@ impl Writer {
         // Five of every eight are explained, and three have a suggestion waiting.
         let explained = incident % 8 < 5;
         let run = 1 + self.random.up_to(6) as usize;
-        let (measured, _) = self.measured(run);
+        let measured = self.measured(run);
         let start = FIRST_RUN + run as i64 * DAY + incident as i64 * MINUTE;
         let at = Timestamp::from_millis;
         let mut consequences = Vec::new();

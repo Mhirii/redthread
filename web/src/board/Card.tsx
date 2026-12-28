@@ -112,7 +112,9 @@ type Props = {
 export function Card({ card, height, current = false, faded = false, id }: Props) {
   const { kind, state, title, body, when, value, runsLine, stack, author } = card;
   const sealed = kind === "root_cause" && state === "confirmed";
+  // At the bottom when there is one with room for it.
   const signed = card.status !== null;
+  const maker = <Icon name={author === "ai" ? "robot" : "person"} />;
   return (
     <article
       id={id}
@@ -140,9 +142,10 @@ export function Card({ card, height, current = false, faded = false, id }: Props
           </span>
         ) : null}
         {card.isPrivate ? <Icon name="lock" /> : null}
+        {signed && !sealed ? null : maker}
       </div>
       {value ? (
-        <div className="card-value" data-within={value.within || undefined}>
+        <div className="card-value" data-within={value.within ?? undefined}>
           <span className="card-amount">{value.amount}</span>
           {value.line}
         </div>
@@ -164,7 +167,7 @@ export function Card({ card, height, current = false, faded = false, id }: Props
                 {fill(words.card.against, { count: String(card.filesAgainst) })}
               </span>
             ) : null}
-            {author && !sealed ? <Icon name={author === "ai" ? "robot" : "person"} /> : null}
+            {sealed ? null : maker}
           </span>
         </div>
       ) : null}

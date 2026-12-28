@@ -8,10 +8,12 @@ type Props = {
   onType: (value: string) => void;
   /** Goes to the first match. */
   onEnter: () => void;
+  /** Esc emptied it, and the focus goes elsewhere. */
+  onLeave?: () => void;
   ref?: Ref<HTMLInputElement>;
 };
 
-export function Search({ label, value, onType, onEnter, ref }: Props) {
+export function Search({ label, value, onType, onEnter, onLeave, ref }: Props) {
   return (
     <Input
       ref={ref}
@@ -22,7 +24,10 @@ export function Search({ label, value, onType, onEnter, ref }: Props) {
       onValueChange={onType}
       onKeyDown={(event) => {
         if (event.key === "Enter") onEnter();
-        if (event.key === "Escape") onType("");
+        if (event.key === "Escape") {
+          onType("");
+          onLeave?.();
+        }
       }}
       className="h-(--control-m) w-38 rounded-m border border-border-field bg-transparent px-3 text-on-bar placeholder:text-on-bar-muted placeholder:opacity-100"
     />

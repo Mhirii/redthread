@@ -2,7 +2,14 @@ import "@xyflow/react/dist/base.css";
 import "../theme/board.css";
 
 import { ReactFlow } from "@xyflow/react";
-import { type KeyboardEvent, useEffect, useEffectEvent, useRef, useState } from "react";
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 
 import type { CampaignBoard } from "../api/board";
 import { useBoardState } from "../state/board";
@@ -60,7 +67,8 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
   const searchField = useRef<HTMLInputElement>(null);
   const all = around(placed.problems.map(({ box }) => box));
   const camera = useCamera(all);
-  const { frame, level, start } = camera;
+  // Taken apart, or the React Compiler skips this component and every key draws every card again.
+  const { frame, canvas, percent, seen, place, ready, start, level, show } = camera;
   useMouseWheel(frame, camera.zoomAt);
 
   const run = campaign.runs.find(({ number }) => number === shown.run);
@@ -70,6 +78,9 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
   const waiting = placed.cards.filter(({ card }) => card.forYou).length;
 
   const cardWith = (id: string | undefined) => placed.cards.find((spot) => spot.id === id);
+  const focusBoard = () => {
+    canvas.current?.focus({ preventScroll: true });
+  };
   const moveTo = (id: string | undefined) => {
     const card = cardWith(id);
     if (!card) return;
@@ -81,7 +92,7 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
     if (!card) return;
     goTo(card.id);
     camera.read(card.box);
-    camera.canvas.current?.focus({ preventScroll: true });
+    focusBoard();
   };
   const zoom = (closer: boolean) => {
     camera.zoom(closer ? ZOOM_STEP : 1 / ZOOM_STEP, here?.box);
@@ -90,6 +101,7 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
   /** The keys that work while the board has the focus. */
   const onBoardKey = (event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === "Escape") find("");
     const direction = ARROWS[event.key];
     const page = event.key === "PageDown" ? 1 : event.key === "PageUp" ? -1 : null;
     if (!direction && !page) return;
@@ -106,7 +118,11 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
   const onAnyKey = useEffectEvent((event: globalThis.KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey || event.altKey || keysOpen || typing(event.target)) return;
     const actions: Record<string, () => void> = {
-      "/": () => searchField.current?.focus(),
+      "/": () => {
+        searchField.current?.focus();
+        // What is typed next replaces the last search.
+        searchField.current?.select();
+      },
       "?": () => {
         setKeysOpen(true);
       },
@@ -137,6 +153,16 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
     };
   }, []);
 
+  // Constants of their own, so that they stay the same while someone types or moves.
+  const nodes = nodesOf(placed);
+  const onNodeClick = (event: MouseEvent, node: BoardNode) => {
+    if (event.detail > 1) camera.goOn();
+    else if (node.type === "problem") {
+      if (level !== "near") camera.showBox(node.data.box);
+    } else if (level === "near") goTo(node.id);
+    else read(node.id);
+  };
+
   const { name } = campaign.project;
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
@@ -154,6 +180,7 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
               onEnter={() => {
                 if (search.trim()) read(reachable[0]?.id);
               }}
+              onLeave={focusBoard}
             />
             <ForYou
               count={waiting}
@@ -179,11 +206,11 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
         />
       </TopBar>
       <main className="relative min-h-0 flex-1">
-        <div ref={camera.place} data-level={level} className="board on-board absolute inset-0">
+        <div ref={place} data-level={level} className="board on-board absolute inset-0">
           {start ? (
             <FadedCards value={faded}>
               <ReactFlow<BoardNode>
-                ref={camera.canvas}
+                ref={canvas}
                 // React Flow gives it the role: arrow keys belong to the board, also when a screen
                 // reader is on. It is one Tab stop.
                 tabIndex={0}
@@ -194,22 +221,21 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
                   const byKey = event.currentTarget.matches(":focus-visible");
                   if (byKey && !here) moveTo(reachable[0]?.id);
                 }}
-                nodes={nodesOf(placed)}
+                nodes={nodes}
                 edges={NO_EDGES}
                 nodeTypes={nodeTypes}
                 defaultViewport={start}
                 minZoom={ZOOM_LEAST}
                 maxZoom={ZOOM_MOST}
-                onInit={camera.ready}
-                onMove={(_, view) => {
-                  camera.show(view);
+                onInit={ready}
+                // The first step of a wheel only starts a movement.
+                onMoveStart={(event, view) => {
+                  show(view, event?.type === "wheel");
                 }}
-                onNodeClick={(_, node) => {
-                  if (node.type === "problem") {
-                    if (level !== "near") camera.showBox(node.data.box);
-                  } else if (level === "near") goTo(node.id);
-                  else read(node.id);
+                onMove={(event, view) => {
+                  show(view, event !== null);
                 }}
+                onNodeClick={onNodeClick}
                 // Far out nearly all of them can be seen, and they stand a little beside their place.
                 onlyRenderVisibleElements={level !== "far"}
                 nodesDraggable={false}
@@ -224,27 +250,32 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
                 zoomActivationKeyCode={null}
                 zoomOnDoubleClick={false}
                 panOnScroll
+                panOnScrollSpeed={1}
                 proOptions={{ hideAttribution: true }}
               />
             </FadedCards>
           ) : null}
         </div>
         <CornerTools
-          percent={camera.percent}
+          percent={percent}
           map={
             level === "far" ? null : (
               <BoardMap
                 cards={placed.cards}
                 all={all}
                 faded={faded}
-                seen={camera.seen}
-                onGoTo={camera.lookAt}
+                seen={seen}
+                onGoTo={(point) => {
+                  camera.lookAt(point);
+                  focusBoard();
+                }}
               />
             )
           }
           keys={<KeysDialog open={keysOpen} onOpen={setKeysOpen} />}
           onZoom={zoom}
           onFit={camera.showAll}
+          onClicked={focusBoard}
         />
         {level === "far" ? (
           <div className="absolute right-3 bottom-3 z-(--layer-tools) rounded-l border border-border-control bg-surface-panel px-3 py-2 shadow-float">

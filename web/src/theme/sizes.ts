@@ -47,6 +47,8 @@ export const LABEL_MOST = 5;
 /** Kept free around the board when all of it is shown, and below it for the tools. */
 export const FIT_PADDING = 18;
 export const FIT_BOTTOM = 80;
+/** The same with the map above them, which is there unless the board is far away. */
+export const FIT_BOTTOM_MAP = 172;
 
 /** A wheel that turns this far at once is a mouse's, which zooms. A trackpad's moves the board. */
 export const WHEEL_NOTCH = 40;

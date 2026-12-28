@@ -38,13 +38,7 @@ function CardSpot({ id, data }: NodeProps<CardNode>) {
   const spot = { "--x": inProblem.x, "--y": inProblem.y, "--height": problemHeight };
   return (
     <div ref={spotElement} className="card-spot" style={spot}>
-      <Card
-        card={card}
-        height={height}
-        current={current}
-        faded={faded && !current}
-        id={cardElementId(id)}
-      />
+      <Card card={card} height={height} current={current} faded={faded} id={cardElementId(id)} />
     </div>
   );
 }
@@ -84,6 +78,8 @@ export function nodesOf({ problems, cards }: Placed): BoardNode[] {
       ...sized(inProblem),
       position: { x: inProblem.x, y: inProblem.y },
       data: { card, height, inProblem, problemHeight },
+      // Far out a card stands beside its place, so only the card itself takes clicks.
+      style: { pointerEvents: "none" },
     })),
   ];
 }

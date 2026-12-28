@@ -4,6 +4,7 @@ import {
   LABEL_MID,
   LABEL_MOST,
   FIT_BOTTOM,
+  FIT_BOTTOM_MAP,
   FIT_PADDING,
   ZOOM_LEAST,
   ZOOM_LEVELS,
@@ -24,7 +25,8 @@ export function levelOf(zoom: number): Level {
 export function labelOf(zoom: number): number {
   const level = levelOf(zoom);
   if (level === "near") return 1;
-  return level === "mid" ? LABEL_MID : Math.min(LABEL_MOST, LABEL_FAR / zoom);
+  const readable = LABEL_FAR / zoom;
+  return level === "mid" ? Math.max(LABEL_MID, readable) : Math.min(LABEL_MOST, readable);
 }
 
 /** So far out that only a problem's name can still be read. */
@@ -32,11 +34,19 @@ export const onlyNames = (zoom: number) => LABEL_FAR / zoom > LABEL_MOST;
 
 export const within = (zoom: number) => Math.min(ZOOM_MOST, Math.max(ZOOM_LEAST, zoom));
 
+/** What the tools take at the bottom of the screen. */
+const bottomAt = (zoom: number) => (levelOf(zoom) === "far" ? FIT_BOTTOM : FIT_BOTTOM_MAP);
+
 /** Shows all of a box, never larger than at 100%. */
 export function fit(box: Box, screen: Size): View {
   const width = screen.width - 2 * FIT_PADDING;
-  const height = screen.height - FIT_PADDING - FIT_BOTTOM;
-  const zoom = within(Math.min(1, width / box.width, height / box.height));
+  const zoomAbove = (bottom: number) =>
+    within(Math.min(1, width / box.width, (screen.height - FIT_PADDING - bottom) / box.height));
+  let zoom = zoomAbove(FIT_BOTTOM);
+  // With no room for the map as well, it is shown just far enough away to do without.
+  if (levelOf(zoom) !== "far") {
+    zoom = Math.max(zoomAbove(FIT_BOTTOM_MAP), ZOOM_LEVELS.far - 0.001);
+  }
   return {
     zoom,
     x: FIT_PADDING + (width - box.width * zoom) / 2 - box.x * zoom,
@@ -80,7 +90,7 @@ export function sees(view: View, box: Box, screen: Size): boolean {
     start.x >= 0 &&
     start.y >= 0 &&
     start.x + box.width * view.zoom <= screen.width &&
-    start.y + box.height * view.zoom <= screen.height - FIT_BOTTOM
+    start.y + box.height * view.zoom <= screen.height - bottomAt(view.zoom)
   );
 }
 

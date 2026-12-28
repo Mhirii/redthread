@@ -26,12 +26,16 @@ export type CardLook = {
   state: CardState;
   /** The state in words, or the effort of a recommendation. */
   status: string | null;
-  value: { amount: string; line: string; within: boolean } | null;
+  value: {
+    amount: string;
+    line: string;
+    /** Null without a limit. */ within: boolean | null;
+  } | null;
   /** One value per run, for the small line. */
   runsLine: { values: number[]; limit: number | null } | null;
   filesFor: number;
   filesAgainst: number;
-  author: "person" | "ai" | null;
+  author: "person" | "ai";
   /** What lies under it: the first one's name, how many in words, and how many. */
   stack: { name: string; count: string; size: number } | null;
   /** It waits for this person. */
@@ -132,7 +136,7 @@ function bodyOf({ kind, body }: NodeContent): string {
 function measuredBy({ kind }: NodeContent): Pick<CardLook, "value" | "runsLine"> {
   if (kind.type !== "symptom" || !kind.measured) return { value: null, runsLine: null };
   const { value, limit, per_run, metric } = kind.measured;
-  const comparison = limit ? againstLimit(value, limit) : { line: metric, within: true };
+  const comparison = limit ? againstLimit(value, limit) : { line: metric, within: null };
   const values = per_run.map(([, amount]) => amountNumber(amount));
   return {
     value: { amount: amountText(value), ...comparison },
@@ -262,8 +266,6 @@ function lookAtCard(item: Item, files: Files, names: RunNames): CardLook | null 
   const [state, status] = suggested
     ? (["suggested", words.states.suggested] as const)
     : stateOf(content);
-  // On the others it is no question who found them.
-  const signed = kind !== "symptom" && kind !== "change" && kind !== "note";
   const look = {
     id,
     kind,
@@ -277,7 +279,7 @@ function lookAtCard(item: Item, files: Files, names: RunNames): CardLook | null 
     ...measuredBy(content),
     filesFor: files.filter(({ side }) => side === "for").length,
     filesAgainst: files.filter(({ side }) => side === "against").length,
-    author: signed ? (by.type === "person" ? ("person" as const) : ("ai" as const)) : null,
+    author: by.type === "person" ? ("person" as const) : ("ai" as const),
     stack: stackOf(content, files),
     forYou: suggested || (kind === "open_question" && state === "open"),
     runs: runsOf(content),

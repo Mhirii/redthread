@@ -129,16 +129,18 @@ for (const zoom of [1, 0.62, 0.48, 0.34]) {
     await canvas(page).focus();
     await page.keyboard.press("PageDown");
     await zoomTo(page, zoom);
-    let checked = 0;
+    const visited = new Set();
     for (let index = 0; index < 40; index += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- the board goes from one problem to the next
+      await page.keyboard.press("PageDown");
       // oxlint-disable-next-line no-await-in-loop -- the board goes from one problem to the next
       const result = await overlaps(page);
       expect(result.found).toEqual([]);
-      checked += result.checked;
+      expect(result.checked).toBeGreaterThan(0);
       // oxlint-disable-next-line no-await-in-loop -- the board goes from one problem to the next
-      await page.keyboard.press("PageDown");
+      visited.add(await current(page).getAttribute("id"));
     }
-    expect(checked).toBeGreaterThan(200);
+    expect(visited.size).toBe(40);
   });
 }
 
@@ -249,4 +251,87 @@ test("a click far out goes to the card, and dragging moves the board", async ({ 
   await expect
     .poll(async () => Math.round((await current(page).boundingBox()).x - before.x))
     .toBe(100);
+});
+
+test("far out, every card takes its own clicks", async ({ page, email }) => {
+  await open(page, email, "incidents");
+  const wrong = await cards(page).evaluateAll((all) =>
+    all
+      .filter((card) => {
+        const { x, y, width, height } = card.getBoundingClientRect();
+        return !card.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+      })
+      .map((card) => card.ariaLabel),
+  );
+  expect(wrong).toEqual([]);
+});
+
+/** How far the frame on the map is from what the screen really shows. */
+const frameIsOff = (page) =>
+  page.locator(".board").evaluate((board) => {
+    const { a, e } = new DOMMatrix(
+      getComputedStyle(board.querySelector(".react-flow__viewport")).transform,
+    );
+    const frame = document.querySelector("svg rect.stroke-ink");
+    const x = Math.abs(Number(frame.getAttribute("x")) + e / a);
+    return Math.max(x, Math.abs(Number(frame.getAttribute("width")) - board.clientWidth / a));
+  });
+
+test("the map follows a single step of the wheel, and a new window size", async ({
+  page,
+  email,
+}) => {
+  await open(page, email, "checkout");
+  await zoomTo(page, 0.8);
+  await page.waitForTimeout(250);
+  await page.mouse.wheel(30, 0);
+  await expect.poll(() => frameIsOff(page)).toBeLessThan(1);
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await expect.poll(() => frameIsOff(page)).toBeLessThan(1);
+
+  // Shown whole, it stays whole.
+  await page.keyboard.press("0");
+  await page.setViewportSize({ width: 1300, height: 800 });
+  await expect(page.getByRole("list", { name: words.legend })).toBeVisible();
+  const last = page.locator(".problem").last();
+  await expect(last).toBeInViewport({ ratio: 0.99 });
+});
+
+test("Esc leaves the search, and the next one starts empty", async ({ page, email }) => {
+  await open(page, email, "checkout");
+  const search = page.getByRole("searchbox", { name: words.find });
+  await page.keyboard.press("/");
+  await page.keyboard.type("index");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("/");
+  await page.keyboard.type("pool");
+  await expect(search).toHaveValue("pool");
+  await page.keyboard.press("Escape");
+  await expect(search).toHaveValue("");
+  await expect(canvas(page)).toBeFocused();
+});
+
+test("after a click on the tools, the arrow keys move on the board", async ({ page, email }) => {
+  await open(page, email, "checkout");
+  await button(page, words.zoomIn).click();
+  await page.keyboard.press("ArrowDown");
+  await expect(current(page)).toHaveCount(1);
+});
+
+test("a run chosen in the address can be seen in the row", async ({ page, email }) => {
+  await logIn(page, email);
+  await page.goto("/demo/incidents?run=7");
+  const chosen = page.getByRole("group", { name: words.runs }).locator("[aria-pressed=true]");
+  await expect(chosen).toBeInViewport({ ratio: 0.99 });
+});
+
+test("a board that can't load can be tried again", async ({ page, email }) => {
+  await logIn(page, email);
+  await page.route("**/api/sessions", (route) => route.abort());
+  await page.goto("/demo/checkout");
+  await expect(heading(page, words.broken)).toBeVisible({ timeout: 20_000 });
+  await expectAccessible(page);
+  await page.unroute("**/api/sessions");
+  await button(page, text.loading.retry).click();
+  await expect(cards(page)).toHaveCount(63);
 });
