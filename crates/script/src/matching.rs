@@ -8,6 +8,7 @@ use std::rc::Rc;
 
 use jiff::Timestamp;
 use redthread_core::{ElementId, ElementKind, ScriptElement, Stage};
+use redthread_ingest::jmx::clean_label;
 use redthread_ingest::jtl::{Row, RowKind};
 
 use crate::names::Pattern;
@@ -663,13 +664,14 @@ impl Matcher {
     ) {
         self.labels.unmatched += 1;
         each(row, Match::Unmatched(reason));
-        let label = &label[..label.floor_char_boundary(LONGEST)];
+        // Before they are counted, or a new token in each row would fill the list.
+        let label = clean_label(&label[..label.floor_char_boundary(LONGEST)]);
         let labels = self.unmatched.entry(reason).or_default();
-        if let Some(rows) = labels.get_mut(label) {
+        if let Some(rows) = labels.get_mut(&label) {
             *rows += 1;
         } else if self.listed < LISTED {
             self.listed += 1;
-            labels.insert(label.to_owned(), 1);
+            labels.insert(label, 1);
         } else {
             self.labels.unlisted += 1;
         }

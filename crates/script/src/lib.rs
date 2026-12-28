@@ -21,5 +21,5 @@ pub use check::{Checked, Checker, Need, Placed};
 pub use dependencies::{Affected, Dependencies, Effect, WithoutSource};
 pub use error::Error;
 pub use matching::{Labels, Match, Matcher, Reason, UnmatchedLabel};
-pub use structure::{Problem, ProblemKind, Script};
+pub use structure::{Problem, ProblemKind, Script, included_files};
 pub use uses::{Given, Gives, Read, Set, Use};

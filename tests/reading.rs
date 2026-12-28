@@ -208,7 +208,7 @@ async fn a_timezone_moves_the_times(_: PgPoolOptions, database: PgConnectOptions
     let before = desk.file(&file).await["outcome"].clone();
     assert_eq!(before["zone_guessed"], true);
 
-    let body = json!({ "settings": with("timezone", json!("Europe/Nowhere")), "left_out": false });
+    let body = json!({ "settings": with("timezone", json!("Europe/Nowhere")), "left_out": false, "main_script": false });
     let reply = desk
         .editor
         .send("PUT", &format!("{file}/settings"), Some(body))
@@ -361,7 +361,10 @@ async fn the_same_file_is_stored_once_and_counted_once(
     let other = desk.upload("script.jmx", &data).await;
     desk.server.work().await;
     assert_eq!(desk.file(&other).await["state"], "read");
-    assert_eq!(desk.server.objects.held(), (0, 1));
+    // The script results have objects of their own.
+    let keys = desk.server.objects.keys();
+    let files = keys.iter().filter(|key| key.contains("/files/"));
+    assert_eq!(files.count(), 1);
     for file in [first, again, other] {
         let (reply, content) = desk.editor.download(&format!("{file}/download")).await;
         assert_eq!(reply.status, 200);

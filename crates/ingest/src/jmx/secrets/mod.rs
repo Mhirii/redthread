@@ -16,6 +16,11 @@ use text::{Kind, clean, clean_secret};
 /// Stands where a credential was.
 pub const REMOVED: &str = "«removed»";
 
+/// A label of the results without what is surely a credential, as in `/x?token=abc`.
+pub fn clean_label(label: &str) -> String {
+    clean(label, Kind::Name)
+}
+
 pub(super) fn remove(elements: &mut [Element]) {
     for element in elements {
         element.name = clean(&element.name, Kind::Name);

@@ -13,7 +13,7 @@ use graphile_worker::{
 use jiff::SignedDuration;
 use opentelemetry::trace::{SpanContext, SpanId, TraceContextExt, TraceFlags, TraceId, TraceState};
 use opentelemetry::{Context, KeyValue, global};
-use redthread_core::FileId;
+use redthread_core::{FileId, RunId};
 use serde::{Deserialize, Serialize};
 use sqlx::types::Json;
 use sqlx::{PgConnection, PgPool};
@@ -22,7 +22,7 @@ use tracing::field::Empty;
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 use uuid::Uuid;
 
-use crate::{ReadingId, Result, StorageError, Store};
+use crate::{MatchingId, ReadingId, Result, StorageError, Store};
 
 /// The work behind each job. Every job must be safe to run twice.
 pub trait Jobs: Send + Sync + 'static {
@@ -30,6 +30,8 @@ pub trait Jobs: Send + Sync + 'static {
     fn clean_up(&self) -> impl Future<Output = Result<()>> + Send;
 
     fn read_file(&self, id: ReadingId) -> impl Future<Output = Result<()>> + Send;
+
+    fn match_script(&self, id: MatchingId) -> impl Future<Output = Result<()>> + Send;
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -102,6 +104,38 @@ impl TaskHandler for ReadFile {
     }
 }
 
+#[derive(Clone)]
+struct MatchScriptWork(Arc<dyn Fn(MatchingId) -> Work + Send + Sync>);
+
+impl fmt::Debug for MatchScriptWork {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("MatchScriptWork")
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct MatchScript {
+    run: Uuid,
+    version: i32,
+    trace: Option<String>,
+}
+
+impl TaskHandler for MatchScript {
+    const IDENTIFIER: &'static str = "match_script";
+
+    async fn run(self, context: WorkerContext) -> impl IntoTaskHandlerResult {
+        let Some(work) = context.get_ext::<MatchScriptWork>() else {
+            return Err("the job has no code".to_owned());
+        };
+        let id = MatchingId {
+            run: RunId(self.run.as_u128()),
+            version: self.version,
+        };
+        let parent = self.trace.as_deref().and_then(read_trace);
+        observed(Self::IDENTIFIER, parent, (work.0)(id)).await
+    }
+}
+
 /// Asks for a file to be read, once the transaction is committed and `wait` is over. Takes the place
 /// of a job for the same file that hasn't started.
 pub(crate) async fn add_reading(
@@ -114,13 +148,52 @@ pub(crate) async fn add_reading(
         version: id.version,
         trace: write_trace(),
     };
+    add_job(
+        connection,
+        ReadFile::IDENTIFIER,
+        Json(&job),
+        format!("read {}", id.file),
+        wait,
+    )
+    .await
+}
+
+/// Asks for the script results of a run, in the same way.
+pub(crate) async fn add_matching(
+    connection: &mut PgConnection,
+    id: MatchingId,
+    wait: SignedDuration,
+) -> Result<()> {
+    let job = MatchScript {
+        run: Uuid::from_u128(id.run.0),
+        version: id.version,
+        trace: write_trace(),
+    };
+    add_job(
+        connection,
+        MatchScript::IDENTIFIER,
+        Json(&job),
+        format!("match {}", id.run),
+        wait,
+    )
+    .await
+}
+
+async fn add_job<T: Serialize + Sync>(
+    connection: &mut PgConnection,
+    name: &str,
+    job: Json<&T>,
+    key: String,
+    wait: SignedDuration,
+) -> Result<()> {
     sqlx::query(
         "SELECT graphile_worker.add_job(
-             identifier => $1, payload => $2::json, job_key => $3, run_at => now() + make_interval(secs => $4))",
+             identifier => $1, payload => $2::json, job_key => $3,
+             run_at => now() + make_interval(secs => $4))",
     )
-    .bind(ReadFile::IDENTIFIER)
-    .bind(Json(&job))
-    .bind(format!("read {}", id.file))
+    .bind(name)
+    .bind(job)
+    .bind(key)
     .bind(wait.as_secs_f64())
     .execute(connection)
     .await?;
@@ -204,6 +277,11 @@ pub async fn run_worker(
         let jobs = Arc::clone(&cleaner);
         Box::pin(async move { jobs.clean_up().await })
     }));
+    let matcher = Arc::clone(&jobs);
+    let match_script = MatchScriptWork(Arc::new(move |id| {
+        let jobs = Arc::clone(&matcher);
+        Box::pin(async move { jobs.match_script(id).await })
+    }));
     let read_file = ReadFileWork(Arc::new(move |id| {
         let jobs = Arc::clone(&jobs);
         Box::pin(async move { jobs.read_file(id).await })
@@ -224,8 +302,10 @@ pub async fn run_worker(
         .shutdown_grace_period(settings.grace)
         .add_extension(clean_up)
         .add_extension(read_file)
+        .add_extension(match_script)
         .define_job::<CleanUp>()
         .define_job::<ReadFile>()
+        .define_job::<MatchScript>()
         .with_cron(SCHEDULE)
         .map_err(|error| queue_error(&error))?
         .init()

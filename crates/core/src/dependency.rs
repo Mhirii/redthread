@@ -10,6 +10,7 @@ const FEWEST_CASES: u64 = 5;
 /// How we know something about a script.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Provenance {
     /// The script says so.
     Static,
@@ -23,6 +24,7 @@ pub enum Provenance {
 
 /// `to` reads a variable that `from` sets, itself or through a script. It belongs to one JMX file, not to a run.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Dependency {
     pub id: DependencyId,
     pub from: ElementId,
@@ -44,6 +46,7 @@ impl Dependency {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum JtlCheck {
     NotTested,
     Consistent,
@@ -53,6 +56,7 @@ pub enum JtlCheck {
 
 /// How often a request ran, and failed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Outcomes {
     pub runs: u64,
     pub failed: u64,
@@ -68,6 +72,7 @@ impl Outcomes {
 /// What one run says about a dependency: how its reader did after its source failed, and after
 /// it succeeded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct DependencyCheck {
     pub dependency: DependencyId,
     pub after_failure: Outcomes,
@@ -116,6 +121,7 @@ impl DependencyCheck {
 
 /// Times that `element` never ran because `because_of` failed and ended the iteration.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Skipped {
     pub element: ElementId,
     pub because_of: ElementId,
@@ -124,6 +130,7 @@ pub struct Skipped {
 
 /// Something code could not work out, such as what a Groovy script sets.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ScriptGap {
     /// The request with the script, or what the script hangs on.
     pub element: ElementId,

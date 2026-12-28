@@ -8,6 +8,7 @@ use crate::ElementId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum ElementKind {
     ThreadGroup,
     /// A user action.
@@ -20,6 +21,7 @@ pub enum ElementKind {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ScriptElement {
     pub id: ElementId,
     pub parent: Option<ElementId>,
@@ -34,6 +36,7 @@ pub struct ScriptElement {
 
 /// A value of the script.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Setting<T> {
     /// What the script gives. A property on JMeter's command line can still replace a default
     /// written as `${__P(threads,10)}`. `None` when only the test itself knew.
@@ -43,6 +46,7 @@ pub struct Setting<T> {
 
 /// The load one thread group makes.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct GroupLoad {
     pub element: ElementId,
     pub stage: Stage,
@@ -53,6 +57,7 @@ pub struct GroupLoad {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Stage {
     SetUp,
     Main,
@@ -62,6 +67,7 @@ pub enum Stage {
 /// What a thread does after a request fails.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum OnError {
     Continue,
     /// The rest of the iteration never runs.
@@ -72,17 +78,22 @@ pub enum OnError {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct LoadShape {
     pub threads: Setting<u32>,
+    #[cfg_attr(test, ts(type = "Setting<{ secs: number; nanos: number }>"))]
     pub ramp_up: Setting<Duration>,
     pub loops: Setting<Loops>,
     /// Both only when the group has a schedule.
+    #[cfg_attr(test, ts(type = "Setting<{ secs: number; nanos: number }> | null"))]
     pub delay: Option<Setting<Duration>>,
+    #[cfg_attr(test, ts(type = "Setting<{ secs: number; nanos: number }> | null"))]
     pub duration: Option<Setting<Duration>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Loops {
     Forever,
     Times(u32),
@@ -90,6 +101,7 @@ pub enum Loops {
 
 /// A check the script makes on its responses.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Assertion {
     pub name: String,
     /// It applies to this request, or to every request under this element. `None` is the whole
@@ -103,6 +115,7 @@ pub struct Assertion {
 /// resources, or the requests of a transaction with a parent sample.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum CheckedResults {
     Own,
     Nested,
@@ -111,6 +124,7 @@ pub enum CheckedResults {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Check {
     Response {
         of: ResponsePart,
@@ -123,6 +137,7 @@ pub enum Check {
     },
     Duration {
         /// JMeter checks nothing when it is 0.
+        #[cfg_attr(test, ts(type = "Setting<{ secs: number; nanos: number }>"))]
         at_most: Setting<Duration>,
     },
     Size {
@@ -147,6 +162,7 @@ pub enum Check {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum QueryLanguage {
     JsonPath,
     JmesPath,
@@ -154,6 +170,7 @@ pub enum QueryLanguage {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Expected {
     pub how: Comparison,
     pub text: String,
@@ -161,6 +178,7 @@ pub struct Expected {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum ResponsePart {
     /// Headers and body, as they came over the network.
     Whole,
@@ -176,6 +194,7 @@ pub enum ResponsePart {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Comparison {
     /// The text is somewhere in it.
     Substring,
@@ -188,6 +207,7 @@ pub enum Comparison {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Order {
     Equal,
     NotEqual,

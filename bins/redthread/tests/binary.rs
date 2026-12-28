@@ -562,32 +562,38 @@ async fn a_file_goes_through_two_servers_and_s3(_: PgPoolOptions, database: PgCo
 
     let results = "timeStamp,elapsed,label,responseCode,success,URL\n\
                    1772528400000,12,marked-label,200,true,https://marked-host.example.com/\n";
-    let about = serde_json::json!({ "name": "marked-results.jtl", "size": results.len(),
-        "injector": null, "settings": desk::as_it_comes() });
-    let second = one.client.send("POST", &parent, Some(about)).await.json();
-    let second = format!("/api/files/{}", second["id"].as_str().unwrap());
-    let path = format!("{second}/parts/1");
-    let reply = one
-        .client
-        .send_bytes("PUT", &path, results.as_bytes())
-        .await;
-    assert_eq!(reply.status, 204);
-    let reply = one.client.post(&format!("{second}/complete")).await;
-    assert_eq!(reply.status, 200);
+    let script = r#"<jmeterTestPlan version="1.2"><hashTree><TestPlan testname="marked-plan"/><hashTree>
+        <ThreadGroup testname="marked-group"/><hashTree>
+        <HTTPSamplerProxy testname="marked-request"/><hashTree/>
+        </hashTree></hashTree></hashTree></jmeterTestPlan>"#;
+    let mut second = String::new();
+    for (name, content) in [
+        ("marked-script.jmx", script),
+        ("marked-results.jtl", results),
+    ] {
+        let about = serde_json::json!({ "name": name, "size": content.len(),
+            "injector": null, "settings": desk::as_it_comes() });
+        let made = one.client.send("POST", &parent, Some(about)).await.json();
+        second = format!("/api/files/{}", made["id"].as_str().unwrap());
+        let path = format!("{second}/parts/1");
+        let content = content.as_bytes();
+        let reply = one.client.send_bytes("PUT", &path, content).await;
+        assert_eq!(reply.status, 204);
+        let reply = one.client.post(&format!("{second}/complete")).await;
+        assert_eq!(reply.status, 200);
+    }
 
     let worker = Running::start(&database, "worker", &settings).await;
     let run = parent.trim_end_matches("/files");
-    eventually("the worker has read both", async || {
-        let files = one.client.get(run).await.json()["files"].clone();
-        let states: Vec<_> = files
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|f| &f["state"])
-            .collect();
-        states == ["refused", "read"]
+    eventually("the worker has read all three", async || {
+        let found = one.client.get(run).await.json();
+        let files = found["files"].as_array().unwrap().iter();
+        let states: Vec<_> = files.map(|f| &f["state"]).collect();
+        states == ["refused", "read", "read"] && found["script"]["state"] == "read"
     })
     .await;
+    let answer = one.client.get(&format!("{run}/script")).await;
+    assert!(answer.body.contains("marked-label"), "{}", answer.body);
 
     let bucket = &storage[1].1;
     let requests = one.stop().await + &two.stop().await;
@@ -608,7 +614,13 @@ async fn a_file_goes_through_two_servers_and_s3(_: PgPoolOptions, database: PgCo
     }
     let logs = requests + &work;
     let sent = collector.received();
-    for span in ["send part", "fetch file", "read file", "store result"] {
+    for span in [
+        "send part",
+        "fetch file",
+        "read file",
+        "match file",
+        "store result",
+    ] {
         assert!(sent.contains(span), "no span {span}");
     }
     for metric in [

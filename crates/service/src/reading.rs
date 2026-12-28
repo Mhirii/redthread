@@ -12,11 +12,11 @@ use jiff::SignedDuration;
 use jiff::tz::TimeZone;
 use opentelemetry::{KeyValue, global};
 use redthread_core::{
-    DateOrder, FileKind, JmxReport, JtlReport, Layout, MissingColumn, Packing, ReadOutcome,
+    DateOrder, FileId, FileKind, JmxReport, JtlReport, Layout, MissingColumn, Packing, ReadOutcome,
     ReadSettings, Refusal, RowTime, TimeFormat, Timestamp,
 };
 use redthread_ingest::{Compression, Encoding, Error, Limits, jmx, jtl};
-use redthread_storage::{ObjectError, ReadingId, ReadingRow, StorageError};
+use redthread_storage::{MatchingFile, ObjectError, ReadingId, ReadingRow, StorageError};
 use sha2::{Digest, Sha256};
 use tokio::sync::watch;
 use tracing::Instrument;
@@ -24,7 +24,7 @@ use tracing::Instrument;
 use crate::operator::WorkerJobs;
 
 /// A file that was started this often without an end is given up.
-const MOST_STARTS: i32 = 5;
+pub(crate) const MOST_STARTS: i32 = 5;
 /// How long a file waits after a try that failed on our side, such as when S3 is down.
 const WAITS: [SignedDuration; MOST_STARTS as usize - 1] = [
     SignedDuration::from_secs(10),
@@ -50,7 +50,7 @@ pub struct Reading {
 
 /// Shared with the thread that reads. Says how far it is, and tells it to stop.
 #[derive(Clone, Debug, Default)]
-struct Signals {
+pub(crate) struct Signals {
     read: Arc<AtomicU64>,
     stop: Arc<AtomicBool>,
     /// The temporary file itself couldn't be read, which isn't the fault of its content.
@@ -72,7 +72,7 @@ impl Drop for StopWhenDropped {
     }
 }
 
-struct Watched {
+pub(crate) struct Watched {
     file: File,
     signals: Signals,
 }
@@ -105,13 +105,16 @@ impl Seek for Watched {
 
 /// What went wrong on our side. The text ends up in the log, so it names no file.
 #[derive(Debug, thiserror::Error)]
-enum Trouble {
+pub(crate) enum Trouble {
     #[error("{0}")]
     Objects(#[from] ObjectError),
     #[error("the temporary file: {0}")]
     Disk(io::ErrorKind),
     #[error("the reader panicked")]
     Panicked,
+    /// It was read before, so it isn't the file.
+    #[error("a file that was read before can't be read any more")]
+    ReadBefore,
 }
 
 impl From<io::Error> for Trouble {
@@ -131,8 +134,8 @@ struct Done {
     outcome: ReadOutcome,
 }
 
-enum End {
-    Done(Result<Done, Trouble>),
+pub(crate) enum End<T> {
+    Done(Result<T, Trouble>),
     /// This worker is stopping.
     Stopped,
     /// The file is to be read with other settings, by another job.
@@ -152,7 +155,12 @@ impl WorkerJobs {
         tracing::info!(file = %id.file, start = row.starts, "reading started");
         let began = Instant::now();
         let signals = Signals::default();
-        let end = self.read_until_stopped(&row, &signals).await?;
+        let work = self.fetch_and_parse(&row, &signals);
+        let wanted = || {
+            let read = signals.read.load(Ordering::Relaxed);
+            self.store.note_progress(id, read)
+        };
+        let end = self.until_stopped(work, wanted, &signals).await?;
         let trouble = match end {
             End::Outdated => return Ok(()),
             End::Stopped => {
@@ -162,8 +170,7 @@ impl WorkerJobs {
             End::Done(Ok(done)) => return self.store_result(&row, done, began).await,
             End::Done(Err(trouble)) => trouble,
         };
-        let starts = usize::try_from(row.starts).unwrap_or(0);
-        let wait = WAITS.get(starts.saturating_sub(1)).copied();
+        let wait = wait_after(row.starts);
         if let Some(wait) = wait {
             count_file(row.kind, "tried again");
             tracing::warn!(file = %id.file, error = %trouble, seconds = wait.as_secs(), "a file is read again later");
@@ -174,14 +181,15 @@ impl WorkerJobs {
         self.store.fail_reading(id, wait).await
     }
 
-    async fn read_until_stopped(
+    /// Works until this worker stops, or nobody wants the result any more.
+    pub(crate) async fn until_stopped<T, W: Future<Output = Result<bool, StorageError>>>(
         &self,
-        row: &ReadingRow,
+        work: impl Future<Output = Result<T, Trouble>>,
+        wanted: impl Fn() -> W,
         signals: &Signals,
-    ) -> Result<End, StorageError> {
+    ) -> Result<End<T>, StorageError> {
         let _guard = StopWhenDropped(signals.clone());
         let mut stop = self.stop.clone();
-        let work = self.fetch_and_parse(row, signals);
         tokio::pin!(work);
         let mut progress = tokio::time::interval(PROGRESS);
         loop {
@@ -189,8 +197,7 @@ impl WorkerJobs {
                 done = &mut work => return Ok(End::Done(done)),
                 () = stopped(&mut stop) => return Ok(End::Stopped),
                 _ = progress.tick() => {
-                    let read = signals.read.load(Ordering::Relaxed);
-                    if !self.store.note_progress(row.id, read).await? {
+                    if !wanted().await? {
                         return Ok(End::Outdated);
                     }
                 }
@@ -200,7 +207,7 @@ impl WorkerJobs {
 
     async fn fetch_and_parse(&self, row: &ReadingRow, signals: &Signals) -> Result<Done, Trouble> {
         let fetching = self
-            .fetch(row)
+            .fetch(row.id.file, &row.object_key, row.size)
             .instrument(tracing::info_span!("fetch file"));
         let (file, hash) = fetching.await?;
         let kind = row.kind;
@@ -229,20 +236,20 @@ impl WorkerJobs {
     }
 
     /// Copies the file from S3, and returns it at its start with its hash.
-    async fn fetch(&self, row: &ReadingRow) -> Result<(File, Vec<u8>), Trouble> {
+    async fn fetch(&self, id: FileId, key: &str, size: u64) -> Result<(File, Vec<u8>), Trouble> {
         let folder = self.reading.folder.clone();
         // It has no name, so it is gone with the process, however that ends.
         let mut file = tokio::task::spawn_blocking(move || tempfile::tempfile_in(folder)).await??;
         let mut hasher = Sha256::new();
-        let mut key = row.object_key.clone();
+        let mut key = key.to_owned();
         let mut at = 0;
-        while at < row.size {
-            let range = at..row.size.min(at + PIECE);
+        while at < size {
+            let range = at..size.min(at + PIECE);
             let length = range.end - range.start;
             let data = match self.objects.read(&key, range.clone()).await {
                 // Its object may just have been replaced by one with the same content.
                 Err(ObjectError::Refused) => {
-                    let now = self.store.file(row.id.file).await.ok().flatten();
+                    let now = self.store.file(id).await.ok().flatten();
                     key = now.map_or(key, |now| now.object_key);
                     self.objects.read(&key, range).await?
                 }
@@ -261,6 +268,26 @@ impl WorkerJobs {
         }
         file.seek(SeekFrom::Start(0))?;
         Ok((file, hasher.finalize().to_vec()))
+    }
+
+    /// Reads a file that was read before in another way.
+    pub(crate) async fn open<T: Send + 'static>(
+        &self,
+        file: &MatchingFile,
+        signals: &Signals,
+        read: impl FnOnce(Watched) -> Result<T, Error> + Send + 'static,
+    ) -> Result<T, Trouble> {
+        let fetching = self.fetch(file.id, &file.object_key, file.size);
+        let (copy, _) = fetching
+            .instrument(tracing::info_span!("fetch file"))
+            .await?;
+        let watched = Watched {
+            file: copy,
+            signals: signals.clone(),
+        };
+        let span = tracing::info_span!("match file");
+        let read = tokio::task::spawn_blocking(move || span.in_scope(|| read(watched))).await?;
+        read.map_err(|_| Trouble::ReadBefore)
     }
 
     async fn store_result(
@@ -329,6 +356,12 @@ impl WorkerJobs {
     }
 }
 
+/// `None` when it was started often enough.
+pub(crate) fn wait_after(starts: i32) -> Option<SignedDuration> {
+    let before = usize::try_from(starts).unwrap_or(0).saturating_sub(1);
+    WAITS.get(before).copied()
+}
+
 async fn stopped(stop: &mut watch::Receiver<bool>) {
     let _ = stop.wait_for(|stop| *stop).await;
 }
@@ -360,7 +393,22 @@ fn parse(
             elements: script.elements.iter().map(count_elements).sum(),
         }));
     }
-    let settings = jtl::Settings {
+    let settings = jtl_settings(settings, limits);
+    let mut first = None;
+    let mut last = None;
+    let summary = jtl::read(input, &settings, |row| {
+        let start = row.start.as_millisecond();
+        // The pauses of a transaction aren't in its time, but it does end after them.
+        let whole = row.elapsed.saturating_add(row.idle.unwrap_or_default());
+        let end = start.saturating_add(i64::try_from(whole.as_millis()).unwrap_or(0));
+        first = Some(first.map_or(start, |first: i64| first.min(start)));
+        last = Some(last.map_or(end, |last: i64| last.max(end)));
+    })?;
+    Ok(ReadOutcome::Jtl(report(summary, first, last)))
+}
+
+pub(crate) fn jtl_settings(settings: &ReadSettings, limits: Limits) -> jtl::Settings {
+    jtl::Settings {
         zone: settings
             .timezone
             .as_deref()
@@ -376,18 +424,7 @@ fn parse(
         },
         accept_broken: settings.accept_broken,
         limits,
-    };
-    let mut first = None;
-    let mut last = None;
-    let summary = jtl::read(input, &settings, |row| {
-        let start = row.start.as_millisecond();
-        // The pauses of a transaction aren't in its time, but it does end after them.
-        let whole = row.elapsed.saturating_add(row.idle.unwrap_or_default());
-        let end = start.saturating_add(i64::try_from(whole.as_millis()).unwrap_or(0));
-        first = Some(first.map_or(start, |first: i64| first.min(start)));
-        last = Some(last.map_or(end, |last: i64| last.max(end)));
-    })?;
-    Ok(ReadOutcome::Jtl(report(summary, first, last)))
+    }
 }
 
 fn count_elements(element: &jmx::Element) -> u64 {

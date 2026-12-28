@@ -18,8 +18,8 @@ use redthread_service::{Files, Health, JwtKey, Limits, Operator, Reading, Servic
 use redthread_storage::Store;
 use redthread_storage::queue::{WorkerSettings, run_worker};
 use serde_json::Value;
-use sqlx::ConnectOptions;
-use sqlx::postgres::PgConnectOptions;
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+use sqlx::{ConnectOptions, PgPool};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
@@ -58,6 +58,7 @@ pub struct TestServer {
     pub objects: MemoryObjects,
     /// Send true to stop the worker's jobs.
     pub stop: watch::Sender<bool>,
+    pool: PgPool,
 }
 
 pub async fn store(database: &PgConnectOptions) -> Store {
@@ -116,6 +117,9 @@ impl TestServer {
             store,
             objects,
             stop: watch::Sender::new(false),
+            pool: PgPoolOptions::new()
+                .max_connections(1)
+                .connect_lazy_with(database.clone()),
         }
     }
 
@@ -142,9 +146,16 @@ impl TestServer {
             recovery: Duration::from_secs(60),
             grace: Duration::from_secs(60),
         };
-        let store = self.store.clone();
+        let pool = self.pool.clone();
+        // Those that are to be tried again later don't count.
+        let due = "SELECT count(*) FROM graphile_worker._private_jobs WHERE run_at <= now()";
         let idle = async move {
-            while store.files_waiting().await.unwrap() > 0 {
+            while sqlx::query_scalar::<_, i64>(due)
+                .fetch_one(&pool)
+                .await
+                .unwrap()
+                > 0
+            {
                 tokio::time::sleep(Duration::from_millis(20)).await;
             }
         };

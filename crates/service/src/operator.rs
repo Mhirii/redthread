@@ -6,7 +6,9 @@ use std::sync::Arc;
 use jiff::SignedDuration;
 use redthread_core::{Role, UserId, WorkspaceId, clean_name};
 use redthread_storage::queue::Jobs;
-use redthread_storage::{NewAccountError, Objects, ReadingId, StorageError, Store, WorkspaceError};
+use redthread_storage::{
+    MatchingId, NewAccountError, Objects, ReadingId, StorageError, Store, WorkspaceError,
+};
 
 use tokio::sync::watch;
 
@@ -156,6 +158,10 @@ impl Jobs for WorkerJobs {
 
     async fn read_file(&self, id: ReadingId) -> Result<(), StorageError> {
         self.read(id).await
+    }
+
+    async fn match_script(&self, id: MatchingId) -> Result<(), StorageError> {
+        self.match_run(id).await
     }
 }
 

@@ -10,8 +10,10 @@ use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 use futures_util::StreamExt;
 use futures_util::stream::try_unfold;
-use redthread_core::{FileId, FileKind, PART_SIZE, ReadOutcome, ReadSettings, ReadingState, RunId};
-use redthread_service::{AuthContext, ServiceError};
+use redthread_core::{
+    FileId, FileKind, PART_SIZE, ReadOutcome, ReadSettings, ReadingState, RunId, ScriptRefusal,
+};
+use redthread_service::{AuthContext, Download, ServiceError};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -47,6 +49,18 @@ pub(crate) enum RunFileState {
     Failed,
 }
 
+impl From<ReadingState> for RunFileState {
+    fn from(state: ReadingState) -> Self {
+        match state {
+            ReadingState::Waiting => Self::Waiting,
+            ReadingState::Reading => Self::Reading,
+            ReadingState::Read => Self::Read,
+            ReadingState::Refused => Self::Refused,
+            ReadingState::Failed => Self::Failed,
+        }
+    }
+}
+
 #[derive(Serialize, TS)]
 pub(crate) struct RunFile {
     #[ts(type = "string")]
@@ -73,6 +87,8 @@ pub(crate) struct RunFile {
     settings: ReadSettings,
     /// It stays stored, and counts for nothing.
     left_out: bool,
+    /// Chosen by a person, when no script includes all the others.
+    main_script: bool,
     /// Once it is read or refused.
     #[ts(type = "import(\"./reading/ReadOutcome\").ReadOutcome | null")]
     outcome: Option<ReadOutcome>,
@@ -90,19 +106,15 @@ impl From<redthread_service::File> for RunFile {
             },
             size: found.size,
             injector: found.injector,
-            state: match found.reading {
-                None => RunFileState::Uploading,
-                Some(ReadingState::Waiting) => RunFileState::Waiting,
-                Some(ReadingState::Reading) => RunFileState::Reading,
-                Some(ReadingState::Read) => RunFileState::Read,
-                Some(ReadingState::Refused) => RunFileState::Refused,
-                Some(ReadingState::Failed) => RunFileState::Failed,
-            },
+            state: found
+                .reading
+                .map_or(RunFileState::Uploading, RunFileState::from),
             part_size: PART_SIZE,
             missing: found.missing,
             bytes_read: found.bytes_read,
             settings: found.settings,
             left_out: found.left_out,
+            main_script: found.main_script,
             outcome: found.outcome,
         }
     }
@@ -112,6 +124,17 @@ impl From<redthread_service::File> for RunFile {
 pub(crate) struct RunWithFiles {
     run: Run,
     files: Vec<RunFile>,
+    /// Null when no script counts.
+    script: Option<RunScript>,
+}
+
+/// Whether `/api/runs/{id}/script` is up to date.
+#[derive(Serialize, TS)]
+pub(crate) struct RunScript {
+    state: RunFileState,
+    /// Why there is no answer.
+    #[ts(type = "import(\"./script/ScriptRefusal\").ScriptRefusal | null")]
+    refusal: Option<ScriptRefusal>,
 }
 
 #[derive(Deserialize, TS)]
@@ -130,6 +153,8 @@ pub(crate) struct FileSettings {
     #[ts(type = "import(\"./reading/ReadSettings\").ReadSettings")]
     settings: ReadSettings,
     left_out: bool,
+    /// Setting it takes it from the script that had it.
+    main_script: bool,
 }
 
 pub(crate) async fn run(
@@ -138,10 +163,14 @@ pub(crate) async fn run(
     Path(run): Path<String>,
 ) -> Result<Json<RunWithFiles>> {
     let run = id(&run)?;
-    let (run, files) = state.service.run(&context, run).await?;
+    let (run, files, script) = state.service.run(&context, run).await?;
     Ok(Json(RunWithFiles {
         run: run.into(),
         files: files.into_iter().map(RunFile::from).collect(),
+        script: script.map(|script| RunScript {
+            state: script.state.into(),
+            refusal: script.refusal,
+        }),
     }))
 }
 
@@ -231,7 +260,13 @@ pub(crate) async fn set_read_settings(
     let body = read(body)?;
     let changed = state
         .service
-        .set_read_settings(&context, file, &body.settings, body.left_out)
+        .set_read_settings(
+            &context,
+            file,
+            &body.settings,
+            body.left_out,
+            body.main_script,
+        )
         .await?;
     Ok(Json(changed.into()))
 }
@@ -247,6 +282,7 @@ pub(crate) async fn download(
     let disposition = HeaderValue::from_str(&attachment(&download.name))
         .map_err(|_| ServiceError::Internal("a file name can't be put in a header"))?;
     let headers = [
+        (header::CONTENT_DISPOSITION, disposition),
         (
             header::CONTENT_TYPE,
             HeaderValue::from_static("application/octet-stream"),
@@ -256,14 +292,36 @@ pub(crate) async fn download(
             HeaderValue::from_static("nosniff"),
         ),
         (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
-        (header::CONTENT_DISPOSITION, disposition),
         (header::CONTENT_LENGTH, HeaderValue::from(download.size)),
     ];
+    Ok((headers, content(download)).into_response())
+}
+
+/// What the script of a run and its results say together. The type is `script/ScriptResults`.
+pub(crate) async fn script(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+    Path(run): Path<String>,
+) -> Result<Response> {
+    let run = id(&run)?;
+    let results = state.service.script_results(&context, run).await?;
+    let headers = [
+        (
+            header::CONTENT_TYPE,
+            HeaderValue::from_static("application/json"),
+        ),
+        (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
+        (header::CONTENT_LENGTH, HeaderValue::from(results.size)),
+    ];
+    Ok((headers, content(results)).into_response())
+}
+
+fn content(download: Download) -> Stream {
     let content = try_unfold(download, |mut download| async move {
         let piece = download.next().await?;
         Ok::<_, redthread_service::ObjectError>(piece.map(|piece| (piece, download)))
     });
-    Ok((headers, Stream::from_stream(content)).into_response())
+    Stream::from_stream(content)
 }
 
 /// Every byte that isn't a plain letter or digit is written as its number, as RFC 5987 asks.

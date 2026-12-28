@@ -8,7 +8,7 @@ use sqlx::types::Json;
 use uuid::Uuid;
 
 use crate::files::broken;
-use crate::{Result, Store, queue};
+use crate::{Result, Store, queue, scripts};
 
 /// One attempt at reading a file. The version says for which settings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,6 +40,7 @@ impl Store {
     /// read, or changed since. After `most` starts, the file is marked as failed instead, and the
     /// row says so with one start too many.
     pub async fn begin_reading(&self, id: ReadingId, most: i32) -> Result<Option<ReadingRow>> {
+        let mut transaction = self.pool.begin().await?;
         let row: Option<(i32, String, i64, String, Json<ReadSettings>)> = sqlx::query_as(
             "UPDATE files SET starts = starts + 1, bytes_read = 0,
                  reading = CASE WHEN starts >= $3 THEN 'failed' ELSE 'reading' END
@@ -50,8 +51,12 @@ impl Store {
         .bind(Uuid::from_u128(id.file.0))
         .bind(id.version)
         .bind(most)
-        .fetch_optional(&self.pool)
+        .fetch_optional(&mut *transaction)
         .await?;
+        if row.as_ref().is_some_and(|(starts, ..)| *starts > most) {
+            scripts::file_changed(&mut transaction, Uuid::from_u128(id.file.0)).await?;
+        }
+        transaction.commit().await?;
         row.map(|(starts, kind, size, object_key, Json(settings))| {
             Ok(ReadingRow {
                 id,
@@ -114,10 +119,13 @@ impl Store {
         .bind(state.as_str())
         .execute(&mut *transaction)
         .await?;
-        if let Some(wait) = wait
-            && done.rows_affected() == 1
+        if done.rows_affected() == 1
+            && let Some(wait) = wait
         {
             queue::add_reading(&mut transaction, id, wait).await?;
+        } else if done.rows_affected() == 1 {
+            // The other files of the run no longer have to wait for it.
+            scripts::file_changed(&mut transaction, Uuid::from_u128(id.file.0)).await?;
         }
         transaction.commit().await?;
         Ok(())
@@ -134,14 +142,14 @@ impl Store {
     ) -> Result<Option<FinishedReading>> {
         let file = Uuid::from_u128(id.file.0);
         let mut transaction = self.pool.begin().await?;
-        let project: Option<Uuid> = sqlx::query_scalar(
-            "SELECT c.project_id FROM files f JOIN runs r ON r.id = f.run_id
+        let place: Option<(Uuid, Uuid)> = sqlx::query_as(
+            "SELECT c.project_id, r.id FROM files f JOIN runs r ON r.id = f.run_id
              JOIN campaigns c ON c.id = r.campaign_id WHERE f.id = $1",
         )
         .bind(file)
         .fetch_optional(&mut *transaction)
         .await?;
-        let Some(project) = project else {
+        let Some((project, run)) = place else {
             return Ok(None);
         };
         // One at a time per project, or two copies could each wait for the other.
@@ -204,6 +212,7 @@ impl Store {
         .bind(shared.as_ref().unwrap_or(&own))
         .execute(&mut *transaction)
         .await?;
+        scripts::files_changed(&mut transaction, run).await?;
         transaction.commit().await?;
         Ok(Some(FinishedReading {
             outcome,
@@ -218,27 +227,50 @@ impl Store {
         file: FileId,
         settings: &ReadSettings,
         left_out: bool,
+        main_script: bool,
     ) -> Result<bool> {
         let id = Uuid::from_u128(file.0);
         let mut transaction = self.pool.begin().await?;
-        let before: Option<(Json<ReadSettings>, String, String)> = sqlx::query_as(
-            "SELECT read_settings, state, reading FROM files
-             WHERE id = $1 AND state <> 'abandoned' FOR UPDATE",
-        )
-        .bind(id)
-        .fetch_optional(&mut *transaction)
-        .await?;
-        let Some((Json(old), state, reading)) = before else {
-            return Ok(false);
-        };
-        sqlx::query("UPDATE files SET read_settings = $2, left_out = $3 WHERE id = $1")
+        if main_script {
+            // Two people can choose at the same moment, and only one script can be the main one.
+            sqlx::query(
+                "SELECT FROM runs WHERE id = (SELECT run_id FROM files WHERE id = $1)
+                 FOR NO KEY UPDATE",
+            )
             .bind(id)
-            .bind(Json(settings))
-            .bind(left_out)
             .execute(&mut *transaction)
             .await?;
+        }
+        let before: Option<(Uuid, Json<ReadSettings>, String, String, bool, bool)> =
+            sqlx::query_as(
+                "SELECT run_id, read_settings, state, reading, left_out, main_script FROM files
+             WHERE id = $1 AND state <> 'abandoned' FOR UPDATE",
+            )
+            .bind(id)
+            .fetch_optional(&mut *transaction)
+            .await?;
+        let Some((run, Json(old), state, reading, was_left_out, was_main)) = before else {
+            return Ok(false);
+        };
+        if main_script {
+            // Only one can be, so another one stops.
+            sqlx::query("UPDATE files SET main_script = false WHERE run_id = $1 AND main_script")
+                .bind(run)
+                .execute(&mut *transaction)
+                .await?;
+        }
+        sqlx::query(
+            "UPDATE files SET read_settings = $2, left_out = $3, main_script = $4 WHERE id = $1",
+        )
+        .bind(id)
+        .bind(Json(settings))
+        .bind(left_out)
+        .bind(main_script)
+        .execute(&mut *transaction)
+        .await?;
         let failed = reading == ReadingState::Failed.as_str();
-        if state == "uploaded" && (old != *settings || failed) {
+        let again = state == "uploaded" && (old != *settings || failed);
+        if again {
             let version = sqlx::query_scalar(
                 "UPDATE files SET reading = 'waiting', reading_version = reading_version + 1,
                      starts = 0, bytes_read = 0, outcome = NULL
@@ -249,6 +281,11 @@ impl Store {
             .await?;
             let id = ReadingId { file, version };
             queue::add_reading(&mut transaction, id, SignedDuration::ZERO).await?;
+        }
+        // Saving also tries again what failed on our side.
+        let changed = again || was_left_out != left_out || was_main != main_script;
+        if changed || scripts::failed(&mut transaction, run).await? {
+            scripts::files_changed(&mut transaction, run).await?;
         }
         transaction.commit().await?;
         Ok(true)
