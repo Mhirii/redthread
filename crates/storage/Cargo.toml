@@ -13,6 +13,7 @@ bytes.workspace = true
 graphile_worker.workspace = true
 jiff.workspace = true
 jiff-sqlx.workspace = true
+object_store.workspace = true
 opentelemetry.workspace = true
 redthread-core.workspace = true
 serde.workspace = true

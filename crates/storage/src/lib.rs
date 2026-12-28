@@ -7,6 +7,7 @@ mod files;
 mod objects;
 mod projects;
 pub mod queue;
+mod s3;
 mod sessions;
 mod workspaces;
 
@@ -22,6 +23,7 @@ pub use campaigns::{CampaignRow, RunRow};
 pub use files::{AbandonedFile, FileRow, NewFile};
 pub use objects::{ObjectError, ObjectWork, Objects};
 pub use projects::{NewProjectError, ProjectRow};
+pub use s3::{BadS3Settings, S3, S3Settings};
 pub use sessions::{NewSession, Rotation, SessionRow};
 pub use workspaces::{WorkspaceError, WorkspaceRow};
 

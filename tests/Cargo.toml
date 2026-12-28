@@ -42,6 +42,10 @@ path = "routes.rs"
 name = "sessions"
 path = "sessions.rs"
 
+[[test]]
+name = "storage"
+path = "storage.rs"
+
 [dependencies]
 jiff.workspace = true
 redthread-api.workspace = true

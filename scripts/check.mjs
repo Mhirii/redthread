@@ -43,10 +43,15 @@ const CHECKS = {
     after: ["packages", "rust tests"],
     heavy: true,
   },
+  storage: {
+    run: "node scripts/storage.mjs",
+    after: ["rust tests", "worktree environments"],
+    heavy: true,
+  },
   playwright: {
     run: "node scripts/e2e.mjs",
     // It builds both again, and the budget check writes the same front end files.
-    after: ["packages", "bundle budget", "rust tests", "worktree environments"],
+    after: ["packages", "bundle budget", "rust tests", "worktree environments", "storage"],
     heavy: true,
   },
 };

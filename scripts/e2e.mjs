@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { postgres } from "./dev/config.mjs";
+import { postgres, s3 } from "./dev/config.mjs";
 import { ensurePostgres } from "./dev/docker.mjs";
 import { exec, lastLines, logTail } from "./dev/exec.mjs";
 import { withLock } from "./dev/lock.mjs";
@@ -130,6 +130,10 @@ async function main() {
         PUBLIC_URL: url,
         // Lets each test have an address of its own, and so its own limit of failed logins.
         TRUSTED_PROXIES: "127.0.0.1",
+        S3_ENDPOINT: s3.endpoint,
+        S3_BUCKET: "not-used-yet",
+        S3_ACCESS_KEY_ID: s3.accessKey,
+        S3_SECRET_ACCESS_KEY: s3.secretKey,
       },
     });
     children.push(server);

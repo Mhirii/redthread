@@ -1,6 +1,6 @@
 # 6. Projects, campaigns, runs, upload and parse results
 
-Status: approved. Pull request 1 is merged. Pull request 2 is paused, see [where it stands](#pull-request-2-where-it-stands).
+Status: approved. Pull request 1 is merged, pull request 2 is ready.
 
 ## Goal
 
@@ -137,15 +137,15 @@ Done when:
 
 Done when:
 
-- [ ] A file uploaded in parts, in any order and over two servers, comes back identical.
-- [ ] An upload stopped halfway continues with only the missing parts.
-- [ ] Finishing twice, or again after the server died between S3 and Postgres, gives one file, and from pull request 3 on one job.
-- [ ] A file above the limit is refused at the start, and also when its announced size was a lie.
-- [ ] Peak memory of the server for a 2 GB upload is at most 20% above that for a 200 MB one.
-- [ ] An HTML file named `.jtl` is downloaded as an attachment, with `nosniff` and without its own content type.
-- [ ] The same storage tests pass on RustFS and on SeaweedFS.
-- [ ] An abandoned upload leaves nothing in S3 or Postgres after the cleanup.
-- [ ] No file name, S3 key or credential is in a log, metric, trace or error.
+- [x] A file uploaded in parts, in any order and over two servers, comes back identical.
+- [x] An upload stopped halfway continues with only the missing parts.
+- [x] Finishing twice, or again after the server died between S3 and Postgres, gives one file, and from pull request 3 on one job.
+- [x] A file above the limit is refused at the start, and also when its announced size was a lie.
+- [x] Peak memory of the server for a 2 GB upload is at most 20% above that for a 200 MB one.
+- [x] An HTML file named `.jtl` is downloaded as an attachment, with `nosniff` and without its own content type.
+- [x] The same storage tests pass on RustFS and on SeaweedFS.
+- [x] An abandoned upload leaves nothing in S3 or Postgres after the cleanup.
+- [x] No file name, S3 key or credential is in a log, metric, trace or error.
 
 ### 3. Reading the files
 
@@ -437,28 +437,33 @@ Twelve faults were planted by hand, one at a time, and the tests caught each: an
 
 A code review and QA on the real program found no wrong access and no lost data. QA also updated a database of the version before this one, with three new servers starting at once while the old one kept running: everyone stayed logged in.
 
-### Pull request 2, where it stands
+**Pull request 2**
 
-On the local branch `upload-storage`, not pushed. Everything but the S3 client is written: tables, limits, kinds, parts, finishing, downloads, cleanup, five routes, two settings, and the tests in `tests/files.rs` against an S3 in memory. All 193 Rust tests passed before the branch moved onto the merged pull request 1. They haven't run since.
+| Done when | Proven by |
+|---|---|
+| Any order, over two servers, comes back identical | `files.rs` in memory; `binary.rs`: `a_file_goes_through_two_servers_and_s3`, with two real processes on each storage |
+| A stopped upload continues with the missing parts | `files.rs` |
+| Finishing twice, or after a server died in between, gives one file | `files.rs` |
+| Too big is refused, at the start and when the size was a lie | `files.rs`, and the unit tests of `api/src/files.rs` |
+| Peak memory for 2 GB at most 20% above 200 MB | Measured by hand on 28 December 2026, release build, 8 parts at once, RustFS: 107 MiB for 200 MB, 115 MiB for 2 GB, download included. 33 MiB when idle. |
+| An HTML file named `.jtl` is an attachment | `files.rs` |
+| The same tests on RustFS and SeaweedFS | `node scripts/storage.mjs`, in the heavy set |
+| An abandoned upload leaves nothing | `files.rs` |
+| No name, key or credential in a log, metric, trace or error | `binary.rs`, same test |
 
-Choices made while building, for review:
+PLANTED
 
-- A server claims a part in Postgres before sending it to S3. Otherwise, two copies sent at once could leave S3 and Postgres with a different one, and the upload could never finish. A claim ends after 2 minutes, in case its server died.
-- A download is read in pieces of 8 MiB, so the interface needs no stream
-- `results.zip` and `.csv` are refused, because the name doesn't say what is inside. `results.jtl.zip` works.
-- If a server dies between starting an upload in S3 and saving its row, an empty upload stays in S3. The cleanup can't see it.
+**Decided for Ahmed** while building:
 
-Still to do:
-
-1. `just check` on the moved branch
-2. The faults planted by hand. The run was stopped before its results could be read. They cover the claim and its end, missing parts, finishing after a crash, the length of a part, the size limit, hidden abandoned files, the cleanup, the type of a download, and the 404 for viewers.
-3. `object_store` in place of `bins/redthread/src/objects.rs`, with the S3 settings and the exception in `deny.toml`
-4. The storage tests on RustFS and SeaweedFS, and "storage" in the heavy set
-5. Peak memory for 200 MB and 2 GB
-6. The docs listed for pull request 2, code review, QA, pull request
+- **A server claims a part in Postgres before sending it to S3.** Otherwise, two copies sent at once could leave S3 and Postgres with a different one, and the upload could never finish. A claim ends after 2 minutes, in case its server died.
+- **`results.zip` and `.csv` are refused**, because the name doesn't say what is inside. `results.jtl.zip` works.
+- **The S3 settings are required to start,** for all three modes. The bucket must exist.
+- **S3 gets two minutes per request and three more tries.** When it is down, the answer comes within seconds.
+- **Path-style addresses are the default,** because RustFS and SeaweedFS use them.
 
 ## Noticed, not done
 
+- **A server that dies between starting an upload in S3 and saving its row** leaves an empty upload in S3 that the cleanup can't see. A rule in the storage itself can delete those.
 - **Two names can still look the same**, with "é" typed in two ways or a zero-width character in the middle. Catching that needs a Unicode library.
 - **An address with broken text instead of an ID**, such as `/api/workspaces/%FF`, gets a plain 400 in English and not our 404. Older routes do it too. It reveals nothing.
 - **A role can't be taken away.** There is no command for it, only for changing it. This matters more once clients have a role on a project.

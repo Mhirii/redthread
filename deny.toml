@@ -17,6 +17,8 @@ allow = [
 ]
 unused-allowed-license = "allow"
 private = { ignore = true }
+# `object_store` names it for WebAssembly only, so it is never compiled into Redthread.
+exceptions = [{ crate = "webpki-root-certs@1.0.12", allow = ["CDLA-Permissive-2.0"] }]
 
 [advisories]
 yanked = "deny"

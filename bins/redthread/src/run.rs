@@ -8,13 +8,14 @@ use jiff::SignedDuration;
 use redthread_api::{PublicUrl, ReplacedText, WebSettings};
 use redthread_service::{CleanUpJobs, Files, Health, JwtKey, Service};
 use redthread_storage::queue::{WorkerSettings, run_worker};
-use redthread_storage::{Objects, Store};
+use redthread_storage::{Objects, S3, S3Settings, Store};
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::watch;
 
-use crate::config::{AllConfig, Common, GB, ServerConfig, Web, Work, WorkerConfig, secret};
-use crate::objects::NoObjects;
+use crate::config::{
+    AllConfig, Common, GB, ServerConfig, Storage, Web, Work, WorkerConfig, secret,
+};
 use crate::telemetry::Telemetry;
 
 pub type Result<T, E = Box<dyn std::error::Error + Send + Sync>> = std::result::Result<T, E>;
@@ -43,8 +44,9 @@ pub async fn all(config: AllConfig) -> Result<()> {
 async fn run(common: Common, web: Option<Web>, work: Option<Work>) -> Result<()> {
     // Settings first, so a mistake is reported before anything starts.
     let web = web.map(read_web).transpose()?;
+    let objects = read_storage(&common.storage)?;
     let telemetry = Telemetry::start(common.otlp_endpoint.as_deref())?;
-    let result = serve(&common, web, work).await;
+    let result = serve(&common, objects, web, work).await;
     if let Err(error) = &result {
         tracing::error!(%error, "stopped by an error");
     }
@@ -75,6 +77,17 @@ fn read_web(web: Web) -> Result<WebStart> {
     })
 }
 
+fn read_storage(storage: &Storage) -> Result<Arc<dyn Objects>> {
+    Ok(Arc::new(S3::new(S3Settings {
+        endpoint: storage.s3_endpoint.clone(),
+        region: storage.s3_region.clone(),
+        bucket: storage.s3_bucket.clone(),
+        access_key: secret("S3_ACCESS_KEY_ID")?,
+        secret_key: secret("S3_SECRET_ACCESS_KEY")?,
+        path_style: storage.s3_path_style,
+    })?))
+}
+
 fn read_text(file: Option<&Path>) -> Result<ReplacedText> {
     let Some(file) = file else {
         return Ok(ReplacedText::default());
@@ -86,7 +99,12 @@ fn read_text(file: Option<&Path>) -> Result<ReplacedText> {
     Ok(text)
 }
 
-async fn serve(common: &Common, web: Option<WebStart>, work: Option<Work>) -> Result<()> {
+async fn serve(
+    common: &Common,
+    objects: Arc<dyn Objects>,
+    web: Option<WebStart>,
+    work: Option<Work>,
+) -> Result<()> {
     let stop = stop_signal()?;
     let mut connections = 0;
     if web.is_some() {
@@ -98,7 +116,6 @@ async fn serve(common: &Common, web: Option<WebStart>, work: Option<Work>) -> Re
     let store = Store::connect(&secret("DATABASE_URL")?, connections).await?;
     store.migrate().await?;
 
-    let objects: Arc<dyn Objects> = Arc::new(NoObjects);
     let health = Health::new(store.clone());
     let router = match web {
         Some(web) => {
