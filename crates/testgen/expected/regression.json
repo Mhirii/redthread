@@ -1,0 +1,77 @@
+{
+  "scenario": "regression",
+  "description": "The clean run once more, with other random numbers, and a checkout that takes 1.6 times as long from start to end. No limit breaks and nothing changes during the run, so alone it has no incident. Against the clean run, one is expected, from the steady load on. The ramp-up has only about 50 checkouts, too few to compare.",
+  "run": {
+    "start": "2026-03-03T09:00:00Z",
+    "end": "2026-03-03T09:20:00Z"
+  },
+  "ramp_up_end": "2026-03-03T09:02:00Z",
+  "phases": [
+    {
+      "kind": "ramp_up",
+      "start": "2026-03-03T09:00:00Z",
+      "end": "2026-03-03T09:02:00Z"
+    },
+    {
+      "kind": "steady",
+      "start": "2026-03-03T09:02:00Z",
+      "end": "2026-03-03T09:20:00Z"
+    }
+  ],
+  "metrics_utc_offset": "+01:00",
+  "broken_limits": [],
+  "incidents": [],
+  "against_baseline": {
+    "scenario": "clean-run",
+    "incidents": [
+      {
+        "kind": "latency",
+        "affected": [
+          {
+            "element": "TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > GET /api/items",
+            "label_pattern": "GET /api/items",
+            "response_code": "200",
+            "kind": "request"
+          },
+          {
+            "element": "TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > POST /api/cart/items",
+            "label_pattern": "POST /api/cart/items",
+            "response_code": "200",
+            "kind": "request"
+          },
+          {
+            "element": "TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > POST /api/orders/${orderId}/confirm",
+            "label_pattern": "POST /api/orders/${orderId}/confirm",
+            "response_code": "200",
+            "kind": "request"
+          },
+          {
+            "element": "TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm",
+            "label_pattern": "T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm",
+            "response_code": "200",
+            "kind": "transaction_controller"
+          }
+        ],
+        "cause_window": {
+          "start": "2026-03-03T09:02:00Z",
+          "end": "2026-03-03T09:20:00Z"
+        },
+        "consequences": [],
+        "failed_containers": [],
+        "must_stay_healthy": [
+          "TG_01 - Shoppers > Set cart reference",
+          "TG_01 - Shoppers > T01_Login",
+          "TG_01 - Shoppers > T01_Login > GET /login",
+          "TG_01 - Shoppers > T01_Login > POST /api/session",
+          "TG_01 - Shoppers > T02_Browse catalogue",
+          "TG_01 - Shoppers > T02_Browse catalogue > GET /api/items",
+          "TG_01 - Shoppers > T02_Browse catalogue > Get product ${productId}",
+          "TG_01 - Shoppers > T03_My account",
+          "TG_01 - Shoppers > T03_My account > GET /api/me",
+          "TG_01 - Shoppers > T03_My account > GET /api/orders?status=open&page=1",
+          "TG_02 - Stock feed > GET /api/stock/${warehouse}"
+        ]
+      }
+    ]
+  }
+}

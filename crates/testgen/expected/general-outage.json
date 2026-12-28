@@ -1,0 +1,204 @@
+{
+  "scenario": "general-outage",
+  "description": "For 2 minutes, the server answers every request of both thread groups with a 503. Only the script that runs inside JMeter goes on. One incident is expected, and no failure of these 2 minutes comes from another one. Shoppers who lost their login in it fail a little longer, until their iteration ends. That belongs to the outage too.",
+  "run": {
+    "start": "2026-03-03T09:00:00Z",
+    "end": "2026-03-03T09:20:00Z"
+  },
+  "ramp_up_end": "2026-03-03T09:02:00Z",
+  "phases": [
+    {
+      "kind": "ramp_up",
+      "start": "2026-03-03T09:00:00Z",
+      "end": "2026-03-03T09:02:00Z"
+    },
+    {
+      "kind": "steady",
+      "start": "2026-03-03T09:02:00Z",
+      "end": "2026-03-03T09:20:00Z"
+    }
+  ],
+  "metrics_utc_offset": "+01:00",
+  "broken_limits": [
+    {
+      "element": "TG_01 - Shoppers > T01_Login",
+      "metric": "error_rate",
+      "phases": [
+        "steady"
+      ]
+    },
+    {
+      "element": "TG_01 - Shoppers > T02_Browse catalogue",
+      "metric": "error_rate",
+      "phases": [
+        "steady"
+      ]
+    },
+    {
+      "element": "TG_01 - Shoppers > T03_My account",
+      "metric": "error_rate",
+      "phases": [
+        "steady"
+      ]
+    },
+    {
+      "element": "TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm",
+      "metric": "error_rate",
+      "phases": [
+        "steady"
+      ]
+    },
+    {
+      "element": "TG_02 - Stock feed > GET /api/stock/${warehouse}",
+      "metric": "error_rate",
+      "phases": [
+        "steady"
+      ]
+    }
+  ],
+  "incidents": [
+    {
+      "kind": "errors",
+      "affected": [
+        {
+          "element": "TG_01 - Shoppers > T01_Login > GET /login",
+          "label_pattern": "GET /login",
+          "response_code": "503",
+          "kind": "request"
+        },
+        {
+          "element": "TG_01 - Shoppers > T01_Login > POST /api/session",
+          "label_pattern": "POST /api/session",
+          "response_code": "503",
+          "kind": "request"
+        },
+        {
+          "element": "TG_01 - Shoppers > T02_Browse catalogue > GET /api/items",
+          "label_pattern": "GET /api/items",
+          "response_code": "503",
+          "kind": "request"
+        },
+        {
+          "element": "TG_01 - Shoppers > T02_Browse catalogue > Get product ${productId}",
+          "label_pattern": "Get product ${productId}",
+          "response_code": "503",
+          "kind": "request"
+        },
+        {
+          "element": "TG_01 - Shoppers > T03_My account > GET /api/me",
+          "label_pattern": "GET /api/me",
+          "response_code": "503",
+          "kind": "request"
+        },
+        {
+          "element": "TG_01 - Shoppers > T03_My account > GET /api/orders?status=open&page=1",
+          "label_pattern": "GET /api/orders?status=open&page=1",
+          "response_code": "503",
+          "kind": "request"
+        },
+        {
+          "element": "TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > GET /api/items",
+          "label_pattern": "GET /api/items",
+          "response_code": "503",
+          "kind": "request"
+        },
+        {
+          "element": "TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > POST /api/cart/items",
+          "label_pattern": "POST /api/cart/items",
+          "response_code": "503",
+          "kind": "request"
+        },
+        {
+          "element": "TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > POST /api/orders/${orderId}/confirm",
+          "label_pattern": "POST /api/orders/${orderId}/confirm",
+          "response_code": "503",
+          "kind": "request"
+        },
+        {
+          "element": "TG_02 - Stock feed > GET /api/stock/${warehouse}",
+          "label_pattern": "GET /api/stock/${warehouse}",
+          "response_code": "503",
+          "kind": "request"
+        }
+      ],
+      "cause_window": {
+        "start": "2026-03-03T09:12:00Z",
+        "end": "2026-03-03T09:14:00Z"
+      },
+      "consequences_end_by": "2026-03-03T09:15:00Z",
+      "consequences": [
+        {
+          "element": "TG_01 - Shoppers > T03_My account",
+          "label_pattern": "T03_My account",
+          "response_code": "401",
+          "kind": "transaction_controller"
+        },
+        {
+          "element": "TG_01 - Shoppers > T03_My account > GET /api/me",
+          "label_pattern": "GET /api/me",
+          "response_code": "401",
+          "kind": "request"
+        },
+        {
+          "element": "TG_01 - Shoppers > T03_My account > GET /api/orders?status=open&page=1",
+          "label_pattern": "GET /api/orders?status=open&page=1",
+          "response_code": "401",
+          "kind": "request"
+        },
+        {
+          "element": "TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > GET /api/items",
+          "label_pattern": "GET /api/items",
+          "response_code": "401",
+          "kind": "request"
+        },
+        {
+          "element": "TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > POST /api/cart/items",
+          "label_pattern": "POST /api/cart/items",
+          "response_code": "401",
+          "kind": "request"
+        },
+        {
+          "element": "TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > POST /api/orders/${orderId}/confirm",
+          "label_pattern": "POST /api/orders/NOT_FOUND/confirm",
+          "response_code": "401",
+          "kind": "request"
+        },
+        {
+          "element": "TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm",
+          "label_pattern": "T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm",
+          "response_code": null,
+          "kind": "transaction_controller"
+        }
+      ],
+      "failed_containers": [
+        {
+          "element": "TG_01 - Shoppers > T01_Login",
+          "label_pattern": "T01_Login",
+          "response_code": null,
+          "kind": "transaction_controller"
+        },
+        {
+          "element": "TG_01 - Shoppers > T02_Browse catalogue",
+          "label_pattern": "T02_Browse catalogue",
+          "response_code": null,
+          "kind": "transaction_controller"
+        },
+        {
+          "element": "TG_01 - Shoppers > T03_My account",
+          "label_pattern": "T03_My account",
+          "response_code": "503",
+          "kind": "transaction_controller"
+        },
+        {
+          "element": "TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm",
+          "label_pattern": "T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm",
+          "response_code": null,
+          "kind": "transaction_controller"
+        }
+      ],
+      "must_stay_healthy": [
+        "TG_01 - Shoppers > Set cart reference"
+      ]
+    }
+  ]
+}

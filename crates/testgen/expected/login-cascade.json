@@ -6,7 +6,42 @@
     "end": "2026-03-03T09:20:00Z"
   },
   "ramp_up_end": "2026-03-03T09:02:00Z",
+  "phases": [
+    {
+      "kind": "ramp_up",
+      "start": "2026-03-03T09:00:00Z",
+      "end": "2026-03-03T09:02:00Z"
+    },
+    {
+      "kind": "steady",
+      "start": "2026-03-03T09:02:00Z",
+      "end": "2026-03-03T09:20:00Z"
+    }
+  ],
   "metrics_utc_offset": "+01:00",
+  "broken_limits": [
+    {
+      "element": "TG_01 - Shoppers > T01_Login",
+      "metric": "error_rate",
+      "phases": [
+        "steady"
+      ]
+    },
+    {
+      "element": "TG_01 - Shoppers > T03_My account",
+      "metric": "error_rate",
+      "phases": [
+        "steady"
+      ]
+    },
+    {
+      "element": "TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm",
+      "metric": "error_rate",
+      "phases": [
+        "steady"
+      ]
+    }
+  ],
   "incidents": [
     {
       "symptom": {

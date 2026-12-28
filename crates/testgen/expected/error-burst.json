@@ -1,0 +1,69 @@
+{
+  "scenario": "error-burst",
+  "description": "For 3 minutes, half of the requests for a product fail with a 500, whoever sends them. Nothing depends on them. One incident is expected.",
+  "run": {
+    "start": "2026-03-03T09:00:00Z",
+    "end": "2026-03-03T09:20:00Z"
+  },
+  "ramp_up_end": "2026-03-03T09:02:00Z",
+  "phases": [
+    {
+      "kind": "ramp_up",
+      "start": "2026-03-03T09:00:00Z",
+      "end": "2026-03-03T09:02:00Z"
+    },
+    {
+      "kind": "steady",
+      "start": "2026-03-03T09:02:00Z",
+      "end": "2026-03-03T09:20:00Z"
+    }
+  ],
+  "metrics_utc_offset": "+01:00",
+  "broken_limits": [
+    {
+      "element": "TG_01 - Shoppers > T02_Browse catalogue",
+      "metric": "error_rate",
+      "phases": [
+        "steady"
+      ]
+    }
+  ],
+  "incidents": [
+    {
+      "kind": "errors",
+      "symptom": {
+        "element": "TG_01 - Shoppers > T02_Browse catalogue > Get product ${productId}",
+        "label": "Get product ${productId}",
+        "response_code": "500"
+      },
+      "cause_window": {
+        "start": "2026-03-03T09:08:00Z",
+        "end": "2026-03-03T09:11:00Z"
+      },
+      "consequences": [],
+      "failed_containers": [
+        {
+          "element": "TG_01 - Shoppers > T02_Browse catalogue",
+          "label_pattern": "T02_Browse catalogue",
+          "response_code": null,
+          "kind": "transaction_controller"
+        }
+      ],
+      "must_stay_healthy": [
+        "TG_01 - Shoppers > Set cart reference",
+        "TG_01 - Shoppers > T01_Login",
+        "TG_01 - Shoppers > T01_Login > GET /login",
+        "TG_01 - Shoppers > T01_Login > POST /api/session",
+        "TG_01 - Shoppers > T02_Browse catalogue > GET /api/items",
+        "TG_01 - Shoppers > T03_My account",
+        "TG_01 - Shoppers > T03_My account > GET /api/me",
+        "TG_01 - Shoppers > T03_My account > GET /api/orders?status=open&page=1",
+        "TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm",
+        "TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > GET /api/items",
+        "TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > POST /api/cart/items",
+        "TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > POST /api/orders/${orderId}/confirm",
+        "TG_02 - Stock feed > GET /api/stock/${warehouse}"
+      ]
+    }
+  ]
+}

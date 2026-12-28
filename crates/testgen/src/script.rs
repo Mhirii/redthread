@@ -14,6 +14,11 @@ pub(crate) const THINK_BASE: SignedDuration = SignedDuration::from_secs(2);
 /// Random part of the think time.
 pub(crate) const THINK_RANGE: SignedDuration = SignedDuration::from_secs(2);
 
+pub(crate) const SHOPPERS: &str = "TG_01 - Shoppers";
+pub(crate) const STOCK_FEED: &str = "TG_02 - Stock feed";
+pub(crate) const CHECKOUT: &str = "T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the \
+     old one - add to cart, address, payment & confirm";
+
 pub(crate) const USERS: u64 = 40;
 pub(crate) const PRODUCTS: u64 = 50;
 pub(crate) const WAREHOUSES: [&str; 4] = ["north", "south", "east", "west"];
@@ -208,7 +213,7 @@ fn shoppers(twist: Twist) -> ThreadGroup {
     };
 
     ThreadGroup {
-        name: "TG_01 - Shoppers",
+        name: SHOPPERS,
         threads: 30,
         ramp_up: SignedDuration::from_secs(120),
         duration: SignedDuration::from_mins(20),
@@ -247,8 +252,7 @@ fn shoppers(twist: Twist) -> ThreadGroup {
                 ],
             ),
             transaction(
-                "T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, \
-                 address, payment & confirm",
+                CHECKOUT,
                 false,
                 vec![
                     sampler("GET /api/items", with_token(get("/api/items", 60, 18_240))),
@@ -270,7 +274,7 @@ fn shoppers(twist: Twist) -> ThreadGroup {
 
 fn stock_feed() -> ThreadGroup {
     ThreadGroup {
-        name: "TG_02 - Stock feed",
+        name: STOCK_FEED,
         threads: 5,
         ramp_up: SignedDuration::from_secs(20),
         duration: SignedDuration::from_mins(20),

@@ -6,11 +6,20 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use jiff::{SignedDuration, Timestamp};
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::{Reader, XmlVersion};
-use redthread_testgen::expected::{ElementKind, Expected, Failure};
+use redthread_testgen::expected::{
+    ElementKind, Expected, Failure, Incident, IncidentKind, Metric, PhaseKind, Window,
+};
 use redthread_testgen::{Dataset, Scenario, generate};
+use sha2::{Digest, Sha256};
 
 const SEEDS: [u64; 3] = [1, 7, 4242];
-const SCENARIOS: [Scenario; 2] = [Scenario::CleanRun, Scenario::LoginCascade];
+const SCENARIOS: [Scenario; 5] = [
+    Scenario::CleanRun,
+    Scenario::LoginCascade,
+    Scenario::ErrorBurst,
+    Scenario::GeneralOutage,
+    Scenario::Regression,
+];
 
 fn dataset(scenario: Scenario, seed: u64) -> Dataset {
     generate(scenario, seed).expect("generates")
@@ -389,8 +398,12 @@ fn check_total(thread: &str, one: &Placed, children: &[&Row], last: bool) {
         .iter()
         .fold(SignedDuration::ZERO, |sum, child| sum + child.elapsed);
     assert_eq!(row.elapsed, sum);
-    let refused = if one.slot.parent_sample { "401" } else { "" };
-    assert_eq!(row.code, if failing == 0 { "200" } else { refused });
+    let first_failing = children.iter().find(|child| !child.success);
+    let code = first_failing.map_or("200", |child| match one.slot.parent_sample {
+        true => child.code.as_str(),
+        false => "",
+    });
+    assert_eq!(row.code, code);
     let message = |samples: usize| {
         format!(
             "Number of samples in transaction : {samples}, number of failing samples : {failing}"
@@ -451,6 +464,7 @@ fn written_files_hold_the_dataset() {
     assert_eq!(read("results.jtl"), data.results);
     assert_eq!(read("metrics.csv"), data.metrics);
     assert_eq!(read("expected.json"), data.expected.as_bytes());
+    assert_eq!(read("slas.yaml"), data.slas.as_bytes());
     std::fs::remove_dir_all(folder).expect("removes");
 }
 
@@ -600,9 +614,13 @@ fn threads_follow_the_script_in_order() {
 }
 
 #[test]
-fn clean_run_has_no_failure_and_level_times() {
-    for seed in SEEDS {
-        let data = dataset(Scenario::CleanRun, seed);
+fn clean_run_and_regression_have_no_failure_and_level_times() {
+    let both = [Scenario::CleanRun, Scenario::Regression];
+    for (scenario, seed) in both
+        .into_iter()
+        .flat_map(|one| SEEDS.map(|seed| (one, seed)))
+    {
+        let data = dataset(scenario, seed);
         let expected = expected(&data);
         assert!(expected.incidents.is_empty());
         let script = script(&data.script);
@@ -715,8 +733,10 @@ fn login_cascade_matches_the_expected_results() {
         };
         let script = script(&data.script);
         let rows = rows(&data.results);
+        assert_eq!(incident.kind, IncidentKind::Errors);
         let window = &incident.cause_window;
-        let symptom = &incident.symptom;
+        let symptom = incident.symptom.as_ref().expect("one symptom");
+        let consequences_end_by = incident.consequences_end_by.expect("an end");
 
         let listed: Vec<&Failure> = incident
             .consequences
@@ -768,11 +788,7 @@ fn login_cascade_matches_the_expected_results() {
                     ElementKind::TransactionController => end,
                 };
                 assert!(since >= window.start, "{thread}: {}", row.label);
-                assert!(
-                    end <= incident.consequences_end_by,
-                    "{thread}: {}",
-                    row.label
-                );
+                assert!(end <= consequences_end_by, "{thread}: {}", row.label);
                 if is_symptom {
                     assert_eq!(row.code, symptom.response_code);
                     continue;
@@ -791,5 +807,402 @@ fn login_cascade_matches_the_expected_results() {
         }
         assert_eq!(seen_failing, failing);
         assert_eq!(seen_threads, affected);
+    }
+}
+
+/// The first 16 digits of the SHA-256 of the script, the results and the metrics.
+#[test]
+fn older_scenarios_stay_byte_for_byte() {
+    let script = "81d2405c2d9f9b56";
+    let known = [
+        (
+            Scenario::CleanRun,
+            1,
+            "89a734923dbb4ea6",
+            "ad76705c183538f3",
+        ),
+        (
+            Scenario::CleanRun,
+            7,
+            "b36912e712a9f920",
+            "1c9805e57017a8aa",
+        ),
+        (
+            Scenario::CleanRun,
+            4242,
+            "ea6832421963abb2",
+            "82a2955be9e9fd97",
+        ),
+        (
+            Scenario::LoginCascade,
+            1,
+            "3914199576e636be",
+            "ad76705c183538f3",
+        ),
+        (
+            Scenario::LoginCascade,
+            7,
+            "af299dfdda0e6e41",
+            "1c9805e57017a8aa",
+        ),
+        (
+            Scenario::LoginCascade,
+            4242,
+            "ed84cf10b0a699ea",
+            "82a2955be9e9fd97",
+        ),
+    ];
+    let hash = |bytes: &[u8]| {
+        let digits = Sha256::digest(bytes);
+        digits[..8]
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>()
+    };
+    for (scenario, seed, results, metrics) in known {
+        let data = dataset(scenario, seed);
+        assert_eq!(hash(&data.script), script, "{scenario:?} {seed}");
+        assert_eq!(hash(&data.results), results, "{scenario:?} {seed}");
+        assert_eq!(hash(&data.metrics), metrics, "{scenario:?} {seed}");
+    }
+}
+
+fn holds(window: &Window, at: Timestamp) -> bool {
+    window.start <= at && at < window.end
+}
+
+fn end(row: &Row) -> Timestamp {
+    row.start.checked_add(row.elapsed + row.idle).expect("time")
+}
+
+/// Every element is either said to be hit in some way, or to stay healthy.
+fn assert_covers_the_script(incident: &Incident, script: &Script) {
+    let touched: BTreeSet<&str> = [
+        &incident.affected,
+        &incident.consequences,
+        &incident.failed_containers,
+    ]
+    .into_iter()
+    .flatten()
+    .map(|one| one.element.as_str())
+    .chain(incident.symptom.iter().map(|one| one.element.as_str()))
+    .collect();
+    let healthy: BTreeSet<&str> = incident
+        .must_stay_healthy
+        .iter()
+        .map(String::as_str)
+        .collect();
+    assert!(touched.is_disjoint(&healthy));
+    let all: BTreeSet<&str> = touched.union(&healthy).copied().collect();
+    assert_eq!(all, script.elements());
+}
+
+/// Checks every row against the one incident, and gives the listed failures that were seen, as
+/// element and code.
+fn failures_of_the_incident(
+    incident: &Incident,
+    script: &Script,
+    rows: &[Row],
+) -> BTreeSet<(String, String)> {
+    let window = &incident.cause_window;
+    let mut seen = BTreeSet::new();
+    for (thread, placed) in place(script, rows) {
+        // Iterations with a failure of the window, so far.
+        let mut begun = BTreeSet::new();
+        for one in &placed {
+            let (row, element) = (one.row, one.slot.element.as_str());
+            let is_request = one.slot.kind == ElementKind::Request;
+            let itself = is_request && holds(window, row.start);
+            if row.success {
+                let symptoms = &incident.affected;
+                let must_fail = itself && symptoms.iter().any(|one| one.element == element);
+                assert!(!must_fail, "{thread}: {element} at {}", row.start);
+                continue;
+            }
+            let from_window = if is_request {
+                itself
+            } else {
+                // The controller's own requests decide, before or after its row.
+                placed.iter().any(|other| {
+                    other.iteration == one.iteration
+                        && other.slot.kind == ElementKind::Request
+                        && other.slot.element.starts_with(&format!("{element} > "))
+                        && !other.row.success
+                        && holds(window, other.row.start)
+                })
+            };
+            if from_window {
+                begun.insert(one.iteration);
+            }
+            let fails_as = |label: &str, code: &str| fits(label, &row.label) && row.code == code;
+            let by_itself = match (&incident.symptom, is_request) {
+                (Some(symptom), true) => {
+                    symptom.element == element && fails_as(&symptom.label, &symptom.response_code)
+                }
+                _ => false,
+            };
+            let listed = match (from_window, is_request) {
+                (true, true) => &incident.affected,
+                (true, false) => &incident.failed_containers,
+                (false, _) => &incident.consequences,
+            };
+            assert!(
+                by_itself && from_window
+                    || listed.iter().any(|one_listed| {
+                        one_listed.element == element
+                            && one_listed.kind == one.slot.kind
+                            && fails_as(
+                                &one_listed.label_pattern,
+                                one_listed.response_code.as_deref().unwrap_or(""),
+                            )
+                    }),
+                "{thread}: {element} fails with {:?} at {}",
+                row.code,
+                row.start
+            );
+            if !from_window {
+                assert!(begun.contains(&one.iteration), "{thread}: {element}");
+                let limit = incident.consequences_end_by.expect("an end");
+                assert!(end(row) <= limit, "{thread}: {element}");
+            }
+            seen.insert((element.to_owned(), row.code.clone()));
+        }
+    }
+    seen
+}
+
+#[test]
+fn error_burst_and_outage_match_the_expected_results() {
+    for scenario in [Scenario::ErrorBurst, Scenario::GeneralOutage] {
+        let mut seen = BTreeSet::new();
+        let mut listed = BTreeSet::new();
+        for seed in SEEDS {
+            let data = dataset(scenario, seed);
+            let expected = expected(&data);
+            let [incident] = expected.incidents.as_slice() else {
+                panic!("exactly one incident");
+            };
+            assert_eq!(incident.kind, IncidentKind::Errors);
+            let script = script(&data.script);
+            assert_covers_the_script(incident, &script);
+            let rows = rows(&data.results);
+            seen.extend(failures_of_the_incident(incident, &script, &rows));
+            let failures = [
+                &incident.affected,
+                &incident.consequences,
+                &incident.failed_containers,
+            ];
+            listed.extend(failures.into_iter().flatten().map(|one| {
+                let code = one.response_code.clone().unwrap_or_default();
+                (one.element.clone(), code)
+            }));
+            let symptom = incident.symptom.iter();
+            listed.extend(symptom.map(|one| (one.element.clone(), one.response_code.clone())));
+        }
+        assert_eq!(seen, listed, "{scenario:?}");
+    }
+}
+
+#[test]
+fn half_of_the_requests_for_a_product_fail_in_the_burst() {
+    for seed in SEEDS {
+        let data = dataset(Scenario::ErrorBurst, seed);
+        let window = &expected(&data).incidents[0].cause_window;
+        let rows = rows(&data.results);
+        let (failed, all) = rows
+            .iter()
+            .filter(|row| row.label.starts_with("Get product ") && holds(window, row.start))
+            .fold((0, 0), |(failed, all), row| {
+                (failed + u32::from(!row.success), all + 1)
+            });
+        assert!(all >= 150, "{all}");
+        let failing = rows.iter().filter(|row| !row.success);
+        let threads: BTreeSet<&str> = failing.map(|row| row.thread.as_str()).collect();
+        assert!(threads.len() >= 25, "not every shopper: {threads:?}");
+        assert!(
+            (40..=60).contains(&(failed * 100 / all)),
+            "{failed} of {all}"
+        );
+    }
+}
+
+fn times_of_elements(data: &Dataset) -> BTreeMap<String, Vec<SignedDuration>> {
+    let script = script(&data.script);
+    let rows = rows(&data.results);
+    let mut times: BTreeMap<String, Vec<SignedDuration>> = BTreeMap::new();
+    for one in place(&script, &rows).into_values().flatten() {
+        times
+            .entry(one.slot.element.clone())
+            .or_default()
+            .push(one.row.elapsed);
+    }
+    times
+}
+
+#[test]
+fn regression_is_slower_only_where_expected() {
+    for seed in SEEDS {
+        let data = dataset(Scenario::Regression, seed);
+        let baseline = dataset(Scenario::CleanRun, seed);
+        assert_eq!(data.script, baseline.script);
+        assert_ne!(data.metrics, baseline.metrics);
+        let expected = expected(&data);
+        assert!(expected.incidents.is_empty());
+        let against = expected.against_baseline.expect("a baseline");
+        assert_eq!(against.scenario, "clean-run");
+        let [incident] = against.incidents.as_slice() else {
+            panic!("exactly one incident");
+        };
+        assert_eq!(incident.kind, IncidentKind::Latency);
+        let steady = &expected.phases[1];
+        let compared = (incident.cause_window.start, incident.cause_window.end);
+        assert_eq!(compared, (steady.start, steady.end));
+        assert_covers_the_script(incident, &script(&data.script));
+        let slow: BTreeSet<&str> = incident
+            .affected
+            .iter()
+            .map(|one| one.element.as_str())
+            .collect();
+        let before = times_of_elements(&baseline);
+        for (element, after) in times_of_elements(&data) {
+            let usual = before[&element].clone();
+            // Other random numbers, not the same run with some rows changed.
+            assert_ne!(usual, after, "{element}");
+            let usual = median(usual);
+            let due = if slow.contains(element.as_str()) {
+                usual * 8 / 5
+            } else {
+                usual
+            };
+            assert_level(&element, "against the baseline", due, median(after), 5);
+        }
+    }
+}
+
+#[test]
+fn phases_follow_the_threads() {
+    for scenario in SCENARIOS {
+        for seed in SEEDS {
+            let data = dataset(scenario, seed);
+            let expected = expected(&data);
+            let [ramp_up, steady] = expected.phases.as_slice() else {
+                panic!("a ramp-up and a steady load");
+            };
+            assert_eq!(
+                (ramp_up.kind, steady.kind),
+                (PhaseKind::RampUp, PhaseKind::Steady)
+            );
+            assert_eq!(ramp_up.start, expected.run.start);
+            assert_eq!(ramp_up.end, expected.ramp_up_end);
+            assert_eq!(steady.start, ramp_up.end);
+            assert_eq!(steady.end, expected.run.end);
+            let rows = rows(&data.results);
+            let full = |row: &Row| row.all_threads == 35;
+            let mut steady_rows = rows.iter().filter(|row| {
+                holds(&window(steady.start, steady.end), end(row)) && !row.elapsed.is_zero()
+            });
+            assert!(steady_rows.all(full));
+            // The last thread starts less than a bucket before the end of the ramp-up.
+            let bucket = SignedDuration::from_secs(10);
+            let last = steady.start.checked_sub(bucket).expect("time");
+            assert!(!rows.iter().any(|row| end(row) < last && full(row)));
+        }
+    }
+}
+
+fn window(start: Timestamp, end: Timestamp) -> Window {
+    Window { start, end }
+}
+
+/// The limits that some elements have of their own, and those of all under an empty name. Reads only what
+/// `slas.yaml` uses, because the real reader comes with the command.
+fn limits(yaml: &str) -> BTreeMap<String, BTreeMap<String, f64>> {
+    let mut found: BTreeMap<String, BTreeMap<String, f64>> = BTreeMap::new();
+    let mut element = String::new();
+    for line in yaml.lines().filter(|line| !line.starts_with('#')) {
+        let (name, value) = line.trim().rsplit_once(':').expect("a name and a value");
+        if let Ok(value) = value.trim().parse() {
+            let limits = found.entry(element.clone()).or_default();
+            limits.insert(name.to_owned(), value);
+        } else if line.starts_with(' ') {
+            element = name.trim_matches('"').to_owned();
+        } else {
+            assert!(["default", "overrides"].contains(&name), "{name}");
+        }
+    }
+    found
+}
+
+fn figure(metric: Metric, rows: &[&Row]) -> f64 {
+    let count = rows.len() as f64;
+    let mut times: Vec<i128> = rows.iter().map(|row| row.elapsed.as_millis()).collect();
+    times.sort_unstable();
+    match metric {
+        Metric::AvgMs => times.iter().sum::<i128>() as f64 / count,
+        Metric::P90Ms => times[(count * 0.9).ceil() as usize - 1] as f64,
+        Metric::ErrorRate => rows.iter().filter(|row| !row.success).count() as f64 / count,
+    }
+}
+
+#[test]
+fn broken_limits_are_the_expected_ones() {
+    let metrics = [
+        (Metric::AvgMs, "avg_ms"),
+        (Metric::P90Ms, "p90_ms"),
+        (Metric::ErrorRate, "error_rate"),
+    ];
+    for scenario in SCENARIOS {
+        for seed in SEEDS {
+            let data = dataset(scenario, seed);
+            let expected = expected(&data);
+            let limits = limits(data.slas);
+            let script = script(&data.script);
+            let rows = rows(&data.results);
+            let mut covered: BTreeMap<&str, Vec<&Row>> = BTreeMap::new();
+            for one in place(&script, &rows).into_values().flatten() {
+                if one.slot.controller.is_none() {
+                    covered.entry(&one.slot.element).or_default().push(one.row);
+                }
+            }
+            assert_eq!(covered.len(), 6);
+            let mut broken = BTreeMap::new();
+            for (element, rows) in covered {
+                let label = element.rsplit(" > ").next().expect("a name");
+                let own = limits.get(label);
+                let limit = |name| {
+                    own.and_then(|own| own.get(name))
+                        .unwrap_or(&limits[""][name])
+                };
+                for (metric, name) in metrics {
+                    let breaks = |rows: &[&Row]| figure(metric, rows) > *limit(name);
+                    let phases: Vec<PhaseKind> = expected
+                        .phases
+                        .iter()
+                        .filter(|phase| {
+                            let phase = window(phase.start, phase.end);
+                            let inside: Vec<&Row> = rows
+                                .iter()
+                                .copied()
+                                .filter(|row| holds(&phase, row.start))
+                                .collect();
+                            assert!(inside.len() >= 20, "{element}");
+                            breaks(&inside)
+                        })
+                        .map(|phase| phase.kind)
+                        .collect();
+                    if breaks(&rows) {
+                        broken.insert((element.to_owned(), metric), phases);
+                    } else {
+                        assert!(phases.is_empty(), "{element} {name}");
+                    }
+                }
+            }
+            let listed: BTreeMap<_, _> = expected
+                .broken_limits
+                .into_iter()
+                .map(|one| ((one.element, one.metric), one.phases))
+                .collect();
+            assert_eq!(broken, listed, "{scenario:?} {seed}");
+        }
     }
 }
