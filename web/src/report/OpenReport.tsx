@@ -3,6 +3,7 @@ import { type ReactNode, useState } from "react";
 
 import { api } from "../api";
 import type { CampaignBoard } from "../api/board";
+import type { Version } from "../api/report";
 import { campaignReportQuery, campaignQuery } from "../api/queries";
 import { newId } from "../board/ids";
 import type { SentenceWording } from "../generated/SentenceWording";
@@ -22,25 +23,29 @@ const words = text.report;
 type Props = {
   id: string;
   campaign: CampaignBoard;
+  version: Version;
+  onVersion: (version: Version) => void;
   looking: Looking;
   onLook: (looking: Looking) => void;
   onOpen: (card: string) => void;
   end: ReactNode;
 };
 
-/** The report of a campaign for us. It is asked for again whenever the board has moved. */
-export function OpenReport({ id, campaign, ...props }: Props) {
+/** Both versions of the report of a campaign. It is asked for again whenever the board has moved. */
+export function OpenReport({ id, campaign, version: asked, ...props }: Props) {
   /** What this page wrote itself, before the stream says so. */
   const [seq, setSeq] = useState(0);
   const found = useQuery({
-    ...campaignReportQuery(id, Math.max(seq, campaign.board.seq)),
+    ...campaignReportQuery(id, asked, Math.max(seq, campaign.board.seq)),
     placeholderData: keepPreviousData,
   });
   const named = useQuery(campaignQuery(id));
+  // The one in sight, until the other one is there.
+  const version = found.data?.version ?? asked;
   const write = useMutation({
     mutationFn: async () => {
       const { timeZone: timezone } = Intl.DateTimeFormat().resolvedOptions();
-      return api.writeReport(id, { batch: newId(), version: "internal", timezone });
+      return api.writeReport(id, { batch: newId(), version, timezone });
     },
     onSuccess: ({ seq: now }) => {
       setSeq((before) => Math.max(before, now));
@@ -51,7 +56,7 @@ export function OpenReport({ id, campaign, ...props }: Props) {
   });
   const word = useMutation({
     mutationFn: async ({ sentence, wording }: { sentence: string; wording: SentenceWording }) =>
-      api.wordSentence(id, sentence, { batch: newId(), version: "internal", wording }),
+      api.wordSentence(id, sentence, { batch: newId(), version, wording }),
     // Two at once would each start from the text before the other.
     scope: { id: `report ${id}` },
     onSuccess: ({ seq: now }) => {
@@ -65,14 +70,13 @@ export function OpenReport({ id, campaign, ...props }: Props) {
     if (found.error) return <CantShow title={words.broken} what={found} />;
     return <LoadingScreen now={words.loading} />;
   }
-  const report = reportOf(campaign, found.data);
+  const report = reportOf(campaign, found.data.page, version);
   const own = Object.values(report.written?.sentences ?? {}).filter(({ edited }) => edited).length;
   return (
     <ReportPage
       campaign={campaign}
       report={report}
-      version="internal"
-      onVersion={null}
+      version={version}
       onShown={() => {}}
       onNameGap={() => {}}
       onWrite={() => {
@@ -92,7 +96,9 @@ export function OpenReport({ id, campaign, ...props }: Props) {
       onKeep={(sentence) => {
         word.mutate({ sentence, wording: { type: "still_true" } });
       }}
-      next={named.data ? <DownloadReport campaign={named.data} look="main" /> : null}
+      next={
+        named.data ? <DownloadReport campaign={named.data} look="main" version={version} /> : null
+      }
       {...props}
     />
   );

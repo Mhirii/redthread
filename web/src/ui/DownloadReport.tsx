@@ -21,7 +21,9 @@ function save(file: Blob, name: string) {
   URL.revokeObjectURL(address);
 }
 
-function OpenDialog({ campaign, onClose }: { campaign: Campaign; onClose: () => void }) {
+type DialogProps = { campaign: Campaign; first: ReportChoices["version"]; onClose: () => void };
+
+function OpenDialog({ campaign, first, onClose }: DialogProps) {
   const facts = useQuery(unexplainedQuery(campaign.id));
   const known = facts.isFetching ? null : (facts.data ?? null);
   const download = useMutation({
@@ -33,6 +35,7 @@ function OpenDialog({ campaign, onClose }: { campaign: Campaign; onClose: () => 
   });
   return (
     <ReportFileDialog
+      first={first}
       facts={known}
       error={download.error ?? (facts.isFetching ? null : facts.error)}
       onDownload={(version, runs) => {
@@ -56,9 +59,14 @@ function OpenDialog({ campaign, onClose }: { campaign: Campaign; onClose: () => 
 }
 
 /** Only for someone who can edit. */
-type Props = { campaign: Campaign; look?: ButtonLook };
+type Props = {
+  campaign: Campaign;
+  look?: ButtonLook;
+  /** Which one is chosen at first. */
+  version?: ReportChoices["version"];
+};
 
-export function DownloadReport({ campaign, look = "plain" }: Props) {
+export function DownloadReport({ campaign, look = "plain", version = "internal" }: Props) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -73,6 +81,7 @@ export function DownloadReport({ campaign, look = "plain" }: Props) {
       {open ? (
         <OpenDialog
           campaign={campaign}
+          first={version}
           onClose={() => {
             setOpen(false);
           }}

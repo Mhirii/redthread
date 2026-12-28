@@ -937,7 +937,8 @@
         "named": "Your own words are about \"{title}\", which the client doesn't see.",
         "goTo": "Go to the text",
         "noNames": "No title or number of a hidden card was found in your own words."
-      }
+      },
+      "onBoard": "The client gets this text as a file. It is written from what is public on the board. To show more, publish a card there and update the text."
     },
     "export": {
       "open": "Export",

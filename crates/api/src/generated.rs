@@ -27,9 +27,9 @@ use crate::handlers::{
     ChangePassword, LoginRequest, Me, Session, SessionKind, SessionState, Workspace,
 };
 use crate::reports::{
-    FileRun, LimitWithoutCause, ReportCell, ReportChoices, ReportLines, ReportPage, ReportSection,
-    ReportSentence, ReportStat, ReportTable, ReportedRun, SentenceWording, Unexplained,
-    WordSentence, WriteReport,
+    FileRun, HiddenPart, LimitWithoutCause, ReportCell, ReportChoices, ReportLines, ReportPage,
+    ReportSection, ReportSentence, ReportStat, ReportTable, ReportedRun, SentenceWording,
+    Unexplained, WordSentence, WriteReport,
 };
 use crate::requests::{AgentJob, AgentWork, AskAgent};
 use crate::tokens::{CreatedToken, NewToken, TokenSettings};
@@ -84,6 +84,7 @@ fn files() -> Vec<(String, String)> {
         file::<ReadSla>(),
         file::<ReportCell>(),
         file::<FileRun>(),
+        file::<HiddenPart>(),
         file::<ReportChoices>(),
         file::<ReportLines>(),
         file::<ReportPage>(),

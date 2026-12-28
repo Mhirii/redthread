@@ -159,6 +159,8 @@ export type Doubt =
 
 /** What the editor has to know about the client version. The client gets none of it. */
 export type ForClient = {
+  /** The board decides what they see, so there is nothing to choose here. */
+  onBoard?: boolean;
   choices: Choosable[];
   unsaid: Unsaid[];
   /** What is left out, and where: in the summary, the findings, the fixes or one finding. */

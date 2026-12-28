@@ -7,12 +7,13 @@ import { text } from "../text/en";
 import { BarLink } from "../ui/BarLink";
 
 const words = text.report;
-type Search = { run?: number; scenario?: number };
+type Search = { version?: "client"; run?: number; scenario?: number };
 const isPlace = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= 0;
 
 export const Route = createFileRoute("/campaigns/$campaign_/report")({
-  validateSearch: ({ run, scenario }): Search => ({
+  validateSearch: ({ version, run, scenario }): Search => ({
+    ...(version === "client" ? { version } : {}),
     ...(isPlace(run) ? { run } : {}),
     ...(isPlace(scenario) ? { scenario } : {}),
   }),
@@ -21,7 +22,7 @@ export const Route = createFileRoute("/campaigns/$campaign_/report")({
 
 function Opened() {
   const { campaign } = Route.useParams();
-  const { run, scenario } = Route.useSearch();
+  const { version, run, scenario } = Route.useSearch();
   const navigate = Route.useNavigate();
   return (
     <LiveBoard campaign={campaign} loading={words.loading} broken={words.broken}>
@@ -33,9 +34,16 @@ function Opened() {
           <OpenReport
             id={campaign}
             campaign={board}
+            version={version ?? "internal"}
+            onVersion={(chosen) => {
+              // The versions don't have the same runs.
+              const search: Search = chosen === "client" ? { version: chosen } : {};
+              void navigate({ search, replace: true, resetScroll: false });
+            }}
             looking={{ run: run ?? null, scenario: scenario ?? null }}
             onLook={(next) => {
               const search: Search = {
+                ...(version ? { version } : {}),
                 ...(next.run === null ? {} : { run: next.run }),
                 ...(next.scenario === null ? {} : { scenario: next.scenario }),
               };

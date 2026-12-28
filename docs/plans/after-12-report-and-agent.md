@@ -77,9 +77,9 @@ Someone who has to deliver a performance report writes it, corrects it and downl
 
 **In:** the switch to the client's version on the page, with sentences and edits of its own, and dashed lines for hidden findings and recommendations, seen only by the editor. The route names these for the editor. Publishing stays on the board, as today. **Out:** publishing from the page, warnings about hidden words, and a login for clients. **Files:** `reports.rs` in `service` and `api`, `web/src/report/`, `web/src/api/`, `en.json`, `web/e2e/report-page.spec.mjs`. **Done when the browser test shows:**
 
-- [ ] A confirmed finding that isn't published is a dashed line on the page, and isn't in the client's file.
-- [ ] Once published on the board, and after "Update", it is in the client's file.
-- [ ] A sentence edited in the client's version is unchanged in ours.
+- [x] A confirmed finding that isn't published is a dashed line on the page, and isn't in the client's file.
+- [x] Once published on the board, and after "Update", it is in the client's file.
+- [x] A sentence edited in the client's version is unchanged in ours.
 
 ### 7. Drawings
 

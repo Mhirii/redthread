@@ -198,3 +198,64 @@ test("own words stay after an update, and what changed is marked until someone s
   await expect(field(mine)).toBeVisible();
   await expectAccessible(page);
 });
+
+test("the client's version has its own words, and a dashed line for what is hidden", async ({
+  page,
+  email,
+}) => {
+  test.slow();
+  const { campaign, change, symptom, cause } = await explained(page, email);
+  const report = page.getByRole("article");
+  const beside = page.getByRole("complementary", { name: words.beside.label });
+  const field = (said) => report.getByRole("textbox").filter({ hasText: said });
+  const which = page.getByRole("group", { name: words.client.which });
+  const { level } = text.board.panel;
+  const theirFile = async () => {
+    await button(page, words.file.open).click();
+    await expect(button(page, words.export.client)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("group", { name: words.file.runs })).toBeVisible();
+    const got = page.waitForEvent("download");
+    await button(page, words.file.download).click();
+    return readFile(await (await got).path(), "utf8");
+  };
+
+  await page.goto(`/campaigns/${campaign}/report`);
+  await button(page, words.empty.write).click();
+  await expect(field(WHY)).toBeVisible();
+  await which.getByText(level.client).click();
+  await expect(report).toHaveCount(0);
+  await button(page, words.empty.write).click();
+  await expect(report).toContainText(words.client.version);
+  const dashed = report.getByText(words.client.hidden.replace("{name}", CAUSE));
+  await expect(dashed).toBeVisible();
+  await expect(field(WHY)).toHaveCount(0);
+  await expect(beside).toContainText(words.client.onBoard);
+  await expectAccessible(page);
+  expect(await theirFile()).not.toContain(CAUSE);
+
+  await change(
+    ...[symptom, cause].flatMap((id) => [
+      { type: "verify", item: { type: "node", id } },
+      { type: "publish", item: { type: "node", id } },
+    ]),
+  );
+  await button(page, words.beside.update).click();
+  await expect(field(WHY)).toBeVisible();
+  await expect(dashed).toHaveCount(0);
+
+  const theirs = "Too many people were logged in at the same time.";
+  await field(WHY).focus();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type(theirs);
+  await page.keyboard.press("Escape");
+  await expect(beside).toContainText(words.beside.yours);
+  await expectAccessible(page);
+  const sent = await theirFile();
+  expect(sent).toContain(`### 1. ${CAUSE}`);
+  expect(sent).toContain(theirs);
+
+  await which.getByText(level.internal).click();
+  await expect(report).toContainText(words.version);
+  await expect(field(WHY)).toBeVisible();
+  await expect(field(theirs)).toHaveCount(0);
+});

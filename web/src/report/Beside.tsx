@@ -122,26 +122,32 @@ function News({ report, onUpdate }: { report: Report; onUpdate: () => void }) {
   );
 }
 
+/** How many sentences an update leaves alone. */
+function Own({ report: { written } }: { report: Report }) {
+  const own = Object.values(written?.sentences ?? {}).filter(({ edited }) => edited).length;
+  if (own === 0) return null;
+  return (
+    <p className="flex gap-2 border-t border-border-soft py-2">
+      <span className="mt-0.5 text-ink-muted">
+        <Icon name="person" />
+      </span>
+      {counted(words.own, own)}
+    </p>
+  );
+}
+
 function Overview({
   campaign,
   report,
   onUpdate,
   onSource,
 }: { campaign: CampaignBoard; report: Report } & Actions) {
-  const { written, withoutCause, left } = report;
-  const own = Object.values(written?.sentences ?? {}).filter(({ edited }) => edited).length;
+  const { withoutCause, left } = report;
   return (
     <>
       <Quiet>{words.how}</Quiet>
       <News report={report} onUpdate={onUpdate} />
-      {own > 0 ? (
-        <p className="flex gap-2 border-t border-border-soft py-2">
-          <span className="mt-0.5 text-ink-muted">
-            <Icon name="person" />
-          </span>
-          {counted(words.own, own)}
-        </p>
-      ) : null}
+      <Own report={report} />
       <div className="mt-6">
         {withoutCause.length > 0 ? (
           <PanelPart title={words.noCause}>
@@ -292,6 +298,17 @@ function titleFor(
   return report.client ? text.report.client.title : words.title;
 }
 
+/** Beside the client's text when the board decides what they see. */
+function TheirText({ report, onUpdate }: { report: Report; onUpdate: () => void }) {
+  return (
+    <>
+      <Quiet>{text.report.client.onBoard}</Quiet>
+      <News report={report} onUpdate={onUpdate} />
+      <Own report={report} />
+    </>
+  );
+}
+
 type Props = {
   campaign: CampaignBoard;
   report: Report;
@@ -332,6 +349,8 @@ export function Beside(props: Props) {
         <AboutCard campaign={campaign} card={card} {...actions} />
       ) : chosen ? (
         <AboutParagraph key={chosen.id} campaign={campaign} sentence={chosen} {...actions} />
+      ) : report.client?.onBoard ? (
+        <TheirText report={report} onUpdate={actions.onUpdate} />
       ) : report.client ? (
         <>
           {report.newRuns.length > 0 ? <News report={report} onUpdate={actions.onUpdate} /> : null}

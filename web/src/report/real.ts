@@ -1,13 +1,24 @@
 /* The report of a real campaign, from what the server has of it and the board beside it. */
 import type { CampaignBoard } from "../api/board";
-import type { Finding, Fix, Report, RunReport, Sentence, View, Written } from "../api/report";
+import type {
+  Finding,
+  Fix,
+  Report,
+  RunReport,
+  Sentence,
+  Version,
+  View,
+  Written,
+} from "../api/report";
 import { titleOf } from "../board/detail";
 import type { Node } from "../generated/board/Node";
+import type { HiddenPart } from "../generated/HiddenPart";
 import type { ReportedRun } from "../generated/ReportedRun";
 import type { ReportPage } from "../generated/ReportPage";
 import type { ReportSection } from "../generated/ReportSection";
 import { text } from "../text/en";
 import { counted } from "../text/when";
+import { forClient } from "./clientSees";
 
 const { count: users } = text.results.phases;
 
@@ -167,7 +178,13 @@ function writtenOf(campaign: CampaignBoard, { title, stats, sections, runs }: Re
 const isIdea = ({ content: { kind } }: Node, status: "open" | "ruled_out") =>
   kind.type === "hypothesis" && kind.status.type === status;
 
-export function reportOf(campaign: CampaignBoard, page: ReportPage): Report {
+const partOf = ({ place, name }: HiddenPart) => ({
+  at: place.type === "recommendation" ? "fixes" : "findings",
+  name,
+});
+
+export function reportOf(all: CampaignBoard, page: ReportPage, version: Version): Report {
+  const campaign = version === "client" ? forClient(all) : all;
   const { sections, runs, new_runs: newRuns, updates, without_cause: withoutCause } = page;
   const nodes = Object.values(campaign.board.nodes).flatMap((node) => node ?? []);
   const count = (counts: (node: Node) => boolean) => nodes.filter(counts).length;
@@ -189,6 +206,16 @@ export function reportOf(campaign: CampaignBoard, page: ReportPage): Report {
       questions: count(({ content: { kind } }) => kind.type === "open_question" && !kind.answer),
     },
     spokes: spokesOf(runs),
-    client: null,
+    client:
+      version === "client"
+        ? {
+            onBoard: true,
+            choices: [],
+            unsaid: [],
+            hidden: page.hidden.map(partOf),
+            doubts: [],
+            gapNamed: false,
+          }
+        : null,
   };
 }

@@ -57,7 +57,9 @@ pub use redthread_analysis::{
 pub use redthread_ingest::Limits;
 pub use redthread_report::{Table, Wording, Words as ReportWords};
 pub use redthread_storage::{Left, ObjectError, RequestRow as Request};
-pub use reports::{FileRun, ReportFile, StoredReport, StoredSection, StoredSentence, Unexplained};
+pub use reports::{
+    FileRun, Hidden, ReportFile, StoredReport, StoredSection, StoredSentence, Unexplained,
+};
 pub use requests::{ClaimError, Outcome, Work};
 pub use sessions::Session;
 pub use suggesting::Refusal;

@@ -75,6 +75,8 @@ export function BeforeDownload({ version, facts }: BeforeProps) {
 }
 
 type Props = {
+  /** Which one is chosen at first. */
+  first?: Version;
   /** Null until it is known. */
   facts: Unexplained | null;
   error: Error | null;
@@ -84,8 +86,8 @@ type Props = {
 };
 
 /** For whom, and how much. */
-export function ReportFileDialog({ facts, error, onDownload, onClose }: Props) {
-  const [version, setVersion] = useState<Version>("internal");
+export function ReportFileDialog({ first = "internal", facts, error, onDownload, onClose }: Props) {
+  const [version, setVersion] = useState<Version>(first);
   const [chosen, setChosen] = useState<Runs | null>(null);
   const runs = chosen ?? (version === "client" ? "what_matters" : "every");
   return (

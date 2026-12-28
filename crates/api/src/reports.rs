@@ -122,6 +122,16 @@ pub(crate) struct ReportPage {
     updates: usize,
     /// Limits that are broken and that no finding is about.
     without_cause: Vec<LimitWithoutCause>,
+    /// What our version has and the client's doesn't. Empty in ours.
+    hidden: Vec<HiddenPart>,
+}
+
+/// A finding or a recommendation.
+#[derive(Serialize, TS)]
+pub(crate) struct HiddenPart {
+    #[ts(type = "import(\"./board/Section\").Section")]
+    place: Section,
+    name: String,
 }
 
 #[derive(Serialize, TS)]
@@ -262,6 +272,10 @@ impl From<redthread_service::StoredReport> for ReportPage {
             name: it.name,
             card: it.card,
         });
+        let hidden = report.hidden.into_iter().map(|it| HiddenPart {
+            place: it.place,
+            name: it.name,
+        });
         let stats = report.stats.into_iter().map(|it| ReportStat {
             value: it.value,
             name: it.name,
@@ -274,6 +288,7 @@ impl From<redthread_service::StoredReport> for ReportPage {
             new_runs: report.new_runs,
             updates: report.updates,
             without_cause: without_cause.collect(),
+            hidden: hidden.collect(),
         }
     }
 }

@@ -47,7 +47,7 @@ How each part looks and behaves is under "Report" in [HANDOFF.md](../design/HAND
 
 **Text**
 
-- The page of a campaign's report has the version for us, and is for people who can edit. A sentence that only a person can write, such as what was tested on, asks for it there and stays out of the file until then. The board leads there with "Write report", and with "Report" once it is written.
+- The page of a campaign's report has both versions, and is for people who can edit. In the client's, a dashed line names each finding and recommendation that the client doesn't see. Publishing one happens on the board, and an update then brings it in. A sentence that only a person can write, such as what was tested on, asks for it there and stays out of the file until then. The board leads there with "Write report", and with "Report" once it is written.
 - The page also has up to three numbers under its title, and for each run and scenario its chart and the table of the file. They are of the runs that the report covers, and always as they are now.
 - On screen, each sentence shows the cards it rests on, and pressing one opens the evidence beside the text. The client version and exports show none.
 - Every paragraph can be edited in place. Once edited it belongs to the person, and an update leaves it alone.

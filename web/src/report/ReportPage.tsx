@@ -330,7 +330,8 @@ export function ReportPage(props: Props) {
           </>
         }
       >
-        {written && onVersion ? (
+        {/* The way back from a version that nobody has written yet. */}
+        {onVersion && (written || version === "client") ? (
           <Choice
             label={words.client.which}
             options={[

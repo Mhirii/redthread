@@ -67,6 +67,14 @@ pub struct StoredReport {
     /// How many sentences an update would write.
     pub updates: usize,
     pub without_cause: Vec<WithoutCause>,
+    /// Findings and recommendations of our version that this one leaves out. Only for its editor.
+    pub hidden: Vec<Hidden>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Hidden {
+    pub place: Section,
+    pub name: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -87,6 +95,20 @@ pub struct StoredSentence {
     pub is_edited: bool,
     /// What the writer would say now, when that is something else than back then.
     pub instead: Option<String>,
+}
+
+/// What was found and what to do about it, where only our version has it.
+fn left_out(ours: Report, theirs: &Report) -> Vec<Hidden> {
+    let sections = ours.sections.into_iter().filter(|section| {
+        let part = section.place.part();
+        let is_found = matches!(part, Part::Findings | Part::Recommendations);
+        is_found && theirs.sections.iter().all(|it| it.place != section.place)
+    });
+    let hidden = sections.map(|it| Hidden {
+        place: Section::from(&it.place),
+        name: it.heading,
+    });
+    hidden.collect()
 }
 
 struct Measured {
@@ -253,6 +275,20 @@ impl Service {
             zone: &zone,
         };
         let report = info_span!("write report").in_scope(|| write(&facts, words));
+        let hidden = match version {
+            ReportVersion::Internal => Vec::new(),
+            ReportVersion::Client => {
+                let sight = Sight::new(&board, ReportVersion::Internal);
+                let ours = write(
+                    &Facts {
+                        sight: &sight,
+                        ..facts
+                    },
+                    words,
+                );
+                left_out(ours, &report)
+            }
+        };
         let all = Said::all(&report, version, &board);
         let new = new_runs(&all, measured.runs.iter().map(|it| it.id));
         let tested = measured.runs.iter().map(|it| RunFacts::of(it, words));
@@ -315,6 +351,7 @@ impl Service {
             new_runs: new_runs.into_iter().map(|it| it.name).collect(),
             updates: updates(&report, version, &board).len(),
             without_cause: without_cause(&sight, &measured.runs, words),
+            hidden,
         })
     }
 
