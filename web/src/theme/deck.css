@@ -29,11 +29,12 @@
   --deck-navy: #1b2430;
   --deck-band: #2a3646;
   --deck-teal: #3f8f86;
+  --deck-teal-text: #2f766e;
   --deck-sand: #f0eee8;
   --deck-table-head: #4a6a8f;
   --deck-row: #eef0f3;
   --deck-row-alt: #dde2e9;
-  --deck-breach: #c81e1e;
+  --deck-breach: #b91c1c;
   --deck-ink: #262626;
   --deck-ink-muted: #5f6672;
   --deck-line: #d5dae3;
@@ -84,8 +85,8 @@
     --surface-cause: var(--deck-row-alt);
     --hypothesis: var(--deck-table-head);
     --info: var(--deck-band);
-    --change: var(--deck-teal);
-    --good: var(--deck-teal);
+    --change: var(--deck-teal-text);
+    --good: var(--deck-teal-text);
     --symptom: var(--deck-breach);
     --cause: var(--deck-breach);
 
