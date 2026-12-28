@@ -158,11 +158,11 @@ async function clickFreeProblem(page) {
   await page.waitForTimeout(600);
   const free = await page.locator(".problem").evaluateAll((problems) => {
     const spots = problems.flatMap((problem) => {
-      const { left, bottom } = problem.getBoundingClientRect();
-      const spot = { x: left + 8, y: bottom - 8 };
-      return document.elementFromPoint(spot.x, spot.y)?.closest(".problem") === problem
-        ? [spot]
-        : [];
+      const { left, top, bottom } = problem.getBoundingClientRect();
+      // Any of these may be out of sight.
+      return [top + 8, (top + bottom) / 2, bottom - 8]
+        .map((y) => ({ x: left + 8, y }))
+        .filter(({ x, y }) => document.elementFromPoint(x, y)?.closest(".problem") === problem);
     });
     return spots.at(-1);
   });
