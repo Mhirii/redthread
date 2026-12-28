@@ -37,18 +37,18 @@ Someone who has to deliver a performance report writes it, corrects it and downl
 
 **In:** `POST /api/campaigns/{id}/report` writes one version of the report as paragraphs, or updates it, as one step for undo. The time zone of the first time stays. **Out:** changing a sentence, the page, and the file, which stays as it is. **Files:** `crates/report/src/paragraphs.rs`, `reports.rs` in `service`, `api` and `storage`, a migration, `tests/reports.rs`. **Done when these tests in `tests/reports.rs` pass:**
 
-- [ ] An update leaves a sentence that a person edited as it is.
-- [ ] A second update without new facts writes nothing.
-- [ ] One undo gives the report from before the update.
+- [x] An update leaves a sentence that a person edited as it is.
+- [x] A second update without new facts writes nothing.
+- [x] One undo gives the report from before the update.
 
 ### 2. Edits and marks
 
 **In:** a route that gives the report with its marks, and one that stores a person's sentence, gives it back to the writer, or says "still true". A sentence is marked when the writer would say something else now. The file takes the stored sentences, or the writer's when nothing is stored. **Out:** the page, and a list of edited sentences that show nowhere any more. **Files:** `reports.rs` in `service` and `api`, `crates/report/`, `tests/reports.rs`. **Done when these tests in `tests/reports.rs` pass:**
 
-- [ ] An edited sentence is in the downloaded file.
-- [ ] A changed measured value marks the sentence that names it, and no other.
-- [ ] A finding whose cause was reopened is not in the file, without an update before.
-- [ ] A new card before an edited sentence on the thread leaves the text at its own card.
+- [x] An edited sentence is in the downloaded file.
+- [x] A changed measured value marks the sentence that names it, and no other.
+- [x] A finding whose cause was reopened is not in the file, without an update before.
+- [x] A new card before an edited sentence on the thread leaves the text at its own card.
 
 ### 3. Report page
 
