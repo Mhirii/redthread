@@ -55,7 +55,7 @@ Redthread must be sellable with no licence to buy and no third-party logo or "ma
 - Assets are pre-compressed at build time with Brotli and gzip.
 - Hashed assets are cached forever. `index.html` is never cached.
 - Unknown paths return `index.html`, except under `/api`, `/mcp` and the assets path, which return a real 404.
-- A strict content security policy blocks inline scripts, other sites' scripts and framing. It allows WASM, which the threads need, and pictures from `blob:`, which show a file before it is uploaded. It still blocks `eval`.
+- A strict content security policy blocks inline scripts, other sites' scripts and framing. It allows WASM, which the threads need, and still blocks `eval`.
 - What the operator replaces is inside `index.html`, as data in a `meta` tag. It needs no route of its own, and the policy stays as it is. That page is then sent uncompressed.
 - During a rolling update, an old page can ask for a file the new version doesn't have. When a chunk fails to load, reload the page once.
 

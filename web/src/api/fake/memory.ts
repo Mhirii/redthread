@@ -141,7 +141,7 @@ const later = <T>(work: () => T): Promise<T> => Promise.resolve().then(work);
 export function inMemory(given: Start): BoardApi {
   const { campaign, talk = [], log = [], guesses = {} } = given;
   const files = { ...given.files };
-  const pictures = new Map<string, string>();
+  const pictures = new Map<string, File>();
   const { me } = campaign;
   const actor: Actor = { type: "person", user: me };
   const campaignId = campaign.runs[0]?.campaign ?? idOf(3);
@@ -273,7 +273,7 @@ export function inMemory(given: Start): BoardApi {
       }),
     upload: async (file) => {
       const id = newId();
-      if (file.type.startsWith("image/")) pictures.set(id, URL.createObjectURL(file));
+      if (file.type.startsWith("image/")) pictures.set(id, file);
       else files[id] = (await file.text()).trimEnd();
       return id;
     },

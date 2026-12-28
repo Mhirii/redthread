@@ -18,7 +18,7 @@ Ahmed settled the first. The managing session took the others on the night of 27
 | 2 | That plan gives the new look of login and sessions to task 6. My task gives it to pull request 1 here. | **Here.** It needs nothing from other tasks, and task 6 then starts on finished components. Its decision 1 has to change to match. |
 | 3 | React, Router and Query take 103 of the 150 kB, before our own pages and typefaces. | **Settled by Ahmed: size never limits a feature.** "I will not sacrifice functionality and features for page load sizes, if we exceed 150kb then it's okay, we can also show a detective/perf-engineer themed loading screen until everything comes in. Even if we reach megabytes". See [Size](#size). |
 | 4 | Threads need WASM, which our content security policy blocks. | **Add `'wasm-unsafe-eval'` to `script-src`.** It allows WASM and nothing else; `eval` stays blocked. |
-| 5 | A pasted screenshot can't be shown before it is uploaded, also because of the policy. | **Add `blob:` to `img-src`.** |
+| 5 | A pasted screenshot can't be shown before it is uploaded, also because of the policy. | **Add `blob:` to `img-src`.** Not needed in the end: a canvas shows it without that. |
 | 6 | Two new development tools: `@axe-core/playwright` for the accessibility check (MPL-2.0, already allowed for tools), and `wasm-bindgen` for `physics` (MIT or Apache-2.0). | **Both.** Neither `docs/` nor `design/` names them. |
 | 7 | The design has a phone layout, the docs say desktop only. | **Desktop only**, as `design-docs` proposes. |
 | 8 | The design offers Undo after showing something to the client. `domain.md` forbids it. | **Keep `domain.md`:** a dialog first, no Undo. |

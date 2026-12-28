@@ -28,8 +28,8 @@ export type Drawing =
 
 export type Reading =
   | { type: "drawing"; drawing: Drawing }
-  /** A screenshot, as it is. */
-  | { type: "picture"; src: string }
+  /** A screenshot, as it is. The file itself, until the server has it. */
+  | { type: "picture"; src: string | Blob }
   | { type: "text"; text: string }
   /** The file doesn't have what the evidence points at. */
   | { type: "missing" };

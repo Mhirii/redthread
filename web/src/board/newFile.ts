@@ -44,7 +44,7 @@ export async function readNewFile(file: File, pasted: string): Promise<NewFile |
   if (PICTURE.test(file.type)) {
     return {
       ...base,
-      reading: { type: "picture", src: URL.createObjectURL(file) },
+      reading: { type: "picture", src: file },
       shows: (id) => ({ type: "file", file: id }),
     };
   }
@@ -76,9 +76,4 @@ export async function readNewFile(file: File, pasted: string): Promise<NewFile |
       },
     }),
   };
-}
-
-/** A picture stays in memory until it is let go. */
-export function letGo({ reading }: NewFile) {
-  if (reading.type === "picture") URL.revokeObjectURL(reading.src);
 }

@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+
 import type { Reading } from "../api/evidence";
 import type { Stroke } from "../generated/board/Stroke";
 import { text, fill } from "../text/en";
@@ -23,6 +25,37 @@ export function FileSide({ side }: { side: FileLook["side"] }) {
       {isFor ? words.forIt : words.againstIt}
     </span>
   );
+}
+
+/** Drawn on a canvas until the server has it: the policy of the page lets an `img` show only what
+ *  comes from the server. */
+function Picture({ src, name }: { src: string | Blob; name: string }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (typeof src === "string") return undefined;
+    let gone = false;
+    const draw = async () => {
+      const picture = await createImageBitmap(src);
+      const sheet = canvas.current;
+      if (sheet && !gone) {
+        sheet.width = picture.width;
+        sheet.height = picture.height;
+        sheet.getContext("2d")?.drawImage(picture, 0, 0);
+      }
+      picture.close();
+    };
+    // A file that only calls itself a picture stays empty.
+    draw().catch(() => {});
+    return () => {
+      gone = true;
+    };
+  }, [src]);
+  const look = "drawing-space object-contain";
+  if (typeof src !== "string") {
+    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- only a canvas shows a file under this policy
+    return <canvas ref={canvas} role="img" aria-label={name} className={look} />;
+  }
+  return <img src={src} alt={name} draggable={false} className={look} />;
 }
 
 type ReadingProps = {
@@ -56,12 +89,7 @@ export function ShowReading({ name, reading, strokes, small = false }: ReadingPr
   if (reading.type === "picture") {
     return (
       <div className="relative">
-        <img
-          src={reading.src}
-          alt={fill(words.picture, { name })}
-          draggable={false}
-          className="drawing-space object-contain"
-        />
+        <Picture src={reading.src} name={fill(words.picture, { name })} />
         <Strokes strokes={strokes} />
       </div>
     );

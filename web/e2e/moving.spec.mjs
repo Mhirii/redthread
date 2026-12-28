@@ -239,6 +239,34 @@ test("Enter adds a dropped file, and what was guessed is marked until it is chec
   await expect(card(page, title)).toContainText("1 file");
 });
 
+test("a pasted screenshot is shown before and after it is added", async ({ page }) => {
+  const title = "Locks on the orders table";
+  await goTo(page, title);
+  await page.keyboard.press("Enter");
+  await page.evaluate(async () => {
+    const sheet = new OffscreenCanvas(40, 20);
+    const pen = sheet.getContext("2d");
+    pen.fillStyle = "red";
+    pen.fillRect(0, 0, 40, 20);
+    const files = new DataTransfer();
+    files.items.add(new File([await sheet.convertToBlob()], "image.png", { type: "image/png" }));
+    const paste = new ClipboardEvent("paste", { bubbles: true, cancelable: true });
+    Object.defineProperty(paste, "clipboardData", { value: files });
+    document.body.dispatchEvent(paste);
+  });
+  const picture = page.getByRole("img", {
+    name: fill(words.panel.files.picture, { name: adding.file.pasted }),
+  });
+  /** The colour in its middle, so that an empty one doesn't count. */
+  const middle = () =>
+    picture.evaluate((sheet) => [...sheet.getContext("2d").getImageData(20, 10, 1, 1).data]);
+  await expect.poll(middle).toEqual([255, 0, 0, 255]);
+  await page.keyboard.press("Enter");
+  await expect(formOf(page)).toHaveCount(0);
+  await page.locator("[data-file]").last().click();
+  await expect.poll(middle).toEqual([255, 0, 0, 255]);
+});
+
 test("a file on the opened card is caught too, and the focus stays there", async ({ page }) => {
   await goTo(page, "Locks on the orders table");
   await page.keyboard.press("Enter");

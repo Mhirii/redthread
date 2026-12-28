@@ -19,7 +19,7 @@ import type { FileLook } from "./detail";
 import { FileDialog, KnownFileDialog } from "./FileDialog";
 import { newId } from "./ids";
 import type { ProblemLook } from "./look";
-import { letGo, type NewFile, readNewFile } from "./newFile";
+import { type NewFile, readNewFile } from "./newFile";
 import { NewCard } from "./NewCard";
 import { ProblemDialog } from "./ProblemDialog";
 
@@ -112,14 +112,12 @@ export function useAdding({ campaign, problems, onAdded, onClosed }: Options) {
       files.map((file) => ({ file, form: { ...form, time: file.time } })),
       line,
     );
-    for (const file of files) letGo(file);
   };
 
   const newCard = (problem: string | null, run: string | null) => {
     setAsked({ type: "card", problem, run });
   };
   const close = () => {
-    if (asked?.type === "file") letGo(asked.file);
     setAsked(null);
   };
 
@@ -143,9 +141,7 @@ export function useAdding({ campaign, problems, onAdded, onClosed }: Options) {
         start={{ name: file.name, card, side: "ai", body: "", time: file.time, strokes: [] }}
         onSave={(form) => {
           setAsked(null);
-          void save([{ file, form }], form.card ? said.added : said.addedLoose).then(() => {
-            letGo(file);
-          });
+          void save([{ file, form }], form.card ? said.added : said.addedLoose);
         }}
         onClose={close}
         onClosed={onClosed}
