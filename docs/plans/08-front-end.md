@@ -196,6 +196,8 @@ Done when:
 
 ### 8. New run
 
+Task 6 built the empty and the reading page on the real upload ([plan 6](06-upload.md), section 7). Left for here, on the demo: the ready page, with its chart, numbers, timeline and phases.
+
 - The page in its three states: empty, reading, ready
 - RunChart, Stats, RunTimeline, Empty and LineWork
 - Broken and unknown files, guessed phases that can be dragged, everything guessed with a way to change it
@@ -322,7 +324,7 @@ Nothing from `design/` or phase 2 is dropped without a line here.
 | Full board | 3, threads in 4 |
 | Opened card | 5 |
 | AI at work | 7 |
-| New run | 8 |
+| New run | 8, empty and reading in task 6 |
 | Adding things | 6 |
 | Reconcile | 7 |
 | Report | 9, client version and export in 10 |

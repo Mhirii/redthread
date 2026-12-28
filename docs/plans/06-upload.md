@@ -243,7 +243,7 @@ Done when:
 
 ### 7. New run on the real upload
 
-- **Built here,** because task 8 never got to it. It is drawn: files on the left with their progress and what was read from them, and what was guessed on the right. The run's name and type are on top of the right side.
+- **Built here:** the empty and the reading page. The ready one is in task 8. It is drawn: files on the left with their progress and what was read from them, and what was guessed on the right. The run's name and type are on top of the right side.
 - **Hidden until they are real:** the four big numbers, phases, SLAs, "Different from Stress" and "Put it on the board". They need detection and the board, in tasks 5, 9 and 10. `product.md` forbids showing made-up results next to real ones.
 - Logs, metrics and heap dumps aren't asked for, because only JTL and JMX can be read so far.
 
