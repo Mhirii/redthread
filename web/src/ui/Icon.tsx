@@ -28,6 +28,7 @@ const shapes = {
     </>
   ),
   note: <path d="M3 4h10M3 8h10M3 12h6" />,
+  open: <path d="M6 3.5 10.5 8 6 12.5" />,
   open_question: <path d="M5.5 6a2.5 2.5 0 1 1 3.6 2.2C8.3 8.6 8 9.1 8 10M8 12.8v.2" />,
   person: (
     <>

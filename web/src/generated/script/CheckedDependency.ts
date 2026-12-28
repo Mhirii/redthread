@@ -7,4 +7,8 @@ export type CheckedDependency = { dependency: Dependency, counts: DependencyChec
 /**
  * Until the results or a person confirm it.
  */
-guess: boolean, };
+guess: boolean, 
+/**
+ * What a person said about it: that it is real, or that it isn't.
+ */
+said: boolean | null, };

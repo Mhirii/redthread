@@ -31,6 +31,7 @@ import { Toaster } from "../src/ui/Toaster";
 import { Drawings, Fanned, Files, PanelParts } from "./panel";
 import { Adding, Bar, Cards, Problems, SmallParts, Threads } from "./board";
 import { FileRows, Guesses, Scripts } from "./run";
+import { Tree, WhatWasRead } from "./script";
 
 const queries = new QueryClient();
 
@@ -290,6 +291,12 @@ function Gallery() {
           </Button>
         </Row>
       </Part>
+      <Part name="ScriptTree">
+        <Tree />
+      </Part>
+      <Part name="What was read">
+        <WhatWasRead />
+      </Part>
       <Part name="On the board">
         <SmallParts />
       </Part>
@@ -314,7 +321,9 @@ function Gallery() {
         </DropArea>
       </Part>
       <Part name="RunFileRow">
-        <FileRows />
+        <RouterContextProvider router={router}>
+          <FileRows />
+        </RouterContextProvider>
       </Part>
       <Part name="GuessedForYou">
         <Guesses />

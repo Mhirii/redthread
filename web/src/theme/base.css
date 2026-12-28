@@ -87,6 +87,10 @@
 @utility spinning {
   animation: spin var(--speed-spin) linear infinite;
 }
+/* How deep a step is in the script. From some depth on, the names need the room. */
+@utility step-indent {
+  padding-inline-start: calc(min(var(--level), 12) * var(--spacing) * 4);
+}
 /* The hand of a stopwatch, around the middle of its drawing. */
 @utility sweeping {
   animation: spin var(--speed-sweep) linear infinite;

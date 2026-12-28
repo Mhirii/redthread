@@ -13,6 +13,7 @@ The JMX says how the test was meant to work. The JTL says what happened. Redthre
 - Ambiguous matches (the same name twice, a name that is only a variable, or an exact name that another one's variables can give too) get a best guess, marked as a guess. A name that is only a variable fits every label, so it counts only when nothing else fits.
 - The guess comes from the rows around it in the same thread: first the transactions it ran in, then the order of the script. At most 256 rows of a thread wait for their transaction to end. A row without a thread name gets the first element that fits.
 - Unmatched labels are listed in the parse results with their row count and the reason, never dropped silently. The list stops at 1,000 different labels, followed by how many rows the rest cover. On a script made to be slow, matching gives up, and the rows left are unmatched for that reason.
+- **A person can say which element a label belongs to,** when it fits none or several. That counts as a match. A certain match stays, so a wrong choice can't break one. So does a guess in another thread group than the chosen element's. The choice belongs to the run and to this version of the script: it stays when results or included files are added, and a changed script asks again.
 - Requests under a parent sample that the results leave out are marked hidden, not missing.
 - Skip disabled elements. Follow Module Controllers, Include Controllers and test fragments, as JMeter does: a module runs its target even when that is switched off, and an include runs the first test fragment of its file.
 - An included file that wasn't given, or a module that points to nothing, is reported by element. So is a module in an included file, which JMeter doesn't follow. A script that ends up running itself is refused.
@@ -71,6 +72,7 @@ Code runs first and does everything it can. What is left goes to the AI, mostly 
 
 - Simple `vars.put("name", ...)` and `vars.get("name")` calls are caught by pattern matching and marked as guessed.
 - Any other use of variables becomes a gap, next to what was recognised: a name put together at run time, `vars` handed to something else, a language we don't read, or a script in a file of its own. A script that never touches variables is not a gap. The AI sees only that script and its neighbours, not the whole JMX.
+- **A person can say whether a dependency is real,** when it is a guess or the results speak against it. The answer is kept with the result, next to what the results say. A dependency that someone called wrong stays listed, and whoever uses it later leaves it out.
 - AI answers are guesses with their own line style until the JTL check or a human confirms them.
 - Cache answers by a hash of the script content, so the same script isn't analysed again for every run in a campaign.
 - Without a built-in AI, gaps wait in the MCP queue for an agent such as Claude Code. A gap reaches the user only if it passes the rule in [Asking the user](#asking-the-user).

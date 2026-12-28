@@ -1,6 +1,6 @@
 # 6. Projects, campaigns, runs, upload and parse results
 
-Status: approved. Pull requests 1, 2, 3 and 5 are merged, 6 and 7 are ready.
+Status: approved. All pull requests but 4 and 9, which moved to other tasks, are merged or ready.
 
 ## Goal
 
@@ -98,6 +98,8 @@ All closed: 401 without a login, and the same 404 for something hidden as for so
 | 2 | `GET /api/files/{id}/download` | Edit |
 | 3 | `PUT /api/files/{id}/settings`: import settings, leave out, use anyway, and from 5 which script is the main one | Edit |
 | 5 | `GET /api/runs/{id}/script` | Edit |
+| 8 | `PUT /api/runs/{id}/script/labels`: which step a label belongs to, or taking that back | Edit |
+| 8 | `PUT /api/runs/{id}/script/dependencies`: whether a dependency is real, or taking that back | Edit |
 
 The pages use addresses of the front end, which the server already answers. The licences file is one of the front end's files under `/assets/`.
 
@@ -257,13 +259,15 @@ Done when:
 
 ### 8. Parse results page
 
-Blocked by [the questions](#for-ahmed). It shows everything stored by pull requests 3 and 5. Long trees use TanStack Virtual (MIT), already chosen in `frontend.md`.
+A page of its own, `/runs/{id}/script`, opened from a file on New run. It shows everything stored by pull requests 3 and 5: first what is worth a look, then the script as a tree, with everything known about the chosen step beside it. Long trees use TanStack Virtual (MIT), already chosen in `frontend.md`.
 
-Done when, besides what the drawing brings:
+- **Correcting a guess,** promised in `script-model.md`: a label that fits no step or several can be given to one, and a guessed or contradicted dependency can be confirmed or refused. Both can be taken back. The server keeps who said it, and puts the script and the results together again.
 
-- [ ] For both scenarios, the page shows the right user actions, nesting and dependencies, checked against `testgen`.
-- [ ] Guesses are marked, and unmatched labels, broken lines and missing columns are listed with their count.
-- [ ] In a tree of 5,000 elements only the visible rows are in the page, and every element can be reached by keyboard alone.
+Done when:
+
+- [x] For both scenarios, the page shows the right user actions, nesting and dependencies, checked against `testgen`.
+- [x] Guesses are marked, and unmatched labels, broken lines and missing columns are listed with their count.
+- [x] In a tree of 5,000 elements only the visible rows are in the page, and every element can be reached by keyboard alone.
 - [ ] Ahmed uploads a real pair himself and says whether it is right. This ends phase 1. No session sees that data.
 
 ### 9. Parquet in S3
@@ -588,6 +592,29 @@ QA in a browser sent all 37 refused files of `testgen`, a file of 900 MB, upload
 - **After a choice between several scripts,** the chosen one says so, and the others keep a button to change it.
 - **The main script is asked for with name and size,** since two versions often have the same name.
 
+**Pull request 8**
+
+| Done when | Proven by |
+|---|---|
+| Both scenarios, against `testgen` | `script.spec.mjs`, one test per scenario, which compares user actions, nesting and dependencies with the truth that `testgen` writes |
+| Guesses marked, the rest listed with its count | `script.spec.mjs`, in the same tests, and `a label is given to a step by hand, and taken back` |
+| 5,000 elements by keyboard alone | `script.spec.mjs`: `a script with 5,000 steps` |
+| Corrections, and taking them back | `script_results.rs`: `a_person_says_where_a_label_belongs`, `a_person_says_whether_a_dependency_is_real`, `a_choice_stays_in_its_thread_group`, `a_choice_belongs_to_one_version_of_the_script`, and two tests in the browser |
+| A real pair | Only Ahmed can do this, by uploading one himself. |
+
+Fourteen faults were planted by hand, one at a time, and the tests caught ten. Tests now catch the other four too: credentials in a corrected label, guesses in several files, the focus after "Show more", and closing what is around the chosen step.
+
+The code review found four places where the page could say something wrong, all fixed and tested: **correcting one guess moved every row of that label,** also in other thread groups and without saying so; results stored before this pull request broke the page; "Every row fits" showed when there were no rows; and "There is no script here yet" showed for a script that was refused or still being read. Fixed too: the button of a correction looked unused until the new results came, the focus jumped to the top of the page, the number of guessed rows was too low with many labels, and an answered dependency hid what the results say.
+
+**Decided for Ahmed** while building:
+
+- **Nobody drew this page.** It uses the Casebook components: what is worth a look first, then the tree with the chosen step beside it.
+- **Every file that was read links to it,** the results too, because one page shows a run's script and its results together.
+- **A correction belongs to one version of the script.** Another version of the file starts without it. More results or included files keep it.
+- **The chosen step isn't in the address,** so a link always opens the page at its start. It changes with every arrow key, and Safari limits how often a page may change its address.
+- **Choosing a step counts for the whole label,** except for rows that fit a step in another thread group. The page says so where the step is chosen.
+- **Two closed routes** save the corrections. Both need edit, as every change to a run does.
+
 ## Noticed, not done
 
 - **The bar of an upload** only moves when a part of 8 MiB has arrived, so on a slow line it stands still for a while. The bar of the reading mostly jumps from 0 to the end, because a worker rarely says how far it is.
@@ -600,5 +627,4 @@ QA in a browser sent all 37 refused files of `testgen`, a file of 900 MB, upload
 - **A role can't be taken away.** There is no command for it, only for changing it. This matters more once clients have a role on a project.
 - **The calculation method** is "a setting on the campaign, built now" in `pipeline.md`, but no task has it. It fits where numbers are first computed: the interface in task 5, the setting in task 10.
 - **Phase 1 ends with a real pair**, while `quality.md` allows real data only in tasks 5 and 13, and in 3 once its pull request is merged. Pull request 8 leaves that step to Ahmed.
-- **Correcting a wrong match** is promised in `script-model.md` and in no task.
 - **Old and new version side by side** during an update is a rule in `architecture.md`, but no check covers it. The migration check only covers the schema.

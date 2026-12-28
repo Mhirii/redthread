@@ -114,6 +114,11 @@ async function main() {
   try {
     await withLock("build", () => buildServer(binary), { timeout: 1_200_000 });
     if (interrupted) return 1;
+    const scenarios = path.join(folder, "scenarios");
+    const generator = ["run", "--release", "--locked", "--package", "redthread-testgen", "--"];
+    for (const one of ["clean-run", "login-cascade"]) {
+      await must("cargo", [...generator, one, "--out", path.join(scenarios, one)]);
+    }
     await createDatabase(database);
     await createBucket(bucket);
     if (interrupted) return 1;
@@ -157,6 +162,7 @@ async function main() {
             E2E_BASE_URL: url,
             E2E_GALLERY_URL: galleryUrl,
             E2E_BINARY: binary,
+            E2E_SCENARIOS: scenarios,
             E2E_DATABASE_URL: databaseUrl,
           },
         },

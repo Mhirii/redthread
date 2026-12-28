@@ -29,6 +29,10 @@ pub struct ScriptResults {
     pub unmatched: Vec<UnmatchedLabel>,
     /// Unmatched rows whose label isn't listed.
     pub unlisted: u64,
+    /// Labels that fit several elements, with the one each got. At most 1,000.
+    pub guesses: Vec<GuessedLabel>,
+    /// What people said about labels.
+    pub chosen: Vec<ChosenLabel>,
     /// Requests that the results leave out. They may have run, so they aren't missing.
     pub hidden: Vec<ElementId>,
     /// Rows that couldn't be checked because they don't say which thread they are from.
@@ -62,6 +66,23 @@ pub struct CheckedDependency {
     pub check: JtlCheck,
     /// Until the results or a person confirm it.
     pub guess: bool,
+    /// What a person said about it: that it is real, or that it isn't.
+    pub said: Option<bool>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct GuessedLabel {
+    pub label: String,
+    pub element: ElementId,
+    pub rows: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct ChosenLabel {
+    pub label: String,
+    pub element: ElementId,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

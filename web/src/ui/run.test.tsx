@@ -1,4 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterContextProvider,
+} from "@tanstack/react-router";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 
@@ -47,12 +53,17 @@ const read: ReadOutcome = {
   last: 1,
 };
 
+/** Links need one, and it leads nowhere. */
+const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() });
+
 /** The words of a row, one line for each element. */
 function row(shown: RunFile, others: RunFile[] = []) {
   const markup = renderToStaticMarkup(
-    <QueryClientProvider client={new QueryClient()}>
-      <RunFileRow file={shown} files={[shown, ...others]} />
-    </QueryClientProvider>,
+    <RouterContextProvider router={router}>
+      <QueryClientProvider client={new QueryClient()}>
+        <RunFileRow file={shown} files={[shown, ...others]} />
+      </QueryClientProvider>
+    </RouterContextProvider>,
   );
   return markup.replaceAll(/<[^>]+>/g, "\n").split(/\s*\n\s*/);
 }

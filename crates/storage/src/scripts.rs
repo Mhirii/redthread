@@ -8,6 +8,7 @@ use sqlx::PgConnection;
 use sqlx::types::Json;
 use uuid::Uuid;
 
+use crate::corrections::{Corrections, corrections};
 use crate::files::broken;
 use crate::{Result, Store, queue};
 
@@ -26,6 +27,7 @@ pub struct Matching {
     pub starts: i32,
     /// The ones that were read and count, in the order of their upload.
     pub files: Vec<MatchingFile>,
+    pub corrections: Corrections,
 }
 
 #[derive(Debug)]
@@ -128,6 +130,7 @@ impl Store {
             .bind(run)
             .fetch_all(&mut *transaction)
             .await?;
+        let corrections = corrections(&mut transaction, run).await?;
         transaction.commit().await?;
         let files = rows
             .into_iter()
@@ -150,6 +153,7 @@ impl Store {
             project: ProjectId(project.as_u128()),
             starts,
             files,
+            corrections,
         }))
     }
 

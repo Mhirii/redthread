@@ -1,5 +1,4 @@
 /* New run on the real upload: files go to the server and S3, and a worker reads them. */
-import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -7,9 +6,10 @@ import {
   button,
   expect,
   expectAccessible,
+  choose,
   heading,
-  logIn,
-  manage,
+  jtl,
+  openRun,
   test,
   text,
 } from "./fixtures.mjs";
@@ -20,17 +20,11 @@ const sample = (name) => ({
   mimeType: "application/octet-stream",
   buffer: readFileSync(path.join(samples, name)),
 });
-const jtl = (name, lines) => ({
-  name,
-  mimeType: "text/plain",
-  buffer: Buffer.from(`timeStamp,elapsed,label,threadName,success\n${lines.join("\n")}\n`),
-});
 const rowOf = (page, name) =>
   page
     .getByRole("list", { name: text.files.title })
     .getByRole("listitem")
     .filter({ hasText: name });
-const choose = (page, ...files) => page.locator("input[type=file]").setInputFiles(files);
 
 // The page offers the timezone of whoever looks at it.
 test.use({ timezoneId: "Europe/Zurich" });
@@ -41,29 +35,6 @@ const big = (name) =>
     name,
     Array.from({ length: 480_000 }, () => "1772528400000,12,Pay,Buyers 1-1,true"),
   );
-
-/** Lands on a run without files. */
-async function openRun(page, email) {
-  const workspace = `Team ${randomUUID()}`;
-  manage(["workspace", "create", workspace]);
-  manage(["user", "set-role", email, workspace, "edit"]);
-  await logIn(page, email);
-  const made = async (url, data) => {
-    const reply = await page.request.post(url, {
-      data,
-      headers: { Origin: new URL(page.url()).origin },
-    });
-    expect(reply.status()).toBe(201);
-    return (await reply.json()).id;
-  };
-  const [{ id }] = await (await page.request.get("/api/workspaces")).json();
-  const project = await made(`/api/workspaces/${id}/projects`, { name: "Webshop" });
-  const campaign = await made(`/api/projects/${project}/campaigns`, { name: "Checkout Q3" });
-  const run = await made(`/api/campaigns/${campaign}/runs`, { name: null, kind: null });
-  await page.goto(`/runs/${run}`);
-  await expect(heading(page, "Run 1")).toBeVisible();
-  return run;
-}
 
 test("a script and its results are dropped, uploaded, read and shown", async ({ page, email }) => {
   await openRun(page, email);

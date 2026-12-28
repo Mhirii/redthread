@@ -57,6 +57,10 @@ export const runQuery = (id: string) =>
     refetchInterval: ({ state }) => (isMoving(state.data) ? PROGRESS_ASKS : false),
   });
 
+/** The script of a run with its results. Only asked for when it is up to date. */
+export const scriptQuery = (run: string) =>
+  queryOptions({ queryKey: ["script", run], queryFn: async () => api.script(run) });
+
 type Asked = Pick<UseQueryResult, "data" | "error" | "isFetching" | "refetch">;
 
 /** This person may not see it, or not any more. It doesn't say which, as the server doesn't. */

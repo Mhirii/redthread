@@ -66,6 +66,9 @@ pub struct Labels {
     pub unmatched_labels: Vec<UnmatchedLabel>,
     /// Unmatched rows whose label isn't listed.
     pub unlisted: u64,
+    /// The first 1,000 different ones, sorted by their number of rows. A label can be here with
+    /// several elements.
+    pub guesses: Vec<GuessedLabel>,
     /// What is under a parent sample and left out of the results, because
     /// `jmeter.save.saveservice.subresults` was false. It may have run, so it isn't missing.
     pub hidden: Vec<ElementId>,
@@ -78,9 +81,23 @@ pub struct UnmatchedLabel {
     pub rows: u64,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GuessedLabel {
+    pub label: String,
+    pub element: ElementId,
+    pub rows: u64,
+}
+
+/// A label as it is listed. Its credentials go before anything is counted, or a new token in each
+/// row would fill the list.
+fn listed(label: &str) -> String {
+    clean_label(&label[..label.floor_char_boundary(LONGEST)])
+}
+
 /// An enabled element that writes rows. Its position in the list is its place in the script.
 pub(crate) struct Node {
     id: ElementId,
+    group: u32,
     /// The closest transaction around it.
     pub(crate) transaction: Option<u32>,
     kind: Kind,
@@ -158,6 +175,8 @@ impl Names {
 
 /// The elements that can give a label.
 pub(crate) struct Found {
+    /// Without its credentials.
+    label: String,
     pub(crate) kind: Kind,
     /// In the order of the script.
     pub(crate) candidates: Vec<Candidate>,
@@ -232,6 +251,9 @@ pub struct Matcher {
     labels: Labels,
     unmatched: HashMap<Reason, HashMap<String, u64>>,
     listed: usize,
+    guesses: HashMap<(String, u32), u64>,
+    /// By the label, without its credentials.
+    chosen: HashMap<String, Rc<Found>>,
 }
 
 impl Matcher {
@@ -252,6 +274,8 @@ impl Matcher {
             labels: Labels::default(),
             unmatched: HashMap::new(),
             listed: 0,
+            guesses: HashMap::new(),
+            chosen: HashMap::new(),
         };
         let stages: HashMap<ElementId, Stage> = script
             .load
@@ -287,6 +311,33 @@ impl Matcher {
         matcher
     }
 
+    /// Takes what a person said about labels that fit no element, or several in its thread group. A label that is
+    /// certain stays where it is, and so does one whose element is no longer in the script.
+    pub fn choose(&mut self, choices: impl IntoIterator<Item = (String, ElementId)>) {
+        let nodes: HashMap<ElementId, u32> = (0..)
+            .zip(&self.nodes)
+            .map(|(node, one)| (one.id, node))
+            .collect();
+        for (label, element) in choices {
+            let Some(&node) = nodes.get(&element) else {
+                continue;
+            };
+            let one = &self.nodes[node as usize];
+            let transaction = one.kind == Kind::Transaction;
+            let found = Found {
+                label: label.clone(),
+                kind: one.kind,
+                candidates: vec![Candidate { node, loose: false }],
+                open: false,
+                more: false,
+                outermost: one.transaction.is_none(),
+                any_parent: transaction && one.parent_sample,
+                any_plain: transaction && !one.parent_sample,
+            };
+            self.chosen.insert(label, Rc::new(found));
+        }
+    }
+
     fn add_group(&mut self, name: &str, number: u32) -> Around {
         self.groups.push(Group {
             name: Pattern::new(name),
@@ -316,6 +367,7 @@ impl Matcher {
         let outside = around.transaction.map(|one| &self.nodes[one as usize]);
         self.nodes.push(Node {
             id: element.id,
+            group,
             transaction: around.transaction,
             kind,
             parent_sample,
@@ -351,7 +403,10 @@ impl Matcher {
         let Some(name) = row.thread.filter(|name| name.len() <= LONGEST) else {
             // Nothing tells which rows are its neighbours, so the first element has to do.
             match self.look_up(0, row, None) {
-                Ok(found) => self.settle(number, found.first(), found.sure().is_some(), each),
+                Ok(found) => match found.sure() {
+                    Some(node) => self.settle(number, node, None, each),
+                    None => self.settle(number, found.first(), Some(&found.label), each),
+                },
                 Err(reason) => self.unmatched(number, row.label, reason, each),
             }
             return;
@@ -414,7 +469,7 @@ impl Matcher {
         };
         let sure = found.sure();
         if let Some(node) = sure {
-            self.settle(number, node, true, each);
+            self.settle(number, node, None, each);
         }
         let outermost = found.outermost;
         let first = found.any_parent && !found.any_plain;
@@ -463,6 +518,17 @@ impl Matcher {
                 .then(a.reason.cmp(&b.reason))
         });
         self.labels.unmatched_labels = listed;
+        self.labels.guesses = std::mem::take(&mut self.guesses)
+            .into_iter()
+            .map(|((label, node), rows)| GuessedLabel {
+                label,
+                element: self.nodes[node as usize].id,
+                rows,
+            })
+            .collect();
+        self.labels
+            .guesses
+            .sort_by(|a, b| (b.rows.cmp(&a.rows)).then_with(|| a.label.cmp(&b.label)));
         self.labels
     }
 
@@ -509,6 +575,27 @@ impl Matcher {
 
     /// `before` is the row before in the same thread, and the end of this one.
     fn look_up(&mut self, scope: usize, row: &Row, before: Option<(&Held, Timestamp)>) -> Lookup {
+        let found = self.look_in_script(scope, row, before);
+        if self.chosen.is_empty() || found.as_ref().is_ok_and(|found| found.sure().is_some()) {
+            return found;
+        }
+        let Some(chosen) = self.chosen.get(&listed(row.label)) else {
+            return found;
+        };
+        // What fits something in another thread group didn't come from the chosen element.
+        let group = self.nodes[chosen.first() as usize].group;
+        if found.is_ok() && !self.scopes[scope].contains(&group) {
+            return found;
+        }
+        Ok(Rc::clone(chosen))
+    }
+
+    fn look_in_script(
+        &mut self,
+        scope: usize,
+        row: &Row,
+        before: Option<(&Held, Timestamp)>,
+    ) -> Lookup {
         let kind = match row.kind {
             RowKind::Request => Kind::Request,
             RowKind::Transaction => Kind::Transaction,
@@ -530,6 +617,7 @@ impl Matcher {
                 return Ok(match found.sure() {
                     None => Rc::clone(found),
                     Some(_) => Rc::new(Found {
+                        label: found.label.clone(),
                         candidates: found.candidates.clone(),
                         more: true,
                         ..**found
@@ -633,6 +721,7 @@ impl Matcher {
             kind == Kind::Transaction && candidates.iter().any(is)
         };
         Ok(Rc::new(Found {
+            label: listed(label),
             kind,
             outermost: (candidates.iter()).all(|one| node(one).transaction.is_none()),
             any_parent: any(true),
@@ -643,16 +732,28 @@ impl Matcher {
         }))
     }
 
-    fn settle(&mut self, row: u64, node: u32, sure: bool, each: &mut impl FnMut(u64, Match)) {
+    /// With its label when it is a guess.
+    fn settle(
+        &mut self,
+        row: u64,
+        node: u32,
+        guess: Option<&str>,
+        each: &mut impl FnMut(u64, Match),
+    ) {
         self.rows[node as usize] += 1;
         let id = self.nodes[node as usize].id;
-        if sure {
+        let Some(label) = guess else {
             self.labels.matched += 1;
-            each(row, Match::Matched(id));
-        } else {
-            self.labels.guessed += 1;
-            each(row, Match::Guessed(id));
+            return each(row, Match::Matched(id));
+        };
+        self.labels.guessed += 1;
+        let key = (label.to_owned(), node);
+        if let Some(rows) = self.guesses.get_mut(&key) {
+            *rows += 1;
+        } else if self.guesses.len() < LISTED {
+            self.guesses.insert(key, 1);
         }
+        each(row, Match::Guessed(id));
     }
 
     fn unmatched(
@@ -664,8 +765,7 @@ impl Matcher {
     ) {
         self.labels.unmatched += 1;
         each(row, Match::Unmatched(reason));
-        // Before they are counted, or a new token in each row would fill the list.
-        let label = clean_label(&label[..label.floor_char_boundary(LONGEST)]);
+        let label = listed(label);
         let labels = self.unmatched.entry(reason).or_default();
         if let Some(rows) = labels.get_mut(&label) {
             *rows += 1;
@@ -683,7 +783,7 @@ impl Matcher {
         let chosen = decide(&self.nodes, &held, thread.last, &self.work);
         for (one, &node) in held.iter().zip(&chosen) {
             if one.found.sure().is_none() {
-                self.settle(one.row, node, false, each);
+                self.settle(one.row, node, Some(&one.found.label), each);
             }
         }
         // A transaction that has just ended is above the requests it held.

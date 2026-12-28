@@ -3,6 +3,7 @@
 mod accounts;
 mod attempts;
 mod campaigns;
+mod corrections;
 mod files;
 mod objects;
 mod projects;
@@ -22,6 +23,7 @@ pub use accounts::{Account, NewAccountError};
 pub use attempts::{AttemptId, AttemptLimits};
 pub use bytes::Bytes;
 pub use campaigns::{CampaignRow, RunFiles, RunRow};
+pub use corrections::Corrections;
 pub use files::{AbandonedFile, FileRow, NewFile};
 pub use objects::{ObjectError, ObjectWork, Objects};
 pub use projects::{NewProjectError, ProjectRow};

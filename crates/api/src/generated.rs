@@ -9,6 +9,7 @@ use ts_rs::{Config, TS};
 use crate::campaigns::{
     Campaign, DescribeRun, ListedRun, NewName, Project, ProjectWorkspace, Run, RunFileCounts,
 };
+use crate::corrections::{AnswerDependency, ChooseLabel};
 use crate::error::{ErrorBody, ErrorCode};
 use crate::files::{
     FileSettings, NewUpload, RunFile, RunFileKind, RunFileState, RunScript, RunWithFiles,
@@ -27,8 +28,10 @@ fn file<T: TS + 'static>() -> (String, String) {
 
 fn files() -> Vec<(String, String)> {
     vec![
+        file::<AnswerDependency>(),
         file::<Campaign>(),
         file::<ChangePassword>(),
+        file::<ChooseLabel>(),
         file::<DescribeRun>(),
         file::<ListedRun>(),
         file::<ErrorBody>(),

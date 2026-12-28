@@ -2,6 +2,7 @@
 
 mod campaigns;
 mod cookies;
+mod corrections;
 mod error;
 mod files;
 mod frontend;

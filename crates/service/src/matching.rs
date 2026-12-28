@@ -6,16 +6,16 @@ use std::io::{Read, Seek};
 use std::sync::Arc;
 
 use redthread_core::{
-    CheckedDependency, DependencyCheck, ElementId, ElementRows, ElementVariables, FileId, FileKind,
-    PART_SIZE, ScriptProblem, ScriptProblemKind, ScriptRefusal, ScriptResults, Skipped,
-    UnmatchedLabel, UnmatchedReason, WithoutSource,
+    CheckedDependency, ChosenLabel, DependencyCheck, ElementId, ElementRows, ElementVariables,
+    FileId, FileKind, GuessedLabel, PART_SIZE, ScriptProblem, ScriptProblemKind, ScriptRefusal,
+    ScriptResults, Skipped, UnmatchedLabel, UnmatchedReason, WithoutSource,
 };
 use redthread_ingest::jmx::{self, Jmx};
 use redthread_ingest::{Error, jtl};
 use redthread_script::{
     Checked, Checker, Dependencies, Labels, Match, Matcher, ProblemKind, Reason, Script,
 };
-use redthread_storage::{Bytes, Matching, MatchingFile, MatchingId, ObjectError, StorageError};
+use redthread_storage::{Bytes, Corrections, Matching, MatchingId, ObjectError, StorageError};
 use tracing::Instrument;
 use uuid::Uuid;
 
@@ -40,7 +40,7 @@ impl WorkerJobs {
         let unused = if matching.files.iter().any(|file| file.kind == FileKind::Jmx) {
             tracing::info!(run = %id.run, files = matching.files.len(), "matching started");
             let signals = Signals::default();
-            let work = self.match_files(&matching.files, &signals);
+            let work = self.match_files(&matching, &signals);
             let wanted = || self.store.matching_is_wanted(id);
             let done = match self.until_stopped(work, wanted, &signals).await? {
                 End::Outdated => return Ok(()),
@@ -121,11 +121,9 @@ impl WorkerJobs {
         self.objects.finish(key, upload, &tags).await
     }
 
-    async fn match_files(
-        &self,
-        files: &[MatchingFile],
-        signals: &Signals,
-    ) -> Result<Answer, Trouble> {
+    async fn match_files(&self, matching: &Matching, signals: &Signals) -> Result<Answer, Trouble> {
+        let files = &matching.files;
+        let corrections = matching.corrections.clone();
         let mut scripts = Vec::new();
         for file in files.iter().filter(|file| file.kind == FileKind::Jmx) {
             let limits = self.reading.jmx;
@@ -138,7 +136,7 @@ impl WorkerJobs {
                 jmx,
             });
         }
-        let made = tokio::task::spawn_blocking(move || Model::new(scripts)).await?;
+        let made = tokio::task::spawn_blocking(move || Model::new(scripts, corrections)).await?;
         let model = match made {
             Ok(model) => Arc::new(model),
             Err(refusal) => return Ok(Err(refusal)),
@@ -169,6 +167,7 @@ struct Model {
     main: FileId,
     script: Script,
     dependencies: Dependencies,
+    corrections: Corrections,
 }
 
 /// What the results of a run add up to.
@@ -178,6 +177,7 @@ struct Totals {
     rows: HashMap<ElementId, (u64, u64)>,
     unmatched: BTreeMap<(String, UnmatchedReason), u64>,
     unlisted: u64,
+    guesses: BTreeMap<(String, ElementId), u64>,
     hidden: HashSet<ElementId>,
     checks: Vec<DependencyCheck>,
     skipped: BTreeMap<(ElementId, ElementId), u64>,
@@ -185,7 +185,7 @@ struct Totals {
 }
 
 impl Model {
-    fn new(mut scripts: Vec<ScriptFile>) -> Result<Self, ScriptRefusal> {
+    fn new(mut scripts: Vec<ScriptFile>, corrections: Corrections) -> Result<Self, ScriptRefusal> {
         let at = main_script(&scripts)?;
         let main = scripts.remove(at);
         // The newest first, so a corrected file replaces the one before it.
@@ -213,6 +213,7 @@ impl Model {
             main: main.id,
             script,
             dependencies,
+            corrections,
         })
     }
 
@@ -222,6 +223,7 @@ impl Model {
         settings: &jtl::Settings,
     ) -> Result<Totals, Error> {
         let mut matcher = Matcher::new(&self.script);
+        matcher.choose(self.corrections.labels.iter().cloned());
         let mut checker = Checker::new(&self.script, &self.dependencies);
         let mut totals = Totals::default();
         let mut number = 0;
@@ -260,6 +262,17 @@ impl Model {
             })
             .collect();
         unmatched.sort_by_key(|label| Reverse(label.rows));
+        let mut guesses: Vec<GuessedLabel> = totals
+            .guesses
+            .into_iter()
+            .map(|((label, element), rows)| GuessedLabel {
+                label,
+                element,
+                rows,
+            })
+            .collect();
+        guesses.sort_by_key(|label| Reverse(label.rows));
+        guesses.truncate(MOST_LABELS);
         let cut = unmatched.split_off(unmatched.len().min(MOST_LABELS));
         ScriptResults {
             script: self.main,
@@ -288,11 +301,15 @@ impl Model {
                     let counts = totals.checks.get(at).copied();
                     let counts = counts.unwrap_or_else(|| DependencyCheck::new(dependency.id));
                     let check = counts.result();
+                    let answers = &self.corrections.dependencies;
+                    let said = answers.iter().find(|(id, _)| *id == dependency.id);
+                    let said = said.map(|(_, holds)| *holds);
                     CheckedDependency {
                         dependency: dependency.clone(),
                         counts,
                         check,
-                        guess: dependency.is_guess(check),
+                        guess: said.is_none() && dependency.is_guess(check),
+                        said,
                     }
                 })
                 .collect(),
@@ -317,6 +334,18 @@ impl Model {
                 .collect(),
             unlisted: totals.unlisted + cut.iter().map(|label| label.rows).sum::<u64>(),
             unmatched,
+            guesses,
+            chosen: self
+                .corrections
+                .labels
+                .iter()
+                // One for another version of the script doesn't count here.
+                .filter(|(_, element)| script.elements.iter().any(|one| one.id == *element))
+                .map(|(label, element)| ChosenLabel {
+                    label: label.clone(),
+                    element: *element,
+                })
+                .collect(),
             hidden: script
                 .elements
                 .iter()
@@ -357,6 +386,9 @@ impl Totals {
             self.unmatched.insert((one.label, reason), one.rows);
         }
         self.unlisted += labels.unlisted;
+        for one in labels.guesses {
+            self.guesses.insert((one.label, one.element), one.rows);
+        }
         self.hidden.extend(labels.hidden);
         self.checks = checked.checks;
         for one in checked.skipped {
@@ -377,6 +409,9 @@ impl Totals {
         }
         for (label, rows) in other.unmatched {
             *self.unmatched.entry(label).or_default() += rows;
+        }
+        for (label, rows) in other.guesses {
+            *self.guesses.entry(label).or_default() += rows;
         }
         for (pair, times) in other.skipped {
             *self.skipped.entry(pair).or_default() += times;

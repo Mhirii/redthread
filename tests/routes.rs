@@ -134,6 +134,14 @@ async fn closed_routes_show_nothing_of_another_workspace(
             ("GET", "/api/runs/{id}/script") => {
                 same_as_unknown(&mut intruder, &method, path, &run, None).await;
             }
+            ("PUT", "/api/runs/{id}/script/labels") => {
+                let body = json!({ "label": "Pay", "element": null });
+                same_as_unknown(&mut intruder, &method, path, &run, Some(&body)).await;
+            }
+            ("PUT", "/api/runs/{id}/script/dependencies") => {
+                let body = json!({ "dependency": session, "holds": true });
+                same_as_unknown(&mut intruder, &method, path, &run, Some(&body)).await;
+            }
             ("PUT", "/api/files/{id}/settings") => {
                 let body =
                     json!({ "settings": as_it_comes(), "left_out": true, "main_script": false });

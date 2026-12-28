@@ -1,5 +1,7 @@
 import type { Campaign } from "../generated/Campaign";
+import type { AnswerDependency } from "../generated/AnswerDependency";
 import type { ChangePassword } from "../generated/ChangePassword";
+import type { ChooseLabel } from "../generated/ChooseLabel";
 import type { DescribeRun } from "../generated/DescribeRun";
 import type { FileSettings } from "../generated/FileSettings";
 import type { ListedRun } from "../generated/ListedRun";
@@ -10,12 +12,21 @@ import type { Project } from "../generated/Project";
 import type { Run } from "../generated/Run";
 import type { RunFile } from "../generated/RunFile";
 import type { RunWithFiles } from "../generated/RunWithFiles";
+import type { ScriptResults } from "../generated/script/ScriptResults";
 import type { Session } from "../generated/Session";
 import type { Workspace } from "../generated/Workspace";
 import { type Client, read } from "./client";
 
 /** IDs come from the address too, where anyone can write anything. */
 const of = encodeURIComponent;
+
+/** Results that were stored before people could correct them don't have these three. */
+const whole = ({ guesses, chosen, dependencies, ...others }: ScriptResults): ScriptResults => ({
+  ...others,
+  guesses: guesses ?? [],
+  chosen: chosen ?? [],
+  dependencies: dependencies.map((one) => ({ ...one, said: one.said ?? null })),
+});
 
 export function createApi(client: Client) {
   return {
@@ -46,6 +57,12 @@ export function createApi(client: Client) {
     createRun: async (campaign: string, body: DescribeRun) =>
       read<Run>(await client("POST", `/api/campaigns/${of(campaign)}/runs`, body)),
     describeRun: (id: string, body: DescribeRun) => client("PUT", `/api/runs/${of(id)}`, body),
+    script: async (run: string) =>
+      whole(await read<ScriptResults>(await client("GET", `/api/runs/${of(run)}/script`))),
+    chooseLabel: (run: string, body: ChooseLabel) =>
+      client("PUT", `/api/runs/${of(run)}/script/labels`, body),
+    answerDependency: (run: string, body: AnswerDependency) =>
+      client("PUT", `/api/runs/${of(run)}/script/dependencies`, body),
     announceFile: async (run: string, body: NewUpload) =>
       read<RunFile>(await client("POST", `/api/runs/${of(run)}/files`, body)),
     sendPart: (file: string, number: number, part: Blob) =>
