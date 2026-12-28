@@ -61,7 +61,7 @@ Done when:
 
 - [x] For every scenario of `testgen`, uploading its files through the API gives the phases of its expected file, and the figures that plain sorting of its rows gives. A JTL alone gives figures too.
 - [x] Two files that finish at the same moment, a script that fails, and one that is left out each end with a result.
-- [ ] A worker killed in the middle: the analysis finishes on another one, and S3 holds one set of rows.
+- [x] A worker killed in the middle: the analysis finishes on another one, and S3 holds one set of rows.
 - [x] While ten analyses wait, a new file starts being read.
 - [ ] The benchmark prints the time from the last file read to the result.
 
@@ -286,7 +286,7 @@ One session: 1 to 10. Two sessions: the second takes 5 while the first builds 1 
 | A new file while ten analyses wait | `a_new_file_is_read_while_ten_analyses_wait` in `tests/analyses.rs` |
 | The time from the last file read to the result | `scripts/benchmark.mjs` with `crates/analysis/examples/analyze.rs` (3.0 s for a JTL of 200 MB), and `scripts/replicas.mjs` with Postgres and S3 |
 
-Two boxes stay open until the heavy set runs at the end: the killed worker, which `scripts/replicas.mjs` shows, and the time that the benchmark prints.
+One box stays open: the time that the benchmark prints, because no speed test runs before v0.
 
 **Section 3, verdict and incidents.** The tests are in `tests/analyses.rs`.
 
