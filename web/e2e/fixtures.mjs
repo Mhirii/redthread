@@ -80,8 +80,8 @@ export const test = base.extend({
   },
 });
 
-/** Fails on anything the accessibility check finds, against WCAG A and AA. */
-export async function expectAccessible(page, without = []) {
+/** Fails on anything the accessibility check finds on the page, or in one part of it, against WCAG A and AA. */
+export async function expectAccessible(page, without = [], inside = "html") {
   // Halfway through a fade, every colour is wrong.
   await page.evaluate(() =>
     Promise.all(
@@ -92,6 +92,7 @@ export async function expectAccessible(page, without = []) {
     ),
   );
   const { violations } = await new AxeBuilder({ page })
+    .include(inside)
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
     // In Safari, Base UI puts these at both ends of a dialog to keep VoiceOver inside. They pass the
     // focus on at once, so nobody lands on one.

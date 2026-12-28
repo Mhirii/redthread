@@ -18,18 +18,18 @@ test("no state has an accessibility problem", async ({ page }) => {
   await expectAccessible(page);
 });
 
-test("every state of what is asked, reviewed and reconciled is accessible", async ({ page }) => {
-  for (const name of ["Asking", "Reviewing", "Reconcile", "SlaBox"]) {
+// One part at a time, because the rest of the page is checked above.
+for (const name of ["Asking", "Reviewing", "Reconcile", "SlaBox"]) {
+  test(`every state of ${name} is accessible`, async ({ page }) => {
     const states = part(page, name).getByRole("group").first().getByRole("button");
-    // oxlint-disable-next-line no-await-in-loop -- one state shows at a time
     for (const state of await states.all()) {
-      // oxlint-disable-next-line no-await-in-loop -- the same
+      // oxlint-disable-next-line no-await-in-loop -- one state shows at a time
       await state.click();
       // oxlint-disable-next-line no-await-in-loop -- the same
-      await expectAccessible(page);
+      await expectAccessible(page, [], `section[aria-label="${name}"]`);
     }
-  }
-});
+  });
+}
 
 test("a control that has the focus shows it", async ({ page }) => {
   // A switch has an input of its own that nobody reaches.
