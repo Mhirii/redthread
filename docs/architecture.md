@@ -110,7 +110,7 @@ Add a cache server only if live multiplayer ever outgrows Postgres. If so, use V
 From the first endpoint, with OpenTelemetry for all three signals.
 
 - **Traces:** one trace from the upload request through the queue to the end of the job, across replicas. Spans for parsing stages, queries, S3 and MCP calls.
-- **Metrics:** request rate, errors and duration per route; queue length and job time; lines parsed per second; DataFusion memory; live connections; MCP calls per tool; proposals accepted against denied, which shows how good the detection is.
+- **Metrics:** request rate, errors and duration per route; queue length and job time; lines parsed per second; DataFusion memory; live connections; MCP calls per tool; proposals accepted against denied, which shows how good the detection is. Durations are counted in steps from 5 ms to 5 minutes, and lines per second from 10,000 to 10 million.
 - **Logs:** structured JSON with the trace ID.
 - **Never in any of them:** file contents, labels, URLs from a JTL, note text, tokens or emails. IDs only.
 - Exported over OTLP to wherever the operator chooses, Grafana included. Off until configured, and nothing is ever sent to us.
