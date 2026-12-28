@@ -1,7 +1,8 @@
 //! Everything that is shown about a run, put together.
 
 use redthread_core::{
-    AnalysisResult, Figures, GroupedBy, MainAction, MeasuredPhase, Percentile, SampleKind,
+    Amount, AnalysisResult, Cascades, ElementId, Figures, GroupedBy, Judged, Limit, MainAction,
+    MeasuredPhase, Outcome, Percentile, SampleKind, SampleOf, SlaVerdict, SlaVerdicts, Slas,
     TimePoint, Timestamp,
 };
 use redthread_script::Script;
@@ -11,20 +12,23 @@ use crate::{DefaultMethod, Error, Method, Run};
 
 /// The version of our calculation. It grows with every change that can give other rows or another
 /// result for the same files.
-pub const CALCULATION: i32 = 1;
+pub const CALCULATION: i32 = 2;
 
 const PERCENTILES: [Percentile; 2] = [Percentile::P90, Percentile::P95];
 
 impl Run {
-    /// `grouped_by` says whether `script` is the one of the run, or an empty one.
+    /// `grouped_by` says whether `script` is the one of the run, or an empty one. Without limits,
+    /// it stops after the figures.
     pub async fn result(
         &self,
         script: &Script,
         grouped_by: GroupedBy,
+        cascades: &Cascades,
+        slas: Option<&Slas>,
     ) -> Result<AnalysisResult, Error> {
         let found = self.phases(script).await?;
         let mut phases = Vec::new();
-        for phase in found.phases {
+        for &phase in &found.phases {
             let figures = DefaultMethod.figures(self, phase.window, &PERCENTILES);
             phases.push(MeasuredPhase {
                 phase,
@@ -35,7 +39,22 @@ impl Run {
             Some(span) => DefaultMethod.figures(self, span, &PERCENTILES).await?,
             None => Vec::new(),
         };
-        let main = match main_action(&figures) {
+        let judged = match slas {
+            Some(slas) => {
+                let phases = &found.phases;
+                let verdicts = self.verdicts(script, slas, &DefaultMethod, phases).await?;
+                let detected = self.incidents(script, slas, phases, cascades, &verdicts);
+                Some(Judged {
+                    detected: detected.await?,
+                    verdicts,
+                })
+            }
+            None => None,
+        };
+        let worst = judged.as_ref().and_then(|one| worst(&one.verdicts));
+        let worst = worst.map(SampleOf::Element);
+        let worst = figures.iter().find(|one| Some(&one.of) == worst.as_ref());
+        let main = match worst.or_else(|| main_action(&figures)) {
             Some(main) => Some(self.main(main).await?),
             None => None,
         };
@@ -45,6 +64,7 @@ impl Run {
             phases,
             figures,
             main,
+            judged,
         })
     }
 
@@ -69,6 +89,29 @@ impl Run {
             points,
         })
     }
+}
+
+/// What breaks its limit for the whole run most, if anything does.
+fn worst(verdicts: &SlaVerdicts) -> Option<ElementId> {
+    let verdicts = verdicts.verdicts.iter();
+    let broken = verdicts.filter(|one| one.run.outcome == Outcome::Broken);
+    // The first of several, so that it is the same one every time.
+    let worst = broken.rev().max_by_key(|one| times_over(one));
+    worst.map(|one| one.element)
+}
+
+/// How many times its limit it is, in thousandths, so that times and error rates compare.
+fn times_over(verdict: &SlaVerdict) -> u64 {
+    let (measured, limit) = match (verdict.run.measured, verdict.limit) {
+        (Amount::Time { millis }, Limit::Average(limit) | Limit::Percentile(_, limit)) => {
+            (millis.0, limit.0)
+        }
+        (Amount::Share { ratio }, Limit::ErrorRate(limit)) => {
+            (ratio.millionths().into(), limit.millionths().into())
+        }
+        _ => return 0,
+    };
+    measured.saturating_mul(1_000) / limit.max(1)
 }
 
 /// The user action with the most samples. Without user actions, anything counts.

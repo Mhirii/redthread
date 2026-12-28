@@ -4,11 +4,11 @@ import type { SampleOf } from "./SampleOf";
 import type { TimePoint } from "./TimePoint";
 
 /**
- * The one user action that the chart of a run shows.
+ * The one element that the chart of a run shows.
  */
 export type MainAction = { of: SampleOf, 
 /**
- * Without user actions, it is something else.
+ * It can be a request too.
  */
 kind: SampleKind, 
 /**

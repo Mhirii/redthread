@@ -78,6 +78,7 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | The analysis reads the results a third time, instead of writing rows while matching | Matching can change with a click, and the rows depend on what it found |
 | Every object and upload of an analysis is noted in Postgres before it is written | Whatever a killed worker left can be found and deleted |
 | Phases and figures show before SLAs are set | They are true without limits, and help to choose them. Only the verdict and the incidents wait |
+| The cascades of a run are stored next to its rows | They need what only the results say, and new limits must not read those again |
 | S3 API only, RustFS by default, not MinIO | MinIO is no longer maintained. Azure Blob is out because it doesn't speak S3. |
 | The binary serves the front end; no Nginx or Caddy in production | One thing to deploy |
 | React Flow with PixiJS threads on top, not tldraw | No licence to buy and no logo |

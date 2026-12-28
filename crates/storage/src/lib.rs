@@ -24,7 +24,7 @@ use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 
 pub use accounts::{Account, NewAccountError};
-pub use analyses::{Analysis, AnalysisId, AnalysisKeys, AnalysisState};
+pub use analyses::{Analysis, AnalysisId, AnalysisKeys, AnalysisState, StoredRows};
 pub use attempts::{AttemptId, AttemptLimits};
 pub use board::OpenBoard;
 pub use bytes::Bytes;

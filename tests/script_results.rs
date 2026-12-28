@@ -253,8 +253,9 @@ async fn included_files_come_from_the_run(_: PgPoolOptions, database: PgConnectO
     );
     let reply = desk.editor.get(&format!("{}/script", desk.run)).await;
     assert_eq!((reply.status, reply.error()), (404, "not_found".into()));
-    // Four files, and the rows and the result of the analysis, which goes by labels now.
-    assert_eq!(desk.server.objects.held(), (0, 4 + 4));
+    // Four files, and the five of the analysis, which goes by labels now: the rows with their needs,
+    // counts and cascades, and the result.
+    assert_eq!(desk.server.objects.held(), (0, 4 + 5));
 }
 
 #[sqlx::test(migrations = false)]

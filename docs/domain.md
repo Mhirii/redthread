@@ -407,8 +407,11 @@ pub struct TimePoint {
     pub p90: Option<Millis>,
 }
 
-/// The user action with the most samples.
+/// What breaks its limit most, or else the user action with the most samples.
 pub struct MainAction { pub of: SampleOf, pub kind: SampleKind, pub points: Vec<TimePoint> }
+
+/// A run against the limits of its campaign.
+pub struct Judged { pub verdicts: SlaVerdicts, pub detected: Detected }
 
 /// What the analysis of a run stores in S3 and the page shows.
 pub struct AnalysisResult {
@@ -417,6 +420,7 @@ pub struct AnalysisResult {
     pub phases: Vec<MeasuredPhase>,
     pub figures: Vec<Figures>, // of the whole run
     pub main: Option<MainAction>,
+    pub judged: Option<Judged>, // `None` until a person confirmed the limits
 }
 
 /// A time in which nearly everything failed.

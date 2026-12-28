@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use jiff::SignedDuration;
+use redthread_analysis::CALCULATION;
 use redthread_core::{Role, UserId, WorkspaceId, clean_name};
 use redthread_storage::queue::Jobs;
 use redthread_storage::{
@@ -155,7 +156,8 @@ impl Jobs for WorkerJobs {
             .delete_attempts_older_than(ATTEMPT_LIMITS.window)
             .await?;
         let uploads = self.delete_abandoned_uploads().await?;
-        tracing::info!(sessions, attempts, uploads, "cleaned up");
+        let analyses = self.store.ask_missing_analyses(CALCULATION).await?;
+        tracing::info!(sessions, attempts, uploads, analyses, "cleaned up");
         Ok(())
     }
 

@@ -1,24 +1,27 @@
 //! Works out what the results of a run show. First the rows go to S3 as Parquet, then the result.
+//! New limits change nothing in the rows, so then they come from S3.
 
 use std::fs::File;
-use std::io::{self, Read, Seek, SeekFrom};
+use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 use opentelemetry::global;
-use redthread_analysis::{CALCULATION, Resources, Run, RunWriter};
-use redthread_core::{AnalysisResult, ElementId, FileKind, GroupedBy, PART_SIZE};
+use redthread_analysis::{CALCULATION, FileRead, Resources, Run, RunWriter};
+use redthread_core::{AnalysisResult, Cascades, ElementId, FileKind, GroupedBy, PART_SIZE, Slas};
 use redthread_ingest::jmx::Jmx;
 use redthread_script::{Dependencies, Script};
-use redthread_storage::{Analysis, AnalysisId, AnalysisKeys, StorageError};
+use redthread_storage::{Analysis, AnalysisId, AnalysisKeys, ObjectError, StorageError};
 use tempfile::TempDir;
 use tokio::runtime::{Builder, Handle};
 use tracing::{Instrument, info_span};
 
 use crate::matching::{Model, ScriptFile};
 use crate::operator::WorkerJobs;
-use crate::reading::{End, MOST_STARTS, Signals, Trouble, Watched, jtl_settings, wait_after};
+use crate::reading::{
+    End, MOST_STARTS, PIECE, Signals, Trouble, Watched, jtl_settings, wait_after,
+};
 
 /// How soon the thread of an analysis notices that it has to stop.
 const NOTICE: Duration = Duration::from_millis(100);
@@ -36,19 +39,36 @@ pub struct Queries {
 struct Findings {
     /// Deleted when this is dropped.
     folder: TempDir,
+    keys: AnalysisKeys,
+    /// False when they came from S3.
+    has_new_rows: bool,
 }
 
 impl Findings {
-    /// The names of the files, with the keys that they get.
-    fn files<'a>(&self, keys: &'a AnalysisKeys) -> [(PathBuf, &'a str); 4] {
-        [
-            ("rows", &keys.rows),
-            ("needs", &keys.needs),
-            ("counts.parquet", &keys.counts),
-            ("result", &keys.result),
-        ]
-        .map(|(name, key)| (self.folder.path().join(name), key.as_str()))
+    /// The files to send, with the keys that they get.
+    fn files(&self) -> Vec<(PathBuf, &str)> {
+        let keys = &self.keys;
+        let mut files = vec![("result", &keys.result)];
+        if self.has_new_rows {
+            files.extend([
+                ("rows", &keys.rows),
+                ("needs", &keys.needs),
+                ("counts.parquet", &keys.counts),
+                ("cascades", &keys.cascades),
+            ]);
+        }
+        let files = files.into_iter();
+        files
+            .map(|(name, key)| (self.folder.path().join(name), key.as_str()))
+            .collect()
     }
+}
+
+/// The rows in the folder, with what else the cascades need.
+enum Rows {
+    New(Vec<FileRead>),
+    /// They were worked out with the rows, and don't depend on what changed.
+    Stored(Cascades),
 }
 
 /// What the rows of a run are put next to. Empty when they are grouped by label.
@@ -83,8 +103,8 @@ impl WorkerJobs {
                     tracing::info!(%run, "analysis handed back");
                     return self.store.hand_back_analysis(id).await;
                 }
-                End::Done(Ok(())) => {
-                    let done = Some((&analysis.keys, CALCULATION));
+                End::Done(Ok(keys)) => {
+                    let done = Some((&keys, CALCULATION));
                     let unused = self.store.finish_analysis(id, done).await?;
                     tracing::info!(%run, "analysis done");
                     unused
@@ -111,7 +131,11 @@ impl WorkerJobs {
         Ok(())
     }
 
-    async fn find_and_store(&self, analysis: &Arc<Analysis>) -> Result<End<()>, StorageError> {
+    /// Returns where everything is.
+    async fn find_and_store(
+        &self,
+        analysis: &Arc<Analysis>,
+    ) -> Result<End<AnalysisKeys>, StorageError> {
         let signals = Signals::default();
         let work = self.find(analysis, &signals);
         let wanted = || self.store.analysis_is_wanted(analysis.id);
@@ -122,9 +146,13 @@ impl WorkerJobs {
             End::Outdated => return Ok(End::Outdated),
         };
         // Not a part of the work, which can end halfway and would leave a rest in S3.
-        self.send_files(analysis, &findings)
-            .instrument(info_span!("store analysis"))
-            .await
+        let sending = self.send_files(analysis, &findings);
+        let end = sending.instrument(info_span!("store analysis")).await?;
+        Ok(match end {
+            End::Done(done) => End::Done(done.map(|()| findings.keys)),
+            End::Stopped => End::Stopped,
+            End::Outdated => End::Outdated,
+        })
     }
 
     async fn send_files(
@@ -132,7 +160,7 @@ impl WorkerJobs {
         analysis: &Analysis,
         findings: &Findings,
     ) -> Result<End<()>, StorageError> {
-        for (path, key) in findings.files(&analysis.keys) {
+        for (path, key) in findings.files() {
             let end = self.send_file(analysis.id, key, &path).await?;
             if !matches!(end, End::Done(Ok(()))) {
                 return Ok(end);
@@ -237,13 +265,85 @@ impl WorkerJobs {
             .prefix("redthread-analysis-")
             .tempdir_in(&self.reading.folder)?;
         let known = known(analysis, scripts)?;
-        self.write_rows(analysis, &known, folder.path(), signals)?;
-        let result = info_span!("query rows")
-            .in_scope(|| self.query(&known.script, known.by, folder.path(), signals))?;
-        // Only fails for types that JSON can't hold.
-        let result = serde_json::to_vec(&result).map_err(|_| Trouble::Panicked)?;
-        std::fs::write(folder.path().join("result"), result)?;
-        Ok(Findings { folder })
+        let stored = self.stored_rows(analysis, folder.path(), signals)?;
+        let has_new_rows = stored.is_none();
+        let (keys, rows) = if let Some((keys, cascades)) = stored {
+            (keys, Rows::Stored(cascades))
+        } else {
+            let read = self.write_rows(analysis, &known, folder.path(), signals)?;
+            (analysis.keys.clone(), Rows::New(read))
+        };
+        let slas = analysis.slas.as_ref();
+        let (result, cascades) = info_span!("query rows")
+            .in_scope(|| self.query(&known, rows, slas, folder.path(), signals))?;
+        for (name, text) in [
+            ("result", serde_json::to_vec(&result)),
+            ("cascades", serde_json::to_vec(&cascades)),
+        ] {
+            // Only fails for types that JSON can't hold.
+            let text = text.map_err(|_| Trouble::Panicked)?;
+            std::fs::write(folder.path().join(name), text)?;
+        }
+        Ok(Findings {
+            folder,
+            keys,
+            has_new_rows,
+        })
+    }
+
+    /// Gets the rows of an earlier version from S3. `None` when they don't fit any more, or when a
+    /// part of them is gone.
+    fn stored_rows(
+        &self,
+        analysis: &Analysis,
+        folder: &Path,
+        signals: &Signals,
+    ) -> Result<Option<(AnalysisKeys, Cascades)>, Trouble> {
+        let stored = analysis.stored.as_ref();
+        let Some(stored) = stored.filter(|stored| stored.calculation == CALCULATION) else {
+            return Ok(None);
+        };
+        let keys = &stored.keys;
+        let mut rows = File::create(folder.join("rows"))?;
+        let mut cascades: Vec<u8> = Vec::new();
+        let is_there = info_span!("fetch rows").in_scope(|| {
+            Ok::<_, Trouble>(
+                self.fetch_object(&keys.rows, &mut rows, signals)?
+                    && self.fetch_object(&keys.cascades, &mut cascades, signals)?,
+            )
+        })?;
+        if !is_there {
+            tracing::warn!(run = %analysis.id.run, "stored rows are gone");
+            return Ok(None);
+        }
+        let cascades: Option<Cascades> = serde_json::from_slice(&cascades).ok();
+        Ok(cascades.map(|cascades| (keys.clone(), cascades)))
+    }
+
+    /// False when it isn't there.
+    fn fetch_object(
+        &self,
+        key: &str,
+        to: &mut impl Write,
+        signals: &Signals,
+    ) -> Result<bool, Trouble> {
+        let runtime = Handle::current();
+        let size = async { self.objects.size(key).await.map_err(Trouble::from) };
+        let Some(size) = runtime.block_on(unless_stopped(size, signals))? else {
+            return Ok(false);
+        };
+        let mut at = 0;
+        while at < size {
+            let end = size.min(at + PIECE);
+            let piece = async { self.objects.read(key, at..end).await.map_err(Trouble::from) };
+            let piece = runtime.block_on(unless_stopped(piece, signals))?;
+            if piece.len() as u64 != end - at {
+                return Err(ObjectError::Refused.into());
+            }
+            to.write_all(&piece)?;
+            at = end;
+        }
+        Ok(true)
     }
 
     fn write_rows(
@@ -252,7 +352,7 @@ impl WorkerJobs {
         known: &Known,
         folder: &Path,
         signals: &Signals,
-    ) -> Result<(), Trouble> {
+    ) -> Result<Vec<FileRead>, Trouble> {
         let failed = |error| match error {
             redthread_analysis::Error::Read(_) if signals.broken() => {
                 Trouble::Disk(io::ErrorKind::Other)
@@ -267,6 +367,7 @@ impl WorkerJobs {
         let mut writer =
             RunWriter::new(&known.script, &known.dependencies, rows, needs).map_err(failed)?;
         writer.choose(known.labels.clone());
+        let mut read = Vec::new();
         let results = analysis.files.iter();
         for file in results.filter(|file| file.kind == FileKind::Jtl) {
             let fetching = self
@@ -274,21 +375,23 @@ impl WorkerJobs {
                 .instrument(info_span!("fetch file"));
             let (copy, _) = Handle::current().block_on(unless_stopped(fetching, signals))?;
             let settings = jtl_settings(&file.settings, self.reading.jtl);
-            info_span!("write rows")
-                .in_scope(|| writer.add(Watched::new(copy, signals), &settings))
-                .map_err(failed)?;
+            let added = info_span!("write rows")
+                .in_scope(|| writer.add(Watched::new(copy, signals), &settings));
+            read.push(added.map_err(failed)?);
         }
         writer.finish().map_err(failed)?;
-        Ok(())
+        Ok(read)
     }
 
     fn query(
         &self,
-        script: &Script,
-        by: GroupedBy,
+        known: &Known,
+        rows: Rows,
+        slas: Option<&Slas>,
         folder: &Path,
         signals: &Signals,
-    ) -> Result<AnalysisResult, Trouble> {
+    ) -> Result<(AnalysisResult, Cascades), Trouble> {
+        let script = &known.script;
         let resources = Resources {
             memory: self.queries.memory,
             disk: self.queries.disk,
@@ -302,7 +405,19 @@ impl WorkerJobs {
             .build()?;
         let work = async {
             let run = Run::new(script, &folder.join("rows"), folder, &resources).await?;
-            let result = run.result(script, by).await;
+            let found: Result<_, redthread_analysis::Error> = async {
+                let cascades = match rows {
+                    Rows::Stored(cascades) => cascades,
+                    Rows::New(files) => {
+                        let needs = folder.join("needs");
+                        run.cascades(script, &known.dependencies, &needs, &files)
+                            .await?
+                    }
+                };
+                let result = run.result(script, known.by, &cascades, slas).await?;
+                Ok((result, cascades))
+            }
+            .await;
             global::meter("redthread")
                 .f64_histogram("redthread.query.memory")
                 .with_unit("MiBy")
@@ -310,7 +425,7 @@ impl WorkerJobs {
                 .with_boundaries(vec![8.0, 32.0, 64.0, 128.0, 256.0, 512.0, 1024.0, 2048.0])
                 .build()
                 .record(megabytes(run.peak_memory()), &[]);
-            result
+            found
         };
         let work = async {
             let result: Result<_, redthread_analysis::Error> = work.await;

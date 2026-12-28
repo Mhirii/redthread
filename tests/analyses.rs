@@ -1,16 +1,17 @@
 //! The analysis of a run, from the upload to the answer of the route. Figures are compared with
-//! plain sorting of the generated rows, and phases with the expected files.
+//! plain sorting of the generated rows, and phases, broken limits and incidents with the expected
+//! files.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use redthread_core::{
-    AnalysisResult, ElementId, Figures, FileId, GroupedBy, Percentile, PhaseKind, Role, RunId,
-    SampleKind, SampleOf,
+    AnalysisResult, Breaks, ElementId, Figures, FileId, GroupedBy, Judged, Limit, Measure, Millis,
+    Outcome, Percentile, PhaseKind, Role, RunId, SampleKind, SampleOf, Signal,
 };
 use redthread_storage::queue::Jobs;
 use redthread_storage::{AnalysisId, Bytes, MatchingId, Objects, ReadingId};
-use redthread_testgen::expected::{self, Expected};
+use redthread_testgen::expected::{self, Expected, IncidentKind, Metric};
 use redthread_testgen::{Scenario, elements, generate, samples};
 use redthread_tests::desk::{Desk, as_it_comes};
 use serde_json::{Value, json};
@@ -297,7 +298,7 @@ async fn files_that_finish_together_give_one_result(
     desk.server.work().await;
     let left = result(&mut desk).await;
     assert_eq!(samples(&left), rows(&one.results, None).len() as u64);
-    assert_eq!(stored(&desk), (3, 1));
+    assert_eq!(stored(&desk), (4, 1));
 
     // Without any, there is nothing to show, and nothing is kept.
     desk.set(&first, as_it_comes(), true).await;
@@ -424,7 +425,7 @@ async fn a_second_start_leaves_one_set_of_rows(options: PgPoolOptions, database:
     desk.server.jobs().analyze_run(id).await.unwrap();
     assert_eq!(objects.held().0, 0, "the half that was sent is gone");
     let first = result(&mut desk).await;
-    assert_eq!(stored(&desk), (3, 1));
+    assert_eq!(stored(&desk), (4, 1));
     let size = objects.size(&dead.keys.rows).await.unwrap().unwrap();
     assert!(size > 1_000, "the rows were written again");
 
@@ -445,11 +446,11 @@ async fn a_second_start_leaves_one_set_of_rows(options: PgPoolOptions, database:
     );
     desk.server.jobs().analyze_run(next).await.unwrap();
     assert_eq!(result(&mut desk).await, first);
-    assert_eq!(stored(&desk), (3, 1));
+    assert_eq!(stored(&desk), (4, 1));
     assert_eq!(objects.size(&dead.keys.rows).await.unwrap(), None);
     // Now it is too late, and everything it wrote is to be deleted.
     let unused = store.finish_analysis(id, done).await.unwrap();
-    assert_eq!(unused.len(), 4);
+    assert_eq!(unused.len(), 5);
     assert!(unused.contains(&dead.keys.rows) && unused.contains(&dead.keys.result));
     assert_eq!(result(&mut desk).await, first);
 }
@@ -493,7 +494,7 @@ async fn a_stop_or_another_file_during_an_analysis_leaves_nothing(
     desk.server.work().await;
     let found = result(&mut desk).await;
     check_figures(&found.figures, label, rows(&other.results, None).iter());
-    assert_eq!(stored(&desk), (3, 1));
+    assert_eq!(stored(&desk), (4, 1));
 }
 
 #[sqlx::test(migrations = false)]
@@ -519,6 +520,19 @@ async fn a_worker_that_stops_hands_an_analysis_back(
     assert_eq!(starts, 0);
     desk.server.work().await;
     result(&mut desk).await;
+
+    // The same while it only needs the stored rows.
+    let run = id_of(&desk.run);
+    let rows = versions(&pool).await[&run].1.clone();
+    confirm_average(&mut desk, 5).await;
+    let id = asked(&desk, &pool).await;
+    desk.server.stop.send_replace(true);
+    jobs.analyze_run(id).await.unwrap();
+    desk.server.stop.send_replace(false);
+    assert_eq!(desk.analysis().await["state"], "waiting");
+    desk.server.work().await;
+    assert!(result(&mut desk).await.judged.is_some());
+    assert_eq!(versions(&pool).await[&run].1, rows);
 
     // When S3 is down, it is tried again later, and then given up.
     desk.set(&file, as_it_comes(), true).await;
@@ -606,4 +620,490 @@ async fn only_editors_get_the_result(_: PgPoolOptions, database: PgConnectOption
         let reply = person.get(&format!("{}/analysis", desk.run)).await;
         assert_eq!((reply.status, reply.error()), (404, "not_found".into()));
     }
+}
+
+/// One request, and a result of it whose label nobody knows.
+const SMALL_SCRIPT: &str = r#"<jmeterTestPlan version="1.2"><hashTree>
+    <TestPlan testname="Plan" enabled="true"/><hashTree>
+    <ThreadGroup testname="Group" enabled="true"/><hashTree>
+    <HTTPSamplerProxy testname="Pay" enabled="true"/><hashTree/>
+    </hashTree></hashTree></hashTree></jmeterTestPlan>"#;
+const SMALL_RESULTS: &str = "timeStamp,elapsed,label,threadName,success\n\
+    1772528400000,12,Old name,Group 1-1,true\n";
+
+fn average(millis: u64) -> Value {
+    json!({ "average": millis, "percentiles": {}, "error_rate": null })
+}
+
+/// Confirms limits for the campaign of the desk.
+async fn confirm(desk: &mut Desk, rules: Value) {
+    let path = format!("{}/sla", desk.campaign);
+    let reply = desk.editor.send("PUT", &path, Some(rules)).await;
+    assert_eq!(reply.status, 200, "{}", reply.body);
+}
+
+async fn confirm_average(desk: &mut Desk, millis: u64) {
+    let rules = json!({ "default": average(millis), "overrides": {} });
+    confirm(desk, rules).await;
+}
+
+/// Confirms the limits that the expected files go by.
+async fn confirm_yaml(desk: &mut Desk, yaml: &str) {
+    let path = format!("{}/sla/read", desk.campaign);
+    let body = json!({ "text": yaml });
+    let reply = desk.editor.send("POST", &path, Some(body)).await;
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    confirm(desk, reply.json()["rules"].clone()).await;
+}
+
+/// The version of each analysis, and the folder of its rows.
+async fn versions(pool: &PgPool) -> BTreeMap<u128, (i32, Option<String>)> {
+    let rows: Vec<(Uuid, i32, Option<String>)> =
+        sqlx::query_as("SELECT run_id, version, rows_key FROM analyses")
+            .fetch_all(pool)
+            .await
+            .unwrap();
+    let rows = rows.into_iter();
+    rows.map(|(run, version, folder)| (run.as_u128(), (version, folder)))
+        .collect()
+}
+
+/// The runs that are asked for again since `before`.
+async fn asked_since(
+    pool: &PgPool,
+    before: &BTreeMap<u128, (i32, Option<String>)>,
+) -> BTreeSet<u128> {
+    let now = versions(pool).await.into_iter();
+    let version = |run: &u128| before.get(run).map(|(version, _)| *version);
+    now.filter(|(run, (now, _))| version(run) != Some(*now))
+        .map(|(run, _)| run)
+        .collect()
+}
+
+/// Takes the results that people uploaded out of S3, so that nothing can read them again.
+async fn lose_results(desk: &Desk, pool: &PgPool) {
+    let keys: Vec<String> = sqlx::query_scalar("SELECT object_key FROM files WHERE kind = 'jtl'")
+        .fetch_all(pool)
+        .await
+        .unwrap();
+    for key in keys {
+        desk.server.objects.delete(&key).await.unwrap();
+    }
+}
+
+/// The only limit of a result, when there is one for the average.
+fn limit(judged: Option<Judged>) -> Limit {
+    let verdicts = judged.unwrap().verdicts.verdicts;
+    assert_eq!(verdicts.len(), 1, "{verdicts:?}");
+    verdicts[0].limit
+}
+
+#[sqlx::test(migrations = false)]
+async fn every_scenario_gives_its_broken_limits_and_incidents(
+    _: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut desk = Desk::new(&database).await;
+    // The same ones for every scenario.
+    confirm_yaml(&mut desk, generate(Scenario::CleanRun, 1).unwrap().slas).await;
+    for scenario in SCENARIOS {
+        // They need the comparison with the baseline.
+        if matches!(scenario, Scenario::Regression | Scenario::LoadOnly) {
+            continue;
+        }
+        desk.next_run().await;
+        let data = generate(scenario, 1).unwrap();
+        desk.upload("results.jtl", &data.results).await;
+        desk.upload("script.jmx", &data.script).await;
+        desk.server.work().await;
+        let found = result(&mut desk).await;
+        let paths = paths(&mut desk).await;
+        let expected: Expected = serde_json::from_str(data.expected).unwrap();
+        let judged = found.judged.unwrap();
+
+        let verdicts = judged.verdicts.verdicts.iter();
+        let broken: BTreeSet<_> = verdicts
+            .filter(|one| one.run.outcome == Outcome::Broken)
+            .map(|one| {
+                let metric = match one.limit {
+                    Limit::Average(_) => Metric::AvgMs,
+                    Limit::Percentile(..) => Metric::P90Ms,
+                    Limit::ErrorRate(_) => Metric::ErrorRate,
+                };
+                (paths[&one.element].as_str(), metric)
+            })
+            .collect();
+        let limits = expected.broken_limits.iter();
+        let limits: BTreeSet<_> = limits
+            .map(|one| (one.element.as_str(), one.metric))
+            .collect();
+        assert_eq!(broken, limits, "{scenario:?}");
+
+        let incidents = judged.detected.incidents;
+        assert_eq!(incidents.len(), expected.incidents.len(), "{scenario:?}");
+        for (one, expected) in incidents.iter().zip(&expected.incidents) {
+            let signal = match expected.kind {
+                IncidentKind::Errors => Signal::Errors,
+                IncidentKind::Sla => Signal::Sla,
+                IncidentKind::Latency => Signal::Latency,
+            };
+            assert_eq!((one.signal, one.breaks), (signal, Breaks::Run));
+            for (found, expected) in [
+                (one.window.start(), expected.cause_window.start),
+                (one.window.end(), expected.cause_window.end),
+            ] {
+                let off = found.as_millis().abs_diff(expected.as_millisecond());
+                assert!(off <= 60_000, "{scenario:?}: {off} ms");
+            }
+            let signs = one.signs.iter();
+            let signs = signs.filter(|one| one.measure != Measure::Throughput);
+            let affected: BTreeSet<&str> = signs
+                .map(|one| match &one.of {
+                    SampleOf::Element(id) => paths[id].as_str(),
+                    SampleOf::Label(label) => panic!("{label} is in the script"),
+                })
+                .collect();
+            let symptom = expected.symptom.iter().map(|one| one.element.as_str());
+            let listed = expected.affected.iter().map(|one| one.element.as_str());
+            assert_eq!(affected, symptom.chain(listed).collect(), "{scenario:?}");
+            let consequences = one.consequences.keys();
+            let consequences: BTreeSet<&str> =
+                consequences.map(|one| paths[one].as_str()).collect();
+            let listed = expected.consequences.iter();
+            let listed = listed.chain(&expected.failed_containers);
+            let listed: BTreeSet<&str> = listed.map(|one| one.element.as_str()).collect();
+            assert_eq!(consequences, listed, "{scenario:?}");
+        }
+    }
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_change_of_one_run_reads_its_results_again(
+    options: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut desk = Desk::new(&database).await;
+    let pool: PgPool = options.connect_with(database).await.unwrap();
+    // Another run of the campaign, which nothing below is about.
+    desk.upload("results.jtl", SMALL_RESULTS.as_bytes()).await;
+    desk.next_run().await;
+    let results = desk.upload("results.jtl", SMALL_RESULTS.as_bytes()).await;
+    let script = desk.upload("script.jmx", SMALL_SCRIPT.as_bytes()).await;
+    desk.server.work().await;
+    let paths = paths(&mut desk).await;
+    let pay = paths.iter().find(|(_, path)| *path == "Group > Pay");
+    let (pay, _) = pay.unwrap();
+
+    let labels = format!("{}/script/labels", desk.run);
+    let dependencies = format!("{}/script/dependencies", desk.run);
+    let settings = format!("{results}/settings");
+    let main = format!("{script}/settings");
+    let mut other_time = as_it_comes();
+    other_time["row_time"] = json!("end");
+    let set = |settings: Value, main: bool| json!({ "settings": settings, "left_out": false, "main_script": main });
+    for (path, body) in [
+        (settings, set(other_time, false)),
+        (main, set(as_it_comes(), true)),
+        (labels, json!({ "label": "Old name", "element": pay })),
+        (
+            dependencies,
+            json!({ "dependency": Uuid::nil(), "holds": true }),
+        ),
+    ] {
+        let before = versions(&pool).await;
+        let reply = desk.editor.send("PUT", &path, Some(body)).await;
+        assert!([200, 204].contains(&reply.status), "{path}: {}", reply.body);
+        let this = id_of(&desk.run);
+        assert_eq!(
+            asked_since(&pool, &before).await,
+            BTreeSet::from([this]),
+            "{path}"
+        );
+        desk.server.work().await;
+        result(&mut desk).await;
+        let after = versions(&pool).await;
+        assert_eq!(after.len(), 2);
+        for (run, (_, folder)) in &after {
+            assert_eq!(*folder != before[run].1, *run == this, "{path}");
+        }
+    }
+    // A new file, too.
+    let before = versions(&pool).await;
+    let more = SMALL_RESULTS.replace("Old name", "Pay");
+    desk.upload("more.jtl", more.as_bytes()).await;
+    desk.server.work().await;
+    let this = BTreeSet::from([id_of(&desk.run)]);
+    assert_eq!(asked_since(&pool, &before).await, this);
+    assert_eq!(samples(&result(&mut desk).await), 2);
+}
+
+#[sqlx::test(migrations = false)]
+async fn new_limits_analyze_the_campaign_from_the_stored_rows(
+    options: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut desk = Desk::new(&database).await;
+    let pool: PgPool = options.connect_with(database).await.unwrap();
+    let data = generate(Scenario::LoginCascade, 1).unwrap();
+    let campaign = desk.campaign.clone();
+    let first = desk.run.clone();
+    desk.upload("results.jtl", SMALL_RESULTS.as_bytes()).await;
+    desk.next_run().await;
+    let refused = desk.upload("results.jtl", SMALL_RESULTS.as_bytes()).await;
+    desk.set(&refused, as_it_comes(), true).await;
+    desk.next_run().await;
+    let cascade = desk.run.clone();
+    let results = desk.upload("results.jtl", &data.results).await;
+    desk.upload("script.jmx", &data.script).await;
+    desk.server.work().await;
+    // Without limits, it stops after the figures.
+    let figures = result(&mut desk).await;
+    assert_eq!(figures.judged, None);
+
+    confirm_yaml(&mut desk, data.slas).await;
+    desk.server.work().await;
+    let judged = result(&mut desk).await;
+    // The same as when the results are read, with all consequences.
+    let before = versions(&pool).await;
+    for left_out in [true, false] {
+        desk.set(&results, as_it_comes(), left_out).await;
+        desk.server.work().await;
+    }
+    let run = id_of(&cascade);
+    assert_ne!(versions(&pool).await[&run].1, before[&run].1);
+    assert_eq!(result(&mut desk).await, judged);
+    let project = desk.editor.get(&campaign).await.json()["project"].clone();
+    let path = format!("/api/projects/{}/campaigns", project.as_str().unwrap());
+    let body = json!({ "name": "Next" });
+    let next = desk.editor.send("POST", &path, Some(body)).await.json();
+    assert_eq!(next["sla"]["confirmed"], false);
+    desk.campaign = format!("/api/campaigns/{}", next["id"].as_str().unwrap());
+    desk.next_run().await;
+    desk.upload("results.jtl", SMALL_RESULTS.as_bytes()).await;
+    desk.server.work().await;
+    assert_eq!(
+        result(&mut desk).await.judged,
+        None,
+        "nobody confirmed them"
+    );
+
+    // The results are gone, so only the rows can say anything.
+    lose_results(&desk, &pool).await;
+    let before = versions(&pool).await;
+    desk.campaign = campaign;
+    confirm_average(&mut desk, 1).await;
+    let runs = BTreeSet::from([id_of(&first), id_of(&cascade)]);
+    assert_eq!(asked_since(&pool, &before).await, runs);
+    desk.server.work().await;
+    let after = versions(&pool).await;
+    for (run, (_, folder)) in &after {
+        assert_eq!(*folder, before[run].1, "the rows stay");
+    }
+    assert_eq!(stored(&desk), (12, 3));
+    desk.run = cascade;
+    let strict = result(&mut desk).await;
+    assert_eq!(strict.figures, figures.figures);
+    let of = strict.judged.unwrap().verdicts.verdicts;
+    assert!(of.iter().all(|one| one.limit == Limit::Average(Millis(1))));
+
+    confirm_yaml(&mut desk, data.slas).await;
+    desk.server.work().await;
+    assert_eq!(result(&mut desk).await, judged);
+    let incidents = judged.judged.unwrap().detected.incidents;
+    assert!(incidents.iter().any(|one| !one.consequences.is_empty()));
+
+    // Without the rows, the results are needed, and they are gone.
+    let folder = after[&id_of(&desk.run)].1.clone().unwrap();
+    let objects = desk.server.objects.clone();
+    objects.delete(&format!("{folder}/rows")).await.unwrap();
+    confirm_average(&mut desk, 2).await;
+    desk.server.work().await;
+    assert_eq!(desk.analysis().await["state"], "waiting");
+    // With them, it reads them again.
+    desk.set(&results, as_it_comes(), true).await;
+    let others = generate(Scenario::LoginCascade, 2).unwrap();
+    desk.upload("again.jtl", &others.results).await;
+    desk.server.work().await;
+    let folder = versions(&pool).await[&id_of(&desk.run)].1.clone().unwrap();
+    objects.delete(&format!("{folder}/rows")).await.unwrap();
+    confirm_yaml(&mut desk, data.slas).await;
+    desk.server.work().await;
+    let again = versions(&pool).await[&id_of(&desk.run)].1.clone().unwrap();
+    assert_ne!(again, folder);
+    assert!(
+        objects
+            .size(&format!("{again}/rows"))
+            .await
+            .unwrap()
+            .is_some()
+    );
+    assert!(result(&mut desk).await.judged.is_some());
+}
+
+#[sqlx::test(migrations = false)]
+async fn limits_changed_twice_give_one_result_with_the_second(
+    options: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut desk = Desk::new(&database).await;
+    let pool: PgPool = options.connect_with(database).await.unwrap();
+    desk.upload(
+        "results.jtl",
+        SMALL_RESULTS.replace("Old name", "Pay").as_bytes(),
+    )
+    .await;
+    desk.upload("script.jmx", SMALL_SCRIPT.as_bytes()).await;
+    // Nothing is read yet.
+    confirm_average(&mut desk, 3).await;
+    desk.server.work().await;
+    let found = result(&mut desk).await;
+    assert_eq!(limit(found.judged), Limit::Average(Millis(3)));
+
+    confirm_average(&mut desk, 5).await;
+    let store = desk.server.store.clone();
+    let late = asked(&desk, &pool).await;
+    let begun = store.begin_analysis(late, 5).await.unwrap().unwrap();
+    let limits = begun.slas.unwrap().default;
+    assert_eq!(limits.average, Some(Millis(5)));
+    confirm_average(&mut desk, 9).await;
+    let waiting: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM graphile_worker._private_jobs WHERE key LIKE 'analyze %'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(waiting, 1);
+
+    // The first one is too late, and must not take the rows with it.
+    let keys = begun.stored.unwrap().keys;
+    let unused = store.finish_analysis(late, Some((&keys, 2))).await.unwrap();
+    assert_eq!(unused, std::slice::from_ref(&keys.result));
+    desk.server.work().await;
+    let found = result(&mut desk).await;
+    assert_eq!(limit(found.judged), Limit::Average(Millis(9)));
+    assert_eq!(stored(&desk), (4, 1));
+    let unused = store.finish_analysis(late, Some((&keys, 2))).await.unwrap();
+    assert_eq!(unused, [keys.result]);
+
+    // A file that changed in between: the rows are written again, and the limits still count.
+    let file = desk.upload("more.jtl", SMALL_RESULTS.as_bytes()).await;
+    desk.server.work().await;
+    let before = versions(&pool).await;
+    desk.set(&file, as_it_comes(), true).await;
+    confirm_average(&mut desk, 7).await;
+    desk.server.work().await;
+    let found = result(&mut desk).await;
+    assert_eq!(samples(&found), 1);
+    assert_eq!(limit(found.judged), Limit::Average(Millis(7)));
+    let run = id_of(&desk.run);
+    assert_ne!(versions(&pool).await[&run].1, before[&run].1);
+    assert_eq!(stored(&desk), (4, 1));
+}
+
+#[sqlx::test(migrations = false)]
+async fn the_hourly_job_finds_old_and_missing_analyses(
+    options: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut desk = Desk::new(&database).await;
+    let pool: PgPool = options.connect_with(database).await.unwrap();
+    let mut runs = Vec::new();
+    for _ in 0..4 {
+        desk.upload("results.jtl", SMALL_RESULTS.as_bytes()).await;
+        runs.push(desk.run.clone());
+        desk.next_run().await;
+    }
+    // The last one has no results.
+    desk.upload("script.jmx", SMALL_SCRIPT.as_bytes()).await;
+    desk.server.work().await;
+    let [old, never, failed, _] = &runs[..] else {
+        panic!("{runs:?}");
+    };
+    for (query, run) in [
+        ("UPDATE analyses SET calculation = 1 WHERE run_id = $1", old),
+        ("DELETE FROM analyses WHERE run_id = $1", never),
+        (
+            "UPDATE analyses SET calculation = 1, state = 'failed' WHERE run_id = $1",
+            failed,
+        ),
+    ] {
+        let query = sqlx::query(query).bind(Uuid::from_u128(id_of(run)));
+        assert_eq!(query.execute(&pool).await.unwrap().rows_affected(), 1);
+    }
+
+    let before = versions(&pool).await;
+    let wanted = BTreeSet::from([id_of(old), id_of(never)]);
+    desk.server.jobs().clean_up().await.unwrap();
+    assert_eq!(asked_since(&pool, &before).await, wanted);
+    let once = versions(&pool).await;
+    desk.server.jobs().clean_up().await.unwrap();
+    assert_eq!(versions(&pool).await, once, "they wait for their turn");
+    // Unless their jobs are lost.
+    sqlx::query("DELETE FROM graphile_worker._private_jobs WHERE key LIKE 'analyze %'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    desk.server.jobs().clean_up().await.unwrap();
+    assert_eq!(asked_since(&pool, &once).await, wanted);
+
+    desk.server.work().await;
+    let folder = &versions(&pool).await[&id_of(old)].1;
+    assert_ne!(
+        *folder,
+        before[&id_of(old)].1,
+        "the results were read again"
+    );
+    for run in [old, never] {
+        desk.run.clone_from(run);
+        result(&mut desk).await;
+    }
+    desk.run.clone_from(failed);
+    assert_eq!(desk.analysis().await["state"], "failed");
+    let done = versions(&pool).await;
+    desk.server.jobs().clean_up().await.unwrap();
+    assert_eq!(versions(&pool).await, done, "all of them are up to date");
+}
+
+#[sqlx::test(migrations = false)]
+async fn the_main_action_breaks_its_limit_most(_: PgPoolOptions, database: PgConnectOptions) {
+    let mut desk = Desk::new(&database).await;
+    let data = generate(Scenario::CleanRun, 1).unwrap();
+    desk.upload("results.jtl", &data.results).await;
+    desk.upload("script.jmx", &data.script).await;
+    desk.server.work().await;
+    let before = result(&mut desk).await;
+    let usual = before.main.unwrap().of;
+    let paths = paths(&mut desk).await;
+    let actions = before.figures.iter();
+    let mut others: Vec<&Figures> = actions
+        .filter(|one| {
+            let outermost =
+                matches!(&one.of, SampleOf::Element(id) if paths[id].matches(" > ").count() == 1);
+            one.kind == SampleKind::UserAction && outermost && one.of != usual
+        })
+        .collect();
+    others.sort_by_key(|one| one.total.0 / one.samples);
+    let (fast, slow) = (others[0], others[others.len() - 1]);
+    assert_ne!(fast.of, slow.of);
+
+    let name = |one: &Figures| match &one.of {
+        SampleOf::Element(id) => paths[id].rsplit(" > ").next().unwrap().to_owned(),
+        SampleOf::Label(label) => panic!("{label} is in the script"),
+    };
+    let none = json!({ "average": null, "percentiles": {}, "error_rate": null });
+    let overrides = json!({ name(fast): average(1), name(slow): average(1) });
+    confirm(
+        &mut desk,
+        json!({ "default": none, "overrides": overrides }),
+    )
+    .await;
+    desk.server.work().await;
+    let main = result(&mut desk).await.main.unwrap();
+    assert_eq!(main.of, slow.of);
+    assert!(main.points.iter().any(|point| point.p90.is_some()));
+
+    // When all of them hold, it is the usual one again.
+    confirm_average(&mut desk, 600_000).await;
+    desk.server.work().await;
+    assert_eq!(result(&mut desk).await.main.unwrap().of, usual);
 }

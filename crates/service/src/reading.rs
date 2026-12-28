@@ -33,7 +33,7 @@ const WAITS: [SignedDuration; MOST_STARTS as usize - 1] = [
     SignedDuration::from_mins(30),
 ];
 /// How much of a file is in memory while it comes from S3.
-const PIECE: u64 = 8 * 1024 * 1024;
+pub(crate) const PIECE: u64 = 8 * 1024 * 1024;
 /// How often the front end can see progress.
 const PROGRESS: Duration = Duration::from_millis(500);
 /// How often the number of waiting files is reported.

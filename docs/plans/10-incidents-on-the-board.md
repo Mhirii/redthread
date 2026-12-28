@@ -272,6 +272,18 @@ One session: 1 to 10. Two sessions: the second takes 5 while the first builds 1 
 | A new file while ten analyses wait | `a_new_file_is_read_while_ten_analyses_wait` in `tests/analyses.rs` |
 | The time from the last file read to the result | `scripts/benchmark.mjs` with `crates/analysis/examples/analyze.rs`, and `scripts/replicas.mjs` with Postgres and S3 |
 
+**Section 3, verdict and incidents.** The tests are in `tests/analyses.rs`. They are written but have not run yet, so nothing is ticked.
+
+| Done when | Tests |
+|---|---|
+| Broken limits and incidents of the expected files | `every_scenario_gives_its_broken_limits_and_incidents` |
+| Files, settings, main script, label, dependency | `a_change_of_one_run_reads_its_results_again` |
+| The limits | `new_limits_analyze_the_campaign_from_the_stored_rows` |
+| Our calculation, and runs that were never analyzed | `the_hourly_job_finds_old_and_missing_analyses` |
+| Limits changed twice quickly | `limits_changed_twice_give_one_result_with_the_second` |
+| The hourly job leaves alone a run without a JTL and one that failed | `the_hourly_job_finds_old_and_missing_analyses` |
+| The main action (section 2) | `the_main_action_breaks_its_limit_most` |
+
 ## Noticed, not done
 
 - **A killed worker leaves its folder** `redthread-analysis-…` in `TEMP_FOLDER`. In a container it goes away with the container.

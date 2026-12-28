@@ -1,8 +1,9 @@
 //! The analysis of a run: whether it is up to date, and where its rows and its result are.
 
 use jiff::SignedDuration;
-use redthread_core::{ProjectId, ReadingState, RunId};
+use redthread_core::{ProjectId, ReadingState, RunId, Slas};
 use sqlx::PgConnection;
+use sqlx::types::Json;
 use uuid::Uuid;
 
 use crate::corrections::{Corrections, corrections};
@@ -10,7 +11,8 @@ use crate::files::broken;
 use crate::scripts::{MatchingFile, project_of, usable_files};
 use crate::{Result, Store, queue};
 
-/// One attempt at the analysis of a run. The version says for which files and corrections.
+/// One attempt at the analysis of a run. The version says for which files, corrections
+/// and limits.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AnalysisId {
     pub run: RunId,
@@ -31,33 +33,63 @@ pub struct Analysis {
     /// The last upload that an earlier start began, by key and ID. When its worker died, its parts
     /// are still in S3.
     pub last_upload: Option<(String, String)>,
+    /// Those of an earlier version, when nothing they depend on changed since.
+    pub stored: Option<StoredRows>,
+    /// The limits of the campaign, once a person confirmed them.
+    pub slas: Option<Slas>,
 }
 
-/// Where one version is in S3. A second start of it writes to the same places.
+#[derive(Debug)]
+pub struct StoredRows {
+    /// Where they are, and where the result of the new version goes.
+    pub keys: AnalysisKeys,
+    /// The version of our calculation that wrote them.
+    pub calculation: i32,
+}
+
+/// Where one version is in S3. A second start of it writes to the same places. The result can be
+/// newer than the rows it was made from.
 #[derive(Clone, Debug)]
 pub struct AnalysisKeys {
     folder: String,
     pub rows: String,
     pub needs: String,
     pub counts: String,
+    /// The [`Cascades`](redthread_core::Cascades). Working them out takes the results themselves.
+    pub cascades: String,
     pub result: String,
 }
 
 impl AnalysisKeys {
     fn new(project: ProjectId, id: AnalysisId) -> Self {
         let AnalysisId { run, version } = id;
-        let folder = format!("{project}/rows/{run}/{version}");
+        Self::in_folder(
+            format!("{project}/rows/{run}/{version}"),
+            format!("{project}/analyses/{run}/{version}"),
+        )
+    }
+
+    fn in_folder(folder: String, result: String) -> Self {
         Self {
             rows: format!("{folder}/rows"),
             needs: format!("{folder}/needs"),
             counts: format!("{folder}/counts"),
-            result: format!("{project}/analyses/{run}/{version}"),
+            cascades: format!("{folder}/cascades"),
+            result,
             folder,
         }
     }
 
     fn all(&self) -> Vec<String> {
-        [&self.rows, &self.needs, &self.counts, &self.result]
+        let Self {
+            folder: _,
+            rows,
+            needs,
+            counts,
+            cascades,
+            result,
+        } = self;
+        [rows, needs, counts, cascades, result]
             .map(String::clone)
             .into()
     }
@@ -69,9 +101,27 @@ pub struct AnalysisState {
     pub object_key: Option<String>,
 }
 
-/// Asks for the analysis of a run again, once the transaction is committed. Without results there
-/// is nothing to ask. Those that aren't read yet count too, so that of two files that finish at
-/// the same moment, the second one finds the row of the first.
+/// Whether nothing is being read or matched for a run, and no person has to choose between two
+/// scripts. It takes the column with the run.
+macro_rules! nothing_before {
+    ($run:literal) => {
+        concat!(
+            "NOT EXISTS (SELECT FROM files WHERE files.run_id = ",
+            $run,
+            " AND files.state = 'uploaded' AND NOT files.left_out
+                 AND files.reading IN ('waiting', 'reading'))
+             AND NOT EXISTS (SELECT FROM script_results WHERE script_results.run_id = ",
+            $run,
+            " AND (script_results.state IN ('waiting', 'reading')
+                     OR script_results.state = 'refused'
+                         AND script_results.refusal->>'code' = 'choose_main'))"
+        )
+    };
+}
+
+/// Asks for the analysis of a run again, once the transaction is committed. The rows are written
+/// again too. Without results there is nothing to ask. Those that aren't read yet count too, so
+/// that of two files that finish at the same moment, the second one finds the row of the first.
 pub(crate) async fn ask_analysis(connection: &mut PgConnection, run: Uuid) -> Result<()> {
     let version: Option<i32> = sqlx::query_scalar(
         "INSERT INTO analyses (run_id, workspace_id)
@@ -94,7 +144,60 @@ pub(crate) async fn ask_analysis(connection: &mut PgConnection, run: Uuid) -> Re
     Ok(())
 }
 
+/// Asks for every analysis of a campaign again, after its limits changed. The rows stay as they
+/// are. Runs without results that can be read have nothing to compare.
+pub(crate) async fn ask_campaign(connection: &mut PgConnection, campaign: Uuid) -> Result<()> {
+    // All of them before the first job: who holds one of these rows may wait for the queue.
+    let asked: Vec<(Uuid, i32)> = sqlx::query_as(
+        "UPDATE analyses SET version = version + 1, state = 'waiting', starts = 0,
+             rows_version = CASE WHEN rows_version = version THEN version + 1 END
+         WHERE state <> 'refused' AND run_id IN (SELECT id FROM runs WHERE campaign_id = $1)
+         RETURNING run_id, version",
+    )
+    .bind(campaign)
+    .fetch_all(&mut *connection)
+    .await?;
+    for (run, version) in asked {
+        let run = RunId(run.as_u128());
+        let id = AnalysisId { run, version };
+        queue::add_analysis(connection, id, SignedDuration::ZERO).await?;
+    }
+    Ok(())
+}
+
 impl Store {
+    /// Asks again for each result of an older version of our calculation, and for the runs with
+    /// results that were read and never analyzed, because an older worker didn't ask. One that
+    /// failed is left alone. Returns how many there were.
+    pub async fn ask_missing_analyses(&self, calculation: i32) -> Result<usize> {
+        let found: Vec<(Uuid, bool)> = sqlx::query_as(concat!(
+            "SELECT runs.id, analyses.state IS NOT DISTINCT FROM 'waiting'
+             FROM runs LEFT JOIN analyses ON analyses.run_id = runs.id
+             WHERE analyses.state = 'read' AND analyses.calculation < $1
+                 OR (analyses.run_id IS NULL OR analyses.state = 'waiting')
+                     AND EXISTS (SELECT FROM files WHERE files.run_id = runs.id
+                         AND files.kind = 'jtl' AND files.state = 'uploaded'
+                         AND files.reading = 'read' AND NOT files.left_out)
+                     AND ",
+            nothing_before!("runs.id")
+        ))
+        .bind(calculation)
+        .fetch_all(&self.pool)
+        .await?;
+        let mut asked = 0;
+        for (run, waits) in found {
+            let mut transaction = self.pool.begin().await?;
+            // Its turn comes by itself.
+            if waits && queue::has_analysis(&mut transaction, RunId(run.as_u128())).await? {
+                continue;
+            }
+            ask_analysis(&mut transaction, run).await?;
+            transaction.commit().await?;
+            asked += 1;
+        }
+        Ok(asked)
+    }
+
     /// Counts the start and returns what to analyze. `None` when there is nothing to do: something
     /// changed since, or a file is still being read or matched, and that asks again when it is
     /// done. It also waits until a person chose between two scripts. After `most` starts, it is
@@ -102,18 +205,23 @@ impl Store {
     pub async fn begin_analysis(&self, id: AnalysisId, most: i32) -> Result<Option<Analysis>> {
         let run = Uuid::from_u128(id.run.0);
         let mut transaction = self.pool.begin().await?;
-        let starts: Option<i32> = sqlx::query_scalar(
+        // Before the version, and locked until the end, so that these are the limits of that
+        // version. Whoever changes them also takes the campaign first.
+        let slas: Option<Option<Json<Slas>>> = sqlx::query_scalar(
+            "SELECT CASE WHEN slas_confirmed THEN slas END FROM campaigns
+             WHERE id = (SELECT campaign_id FROM runs WHERE id = $1) FOR SHARE",
+        )
+        .bind(run)
+        .fetch_optional(&mut *transaction)
+        .await?;
+        let starts: Option<i32> = sqlx::query_scalar(concat!(
             "UPDATE analyses SET
                  state = CASE WHEN starts >= $3 THEN 'failed' ELSE 'reading' END,
                  starts = starts + 1
-             WHERE run_id = $1 AND version = $2 AND state IN ('waiting', 'reading')
-                 AND NOT EXISTS (SELECT FROM files WHERE run_id = $1 AND state = 'uploaded'
-                     AND NOT left_out AND reading IN ('waiting', 'reading'))
-                 AND NOT EXISTS (SELECT FROM script_results WHERE run_id = $1
-                     AND (state IN ('waiting', 'reading')
-                         OR state = 'refused' AND refusal->>'code' = 'choose_main'))
-             RETURNING starts",
-        )
+             WHERE run_id = $1 AND version = $2 AND state IN ('waiting', 'reading') AND ",
+            nothing_before!("analyses.run_id"),
+            " RETURNING starts"
+        ))
         .bind(run)
         .bind(id.version)
         .bind(most)
@@ -139,6 +247,18 @@ impl Store {
         .bind(run)
         .fetch_optional(&mut *transaction)
         .await?;
+        let stored: Option<(String, i32)> = sqlx::query_as(
+            "SELECT rows_key, calculation FROM analyses
+             WHERE run_id = $1 AND rows_version = version
+                 AND rows_key IS NOT NULL AND calculation IS NOT NULL",
+        )
+        .bind(run)
+        .fetch_optional(&mut *transaction)
+        .await?;
+        let stored = stored.map(|(folder, calculation)| StoredRows {
+            keys: AnalysisKeys::in_folder(folder, keys.result.clone()),
+            calculation,
+        });
         let files = usable_files(&mut transaction, run).await?;
         let corrections = corrections(&mut transaction, run).await?;
         let has_script = sqlx::query_scalar(
@@ -156,6 +276,8 @@ impl Store {
             corrections,
             has_script,
             last_upload,
+            stored,
+            slas: slas.flatten().map(|slas| slas.0),
         }))
     }
 
@@ -267,7 +389,7 @@ impl Store {
         written.retain(|key| !kept.contains(key));
         sqlx::query(
             "UPDATE analyses SET state = $2, calculation = $3, rows_key = $4, object_key = $5,
-                 written = $6
+                 written = $6, rows_version = version
              WHERE run_id = $1",
         )
         .bind(run)
@@ -289,16 +411,21 @@ impl Store {
         id: AnalysisId,
         keys: &AnalysisKeys,
     ) -> Result<Vec<String>> {
-        let needed: bool = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT FROM analyses
-             WHERE run_id = $1 AND (version = $2 OR object_key = $3))",
-        )
-        .bind(Uuid::from_u128(id.run.0))
-        .bind(id.version)
-        .bind(&keys.result)
-        .fetch_one(&self.pool)
-        .await?;
-        Ok(if needed { Vec::new() } else { keys.all() })
+        let row: Option<(i32, Option<String>, Option<String>)> =
+            sqlx::query_as("SELECT version, object_key, rows_key FROM analyses WHERE run_id = $1")
+                .bind(Uuid::from_u128(id.run.0))
+                .fetch_optional(&self.pool)
+                .await?;
+        Ok(match row {
+            Some((version, result, _))
+                if version == id.version || result.as_ref() == Some(&keys.result) =>
+            {
+                Vec::new()
+            }
+            // A newer result was made from the same rows.
+            Some((_, _, Some(folder))) if folder == keys.folder => vec![keys.result.clone()],
+            _ => keys.all(),
+        })
     }
 
     /// `None` when the run has no results.

@@ -310,7 +310,7 @@ try {
   );
   const keys = await listKeys(bucket);
   const count = (part) => keys.filter((key) => key.includes(`/${part}/${calm}/`)).length;
-  check(count("rows") === 3 && count("analyses") === 1, "S3 holds one set of rows");
+  check(count("rows") === 4 && count("analyses") === 1, "S3 holds one set of rows");
   const [{ id: project }] = await call("GET", "/api/projects");
   const [{ id: campaign }] = await call("GET", `/api/projects/${project}/campaigns`);
   const editors = [cookies, bens].map((cookie) => new Editor(campaign, cookie));

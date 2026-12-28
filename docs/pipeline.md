@@ -53,8 +53,18 @@ Try hard first, then fail clearly.
 
 **Analysis of a run**
 
-- One job per run, after its files are read and its script is matched, and again whenever one of these changes. It stores the rows as Parquet, then phases, figures, and users and p90 for every 10 s of the user action with the most samples.
-- Without a script, or with one that can't be used, rows are grouped by label, and the result says so. With two possible main scripts, it waits for the choice.
+- One job per run, after its files are read and its script is matched, and again whenever one of these changes. It stores the rows as Parquet, then phases, figures, and users and p90 for every 10 s of the main action: the one that breaks its limit most, or else the user action with the most samples.
+- With confirmed SLAs, the result also has the verdict and the incidents with their consequences. Without them, it stops after the figures.
+- What starts it again, in the same transaction as the change:
+
+  | What changed | Which runs | Rows again |
+  |---|---|---|
+  | Files, their settings, the main script, a label or dependency that a person corrected | This one | Yes |
+  | The SLAs | All of the campaign that have results | No, unless they are just being written |
+  | Our calculation, after an update. An hourly job looks for results of an older version, and for runs with results that were read and never analyzed. It leaves alone what failed. | Those | Yes |
+
+- New SLAs only need the stored rows, and the cascades stored next to them. If these are gone or were written by an older calculation, the results are read again.
+- Without a script, or with one that can't be used, rows are grouped by label, and the result says so. SLAs name what is in the script, so without one they aren't checked. With two possible main scripts, it waits for the choice.
 - A late result is dropped, and rows and results that nothing needs are deleted. Tries and waits are those of a file.
 
 **Hostile files**

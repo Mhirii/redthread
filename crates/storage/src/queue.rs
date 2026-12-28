@@ -235,11 +235,26 @@ pub(crate) async fn add_analysis(
         connection,
         AnalyzeRun::IDENTIFIER,
         Json(&job),
-        format!("analyze {}", id.run),
+        analysis_key(id.run),
         Some(ANALYSES),
         wait,
     )
     .await
+}
+
+fn analysis_key(run: RunId) -> String {
+    format!("analyze {run}")
+}
+
+/// Whether a job for the analysis of a run waits or runs.
+pub(crate) async fn has_analysis(connection: &mut PgConnection, run: RunId) -> Result<bool> {
+    let query = "SELECT EXISTS (SELECT FROM graphile_worker.jobs
+                     WHERE key = $1
+                         AND (locked_at IS NOT NULL OR attempts < max_attempts))";
+    Ok(sqlx::query_scalar(query)
+        .bind(analysis_key(run))
+        .fetch_one(connection)
+        .await?)
 }
 
 async fn add_job<T: Serialize + Sync>(

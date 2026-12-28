@@ -176,15 +176,23 @@ pub struct TimePoint {
     pub p90: Option<Millis>,
 }
 
-/// The one user action that the chart of a run shows.
+/// The one element that the chart of a run shows.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct MainAction {
     pub of: SampleOf,
-    /// Without user actions, it is something else.
+    /// It can be a request too.
     pub kind: SampleKind,
     /// One after the other, over the whole run.
     pub points: Vec<TimePoint>,
+}
+
+/// A run against the limits of its campaign.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Judged {
+    pub verdicts: SlaVerdicts,
+    pub detected: Detected,
 }
 
 /// What the analysis of a run shows. It is stored, so a new field needs a default for older ones.
@@ -200,6 +208,8 @@ pub struct AnalysisResult {
     pub figures: Vec<Figures>,
     /// `None` without rows.
     pub main: Option<MainAction>,
+    /// `None` until a person confirmed the limits.
+    pub judged: Option<Judged>,
 }
 
 /// A time in which nearly everything failed, so nothing says that one request took others along.
@@ -245,6 +255,7 @@ pub struct Cascades {
 /// A limit of an SLA. What is measured may reach it, but not go over it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Limit {
     Average(Millis),
     Percentile(Percentile, Millis),
@@ -301,6 +312,7 @@ impl Slas {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Outcome {
     Kept,
     Broken,
@@ -310,6 +322,7 @@ pub enum Outcome {
 
 /// One limit against a part of a run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct LimitCheck {
     pub samples: u64,
     pub measured: Amount,
@@ -317,6 +330,7 @@ pub struct LimitCheck {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct SlaVerdict {
     pub element: ElementId,
     pub limit: Limit,
@@ -326,6 +340,7 @@ pub struct SlaVerdict {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct SlaVerdicts {
     /// In the order of the script.
     pub verdicts: Vec<SlaVerdict>,
@@ -338,6 +353,7 @@ pub struct SlaVerdicts {
 /// What is out of line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Measure {
     /// Without the failures that go back to another one.
     Errors,
@@ -351,6 +367,7 @@ pub enum Measure {
 /// The worst comes first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Signal {
     Errors,
     Sla,
@@ -371,6 +388,7 @@ impl Measure {
 
 /// A time in which one number of one element is out of line.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Sign {
     pub of: SampleOf,
     pub measure: Measure,
@@ -382,6 +400,7 @@ pub struct Sign {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Course {
     /// Up to 2 minutes.
     Spike,
@@ -393,6 +412,7 @@ pub enum Course {
 /// What begins while users are added.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Ramp {
     /// It ends while they are still added.
     WarmUp,
@@ -408,6 +428,7 @@ pub enum Ramp {
 /// Which limits an incident breaks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Breaks {
     /// One of the whole run.
     Run,
@@ -418,6 +439,7 @@ pub enum Breaks {
 
 /// Signs at the same time, with what they led to.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Incident {
     /// The worst of its signs.
     pub signal: Signal,
@@ -439,6 +461,7 @@ pub struct Incident {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum NoteKind {
     /// Slow at the beginning, and better while users are still added.
     WarmUp,
@@ -450,6 +473,7 @@ pub enum NoteKind {
 
 /// Slowness that is no incident.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Note {
     pub kind: NoteKind,
     pub window: TimeWindow,
@@ -460,6 +484,7 @@ pub struct Note {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Detected {
     /// The most important first.
     pub incidents: Vec<Incident>,

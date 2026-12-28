@@ -4,6 +4,7 @@ use redthread_core::{CampaignId, ProjectId, RunId, RunKind, Slas, UserId};
 use sqlx::types::Json;
 use uuid::Uuid;
 
+use crate::analyses::ask_campaign;
 use crate::live::tell;
 use crate::{Result, StorageError, Store};
 
@@ -150,16 +151,20 @@ impl Store {
         Ok(row.map(read_campaign))
     }
 
-    /// Saves limits that a person confirmed. `None` when the campaign is gone.
+    /// Saves limits that a person confirmed, and asks for the analysis of every run again. `None`
+    /// when the campaign is gone.
     pub async fn set_slas(&self, campaign: CampaignId, slas: &Slas) -> Result<Option<CampaignRow>> {
+        let mut transaction = self.pool.begin().await?;
         let row = sqlx::query_as(concat!(
             "UPDATE campaigns SET slas = $2, slas_confirmed = true WHERE id = $1 RETURNING ",
             campaign_columns!()
         ))
         .bind(Uuid::from_u128(campaign.0))
         .bind(Json(slas))
-        .fetch_optional(&self.pool)
+        .fetch_optional(&mut *transaction)
         .await?;
+        ask_campaign(&mut transaction, Uuid::from_u128(campaign.0)).await?;
+        transaction.commit().await?;
         Ok(row.map(read_campaign))
     }
 
