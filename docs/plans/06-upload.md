@@ -1,6 +1,6 @@
 # 6. Projects, campaigns, runs, upload and parse results
 
-Status: draft
+Status: approved for pull request 1. Decisions 3, 8, 14 and part of 7 wait for Ahmed.
 
 ## Goal
 
@@ -22,11 +22,13 @@ Nine pull requests, built one after the other. **The first two can start now. Th
 | 8 | [Parse results page](#8-parse-results-page) | 5, 6, **a drawing** |
 | 9 | [Parquet in S3](#9-parquet-in-s3) | 3, task 5 |
 
-**This is too much for one task.** It holds 21 separate pieces, because tasks 1, 2 and 3 moved work here. [Decision 1](#decisions) proposes where to cut. Nothing is cut until it is approved.
+**This is too much for one task.** It holds 21 separate pieces, because tasks 1, 2 and 3 moved work here. [Decision 1](#decisions) proposes where to cut. The cuts are approved.
 
 ## Decisions
 
-For the managing session tonight, and for Ahmed to review. 3, 7 and 14 change a written rule. 3 and 14 are about licences, which Ahmed decided himself last time. Pull request 1 needs neither, so they can wait for the morning.
+The managing session approved these as recommended on the night of 28 December 2026, as Ahmed had asked it to decide while he slept. They are his to review: 1, 2, 4, 5, 6, 9, 10, 11, 12, 13, and in 7 only the new heavy checks in `scripts/check.mjs`.
+
+**Waiting for Ahmed himself,** because they are about licences and publishing: 3, 8, 14, and the rest of 7 (`tag.yml` and `deny.toml`). Until then, pull request 2 can only do what needs no `object_store`. 3, 7 and 14 change a written rule.
 
 | # | Question | Recommendation |
 |---|---|---|
@@ -366,7 +368,7 @@ One pull request at a time. The branch is `upload`, then one branch per pull req
 3. Pull request 2: S3 client with its tests on both servers, then parts, finishing, downloads, cleanup.
 4. Pull request 3, once task 3's first is merged: job and states, results, settings, trace and metrics, multi-replica test.
 5. Pull request 4, or its own row after decision 1: image, Compose, licences, smoke test, dashboard.
-6. **Stop.** The rest waits, as in the [overview](#overview). Before each of 5 to 9, this plan is completed with what the drawing or the other task settled, and approved again.
+6. Stop after each pull request and report. The rest waits, as in the [overview](#overview). Before each of 5 to 9, this plan is completed with what the drawing or the other task settled, and approved again.
 
 ## Risks and assumptions
 
