@@ -14,14 +14,14 @@ static ORIGINAL: LazyLock<Value> = LazyLock::new(|| {
     serde_json::from_str(include_str!("../../../web/src/text/en.json")).expect("en.json is JSON")
 });
 
-/// Lines, and groups of lines, that can be reworded but not emptied.
+/// The page still works without these. Any other line can be reworded but not emptied.
 #[expect(
     clippy::expect_used,
     reason = "both files are part of the build, and a test reads them"
 )]
-static NEVER_EMPTY: LazyLock<Vec<String>> = LazyLock::new(|| {
-    serde_json::from_str(include_str!("../../../web/src/text/never-empty.json"))
-        .expect("never-empty.json is a list")
+static CAN_BE_EMPTY: LazyLock<Vec<String>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../../../web/src/text/can-be-empty.json"))
+        .expect("can-be-empty.json is a list")
 });
 
 /// Why the whole file can't be used. Neither says what is in it.
@@ -110,11 +110,7 @@ fn check<'a>(name: &str, line: &'a Value) -> Result<&'a str, BadLine> {
         .and_then(Value::as_str)
         .ok_or(BadLine::Unknown)?;
     let line = line.as_str().ok_or(BadLine::NotText)?;
-    let never_empty = NEVER_EMPTY.iter().any(|kept| {
-        name.strip_prefix(kept.as_str())
-            .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
-    });
-    if never_empty && line.trim().is_empty() {
+    if line.trim().is_empty() && !CAN_BE_EMPTY.iter().any(|kept| kept == name) {
         return Err(BadLine::Empty);
     }
     if placeholders(original) != placeholders(line) {
@@ -195,7 +191,7 @@ mod tests {
                 BadLine::Placeholder,
             ),
             ("errors.internal", r#""""#, BadLine::Empty),
-            ("sessions.revokeConsequence", r#"" ""#, BadLine::Empty),
+            ("sessions.revokeKeep", r#"" ""#, BadLine::Empty),
         ] {
             let file = format!(r#"{{"{name}": {line}, "login.email": "Address"}}"#);
             let text = ReplacedText::parse(&file).unwrap();
@@ -206,7 +202,7 @@ mod tests {
     }
 
     #[test]
-    fn a_line_can_be_reworded_moved_around_and_often_emptied() {
+    fn a_line_can_be_reworded_and_a_hint_emptied() {
         let file = r#"{
             "sessions.revokeName": "{lastUsed}: {label} { }",
             "errors.internal": "Call us",
@@ -241,12 +237,12 @@ mod tests {
     }
 
     #[test]
-    fn what_can_never_be_empty_exists() {
-        for name in NEVER_EMPTY.iter() {
+    fn what_can_be_empty_exists() {
+        for name in CAN_BE_EMPTY.iter() {
             let found = name
                 .split('.')
                 .try_fold(&*ORIGINAL, |group, step| group.get(step));
-            assert!(found.is_some(), "{name}");
+            assert!(found.is_some_and(Value::is_string), "{name}");
         }
     }
 }

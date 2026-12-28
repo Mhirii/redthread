@@ -13,7 +13,7 @@ Desktop only, in current Chrome, Edge, Firefox and Safari. English only, for the
 - One wording for everyone, in plain words that a tester, a developer and a manager all understand. A file is a "file" in every theme. The rules are under "Words" in [STYLE.md](../design/STYLE.md).
 - Humour only in the messages about [deleting a project](domain.md#deleting-a-project) and on the [loading screen](#performance), never when something fails.
 - A replaced line must keep its placeholders, such as the project name or the number of runs. The server checks the file at start, reports bad lines and uses the original for those.
-- Some lines can be reworded but not emptied: what a deletion removes, what a publish shows to the client, and errors.
+- Only a few lines, such as hints, can be emptied. The others can only be reworded, above all what a deletion removes, what a publish shows to the client, and errors.
 - MCP tool names, statuses and op names are not text and never change.
 
 ## Theme
