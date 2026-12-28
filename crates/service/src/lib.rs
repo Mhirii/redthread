@@ -4,10 +4,12 @@
 //! login, refresh, the [`Operator`]'s commands and the jobs.
 
 mod auth;
+mod board;
 mod campaigns;
 mod corrections;
 mod files;
 mod label;
+mod live;
 mod matching;
 mod operator;
 mod password;
@@ -17,12 +19,13 @@ mod sessions;
 mod token;
 mod workspaces;
 
-use redthread_core::BadName;
+use redthread_core::{BadName, OpError};
 use redthread_storage::{StorageError, Store};
 
 pub use auth::{AuthContext, LOGIN_WINDOW, Login, Tokens};
 pub use campaigns::{Campaign, Run};
 pub use files::{Download, File, Files, RunScript};
+pub use live::{BoardChange, BoardEvent, BoardPage, OpenPage};
 pub use operator::{Operator, OperatorError, WorkerJobs};
 pub use password::{MIN_PASSWORD_LENGTH, WeakPassword};
 pub use projects::Project;
@@ -73,6 +76,9 @@ pub enum ServiceError {
     NotAScript,
     #[error("this can't be a label")]
     BadLabel,
+    /// The board refused a change.
+    #[error(transparent)]
+    Board(#[from] OpError),
     #[error(transparent)]
     Files(#[from] ObjectError),
     #[error(transparent)]
@@ -89,6 +95,7 @@ pub struct Service {
     key: JwtKey,
     hasher: password::Hasher,
     files: Files,
+    news: live::Channel,
 }
 
 impl Service {
@@ -98,6 +105,7 @@ impl Service {
             key,
             hasher: password::Hasher::default(),
             files,
+            news: live::Channel::default(),
         }
     }
 }

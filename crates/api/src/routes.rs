@@ -1,6 +1,6 @@
 //! The only list of routes. It builds the router, and the tests walk through it.
 
-use axum::extract::{FromRef, Request, State};
+use axum::extract::{DefaultBodyLimit, FromRef, Request, State};
 use axum::http::Method;
 use axum::middleware::Next;
 use axum::response::Response;
@@ -9,7 +9,7 @@ use axum_extra::extract::CookieJar;
 use redthread_service::Health;
 
 use crate::error::ApiError;
-use crate::{AppState, campaigns, cookies, corrections, files, frontend, handlers};
+use crate::{AppState, board, campaigns, cookies, corrections, files, frontend, handlers};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Access {
@@ -112,6 +112,12 @@ pub(crate) fn routes() -> Vec<Route<AppState>> {
             Method::POST,
             "/api/campaigns/{id}/runs",
             post(campaigns::create_run),
+        ),
+        closed(Method::GET, "/api/campaigns/{id}/board", get(board::page)),
+        closed(
+            Method::POST,
+            "/api/campaigns/{id}/board/changes",
+            post(board::change).layer(DefaultBodyLimit::max(board::CHANGE_LIMIT)),
         ),
         closed(Method::PUT, "/api/runs/{id}", put(campaigns::describe_run)),
         closed(Method::GET, "/api/runs/{id}", get(files::run)),

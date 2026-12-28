@@ -3,6 +3,7 @@ use jiff_sqlx::Timestamp as Stored;
 use redthread_core::{CampaignId, ProjectId, RunId, RunKind, UserId};
 use uuid::Uuid;
 
+use crate::live::tell;
 use crate::{Result, StorageError, Store};
 
 #[derive(Debug)]
@@ -125,7 +126,8 @@ impl Store {
         kind: Option<RunKind>,
         by: UserId,
     ) -> Result<Option<RunRow>> {
-        sqlx::query_as(
+        let mut transaction = self.pool.begin().await?;
+        let row = sqlx::query_as(
             "WITH next AS (
                  UPDATE campaigns SET last_run = last_run + 1 WHERE id = $2
                  RETURNING id, workspace_id, last_run
@@ -139,10 +141,11 @@ impl Store {
         .bind(name)
         .bind(kind.map(RunKind::as_str))
         .bind(Uuid::from_u128(by.0))
-        .fetch_optional(&self.pool)
-        .await?
-        .map(read_run)
-        .transpose()
+        .fetch_optional(&mut *transaction)
+        .await?;
+        tell(&mut transaction, Uuid::from_u128(campaign.0), None).await?;
+        transaction.commit().await?;
+        row.map(read_run).transpose()
     }
 
     /// In the order they were made.
@@ -214,16 +217,21 @@ impl Store {
         name: Option<&str>,
         kind: Option<RunKind>,
     ) -> Result<Option<RunRow>> {
-        sqlx::query_as(
+        let mut transaction = self.pool.begin().await?;
+        let row = sqlx::query_as(
             "UPDATE runs SET name = $2, kind = $3 WHERE id = $1
              RETURNING id, campaign_id, number, name, kind, created_at",
         )
         .bind(Uuid::from_u128(run.0))
         .bind(name)
         .bind(kind.map(RunKind::as_str))
-        .fetch_optional(&self.pool)
-        .await?
-        .map(read_run)
-        .transpose()
+        .fetch_optional(&mut *transaction)
+        .await?;
+        let row = row.map(read_run).transpose()?;
+        if let Some(run) = &row {
+            tell(&mut transaction, Uuid::from_u128(run.campaign.0), None).await?;
+        }
+        transaction.commit().await?;
+        Ok(row)
     }
 }

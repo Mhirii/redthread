@@ -20,9 +20,10 @@ use redthread_storage::queue::{WorkerSettings, run_worker};
 use serde_json::Value;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::{ConnectOptions, PgPool};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
+use tokio::task::JoinHandle;
 
 pub use objects::MemoryObjects;
 
@@ -58,6 +59,9 @@ pub struct TestServer {
     pub objects: MemoryObjects,
     /// Send true to stop the worker's jobs.
     pub stop: watch::Sender<bool>,
+    /// Send true to stop the server, which ends once it has answered everyone.
+    pub close: watch::Sender<bool>,
+    pub running: JoinHandle<std::io::Result<()>>,
     pool: PgPool,
 }
 
@@ -102,14 +106,23 @@ impl TestServer {
             front_end: sample_front_end,
             text,
         };
-        let router = redthread_api::server(service.clone(), Health::new(store.clone()), settings);
+        let close = watch::Sender::new(false);
+        let router = redthread_api::server(
+            service.clone(),
+            Health::new(store.clone()),
+            settings,
+            close.subscribe(),
+        );
+        let live = service.clone();
+        tokio::spawn(async move { live.follow_news().await });
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
-        tokio::spawn(redthread_api::serve(
-            listener,
-            router,
-            std::future::pending(),
-        ));
+        let mut closed = close.subscribe();
+        let running = tokio::spawn(redthread_api::serve(listener, router, async move {
+            if closed.wait_for(|close| *close).await.is_err() {
+                std::future::pending().await
+            }
+        }));
         Self {
             address,
             operator: Operator::new(store.clone()),
@@ -117,6 +130,8 @@ impl TestServer {
             store,
             objects,
             stop: watch::Sender::new(false),
+            close,
+            running,
             pool: PgPoolOptions::new()
                 .max_connections(1)
                 .connect_lazy_with(database.clone()),
@@ -267,6 +282,30 @@ impl Client {
         self.exchange("GET", path, b"").await
     }
 
+    /// Opens an answer that goes on, event by event.
+    pub async fn follow(&self, path: &str) -> Events {
+        let cookies: Vec<_> = self
+            .cookies
+            .iter()
+            .map(|(k, v)| format!("{k}={v}"))
+            .collect();
+        let head = format!(
+            "GET {path} HTTP/1.1\r\nHost: test.localhost:4000\r\nCookie: {}\r\n\r\n",
+            cookies.join("; ")
+        );
+        let mut stream = BufReader::new(TcpStream::connect(self.server).await.unwrap());
+        stream.write_all(head.as_bytes()).await.unwrap();
+        let mut line = String::new();
+        stream.read_line(&mut line).await.unwrap();
+        assert!(line.contains(" 200 "), "{line}");
+        while line != "\r\n" {
+            line.clear();
+            stream.read_line(&mut line).await.unwrap();
+        }
+        let text = String::new();
+        Events { stream, text }
+    }
+
     async fn exchange(&mut self, method: &str, path: &str, body: &[u8]) -> (Reply, Vec<u8>) {
         let mut head = format!(
             "{method} {path} HTTP/1.1\r\nHost: test.localhost:4000\r\nConnection: close\r\n\
@@ -312,6 +351,54 @@ impl Client {
             }
         }
         (reply, content)
+    }
+}
+
+/// Server-sent events, as a page gets them.
+#[derive(Debug)]
+pub struct Events {
+    stream: BufReader<TcpStream>,
+    text: String,
+}
+
+impl Events {
+    /// The next event, or `None` at the end. Lines that only keep it open are left out.
+    pub async fn next(&mut self) -> Option<(String, Value)> {
+        loop {
+            while let Some((event, rest)) = self.text.split_once("\n\n") {
+                let (event, rest) = (event.to_owned(), rest.to_owned());
+                self.text = rest;
+                let field = |name| event.lines().find_map(|line| line.strip_prefix(name));
+                if let (Some(name), Some(data)) = (field("event: "), field("data: ")) {
+                    return Some((name.to_owned(), serde_json::from_str(data).unwrap()));
+                }
+            }
+            let mut size = String::new();
+            self.stream.read_line(&mut size).await.unwrap();
+            let size = usize::from_str_radix(size.trim(), 16).unwrap();
+            if size == 0 {
+                return None;
+            }
+            let mut chunk = vec![0; size + 2];
+            self.stream.read_exact(&mut chunk).await.unwrap();
+            self.text += std::str::from_utf8(&chunk[..size]).unwrap();
+        }
+    }
+
+    /// Fails when nothing comes within a second.
+    pub async fn soon(&mut self) -> (String, Value) {
+        let next = tokio::time::timeout(Duration::from_secs(1), self.next());
+        next.await.expect("nothing came").expect("it ended")
+    }
+
+    /// What still comes, until nothing does for a while.
+    pub async fn rest(&mut self) -> Vec<(String, Value)> {
+        let mut found = Vec::new();
+        let limit = Duration::from_millis(300);
+        while let Ok(Some(event)) = tokio::time::timeout(limit, self.next()).await {
+            found.push(event);
+        }
+        found
     }
 }
 

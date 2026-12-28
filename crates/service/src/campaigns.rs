@@ -11,7 +11,7 @@ pub struct Campaign {
     pub name: String,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Run {
     pub id: RunId,
     pub campaign: CampaignId,
@@ -46,7 +46,7 @@ impl From<RunRow> for Run {
 }
 
 impl Service {
-    async fn require_campaign_role(
+    pub(crate) async fn require_campaign_role(
         &self,
         context: &AuthContext,
         campaign: CampaignId,
