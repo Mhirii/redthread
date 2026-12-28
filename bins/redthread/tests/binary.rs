@@ -159,7 +159,7 @@ async fn a_replaced_line_that_is_wrong_is_logged_by_name_only(
     let file = std::env::temp_dir().join(format!("redthread-text-{}.json", std::process::id()));
     std::fs::write(
         &file,
-        r#"{"sessions.revokeName": "the words", "login.gone": "the words", "login.title": "the words"}"#,
+        r#"{"sessions.revokeName": "the words", "login.gone": "the words", "Not the words": "login.title", "login.title": "the words"}"#,
     )
     .unwrap();
     let settings = [("TEXT_FILE", file.to_str().unwrap())];
@@ -169,8 +169,10 @@ async fn a_replaced_line_that_is_wrong_is_logged_by_name_only(
         .await;
     std::fs::remove_file(&file).unwrap();
     assert!(log.contains("sessions.revokeName"), "{log}");
-    assert!(log.contains("a word in braces is missing"), "{log}");
+    assert!(log.contains("its words in braces differ"), "{log}");
     assert!(log.contains("login.gone"), "{log}");
+    assert!(log.contains("(not a name)"), "{log}");
+    assert!(!log.contains("Not the words"), "{log}");
     assert!(!log.contains("login.title"), "{log}");
     assert!(!log.contains("the words"), "{log}");
 }

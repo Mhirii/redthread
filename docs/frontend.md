@@ -169,7 +169,7 @@ Locked. This exact set was built together and run in Chromium, with 200 cards on
 
 **Where state lives**
 
-- **Data from the server:** TanStack Query only. Never copied into Zustand.
+- **Data from the server:** TanStack Query only. Never copied into Zustand. A request without an answer after 30 seconds counts as "can't be reached".
 - **What the user is looking at** (run filter, selected card, history mode): the URL when it makes sense to share or reload it, otherwise Zustand.
 - **Anything that changes every frame** (threads, camera, dragging): plain memory outside React. Neither Zustand nor React state.
 

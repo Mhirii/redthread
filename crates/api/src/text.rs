@@ -39,7 +39,7 @@ enum BadLine {
     Unknown,
     #[error("the new text has to be in quotes")]
     NotText,
-    #[error("a word in braces is missing")]
+    #[error("its words in braces differ from the original")]
     Placeholder,
     #[error("this line can't be empty")]
     Empty,
@@ -88,6 +88,9 @@ impl ReplacedText {
     /// Logs the lines that weren't used, by name and never with their text.
     pub fn report(&self) {
         for (name, why) in self.bad.iter() {
+            // Someone can mix up the names and the text.
+            let written = name.split('.').all(|step| step.chars().all(is_name));
+            let name = if written { name } else { "(not a name)" };
             tracing::warn!(line = name, %why, "a replaced line isn't used");
         }
     }
@@ -114,10 +117,15 @@ fn check<'a>(name: &str, line: &'a Value) -> Result<&'a str, BadLine> {
     if never_empty && line.trim().is_empty() {
         return Err(BadLine::Empty);
     }
-    if !placeholders(original).is_subset(&placeholders(line)) {
+    if placeholders(original) != placeholders(line) {
         return Err(BadLine::Placeholder);
     }
     Ok(line)
+}
+
+/// What names and words in braces are made of.
+fn is_name(character: char) -> bool {
+    character.is_ascii_alphanumeric() || character == '_'
 }
 
 /// The words in braces, which the front end fills in.
@@ -126,6 +134,7 @@ fn placeholders(line: &str) -> BTreeSet<&str> {
         .skip(1)
         .filter_map(|rest| rest.split_once('}'))
         .map(|(word, _)| word)
+        .filter(|word| !word.is_empty() && word.chars().all(is_name))
         .collect()
 }
 
@@ -180,6 +189,11 @@ mod tests {
                 r#""Revoke {label}, {lastused}""#,
                 BadLine::Placeholder,
             ),
+            (
+                "sessions.intro",
+                r#""{label} is logged in here""#,
+                BadLine::Placeholder,
+            ),
             ("errors.internal", r#""""#, BadLine::Empty),
             ("sessions.revokeConsequence", r#"" ""#, BadLine::Empty),
         ] {
@@ -212,7 +226,7 @@ mod tests {
     }
 
     #[test]
-    fn a_file_that_cannot_be_read_says_where_and_not_what() {
+    fn a_file_that_is_not_json_says_where_and_not_what() {
         for (file, message) in [
             ("{\"login.title\": secret}", "line 1, column 17"),
             ("{\"login.title\": \"secret\"", "line 1, column 24"),

@@ -36,9 +36,7 @@ export function AboutPage() {
                   <summary className="w-fit cursor-pointer rounded-s text-sm font-medium">
                     {fill(words.licence, { name })}
                   </summary>
-                  <p className="mt-3 text-sm wrap-anywhere whitespace-pre-wrap text-ink-muted">
-                    {licence}
-                  </p>
+                  <p className="mt-3 wrap-anywhere whitespace-pre-wrap text-ink-muted">{licence}</p>
                 </details>
               }
             />

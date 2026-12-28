@@ -1,6 +1,7 @@
 [
   "errors",
   "loading.failed",
+  "loading.failedHint",
   "sessions.revokeConsequence",
   "sessions.othersConsequence",
   "notFound.title",

@@ -69,7 +69,7 @@ Redthread must be sellable with no licence to buy and no third-party logo or "ma
 ```
 
 - The server reads it once, at start. Every server needs the same file.
-- A bad line is logged by name, never with its text, and the original is used. It is bad when its name doesn't exist, when a word in braces is missing, or when it is empty and may not be. [never-empty.json](../web/src/text/never-empty.json) lists the ones that may not.
+- A bad line is logged by name, never with its text, and the original is used. It is bad when its name doesn't exist, when it isn't text, when its words in braces differ from the original, or when it is empty and may not be. [never-empty.json](../web/src/text/never-empty.json) lists the ones that may not.
 - A file that is missing or isn't valid JSON stops the start, like any other wrong setting.
 
 ## Scaling

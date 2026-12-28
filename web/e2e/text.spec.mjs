@@ -80,7 +80,10 @@ test("the About page shows the version and the licences, by keyboard alone", asy
   const licences = page.getByText("SIL OPEN FONT LICENSE Version 1.1", { exact: false });
   await expect(licences).toHaveCount(2);
   await expect(licences.first()).toBeHidden();
-  await page.locator("summary").first().focus();
+  // The page's heading has the focus, and the first licence comes next.
+  await page.keyboard.press("Tab");
+  await expect(page.locator("summary").first()).toBeFocused();
+  await expect(page.locator("summary").first()).toHaveCSS("outline-width", "3px");
   await page.keyboard.press("Enter");
   await expect(licences.first()).toBeVisible();
   await expectAccessible(page);

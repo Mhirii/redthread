@@ -226,10 +226,19 @@ test("a refresh that never answers doesn't log anyone out", async () => {
   }
 });
 
-test("an answer that can't be read gives a code too", async () => {
-  const halfway = new ReadableStream({
+/** The start of an answer whose rest never comes. */
+const halfway = () =>
+  new ReadableStream({
     pull: (stream) => stream.error(new DOMException("", "AbortError")),
   });
-  await expect(read(new Response(halfway))).rejects.toEqual(failsWith("unreachable"));
+
+test("an answer that can't be read gives a code too", async () => {
+  await expect(read(new Response(halfway()))).rejects.toEqual(failsWith("unreachable"));
   await expect(read(new Response("<html>"))).rejects.toEqual(failsWith("internal"));
+
+  const refusedHalfway = createClient(
+    async () => new Response(halfway(), { status: 500 }),
+    () => {},
+  );
+  await expect(refusedHalfway("GET", "/api/me")).rejects.toEqual(failsWith("unreachable"));
 });
