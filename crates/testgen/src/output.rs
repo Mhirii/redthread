@@ -32,6 +32,8 @@ const METRICS_HEADER: [&str; 4] = ["time", "app_cpu_percent", "app_heap_mb", "db
 const METRICS_STEP: SignedDuration = SignedDuration::from_secs(10);
 /// The metrics come from a tool set to local time, which it doesn't write down.
 const METRICS_OFFSET: Offset = Offset::constant(1);
+/// Connections to the database.
+const POOL_SIZE: u64 = 20;
 const METRICS_STREAM: u64 = u64::MAX;
 
 pub(crate) fn bytes(writer: csv::Writer<Vec<u8>>) -> Result<Vec<u8>, Error> {
@@ -76,12 +78,14 @@ pub(crate) fn values(groups: &[ThreadGroup], run: &Run, end: Timestamp, row: &Ro
     ]
 }
 
-/// Follows the number of running threads, with a little noise and nothing else.
+/// Follows the number of running threads, with a little noise. The pool may be full from some time
+/// on.
 pub(crate) fn metrics(
     run: &Run,
     begin: Timestamp,
     end: Timestamp,
     seed: u64,
+    pool_full_from: Option<Timestamp>,
 ) -> Result<Vec<u8>, Error> {
     let mut random = Random::new(seed, METRICS_STREAM);
     let mut writer = csv::Writer::from_writer(Vec::new());
@@ -95,7 +99,11 @@ pub(crate) fn metrics(
             .count() as u64;
         let cpu_tenths = 60 + 11 * threads + random.up_to(30);
         let heap = 420 + 6 * threads + random.up_to(20);
-        let pool = 1 + threads / 5 + random.up_to(1);
+        let usual = 1 + threads / 5 + random.up_to(1);
+        let pool = match pool_full_from {
+            Some(full) if full <= at => POOL_SIZE,
+            _ => usual,
+        };
         writer.write_record([
             METRICS_OFFSET
                 .to_datetime(at)

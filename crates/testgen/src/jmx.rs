@@ -224,7 +224,11 @@ fn thread_group(xml: &mut Xml, group: &ThreadGroup) -> io::Result<()> {
             "ThreadGroup.duration",
             &group.duration.as_secs().to_string(),
         )?;
-        string(xml, "ThreadGroup.delay", "")?;
+        let delay = match group.delay.as_secs() {
+            0 => String::new(),
+            seconds => seconds.to_string(),
+        };
+        string(xml, "ThreadGroup.delay", &delay)?;
         boolean(xml, "ThreadGroup.same_user_on_next_iteration", true)
     })?;
     tree(xml, |xml| {

@@ -32,6 +32,14 @@ pub(crate) enum Effect {
     Fails { status: Status, percent: u64 },
     /// Response times in percent of the usual ones.
     Takes { percent: i32 },
+    /// Response times climb evenly for `during`, and stay at `percent` of the usual ones.
+    Climbs {
+        percent: i32,
+        during: SignedDuration,
+    },
+    /// Response times are the usual ones with up to `usual` users. Each time as many come on top,
+    /// they take 25% more.
+    FollowsUsers { usual: i32 },
 }
 
 impl Fault {
@@ -134,11 +142,14 @@ pub(crate) fn run(
         threads: Vec::new(),
         skipped: BTreeMap::new(),
     };
+    let starts = groups
+        .iter()
+        .map(|group| starts(group, begin))
+        .collect::<Result<Vec<_>, _>>()?;
+    let planned = starts.concat();
     for (group_index, group) in groups.iter().enumerate() {
-        let end = begin.checked_add(group.duration)?;
-        for number in 1..=group.threads {
-            let start =
-                begin.checked_add(group.ramp_up * (number as i32 - 1) / group.threads as i32)?;
+        let end = begin.checked_add(group.delay + group.duration)?;
+        for (number, &start) in (1_u32..).zip(&starts[group_index]) {
             let stream = (group_index as u64) << 32 | u64::from(number);
             let mut worker = Worker {
                 group: group_index,
@@ -149,6 +160,7 @@ pub(crate) fn run(
                 random: Random::new(seed, stream),
                 variables: BTreeMap::from([("host", HOST.to_owned())]),
                 faults,
+                planned: &planned,
                 connected: false,
                 rows: Vec::new(),
                 next_loop: group.next_loop,
@@ -170,6 +182,14 @@ pub(crate) fn run(
     Ok(run)
 }
 
+/// When each thread of the group starts.
+fn starts(group: &ThreadGroup, begin: Timestamp) -> Result<Vec<Timestamp>, jiff::Error> {
+    let threads = group.threads as i32;
+    (0..threads)
+        .map(|before| begin.checked_add(group.delay + group.ramp_up * before / threads))
+        .collect()
+}
+
 struct Worker<'a> {
     group: usize,
     /// Names of the elements around the current one.
@@ -180,6 +200,8 @@ struct Worker<'a> {
     random: Random,
     variables: BTreeMap<&'static str, String>,
     faults: &'a [Fault],
+    /// The start of every thread of the test. All stop together.
+    planned: &'a [Timestamp],
     connected: bool,
     rows: Vec<Row>,
     next_loop: bool,
@@ -390,6 +412,16 @@ impl Worker<'_> {
             .filter(|fault| fault.covers(&row.element, row.thread, row.start))
             .fold(http.median, |median, fault| match fault.effect {
                 Effect::Takes { percent } => median * percent / 100,
+                Effect::Climbs { percent, during } => {
+                    let since = row.start.duration_since(fault.from).min(during);
+                    let share = since.as_secs_f64() / during.as_secs_f64();
+                    median + (median * (percent - 100) / 100).mul_f64(share)
+                }
+                Effect::FollowsUsers { usual } => {
+                    let started = self.planned.iter().filter(|start| **start <= row.start);
+                    let more = (started.count() as i32 - usual).max(0);
+                    median * (4 * usual + more) / (4 * usual)
+                }
                 Effect::Fails { .. } => median,
             })
     }

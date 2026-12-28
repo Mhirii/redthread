@@ -1,0 +1,44 @@
+{
+  "scenario": "load-only",
+  "description": "Three groups of 20 shoppers start at 0, 400 and 800 s, each within 2 minutes. Response times rise with the users, by 25% for each group after the first, and nothing is broken. Three steps are expected, and no incident.",
+  "run": {
+    "start": "2026-03-03T09:00:00Z",
+    "end": "2026-03-03T09:20:00Z"
+  },
+  "ramp_up_end": "2026-03-03T09:02:00Z",
+  "phases": [
+    {
+      "kind": "ramp_up",
+      "start": "2026-03-03T09:00:00Z",
+      "end": "2026-03-03T09:02:00Z"
+    },
+    {
+      "kind": "step",
+      "start": "2026-03-03T09:02:00Z",
+      "end": "2026-03-03T09:06:40Z"
+    },
+    {
+      "kind": "climb",
+      "start": "2026-03-03T09:06:40Z",
+      "end": "2026-03-03T09:08:40Z"
+    },
+    {
+      "kind": "step",
+      "start": "2026-03-03T09:08:40Z",
+      "end": "2026-03-03T09:13:20Z"
+    },
+    {
+      "kind": "climb",
+      "start": "2026-03-03T09:13:20Z",
+      "end": "2026-03-03T09:15:20Z"
+    },
+    {
+      "kind": "step",
+      "start": "2026-03-03T09:15:20Z",
+      "end": "2026-03-03T09:20:00Z"
+    }
+  ],
+  "metrics_utc_offset": "+01:00",
+  "broken_limits": [],
+  "incidents": []
+}

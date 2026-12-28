@@ -46,7 +46,10 @@ pub(crate) const DATA_SETS: [DataSet; 3] = [
 pub(crate) struct ThreadGroup {
     pub name: &'static str,
     pub threads: u32,
+    /// From the start of the test to the first thread.
+    pub delay: SignedDuration,
     pub ramp_up: SignedDuration,
+    /// From the end of the delay.
     pub duration: SignedDuration,
     /// A failed request ends the iteration. Otherwise the thread goes on.
     pub next_loop: bool,
@@ -156,6 +159,28 @@ pub(crate) fn thread_groups(twist: Twist) -> Vec<ThreadGroup> {
     vec![shoppers(twist), stock_feed()]
 }
 
+/// One more group of shoppers every 400 s, until all stop together.
+pub(crate) fn steps() -> Vec<ThreadGroup> {
+    [
+        SHOPPERS,
+        "TG_02 - More shoppers",
+        "TG_03 - Even more shoppers",
+    ]
+    .into_iter()
+    .zip([0, 400, 800].map(SignedDuration::from_secs))
+    .map(|(name, delay)| {
+        let group = shoppers(Twist::default());
+        ThreadGroup {
+            name,
+            threads: 20,
+            delay,
+            duration: group.duration - delay,
+            ..group
+        }
+    })
+    .collect()
+}
+
 fn shoppers(twist: Twist) -> ThreadGroup {
     let cart_reference = Sampler {
         name: "Set cart reference",
@@ -215,6 +240,7 @@ fn shoppers(twist: Twist) -> ThreadGroup {
     ThreadGroup {
         name: SHOPPERS,
         threads: 30,
+        delay: SignedDuration::ZERO,
         ramp_up: SignedDuration::from_secs(120),
         duration: SignedDuration::from_mins(20),
         next_loop: twist.next_loop,
@@ -276,6 +302,7 @@ fn stock_feed() -> ThreadGroup {
     ThreadGroup {
         name: STOCK_FEED,
         threads: 5,
+        delay: SignedDuration::ZERO,
         ramp_up: SignedDuration::from_secs(20),
         duration: SignedDuration::from_mins(20),
         next_loop: false,
