@@ -47,7 +47,7 @@ pub struct GroupLoad {
     pub element: ElementId,
     pub stage: Stage,
     pub on_error: OnError,
-    /// `None` for thread groups from plugins, which each have a shape of their own.
+    /// `None` for the kinds that have a shape of their own, such as those of plugins.
     pub shape: Option<LoadShape>,
 }
 

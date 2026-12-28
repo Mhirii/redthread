@@ -17,7 +17,9 @@ use crate::structure::Script;
 /// Rows of one thread that wait for the transaction around them to end, and of all threads.
 const HELD: usize = 256;
 const HELD_TOTAL: usize = 1_000_000;
+/// Threads remembered, and different sets of thread groups that their names can mean.
 const THREADS: usize = 100_000;
+const SCOPES: usize = 1_000;
 /// Labels remembered with their elements, counted with the elements.
 const KNOWN: usize = 1_000_000;
 /// Labels and thread names above this many bytes would fill the memory. No real one gets there.
@@ -26,6 +28,10 @@ const LONGEST: usize = 1_000;
 const CANDIDATES: usize = 1_000;
 /// Different unmatched labels that are listed.
 const LISTED: usize = 1_000;
+/// Comparisons allowed, whatever the size of the file and for each of its rows. Real tests need
+/// far less, and a script made to be slow would take days.
+const WORK: u64 = 1_000_000_000;
+const WORK_PER_ROW: u64 = 20_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Match {
@@ -47,6 +53,8 @@ pub enum Reason {
     OtherKind,
     /// Nothing in the script has this name. A script may have changed it during the test.
     UnknownName,
+    /// So many elements can give each label that matching was given up.
+    TooMuchWork,
 }
 
 /// How the rows of a file match a script. `matched + guessed + unmatched` is every row.
@@ -55,7 +63,7 @@ pub struct Labels {
     pub matched: u64,
     pub guessed: u64,
     pub unmatched: u64,
-    /// At most 1,000 different ones, those with the most rows first. Each is cut at 1,000 bytes.
+    /// The first 1,000 different ones, sorted by their number of rows. Each is cut at 1,000 bytes.
     pub unmatched_labels: Vec<UnmatchedLabel>,
     /// Unmatched rows whose label isn't listed.
     pub unlisted: u64,
@@ -79,6 +87,10 @@ pub(crate) struct Node {
     kind: Kind,
     /// Its row comes before those of what is inside it.
     pub(crate) parent_sample: bool,
+    /// It is inside one with a parent sample.
+    pub(crate) in_parent: bool,
+    /// The transactions around it.
+    pub(crate) depth: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -141,6 +153,24 @@ pub(crate) struct Found {
     /// More elements can give it: those of the other kind when the row doesn't say what it is,
     /// or those above the limit.
     more: bool,
+    /// None of them is in a transaction.
+    outermost: bool,
+    /// Some are transactions with a parent sample, or without.
+    pub(crate) any_parent: bool,
+    pub(crate) any_plain: bool,
+}
+
+/// Counts the comparisons, so that no script can make them go on without end.
+pub(crate) struct Work {
+    left: u64,
+}
+
+impl Work {
+    /// False when there is no work left to spend.
+    pub(crate) fn spend(&mut self, count: usize) -> bool {
+        self.left = self.left.saturating_sub(count as u64);
+        self.left > 0
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -191,6 +221,9 @@ pub struct Matcher {
     scopes: Vec<Vec<u32>>,
     known: HashMap<(usize, Kind), HashMap<String, Lookup>>,
     known_size: usize,
+    /// Names with references, in every group and among what is switched off.
+    patterns: usize,
+    work: Work,
     threads: HashMap<String, Thread>,
     held: usize,
     /// Rows of each node.
@@ -209,6 +242,8 @@ impl Matcher {
             scopes: Vec::new(),
             known: HashMap::new(),
             known_size: 0,
+            patterns: 0,
+            work: Work { left: WORK },
             threads: HashMap::new(),
             held: 0,
             rows: Vec::new(),
@@ -244,6 +279,10 @@ impl Matcher {
             around.insert(element.id, inside);
         }
         matcher.rows = vec![0; matcher.nodes.len()];
+        let names = (matcher.groups.iter())
+            .flat_map(|group| [&group.requests, &group.transactions])
+            .chain([&matcher.disabled]);
+        matcher.patterns = names.map(|names| names.patterns.len()).sum();
         matcher
             .scopes
             .push((0..position(matcher.groups.len())).collect());
@@ -276,11 +315,14 @@ impl Matcher {
             return around;
         };
         let node = position(self.nodes.len());
+        let outside = around.transaction.map(|one| &self.nodes[one as usize]);
         self.nodes.push(Node {
             id: element.id,
             transaction: around.transaction,
             kind,
             parent_sample,
+            in_parent: outside.is_some_and(|one| one.parent_sample || one.in_parent),
+            depth: outside.map_or(0, |one| one.depth + 1),
         });
         let group = &mut self.groups[group as usize];
         match kind {
@@ -299,6 +341,10 @@ impl Matcher {
     }
 
     pub fn row(&mut self, number: u64, row: &Row, each: &mut impl FnMut(u64, Match)) {
+        if self.work.left == 0 {
+            return self.unmatched(number, row.label, Reason::TooMuchWork, each);
+        }
+        self.work.left = self.work.left.saturating_add(WORK_PER_ROW);
         let Some(name) = row.thread.filter(|name| name.len() <= LONGEST) else {
             // Nothing tells which rows are its neighbours, so the first element has to do.
             match self.look_up(0, row, None) {
@@ -308,9 +354,11 @@ impl Matcher {
             return;
         };
         if !self.threads.contains_key(name) {
-            if self.threads.len() >= THREADS {
+            if self.threads.len() >= THREADS || self.scopes.len() > SCOPES {
                 self.settle_all(each);
                 self.threads.clear();
+                self.scopes.truncate(1);
+                self.forget();
             }
             let thread = Thread {
                 scope: self.scope(name),
@@ -333,6 +381,16 @@ impl Matcher {
         if self.held > HELD_TOTAL {
             self.settle_all(each);
         }
+        if self.known_size >= KNOWN {
+            // Rows that wait keep the elements of their label.
+            self.settle_all(each);
+            self.forget();
+        }
+    }
+
+    fn forget(&mut self) {
+        self.known.clear();
+        self.known_size = 0;
     }
 
     fn in_thread(
@@ -354,10 +412,8 @@ impl Matcher {
         if let Some(node) = sure {
             self.settle(number, node, true, each);
         }
-        let nodes = |one: &Candidate| &self.nodes[one.node as usize];
-        let outermost = (found.candidates.iter()).all(|one| nodes(one).transaction.is_none());
-        let first = found.kind == Kind::Transaction
-            && found.candidates.iter().all(|one| nodes(one).parent_sample);
+        let outermost = found.outermost;
+        let first = found.any_parent && !found.any_plain;
         if outermost && first {
             // What came before is outside it.
             self.settle_thread(thread, each);
@@ -461,10 +517,9 @@ impl Matcher {
                 return Ok(match found.sure() {
                     None => Rc::clone(found),
                     Some(_) => Rc::new(Found {
-                        kind: found.kind,
                         candidates: found.candidates.clone(),
-                        open: found.open,
                         more: true,
+                        ..**found
                     }),
                 });
             }
@@ -477,18 +532,23 @@ impl Matcher {
         if let Some(found) = known.get(label) {
             return found.clone();
         }
+        // Comparing a pattern takes about as long as ten numbers.
+        let patterns = self.scopes[scope].iter().map(|&group| {
+            let names = self.groups[group as usize].names(kind);
+            1 + 10 * names.patterns.len()
+        });
+        self.work.spend(patterns.sum());
         let found = self.search(scope, kind, label);
-        if label.len() > LONGEST {
-            return found;
-        }
-        if self.known_size >= KNOWN {
-            self.known.clear();
-            self.known_size = 0;
+        if found.is_err() {
+            // The reason took a look at every name.
+            self.work.spend(10 * self.patterns);
         }
         // The label itself takes about as much room as ten elements.
         self.known_size += 10 + found.as_ref().map_or(0, |found| found.candidates.len());
-        let known = self.known.entry((scope, kind)).or_default();
-        known.insert(label.to_owned(), found.clone());
+        if label.len() <= LONGEST {
+            let known = self.known.entry((scope, kind)).or_default();
+            known.insert(label.to_owned(), found.clone());
+        }
         found
     }
 
@@ -549,8 +609,16 @@ impl Matcher {
             node,
             loose: loose(weight),
         }));
+        let node = |one: &Candidate| &self.nodes[one.node as usize];
+        let any = |parent: bool| {
+            let is = |one: &Candidate| node(one).parent_sample == parent;
+            kind == Kind::Transaction && candidates.iter().any(is)
+        };
         Ok(Rc::new(Found {
             kind,
+            outermost: (candidates.iter()).all(|one| node(one).transaction.is_none()),
+            any_parent: any(true),
+            any_plain: any(false),
             candidates,
             open: only_open,
             more,
@@ -593,7 +661,7 @@ impl Matcher {
     fn settle_thread(&mut self, thread: &mut Thread, each: &mut impl FnMut(u64, Match)) {
         let held = std::mem::take(&mut thread.held);
         self.held -= held.len();
-        let chosen = decide(&self.nodes, &held, thread.last);
+        let chosen = decide(&self.nodes, &held, thread.last, &mut self.work);
         for (one, &node) in held.iter().zip(&chosen) {
             if one.found.sure().is_none() {
                 self.settle(one.row, node, false, each);
@@ -656,4 +724,40 @@ struct Around {
 fn position(index: usize) -> u32 {
     // A script holds a million elements at most.
     u32::try_from(index).unwrap_or(u32::MAX)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Cursor;
+
+    use redthread_ingest::{Limits, jmx, jtl};
+
+    use super::*;
+
+    #[test]
+    fn matching_is_given_up_when_it_never_ends() {
+        // Comparing one label with these costs more than a row is allowed.
+        let request = "<HTTPSamplerProxy testname=\"a${x}b\"/><hashTree/>";
+        let plan = format!(
+            "<jmeterTestPlan><hashTree><TestPlan/><hashTree><ThreadGroup testname=\"G\"/><hashTree>{}</hashTree></hashTree></hashTree></jmeterTestPlan>",
+            request.repeat(3_000)
+        );
+        let plan = jmx::read(Cursor::new(plan), &Limits::JMX).unwrap();
+        let mut matcher = Matcher::new(&Script::new(&plan, &[]).unwrap());
+        matcher.work.left = 1;
+        let results = "timeStamp,elapsed,label,threadName,success\n\
+                       1770000000000,5,a1b,G 1-1,true\n\
+                       1770000000000,5,a1b,G 1-1,true\n";
+        let mut answers = Vec::new();
+        let mut number = 0;
+        jtl::read(Cursor::new(results), &jtl::Settings::default(), |row| {
+            matcher.row(number, row, &mut |_, answer| answers.push(answer));
+            number += 1;
+        })
+        .unwrap();
+        let labels = matcher.finish(&mut |_, _| ());
+        // The first one still gets an element.
+        assert_eq!((labels.guessed, labels.unmatched), (1, 1));
+        assert_eq!(answers, [Match::Unmatched(Reason::TooMuchWork)]);
+    }
 }

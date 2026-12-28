@@ -204,6 +204,48 @@ fn a_script_that_multiplies_is_refused() {
 }
 
 #[test]
+fn modules_nested_too_deep_are_refused() {
+    let part = |number: usize| {
+        let next = module("m", &["Plan", "G", &format!("P{}", number + 1)]);
+        element("!GenericController", &format!("P{number}"), "", &[next])
+    };
+    let run = |parts: usize| {
+        let start = module("start", &["Plan", "G", "P0"]);
+        let end = element(
+            "!GenericController",
+            &format!("P{parts}"),
+            "",
+            &[request("r")],
+        );
+        let parts: Vec<String> = (0..parts).map(part).chain([end, start]).collect();
+        Script::new(&jmx(&[group("G", &parts)]), &[])
+    };
+    assert!(run(50).is_ok());
+    assert!(matches!(run(150), Err(Error::TooDeep { .. })));
+}
+
+#[test]
+fn a_module_in_an_included_file_is_not_followed() {
+    let plan = jmx(&[group(
+        "Buyers",
+        &[controller("Part", &[request("a")]), include("i", "b.jmx")],
+    )]);
+    let fragment = element(
+        "TestFragmentController",
+        "F",
+        "",
+        &[module("m", &["Plan", "Buyers", "Part"])],
+    );
+    let script = Script::new(&plan, &[("b.jmx".to_owned(), jmx(&[fragment]))]).unwrap();
+    assert_eq!(
+        problems(&script),
+        [("Buyers > i > m".to_owned(), ProblemKind::MissingModule)]
+    );
+    let requests = (script.elements.iter()).filter(|one| one.kind == ElementKind::Sampler);
+    assert_eq!(requests.count(), 1);
+}
+
+#[test]
 fn what_modules_repeat_has_a_limit_too() {
     let many = |parts: &[String]| {
         let modules = vec![module("m", &["Plan", "G", "Part"]); 500];

@@ -1,6 +1,6 @@
 # 3. JTL and JMX parsing: user actions, nesting, label matching
 
-Status: approved
+Status: done
 
 ## Goal
 
@@ -152,22 +152,22 @@ From [the traps](../pipeline.md#traps-that-compile-and-still-give-wrong-results)
 
 ## Acceptance criteria
 
-- [ ] JMeter 5.6.3 loads and runs the JMX of both existing scenarios without a script error, and every difference from its JTL is fixed or explained.
-- [ ] In both scenarios, every row gets the element that `testgen` says it came from. Only rows with an ambiguous name are marked as guessed.
-- [ ] The fifty `Get product ...` labels end up under one element.
-- [ ] Both transaction controller modes give the right nesting, from CSV and from XML.
-- [ ] Requests reached through a Module Controller, an Include Controller or a fragment are matched. Disabled ones never are. A missing included file is reported by element.
-- [ ] Rows read plus rows skipped always equal the rows in the file, and matched, guessed and unmatched always add up to the rows read.
-- [ ] The same results written in each supported format give the same rows: CSV or XML, each delimiter, with or without header, each timestamp format and encoding, plain, gzip or ZIP.
-- [ ] A file cut off in its last line is read, with one skipped line. One with more than 1% broken lines is refused, and read when asked to continue.
-- [ ] Each missing required column stops with an error naming it. Each missing optional one is reported with its JMeter setting.
-- [ ] Every hostile file is refused with its own error, and none causes a crash, a network call or a file read.
-- [ ] No planted secret is in the JMX tree or in any error, and `${...}` references are still there.
-- [ ] The load model and assertions of the synthetic scripts match values written by hand.
-- [ ] Peak memory for a 2 GB JTL is at most 20% above that for a 200 MB one.
-- [ ] `just merge-check` posts the parsing time of `main` and of the branch, and the tag workflow has the 2 GB step.
-- [ ] Only if decision 1 is yes: every real JTL is read or refused with a reason, Ahmed has the counts, and the output holds nothing but counts.
-- [ ] Nothing in the repo comes from `local-data/`.
+- [x] JMeter 5.6.3 loads and runs the JMX of both existing scenarios without a script error, and every difference from its JTL is fixed or explained.
+- [x] In both scenarios, every row gets the element that `testgen` says it came from. Only rows with an ambiguous name are marked as guessed.
+- [x] The fifty `Get product ...` labels end up under one element.
+- [x] Both transaction controller modes give the right nesting, from CSV and from XML.
+- [x] Requests reached through a Module Controller, an Include Controller or a fragment are matched. Disabled ones never are. A missing included file is reported by element.
+- [x] Rows read plus rows skipped always equal the rows in the file, and matched, guessed and unmatched always add up to the rows read.
+- [x] The same results written in each supported format give the same rows: CSV or XML, each delimiter, with or without header, each timestamp format and encoding, plain, gzip or ZIP.
+- [x] A file cut off in its last line is read, with one skipped line. One with more than 1% broken lines is refused, and read when asked to continue.
+- [x] Each missing required column stops with an error naming it. Each missing optional one is reported with its JMeter setting.
+- [x] Every hostile file is refused with its own error, and none causes a crash, a network call or a file read.
+- [x] No planted secret is in the JMX tree or in any error, and `${...}` references are still there.
+- [x] The load model and assertions of the synthetic scripts match values written by hand.
+- [x] Peak memory for a 2 GB JTL is at most 20% above that for a 200 MB one.
+- [x] `just merge-check` posts the parsing time of `main` and of the branch, and the tag workflow has the 2 GB step.
+- [x] Only if decision 1 is yes: every real JTL is read or refused with a reason, Ahmed has the counts, and the output holds nothing but counts.
+- [x] Nothing in the repo comes from `local-data/`.
 
 ## Tests
 
@@ -274,6 +274,21 @@ Versions and licences read from crates.io on 2026-12-27. `cargo deny` accepts th
 | Speed | 200 MB of CSV in about 0.5 s, 2 GB in 4.7 s. `just merge-check` shows both branches, and the tag workflow parses 2 GB. |
 | Nothing from `local-data/` | Every sample comes from `testgen`. The JMeter files were searched for this machine's name, the user name and local paths. |
 
+**B: matching**
+
+| Criterion | Shown by |
+|---|---|
+| Every row gets its element, and only ambiguous names are guesses | `every_row_of_the_clean_run`, `every_row_of_the_login_cascade` and the same two in XML, against the element that `testgen` keeps for each row. `what_jmeter_ran_goes_to_its_elements` does it for the results JMeter wrote. |
+| Fifty product labels, one element | The same four |
+| Both kinds of transaction | The same, and `a_shared_name_goes_to_the_transaction_around_it`, `a_normal_transaction_in_a_parent_sample`, `transactions_with_the_same_name` |
+| Modules, includes, fragments, switched-off elements | `modules_run_what_is_switched_off`, `includes`, `a_module_takes_the_last_element_with_its_path`, `a_script_that_runs_itself_is_refused` |
+| Matched, guessed and unmatched add up | Checked in every matching test, in `run` of `tests/common/mod.rs` |
+| Load and assertions | `the_load_of_the_sample`, `the_checks_of_the_sample`, `the_generated_script`, `checks_written_in_other_ways`, `variables_come_from_everything_that_jmeter_reads` |
+| Nothing takes forever or fills the memory | `a_script_that_multiplies_is_refused`, `what_modules_repeat_has_a_limit_too`, `matching_is_given_up_when_it_never_ends` |
+| The counting tool prints nothing from the files | `it_prints_nothing_from_the_files` |
+| Real files | Checked: all of them were read. The counts were reported outside the repo. |
+| Speed and memory | Matching adds about 0.1 s to 200 MB of CSV, in about 4 MB of memory |
+
 ## Differences from the first version
 
 - **Parent samples in a CSV.** The plan said the file holds only the controller's row. Running JMeter showed otherwise, so [How matching works](#how-matching-works), `testgen` and the expected result of the login cascade changed. Approved by Ahmed.
@@ -287,9 +302,18 @@ Versions and licences read from crates.io on 2026-12-27. `cargo deny` accepts th
 - **macOS's hidden `__MACOSX` entries** don't count as files in a ZIP.
 - **Names of requests keep their words.** Only a credential in an address or after `Bearer` goes, because the results repeat the name and it has to match.
 - **What extractors look for stays**, such as `"access_token":"(.+?)"`, because task 4 needs it.
+- **Nested results can end after their request.** JMeter corrects the clock for each result on its own, so the end can be a few milliseconds off. The first rule wanted it inside, and lost the rows after it too. Seen on the real files, and explained by JMeter's `SampleResult`.
+- **An exact name doesn't always win.** When another element's variables can give it too, it is a guess, because either may have written the row.
+- **A name that is only a variable** counts only when nothing else fits. It fits every label, so it would make every row a guess.
+- **Matching gives up** on a script made to be slow. The rows left are listed as unmatched, with that reason.
+- **The counting tool also prints** the file formats, the load, the parts of a script that couldn't be followed, and what unknown names look like. These are counts and fixed words too.
 
 ## Noticed, not done
 
 - Labels and addresses in the results can hold a token, as in `/x?token=abc`. The parser passes them on as they are, because nothing stores them yet. Whoever stores the rows first (task 5 or 6) has to clean them.
 - In XML, when the start tag of a request is damaged beyond reading, the redirects inside it are read as requests. One broken sample is counted.
+- The parser counts broken lines without saying what is wrong with each.
+- A nested result shorter than the change of JMeter's clock can seem to start after its request ended. It is then read as a request, and so are the ones after it.
+- "Ignore status" on a response assertion isn't kept. It turns an error into a success, so it may matter for error rates.
+- Two included files with the same name in different folders can't be told apart. The first one is used.
 - The deny rules for `local-data/` didn't stop a made-up file in a folder of that name from being opened in the session that built this. The rule itself was followed: nothing there was opened.

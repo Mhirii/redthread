@@ -17,6 +17,7 @@ pub(crate) fn pieces(text: &str) -> Vec<Piece<'_>> {
     let mut found = Vec::new();
     let mut rest = text;
     let mut plain = Cow::Borrowed("");
+    let mut references = false;
     while let Some(at) = rest.find("${") {
         // A backslash makes the dollar an ordinary one.
         if let Some(before) = rest[..at].strip_suffix('\\') {
@@ -32,8 +33,17 @@ pub(crate) fn pieces(text: &str) -> Vec<Piece<'_>> {
         if !plain.is_empty() {
             found.push(Piece::Text(std::mem::take(&mut plain)));
         }
+        references = true;
         found.push(Piece::Reference(&rest[at + 2..at + 2 + length]));
         rest = &rest[at + 3 + length..];
+    }
+    if !references {
+        // JMeter leaves such a text as it is, backslashes too.
+        return if text.is_empty() {
+            Vec::new()
+        } else {
+            vec![Piece::Text(Cow::Borrowed(text))]
+        };
     }
     join(&mut plain, rest);
     if !plain.is_empty() {
@@ -50,10 +60,13 @@ fn join<'a>(plain: &mut Cow<'a, str>, more: &'a str) {
     }
 }
 
-/// Where the `}` of a reference is, given what follows its `${`.
+/// Where the `}` of a reference is, given what follows its `${`. In the arguments of a function,
+/// other braces are text, and only the `)` after them ends it.
 fn closing(text: &str) -> Option<usize> {
     let bytes = text.as_bytes();
+    let function = text.starts_with("__");
     let mut inside = 0_usize;
+    let mut parentheses = 0_usize;
     let mut at = 0;
     while let Some(&byte) = bytes.get(at) {
         match byte {
@@ -62,8 +75,10 @@ fn closing(text: &str) -> Option<usize> {
                 inside += 1;
                 at += 1;
             }
-            b'}' if inside == 0 => return Some(at),
-            b'}' => inside -= 1,
+            b'}' if inside > 0 => inside -= 1,
+            b'}' if parentheses == 0 => return Some(at),
+            b'(' if function && inside == 0 => parentheses += 1,
+            b')' if inside == 0 => parentheses = parentheses.saturating_sub(1),
             _ => {}
         }
         at += 1;
@@ -165,7 +180,11 @@ mod tests {
         assert_eq!(texts("${__P(a,${b})}!"), ["__P(a,${b})", "'!'"]);
         assert_eq!(texts("${__groovy(\"\\}\")}"), ["__groovy(\"\\}\")"]);
         assert_eq!(texts("a \\${b} ${c}"), ["'a ${b} '", "c"]);
+        assert_eq!(texts("a \\${b}"), ["'a \\${b}'"]);
         assert_eq!(texts("never ${closed"), ["'never ${closed'"]);
+        let call = "__groovy((1..3).collect { it }.join(\"-\"))";
+        assert_eq!(texts(&format!("${{{call}}}!")), [call, "'!'"]);
+        assert_eq!(texts("${a(b}"), ["a(b"]);
         assert_eq!(texts(""), Vec::<String>::new());
     }
 

@@ -47,7 +47,8 @@ pub enum ProblemKind {
     MissingFile,
     /// The included file has no test fragment, so JMeter runs nothing.
     NoFragment,
-    /// A Module Controller points to something that isn't there.
+    /// A Module Controller points to something that isn't there, or is in an included file,
+    /// where JMeter doesn't follow it.
     MissingModule,
 }
 
@@ -79,6 +80,7 @@ impl Script {
             enabled: true,
             read: true,
             called: false,
+            included: false,
             level: 0,
         };
         builder.children(&jmx.elements, place)?;
@@ -129,6 +131,8 @@ struct Place {
     read: bool,
     /// A module points here, so it runs even when it is switched off or a fragment.
     called: bool,
+    /// In a file that an include names.
+    included: bool,
     level: usize,
 }
 
@@ -284,7 +288,13 @@ impl<'a> Builder<'a> {
     }
 
     fn module(&mut self, element: &'a Element, place: Place) -> Result<(), Error> {
-        let Some(target) = self.target(element)? else {
+        // JMeter only looks for the targets of modules in the main script.
+        let target = if place.included {
+            None
+        } else {
+            self.target(element)?
+        };
+        let Some(target) = target else {
             self.problem(place.id, ProblemKind::MissingModule);
             return Ok(());
         };
@@ -367,7 +377,12 @@ impl<'a> Builder<'a> {
             .or_insert_with(|| hash(elements));
         let id = next_id(place.id, hash);
         self.follow(element.line, fragment, |builder| {
-            builder.children(&fragment.children, Place { id, ..place })
+            let place = Place {
+                id,
+                included: true,
+                ..place
+            };
+            builder.children(&fragment.children, place)
         })
     }
 

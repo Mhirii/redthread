@@ -300,7 +300,7 @@ fn load(groups: &[GroupLoad], out: &mut impl Write) -> io::Result<()> {
     let unknown = |all: usize| shapes.len() - all;
     writeln!(
         out,
-        "  Load: {} groups from plugins, {} of JMeter's own. Not known before the test: threads {}, ramp-up {}, loops {}, duration {}. Endless loops: {}",
+        "  Load: {} groups with a shape of their own, {} with threads and loops. Not known before the test: threads {}, ramp-up {}, loops {}, duration {}. Endless loops: {}",
         groups.len() - shapes.len(),
         shapes.len(),
         unknown(shapes.iter().filter(|one| known(&one.threads)).count()),

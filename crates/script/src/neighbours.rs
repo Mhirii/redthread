@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use jiff::Timestamp;
 
-use crate::matching::{Found, Kind, Node};
+use crate::matching::{Candidate, Found, Kind, Node, Work};
 
 /// A row that waits for its neighbours.
 pub(crate) struct Held {
@@ -20,7 +20,12 @@ pub(crate) struct Held {
 /// Two things count. First, a request belongs to the transactions whose rows are around it.
 /// Then, a thread goes through its script from top to bottom, so the best path is the one that
 /// jumps ahead or starts again the least.
-pub(crate) fn decide(nodes: &[Node], held: &[Held], last: Option<u32>) -> Vec<u32> {
+pub(crate) fn decide(
+    nodes: &[Node],
+    held: &[Held],
+    last: Option<u32>,
+    work: &mut Work,
+) -> Vec<u32> {
     let mut chosen: Vec<u32> = held
         .iter()
         .map(|one| one.found.candidates[0].node)
@@ -38,19 +43,29 @@ pub(crate) fn decide(nodes: &[Node], held: &[Held], last: Option<u32>) -> Vec<u3
     for &at in &requests {
         let covering: Vec<Covering> = transactions
             .iter()
-            .filter(|&&transaction| covers(nodes, held, transaction, at))
+            .filter(|&&transaction| covers(held, transaction, at))
             .map(|&transaction| Covering {
                 found: &held[transaction].found,
                 first: transaction < at,
             })
             .collect();
         let candidates = &held[at].found.candidates;
+        let depth = |one: &Candidate| nodes[one.node as usize].depth;
+        let looked_at: usize = (candidates.iter())
+            .map(|one| 1 + depth(one) * covering.len())
+            .sum();
+        // Without the time to compare transactions, the order of the script decides alone.
+        let compare = work.spend(transactions.len() + looked_at);
         let steps = steps(&costs, candidates.iter().map(|one| one.node), around);
         costs = candidates
             .iter()
             .zip(&steps)
             .map(|(one, &(_, cost))| {
-                let strangers = mismatches(nodes, one.node, &covering);
+                let strangers = if compare {
+                    mismatches(nodes, one.node, &covering)
+                } else {
+                    0
+                };
                 let loose = if one.loose { 4 * around } else { 0 };
                 (one.node, cost + loose + 16 * around * strangers)
             })
@@ -71,7 +86,7 @@ pub(crate) fn decide(nodes: &[Node], held: &[Held], last: Option<u32>) -> Vec<u3
         }
         let mut votes = vec![0_usize; found.candidates.len()];
         for &request in &requests {
-            if covers(nodes, held, at, request) {
+            if covers(held, at, request) {
                 for transaction in transactions_around(nodes, chosen[request]) {
                     let position = found
                         .candidates
@@ -89,9 +104,7 @@ pub(crate) fn decide(nodes: &[Node], held: &[Held], last: Option<u32>) -> Vec<u3
         let before: Vec<(u32, u64)> = before.map(|node| (node, 0)).into_iter().collect();
         let steps = steps(&before, found.candidates.iter().map(|one| one.node), around);
         // Of several around the row before, the closest one ends first.
-        let inside = at
-            .checked_sub(1)
-            .filter(|&row| covers(nodes, held, at, row));
+        let inside = at.checked_sub(1).filter(|&row| covers(held, at, row));
         let ending: Vec<u32> = inside
             .map(|row| transactions_around(nodes, chosen[row]).collect())
             .unwrap_or_default();
@@ -192,15 +205,19 @@ impl Covering<'_> {
 }
 
 /// Whether a row ran inside a transaction, from the rows alone. The transaction's comes first
-/// with a parent sample, and last without.
-fn covers(nodes: &[Node], held: &[Held], transaction: usize, row: usize) -> bool {
+/// with a parent sample, and last without. JMeter corrects the clock for each result, so the last
+/// request of a parent sample can seem to end after it.
+fn covers(held: &[Held], transaction: usize, row: usize) -> bool {
     let around = &held[transaction];
     let inside = &held[row];
     let first = transaction < row;
     inside.start >= around.start
-        && (!first || inside.end <= around.end)
-        && (around.found.candidates.iter())
-            .any(|one| nodes[one.node as usize].parent_sample == first)
+        && (!first || inside.end <= around.end || inside.start < around.end)
+        && if first {
+            around.found.any_parent
+        } else {
+            around.found.any_plain
+        }
 }
 
 fn transactions_around(nodes: &[Node], node: u32) -> impl Iterator<Item = u32> {
@@ -217,9 +234,14 @@ fn mismatches(nodes: &[Node], node: u32, covering: &[Covering]) -> u64 {
         .filter(|one| !transactions_around(nodes, node).any(|around| one.can_be(nodes, around)))
         .count();
     let known = |around: &u32| covering.iter().any(|one| one.can_be(nodes, *around));
-    let levels = transactions_around(nodes, node).count();
+    // In a parent sample, JMeter writes the row of one without it as no thread's.
+    let shown = |around: &u32| {
+        let around = &nodes[*around as usize];
+        around.parent_sample || !around.in_parent
+    };
+    let levels = transactions_around(nodes, node).filter(shown).count();
     let absent = transactions_around(nodes, node)
-        .filter(|around| !known(around))
+        .filter(|around| shown(around) && !known(around))
         .count();
     // Two transactions of one name need two rows.
     (strangers + absent.max(levels.saturating_sub(covering.len()))) as u64

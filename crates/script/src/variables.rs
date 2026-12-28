@@ -1,5 +1,6 @@
 //! Values that the script itself gives to its variables.
 
+use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 
 use redthread_core::Setting;
@@ -11,9 +12,14 @@ use crate::names::{Piece, pieces};
 const DEPTH: usize = 20;
 const STEPS: usize = 1_000;
 const LENGTH: usize = 10_000;
+/// Bytes read for all values together.
+const READ: usize = 100_000_000;
 
 #[derive(Default)]
-pub(crate) struct Variables<'a>(HashMap<&'a str, &'a str>);
+pub(crate) struct Variables<'a> {
+    values: HashMap<&'a str, &'a str>,
+    read: Cell<usize>,
+}
 
 impl<'a> Variables<'a> {
     /// Adds one list. JMeter reads them all before the test starts, wherever they are, and the
@@ -25,7 +31,7 @@ impl<'a> Variables<'a> {
             if let Some(name) = one.value.text("Argument.name")
                 && own.insert(name)
             {
-                self.0.insert(name, value);
+                self.values.insert(name, value);
             }
         }
     }
@@ -39,6 +45,10 @@ impl<'a> Variables<'a> {
     fn expand(&self, text: &str, depth: usize, steps: &mut usize) -> Option<String> {
         *steps = steps.checked_sub(1)?;
         let depth = depth.checked_sub(1)?;
+        self.read.set(self.read.get().saturating_add(text.len()));
+        if self.read.get() > READ {
+            return None;
+        }
         let mut whole = String::new();
         for piece in pieces(text) {
             match piece {
@@ -46,7 +56,7 @@ impl<'a> Variables<'a> {
                 Piece::Reference(inside) => {
                     let value = match inside.strip_prefix("__") {
                         Some(call) => default(call)?,
-                        None => self.0.get(inside)?,
+                        None => self.values.get(inside)?,
                     };
                     whole.push_str(&self.expand(value, depth, steps)?);
                 }
@@ -113,14 +123,18 @@ mod tests {
 
     #[test]
     fn values_the_script_gives() {
-        let variables = Variables(HashMap::from([
+        let values = HashMap::from([
             ("users", "25"),
             ("again", "${users}"),
             ("me", "${me}"),
             ("twice", "${more}${more}"),
             ("more", "${twice}${twice}"),
             ("secret", REMOVED),
-        ]));
+        ]);
+        let variables = Variables {
+            values,
+            read: Cell::new(0),
+        };
         let cases = [
             ("10", Some("10")),
             ("${users}", Some("25")),
@@ -140,5 +154,19 @@ mod tests {
         for (text, expected) in cases {
             assert_eq!(variables.resolve(text).as_deref(), expected, "{text}");
         }
+    }
+
+    #[test]
+    fn long_values_used_many_times_come_to_an_end() {
+        let long = format!("${{__P({},)}}", "x".repeat(READ / 100));
+        let many = "${v}".repeat(500);
+        let values = HashMap::from([("v", long.as_str()), ("w", many.as_str()), ("n", "1")]);
+        let variables = Variables {
+            values,
+            read: Cell::new(0),
+        };
+        assert_eq!(variables.resolve("${n}").as_deref(), Some("1"));
+        assert_eq!(variables.resolve("${w}"), None);
+        assert_eq!(variables.resolve("${n}"), None);
     }
 }

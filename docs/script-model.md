@@ -15,7 +15,7 @@ The JMX says how the test was meant to work. The JTL says what happened. Redthre
 - Unmatched labels are listed in the parse results with their row count and the reason, never dropped silently. The list stops at 1,000 different labels, followed by how many rows the rest cover.
 - Requests under a parent sample that the results leave out are marked hidden, not missing.
 - Skip disabled elements. Follow Module Controllers, Include Controllers and test fragments, as JMeter does: a module runs its target even when that is switched off, and an include runs the first test fragment of its file.
-- An included file that wasn't given, or a module that points to nothing, is reported by element. A script that ends up running itself is refused.
+- An included file that wasn't given, or a module that points to nothing, is reported by element. So is a module in an included file, which JMeter doesn't follow. A script that ends up running itself is refused.
 
 ## Dependencies
 

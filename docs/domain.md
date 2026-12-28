@@ -268,7 +268,7 @@ pub struct GroupLoad {
     pub element: ElementId,
     pub stage: Stage,
     pub on_error: OnError,
-    pub shape: Option<LoadShape>, // None for thread groups from plugins
+    pub shape: Option<LoadShape>, // None for kinds with a shape of their own, such as plugins
 }
 
 pub enum Stage { SetUp, Main, TearDown }
@@ -302,6 +302,12 @@ pub enum Check {
     Script,
     Other(String),
 }
+
+pub enum QueryLanguage { JsonPath, JmesPath, XPath }
+pub struct Expected { pub how: Comparison, pub text: String }
+pub enum Comparison { Substring, Contains, Matches, Equals } // the middle two are regular expressions
+pub enum Order { Equal, NotEqual, More, Less, AtLeast, AtMost }
+pub enum ResponsePart { Whole, Body, Code, Message, Headers, Url, RequestHeaders, RequestBody, Variable(String) }
 
 /// How we know something. Anything but Static and Human is shown as a guess
 /// until the JTL check or a human confirms it.

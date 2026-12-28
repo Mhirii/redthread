@@ -4,10 +4,12 @@
 mod common;
 
 use std::collections::{BTreeMap, HashSet};
+use std::io::Cursor;
 
 use common::*;
 use redthread_core::{ElementKind, ScriptElement};
-use redthread_script::{Match, Reason, Script};
+use redthread_ingest::jtl;
+use redthread_script::{Match, Matcher, Reason, Script};
 use redthread_testgen::{Layout, Scenario, Variant, elements, generate, results, samples};
 
 fn sample() -> Script {
@@ -523,7 +525,7 @@ fn very_long_labels_are_cut_in_the_list() {
 }
 
 #[test]
-fn an_exact_name_after_a_thousand_patterns() {
+fn the_closest_name_after_a_thousand_others() {
     let mut requests = vec![request("a${x}"); 1_200];
     requests.push(request("abc${x}"));
     let script = script(&[group("Buyers", &requests)]);
@@ -601,6 +603,106 @@ fn a_thread_that_never_ends_a_transaction_is_not_held_forever() {
         ],
     )]);
     let lines: Vec<Line> = (0..5_000).map(|at| (at, 1, "ping", T)).collect();
+    let mut matcher = Matcher::new(&script);
+    let (mut read, mut answered) = (0, 0);
+    jtl::read(Cursor::new(csv(&lines)), &jtl::Settings::default(), |row| {
+        matcher.row(read, row, &mut |_, _| answered += 1);
+        read += 1;
+        assert!(read - answered <= 256);
+    })
+    .unwrap();
+    assert_eq!(matcher.finish(&mut |_, _| ()).guessed, 5_000);
+}
+
+#[test]
+fn a_normal_transaction_in_a_parent_sample() {
+    let script = script(&[group(
+        "Buyers",
+        &[
+            request("a"),
+            controller("Maybe", &[request("ping")]),
+            parent("T", &[transaction("t", &[request("ping")])]),
+        ],
+    )]);
+    // JMeter writes the inner one without a thread name.
+    let file = csv(&[
+        (0, 5, "a", T),
+        (10, 5, "T:t", ""),
+        (10, 5, "T:T", T),
+        (10, 5, "ping", T),
+    ]);
+    assert_eq!(
+        found(&script, file.as_bytes()),
+        [
+            "Buyers > a",
+            "Buyers > T > t",
+            "Buyers > T",
+            "~Buyers > T > t > ping"
+        ]
+    );
+}
+
+#[test]
+fn a_request_that_ends_after_its_parent_sample() {
+    let script = script(&[group(
+        "Buyers",
+        &[
+            parent("C", &[request("x"), request("ping")]),
+            controller("Then", &[request("ping")]),
+        ],
+    )]);
+    let file = csv(&[
+        (0, 20, "T:C", T),
+        (0, 10, "x", T),
+        (10, 11, "ping", T),
+        (21, 5, "ping", T),
+    ]);
+    assert_eq!(
+        found(&script, file.as_bytes())[2..],
+        ["~Buyers > C > ping", "~Buyers > Then > ping"]
+    );
+}
+
+#[test]
+fn more_threads_than_are_remembered() {
+    let ping = |name: &str| transaction(name, &[request("ping")]);
+    let script = script(&[group("Buyers", &[ping("A"), ping("B")])]);
+    let threads: Vec<String> = (0..100_100).map(|one| format!("Buyers 1-{one}")).collect();
+    let lines: Vec<Line> = threads
+        .iter()
+        .map(|thread| (0, 5, "ping", thread.as_str()))
+        .collect();
     let (_, totals) = run(&script, csv(&lines).as_bytes());
-    assert_eq!(totals.guessed, 5_000);
+    assert_eq!(totals.guessed, 100_100);
+}
+
+#[test]
+fn more_labels_than_are_remembered() {
+    let script = script(&[group("Buyers", &vec![request("a${x}"); 1_000])]);
+    let labels: Vec<String> = (0..1_500).map(|one| format!("a{one}")).collect();
+    let lines: Vec<Line> = labels
+        .iter()
+        .map(|label| (0, 5, label.as_str(), T))
+        .collect();
+    let (_, totals) = run(&script, csv(&lines).as_bytes());
+    assert_eq!(totals.guessed, 1_500);
+}
+
+#[test]
+fn thread_names_that_mean_many_different_groups() {
+    let letters = || ('a'..='z').chain('A'..='Z');
+    let groups: Vec<String> = letters()
+        .map(|one| group(&format!("${{x}}{one}${{y}}"), &[request("ping")]))
+        .collect();
+    let script = script(&groups);
+    let threads: Vec<String> = letters()
+        .flat_map(|one| letters().map(move |two| (one, two)))
+        .map(|(one, two)| format!("{one}{two}"))
+        .collect();
+    let lines: Vec<Line> = threads
+        .iter()
+        .map(|thread| (0, 5, "ping", thread.as_str()))
+        .collect();
+    let (_, totals) = run(&script, csv(&lines).as_bytes());
+    assert_eq!((totals.matched, totals.guessed), (52, 2_652));
 }
