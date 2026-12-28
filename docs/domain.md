@@ -245,7 +245,7 @@ IDs are 128 bits, written the way UUIDs are. `core` has small types of its own f
 - `read_record` upgrades older records as it reads them, and refuses one that is newer than it knows. So a release first learns to read a new format, and the next one writes it.
 - `crates/core/tests/format/` keeps one file per format, with every kind of record and the board they give. A file there is never edited, only a new one added.
 
-**The script types**, still a sketch until tasks 3 and 4 build them:
+**The script types.** Those down to `ResponsePart` are in `script.rs`. The rest is a sketch until task 4 builds it:
 
 ```rust
 /// What the JMX says will happen. Belongs to one JMX file, not to a run.
