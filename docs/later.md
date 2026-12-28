@@ -4,6 +4,11 @@ Known gaps left for later, one line each.
 
 ## Board
 
+- **A new card without a selected one** (`web/src/board/BoardScreen.tsx`): it joins some problem on its own.
+- **"Connect" that refuses at once** (`web/src/board/connect.ts`): seen on two cards before another one could be chosen. The reason isn't known.
+- **A suggestion with several changes** (`web/src/board/ReviewBar.tsx`): only the first one shows while it is reviewed.
+- **Search on the board** (`web/src/board/BoardScreen.tsx`): it dims the others, but doesn't count the matches or go to them before Enter.
+- **Showing many cards to the client** (`web/src/board/CardPanel.tsx`): it takes five or six presses for each, also for a card that its author wrote.
 - **Undo after a colleague's change** (`web/src/board/`): when the newest step can't be undone because a colleague changed the same card, the older steps can't be undone either.
 - **History of a card** (`crates/service/src/board.rs`): it reads every change of the board. With 3,200 changes that takes about 1.2 s.
 - **A long text while the server restarts** (`web/src/api/boardApi.ts`): it is sent twice, and lost when both fail.
@@ -18,6 +23,9 @@ Known gaps left for later, one line each.
 
 ## Report
 
+- **Charts in the Markdown file** (`crates/report/`): it has tables only. They come with the zip.
+- **A report without results** (`web/src/ui/ReportFileDialog.tsx`): it downloads without a word.
+- **Incidents in the client's file** (`crates/report/src/results.rs`): it names them all, also those whose cards are internal.
 - **Publishing a cause** (`web/src/board/detail.ts`): the question before it doesn't name a thread that a client then sees across an internal hypothesis.
 - **Limits without a cause** (`web/src/ui/ReportFileDialog.tsx`): the dialog counts what only the client can't see, and not the limits that nothing explains at all.
 
@@ -38,10 +46,20 @@ Known gaps left for later, one line each.
 
 ## Run page
 
+- **What went wrong** (`web/src/ui/RunPage.tsx`): incidents only show once the run is on the board, or over MCP.
+- **Limits without a script** (`crates/analysis/src/slas.rs`): none is checked, although the user actions are in the results.
+- **Limits on steps that measure nothing** (`web/src/ui/`): each has a line "has limits, but nothing in the results", on every run.
+- **Two counts of requests** (`web/src/ui/RunPage.tsx`): the one beside the file has the static files, the one in the figures doesn't, and nothing says so.
+- **The day of a run** (`web/src/ui/`): the page and the list show when it was uploaded, not when it ran.
+- **The name of a run** (`web/src/ui/guessRun.ts`): it comes from the file, so runs with the same file name have the same name.
+- **"Baseline" as the kind of a run** (`crates/core`): it takes the place of "Load" or "Stress".
 - **The chart of a very long run** (`points` in the result, `RunChart.tsx`): it has a point for every 10 s, also for empty ones, so a long run or files far apart send and draw a lot. Later the server should take wider steps for long runs.
 
 ## Upload and storage
 
+- **Users of merged results** (`crates/analysis/src/`): when a file already holds the total of several load generators, the users are added up once more as soon as there is a script. So a comparison can say that the load was different.
+- **Leaving the page right after choosing a file** (`web/src/state/uploads.ts`): the upload is cut off.
+- **Pages during an analysis** (`crates/service/src/analyzing.rs`): with one computer for all, they took more than 3 s to load.
 - **An upload that starts together with an obliteration** (`crates/storage/src/obliterations.rs`): it can leave parts in S3 without a row. The bucket rule in the README removes them.
 - **An admin who loses the role during an obliteration** (`crates/service/src/obliterating.rs`): they can still read whether it is done. The answer has no name and no content.
 - **The obliterate dialog** (`web/src/ui/ObliterateDialog.tsx`): when the answer to its request gets lost, or the page is loaded again, it no longer says how far it is.
@@ -51,12 +69,13 @@ Known gaps left for later, one line each.
 
 ## Installation
 
-- **The local dashboard** (`deploy/dev/grafana/redthread.json`): nobody has looked at it with real data yet. The open boxes of part 6 in `docs/plans/after-06-installation.md` say what to check, the names of the jobs in "Jobs" included.
+- **The local dashboard** (`deploy/dev/grafana/redthread.json`): nobody has looked at it with real data yet. The open boxes of part 6 in `docs/plans/after-06-installation.md` say what to check, the names of the jobs in "Jobs" included. On 28 December 2026 the image was too slow to load for that (894 MB).
 - **Licence of the Rust standard library** (`web/scripts/notices.mjs`): it ships in the binary, and no tool lists it, so the licences file leaves it out.
 - **Licences on another processor** (`web/scripts/notices.mjs`): the file always lists the packages for x86-64, also in an image built for ARM.
 
 ## AI agents
 
+- **Long answers** (`crates/mcp/src/results.rs`): `list_incidents` can be 75 KB, mostly lists of what failed as a result.
 - **Numbers of the MCP server** (`grafana/mcp.json`): nothing loads this dashboard before the local Grafana is there, so its metric names were never tried.
 - **A lost upload script** (`crates/mcp/src/setup.rs`): an agent can't get it again. It leaves the file out and announces a new one.
 - **A tool call sent again after a lost answer** (`crates/mcp/src/suggest.rs`): it makes a second suggestion. An agent can also ask twice to publish the same card.
@@ -68,9 +87,9 @@ Known gaps left for later, one line each.
 
 ## Before the first client gets a login
 
-- **The report page for a client** (plan 12, part 9): the page only has the version for us. A client gets the report as a file from an editor.
-- **Preview and checks of that version** (plan 12, the client half of part 10).
-- **What an agent writes for a client** (plan 12, the client half of part 11).
+- **The report page for a client**: a client gets the report as a file from an editor, and no page.
+- **Checks of the client's file**: hidden words in an edited sentence, time without samples that nothing explains, and "all limits kept" beside a hidden cause.
+- **What an agent writes for a client**: a token for public things that words the client's version, with its own leak test.
 - **New routes** (`tests/leaks.rs`): they are in its list, without cases of their own for a client.
 - **New tools with a token for public things** (`tests/leaks.rs`): the walk over the tools doesn't try them as a client. They read through `visible_to` like the others.
 - **What the history says about an AI** (`crates/core/tests/board/`): the tests on random boards don't look at what a suggestion rests on, its model, how sure it is, and why it was denied.
@@ -83,7 +102,14 @@ Found while checking how far the work is. None of this is planned or has to be d
 - **A drawing that an agent suggested** (`web/e2e/readings.spec.mjs`): the browser test adds the evidence as a person. It could also accept an agent's suggestion first.
 - **Forty names on an incident card** (`web/e2e/`): screenshots show no overlap, but no browser test measures it.
 - **The official MCP inspector** (`crates/mcp`): the server was never tried with it. It needs a download.
-- **Reconcile** (`tests/`): no test runs it against a real server. Two of its rules have no test: it asks again only after a stop, and a request waits while no AI is connected.
+- **When Reconcile asks the AI again** (`crates/service/src/reconciling.rs`): only after a stop, and a request waits while no AI is connected. Neither has a test.
+- **Take all of a Reconcile back** (`web/src/board/ReconcilePanel.tsx`): one button for it, which refuses after a colleague's decision. Undo works step by step.
+- **A query over the memory limit** (`crates/analysis/`): only the time limit has a test.
+- **New limits after the report was written** (`crates/service/src/reports.rs`): no test says that they mark the sentences about them.
+- **Publishing from the report page** (`web/src/report/`): ticking a finding for the client there, with a dialog that names unchecked cards on the way.
+- **A preview of the report file** (`web/src/report/`): the real file before it is downloaded.
+- **A person answers a script gap** (`web/src/board/`): a dashed card in "For you", when no AI does.
+- **A test for each skill** (`skills/`): a fresh agent with only that skill, compared with an expected board. The skills as MCP prompts belong to it.
 - **A shorter heavy set** (`scripts/check.mjs`, `scripts/e2e.mjs`, `scripts/storage.mjs`): one server build for all checks, the storage tests, the two servers and the browser tests side by side, SeaweedFS only for a release, and the environments of several worktrees only when their files change.
 - **The count of what obliterating deletes** (`crates/storage/src/obliterations.rs`): it leaves out requests to an AI. The rows themselves are deleted.
 - **Two requests with the same name on a card** (`crates/service/src/incidents.rs`): both show the same value under "Over each whole run".

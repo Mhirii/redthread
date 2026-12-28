@@ -122,7 +122,7 @@ Done when:
 - [ ] A request of about 20 ms and one of about 2 s are shown as different durations.
 - [ ] Two worktrees that send at the same time can be looked at one by one.
 - [ ] A log line in Grafana leads to its trace, from the request to the end of the job.
-- [ ] Without `just grafana`, no Grafana container starts and `.dev/env` has no address for it.
+- [x] Without `just grafana`, no Grafana container starts and `.dev/env` has no address for it.
 
 ## Out of scope
 
@@ -188,7 +188,7 @@ Run on 28 December 2026 in Docker on an ARM Mac, from a clean copy with a new bu
 | 3 | `node --test scripts/licences.test.mjs`: 434 packages, none missing, each with a text. A small build with only this plugin gives a file with a hash in its name. `text.spec.mjs` passes in Chromium. | - |
 | 4 | `node scripts/smoke.mjs` passes while another Redthread runs, and leaves nothing. With `S3_ENDPOINT=http://rustfs:1` it fails at "upload the results and the script". `tag.yml` runs the script before the push. `node scripts/replicas.mjs` passes. | - |
 | 5 | `cargo test -p redthread --bin redthread a_short_and_a_long_request` passes: 20 ms and 2 s fall into different steps, and so do 60,000 and 600,000 lines per second | - |
-| 6 | A unit test: the settings name Grafana and the worktree only while it runs. `docker compose config` only lists Grafana with its profile. | `just grafana`, `just dev-stop`, `just dev`, an upload, and a look at each panel. A second worktree. A log line to its trace. |
+| 6 | A unit test: the settings name Grafana and the worktree only while it runs. `docker compose config` only lists Grafana with its profile. `just dev` alone starts no Grafana container, and `.dev/env` has no line for it. | `just grafana`, `just dev-stop`, `just dev`, an upload, and a look at each panel. A second worktree. A log line to its trace. |
 
 ## Noticed, not done
 

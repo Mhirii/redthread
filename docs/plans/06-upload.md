@@ -197,11 +197,11 @@ Done when:
 
 Done when:
 
-- [ ] With only Docker and the settings file, `docker compose up` gives a Redthread one can log in to.
-- [ ] The smoke test passes here, and the same script is in the tag workflow. The first real tag proves the workflow itself.
-- [ ] Starting with a missing password fails and names it.
-- [ ] RustFS can't be reached from outside Compose.
-- [ ] Every package in both lockfiles that ships is in the licences file. A test compares them.
+- [x] With only Docker and the settings file, `docker compose up` gives a Redthread one can log in to. Shown in part 2 of the [installation plan](after-06-installation.md).
+- [x] The smoke test passes here, and the same script is in the tag workflow. The first real tag proves the workflow itself. Shown in its part 4.
+- [x] Starting with a missing password fails and names it. Shown in its part 2.
+- [x] RustFS can't be reached from outside Compose. Shown in its part 2.
+- [x] Every package in both lockfiles that ships is in the licences file. A test compares them: `scripts/licences.test.mjs`.
 - [ ] After uploading a run in development, every panel of the dashboard shows data.
 
 ### 5. Script results

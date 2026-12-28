@@ -1,6 +1,6 @@
 # 12. Red threads and the report
 
-Status: draft
+Status: done. What was still open is in [a plan of its own](after-12-report-and-agent.md).
 
 ## Goal
 
@@ -123,106 +123,27 @@ Done when:
 
 ### 6. Write and update
 
-Touches `crates/service/src/reports.rs`, `crates/storage/` (a migration), `crates/api/`, `tests/`.
-
-- **Write and Update** are the same call, for one version at a time. It runs the writer inside the transaction, and stores what differs as one batch of the algorithm, started by the person. One undo takes it back, and its message names the report. Without a difference, nothing is written.
-- **A paragraph's place** is its version, its section, and the card in it, or else the kind of sentence with what it is about: request or action, signal, start of the window. Its ID is computed from that, so two people who press Update at once write the same ones, and a new card in the middle moves nothing. The order always comes from the writer.
-- **Update** writes new and changed sentences, also over an agent's wording. It never touches one that a person edited.
-- A stored sentence that the writer no longer has stays stored, and shows nowhere. It is back when its cause is confirmed again.
-- **The time zone** of the first "Write" is kept for the campaign. Otherwise two editors in different zones would change each other's sentences.
-
-Done when:
-
-- [ ] Update leaves edited paragraphs alone, and a second one writes no record. The edit is made in the test through `core`, because editing comes with 7.
-- [ ] Two updates at once on two servers give each paragraph once.
-- [ ] Undoing an update gives the report from before.
+Moved to [part 1](after-12-report-and-agent.md#1-report-on-the-board) of the new plan.
 
 ### 7. Reading, editing and marks
 
-Touches `crates/service/src/reports.rs`, `crates/report/`, `crates/api/`, `tests/`.
-
-- **Reading** runs the writer and compares. A sentence is marked when the fixed one, or the cards behind it, are not the same as when it was written. That also catches new limits, which leave no trace on the board. A new or changed sentence offers the update.
-- **Reopening a cause** takes its finding off the page at once, without an update, and marks the summary that named it. A stored sentence that the writer no longer has doesn't offer an update.
-- Reading also gives the limits without a cause with their cards, and the unanswered questions that a card in the report `needs`.
-- Tables and charts come from the newest results. A new run or finding shows only after an update.
-- **Editing** stores the person's text, with the current fixed sentence and its cards from the writer. It is refused when that sentence changed since the page was loaded. "Back to the written text" sends no text. "Still true" stores the same text again as the person's own. If only the cards changed and the text is still the fixed sentence, it just takes the mark away.
-- **A file** takes the stored text, or the writer's sentences for a version that was never written. It takes the writer's current sentence instead when a card behind the stored one doesn't count any more, or isn't public in the client version. A finding whose cause is reopened isn't in it at all.
-- An edited paragraph that shows nowhere any more is listed for the editor as "no longer in the report".
-
-Done when:
-
-- [ ] Changing a measured value, reopening a cause, new limits and a new run each mark the right sentences or offer the update.
-- [ ] A reopened cause is in no file, also before an update, and also with an edited summary that named it.
-- [ ] Editing one paragraph and adding a card before it on the thread keeps the text at its card.
+Moved to [part 2](after-12-report-and-agent.md#2-edits-and-marks) of the new plan.
 
 ### 8. The real report page
 
-Touches `web/src/report/`, `web/src/routes/`, `web/src/api/`, `web/src/board/`, `web/src/text/en.json`, `web/e2e/`.
-
-- "Write report" on the real board, and the page of 8.9 with real data. The demo keeps its own, and its "Still true" follows the rule of 7.
-
-| On the page | Comes from |
-|---|---|
-| Lead | The first sentence of the summary about the limits |
-| Three numbers under the title | The newest run: the action furthest over its limit, failed requests, actions over a limit |
-| Chart and tables | 2, with one row for everything. "Other pages" goes. |
-| Time left out | All windows, not only one |
-| Files of a finding | Evidence linked with `supports`, as in the demo |
-| Before and after the fixes | Goes. Each run is compared with the baseline. |
-| Environment | The empty sentence of 3, shown as a field that asks for it |
-
-- **Beside the report, for the editor:** limits without a cause, from the incidents of task 10, and unanswered questions that a card in the report depends on (`needs`), as [report.md](../report.md#structure) asks.
-
-Done when:
-
-- [ ] A browser test goes from the login cascade on the real board to its report, edits a sentence, reloads, and updates.
-- [ ] Pressing a sentence opens its card's evidence.
-- [ ] The accessibility check finds nothing, and the demo's tests pass.
+Moved to [part 3](after-12-report-and-agent.md#3-report-page), [part 4](after-12-report-and-agent.md#4-numbers-on-the-page) and [part 5](after-12-report-and-agent.md#5-editing-on-the-page) of the new plan.
 
 ### 9. The client version
 
-Touches `web/src/report/`, `web/src/api/`, `web/src/text/en.json`, `web/e2e/`.
-
-- The switch to the client version, with its own paragraphs and edits. Hidden findings and recommendations are dashed lines, for the editor only.
-- **Ticking** one, or all checked ones, opens one publish dialog, without Undo. It publishes the cause with the checked cards and links of its threads, in one batch. A recommendation is published with its `fixes` links to the causes shown, and a cause with those of the recommendations shown. Unchecked cards on the way are named as "stays with your team", and never checked silently.
-- An unchecked cause or recommendation can't be ticked. A recommendation whose cause is hidden is ticked together with it.
-- A sentence in an AI's words says so, until a person edits it or presses "Still true".
-
-Done when:
-
-- [ ] No finding and no recommendation shows until ticked. After ticking, an update writes it.
-- [ ] An unchecked card on the thread stays internal, and the dialog names it.
-- [ ] An edit in one version changes nothing in the other.
+Moved to [part 6](after-12-report-and-agent.md#6-clients-text) of the new plan.
 
 ### 10. Preview and checks
 
-Touches `crates/report/` (new `checks.rs`), `crates/service/src/reports.rs`, `crates/api/`, `web/src/report/`, `web/src/ui/`, `web/src/text/en.json`, `tests/`.
-
-- **"Export"** on the report page opens the preview of 8.10 with the real file, and replaces the button of 4. PowerPoint, PDF and the slides stay disabled there and say why.
-- Beside a client's file, only for this editor, and without other people's private cards:
-  - **Hidden words:** the title or a measured value with its unit of a card that the client doesn't see, found in the text.
-  - **Gaps:** 30 s or more without samples, or left out, that no public card explains. It offers a neutral sentence, which one click adds to the text of that run.
-  - **Facts to compare the text with:** for each run, broken limits, time left out, and confirmed causes that the client doesn't see.
-
-Done when:
-
-- [ ] A hidden title in an edited sentence and an unexplained gap are found, and a report without either gives no warning.
-- [ ] A report that says "all limits kept", while a hidden confirmed card makes a run invalid, shows that card beside it.
-- [ ] The preview and the file have the same text, and nothing of the checks is in either. A viewer can't get them.
+Not planned. The possibilities are in [later.md](../later.md#before-the-first-client-gets-a-login).
 
 ### 11. Tools and skill for an agent
 
-Touches `crates/mcp/`, `crates/service/src/reports.rs`, `skills/`, `scripts/skills.mjs`, `tests/`.
-
-- **`get_report_context`** gives one version: its paragraphs with their IDs and cards, the results of the runs, and broken limits without a cause that this version may name. For those, it tells the agent to say nothing about why, and not that there is no cause.
-- **`save_report`** writes or updates the report, and takes better wording for paragraphs by their ID, by the rules of 7. It can't add paragraphs or change what they rest on. Edited ones are refused.
-- **The client version** takes only a token with `public_only`, whose person can edit. These two tools are the only place where such a token gets run results or writes anything. The internal version takes only a token without.
-- **The skill `write-report`** says how, with a fresh session for the client's version, and is tested like the others.
-
-Done when:
-
-- [ ] The walk of task 11 covers both tools, and the client context passes the leak test.
-- [ ] A fresh agent goes from files to the internal report only through MCP. After a person published the finding, another one with a `public_only` token words the client's.
+Moved to [part 10](after-12-report-and-agent.md#10-report-tools) and [part 11](after-12-report-and-agent.md#11-plugin) of the new plan.
 
 ## Out of scope
 
