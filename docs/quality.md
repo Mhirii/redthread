@@ -25,7 +25,7 @@ Also:
 - Replaying the op log always gives the stored board
 - Every old format of the op log still reads, from files that are never edited ([domain.md](domain.md#core-schema))
 - Three real runs, kept outside the repo and run locally only
-- Board tests in Playwright on Chromium, Firefox and WebKit
+- Board tests in Playwright on Chromium. Firefox and WebKit come back for v0.
 - Visual checks of every screen in every theme that is built: Casebook first, all three for v0. The checks below that name themes follow the same rule.
 - Every pair in `contrast.json` meets its value, in every theme that is built
 - An automatic accessibility check on every screen and theme finds nothing. Cards faded by search or selection are excluded.
@@ -84,14 +84,13 @@ A new push cancels the run still going for the same pull request. Changes to doc
 
 **Heavy set, local**
 
-- Playwright on Chromium, Firefox and WebKit, in every theme that is built. Playwright's WebKit covers Safari's engine without a Mac.
+- Playwright on Chromium, in every theme that is built
 - The multi-replica test
 - The storage tests against both S3 implementations, RustFS and SeaweedFS (`node scripts/storage.mjs`)
 - Two servers behind round-robin and two workers, one killed while it reads and one while it analyzes, and two people on one board while one server stops (`node scripts/replicas.mjs`)
 - The idle board test
-- Benchmarks (warning only, see below)
 
-`just merge-check` posts its result and the benchmark numbers on the pull request, tied to the exact commit. A newer commit makes the result out of date.
+`just merge-check` posts its result on the pull request, tied to the exact commit. A newer commit makes the result out of date.
 
 **Release set, local**
 
@@ -110,10 +109,12 @@ A new push cancels the run still going for the same pull request. Changes to doc
 
 **Benchmarks**
 
+Not part of a check before v0. `node scripts/benchmark.mjs` prints the table.
+
 - Always compare like with like: the same JTL, the same operations, on `main` and on the branch, on the same machine, one after the other. The JTL is generated once with a fixed seed and never changes.
 - A new feature gets its own benchmark. It doesn't count against the existing ones.
 - Opening a board of 200 cards is timed from the request to the first event, on a real server with a database of its own.
-- **Slower is a warning, not a failure.** The numbers show on the pull request. If the cost is expected, merge.
+- **Slower is a warning, not a failure.** If the cost is expected, merge.
 - **One hard limit:** the time to parse a 2 GB JTL. It runs on the tag workflow. Set it to twice the first time measured there, once the parser works.
 - Frame rate can't be measured in CI, because the machines have no GPU. Check the fps targets in [frontend.md](frontend.md) by hand on an old laptop before each release. An idle board drawing nothing is a normal test, and it can fail.
 

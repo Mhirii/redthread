@@ -134,6 +134,7 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | `just check` needs Docker | Login is tested on a real Postgres |
 | A written and approved plan before any code | Keeps scope tight |
 | Heavy checks run locally, GitHub runs a short set | Limited free CI minutes |
+| Before v0, browser tests run only in Chromium, and no speed test runs before a merge | Both cost minutes before every merge, for a tool without users yet |
 | Slower benchmarks warn, they don't fail | A feature may be worth its cost |
 | Only synthetic data in the repo | Potentially sensitive data must never leak |
 | No hook that blocks edits to tests, lint settings or CI files | Such changes are often wanted, and the pull request review catches the bad ones |

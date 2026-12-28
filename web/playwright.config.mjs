@@ -5,12 +5,6 @@ if (!baseURL) {
   throw new Error("Run `node scripts/e2e.mjs`, which starts the server these tests need.");
 }
 
-const browsers = {
-  chromium: devices["Desktop Chrome"],
-  firefox: devices["Desktop Firefox"],
-  webkit: devices["Desktop Safari"],
-};
-
 export default defineConfig({
   testDir: "e2e",
   outputDir: "test-results",
@@ -19,5 +13,6 @@ export default defineConfig({
   retries: 0,
   reporter: "list",
   use: { baseURL, trace: "retain-on-failure" },
-  projects: Object.entries(browsers).map(([name, device]) => ({ name, use: device })),
+  // The only browser before v0. See docs/decisions.md.
+  projects: [{ name: "chromium", use: devices["Desktop Chrome"] }],
 });

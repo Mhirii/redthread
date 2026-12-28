@@ -1,7 +1,7 @@
 // The browser tests, against the real binary with the built front end inside it: a release build
 // run from a folder of its own, on a free port, with a throwaway database and bucket on the shared Postgres and S3.
-// Arguments go to Playwright. Install its browsers once with:
-// `pnpm --dir web exec playwright install chromium firefox webkit`
+// Arguments go to Playwright. Install its browser once with:
+// `pnpm --dir web exec playwright install chromium`
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { copyFileSync, mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
