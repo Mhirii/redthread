@@ -364,6 +364,14 @@ fn the_thread_name_gives_the_group() {
     assert_eq!(ping("Buyers"), "Buyers > ping");
     assert_eq!(ping("Off 1-1"), "UnknownGroup");
     assert_eq!(ping("Nobody 1-1"), "UnknownGroup");
+
+    let matcher = Matcher::new(&script);
+    assert_eq!(matcher.injector("10.0.0.7-Buyers 1-12"), Some("10.0.0.7"));
+    let named = matcher.injector("node-a.example.test:1099-Sellers 2-1");
+    assert_eq!(named, Some("node-a.example.test:1099"));
+    for none in ["Buyers 1-12", "Buyers", "Nobody 1-1", "node-a-Nobody 1-1"] {
+        assert_eq!(matcher.injector(none), None, "{none}");
+    }
 }
 
 #[test]

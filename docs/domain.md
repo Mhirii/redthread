@@ -368,4 +368,41 @@ pub struct Figures {
     pub length: Millis, // how long the test ran in this part
     pub percentiles: BTreeMap<Percentile, Millis>,
 }
+
+pub enum PhaseKind { RampUp, Steady, Step, Climb, RampDown }
+
+pub struct Phase {
+    pub kind: PhaseKind,
+    pub window: TimeWindow,
+    pub users: u64, // on a level how many there are, else the most at one time
+}
+
+/// Whether the script or the active threads gave the phases.
+pub enum PhaseSource { Plan, OffPlan, Threads, Unknown }
+
+pub struct Phases {
+    pub phases: Vec<Phase>, // one after the other, over the whole run
+    pub source: PhaseSource,
+}
+
+/// A time in which nearly everything failed.
+pub struct Outage { pub window: TimeWindow }
+
+pub enum Cause { Request(ElementId), Outage(TimeWindow) }
+
+/// Failures that go back to an earlier one in their thread, or to an outage.
+pub struct Attributed {
+    pub cause: Cause,
+    pub cause_at: Timestamp, // the 10 s in which it failed
+    pub element: ElementId,  // a request or a user action
+    pub at: Timestamp,       // the 10 s in which these failures start
+    pub failures: u64,
+    pub is_guess: bool, // too few cases to confirm that one needs the other
+}
+
+pub struct Cascades {
+    pub outages: Vec<Outage>,
+    pub attributed: Vec<Attributed>,
+    pub skipped: Vec<Skipped>, // what never ran because of a failure
+}
 ```

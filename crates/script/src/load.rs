@@ -32,6 +32,20 @@ pub(crate) fn load(id: ElementId, group: &Element, variables: &Variables) -> Gro
     }
 }
 
+/// Whether the command line may have given another load than [`load`] says.
+pub(crate) fn may_differ(group: &Element, variables: &Variables) -> bool {
+    let is_scheduled = group.text("ThreadGroup.scheduler") == Some("true");
+    let schedule = ["ThreadGroup.delay", "ThreadGroup.duration"];
+    let schedule = schedule.into_iter().filter(|_| is_scheduled);
+    let mut settings = ["ThreadGroup.num_threads", "ThreadGroup.ramp_time"]
+        .into_iter()
+        .chain(schedule);
+    settings.any(|name| {
+        let written = group.text(name).unwrap_or_default();
+        variables.resolve(written).is_some() && variables.resolve_fixed(written).is_none()
+    })
+}
+
 fn shape(group: &Element, variables: &Variables) -> LoadShape {
     let written = |name: &str| group.text(name).unwrap_or_default();
     let seconds = |name: &str| variables.setting(written(name), seconds);

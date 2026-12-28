@@ -48,7 +48,10 @@ Login fails, the token is empty, and the next thirty requests return 401. The bo
 - Attribute a failure to an earlier one only within the same thread and iteration, and only along a dependency. One exception: a request that doesn't run every time, such as a login in a Once Only Controller, counts with its last run in the thread.
 - The JTL doesn't record the iteration, so infer it from sample order within a thread. A row that comes at or before the previous one in the script starts a new iteration, except when a loop repeats it, or a controller mixes the order and it hasn't run yet. A loop repeats up to its count. One that the command line can change, as in `${__P(loops,1)}`, counts as unknown. After an error that starts the next loop, so does the next row.
 - Two iterations look like one when nothing in the rows shows where the first ends, as in a script that is only a loop of unknown length, or only an Interleave or Random Controller.
-- Don't attribute when unrelated requests fail at the same time. That looks like a general outage, not a cascade.
+- **A dependency counts** when the [self-check](#self-check) finds it consistent. With too few cases to tell it counts as a guess. It doesn't when it is contradicted, or when the request fails anyway.
+- A failure goes back to the first one of its chain. If several count, the earliest does.
+- A failed user action goes under the first failed request inside it, and whatever that one goes back to.
+- Don't attribute when unrelated requests fail at the same time. That is a **general outage**: 30 s in which at least 3 requests fail at 20% or more, and at least half of all that have 3 or more samples. Samples that needed a failed one count neither as failed nor as run. The 30 s can begin in any 10 s, and the 10 s at both ends in which all is well are cut off. The outage goes on while more than half of the requests that still have 3 samples fail, and while nothing starts because everyone waits for an answer. What fails later for a value lost in an outage goes under it.
 - SLA error rates still use every failed request. Show the rate without consequences next to it, never instead of it.
 
 ## Self-check

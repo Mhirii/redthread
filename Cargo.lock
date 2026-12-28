@@ -4049,6 +4049,7 @@ dependencies = [
  "redthread-ingest",
  "redthread-script",
  "redthread-testgen",
+ "serde_json",
  "tempfile",
  "thiserror",
  "tokio",

@@ -256,6 +256,18 @@ pub struct Matcher {
     chosen: HashMap<String, Rc<Found>>,
 }
 
+/// Of `<injector>-<group name> <group number>-<thread number>`, all before the numbers and the first
+/// one.
+fn name_and_number(thread: &str) -> (&str, Option<u32>) {
+    let digits = |text: &str| text.parse::<u32>().ok();
+    let split = thread.rsplit_once(' ').and_then(|(name, numbers)| {
+        let (group, thread) = numbers.split_once('-')?;
+        digits(thread)?;
+        Some((name, digits(group)))
+    });
+    split.unwrap_or((thread, None))
+}
+
 impl Matcher {
     pub fn new(script: &Script) -> Self {
         let mut matcher = Self {
@@ -532,16 +544,25 @@ impl Matcher {
         self.labels
     }
 
+    /// What JMeter puts before the name of a thread when it writes the results of several injectors
+    /// into one file.
+    pub fn injector<'t>(&self, thread: &'t str) -> Option<&'t str> {
+        let (name, _) = name_and_number(thread);
+        let is_group = |name: &str| {
+            let mut groups = self.groups.iter().map(|group| &group.name);
+            groups.any(|group| !group.is_open() && group.fits(name, &self.work))
+        };
+        if name.len() > LONGEST || is_group(name) {
+            return None;
+        }
+        let mut ends = name.rmatch_indices('-').map(|(at, _)| at);
+        ends.find(|at| is_group(&name[at + 1..]))
+            .map(|at| &name[..at])
+    }
+
     /// The groups that a thread name can mean.
     fn scope(&mut self, thread: &str) -> usize {
-        // `<injector>-<group name> <group number>-<thread number>`
-        let digits = |text: &str| text.parse::<u32>().ok();
-        let split = thread.rsplit_once(' ').and_then(|(name, numbers)| {
-            let (group, thread) = numbers.split_once('-')?;
-            digits(thread)?;
-            Some((name, digits(group)))
-        });
-        let (name, number) = split.unwrap_or((thread, None));
+        let (name, number) = name_and_number(thread);
         let named = |by: fn(&Group) -> &Pattern, open: bool| -> Vec<u32> {
             let fits = |&group: &u32| {
                 let group = &self.groups[group as usize];

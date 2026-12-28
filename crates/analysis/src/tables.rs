@@ -71,6 +71,7 @@ pub(crate) struct Held {
     pub code: Option<Rc<str>>,
     pub success: bool,
     pub thread: Option<Rc<str>>,
+    pub injector: Option<Rc<str>>,
     pub all_threads: Option<u32>,
     pub group_threads: Option<u32>,
     pub bytes: Option<u64>,
@@ -94,6 +95,7 @@ pub(crate) struct Rows {
     code: StringBuilder,
     success: BooleanBuilder,
     thread: StringBuilder,
+    injector: StringBuilder,
     all_threads: UInt32Builder,
     group_threads: UInt32Builder,
     bytes: UInt64Builder,
@@ -126,6 +128,7 @@ impl Rows {
         self.code.append_option(held.code.as_deref());
         self.success.append_value(held.success);
         self.thread.append_option(held.thread.as_deref());
+        self.injector.append_option(held.injector.as_deref());
         self.all_threads.append_option(held.all_threads);
         self.group_threads.append_option(held.group_threads);
         self.bytes.append_option(held.bytes);
@@ -140,7 +143,7 @@ impl Columns for Rows {
     }
 
     fn take(&mut self) -> Result<RecordBatch, ArrowError> {
-        let columns: [(&str, ArrayRef, bool); 18] = [
+        let columns: [(&str, ArrayRef, bool); 19] = [
             ("file", Arc::new(self.file.finish()), false),
             ("row", Arc::new(self.row.finish()), false),
             ("line", Arc::new(self.line.finish()), false),
@@ -154,6 +157,7 @@ impl Columns for Rows {
             ("code", Arc::new(self.code.finish()), true),
             ("success", Arc::new(self.success.finish()), false),
             ("thread", Arc::new(self.thread.finish()), true),
+            ("injector", Arc::new(self.injector.finish()), true),
             ("all_threads", Arc::new(self.all_threads.finish()), true),
             ("group_threads", Arc::new(self.group_threads.finish()), true),
             ("bytes", Arc::new(self.bytes.finish()), true),

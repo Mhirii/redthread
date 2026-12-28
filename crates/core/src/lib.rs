@@ -15,7 +15,10 @@ mod time;
 mod typescript;
 
 pub use access::{NotAnId, ProjectId, Role, SessionId, UnknownRole, UserId, WorkspaceId};
-pub use analysis::{Figures, NotAPercentile, Percentile, SampleKind, SampleOf};
+pub use analysis::{
+    Attributed, Cascades, Cause, Figures, NotAPercentile, Outage, Percentile, Phase, PhaseKind,
+    PhaseSource, Phases, SampleKind, SampleOf,
+};
 pub use board::*;
 pub use campaign::{BadName, MAX_NAME_LENGTH, RunKind, UnknownRunKind, clean_name};
 pub use dependency::{

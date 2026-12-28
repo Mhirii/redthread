@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{ElementId, Millis, Ratio};
+use crate::{ElementId, Millis, Ratio, Skipped, TimeWindow, Timestamp};
 
 /// Whether a row stands for one request or for a whole user action. They never add up, because
 /// the row of a user action holds the time of its requests.
@@ -93,4 +93,88 @@ impl Figures {
         let thousandths = u128::from(self.samples) * 1_000_000 / u128::from(self.length.0.max(1));
         u64::try_from(thousandths).unwrap_or(u64::MAX)
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PhaseKind {
+    /// Before the first level.
+    RampUp,
+    /// The only level.
+    Steady,
+    /// One of several levels.
+    Step,
+    /// Between two levels, up or down, or up from the last one.
+    Climb,
+    /// After the last level.
+    RampDown,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Phase {
+    pub kind: PhaseKind,
+    pub window: TimeWindow,
+    /// How many there are on a level, and the most at one time in all other phases.
+    pub users: u64,
+}
+
+/// What the phases of a run go by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PhaseSource {
+    /// The load in the script.
+    Plan,
+    /// The active threads, because the test didn't follow its script.
+    OffPlan,
+    /// The active threads, because the script doesn't say enough.
+    Threads,
+    /// Neither is known, so the whole run is one phase.
+    Unknown,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Phases {
+    /// One after the other, over the whole run.
+    pub phases: Vec<Phase>,
+    pub source: PhaseSource,
+}
+
+/// A time in which nearly everything failed, so nothing says that one request took others along.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Outage {
+    pub window: TimeWindow,
+}
+
+/// What failed first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Cause {
+    Request(ElementId),
+    /// The window of an [`Outage`].
+    Outage(TimeWindow),
+}
+
+/// Failures that go back to an earlier one in their thread, or to an outage. Those of a user
+/// action go back to the first request that failed in it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Attributed {
+    pub cause: Cause,
+    /// The start of the 10 s in which it failed.
+    pub cause_at: Timestamp,
+    pub element: ElementId,
+    /// The start of the 10 s in which these failures start.
+    pub at: Timestamp,
+    /// Never 0.
+    pub failures: u64,
+    /// The results have too few cases to confirm that one needs the other.
+    pub is_guess: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Cascades {
+    /// In the order of time.
+    pub outages: Vec<Outage>,
+    pub attributed: Vec<Attributed>,
+    /// What never ran because of a failure.
+    pub skipped: Vec<Skipped>,
 }

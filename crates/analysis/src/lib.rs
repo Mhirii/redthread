@@ -1,7 +1,10 @@
 //! Aggregates, SLA checks and detection. The only crate using DataFusion.
 
+mod cascades;
 mod error;
 mod figures;
+mod phases;
+mod read;
 mod rows;
 mod run;
 mod tables;

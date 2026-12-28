@@ -2,14 +2,13 @@
 
 use std::collections::BTreeMap;
 
-use datafusion::arrow::array::{Array, AsArray};
-use datafusion::arrow::compute::cast;
-use datafusion::arrow::datatypes::{DataType, Int64Type};
+use datafusion::arrow::array::{Array, Int64Array};
 use datafusion::arrow::record_batch::RecordBatch;
 use datafusion::common::ScalarValue;
 use redthread_core::{Figures, Millis, Percentile, SampleKind, SampleOf, TimeWindow};
 
-use crate::run::BUCKET;
+use crate::read::{integers, texts};
+use crate::run::{down_to_bucket, up_to_bucket};
 use crate::{Error, Run};
 
 /// How numbers are worked out. Tools disagree on percentiles, so a campaign chooses one.
@@ -43,8 +42,8 @@ impl Method for DefaultMethod {
         part: TimeWindow,
         percentiles: &[Percentile],
     ) -> Result<Vec<Figures>, Error> {
-        let start = part.start().as_millis().div_euclid(BUCKET) * BUCKET;
-        let end = -(-part.end().as_millis()).div_euclid(BUCKET) * BUCKET;
+        let start = down_to_bucket(part.start().as_millis());
+        let end = up_to_bucket(part.end().as_millis());
         let at = |time| ScalarValue::TimestampMillisecond(Some(time), Some("UTC".into()));
         let values = vec![("start", at(start)), ("end", at(end))];
         let table = run.context.sql(QUERY).await?.with_param_values(values)?;
@@ -83,18 +82,13 @@ struct Line {
 }
 
 fn lines(batch: &RecordBatch) -> Result<Vec<Line>, Error> {
-    let text = |column: usize| cast(batch.column(column), &DataType::Utf8);
-    let number = |column: usize| cast(batch.column(column), &DataType::Int64);
-    let (kinds, elements, labels) = (text(0)?, text(1)?, text(2)?);
-    let (kinds, elements, labels) = (
-        kinds.as_string::<i32>(),
-        elements.as_string::<i32>(),
-        labels.as_string::<i32>(),
+    let (kinds, elements, labels) = (texts(batch, 0)?, texts(batch, 1)?, texts(batch, 2)?);
+    let (elapsed, samples, failures) = (
+        integers(batch, 3)?,
+        integers(batch, 4)?,
+        integers(batch, 5)?,
     );
-    let (elapsed, samples, failures) = (number(3)?, number(4)?, number(5)?);
-    let count = |column: &dyn Array, row: usize| {
-        u64::try_from(column.as_primitive::<Int64Type>().value(row)).unwrap_or(0)
-    };
+    let count = |column: &Int64Array, row: usize| u64::try_from(column.value(row)).unwrap_or(0);
     let line = |row: usize| {
         let of = if elements.is_valid(row) {
             let id = elements.value(row).parse();

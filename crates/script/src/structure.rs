@@ -9,7 +9,7 @@ use sha2::{Digest, Sha256};
 use crate::Error;
 use crate::assertions::{check, is_assertion, results};
 use crate::flow::{Flow, flow};
-use crate::load::load;
+use crate::load::{load, may_differ};
 use crate::uses::{Attached, Found, Given, Use, uses};
 use crate::variables::Variables;
 
@@ -31,6 +31,11 @@ pub struct Script {
     pub elements: Vec<ScriptElement>,
     /// One for each enabled thread group.
     pub load: Vec<GroupLoad>,
+    /// The thread groups whose users or times are the default of a property. The command line may
+    /// have given others.
+    pub load_may_differ: Vec<ElementId>,
+    /// JMeter starts each thread group when the one before it has ended.
+    pub one_group_at_a_time: bool,
     /// The enabled ones. What a module or include runs brings its own, once per place.
     pub assertions: Vec<Assertion>,
     /// What each request does with variables, in the order of the script.
@@ -69,6 +74,10 @@ impl Script {
     /// `included` holds the files that Include Controllers name. A path in a script is never
     /// opened: only its file name counts.
     pub fn new(jmx: &Jmx, included: &[(String, Jmx)]) -> Result<Self, Error> {
+        let one_group_at_a_time = jmx
+            .elements
+            .iter()
+            .any(|element| element.text("TestPlan.serialize_threadgroups") == Some("true"));
         let mut builder = Builder {
             main: jmx,
             included,
@@ -85,6 +94,8 @@ impl Script {
             script: Self {
                 elements: Vec::new(),
                 load: Vec::new(),
+                load_may_differ: Vec::new(),
+                one_group_at_a_time,
                 assertions: Vec::new(),
                 uses: Vec::new(),
                 given: Vec::new(),
@@ -181,6 +192,9 @@ impl<'a> Builder<'a> {
         let mut script = self.script;
         for (id, group) in self.groups {
             script.load.push(load(id, group, &self.variables));
+            if may_differ(group, &self.variables) {
+                script.load_may_differ.push(id);
+            }
         }
         for (on, element) in self.checks {
             script.assertions.push(Assertion {

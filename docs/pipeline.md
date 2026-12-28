@@ -130,7 +130,10 @@ The numbers above are only examples.
 
 Nothing is excluded. Some problems only show during ramp-up: cold caches, slow autoscaling, connection storms.
 
-- Split each run into phases: ramp-up, steady load, ramp-down, and each step of a stress test. Read them from the JMX, check them against the active threads in the JTL, and let the user drag the boundaries on a chart.
+- A **level** is 60 s or more in which the users change by at most 1% of the peak. It goes on while no more than 5% of its users are lost, because threads die. Three or more in a row that each rise by less than 5% of the peak are a slow climb, and only the last counts.
+- The phases of a run are the ramp-up before the first level, each level, each climb between two, and the ramp-down after the last. If the users still rise after it, that is a climb too. One level is called steady load, several are steps. Without a level, the time from the first to the last 95% of the peak counts as one.
+- The load of the main thread groups in the JMX gives them, checked against the active threads in the JTL. If the threads are more than 30 s off plan, they win and the output says so. Without a usable plan, they decide alone. That is so when a property sets the load, when loops end the test, or when the groups run one after the other. Without either, the run is one phase.
+- Phases start and end on whole buckets of 10 s. A ramp-up or ramp-down of a single one joins the level next to it. They don't leave gaps, and the user can drag the boundaries on a chart.
 - Detection runs on every phase. Symptoms say which phase they belong to.
 - The SLA verdict covers the whole run, with the result per phase next to it. If steady load passes and ramp-up fails, the report says exactly that.
 - Never compare phases as if they were the same. Ramp-up is compared with the baseline's ramp-up.
