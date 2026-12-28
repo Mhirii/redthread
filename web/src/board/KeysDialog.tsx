@@ -2,29 +2,38 @@ import { Dialog } from "@base-ui/react/dialog";
 
 import { useRef } from "react";
 
+import type { Parts } from "../api/board";
 import { isLow, useEffects } from "../state/effects";
 import { text } from "../text/en";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
 import { KeyHint } from "../ui/KeyHint";
 import { Toggle } from "../ui/Toggle";
+import { useBackend } from "./backend";
 
 const words = text.board.keysList;
 
 const COMMAND = navigator.platform.startsWith("Mac") ? words.command : words.control;
 
-const KEYS = [
+type Key = {
+  does: string;
+  keys: string[];
+  /** Only for a board that has it. */
+  part?: keyof Parts;
+};
+
+const KEYS: Key[] = [
   { does: words.move, keys: ["←", "↑", "→", "↓"] },
   { does: words.problem, keys: [words.pageDown, words.pageUp] },
   { does: words.links, keys: [words.enter] },
   { does: words.fan, keys: ["F"] },
-  { does: words.connect, keys: ["C"] },
-  { does: words.nudge, keys: [words.alt, words.arrows] },
-  { does: words.new, keys: ["N"] },
-  { does: words.review, keys: ["A", "D", "S"] },
-  { does: words.paste, keys: [COMMAND, "V"] },
-  { does: words.undo, keys: [COMMAND, "Z"] },
-  { does: words.redo, keys: [COMMAND, words.shift, "Z"] },
+  { does: words.connect, keys: ["C"], part: "change" },
+  { does: words.nudge, keys: [words.alt, words.arrows], part: "change" },
+  { does: words.new, keys: ["N"], part: "change" },
+  { does: words.review, keys: ["A", "D", "S"], part: "ai" },
+  { does: words.paste, keys: [COMMAND, "V"], part: "files" },
+  { does: words.undo, keys: [COMMAND, "Z"], part: "change" },
+  { does: words.redo, keys: [COMMAND, words.shift, "Z"], part: "change" },
   { does: words.find, keys: ["/"] },
   { does: words.zoom, keys: ["+", "-", "0"] },
   { does: words.list, keys: ["?"] },
@@ -54,6 +63,7 @@ type Props = { open: boolean; onOpen: (open: boolean) => void };
 /** The button that lists all keys, and the list. */
 export function KeysDialog({ open, onOpen }: Props) {
   const list = useRef<HTMLDivElement>(null);
+  const { parts } = useBackend();
   return (
     <Dialog.Root open={open} onOpenChange={onOpen}>
       <Dialog.Trigger render={<Button />}>{words.open}</Dialog.Trigger>
@@ -71,7 +81,7 @@ export function KeysDialog({ open, onOpen }: Props) {
               <Dialog.Close render={<IconButton icon="close" label={words.close} />} />
             </div>
             <dl className="mt-3 grid gap-3">
-              {KEYS.map(({ does, keys }) => (
+              {KEYS.filter(({ part }) => !part || parts[part]).map(({ does, keys }) => (
                 <div key={does} className="flex items-center gap-4">
                   <dt className="flex w-44 flex-none gap-1.5">
                     {keys.map((key) => (

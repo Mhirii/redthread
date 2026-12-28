@@ -23,7 +23,7 @@ if (!pull) stop(`No open pull request for ${branch}.`);
 if (pull.headRefOid !== commit) stop(`${pull.url} isn't at ${commit}. Push first.`);
 
 const checks = await runChecks();
-const numbers = benchmark();
+const numbers = await benchmark();
 if (cleanCommit() !== commit) stop("The commit changed during the checks. Run them again.");
 const passed = checks.every(({ result }) => result === "passed");
 const verdict = passed ? "passed" : "failed";

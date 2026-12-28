@@ -121,6 +121,13 @@ export function useCamera(all: Box, onLook: (view: View) => void) {
     };
   }, []);
 
+  // The first problem on an empty board, which nobody has looked at yet.
+  const isEmpty = all.width === 0;
+  const onFirst = useEffectEvent(onResize);
+  useEffect(() => {
+    if (!isEmpty) onFirst();
+  }, [isEmpty]);
+
   return {
     frame,
     canvas,

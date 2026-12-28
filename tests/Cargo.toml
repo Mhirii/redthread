@@ -7,6 +7,10 @@ publish.workspace = true
 autotests = false
 
 [[test]]
+name = "at_once"
+path = "at_once.rs"
+
+[[test]]
 name = "architecture"
 path = "architecture.rs"
 
@@ -21,6 +25,10 @@ path = "files.rs"
 [[test]]
 name = "front_end"
 path = "front_end.rs"
+
+[[test]]
+name = "leaks"
+path = "leaks.rs"
 
 [[test]]
 name = "live"
@@ -61,6 +69,18 @@ path = "sessions.rs"
 [[test]]
 name = "storage"
 path = "storage.rs"
+
+[[test]]
+name = "talk"
+path = "talk.rs"
+
+[[test]]
+name = "undo"
+path = "undo.rs"
+
+[[example]]
+name = "open_board"
+path = "examples/open_board.rs"
 
 [dependencies]
 jiff.workspace = true

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 
-import { fakeApi, fakeReport } from "../api/fake";
+import { DEMO_PARTS, fakeApi, fakeReport } from "../api/fake";
 import { demoQuery, reportQuery } from "../api/queries";
 import type { Report, ReportApi, Version } from "../api/report";
 import { BoardBackend } from "../board/backend";
@@ -67,7 +67,9 @@ function DemoReport() {
   if (!campaign.data || !report.data) return <LoadingScreen now={words.loading} />;
   const isUpdate = report.data.written !== null;
   return (
-    <BoardBackend value={{ api: () => fakeApi(board), key: demoQuery(board).queryKey }}>
+    <BoardBackend
+      value={{ api: () => fakeApi(board), key: demoQuery(board).queryKey, parts: DEMO_PARTS }}
+    >
       <ReportPage
         campaign={campaign.data}
         report={report.data}

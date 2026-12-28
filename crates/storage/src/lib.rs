@@ -7,6 +7,7 @@ mod campaigns;
 mod corrections;
 mod files;
 mod live;
+mod messages;
 mod objects;
 mod projects;
 pub mod queue;

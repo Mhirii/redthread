@@ -15,7 +15,7 @@ import { Select } from "../ui/Select";
 import { SidePanel } from "../ui/SidePanel";
 import { Tabs } from "../ui/Tabs";
 import { TextField } from "../ui/TextField";
-import { useActions, useTalk, type useWork } from "./backend";
+import { useActions, useBackend, useTalk, type useWork } from "./backend";
 import { type Detail, shownWith } from "./detail";
 import { isWaiting, isWorking } from "./jobs";
 import { Answer, AskTheAi, Suggested } from "./PanelAsks";
@@ -144,7 +144,8 @@ function Unseen({
 }: {
   detail: Detail;
   asked: boolean;
-  onCheck: () => void;
+  /** Null on a board that can't be changed. */
+  onCheck: (() => void) | null;
 }) {
   const { check } = words;
   const { outdated } = detail;
@@ -158,7 +159,7 @@ function Unseen({
   const reason = outdated ?? blocked;
   if (!reason) return null;
   const [title, why] = lines[reason];
-  const helps = reason === "changed" || reason === "unchecked";
+  const helps = onCheck && (reason === "changed" || reason === "unchecked");
   return (
     <div className="mt-3">
       <Notice
@@ -237,6 +238,7 @@ export function CardPanel({
   const { ai, onFiles, edit: editFile, onEditProblem, onDecide } = props;
   const { showTab, showFile } = useBoardState();
   const { change } = useActions();
+  const { parts } = useBackend();
   const { talk } = useTalk(detail.id);
   const { work, ask: askAi, stop } = ai;
   const { ask, dialog } = useConfirm();
@@ -246,6 +248,8 @@ export function CardPanel({
   /** What was pressed goes away once it is done. */
   const pressed = useRef(false);
   const { id, kind, level, title, body, suggested, proposal } = detail;
+  /** Its words can't be changed here. */
+  const fixed = suggested || !parts.change;
   const { saved } = words;
   const home = campaign.board.nodes[id]?.home;
 
@@ -371,7 +375,7 @@ export function CardPanel({
         </>
       }
       end={
-        suggested ? null : (
+        fixed ? null : (
           <span data-level="">
             <Select
               label={levels.label}
@@ -396,11 +400,10 @@ export function CardPanel({
         <div className="pb-3">
           <div className="title mt-1 text-2xl">
             {detail.amount ? <p className="text-3xl">{detail.amount}</p> : null}
-            {suggested ? (
+            {fixed ? (
               <p className="wrap-anywhere">{title}</p>
             ) : (
               <InPlace
-                key={`${title}-title`}
                 label={words.title}
                 value={title}
                 placeholder={words.noTitle}
@@ -412,11 +415,10 @@ export function CardPanel({
             )}
           </div>
           <div className="mt-1 -mx-1.5 max-h-50 overflow-y-auto px-1.5 text-lg text-ink-muted">
-            {suggested ? (
+            {fixed ? (
               <p className="wrap-anywhere">{body}</p>
             ) : (
               <InPlace
-                key={`${body}-text`}
                 lines
                 label={words.text}
                 value={body}
@@ -428,27 +430,29 @@ export function CardPanel({
               />
             )}
           </div>
-          <Unseen detail={detail} asked={askedForClient} onCheck={check} />
+          <Unseen detail={detail} asked={askedForClient} onCheck={parts.change ? check : null} />
           {detail.checkAgain === null ? null : (
             <div className="mt-3">
               <Notice
                 tone="look"
                 title={text.board.adding.again.title}
                 actions={
-                  <Button
-                    onClick={() => {
-                      decide({ type: "confirmed" });
-                    }}
-                  >
-                    {text.board.adding.again.still}
-                  </Button>
+                  parts.change ? (
+                    <Button
+                      onClick={() => {
+                        decide({ type: "confirmed" });
+                      }}
+                    >
+                      {text.board.adding.again.still}
+                    </Button>
+                  ) : null
                 }
               >
                 {fill(text.board.adding.again.why, { name: detail.checkAgain })}
               </Notice>
             </div>
           )}
-          {proposal ? (
+          {proposal && parts.change ? (
             <Suggested
               stale={detail.stale}
               onDecide={(accepted) => {
@@ -457,17 +461,16 @@ export function CardPanel({
               }}
             />
           ) : null}
-          <Decisions detail={detail} onDecide={decide} />
-          {kind === "open_question" && !suggested ? (
+          {parts.change ? <Decisions detail={detail} onDecide={decide} /> : null}
+          {kind === "open_question" && !fixed ? (
             <Answer
-              key={detail.answer}
               answer={detail.answer}
               onSave={(answer) => {
                 act([{ type: "answer_question", id, text: answer }], words.question.saved);
               }}
             />
           ) : null}
-          {suggested || kind === "note" ? null : (
+          {suggested || kind === "note" || !parts.ai ? null : (
             <AskTheAi
               job={recheck}
               onRecheck={() => {
@@ -491,7 +494,7 @@ export function CardPanel({
         onChoose={showTab}
         tabs={[
           {
-            value: "evidence",
+            value: "evidence" as const,
             name: FIRST_TAB[kind] ?? words.tab.evidence,
             content: (
               <>
@@ -500,21 +503,25 @@ export function CardPanel({
                   shown={opened.file}
                   onShow={showFile}
                   onOpen={onOpen}
-                  onConnect={onConnect}
-                  onFiles={onFiles}
-                  edit={{
-                    // Both buttons go away once the file is checked.
-                    onRight: (file) => {
-                      pressed.current = true;
-                      editFile.onRight(file);
-                    },
-                    onChange: (file) => {
-                      pressed.current = true;
-                      editFile.onChange(file);
-                    },
-                  }}
+                  onConnect={parts.change ? onConnect : null}
+                  onFiles={parts.files ? onFiles : null}
+                  edit={
+                    parts.change && parts.files
+                      ? {
+                          // Both buttons go away once the file is checked.
+                          onRight: (file) => {
+                            pressed.current = true;
+                            editFile.onRight(file);
+                          },
+                          onChange: (file) => {
+                            pressed.current = true;
+                            editFile.onChange(file);
+                          },
+                        }
+                      : null
+                  }
                 />
-                {home ? (
+                {home && parts.change ? (
                   <PartOf
                     campaign={campaign}
                     problem={home.problem}
@@ -531,7 +538,7 @@ export function CardPanel({
             ),
           },
           {
-            value: "discussion",
+            value: "discussion" as const,
             name: words.tab.discussion,
             count: talk.data?.length ?? 0,
             content: (
@@ -557,11 +564,13 @@ export function CardPanel({
             ),
           },
           {
-            value: "history",
+            value: "history" as const,
             name: words.tab.history,
             content: <PanelHistory campaign={campaign} card={id} />,
           },
-        ]}
+        ].filter(
+          ({ value }) => value === "evidence" || parts[value === "history" ? value : "talk"],
+        )}
       />
       {dialog}
     </SidePanel>

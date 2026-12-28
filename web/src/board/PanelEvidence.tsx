@@ -8,6 +8,7 @@ import { Icon } from "../ui/Icon";
 import { PanelPart } from "../ui/SidePanel";
 import { Table } from "../ui/Table";
 import { takesFiles } from "./adding";
+import { useBackend } from "./backend";
 import { Clock } from "./Clock";
 import type { Detail, FileLook, Neighbour } from "./detail";
 import { EvidenceFile, FileSide } from "./EvidenceFile";
@@ -99,7 +100,7 @@ type FilesProps = {
   files: readonly FileLook[];
   shown: string | null;
   onShow: (file: string) => void;
-  edit: FileEdit;
+  edit: FileEdit | null;
 };
 
 function Files({ files, shown, onShow, edit }: FilesProps) {
@@ -114,7 +115,7 @@ function Files({ files, shown, onShow, edit }: FilesProps) {
       <div className="rounded-m border border-border-control bg-surface-file px-3 py-2">
         <EvidenceFile key={large.id} file={large} number={at + 1} />
       </div>
-      <Guessed file={large} edit={edit} />
+      {edit ? <Guessed file={large} edit={edit} /> : null}
       <ul className="mt-2">
         {files.map(({ id, title, body, side }, index) => (
           <li key={id} className="border-t border-border-soft">
@@ -146,7 +147,7 @@ function Files({ files, shown, onShow, edit }: FilesProps) {
 type NeighboursProps = {
   neighbours: readonly Neighbour[];
   onOpen: (card: string) => void;
-  /** Null for a suggestion, which has to be decided on first. */
+  /** Null for a suggestion, which has to be decided on first, and on a board that can't change. */
   onConnect: (() => void) | null;
 };
 
@@ -232,18 +233,20 @@ type Props = {
   shown: string | null;
   onShow: (file: string) => void;
   onOpen: (card: string) => void;
-  onConnect: () => void;
-  onFiles: (files: File[]) => void;
-  edit: FileEdit;
+  /** These three are null on a board that can't be changed that way. */
+  onConnect: (() => void) | null;
+  onFiles: ((files: File[]) => void) | null;
+  edit: FileEdit | null;
 };
 
 export function PanelEvidence({ detail, shown, onShow, onOpen, onConnect, ...props }: Props) {
   const { onFiles, edit } = props;
+  const { parts } = useBackend();
   const { why, bars, failed, values, files, neighbours } = detail;
   const { kind, settle, ruledOut, answer, effort } = detail;
   const shows = [why, bars, settle, ruledOut, answer, effort].some(Boolean);
   const lists = [failed, values, files, neighbours].some(({ length }) => length > 0);
-  const canConnect = !detail.suggested && kind !== "note";
+  const canConnect = onConnect !== null && !detail.suggested && kind !== "note";
   if (!shows && !lists && !canConnect) return <p className="text-ink-muted">{words.files.none}</p>;
   return (
     <>
@@ -259,10 +262,12 @@ export function PanelEvidence({ detail, shown, onShow, onOpen, onConnect, ...pro
           <p className="wrap-anywhere">{ruledOut}</p>
         </PanelPart>
       ) : null}
-      {/* A question is answered above. */}
-      <Facts detail={kind === "open_question" ? { ...detail, answer: "" } : detail} />
+      {/* A question that can be answered shows it above. */}
+      <Facts
+        detail={parts.change && kind === "open_question" ? { ...detail, answer: "" } : detail}
+      />
       {files.length > 0 ? <Files files={files} shown={shown} onShow={onShow} edit={edit} /> : null}
-      {!detail.suggested && takesFiles(kind) ? (
+      {onFiles && !detail.suggested && takesFiles(kind) ? (
         <div className="mb-6">
           <ChooseFiles onFiles={onFiles}>{text.board.adding.file.attach}</ChooseFiles>
         </div>

@@ -17,7 +17,7 @@ import { fill, text } from "../text/en";
 import type { Bar } from "../ui/Bars";
 import { againstLimit, amountNumber, amountText } from "./amounts";
 import { seesLink } from "./links";
-import { type CardKind, newlyAgainst, runName } from "./look";
+import { type CardKind, newlyAgainst, runName, runsOf } from "./look";
 import { isStale } from "./proposals";
 import { linksOf } from "./threads";
 
@@ -65,6 +65,8 @@ export type Detail = {
   amount: string | null;
   title: string;
   body: string;
+  /** The names of those it is about. */
+  runs: string[];
   level: Level | "public";
   /** Only who made it can keep it to themselves. */
   mine: boolean;
@@ -325,6 +327,9 @@ export function detailOf(campaign: CampaignBoard, id: string): Detail | null {
     checkAgain: newlyAgainst(campaign.board, id),
     decision: state === null || !node ? null : state === "open" ? "open" : "decided",
     why: proposal?.reason ?? "",
+    runs: campaign.runs.flatMap(({ id: run, name }) =>
+      name && runsOf(content)?.includes(run) ? [name] : [],
+    ),
     bars: barsOf(campaign, content),
     ...extrasOf(campaign, content),
     files,

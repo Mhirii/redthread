@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Navigate, notFound } from "@tanstack/react-router";
 
-import { fakeApi } from "../api/fake";
+import { DEMO_PARTS, fakeApi } from "../api/fake";
 import { demoQuery, reportQuery } from "../api/queries";
 import { BoardBackend } from "../board/backend";
 import { ExportPage, FORMATS, type Format } from "../report/ExportPage";
@@ -51,7 +51,9 @@ function DemoExport() {
   }
   const search = version ? { version } : {};
   return (
-    <BoardBackend value={{ api: () => fakeApi(board), key: demoQuery(board).queryKey }}>
+    <BoardBackend
+      value={{ api: () => fakeApi(board), key: demoQuery(board).queryKey, parts: DEMO_PARTS }}
+    >
       <ExportPage
         campaign={campaign.data}
         report={report.data}

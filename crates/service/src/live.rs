@@ -6,7 +6,8 @@ use std::time::Duration;
 use jiff::Timestamp;
 use opentelemetry::{global, metrics::UpDownCounter};
 use redthread_core::{
-    Board, CampaignId, Changes, Role, UserId, Viewer, changes, next_redo, next_undo, visible_to,
+    Board, CampaignId, Changes, NodeId, Role, UserId, Viewer, changes, has_card, next_redo,
+    next_undo, visible_to,
 };
 use redthread_storage::StorageError;
 use tokio::sync::broadcast::{self, error::RecvError};
@@ -18,8 +19,6 @@ use crate::{AuthContext, Project, Result, Run, Service, ServiceError};
 const RETRY: Duration = Duration::from_secs(1);
 /// A page that falls further behind gets the whole board again.
 const BEHIND: usize = 256;
-/// How far back a person can undo.
-const UNDO_RECORDS: i64 = 500;
 
 #[derive(Clone, Copy, Debug)]
 enum News {
@@ -48,6 +47,8 @@ pub struct BoardPage {
     pub can_undo: bool,
     pub can_redo: bool,
     pub board: Board,
+    /// How much was said about each card that this person sees.
+    talk: BTreeMap<NodeId, i64>,
 }
 
 /// What is different since the last event. Empty where nothing is.
@@ -61,6 +62,8 @@ pub struct BoardChange {
     pub people: Option<BTreeMap<UserId, String>>,
     pub can_undo: Option<bool>,
     pub can_redo: Option<bool>,
+    /// The cards about which something new was said.
+    pub talk: Vec<NodeId>,
 }
 
 #[derive(Debug)]
@@ -161,27 +164,58 @@ impl Service {
     ) -> Result<(BoardPage, u64)> {
         let user = context.user();
         let project = self
-            .require_campaign_role(context, campaign, Role::Edit)
+            .require_campaign_role(context, campaign, Role::View)
             .await?
             .project;
         let project = self
-            .require_project_role(context, project, Role::Edit)
+            .require_project_role(context, project, Role::View)
             .await?;
+        if project.role == Role::View {
+            return Ok((self.page_for_client(project, campaign).await?, 0));
+        }
         let board = self.store.board(campaign).await?;
         let seq = board.seq();
-        let own = self.store.records_of(campaign, user, UNDO_RECORDS).await?;
+        let own = self.store.records_of(campaign, user).await?;
         let newest = own.iter().rev().find(|record| record.seq <= seq);
         let newest = newest.map_or(0, |record| record.seq.0);
         let runs = self.store.runs(campaign).await?;
+        let viewer = Viewer::Team(user);
+        let mut talk = self.store.message_counts(campaign).await?;
+        let board = visible_to(&board, viewer);
+        talk.retain(|card, _| has_card(&board, *card));
         let page = BoardPage {
             project,
             runs: runs.into_iter().map(|(run, _)| run.into()).collect(),
             people: self.store.people_of(campaign).await?,
             can_undo: next_undo(&own, user).is_some(),
             can_redo: next_redo(&own, user).is_some(),
-            board: visible_to(&board, Viewer::Team(user)),
+            board,
+            talk,
         };
         Ok((page, newest))
+    }
+
+    /// Runs and people are only those that something public tells of.
+    async fn page_for_client(&self, project: Project, campaign: CampaignId) -> Result<BoardPage> {
+        let board = visible_to(&self.store.board(campaign).await?, Viewer::Client);
+        let (about, seen) = (board.runs(), board.people());
+        let runs = self.store.runs(campaign).await?;
+        let runs = runs.into_iter().map(|(run, _)| Run::from(run));
+        let runs = runs.filter(|run| about.contains(&run.id));
+        let mut people = self.store.people_of(campaign).await?;
+        people.retain(|user, _| seen.contains(user));
+        Ok(BoardPage {
+            project,
+            runs: (1..)
+                .zip(runs)
+                .map(|(at, run)| run.for_client(at))
+                .collect(),
+            people,
+            can_undo: false,
+            can_redo: false,
+            board,
+            talk: BTreeMap::new(),
+        })
     }
 }
 
@@ -211,7 +245,10 @@ impl OpenPage {
                 self.sent = page.clone();
                 return Ok(Some(BoardEvent::Whole(Box::new(page))));
             }
+            let said = page.talk.iter();
+            let said = said.filter(|(card, count)| before.talk.get(card) != Some(count));
             let change = BoardChange {
+                talk: said.map(|(card, _)| *card).collect(),
                 seq: page.board.seq().0,
                 changes: changes(&before.board, &page.board),
                 project: different(&before.project, page.project.clone()),
@@ -224,7 +261,9 @@ impl OpenPage {
             // that shows. For anyone else, an event without one would tell of something hidden. So
             // what else is different, like a new colleague, comes with the next one.
             let own = newest > before.board.seq().0;
-            if own || !change.changes.is_empty() || change.runs.is_some() {
+            let shows =
+                !change.changes.is_empty() || change.runs.is_some() || !change.talk.is_empty();
+            if own || shows {
                 self.sent = page;
                 return Ok(Some(BoardEvent::Changed(Box::new(change))));
             }

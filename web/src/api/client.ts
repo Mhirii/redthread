@@ -2,6 +2,7 @@
    again. */
 import type { ErrorBody } from "../generated/ErrorBody";
 import type { ErrorCode } from "../generated/ErrorCode";
+import type { InTheWay } from "../generated/InTheWay";
 import { ANSWER_WAITS, PART_WAITS } from "../theme/times";
 
 /** What the API answered, or `unreachable` when it didn't, or not in time. */
@@ -9,10 +10,13 @@ export type Failure = ErrorCode | "unreachable";
 
 export class ApiFailure extends Error {
   readonly code: Failure;
+  /** What stops an undo, if the person can see it. */
+  readonly inTheWay: InTheWay | null;
 
-  constructor(code: Failure) {
+  constructor(code: Failure, inTheWay: InTheWay | null = null) {
     super(code);
     this.code = code;
+    this.inTheWay = inTheWay;
   }
 }
 
@@ -35,13 +39,14 @@ export async function read<T>(answer: Response): Promise<T> {
   }
 }
 
-async function failureOf(response: Response): Promise<ErrorCode | null> {
+async function failureOf(response: Response): Promise<ErrorBody | null> {
   if (response.ok) return null;
   try {
-    return (await read<Partial<ErrorBody> | null>(response))?.error ?? "internal";
+    const body = await read<Partial<ErrorBody> | null>(response);
+    return { ...body, error: body?.error ?? "internal" };
   } catch (error) {
     // A proxy in front of the server can answer with something else.
-    if (error instanceof ApiFailure && error.code === "internal") return "internal";
+    if (error instanceof ApiFailure && error.code === "internal") return { error: "internal" };
     throw error;
   }
 }
@@ -73,7 +78,7 @@ export function createClient(send: Send, onLoggedOut: () => void): Client {
       // The server refuses a part before it has read all of it, and then closes the connection.
       // Safari can wait for the rest of that answer for minutes, and the status says enough.
       if (body instanceof Blob && response.status === 401)
-        return { response, failure: "not_logged_in" as const };
+        return { response, failure: { error: "not_logged_in" as const } };
       return { response, failure: await failureOf(response) };
     } catch {
       throw new ApiFailure("unreachable");
@@ -88,7 +93,7 @@ export function createClient(send: Send, onLoggedOut: () => void): Client {
         onLoggedOut();
         return false;
       }
-      if (failure) throw new ApiFailure(failure);
+      if (failure) throw new ApiFailure(failure.error);
       refreshes += 1;
       return true;
     } finally {
@@ -102,15 +107,17 @@ export function createClient(send: Send, onLoggedOut: () => void): Client {
     const refreshesBefore = refreshes;
     let answer = await call(limit, method, path, body);
     // Only this code means the token expired. A wrong password at login is a 401 too.
-    if (answer.failure === "not_logged_in") {
+    if (answer.failure?.error === "not_logged_in") {
       // Another request may have renewed the token while this one was on its way.
       // Simultaneous requests share one refresh, since each one replaces the refresh token.
       if (refreshes !== refreshesBefore || (await (refreshing ??= renew()))) {
         answer = await call(limit, method, path, body);
-        if (answer.failure === "not_logged_in") onLoggedOut();
+        if (answer.failure?.error === "not_logged_in") onLoggedOut();
       }
     }
-    if (answer.failure) throw new ApiFailure(answer.failure);
+    if (answer.failure) {
+      throw new ApiFailure(answer.failure.error, answer.failure.in_the_way ?? null);
+    }
     return answer.response;
   };
 }

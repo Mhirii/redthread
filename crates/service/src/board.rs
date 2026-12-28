@@ -3,10 +3,19 @@
 use jiff::Timestamp;
 use opentelemetry::{KeyValue, global};
 use redthread_core::{
-    Action, Actor, Batch, BatchId, Board, CampaignId, Op, OpError, OpRecord, Role, change,
+    Action, Actor, Batch, BatchId, Board, CampaignId, Changes, Op, OpError, OpRecord, Role,
+    UndoError, UserId, Viewer, change, changes, next_redo, next_undo, undo, visible_to,
 };
+use redthread_storage::OpenBoard;
 
 use crate::{AuthContext, Result, Service, ServiceError};
+
+/// What a person does with their own changes.
+#[derive(Clone, Copy, Debug)]
+pub enum Step {
+    Undo,
+    Redo,
+}
 
 impl Service {
     /// Makes all of it happen, or nothing, and answers with the board's new position. The same
@@ -24,27 +33,67 @@ impl Service {
             self.check_outside(campaign, ops).await?;
         }
         let user = context.user();
-        let open = self.store.open_board(campaign).await?;
-        let mut open = open.ok_or(ServiceError::NotFound)?;
-        if let Some((seq, by)) = open.batch(batch).await? {
-            return if by == Some(user) {
-                Ok(seq)
-            } else {
-                Err(OpError::IdInUse.into())
-            };
+        let (open, done) = self.start(campaign, batch, user).await?;
+        if let Some(seq) = done {
+            return Ok(seq);
         }
-        let batch = Batch {
-            id: batch,
-            campaign,
-            actor: Actor::Person { user },
-            at: redthread_core::Timestamp::from_millis(Timestamp::now().as_millisecond()),
-        };
+        let batch = by_person(batch, campaign, user);
         let (board, records) = change(&open.board, &batch, action)?;
         open.save(&board, &records).await?;
         count_decisions(&board, &records);
         let seq = board.seq().0;
         tracing::info!(%user, %campaign, seq, "the board changed");
         Ok(seq)
+    }
+
+    /// Takes back this person's newest change, or does the last one taken back again. Answers with
+    /// the board's new position and what this person sees that is different. The same batch a second
+    /// time does nothing more, and its answer has no differences.
+    pub async fn step_on_board(
+        &self,
+        context: &AuthContext,
+        campaign: CampaignId,
+        batch: BatchId,
+        step: Step,
+    ) -> Result<(u64, Changes)> {
+        self.require_campaign_role(context, campaign, Role::Edit)
+            .await?;
+        let user = context.user();
+        let (mut open, done) = self.start(campaign, batch, user).await?;
+        if let Some(seq) = done {
+            return Ok((seq, Changes::default()));
+        }
+        let own = open.records_of(user).await?;
+        let next = match step {
+            Step::Undo => next_undo(&own, user),
+            Step::Redo => next_redo(&own, user),
+        };
+        let next = next.ok_or(UndoError::Nothing)?;
+        let records = open.records_from(next).await?;
+        let later = records.iter().position(|record| record.batch != next);
+        let (undone, later) = records.split_at(later.unwrap_or(records.len()));
+        let batch = by_person(batch, campaign, user);
+        let (board, records) = undo(&open.board, &batch, undone, later)?;
+        let [before, after] = [&open.board, &board].map(|it| visible_to(it, Viewer::Team(user)));
+        open.save(&board, &records).await?;
+        let seq = board.seq().0;
+        tracing::info!(%user, %campaign, seq, ?step, "a step on the board");
+        Ok((seq, changes(&before, &after)))
+    }
+
+    /// Waits for the board, and says at which position this batch ended when it is already there.
+    async fn start(
+        &self,
+        campaign: CampaignId,
+        batch: BatchId,
+        user: UserId,
+    ) -> Result<(OpenBoard, Option<u64>)> {
+        let open = self.store.open_board(campaign).await?;
+        let mut open = open.ok_or(ServiceError::NotFound)?;
+        match open.batch(batch).await? {
+            Some((_, by)) if by != Some(user) => Err(OpError::IdInUse.into()),
+            done => Ok((open, done.map(|(seq, _)| seq))),
+        }
     }
 
     /// The runs and files that these changes name have to be in the same campaign. One that isn't
@@ -61,6 +110,15 @@ impl Service {
         } else {
             Err(OpError::NotFound.into())
         }
+    }
+}
+
+fn by_person(id: BatchId, campaign: CampaignId, user: UserId) -> Batch {
+    Batch {
+        id,
+        campaign,
+        actor: Actor::Person { user },
+        at: redthread_core::Timestamp::from_millis(Timestamp::now().as_millisecond()),
     }
 }
 

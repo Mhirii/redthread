@@ -14,7 +14,13 @@ type Props = {
 /** Text that is edited where it stands. It saves when someone leaves it, and Esc takes it back. */
 export function InPlace({ label, value, onSave, onDone, lines = false, placeholder }: Props) {
   const [typed, setTyped] = useState<string | null>(null);
+  const [known, setKnown] = useState(value);
   const field = useRef<HTMLTextAreaElement>(null);
+  if (known !== value) {
+    setKnown(value);
+    // Saved. Anything else is still being written, so a new value from someone else waits.
+    if (typed === value) setTyped(null);
+  }
   const shown = typed ?? value;
   useEffect(() => {
     // Not every browser can do this in a style sheet yet.

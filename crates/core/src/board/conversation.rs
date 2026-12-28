@@ -1,8 +1,9 @@
-//! Talk about a board, and work waiting for an AI. Types only.
+//! Talk about a board, and work waiting for an AI.
 
 use serde::{Deserialize, Serialize};
 
-use super::{Actor, LinkId, MessageId, NodeId, ProposalId, RequestId};
+use super::rules::filled;
+use super::{Actor, LONG_TEXT_CHARS, LinkId, MessageId, NodeId, OpError, ProposalId, RequestId};
 use crate::{Timestamp, UserId};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -22,6 +23,11 @@ pub struct Message {
     pub actor: Actor,
     pub at: Timestamp,
     pub body: String,
+}
+
+/// Whether this can be said.
+pub fn check_message(body: &str) -> Result<(), OpError> {
+    filled(body, LONG_TEXT_CHARS)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]

@@ -142,17 +142,13 @@ test("a viewer sees names and can change nothing", async ({ page, email }) => {
   await expectAccessible(page);
 
   await link(page, "Webshop").click();
-  await expect(page.getByText("Checkout Q3", { exact: true })).toBeVisible();
-  await expect(link(page, "Checkout Q3")).toHaveCount(0);
-  await expect(page.getByText(text.campaigns.notPublished)).toBeVisible();
   await expectAccessible(page);
+  await link(page, "Checkout Q3").click();
+  await expect(page.getByText(text.board.nothingShared)).toBeVisible();
+  await expect(page).toHaveURL(`${campaign}/board`);
 
-  for (const address of [run, campaign]) {
-    // oxlint-disable-next-line no-await-in-loop -- one page after the other
-    await page.goto(address);
-    // oxlint-disable-next-line no-await-in-loop -- one page after the other
-    await expect(heading(page, text.notFound.title)).toBeVisible();
-  }
+  await page.goto(run);
+  await expect(heading(page, text.notFound.title)).toBeVisible();
 });
 
 test("someone without any role is told so", async ({ page, email }) => {

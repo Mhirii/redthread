@@ -191,9 +191,9 @@ export function useAdding({ campaign, problems, onAdded, onClosed }: Options) {
         run={asked.run}
         onAdd={(ops: Op[], id) => {
           setAsked(null);
-          void change(ops, words.card.added).then((ok) => {
-            if (ok) onAdded(id);
-          });
+          // It shows before the server has it. Later, this would close what was opened since.
+          onAdded(id);
+          void change(ops, words.card.added);
         }}
         onClose={close}
       />
@@ -215,7 +215,8 @@ export function useAdding({ campaign, problems, onAdded, onClosed }: Options) {
 
   return {
     dialog,
-    asking: asked !== null,
+    // Its problem can be gone, and the dialog with it.
+    asking: dialog !== null,
     addFiles: (files: readonly File[], card: string | null) => void addFiles(files, card),
     newCard,
     /** A loose file and the card it goes on. */
@@ -238,11 +239,12 @@ export function useAdding({ campaign, problems, onAdded, onClosed }: Options) {
 
 /** A screenshot pasted anywhere, on the card that is open. */
 export function usePaste(
-  onPaste: (event: ClipboardEvent, card: string | null) => void,
+  /** Null where no file can be added. */
+  onPaste: ((event: ClipboardEvent, card: string | null) => void) | null,
   card: string | null,
 ) {
   const paste = useEffectEvent((event: ClipboardEvent) => {
-    onPaste(event, card);
+    onPaste?.(event, card);
   });
   useEffect(() => {
     const listen = (event: ClipboardEvent) => {

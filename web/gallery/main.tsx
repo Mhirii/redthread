@@ -30,7 +30,7 @@ import { toast } from "../src/ui/toast";
 import { Toaster } from "../src/ui/Toaster";
 import { Drawings, Fanned, Files, PanelParts } from "./panel";
 import { Asking, Reconciling, Reviewing, Suggested } from "./suggestions";
-import { Adding, Bar, Cards, Problems, SmallParts, Threads } from "./board";
+import { Adding, Bar, Cards, Problems, Said, SmallParts, Threads } from "./board";
 import { Slides, Ticking } from "./client";
 import { Paragraphs, Picking } from "./report";
 import { Charts, Slas } from "./results";
@@ -373,6 +373,9 @@ function Gallery() {
       </section>
       <section aria-label="Problem">
         <Problems />
+      </section>
+      <section aria-label="What the board says">
+        <Said />
       </section>
       <section aria-label="Thread">
         <Threads />

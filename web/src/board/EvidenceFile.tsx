@@ -6,7 +6,7 @@ import { text, fill } from "../text/en";
 import { Icon } from "../ui/Icon";
 import { ErrorNotice } from "../ui/Notice";
 import { Busy } from "../ui/Progress";
-import { useReading } from "./backend";
+import { useBackend, useReading } from "./backend";
 import type { FileLook } from "./detail";
 import { Drawing, leftOut } from "./Drawing";
 import { numeral } from "./numeral";
@@ -130,6 +130,7 @@ type Props = {
 
 /** One file, with what it shows. */
 export function EvidenceFile({ file, number, small = false }: Props) {
+  const { parts } = useBackend();
   return (
     <>
       <div className="flex items-baseline gap-2">
@@ -139,7 +140,7 @@ export function EvidenceFile({ file, number, small = false }: Props) {
         <span className="min-w-0 flex-1 truncate font-medium">{file.title}</span>
         <FileSide side={file.side} />
       </div>
-      <Read file={file} small={small} />
+      {parts.files ? <Read file={file} small={small} /> : null}
     </>
   );
 }

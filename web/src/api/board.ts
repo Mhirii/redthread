@@ -1,4 +1,5 @@
-/* What a board page needs from the server. Until the server has it, only `fake/` gives it. */
+/* What a board page needs from the server. `boardApi.ts` has it for a campaign, as far as `Parts`
+   says, and `fake/` for the demo. */
 import type { AgentRequest } from "../generated/board/AgentRequest";
 import type { Amount } from "../generated/board/Amount";
 import type { Board } from "../generated/board/Board";
@@ -7,12 +8,13 @@ import type { FileId } from "../generated/board/FileId";
 import type { Message } from "../generated/board/Message";
 import type { NodeId } from "../generated/board/NodeId";
 import type { Op } from "../generated/board/Op";
-import type { OpRecord } from "../generated/board/OpRecord";
+import type { HistoryEntry } from "../generated/board/HistoryEntry";
 import type { ProposalId } from "../generated/board/ProposalId";
 import type { RequestId } from "../generated/board/RequestId";
 import type { Timestamp } from "../generated/board/Timestamp";
 import type { UserId } from "../generated/board/UserId";
 import type { Project } from "../generated/Project";
+import type { InTheWay } from "../generated/InTheWay";
 import type { Run } from "../generated/Run";
 import type { Reading } from "./evidence";
 
@@ -34,9 +36,15 @@ export type CampaignBoard = {
 };
 
 /** Why something can't be taken back. */
-export type UndoRefusal = "nothing" | "public" | "changed";
+export type UndoRefusal = "nothing" | "public" | "changed" | "needed" | "hidden";
 /** `changed` holds what is different now, a card first. */
-export type Undone = { campaign: CampaignBoard; changed: string[] } | { refused: UndoRefusal };
+export type Undone =
+  | { campaign: CampaignBoard; changed: string[] }
+  | {
+      refused: UndoRefusal;
+      /** What stops it, if this person can see that. */
+      inTheWay?: InTheWay | null;
+    };
 
 /** Something the AI was asked to do. */
 export type Job = {
@@ -81,6 +89,20 @@ export type Question = Pick<AgentRequest, "kind" | "prompt"> & {
   card: NodeId | null;
 };
 
+/** What can be done on a board. For the rest there is no button and no key. */
+export type Parts = {
+  /** Everything that changes the board, with undo. */
+  change: boolean;
+  /** Adding files, and showing what is in them. */
+  files: boolean;
+  /** Asking the AI, and Reconcile. */
+  ai: boolean;
+  /** The discussion of a card. */
+  talk: boolean;
+  /** What happened to a card. */
+  history: boolean;
+};
+
 export type BoardApi = {
   load: () => Promise<CampaignBoard>;
   /** One action of a person, taken back in one step. */
@@ -109,5 +131,5 @@ export type BoardApi = {
   talk: (card: NodeId) => Promise<Message[]>;
   say: (card: NodeId, body: string) => Promise<Message[]>;
   /** What happened to a card, from the oldest. */
-  history: (card: NodeId) => Promise<OpRecord[]>;
+  history: (card: NodeId) => Promise<HistoryEntry[]>;
 };

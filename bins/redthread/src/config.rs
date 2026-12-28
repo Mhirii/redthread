@@ -204,6 +204,9 @@ pub struct AnalyzeConfig {
     /// folder. Give it once for each run.
     #[arg(long = "run", value_name = "NAME=FILE,FILE")]
     pub runs: Vec<NamedRun>,
+    /// The run that all others are compared with, by its name. Without it, nothing is compared.
+    #[arg(long, value_name = "NAME")]
+    pub baseline: Option<String>,
     /// The timezone of results that don't say theirs, such as Europe/Zurich. The output uses it too.
     #[arg(long, value_parser = timezone)]
     pub timezone: Option<TimeZone>,

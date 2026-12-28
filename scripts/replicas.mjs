@@ -1,8 +1,9 @@
 // Two servers behind plain round-robin and two workers, as real processes: a file is uploaded
 // through both servers, the worker that reads it is killed, and the other one has to come to the
-// same result as an undisturbed reading.
+// same result as an undisturbed reading. And two people change one board through both servers, one
+// of which is stopped on the way.
 import { execFileSync, spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtempSync, openAsBlob, statSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { createServer, request } from "node:http";
@@ -38,7 +39,13 @@ const balancer = createServer((incoming, outgoing) => {
     outgoing.writeHead(reply.statusCode, reply.headers);
     reply.pipe(outgoing);
   });
-  passed.on("error", () => outgoing.destroy());
+  passed.on("error", (error) => {
+    // A load balancer leaves out a server that is gone.
+    if (error.code === "ECONNREFUSED") {
+      balancer.servers = balancer.servers.filter((port) => port !== next);
+    }
+    outgoing.destroy();
+  });
   incoming.pipe(passed);
 });
 balancer.servers = [];
@@ -93,6 +100,87 @@ async function call(method, route, body) {
   if (set.length > 0) cookies = set.map((cookie) => cookie.split(";")[0]).join("; ");
   if (!reply.ok) throw new Error(`${method} ${route}: ${reply.status} ${await reply.text()}`);
   return reply.status === 204 ? null : reply.json();
+}
+
+/** One person on the board of a campaign: what their page shows, and what they do. */
+class Editor {
+  constructor(campaign, cookie) {
+    this.path = `/api/campaigns/${campaign}/board`;
+    this.headers = { origin: url, "x-redthread": "1", cookie };
+    this.page = { seq: 0, problems: {} };
+    this.opened = 0;
+    this.done = new AbortController();
+  }
+  /** Follows the board, and opens it again whenever it ends. */
+  async follow() {
+    while (!this.done.signal.aborted) {
+      try {
+        await this.once();
+      } catch {
+        // A server that stopped, or the end.
+      }
+      await sleep(50);
+    }
+  }
+  async once() {
+    const { signal } = this.done;
+    const reply = await fetch(url + this.path, { headers: this.headers, signal });
+    if (!reply.ok) throw new Error(`the board answered ${reply.status}`);
+    let text = "";
+    for await (const piece of reply.body.pipeThrough(new TextDecoderStream())) {
+      const events = (text + piece).split("\n\n");
+      text = events.pop();
+      for (const event of events) this.hear(event);
+    }
+  }
+  hear(event) {
+    const [, name] = /^event: (.*)$/m.exec(event) ?? [];
+    const [, data] = /^data: (.*)$/m.exec(event) ?? [];
+    if (!data) return;
+    const news = JSON.parse(data);
+    if (name === "board") {
+      this.opened += 1;
+      this.page = news.board;
+      return;
+    }
+    this.page.seq = news.seq;
+    for (const [key, problem] of Object.entries(news.changes.problems)) {
+      if (problem) this.page.problems[key] = problem;
+      else delete this.page.problems[key];
+    }
+  }
+  /** Sends the same batch until a server answers, as a page does. */
+  async send(what, body) {
+    const content = JSON.stringify({ batch: randomUUID(), ...body });
+    const headers = { ...this.headers, "content-type": "application/json" };
+    for (;;) {
+      try {
+        const reply = await fetch(`${url}${this.path}/${what}`, {
+          method: "POST",
+          headers,
+          body: content,
+        });
+        if (reply.ok) return (await reply.json()).seq;
+        throw new Error(`${what}: ${reply.status}`);
+      } catch (error) {
+        if (!(error instanceof TypeError)) throw error;
+        await sleep(20);
+      }
+    }
+  }
+  /** Adds problems, and takes back every fourth. Gives those that have to stay. */
+  async work(times, halfway) {
+    const stay = [];
+    for (let number = 0; number < times; number += 1) {
+      if (number === times / 2) halfway();
+      const added = randomUUID();
+      const op = { type: "add_problem", id: added, name: `Problem ${number}`, place: null };
+      await this.send("changes", { ops: [op] });
+      if (number % 4 === 3) await this.send("undo", {});
+      else stay.push(added);
+    }
+    return stay;
+  }
 }
 
 /** A run in a project of its own. */
@@ -150,6 +238,11 @@ try {
   run(["workspace", "create", "Test"]);
   run(["user", "add", "ada@example.com"], `${password}\n`);
   run(["user", "set-role", "ada@example.com", "Test", "admin"]);
+  run(["user", "add", "ben@example.com"], `${password}\n`);
+  run(["user", "set-role", "ben@example.com", "Test", "edit"]);
+  await call("POST", "/api/auth/login", { email: "ben@example.com", password });
+  const bens = cookies;
+  cookies = "";
   await call("POST", "/api/auth/login", { email: "ada@example.com", password });
 
   // Nobody reads yet, so the file waits.
@@ -174,6 +267,43 @@ try {
     isDeepStrictEqual(survived.outcome, undisturbed.outcome),
     `both readings have the same ${survived.outcome.rows} rows`,
   );
+
+  const [{ id: project }] = await call("GET", "/api/projects");
+  const [{ id: campaign }] = await call("GET", `/api/projects/${project}/campaigns`);
+  const editors = [cookies, bens].map((cookie) => new Editor(campaign, cookie));
+  const pages = editors.map((editor) => editor.follow());
+  const [leaving] = running.filter(({ mode }) => mode === "server");
+  const stopped = new Promise((resolve) => leaving.child.once("close", resolve));
+  let asked = 0;
+  const stay = await Promise.all(
+    editors.map((editor, index) =>
+      editor.work(40, () => {
+        if (index > 0) return;
+        asked = Date.now();
+        leaving.child.kill("SIGTERM");
+      }),
+    ),
+  );
+  await stopped;
+  check(Date.now() - asked < 30_000, "a server with open boards stopped in time");
+  const last = await editors[0].send("changes", {
+    ops: [{ type: "add_problem", id: randomUUID(), name: "The last", place: null }],
+  });
+  const deadline = Date.now() + 10_000;
+  while (editors.some(({ page }) => page.seq < last) && Date.now() < deadline) await sleep(50);
+  for (const editor of editors) editor.done.abort();
+  await Promise.all(pages);
+  const [hers, his] = editors.map(({ page }) => Object.keys(page.problems).toSorted());
+  check(isDeepStrictEqual(hers, his), "both people ended with the same board");
+  check(
+    hers.length === stay.flat().length + 1 && stay.flat().every((added) => hers.includes(added)),
+    `nothing was lost or done twice in ${last} changes`,
+  );
+  check(
+    editors.some(({ opened }) => opened > 1),
+    "a page moved to the other server",
+  );
+  check(last === 101, "every change has its own position");
 } finally {
   const ends = running.map(({ child }) => {
     if (child.exitCode !== null || child.signalCode !== null) return null;

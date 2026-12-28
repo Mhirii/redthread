@@ -156,6 +156,23 @@ async fn closed_routes_show_nothing_of_another_workspace(
                 let body = json!({ "batch": session, "ops": [op] });
                 same_as_unknown(&mut intruder, &method, path, &campaign, Some(&body)).await;
             }
+            ("POST", "/api/campaigns/{id}/board/undo" | "/api/campaigns/{id}/board/redo") => {
+                let body = json!({ "batch": session });
+                same_as_unknown(&mut intruder, &method, path, &campaign, Some(&body)).await;
+            }
+            (
+                "GET",
+                "/api/campaigns/{id}/board/cards/{card}/messages"
+                | "/api/campaigns/{id}/board/cards/{card}/history",
+            ) => {
+                let path = path.replace("{card}", &session);
+                same_as_unknown(&mut intruder, &method, &path, &campaign, None).await;
+            }
+            ("POST", "/api/campaigns/{id}/board/cards/{card}/messages") => {
+                let path = path.replace("{card}", &session);
+                let body = json!({ "id": session, "body": "Why?" });
+                same_as_unknown(&mut intruder, &method, &path, &campaign, Some(&body)).await;
+            }
             ("PUT", "/api/runs/{id}") => {
                 same_as_unknown(&mut intruder, &method, path, &run, Some(&about_run)).await;
             }

@@ -261,3 +261,161 @@ pub struct SlaVerdicts {
     /// Overrides whose name nothing has that runs and writes results.
     pub unknown: Vec<String>,
 }
+
+/// What is out of line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Measure {
+    /// Without the failures that go back to another one.
+    Errors,
+    Limit(Limit),
+    /// Of the samples that worked.
+    Percentile(Percentile),
+    /// Requests per second and active thread, of a thread group.
+    Throughput,
+}
+
+/// The worst comes first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Signal {
+    Errors,
+    Sla,
+    Latency,
+    Throughput,
+}
+
+impl Measure {
+    pub fn signal(self) -> Signal {
+        match self {
+            Self::Errors => Signal::Errors,
+            Self::Limit(_) => Signal::Sla,
+            Self::Percentile(_) => Signal::Latency,
+            Self::Throughput => Signal::Throughput,
+        }
+    }
+}
+
+/// A time in which one number of one element is out of line.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sign {
+    pub of: SampleOf,
+    pub measure: Measure,
+    pub window: TimeWindow,
+    /// What is normal, or the limit.
+    pub normal: Amount,
+    pub worst: Amount,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Course {
+    /// Up to 2 minutes.
+    Spike,
+    Burst,
+    /// It lasts until its phase ends.
+    Shift,
+}
+
+/// What begins while users are added.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Ramp {
+    /// It ends while they are still added.
+    WarmUp,
+    /// It is still there with all of them.
+    Break {
+        /// How many there were when it began. 0 when nobody knows.
+        users: u64,
+        /// It ends before the step does.
+        recovers: bool,
+    },
+}
+
+/// Which limits an incident breaks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Breaks {
+    /// One of the whole run.
+    Run,
+    /// One for a while.
+    Window,
+    Nothing,
+}
+
+/// Signs at the same time, with what they led to.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Incident {
+    /// The worst of its signs.
+    pub signal: Signal,
+    pub course: Course,
+    pub breaks: Breaks,
+    pub window: TimeWindow,
+    /// When it begins while users are added.
+    pub ramp: Option<Ramp>,
+    /// Positions in the phases of the run.
+    pub phases: Vec<usize>,
+    /// By element, in the order of the script.
+    pub signs: Vec<Sign>,
+    /// Elements with failures that go back to this, and how many.
+    pub consequences: BTreeMap<ElementId, u64>,
+    /// Failed ones if it is about errors, otherwise all in its time. Those of user actions only
+    /// count when no request is affected.
+    pub samples: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NoteKind {
+    /// Slow at the beginning, and better while users are still added.
+    WarmUp,
+    /// Slower while there are more users, and never slower than usual with so many.
+    RisesWithUsers,
+    /// A whole step is slower than the one before, with more users.
+    SlowerStep,
+}
+
+/// Slowness that is no incident.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Note {
+    pub kind: NoteKind,
+    pub window: TimeWindow,
+    /// How many there were when it began. 0 when nobody knows.
+    pub users: u64,
+    /// By element, in the order of the script.
+    pub signs: Vec<Sign>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Detected {
+    /// The most important first.
+    pub incidents: Vec<Incident>,
+    /// In the order of time.
+    pub notes: Vec<Note>,
+}
+
+/// A run against the baseline.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AgainstBaseline {
+    /// The most at one time. 0 when nobody knows.
+    pub users: u64,
+    pub baseline_users: u64,
+    /// How many requests and user actions have enough samples in both runs, of how many.
+    pub compared: usize,
+    pub elements: usize,
+    /// The positions of the phases in which any of them has.
+    pub phases: Vec<usize>,
+    /// One for each phase that is worse. In its signs, normal is what the baseline has.
+    pub incidents: Vec<Incident>,
+}
+
+impl AgainstBaseline {
+    /// With other load, being slower says little.
+    pub fn is_same_load(&self) -> bool {
+        let (fewer, more) = (
+            self.users.min(self.baseline_users),
+            self.users.max(self.baseline_users),
+        );
+        fewer == 0 || more * 10 <= fewer * 11
+    }
+}

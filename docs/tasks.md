@@ -18,8 +18,8 @@ Login first, so nothing is ever built without it. Then the parser, then a check 
 | 6 | Upload and parse results view | P1 | 2, 3, 4 | in progress |
 | After 6 | Installation and dashboard: the container image, production Compose, licences file, smoke test, and the local Grafana with its dashboard | P1 | 6 | to do |
 | 7 | Board types and op log format | P1 | 1 | done |
-| 8 | Full front end on the fake backend | P1 | 7. The upload pages also need 6. | to do |
-| 9 | Real board storage: nodes, links, accept and deny, visibility with `visible_to`. Banishing and obliterating a project. | P1 | 2, 7, 8 | to do |
+| 8 | Full front end on the fake backend | P1 | 7. The upload pages also need 6. | done |
+| 9 | Real board storage: nodes, links, accept and deny, visibility with `visible_to`. Banishing and obliterating a project. | P1 | 2, 7, 8 | in progress |
 | 10 | Incidents and cascades on the board, with the SLA settings | P1 | 4, 9 | to do |
 | 11 | MCP server, script gaps and reconcile | P1 | 9, 10 | to do |
 | 12 | Red threads from confirmed chains, then the Markdown report, client and internal | P1 | 9, 10 | to do |

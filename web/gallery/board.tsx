@@ -4,6 +4,7 @@ import { type ReactNode, useState } from "react";
 import { Card, type CardTag } from "../src/board/Card";
 import type { CardLook } from "../src/board/look";
 import { Problem } from "../src/board/Problem";
+import { EmptyBoard, NotLive } from "../src/board/Said";
 import { useWires } from "../src/board/useWires";
 import { Wires } from "../src/board/wires";
 import type { Links } from "../src/board/threads";
@@ -55,6 +56,21 @@ export function Bar() {
         <Choice label="Show run" options={RUNS} chosen={run} onChoose={setRun} />
       </TopBar>
       <output>Went to: {went}</output>
+    </div>
+  );
+}
+
+/** What a board says about itself. */
+export function Said() {
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="relative h-40">
+        <NotLive />
+        <EmptyBoard canAdd />
+      </div>
+      <div className="relative h-24">
+        <EmptyBoard canAdd={false} />
+      </div>
     </div>
   );
 }

@@ -11,6 +11,7 @@ import {
 import type { ListedRun } from "../generated/ListedRun";
 import { fill, text } from "../text/en";
 import { counted } from "../text/when";
+import { BarLink } from "./BarLink";
 import { BoardLink } from "./BoardLink";
 import { LOADING_WAITS } from "../theme/times";
 import { boxLook } from "./box";
@@ -40,7 +41,7 @@ function filesOf({ working, read, stopped }: ListedRun["files"]) {
   return read > 0 ? counted(words.filesRead, read) : words.noFiles;
 }
 
-/** A campaign with its runs, until its board is there. */
+/** A campaign with its runs, and the way to its board. */
 export function CampaignPage({
   campaign: id,
   onCreated,
@@ -77,15 +78,20 @@ export function CampaignPage({
           </BoardLink>
           <PageTitle tab={fill(words.tab, { name })}>{name}</PageTitle>
         </div>
-        <Button
-          look="main"
-          working={create.isPending || create.isSuccess}
-          onClick={() => {
-            create.mutate();
-          }}
-        >
-          {words.new}
-        </Button>
+        <div className="flex flex-none gap-2">
+          <BarLink to="/campaigns/$campaign/board" params={{ campaign: id }}>
+            {text.board.open}
+          </BarLink>
+          <Button
+            look="main"
+            working={create.isPending || create.isSuccess}
+            onClick={() => {
+              create.mutate();
+            }}
+          >
+            {words.new}
+          </Button>
+        </div>
       </header>
       <ErrorNotice error={create.error} />
       <section aria-label={words.title} className={`flex flex-col gap-4 ${boxLook}`}>

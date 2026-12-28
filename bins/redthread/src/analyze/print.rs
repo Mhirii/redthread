@@ -6,23 +6,33 @@ use std::path::Path;
 use jiff::tz::TimeZone;
 use redthread_analysis::FileRead;
 use redthread_core::{
-    Amount, ElementId, Limit, LimitCheck, Millis, Outcome, Phase, PhaseKind, PhaseSource,
-    SlaVerdict, TimeWindow, Timestamp,
+    Amount, Breaks, Cause, Course, ElementId, Incident, Limit, LimitCheck, Measure, Millis,
+    NoteKind, Outcome, Percentile, Phase, PhaseKind, PhaseSource, Ramp, Ratio, SampleOf, Sign,
+    Signal, SlaVerdict, TimeWindow, Timestamp,
 };
 use redthread_ingest::jtl::Column;
 use redthread_script::{ProblemKind, Reason, Script};
 
-use super::{Findings, name_of};
+use super::{Against, Findings, name_of};
 
 /// Labels that are listed by name.
 const LISTED: usize = 10;
 
-pub(super) fn text(findings: &Findings, zone: &TimeZone) -> String {
-    let names = names(&findings.script);
+pub(super) fn text(findings: &Findings, against: Option<&Against>, zone: &TimeZone) -> String {
+    let names = names(findings.script);
     let mut lines = vec![format!("Run {}", findings.files.name)];
     lines.extend(read(findings, zone));
     for (title, section) in [
         ("Phases", phases(findings, zone)),
+        (
+            "Incidents",
+            incidents(findings, &findings.detected.incidents, &names, zone),
+        ),
+        ("Slower, but no incident", notes(findings, &names, zone)),
+        (
+            "Against the baseline",
+            against.map_or(Vec::new(), |against| compared(findings, against, &names)),
+        ),
         ("Broken limits", limits(findings, &names, is_broken)),
         (
             "Limits that only a phase breaks",
@@ -58,7 +68,7 @@ fn names(script: &Script) -> HashMap<ElementId, String> {
 }
 
 fn read(findings: &Findings, zone: &TimeZone) -> Vec<String> {
-    let mut lines = vec![format!("  Script: {}", name_of(&findings.script_file))];
+    let mut lines = vec![format!("  Script: {}", name_of(findings.script_file))];
     for (path, file) in findings.files.results.iter().zip(&findings.read) {
         lines.push(results(path, file));
         lines.extend(missing(file));
@@ -176,6 +186,216 @@ fn users(phase: &Phase) -> String {
     }
 }
 
+fn incidents(
+    findings: &Findings,
+    incidents: &[Incident],
+    names: &HashMap<ElementId, String>,
+    zone: &TimeZone,
+) -> Vec<String> {
+    if incidents.is_empty() {
+        return vec!["  None.".to_owned()];
+    }
+    let mut lines = Vec::new();
+    for (at, one) in incidents.iter().enumerate() {
+        lines.push(format!("  {}. {}", at + 1, headline(findings, one, zone)));
+        lines.push(format!("    During: {}", during(findings, &one.phases)));
+        lines.extend(
+            one.ramp
+                .map(|ramp| format!("    {}", during_the_ramp(ramp))),
+        );
+        lines.extend(signs(&one.signs, names, "at best"));
+        if !one.consequences.is_empty() {
+            lines.push("    Failed because of it:".to_owned());
+        }
+        let in_order = findings.script.elements.iter();
+        lines.extend(in_order.filter_map(|element| {
+            let failures = one.consequences.get(&element.id)?;
+            let name = &names[&element.id];
+            Some(format!("      {name}: {}", number(*failures)))
+        }));
+    }
+    lines
+}
+
+/// One line for each element. `normal` says what the normal number is.
+fn signs(signs: &[Sign], names: &HashMap<ElementId, String>, normal: &str) -> Vec<String> {
+    let of_one = signs.chunk_by(|one, next| one.of == next.of);
+    let lines = of_one.map(|signs| {
+        let name = match &signs[0].of {
+            SampleOf::Element(element) => &names[element],
+            SampleOf::Label(label) => label,
+        };
+        let signs: Vec<String> = signs.iter().map(|one| sign(one, normal)).collect();
+        format!("    {name}: {}", signs.join("; "))
+    });
+    lines.collect()
+}
+
+fn during_the_ramp(ramp: Ramp) -> String {
+    match ramp {
+        Ramp::WarmUp => "It ends while users are still added.".to_owned(),
+        Ramp::Break { users, recovers } => {
+            let users = match users {
+                0 => String::new(),
+                1 => " with 1 user".to_owned(),
+                users => format!(" with {} users", number(users)),
+            };
+            let end = match recovers {
+                true => "is over while all of them are there",
+                false => "lasts as long as all of them are there",
+            };
+            format!("It begins {users} while more are added, and {end}.")
+        }
+    }
+}
+
+fn notes(findings: &Findings, names: &HashMap<ElementId, String>, zone: &TimeZone) -> Vec<String> {
+    let mut lines = Vec::new();
+    for one in &findings.detected.notes {
+        let time = |time| at(time, zone).strftime("%H:%M:%S");
+        let (start, end) = (time(one.window.start()), time(one.window.end()));
+        let users = match one.users {
+            0 => String::new(),
+            1 => ", from 1 user on".to_owned(),
+            users => format!(", from {} users on", number(users)),
+        };
+        let what = match one.kind {
+            NoteKind::WarmUp => "Warm-up, better while users are still added".to_owned(),
+            NoteKind::RisesWithUsers => format!("Rises with users{users}"),
+            NoteKind::SlowerStep => format!("Slower than the step before{users}"),
+        };
+        lines.push(format!("  {start} to {end}  {what}"));
+        let normal = match one.kind {
+            NoteKind::SlowerStep => "in the step before",
+            NoteKind::WarmUp | NoteKind::RisesWithUsers => "at best",
+        };
+        lines.extend(signs(&one.signs, names, normal));
+    }
+    lines
+}
+
+fn compared(
+    findings: &Findings,
+    against: &Against,
+    names: &HashMap<ElementId, String>,
+) -> Vec<String> {
+    let mut lines = vec![format!("  Compared with the run {}.", against.name)];
+    if !against.same_scripts {
+        lines.push("  The scripts differ, so a change can come from the test itself.".to_owned());
+    }
+    let comparison = &against.comparison;
+    if !comparison.is_same_load() {
+        lines.push(format!(
+            "  Only for information, because the load differs: up to {} users, {} in the baseline.",
+            number(comparison.users),
+            number(comparison.baseline_users)
+        ));
+    }
+    if comparison.compared == 0 {
+        lines.push(
+            "  Nothing could be compared. It needs the same names in both scripts, and 200 samples in the same phase of both runs."
+                .to_owned(),
+        );
+        return lines;
+    }
+    lines.push(format!(
+        "  {} of {} requests and user actions have enough samples in both runs.",
+        comparison.compared, comparison.elements
+    ));
+    let left_out = 0..findings.phases.phases.len();
+    let left_out = left_out.filter(|at| !comparison.phases.contains(at));
+    let left_out: Vec<usize> = left_out.collect();
+    if !left_out.is_empty() {
+        let phases = during(findings, &left_out);
+        lines.push(format!(
+            "  Not compared, because it has too few samples or no counterpart: {phases}"
+        ));
+    }
+    lines.extend(worse(findings, &comparison.incidents, names));
+    lines
+}
+
+/// The phases that are worse. Their numbers are those of the whole phase.
+fn worse(
+    findings: &Findings,
+    incidents: &[Incident],
+    names: &HashMap<ElementId, String>,
+) -> Vec<String> {
+    if incidents.is_empty() {
+        return vec!["  Nothing is worse.".to_owned()];
+    }
+    let mut lines = Vec::new();
+    for (at, one) in incidents.iter().enumerate() {
+        let what = match one.signal {
+            Signal::Errors => "More errors",
+            Signal::Sla | Signal::Latency | Signal::Throughput => "Slower",
+        };
+        let phases = during(findings, &one.phases);
+        lines.push(format!("  {}. {what} during: {phases}", at + 1));
+        lines.extend(signs(&one.signs, names, "in the baseline"));
+    }
+    lines
+}
+
+fn during(findings: &Findings, phases: &[usize]) -> String {
+    let phases = phases.iter().map(|at| {
+        let phase = &findings.phases.phases[*at];
+        format!("{} with {}", kind(phase.kind), users(phase))
+    });
+    let phases: Vec<String> = phases.collect();
+    phases.join(", ")
+}
+
+fn headline(findings: &Findings, incident: &Incident, zone: &TimeZone) -> String {
+    let signal = match incident.signal {
+        Signal::Errors => "Errors",
+        Signal::Sla => "Over a limit",
+        Signal::Latency => "Slower",
+        Signal::Throughput => "Fewer requests",
+    };
+    let last = incident.phases.last();
+    let last = last.map_or("run", |at| kind(findings.phases.phases[*at].kind));
+    let course = match incident.course {
+        Course::Spike => "a spike".to_owned(),
+        Course::Burst => "a burst".to_owned(),
+        Course::Shift => format!("until the end of the {last}"),
+    };
+    let breaks = match incident.breaks {
+        Breaks::Run => ", breaks a limit of the run",
+        Breaks::Window => ", breaks a limit for a while",
+        Breaks::Nothing => "",
+    };
+    let time = |time| at(time, zone).strftime("%H:%M:%S");
+    let (start, end) = (time(incident.window.start()), time(incident.window.end()));
+    format!("{signal}, {start} to {end}, {course}{breaks}")
+}
+
+fn sign(sign: &Sign, normal: &str) -> String {
+    let worst = amount(sign.worst);
+    let normal = format!("{} {normal}", amount(sign.normal));
+    match sign.measure {
+        Measure::Errors => format!("errors {worst}, {normal}"),
+        Measure::Limit(limit) => {
+            let (metric, limit) = metric(limit);
+            format!("{metric} {worst} in a minute, limit {limit}")
+        }
+        Measure::Percentile(percentile) => {
+            let name = percentile_name(percentile);
+            format!("{name} {worst}, {normal}")
+        }
+        Measure::Throughput => {
+            format!("requests per user {worst}, {normal}")
+        }
+    }
+}
+
+fn percentile_name(percentile: Percentile) -> String {
+    match percentile.percent() {
+        50 => "median".to_owned(),
+        percent => format!("p{percent}"),
+    }
+}
+
 fn is_broken(verdict: &SlaVerdict) -> bool {
     verdict.run.outcome == Outcome::Broken
 }
@@ -201,11 +421,15 @@ fn limits(
         let (metric, limit) = metric(verdict.limit);
         let result = |check| result(check, verdict.limit);
         lines.push(format!(
-            "    {metric}, limit {limit}: {}",
-            result(&verdict.run)
+            "    {metric}, limit {limit}: {}{}",
+            result(&verdict.run),
+            without_consequences(findings, verdict.element, &verdict.run, None)
         ));
         for (phase, check) in findings.phases.phases.iter().zip(&verdict.phases) {
-            let result = check.as_ref().map_or("no samples".to_owned(), result);
+            let result = check.as_ref().map_or("no samples".to_owned(), |check| {
+                let part = Some(phase.window);
+                result(check) + &without_consequences(findings, verdict.element, check, part)
+            });
             let users = users(phase);
             lines.push(format!("      {}, {users}: {result}", kind(phase.kind)));
         }
@@ -236,7 +460,7 @@ fn metric(limit: Limit) -> (String, String) {
     let time = |millis| amount(Amount::Time { millis });
     match limit {
         Limit::Average(limit) => ("average".to_owned(), time(limit)),
-        Limit::Percentile(percentile, limit) => (format!("p{}", percentile.percent()), time(limit)),
+        Limit::Percentile(percentile, limit) => (percentile_name(percentile), time(limit)),
         Limit::ErrorRate(ratio) => ("errors".to_owned(), amount(Amount::Share { ratio })),
     }
 }
@@ -252,6 +476,36 @@ fn result(check: &LimitCheck, limit: Limit) -> String {
         Outcome::Broken => format!("fails with {measured}"),
         Outcome::TooFew => too_few(check.samples),
     }
+}
+
+/// The error rate that is left, when some failures go back to another one.
+fn without_consequences(
+    findings: &Findings,
+    element: ElementId,
+    check: &LimitCheck,
+    part: Option<TimeWindow>,
+) -> String {
+    let Amount::Share { ratio } = check.measured else {
+        return String::new();
+    };
+    let is_in = |at: Timestamp| part.is_none_or(|part| part.start() <= at && at < part.end());
+    let attributed = findings.cascades.attributed.iter();
+    let is_from_outside = |cause: Cause| match cause {
+        Cause::Request(request) => !findings.script.is_inside(request, element),
+        Cause::Outage(_) => true,
+    };
+    let attributed = attributed
+        .filter(|one| one.element == element && is_in(one.at) && is_from_outside(one.cause));
+    let failures: u64 = attributed.map(|one| one.failures).sum();
+    if failures == 0 || check.outcome == Outcome::TooFew {
+        return String::new();
+    }
+    // Rounded up, because the rate is rounded down.
+    let share = (failures * 1_000_000).div_ceil(check.samples.max(1));
+    let left = u64::from(ratio.millionths()).saturating_sub(share);
+    let ratio = Ratio::new(u32::try_from(left).unwrap_or(0)).unwrap_or_default();
+    let left = amount(Amount::Share { ratio });
+    format!(", {left} without consequences")
 }
 
 fn too_few(samples: u64) -> String {

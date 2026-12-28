@@ -1,0 +1,59 @@
+//! Every number of the detector. They were tried on simulated runs, and real ones are wider.
+
+/// Times are in buckets of 10 s.
+pub(crate) const WINDOW: usize = 3;
+/// For response times, the first of these in which a request has enough samples.
+pub(crate) const WIDTHS: [usize; 3] = [WINDOW, 2 * WINDOW, 4 * WINDOW];
+/// The best part of a phase says what is normal: 5 minutes, or half of a shorter phase.
+pub(crate) const BEST: usize = 30;
+/// Fewer windows say too little about what is normal.
+pub(crate) const BEST_WINDOWS: usize = 5;
+/// So many windows beyond a limit begin a stretch, and so many normal ones end it.
+pub(crate) const IN_A_ROW: usize = 2;
+/// The scaled median distance from the median is as wide as a standard deviation.
+pub(crate) const MAD_SCALE: f64 = 1.4826;
+/// What is beyond a limit is at least so many of them away.
+pub(crate) const FAR: f64 = 5.0;
+/// A stretch goes back to the first window that is so far off, and by such a share.
+pub(crate) const OFF: f64 = 3.0;
+pub(crate) const OFF_SHARE: f64 = 0.2;
+
+pub(crate) const MEDIAN: u8 = 50;
+pub(crate) const MEDIAN_SAMPLES: u64 = 10;
+pub(crate) const MEDIAN_TIMES: f64 = 1.5;
+pub(crate) const HIGH: u8 = 90;
+pub(crate) const HIGH_SAMPLES: u64 = 20;
+pub(crate) const HIGH_TIMES: f64 = 2.0;
+/// Slower by less than this doesn't matter. In milliseconds.
+pub(crate) const SLOWER: f64 = 50.0;
+
+pub(crate) const FAILURES: u64 = 3;
+pub(crate) const ERRORS: f64 = 0.01;
+pub(crate) const ERROR_TIMES: f64 = 3.0;
+pub(crate) const ERROR_POINTS: f64 = 0.2;
+/// What fails so often at its best never worked, so none of it is normal.
+pub(crate) const FAILING: f64 = 0.5;
+
+/// Of the normal requests per active thread.
+pub(crate) const THROUGHPUT: f64 = 0.7;
+
+pub(crate) const SLA_WINDOW: usize = 6;
+pub(crate) const SLA_SAMPLES: u64 = 30;
+
+pub(crate) const SPIKE: usize = 12;
+/// What lasts for a whole level can begin so much later and end so much earlier.
+pub(crate) const EDGE: usize = SLA_WINDOW;
+/// In percent. With so many more users, slower is no surprise.
+pub(crate) const MORE_USERS: u64 = 110;
+
+/// Against the baseline.
+pub(crate) const WORSE_TIMES: f64 = 1.2;
+/// In milliseconds.
+pub(crate) const WORSE: f64 = 20.0;
+pub(crate) const MORE_ERRORS: f64 = 0.01;
+pub(crate) const COMPARED_SAMPLES: u64 = 200;
+
+/// Stretches that share one in so many parts of the shorter one belong together.
+pub(crate) const SHARED: i64 = 2;
+/// A request that has one in so many of the failures of a user action is named with it.
+pub(crate) const NAMED: u64 = 5;

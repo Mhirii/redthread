@@ -87,7 +87,7 @@ A new push cancels the run still going for the same pull request. Changes to doc
 - Playwright on Chromium, Firefox and WebKit, in every theme that is built. Playwright's WebKit covers Safari's engine without a Mac.
 - The multi-replica test
 - The storage tests against both S3 implementations, RustFS and SeaweedFS (`node scripts/storage.mjs`)
-- Two servers behind round-robin and two workers, one of them killed while it reads (`node scripts/replicas.mjs`)
+- Two servers behind round-robin and two workers, one of them killed while it reads, and two people on one board while one server stops (`node scripts/replicas.mjs`)
 - The idle board test
 - Benchmarks (warning only, see below)
 
@@ -112,6 +112,7 @@ A new push cancels the run still going for the same pull request. Changes to doc
 
 - Always compare like with like: the same JTL, the same operations, on `main` and on the branch, on the same machine, one after the other. The JTL is generated once with a fixed seed and never changes.
 - A new feature gets its own benchmark. It doesn't count against the existing ones.
+- Opening a board of 200 cards is timed from the request to the first event, on a real server with a database of its own.
 - **Slower is a warning, not a failure.** The numbers show on the pull request. If the cost is expected, merge.
 - **One hard limit:** the time to parse a 2 GB JTL. It runs on the tag workflow. Set it to twice the first time measured there, once the parser works.
 - Frame rate can't be measured in CI, because the machines have no GPU. Check the fps targets in [frontend.md](frontend.md) by hand on an old laptop before each release. An idle board drawing nothing is a normal test, and it can fail.

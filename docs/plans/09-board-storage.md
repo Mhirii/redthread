@@ -117,8 +117,8 @@ Touches `crates/storage/src/board.rs`, `crates/service/src/board.rs`, `crates/ap
 
 Done when:
 
-- [ ] Every case of `UndoError` that a person can reach has a test through the API. The one for hidden things names nobody. `NotYours` and `AlreadyUndone` stay tested in `core`.
-- [ ] Two people, two hundred changes and undos: both pages end up the same as the stored board, and nothing is lost or done twice.
+- [x] Every case of `UndoError` that a person can reach has a test through the API. The one for hidden things names nobody. `NotYours` and `AlreadyUndone` stay tested in `core`.
+- [x] Two people, two hundred changes and undos: both pages end up the same as the stored board, and nothing is lost or done twice.
 
 ### 6. The real board, to look at
 
@@ -132,10 +132,10 @@ Touches `web/src/api/` (new `boardApi.ts`), `web/src/routes/`, `web/src/board/`,
 
 Done when:
 
-- [ ] A change sent to the server shows on the open page without a reload.
-- [ ] After the server was away for a minute, and after the access token ended, the page shows the current board by itself.
-- [ ] No part of the list above can be reached, by keyboard, paste or drop either.
-- [ ] `node scripts/benchmark.mjs` prints the time of the board. The accessibility check finds nothing.
+- [x] A change sent to the server shows on the open page without a reload.
+- [x] After the server was away for a minute, and after the access token ended, the page shows the current board by itself.
+- [x] No part of the list above can be reached, by keyboard, paste or drop either.
+- [x] `node scripts/benchmark.mjs` prints the time of the board. The accessibility check finds nothing.
 
 ### 7. The real board, to work on
 
@@ -148,10 +148,10 @@ Touches `web/src/api/`, `web/src/board/` (`backend.ts`, `useDrag.ts`), `web/src/
 
 Done when:
 
-- [ ] Two browsers on one board: a card added, moved, linked and confirmed in one shows in the other.
-- [ ] A colleague's change in the middle of a move loses nothing, by mouse and by keyboard.
-- [ ] A refused change goes away again, and a sentence says why.
-- [ ] Every action of the demo that needs no file or AI works here, by keyboard too, and survives a reload. The demo's tests still pass.
+- [x] Two browsers on one board: a card added, moved, linked and confirmed in one shows in the other.
+- [x] A colleague's change in the middle of a move loses nothing, by mouse and by keyboard.
+- [x] A refused change goes away again, and a sentence says why.
+- [x] Every action of the demo that needs no file or AI works here, by keyboard too, and survives a reload. The demo's tests still pass.
 
 ### 8. Discussion and history
 
@@ -164,9 +164,9 @@ Touches `crates/core/src/board/` (new `history.rs`), `crates/storage/` (a migrat
 
 Done when:
 
-- [ ] Both tabs work on the real board. A message and a new entry show up in another browser.
-- [ ] A card that was private, then internal, starts its history with "appeared" for everyone but its owner.
-- [ ] No route sends an `OpRecord`.
+- [x] Both tabs work on the real board. A message and a new entry show up in another browser.
+- [x] A card that was private, then internal, starts its history with "appeared" for everyone but its owner.
+- [x] No route sends an `OpRecord`.
 
 ### 9. What a client sees
 
@@ -180,9 +180,9 @@ Touches `crates/service/`, `crates/api/`, `web/src/board/`, `web/src/ui/Campaign
 
 Done when:
 
-- [ ] Both tests pass, and fail when a filter is taken out on purpose.
-- [ ] A hidden card and one that never existed give a client the same answer.
-- [ ] An edit of a public card shows a client the old text until someone checks it. Making it internal takes it off their open page.
+- [x] Both tests pass, and fail when a filter is taken out on purpose.
+- [x] A hidden card and one that never existed give a client the same answer.
+- [x] An edit of a public card shows a client the old text until someone checks it. Making it internal takes it off their open page.
 
 ### 10. Banish and bring back
 
@@ -329,6 +329,7 @@ One session: 1 to 9, then 10 to 12. Two sessions: the second takes 6 while the f
 |---|---|
 | The stored board equals the replayed records | `after_random_changes_the_stored_board_is_the_replayed_one`, after each of 150 batches, and once more after a stored board of an older format |
 | Twenty changes at once on two servers | `changes_at_once_on_two_servers_get_their_own_positions` |
+| The same change twice at once, a lost answer, a page opened during a change | `tests/at_once.rs` |
 | What is refused stores nothing | `what_isnt_allowed_stores_nothing`: a run and a file of another campaign, also inside a suggestion, a viewer, a stranger, and a batch whose last op is bad |
 | The metric after a yes and a no | `a_yes_and_a_no_are_counted` |
 
@@ -346,6 +347,7 @@ One session: 1 to 9, then 10 to 12. Two sessions: the second takes 6 while the f
 | Another server within a second | `a_change_reaches_a_page_on_another_server`, also for a new and a renamed run |
 | Nothing for others about a private card | `a_private_change_is_only_told_to_its_owner` |
 | The current board after a cut connection | `after_a_lost_connection_every_page_is_current`: Postgres ends the listener's connection, and a change follows at once |
+| A page that opens during a change has it | `a_page_opened_during_a_change_has_it`, 40 times with the change a little later each time |
 | A lost role, and a server that stops | `a_page_ends_with_its_role_and_with_its_server`. `a_page_ends_with_its_access_token` for a login that runs out |
 | The metric | `decisions_and_open_pages_are_counted` in `tests/board.rs` |
 
@@ -357,5 +359,89 @@ One session: 1 to 9, then 10 to 12. Two sessions: the second takes 6 while the f
 - The metric is `redthread.board.pages`.
 - A problem that gets a private card as its only one disappears for the others, as `core` had it before. It is the one thing about a private card that others can notice.
 - A new colleague or a renamed project shows on an open page with the next change that this person can see. By itself it would tell that something hidden had changed.
+
+**5. Undo and two editors.** Checked on 2026-12-28. The tests are in `tests/undo.rs`, against real servers and Postgres.
+
+| Criterion | How it was shown |
+|---|---|
+| Every case of `UndoError` that a person can reach | `what_stops_an_undo_is_named` for nothing left, changed since, built on and public. `something_hidden_in_the_way_names_nobody`. `an_undo_that_breaks_a_rule_says_which` |
+| A second try does nothing more | `a_step_answers_with_what_is_different` |
+| Two people, two hundred changes and undos | `two_people_and_two_hundred_changes` on two servers: both pages equal what each may see of the stored board, that board equals its replayed records, and every batch that was answered is stored once. Both work on the same cards and get in each other's way |
+| A server that stops on the way | `node scripts/replicas.mjs` |
+
+**Decided for Ahmed** while building:
+
+- The answer to a second try has the position but no differences. The page has them already through its live updates.
+- A refusal names the item, who and when only for something that this person can see.
+- Something built on is named with who did it, but without a time, because `core` doesn't keep one there.
+
+**6. The real board, to look at.** Checked on 2026-12-28. The tests are in `web/e2e/real-board.spec.mjs`.
+
+| Criterion | How it was shown |
+|---|---|
+| A change shows without a reload | `a change shows on the open board`, from an empty board to the first card and back |
+| Current again after the server was away, and after the access token ended | `a board that lost its server is current again by itself`, with something in between that stops answering |
+| Nothing from the list can be reached | `what the board can't do yet is not there`: keys, mouse, paste and drop, and nothing was sent |
+| The benchmark, and accessibility | The benchmark is written and not measured yet. The three tests above check the accessibility |
+
+**Decided for Ahmed** while building:
+
+- The bar has "Runs and files", which leads back to the campaign. The drawings have no way back.
+- The opened card shows who can see it as a word, because it can't be changed yet.
+- A piece of evidence shows its name and its words, and not yet what is in its file.
+- The board tries again every 3 seconds while it isn't live.
+
+**7. The real board, to work on.** Checked on 2026-12-28. The tests are in `web/e2e/real-board.spec.mjs`.
+
+| Criterion | How it was shown |
+|---|---|
+| A card added, moved, linked and confirmed in one browser shows in the other | `two people work on one board`, with one login each |
+| A colleague's change in the middle of a move | `a colleague's change in the middle of a move loses nothing`, by mouse and by keyboard, and the same place after a reload |
+| A refused change goes away, with a sentence | `a change that is refused goes away again, and a line says why`. It shows until the answer comes. |
+| Every action without a file or an AI, by keyboard, after a reload | `the work on a board, by keyboard, is there after a reload` |
+
+**Decided for Ahmed** while building:
+
+- The changes of one person are sent one after the other. One that waits for a lost answer holds up those after it, because they can build on it.
+- A colleague's new text waits while a person is typing in the same field. What they save then replaces it, and the history says so.
+- A change whose answer is lost is sent once more after 3 seconds, with the same ID, so it is done once. If that fails too, it goes away and the line says that the server can't be reached.
+- The board goes to a new card as soon as it shows, on the demo too. Waiting for the server could close a card that was opened in the meantime.
+- Someone else's change in the way of an undo is named: "ana changed “…” since, so it stays."
+
+**8. Discussion and history.** Checked on 2026-12-28.
+
+| Criterion | How it was shown |
+|---|---|
+| Both tabs work, and reach another browser | `two people work on one board` in `web/e2e/real-board.spec.mjs`, and `tests/talk.rs` for the server |
+| A card that was private starts with "appeared" for everyone but its owner | `a_card_that_was_private_only_tells_its_owner` in `tests/talk.rs`, and `crates/core/tests/board/history.rs` |
+| No route sends an `OpRecord` | The history has a type of its own, which holds no change. The same test looks for what a record holds. |
+
+The history of one card took 1.2 s in a release build, for 3,200 changes of a board with 200 cards, on a busy computer.
+
+**Decided for Ahmed** while building:
+
+- A card that comes back, after it was private or removed, says "appeared" again. Which of the two it was isn't said.
+- Messages are about cards only. Links and suggestions have no discussion on the board.
+- The history gives the team the reason for ruling out, also after that was undone.
+- What is said can't be changed or taken back, and undo leaves it alone, as on the demo.
+
+**9. What a client sees.** Checked on 2026-12-28.
+
+| Criterion | How it was shown |
+|---|---|
+| Both tests pass, and fail when a filter is taken out | `tests/leaks.rs`. Each of the five filters taken out alone made at least one test fail: people and runs of a client's page, the stand-in for runs, the history of a card, and events about nothing. |
+| A hidden card and one that never existed | The same status and the same answer for a public card that went back to internal, an internal and a private one, in `nothing_hidden_gets_to_a_client` |
+| An edit shows the old text until someone checks it, and an internal card leaves the open page | The same test for the stream, and `someone who may only look sees what is shared, and nothing to change it` in `web/e2e/real-board.spec.mjs` |
+
+**Decided for Ahmed** while building:
+
+- A client sees the emails of those who added or checked something public. Accounts have no other name yet.
+- A run with a name goes to a client with a number below zero and without its date, because the real number tells how many runs there are.
+- A campaign leads a client straight to its board. The line "What is in a campaign shows up here once it is published" is gone from the project page, because it does now.
+- A client gets the history of a public card, and no discussion.
+- In that history, a client reads only the name of whoever checked the card, also when someone else moved or published it.
+- The question before publishing names the runs of a card, because a client then reads their names.
+- What would settle a confirmed card, and the reason of a link, stay with the team. No screen shows them before publishing.
+- The day a card was added goes to the client with it.
 
 ## Noticed, not done

@@ -7,10 +7,13 @@ export function Problem({ name, line, end }: { name: string; line: string; end?:
   return (
     <div className="problem">
       <div className="problem-head">
-        <h2 className="problem-name">
-          {name}
-          {end}
-        </h2>
+        {/* A client gets no name until it is public. */}
+        {name ? (
+          <h2 className="problem-name">
+            {name}
+            {end}
+          </h2>
+        ) : null}
         <p className="problem-line">{line}</p>
       </div>
     </div>

@@ -35,7 +35,7 @@ One line per decision, and why. Read this before proposing an alternative. To ch
 | Ask the user only when the answer changes the result | People hate being interrogated |
 | Creating projects, campaigns and runs takes edit, not admin | Whoever runs the tests sets up the campaign |
 | Someone with a role on the workspace and on the project gets the higher one | A role on a project adds access. It never takes any away. |
-| Until publishing exists, a viewer sees no run at all | A name like "Retest after the crash" already says too much |
+| A viewer learns of a run only through a public card | A name like "Retest after the crash" already says too much |
 | A run starts as a number, its name and type can come later | Files can be dropped at once |
 
 ## Front end, board and report
@@ -102,6 +102,10 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | Types from `ts-rs`, not OpenAPI | `openapi-typescript` breaks on TypeScript 7 |
 | proptest, not Hegel | Hegel is still in beta |
 | Parquet and aggregates come with detection, not with the parser | Detection reads them first, and DataFusion decides which Parquet version fits |
+| One detector for spikes, bursts and change points | They differ only in how long they last |
+| What is normal comes from the best 5 minutes of the same step | An average of the whole step would hide a problem that lasts for half of it |
+| Two stretches are one incident when they share half of the shorter one | With any overlap, a chain of short ones would turn a whole run into one incident |
+| The numbers of the detector are in one file, each with a test on both sides | They come from simulated runs, so the check on real tests may change them |
 | Credentials are removed inside the parser | No later code can store, log or show them |
 | Default linker, not Wild or mold | The gain is milliseconds |
 | What the JTL says about a dependency is kept per run, not on the dependency | Two runs can share a JMX, and each has its own results |

@@ -1,11 +1,17 @@
+import type { HistoryEntry } from "../generated/board/HistoryEntry";
+import type { Message } from "../generated/board/Message";
+import type { Say } from "../generated/Say";
 import type { Campaign } from "../generated/Campaign";
 import type { AnswerDependency } from "../generated/AnswerDependency";
+import type { ChangeBoard } from "../generated/ChangeBoard";
+import type { Changed } from "../generated/Changed";
 import type { ChangePassword } from "../generated/ChangePassword";
 import type { ChooseLabel } from "../generated/ChooseLabel";
 import type { DescribeRun } from "../generated/DescribeRun";
 import type { FileSettings } from "../generated/FileSettings";
 import type { ListedRun } from "../generated/ListedRun";
 import type { LoginRequest } from "../generated/LoginRequest";
+import type { Me } from "../generated/Me";
 import type { NewName } from "../generated/NewName";
 import type { NewUpload } from "../generated/NewUpload";
 import type { Project } from "../generated/Project";
@@ -14,11 +20,16 @@ import type { RunFile } from "../generated/RunFile";
 import type { RunWithFiles } from "../generated/RunWithFiles";
 import type { ScriptResults } from "../generated/script/ScriptResults";
 import type { Session } from "../generated/Session";
+import type { StepOnBoard } from "../generated/StepOnBoard";
+import type { Stepped } from "../generated/Stepped";
 import type { Workspace } from "../generated/Workspace";
 import { type Client, read } from "./client";
 
 /** IDs come from the address too, where anyone can write anything. */
 const of = encodeURIComponent;
+
+const ofCard = (campaign: string, card: string, what: "messages" | "history") =>
+  `/api/campaigns/${of(campaign)}/board/cards/${of(card)}/${what}`;
 
 /** Results that were stored before people could correct them don't have these three. */
 const whole = ({ guesses, chosen, dependencies, ...others }: ScriptResults): ScriptResults => ({
@@ -34,6 +45,7 @@ export function createApi(client: Client) {
     logOut: () => client("POST", "/api/auth/logout"),
     /** Costs next to nothing, and renews the login when it has expired. */
     checkLogin: () => client("GET", "/api/me"),
+    me: async () => read<Me>(await client("GET", "/api/me")),
     sessions: async () => read<Session[]>(await client("GET", "/api/sessions")),
     revokeSession: (id: string) => client("POST", `/api/sessions/${of(id)}/revoke`),
     revokeOtherSessions: () => client("POST", "/api/sessions/revoke-others"),
@@ -70,6 +82,20 @@ export function createApi(client: Client) {
     finishUpload: (file: string) => client("POST", `/api/files/${of(file)}/complete`),
     changeFile: (file: string, body: FileSettings) =>
       client("PUT", `/api/files/${of(file)}/settings`, body),
+    changeBoard: async (campaign: string, body: ChangeBoard) =>
+      read<Changed>(await client("POST", `/api/campaigns/${of(campaign)}/board/changes`, body)),
+    step: async (campaign: string, way: "undo" | "redo", batch: string) =>
+      read<Stepped>(
+        await client("POST", `/api/campaigns/${of(campaign)}/board/${way}`, {
+          batch,
+        } satisfies StepOnBoard),
+      ),
+    messages: async (campaign: string, card: string) =>
+      read<Message[]>(await client("GET", ofCard(campaign, card, "messages"))),
+    say: async (campaign: string, card: string, body: Say) =>
+      read<Message[]>(await client("POST", ofCard(campaign, card, "messages"), body)),
+    cardHistory: async (campaign: string, card: string) =>
+      read<HistoryEntry[]>(await client("GET", ofCard(campaign, card, "history"))),
     changePassword: (body: ChangePassword) => client("PUT", "/api/me/password", body),
   };
 }

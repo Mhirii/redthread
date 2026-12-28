@@ -5,6 +5,7 @@ mod cases;
 mod entered;
 mod format;
 mod help;
+mod history;
 mod properties;
 mod proposals;
 mod rules;

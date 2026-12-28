@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { Drawing as Shown, Reading } from "../src/api/evidence";
 import { checkoutStart } from "../src/api/fake/checkout";
 import { inMemory } from "../src/api/fake/memory";
+import { DEMO_PARTS } from "../src/api/fake";
 import { type Backend, BoardBackend } from "../src/board/backend";
 import { Card } from "../src/board/Card";
 import { detailOf, type FileLook } from "../src/board/detail";
@@ -206,6 +207,7 @@ const READINGS: Record<string, Reading> = {
 const start = checkoutStart();
 const fake: Backend = {
   key: ["gallery"],
+  parts: DEMO_PARTS,
   api: () =>
     Promise.resolve({
       ...inMemory(start),

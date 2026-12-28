@@ -1,7 +1,7 @@
 use axum::Json;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use redthread_core::OpError;
+use redthread_core::{Actor, ItemId, OpError, Subject, Timestamp, UndoError};
 use redthread_service::{LOGIN_WINDOW, ServiceError};
 use serde::Serialize;
 use ts_rs::TS;
@@ -10,6 +10,59 @@ use ts_rs::TS;
 #[derive(Serialize, TS)]
 pub(crate) struct ErrorBody {
     error: ErrorCode,
+    /// What stops an undo. Only for something that the person asking can see.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    in_the_way: Option<InTheWay>,
+}
+
+#[derive(Serialize, TS)]
+pub(crate) struct InTheWay {
+    #[ts(type = r#""problem" | "node" | "link" | "paragraph" | "proposal""#)]
+    kind: &'static str,
+    id: String,
+    /// Who changed it. Null for something that is only public now.
+    #[ts(type = "import(\"./board/Actor\").Actor | null")]
+    by: Option<Actor>,
+    /// In milliseconds. Null when it was built on, not changed.
+    #[ts(type = "number | null")]
+    at: Option<Timestamp>,
+}
+
+impl InTheWay {
+    fn of(error: &UndoError) -> Option<Self> {
+        let (item, by, at) = match error {
+            UndoError::ChangedSince { item, by, at } => (*item, Some(by), Some(*at)),
+            UndoError::NeededBy { item, by } => (*item, Some(by), None),
+            UndoError::Public(item) => (
+                match item {
+                    ItemId::Problem(id) => Subject::Problem(*id),
+                    ItemId::Node(id) => Subject::Node(*id),
+                    ItemId::Link(id) => Subject::Link(*id),
+                },
+                None,
+                None,
+            ),
+            UndoError::NotYours
+            | UndoError::Nothing
+            | UndoError::AlreadyUndone
+            | UndoError::Hidden
+            | UndoError::Refused(_) => return None,
+        };
+        let (kind, id) = match item {
+            Subject::Problem(id) => ("problem", id.to_string()),
+            Subject::Node(id) => ("node", id.to_string()),
+            Subject::Link(id) => ("link", id.to_string()),
+            Subject::Paragraph(id) => ("paragraph", id.to_string()),
+            Subject::Proposal(id) => ("proposal", id.to_string()),
+        };
+        Some(Self {
+            kind,
+            id,
+            by: by.map(|by| (**by).clone()),
+            at,
+        })
+    }
 }
 
 #[derive(Clone, Copy, Serialize, TS)]
@@ -74,6 +127,11 @@ pub(crate) enum ErrorCode {
     AlreadyDecidedProposal,
     Stale,
     UnprovenCard,
+    NothingToUndo,
+    ChangedSince,
+    NeededBy,
+    HiddenInTheWay,
+    PublicNow,
 }
 
 #[derive(Debug)]
@@ -136,20 +194,44 @@ impl IntoResponse for ApiError {
                     tracing::error!(%error, "request failed");
                     (StatusCode::SERVICE_UNAVAILABLE, ErrorCode::FilesUnavailable)
                 }
-                ServiceError::Board(error) => match refusal(*error) {
-                    Some(code) => (StatusCode::UNPROCESSABLE_ENTITY, code),
-                    None => {
-                        tracing::error!(%error, "request failed");
-                        (StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::Internal)
+                ServiceError::Board(error) | ServiceError::Undo(UndoError::Refused(error)) => {
+                    match refusal(*error) {
+                        Some(code) => (StatusCode::UNPROCESSABLE_ENTITY, code),
+                        None => {
+                            tracing::error!(%error, "request failed");
+                            (StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::Internal)
+                        }
                     }
-                },
+                }
+                ServiceError::Undo(error) => {
+                    let code = match error {
+                        UndoError::ChangedSince { .. } => ErrorCode::ChangedSince,
+                        UndoError::NeededBy { .. } => ErrorCode::NeededBy,
+                        UndoError::Hidden => ErrorCode::HiddenInTheWay,
+                        UndoError::Public(_) => ErrorCode::PublicNow,
+                        // The server finds the step, so the first two don't happen.
+                        UndoError::NotYours
+                        | UndoError::AlreadyUndone
+                        | UndoError::Nothing
+                        | UndoError::Refused(_) => ErrorCode::NothingToUndo,
+                    };
+                    (StatusCode::UNPROCESSABLE_ENTITY, code)
+                }
                 ServiceError::Storage(_) | ServiceError::Internal(_) => {
                     tracing::error!(%error, "request failed");
                     (StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::Internal)
                 }
             },
         };
-        let mut response = (status, Json(ErrorBody { error: code })).into_response();
+        let in_the_way = match &self {
+            Self::Service(ServiceError::Undo(error)) => InTheWay::of(error),
+            _ => None,
+        };
+        let body = ErrorBody {
+            error: code,
+            in_the_way,
+        };
+        let mut response = (status, Json(body)).into_response();
         if status == StatusCode::TOO_MANY_REQUESTS {
             // The longest it can take. The exact time would tell an attacker more than a person.
             response.headers_mut().insert(

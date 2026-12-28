@@ -70,10 +70,12 @@ The AI gives this in the chat and files it as a request. The engineer publishes 
 **Hidden means never sent.** The server filters in the service layer, so the UI, the API, MCP, live updates, exports and file downloads all follow the same rule. Hiding something in the browser doesn't count. That includes the indirect ways to notice it:
 
 - Counts on evidence stacks, on problems and in "For you" only count what that person can see.
-- History and live updates skip hidden changes. Viewers get their own position numbers, so there are no gaps to notice.
+- The history of a card says who, when and what kind of change, never the change itself. Only the team also reads the reason for ruling it out. It starts with "appeared" for whoever couldn't see the card before.
+- History and live updates skip hidden changes. Viewers get no position numbers of the board, so there are no gaps to notice.
 - A viewer asking for a hidden item gets the same "not found" as for one that never existed.
 - Red threads are drawn per person from the items they can see. If a step is hidden, the thread runs between the visible ones.
-- Until publishing exists (task 9), a viewer sees the names of projects and campaigns only. No run, not even its number or how many there are, because a run's name can already give something away.
+- Of a campaign, a viewer gets its name and what is public on its board. They learn of a run only through a public card: its name and type, and its number only when it has no name. The number of any other run would tell how many there are.
+- Whoever stands behind something public, as its author or by checking it, is named to viewers too. So is the day it was added.
 - Viewers get no raw files, SQL or run-wide data, only what is on public cards. Otherwise they could find a hidden problem in the data itself.
 
 ## Undo and redo
@@ -229,6 +231,7 @@ The types are in `crates/core/src/`, and TypeScript gets them in `web/src/genera
 | Who may do what | `board/who.rs` |
 | The other rules | `board/rules.rs` |
 | What each person sees, and what changed for them | `board/visible.rs` |
+| What happened to a card, as each person may know it | `board/history.rs` |
 | Messages and requests to an AI | `board/conversation.rs` |
 | IDs, time, amounts | `access.rs`, `time.rs`, `board/ids.rs`, `board/amount.rs` |
 
@@ -442,5 +445,58 @@ pub struct SlaVerdicts {
     pub verdicts: Vec<SlaVerdict>,
     pub without_samples: Vec<ElementId>,
     pub unknown: Vec<String>, // overrides whose name nothing has that runs
+}
+
+pub enum Measure { Errors, Limit(Limit), Percentile(Percentile), Throughput }
+pub enum Signal { Errors, Sla, Latency, Throughput } // the worst first
+
+/// A time in which one number of one element is out of line.
+pub struct Sign {
+    pub of: SampleOf,
+    pub measure: Measure,
+    pub window: TimeWindow,
+    pub normal: Amount, // or the limit
+    pub worst: Amount,
+}
+
+pub enum Course { Spike, Burst, Shift }
+pub enum Breaks { Run, Window, Nothing }
+
+pub struct Incident {
+    pub signal: Signal,
+    pub course: Course,
+    pub breaks: Breaks,
+    pub window: TimeWindow,
+    pub ramp: Option<Ramp>, // when it begins while users are added
+    pub phases: Vec<usize>,
+    pub signs: Vec<Sign>,
+    pub consequences: BTreeMap<ElementId, u64>, // failures that go back to it
+    pub samples: u64, // affected
+}
+
+pub enum Ramp { WarmUp, Break { users: u64, recovers: bool } }
+pub enum NoteKind { WarmUp, RisesWithUsers, SlowerStep }
+
+/// Slowness that is no incident.
+pub struct Note {
+    pub kind: NoteKind,
+    pub window: TimeWindow,
+    pub users: u64, // when it began, 0 when nobody knows
+    pub signs: Vec<Sign>,
+}
+
+pub struct Detected {
+    pub incidents: Vec<Incident>, // the most important first
+    pub notes: Vec<Note>,
+}
+
+/// A run against the baseline. In its signs, normal is what the baseline has.
+pub struct AgainstBaseline {
+    pub users: u64,
+    pub baseline_users: u64,
+    pub compared: usize, // requests and user actions with enough samples in both runs
+    pub elements: usize, // of how many
+    pub phases: Vec<usize>, // those in which any has enough
+    pub incidents: Vec<Incident>, // one for each phase that is worse
 }
 ```

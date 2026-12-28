@@ -71,6 +71,38 @@ async fn open(client: &Client, campaign: &str) -> (Events, Value) {
 }
 
 #[sqlx::test(migrations = false)]
+async fn a_page_opened_during_a_change_has_it(_: PgPoolOptions, database: PgConnectOptions) {
+    let desk = Desk::new(&database).await;
+    let second = desk.server.start_another(&database).await;
+    let mut other = desk.editor.clone();
+    other.server = second.address;
+    drop(open(&other, &desk.campaign).await);
+
+    for step in 0..40 {
+        let id = new_id();
+        let (mut editor, campaign) = (desk.editor.clone(), desk.campaign.clone());
+        let ops = json!([problem(&id)]);
+        let changing = tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_micros(300 * step)).await;
+            change(&mut editor, &campaign, ops).await
+        });
+        let mut page = other.follow(&format!("{}/board", desk.campaign)).await;
+        let has_it = async {
+            loop {
+                let (name, news) = page.next().await.unwrap();
+                let part = if name == "board" { "board" } else { "changes" };
+                if news[part]["problems"][&id] != Value::Null {
+                    break;
+                }
+            }
+        };
+        let in_time = tokio::time::timeout(Duration::from_secs(3), has_it).await;
+        assert!(in_time.is_ok(), "the page of step {step} missed a change");
+        changing.await.unwrap();
+    }
+}
+
+#[sqlx::test(migrations = false)]
 async fn a_change_reaches_a_page_on_another_server(_: PgPoolOptions, database: PgConnectOptions) {
     let mut desk = Desk::new(&database).await;
     let second = desk.server.start_another(&database).await;
@@ -218,8 +250,9 @@ async fn a_page_ends_with_its_role_and_with_its_server(
     let end = tokio::time::timeout(Duration::from_secs(5), lost.next());
     assert_eq!(end.await.unwrap(), None);
     own.soon().await;
-    let reply = ben.clone().get(&format!("{}/board", desk.campaign)).await;
-    assert_eq!((reply.status, reply.error()), (403, "forbidden".to_owned()));
+    // The next one is that of a client, without anything internal.
+    let (_, page) = open(&ben, &desk.campaign).await;
+    assert_eq!(page["board"]["problems"], json!({}));
 
     desk.server.close.send(true).unwrap();
     let end = tokio::time::timeout(Duration::from_secs(5), own.next());
