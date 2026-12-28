@@ -38,6 +38,11 @@ left_out: Array<TimeWindow>,
  */
 figures: Array<Figures>, 
 /**
+ * Failed requests that never reached the server, because the load generator had no ports or
+ * memory left.
+ */
+own_failures: number, 
+/**
  * `None` without rows.
  */
 main: MainAction | null, 

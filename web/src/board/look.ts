@@ -37,6 +37,8 @@ export type CardLook = {
   without: string | null;
   /** What it is about, as much as fits: the first name and how many more, and the phases. */
   about: { names: string; phases: string } | null;
+  /** The most frequent error of what failed first. */
+  error: string | null;
   /** One value per run, for the small line. */
   runsLine: { values: number[]; limit: number | null } | null;
   /** Something newer speaks against what was confirmed. */
@@ -158,16 +160,18 @@ function measuredBy({ kind }: NodeContent): Pick<CardLook, "value" | "runsLine">
 }
 
 /** What an algorithm wrote about a symptom. The opened card has all of the names. */
-function aboutOf({ kind }: NodeContent): Pick<CardLook, "without" | "about"> {
-  if (kind.type !== "symptom") return { without: null, about: null };
-  const { measured, affected = [], phases = [] } = kind;
+function aboutOf({ kind }: NodeContent): Pick<CardLook, "without" | "about" | "error"> {
+  if (kind.type !== "symptom") return { without: null, about: null, error: null };
+  const { measured, affected = [], phases = [], codes = [] } = kind;
   const less = measured?.without_consequences;
   const [first = ""] = affected;
   const more = affected.length - 1;
   const names = more > 0 ? fill(words.card.more, { name: first, count: String(more) }) : first;
   // Three steps of a stress test are one word.
   const kinds = new Set(phases.map((phase) => words.phases[phase.kind]));
+  const code = codes.find(({ is_consequence: later }) => !later)?.code;
   return {
+    error: code ? fill(words.card.error, { code }) : null,
     without: less ? fill(words.card.without, { amount: amountText(less) }) : null,
     about: first || kinds.size > 0 ? { names, phases: [...kinds].join(", ") } : null,
   };
@@ -195,13 +199,14 @@ function stackOf({ kind }: NodeContent, files: Files): CardLook["stack"] {
 
 /** Whether a word stands anywhere on a card. */
 export function matches(card: CardLook, search: string): boolean {
-  const { title, body, value, stack, when, about } = card;
+  const { title, body, value, stack, when, about, error } = card;
   const all = [
     title,
     body,
     value?.amount,
     stack?.name,
     about?.names,
+    error,
     when?.run,
     when?.time,
     words.kinds[card.kind],
@@ -298,10 +303,18 @@ function itemsByProblem({ board }: CampaignBoard): Map<string, Item[]> {
 /** One sentence: "Hypothesis: Connection pool exhausted. Confirmed. 8 files." */
 function sentenceOf(look: Omit<CardLook, "sentence">): string {
   const { kind, title, body, value, status, stack, isPrivate, when } = look;
-  const { without, about, foundBy } = look;
+  const { without, error, about, foundBy } = look;
   const name = [value?.amount, title || body].filter(Boolean).join(" ");
   const at = when && [when.run, when.time].filter(Boolean).join(", ");
-  const parts = [`${words.kinds[kind]}: ${name}`, at, without, about?.names, about?.phases, status];
+  const parts = [
+    `${words.kinds[kind]}: ${name}`,
+    at,
+    without,
+    error,
+    about?.names,
+    about?.phases,
+    status,
+  ];
   parts.push(foundBy, stack?.count);
   if (isPrivate) parts.push(words.states.private);
   return parts.flatMap((part) => (part ? [`${part.replace(/[.?!]$/, "")}.`] : [])).join(" ");
@@ -355,6 +368,7 @@ function problemLine(cards: readonly CardLook[]): string {
     waiting ? fill(lines.forYou, { count: String(waiting) }) : null,
     cause ? fill(lines.explained, { cause: cause.title }) : null,
     !cause && ideas ? counted(ideas, lines.ideaOpen, lines.ideasOpen) : null,
+    !cause && !ideas && cards.some(({ kind }) => kind === "symptom") ? lines.unexplained : null,
   ];
   return parts.filter(Boolean).join(". ") || lines.nothing;
 }

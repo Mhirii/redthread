@@ -11,6 +11,7 @@ use redthread_core::{
 };
 use redthread_script::Script;
 
+use crate::codes::Codes;
 use crate::figures::nearest_rank;
 use crate::limits::{
     EDGE, ERROR_POINTS, ERROR_TIMES, ERRORS, EXPLAINED, FAILING, FAILURES, HIGH, HIGH_SAMPLES,
@@ -60,6 +61,7 @@ impl Run {
             phases,
             span,
             grid: &grid,
+            codes: self.codes(&grid, script, cascades).await?,
         };
         self.each_series(&grid, |series| finder.element(&series))
             .await?;
@@ -233,6 +235,7 @@ struct Finder<'a> {
     /// Limits that are broken over a level, with its number among the levels.
     whole_levels: Vec<(usize, Found)>,
     verdicts: &'a SlaVerdicts,
+    codes: Codes,
 }
 
 impl Finder<'_> {
@@ -1084,6 +1087,9 @@ impl Finder<'_> {
         self.add_whole_levels(whole, &mut detected.incidents, script, order, cascades);
         for one in &mut detected.incidents {
             one.timeouts = self.timeouts(one);
+            let first = self.buckets_of(&one.window);
+            let first = first.map(|buckets| self.codes.first(one, &buckets));
+            one.codes.splice(0..0, first.unwrap_or_default());
         }
         // What an incident says already is no note.
         let incidents = &detected.incidents;
@@ -1220,6 +1226,7 @@ impl Finder<'_> {
             })
         };
         let mut consequences: BTreeMap<ElementId, u64> = BTreeMap::new();
+        let mut later = Vec::new();
         for one in &cascades.attributed {
             let is_from_this = match one.cause {
                 Cause::Request(request) => failing(request, one.cause_at.as_millis()),
@@ -1227,6 +1234,7 @@ impl Finder<'_> {
             };
             if is_from_this {
                 *consequences.entry(one.element).or_default() += one.failures;
+                later.push(one);
             }
         }
 
@@ -1256,6 +1264,8 @@ impl Finder<'_> {
             samples: affected(&signs, signal),
             signs: once(signs),
             timeouts: Vec::new(),
+            // Those of what failed first come with the rest of its signs.
+            codes: self.codes.later(&later),
             consequences,
         })
     }

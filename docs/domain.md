@@ -145,11 +145,12 @@ If the deletion fails: "Not everything could be deleted. The project stays hidde
 | Open question | Something only a person or an agent can answer, or missing evidence to fetch. A dashed card on the board ([script-model.md](script-model.md#asking-the-user)). It can name a run and an element of its script | Any | Yellow, a question mark |
 | Note | Anything else | Any | Grey, lines of text |
 
-Hypothesis status: `open`, `confirmed`, `ruled_out`. Ruling out needs a reason. A root cause is open or confirmed. A card never starts confirmed, and a hypothesis that becomes a root cause, or the other way round, is open again.
+Hypothesis status: `open`, `confirmed`, `ruled_out`. Ruling out needs a reason. A root cause is open or confirmed. A card never starts confirmed, and a hypothesis that becomes a root cause, or the other way round, is open again. In the app, one press makes a hypothesis a confirmed root cause, as one step for undo. It is refused while another hypothesis or a change is linked as its cause.
 
 **What a symptom holds.** All of it is on the card, so nothing about a hidden card has to be looked up elsewhere.
 
 - Its number and its limit, or what is normal in the same run when no limit was broken. Also the number without the failures it explains, and one value per run.
+- The error codes of the requests that failed first, and apart from them those of the requests that failed because of it. Each has its number of failures and its most frequent message, and the card shows the first code. Also after how long requests were cut off, when they were.
 - The names of the requests and user actions it is about, and the phases it was in, each with its kind and time range.
 - The failures it explains, each with its name, how many samples failed and how many never ran. A request without a script has a name but no script element.
 
@@ -204,7 +205,7 @@ Nothing tells the two apart: not an ID, an author, a reason, the order or the hi
 A problem is a named group of cards about one thing that went wrong.
 
 - Every card is in exactly one problem. Evidence isn't a card, so it follows the cards it is linked to.
-- Creating, renaming, moving and merging problems are ops like any other. A new incident starts a problem or joins an existing one.
+- Creating, renaming, moving and merging problems are ops like any other. A new incident starts a problem or joins an existing one: that of the newest card with the same signal about the same user action, in any scenario and run. A number in front of the name doesn't count, so `S02_03_Login` and `S04-03 - Login` are the same.
 - **Position:** a card's place is relative to its problem, and optional. Empty means the board arranges it, set means a person placed it. Arranging therefore writes nothing to the op log, and never moves a card that someone placed.
 
 - Merging keeps the name of the problem you merge into and clears the places of the cards that move.
@@ -284,7 +285,7 @@ IDs are 128 bits, written the way UUIDs are. `core` has small types of its own f
 
 - Records are JSON and are never rewritten. Names in them are never changed or reused.
 - Each record carries its format number, now 5. Once the first format is in use, any change raises it, even a new optional field.
-- Format 2 added the link `needs`. Format 3 added names, skipped samples, phases, what is normal, and the number without explained failures to symptoms. Format 4 added the model of an agent, how sure a suggestion is, what it rests on, where it was decided, why someone said no, withdrawing, the time, phases and requests that come with new measurements, and the run and script element of an open question. In older records these are empty. Format 5 added the fixed sentence of a report paragraph, and names its scenario instead of giving an ID. In older records the new fields are empty, and an old scenario ID is read as a name.
+- Format 2 added the link `needs`. Format 3 added names, skipped samples, phases, what is normal, and the number without explained failures to symptoms. Format 4 added the model of an agent, how sure a suggestion is, what it rests on, where it was decided, why someone said no, withdrawing, the time, phases and requests that come with new measurements, and the run and script element of an open question. In older records these are empty. Format 5 added the fixed sentence of a report paragraph, and names its scenario instead of giving an ID. In older records the new fields are empty, and an old scenario ID is read as a name. Format 6 added the error codes of a symptom and when its requests were cut off.
 - `read_record` upgrades older records as it reads them, and refuses one that is newer than it knows. So a release first learns to read a new format, and the next one writes it. Nobody uses the app yet, so formats 3 and 4 were read and written by the same release.
 - `crates/core/tests/format/` keeps one file per format, with every kind of record and the board they give. A file there is never edited, only a new one added.
 
@@ -586,6 +587,7 @@ pub struct Incident {
     pub phases: Vec<usize>,
     pub signs: Vec<Sign>,
     pub timeouts: Vec<Timeout>, // for the requests in its signs
+    pub codes: Vec<FailureCode>, // of what failed first, then of what failed because of it
     pub consequences: BTreeMap<ElementId, u64>, // failures that go back to it
     pub samples: u64, // affected
 }

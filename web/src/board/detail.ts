@@ -42,6 +42,8 @@ export type FileLook = {
   version: number;
 };
 
+export type ErrorLook = { code: string; message: string; failures: number };
+
 export type Neighbour = {
   link: string;
   card: string;
@@ -89,6 +91,10 @@ export type Detail = {
   failed: { id: string; name: string; count: number; skipped?: number }[];
   /** The names of the requests and actions it is about. */
   affected: readonly string[];
+  /** What failed first, and what failed because of it. */
+  codes: { first: ErrorLook[]; later: ErrorLook[] };
+  /** When its requests gave up. */
+  cutOff: string | null;
   phases: { id: string; name: string; from: string; to: string }[];
   values: BeforeAfter[];
   effort: string;
@@ -283,6 +289,8 @@ function extrasOf(content: NodeContent) {
     failed: [] as Detail["failed"],
     affected: [] as Detail["affected"],
     phases: [] as Detail["phases"],
+    codes: { first: [], later: [] } as Detail["codes"],
+    cutOff: null as Detail["cutOff"],
   };
   const { kind } = content;
   switch (kind.type) {
@@ -304,7 +312,21 @@ function extrasOf(content: NodeContent) {
         from: clockText(start),
         to: clockText(end),
       }));
-      return { ...none, ...lists, failed, affected: kind.affected ?? [], phases };
+      const { affected = [], codes = [], cut_off: after = null } = kind;
+      const errors = (later: boolean) =>
+        codes.flatMap(({ code, message, failures, is_consequence }) =>
+          is_consequence === later ? [{ code, message, failures }] : [],
+        );
+      const time = after === null ? null : amountText({ type: "time", millis: after });
+      return {
+        ...none,
+        ...lists,
+        failed,
+        affected,
+        phases,
+        codes: { first: errors(false), later: errors(true) },
+        cutOff: time && fill(words.codes.cutOff, { time }),
+      };
     }
     case "hypothesis": {
       const { status } = kind;

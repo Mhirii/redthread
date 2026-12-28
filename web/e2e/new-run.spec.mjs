@@ -1,6 +1,7 @@
 /* New run on the real upload: files go to the server and S3, and a worker reads them. */
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { crc32 } from "node:zlib";
 
 import {
   button,
@@ -28,6 +29,27 @@ const rowOf = (page, name) =>
 
 // The page offers the timezone of whoever looks at it.
 test.use({ timezoneId: "Europe/Zurich" });
+
+/** A .zip with one file in it, as it is. */
+function zipped(name, { name: inside, buffer }) {
+  const called = Buffer.from(inside);
+  const about = Buffer.alloc(26);
+  about.writeUInt16LE(20, 0);
+  about.writeUInt32LE(crc32(buffer), 10);
+  about.writeUInt32LE(buffer.length, 14);
+  about.writeUInt32LE(buffer.length, 18);
+  about.writeUInt16LE(called.length, 22);
+  const first = Buffer.concat([Buffer.from("PK\x03\x04"), about, called, buffer]);
+  const made = Buffer.from([20, 0]);
+  const list = Buffer.concat([Buffer.from("PK\x01\x02"), made, about, Buffer.alloc(14), called]);
+  const end = Buffer.alloc(22);
+  end.write("PK\x05\x06", "latin1");
+  end.writeUInt16LE(1, 8);
+  end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(list.length, 12);
+  end.writeUInt32LE(first.length, 16);
+  return { name, mimeType: "application/zip", buffer: Buffer.concat([first, list, end]) };
+}
 
 /** Three parts of 8 MiB, the last one short. */
 const big = (name) =>
@@ -72,6 +94,23 @@ test("a script and its results are dropped, uploaded, read and shown", async ({ 
   await button(page, text.runs.save).click();
   await expect(heading(page, "Structure")).toBeVisible();
   await expect(page.getByText(text.runs.guess)).toBeHidden();
+});
+
+test("a new run opens with its name in sight", async ({ page, email }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openRun(page, email);
+  await page.getByRole("link", { name: "Checkout Q3" }).click();
+  await button(page, text.runs.new).click();
+  await expect(heading(page, "Run 2")).toBeFocused();
+  await expect(page.getByRole("group", { name: text.runs.kind })).toBeAttached();
+  await expect(heading(page, "Run 2")).toBeInViewport({ ratio: 1 });
+});
+
+test("a zip says itself that it holds results", async ({ page, email }) => {
+  await openRun(page, email);
+  const inside = jtl("inside.jtl", ["1772528400000,12,Pay,Buyers 1-1,true"]);
+  await choose(page, zipped("results.zip", inside));
+  await expect(rowOf(page, "results.jtl.zip")).toContainText("1 request.", { timeout: 20_000 });
 });
 
 test("a file is chosen, left out and taken back with the keyboard alone", async ({

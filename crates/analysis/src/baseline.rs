@@ -228,6 +228,7 @@ fn incident(at: usize, phase: &Phase, found: &[(Difference, Part)]) -> Option<In
         },
         signs: worse.iter().map(|(one, _)| sign(one)).collect(),
         timeouts: Vec::new(),
+        codes: Vec::new(),
         consequences: BTreeMap::new(),
     })
 }

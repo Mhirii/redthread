@@ -27,9 +27,22 @@ export function written({ average, percentiles, error_rate: failed }: Limits): T
   };
 }
 
+/** What people write behind a time, in milliseconds. */
+const UNITS = new Map([
+  ["ms", 1],
+  ["s", 1_000],
+  ["min", 60_000],
+]);
+
+/** Reads "5000", "5000 ms" and "5 s" as the same time. */
 function millisIn(typed: string): number | null {
-  const value = typedNumber(typed, true);
-  return value !== null && Number.isInteger(value) && value > 0 ? value : null;
+  const [, number = typed, unit = "ms"] = /^(.*\d)\s*(ms|s|min)$/iu.exec(typed.trim()) ?? [];
+  const inMillis = UNITS.get(unit.toLowerCase()) ?? 1;
+  const value = typedNumber(number, inMillis === 1);
+  if (value === null) return null;
+  // 1.1 s would otherwise be a little more than 1100 ms.
+  const millis = inMillis === 1 ? value : Math.round(value * inMillis);
+  return Number.isInteger(millis) && millis > 0 ? millis : null;
 }
 
 /** Reads "p95: 4000, p99: 6000". */

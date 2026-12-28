@@ -198,6 +198,7 @@ const plain: CardLook = {
   value: null,
   without: null,
   about: null,
+  error: null,
   runsLine: null,
   checkAgain: false,
   filesFor: 2,

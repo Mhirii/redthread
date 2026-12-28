@@ -303,6 +303,8 @@ impl Writer {
             consequences,
             phases: Vec::new(),
             affected: Vec::new(),
+            codes: Vec::new(),
+            cut_off: None,
         };
         let body = "It starts in the middle of the run and gets worse with every step of users.";
         let symptom = self.card(detector(), problem, &format!("{action} p90"), body, kind)?;

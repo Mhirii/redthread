@@ -2,6 +2,7 @@
 import type { Breaks } from "./Breaks";
 import type { Course } from "./Course";
 import type { ElementId } from "./ElementId";
+import type { FailureCode } from "./FailureCode";
 import type { Ramp } from "./Ramp";
 import type { Sign } from "./Sign";
 import type { Signal } from "./Signal";
@@ -32,6 +33,11 @@ signs: Array<Sign>,
  * For the requests in its signs, in the same order.
  */
 timeouts: Array<Timeout>, 
+/**
+ * Of the requests that failed first, and then of those that failed because of it, each with the
+ * most frequent first. Empty when nothing failed.
+ */
+codes: Array<FailureCode>, 
 /**
  * Elements with failures that go back to this, and how many.
  */

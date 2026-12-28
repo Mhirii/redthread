@@ -17,7 +17,7 @@ use crate::{DefaultMethod, Error, Method, Run};
 
 /// The version of our calculation. It grows with every change that can give other rows or another
 /// result for the same files.
-pub const CALCULATION: i32 = 8;
+pub const CALCULATION: i32 = 9;
 
 const PERCENTILES: [Percentile; 2] = [Percentile::P90, Percentile::P95];
 
@@ -103,6 +103,7 @@ impl Run {
             guess: guess.phases,
             left_out,
             figures,
+            own_failures: self.own_failures().await?,
             main,
             judged,
             scenarios,
@@ -169,8 +170,9 @@ fn from_outside(script: &Script, cascades: &Cascades) -> Vec<Attributed> {
             .or_insert_with(|| !script.is_inside(request, one.element)),
         Cause::Outage(_) => true,
     };
-    let attributed = cascades.attributed.iter().copied();
-    attributed.filter(|one| is_from_outside(one)).collect()
+    let attributed = cascades.attributed.iter();
+    let attributed = attributed.filter(|one| is_from_outside(one));
+    attributed.cloned().collect()
 }
 
 /// Everything that has figures or limits, in the order of the script.

@@ -27,19 +27,19 @@ They are in the order of what stops people most. Each is one pull request.
 
 **In:** the button "This is the root cause" on an open or confirmed hypothesis. One press gives it that role, confirms it and marks it as read, as one step for undo. A recommendation is then linked to it as today, by dragging or with "Connect". On a hypothesis, the refusal says what to press first. The server refuses the new role while another hypothesis or a change is linked as its cause: the board then says which link has to go first. **Out:** a root cause in "New card", and changing it back into a hypothesis. **Files:** `web/src/board/` (`CardPanel.tsx`, `BoardScreen.tsx`, `connect.ts`), `en.json`, `web/e2e/real-board.spec.mjs`. **Done when `real-board.spec.mjs` shows, without an AI:**
 
-- [ ] One press on an open hypothesis that is linked to a symptom gives a confirmed root cause, and the red thread appears.
-- [ ] A recommendation can be linked to it with "Connect", and the downloaded report has it under its cause.
-- [ ] The same press on a confirmed hypothesis works too, and one undo gives it back, confirmed.
-- [ ] Linking a recommendation to a hypothesis says that it has to be the root cause first.
+- [x] One press on an open hypothesis that is linked to a symptom gives a confirmed root cause, and the red thread appears.
+- [x] A recommendation can be linked to it with "Connect", and the downloaded report has it under its cause.
+- [x] The same press on a confirmed hypothesis works too, and one undo gives it back, confirmed.
+- [x] Linking a recommendation to a hypothesis says that it has to be the root cause first.
 
 ### 2. Error codes on the card
 
 **In:** for each problem that is about failures, the codes with their counts, the most frequent message of each code, and "Cut off after 30 s" where the analysis found it. The card shows the most frequent code of what failed first, and the opened card shows all, those of the steps that failed because of it apart. The message isn't kept today, so the rows get a column for it. Above the figures of a run, a notice says how many failures the load generator made itself: those with `BindException` or `OutOfMemoryError` as their code. The calculation gets a new version, so older runs are calculated again by themselves. If it gets long, the notice becomes a second pull request. **Out:** the files `jmeter.log` (task 14), codes on cards that are on a board already, and codes in the report. **Files:** `crates/analysis/src/` (`tables.rs`, `rows.rs`, `incidents.rs`, `baseline.rs`, `result.rs`), `crates/core/src/` (`analysis.rs`, `board/node.rs`, `board/incidents.rs`, `board/mod.rs` and `board/format.rs` for the new format), `crates/testgen/`, `web/src/board/` (`look.ts`, `Card.tsx`, `detail.ts`, `PanelEvidence.tsx`), `web/src/ui/RunPage.tsx`, `en.json`, `tests/incidents.rs`, `web/e2e/run-results.spec.mjs`. **Done when:**
 
-- [ ] The incident of the login cascade has code 500 with the number of failed logins, and 401 with the number of requests that failed because of it (`crates/analysis/tests/incidents.rs`).
-- [ ] Its card on the board shows 500, and the opened card shows both codes with message and count (`run-results.spec.mjs`).
-- [ ] A login that gives up after 30 s has "Cut off after 30 s" on its opened card (`run-results.spec.mjs`).
-- [ ] A made-up run with `BindException` has a notice with as many failures as the file has rows with that code, and the login cascade has none (`run-results.spec.mjs`).
+- [x] The incident of the login cascade has code 500 with the number of failed logins, and 401 with the number of requests that failed because of it (`crates/analysis/tests/incidents.rs`).
+- [x] Its card on the board shows 500, and the opened card shows both codes with message and count (`run-results.spec.mjs`).
+- [x] A login that gives up after 30 s has "Cut off after 30 s" on its opened card (`run-results.spec.mjs`).
+- [x] A made-up run with `BindException` has a notice with as many failures as the file has rows with that code, and the login cascade has none (`run-results.spec.mjs`).
 
 ### 3. A report one can deliver
 
@@ -55,20 +55,20 @@ They are in the order of what stops people most. Each is one pull request.
 
 **In:** incidents of the same kind go into one problem when their user action or request has the same name without its number, whatever the scenario. A number in front is left out however it is written, such as `S02_03_Login` and `S04-03 - Login`; today only one way of writing it is known. Each keeps its own card: only the choice of the problem changes, not how a card is found again. A problem without a confirmed cause or an open idea says "Not explained yet". **Out:** merging problems that are on a board already, and grouping different steps by a guess. **Files:** `crates/core/src/board/incidents.rs` with its tests, `crates/testgen/` (a second scenario with the same login), `web/src/board/look.ts`, `en.json`, `web/e2e/board.spec.mjs`. **Done when:**
 
-- [ ] A slow login in two scenarios gives one problem with two cards (`crates/core/tests/board/incidents.rs`).
-- [ ] A slow login and a slow search give two problems (same place).
-- [ ] A slow login in a later run goes into the same problem, also from the other scenario (same place).
-- [ ] A problem with only symptoms says "Not explained yet", and one with a confirmed cause names the cause (`board.spec.mjs`).
+- [x] A slow login in two scenarios gives one problem with two cards (`crates/core/tests/board/incidents.rs`).
+- [x] A slow login and a slow search give two problems (same place).
+- [x] A slow login in a later run goes into the same problem, also from the other scenario (same place).
+- [x] A problem with only symptoms says "Not explained yet", and one with a confirmed cause names the cause (`real-board.spec.mjs`).
 
 ### 5. Small things
 
 **In:** six fixes, and nothing else around them. The browser looks into a `.zip` and announces `results.zip` as `results.jtl.zip`, which the server takes already. **Out:** a `.zip` with several files in it, and the same for an agent's upload. **Files:** `web/src/ui/` (`limitFields.ts`, `RunPage.tsx`, `usePageTitle.ts`, `DropArea.tsx`, `PhasesBox.tsx`), `web/src/state/uploads.ts`, `web/src/board/` (`BoardScreen.tsx`, `NewCard.tsx`), `en.json`, `web/e2e/` (`limits`, `new-run`, `real-board`, `run-results`). **Done when:**
 
-- [ ] "5 s" and "5000" as a limit save the same value (`limitFields.test.ts`).
-- [ ] A new run opens with its name in sight, at 1280 by 800 (`new-run.spec.mjs`).
-- [ ] `results.zip` with one JTL in it is uploaded and read (`new-run.spec.mjs`).
-- [ ] The board's header names the campaign, and "New card" with a card of the first run selected has the first run chosen (`real-board.spec.mjs`).
-- [ ] The title of the phase table names its user action, such as "Phases of Login" (`run-results.spec.mjs`).
+- [x] "5 s" and "5000" as a limit save the same value (`limitFields.test.ts`).
+- [x] A new run opens with its name in sight, at 1280 by 800 (`new-run.spec.mjs`).
+- [x] `results.zip` with one JTL in it is uploaded and read (`new-run.spec.mjs`).
+- [x] The board's header names the campaign, and "New card" with a card of the first run selected has the first run chosen (`real-board.spec.mjs`).
+- [x] The title of the phase table names its user action, such as "Phases of Login" (`run-results.spec.mjs`).
 
 ## Checks
 

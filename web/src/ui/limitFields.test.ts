@@ -40,6 +40,24 @@ test("one limit is enough, and none is not", () => {
   expect(own.slas.overrides).toEqual({ Pay: { ...NO_LIMITS, percentiles: { 99: 1_500 } } });
 });
 
+/** The same time as every limit in time. */
+const saved = (time: string) =>
+  slasIn(typed({ "all.average": time, "all.p90": time, "all.others": `p95: ${time}` }), []);
+
+test("a time can have a unit", () => {
+  const plain = saved("5000");
+  expect(plain.slas.default).toEqual({
+    ...NO_LIMITS,
+    average: 5_000,
+    percentiles: { 90: 5_000, 95: 5_000 },
+  });
+  for (const time of ["5 s", "5s", "5,0 s", "5000 ms", "5,000ms"])
+    expect(saved(time)).toEqual(plain);
+  expect(saved("1.1 s").slas.default.average).toBe(1_100);
+  expect(saved("2 min").slas.default.average).toBe(120_000);
+  for (const time of ["5 h", "s", "0 s", "0.0001 s"]) expect(saved(time).wrong.size).toBe(3);
+});
+
 test("what can't be read is said at its field", () => {
   const form = typed({
     "all.average": "0,5",

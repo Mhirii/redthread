@@ -15,9 +15,11 @@ import { Select } from "../ui/Select";
 import { SidePanel } from "../ui/SidePanel";
 import { Tabs } from "../ui/Tabs";
 import { TextField } from "../ui/TextField";
+import { toast } from "../ui/toast";
 import { useActions, useBackend, useTalk, type useWork } from "./backend";
-import { type Detail, shownWith } from "./detail";
+import { type Detail, shownWith, titleOf } from "./detail";
 import { doing, isWaiting, isWorking } from "./jobs";
+import { notForACause } from "./links";
 import { Answer, AskTheAi, Suggested } from "./PanelAsks";
 import { type FileEdit, PanelEvidence, Without } from "./PanelEvidence";
 import { PanelHistory, PanelTalk } from "./PanelTalk";
@@ -74,7 +76,13 @@ function RuleOut({ onSave, onCancel }: { onSave: (reason: string) => void; onCan
   );
 }
 
-function Decisions({ detail, onDecide }: { detail: Detail; onDecide: (verdict: Verdict) => void }) {
+type DecisionsProps = {
+  detail: Detail;
+  onDecide: (verdict: Verdict) => void;
+  onCause: () => void;
+};
+
+function Decisions({ detail, onDecide, onCause }: DecisionsProps) {
   const [asking, setAsking] = useState(false);
   const buttons = useRef<HTMLDivElement>(null);
   const cancelled = useRef(false);
@@ -132,6 +140,11 @@ function Decisions({ detail, onDecide }: { detail: Detail; onDecide: (verdict: V
           {words.ruleOut}
         </Button>
       ) : null}
+      {isCause || detail.ruledOut ? null : (
+        <Button look="danger" onClick={onCause}>
+          {words.isCause}
+        </Button>
+      )}
     </div>
   );
 }
@@ -312,6 +325,24 @@ export function CardPanel({
     );
   };
 
+  /** In one step, so that one undo takes back all of it. */
+  const makeCause = () => {
+    const other = notForACause(campaign.board, campaign.me, id);
+    if (other) {
+      toast({ message: fill(words.causeLinked, { card: titleOf(campaign, other) }) });
+      return;
+    }
+    act(
+      [
+        { type: "set_role", id, role: "root_cause" },
+        { type: "set_cause", id, confirmed: true },
+        { type: "verify", item },
+      ],
+      saved.rootCause,
+      level !== "public",
+    );
+  };
+
   const publish = () => {
     const links = shownWith(campaign, id);
     const by = panel.current?.querySelector<HTMLElement>("[data-level] button");
@@ -466,7 +497,9 @@ export function CardPanel({
               }}
             />
           ) : null}
-          {parts.change ? <Decisions detail={detail} onDecide={decide} /> : null}
+          {parts.change ? (
+            <Decisions detail={detail} onDecide={decide} onCause={makeCause} />
+          ) : null}
           {kind === "open_question" && !fixed ? (
             <Answer
               answer={detail.answer}

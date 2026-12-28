@@ -93,7 +93,9 @@ type Props = {
   problems: ProblemLook[];
   /** How tall every card is. */
   heights: Heights;
-  /** A word beside the project's name. */
+  /** What the header says. The project's name without it. */
+  title?: string | undefined;
+  /** A word beside it. */
   mark?: string;
   /** Stands behind the runs: the way to a new one. */
   newRun?: ReactNode;
@@ -117,6 +119,7 @@ export function BoardScreen({
   campaign,
   problems,
   heights,
+  title,
   mark,
   newRun,
   report,
@@ -315,7 +318,8 @@ export function BoardScreen({
           )
         : 0;
     const [near] = placed.problems.toSorted((a, b) => distance(a.box) - distance(b.box));
-    newCard(near?.problem.id ?? null, run?.id ?? null);
+    const ofCard = cardWith(current ?? undefined)?.card.runs?.[0];
+    newCard(near?.problem.id ?? null, run?.id ?? ofCard ?? null);
   };
   const make = (way: Way) => {
     setChoice(null);
@@ -354,7 +358,8 @@ export function BoardScreen({
         link(id);
         return;
       }
-      refused = refused ?? found.refused;
+      const { notYetCause } = words.connect;
+      refused = found.refused === notYetCause ? notYetCause : (refused ?? found.refused);
     }
     // Rather than a board on which nothing can be pressed.
     toast({ message: refused ?? words.connect.never });
@@ -670,7 +675,7 @@ export function BoardScreen({
     } else open(node.id, { byKey: false });
   };
 
-  const { name } = campaign.project;
+  const name = title ?? campaign.project.name;
   const { reconcile: lines } = words;
   const reconcileJob = work?.jobs.find((job) => job.request.kind === "reconcile" && isWaiting(job));
   const isReconciling = reconcileJob !== undefined && isWorking(reconcileJob);

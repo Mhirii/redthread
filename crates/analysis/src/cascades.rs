@@ -194,6 +194,7 @@ struct Line<'a> {
     element: ElementId,
     /// The rows that failed, with the dependencies on them.
     failed: Vec<(u64, DependencyId)>,
+    code: &'a str,
 }
 
 impl Line<'_> {
@@ -225,6 +226,7 @@ fn lines(batch: &RecordBatch, each: &mut impl FnMut(Line)) -> Result<(), Error> 
     let elements = batch.column(6).as_string::<i32>();
     let failed_rows: &ListArray = as_list_array(batch.column(7))?;
     let dependencies = as_list_array(batch.column(8))?;
+    let codes = batch.column(9).as_string::<i32>();
     for at in 0..batch.num_rows() {
         let (failed, through) = (failed_rows.value(at), dependencies.value(at));
         let failed = failed.as_primitive::<UInt64Type>().values().iter();
@@ -242,6 +244,8 @@ fn lines(batch: &RecordBatch, each: &mut impl FnMut(Line)) -> Result<(), Error> 
             iteration: iterations.value(at),
             element: element(elements.value(at), "needs")?,
             failed: failed.collect::<Result<_, Error>>()?,
+            // Without one it is an empty text.
+            code: codes.value(at),
         });
     }
     Ok(())
@@ -262,11 +266,11 @@ struct Thread {
     requests: HashMap<ElementId, (u64, First)>,
     /// The first failure in each user action whose row comes later, with its iteration.
     inside: HashMap<ElementId, (u64, First)>,
-    /// The user actions whose row came first, with their iteration and start.
-    waiting: HashMap<ElementId, (u64, i64)>,
+    /// The user actions whose row came first, with their iteration, start and code.
+    waiting: HashMap<ElementId, (u64, i64, String)>,
 }
 
-type Key = (Cause, i64, ElementId, i64, bool);
+type Key = (Cause, i64, ElementId, i64, bool, String);
 
 struct Finder<'a> {
     trust: &'a HashMap<DependencyId, bool>,
@@ -315,11 +319,12 @@ impl<'a> Finder<'a> {
             .or_default();
         if let Some(ElementKind::Transaction { parent_sample }) = self.kinds.get(&need.element) {
             if *parent_sample {
-                (thread.waiting).insert(need.element, (need.iteration, need.start));
+                let waits = (need.iteration, need.start, need.code.to_owned());
+                thread.waiting.insert(need.element, waits);
             } else if let Some((iteration, first)) = thread.inside.remove(&need.element)
                 && iteration == need.iteration
             {
-                count(&mut self.found, first, need.element, need.start);
+                count(&mut self.found, first, need.element, need.start, need.code);
             }
             return;
         }
@@ -342,7 +347,7 @@ impl<'a> Finder<'a> {
             });
             let goes_back = goes_back.min_by_key(|first| (first.row, first.is_guess));
             if let Some(first) = goes_back {
-                count(&mut self.found, first, need.element, need.start);
+                count(&mut self.found, first, need.element, need.start, need.code);
             }
             goes_back.unwrap_or(First {
                 cause: Cause::Request(need.element),
@@ -354,10 +359,10 @@ impl<'a> Finder<'a> {
         thread.requests.insert(need.element, (need.row, first));
         for &(action, comes_first) in self.around.get(&need.element).into_iter().flatten() {
             if comes_first {
-                if let Some((iteration, start)) = thread.waiting.remove(&action)
+                if let Some((iteration, start, code)) = thread.waiting.remove(&action)
                     && iteration == need.iteration
                 {
-                    count(&mut self.found, first, action, start);
+                    count(&mut self.found, first, action, start, &code);
                 }
             } else {
                 let known = thread.inside.get(&action);
@@ -370,7 +375,7 @@ impl<'a> Finder<'a> {
 
     fn finish(self) -> Vec<Attributed> {
         let attributed = |(key, failures): (Key, u64)| {
-            let (cause, cause_at, element, at, is_guess) = key;
+            let (cause, cause_at, element, at, is_guess, code) = key;
             Attributed {
                 cause,
                 cause_at: Timestamp::from_millis(cause_at),
@@ -378,6 +383,7 @@ impl<'a> Finder<'a> {
                 at: Timestamp::from_millis(at),
                 failures,
                 is_guess,
+                code,
             }
         };
         self.found.into_iter().map(attributed).collect()
@@ -389,8 +395,15 @@ fn holds(window: TimeWindow, millis: i64) -> bool {
     window.start() <= at && at < window.end()
 }
 
-fn count(found: &mut BTreeMap<Key, u64>, first: First, element: ElementId, start: i64) {
+fn count(found: &mut BTreeMap<Key, u64>, first: First, element: ElementId, start: i64, code: &str) {
     let (cause_at, at) = (down_to_bucket(first.at), down_to_bucket(start));
-    let key = (first.cause, cause_at, element, at, first.is_guess);
+    let key = (
+        first.cause,
+        cause_at,
+        element,
+        at,
+        first.is_guess,
+        code.to_owned(),
+    );
     *found.entry(key).or_default() += 1;
 }

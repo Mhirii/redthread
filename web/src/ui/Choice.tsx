@@ -17,7 +17,14 @@ export function Choice({ label, options, chosen, onChoose }: Props) {
   // It may have been chosen elsewhere, such as in the address.
   useEffect(() => {
     const on = row.current?.querySelector(`[data-value="${CSS.escape(chosen)}"]`);
-    on?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (!row.current || !on) return;
+    // Only the row. `scrollIntoView` would take the page along, past its heading.
+    const [all, one] = [row.current.getBoundingClientRect(), on.getBoundingClientRect()];
+    // The row fades out at its end.
+    const fades = Number.parseFloat(getComputedStyle(row.current).scrollPaddingLeft);
+    const [left, right] = [all.left + fades, all.right - fades];
+    if (one.right > right) row.current.scrollLeft += one.right - right;
+    else if (one.left < left) row.current.scrollLeft -= left - one.left;
   }, [chosen]);
   return (
     <ToggleGroup

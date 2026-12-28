@@ -17,6 +17,8 @@ const V3: &str = include_str!("../format/v3.jsonl");
 const V4: &str = include_str!("../format/v4.jsonl");
 /// The same with the fixed sentence of a paragraph, and the name of a scenario.
 const V5: &str = include_str!("../format/v5.jsonl");
+/// The same with the error codes of a symptom.
+const V6: &str = include_str!("../format/v6.jsonl");
 
 fn names_in(value: &serde_json::Value, found: &mut BTreeSet<String>) {
     for part in value.as_array().unwrap() {
@@ -26,7 +28,7 @@ fn names_in(value: &serde_json::Value, found: &mut BTreeSet<String>) {
 
 #[test]
 fn every_format_still_reads() {
-    for (format, file) in [(1, V1), (2, V2), (3, V3), (4, V4), (5, V5)] {
+    for (format, file) in [(1, V1), (2, V2), (3, V3), (4, V4), (5, V5), (6, V6)] {
         reads(format, file);
     }
 }
@@ -107,21 +109,21 @@ fn every_stored_name_is_in_the_file() {
         names_of::<Visibility<String>>(r#"{"level":"?"}"#),
     ] {
         for name in names {
-            assert!(V5.contains(&format!("\"{name}\"")), "{name}");
+            assert!(V6.contains(&format!("\"{name}\"")), "{name}");
         }
     }
 }
 
 #[test]
 fn a_newer_format_is_refused_by_name() {
-    let line = V5.lines().next().unwrap();
-    let newer = line.replacen("\"format\":5", "\"format\":6", 1);
+    let line = V6.lines().next().unwrap();
+    let newer = line.replacen("\"format\":6", "\"format\":7", 1);
     assert_ne!(newer, line);
-    assert!(matches!(read_record(&newer), Err(ReadError::Newer(6))));
+    assert!(matches!(read_record(&newer), Err(ReadError::Newer(7))));
     // Even when nothing else about it is known.
-    let unknown = r#"{"format":7,"op":{"type":"something_new"}}"#;
+    let unknown = r#"{"format":8,"op":{"type":"something_new"}}"#;
     let error = read_record(unknown).unwrap_err();
-    assert!(error.to_string().contains("format 7"), "{error}");
+    assert!(error.to_string().contains("format 8"), "{error}");
     let broken = read_record(r#"{"op":{}}"#);
     assert!(matches!(broken, Err(ReadError::Unreadable(_))));
 }
@@ -191,7 +193,20 @@ fn findings_bring_everything_but_a_time_that_a_person_set() {
     });
     for (set, kept) in [(None, found), (by_hand, by_hand)] {
         let mut campaign = Campaign::default();
-        let start = vec![add_problem(1), add(2, symptom(1))];
+        // How it failed is written once, with the card.
+        let mut card = symptom(1);
+        if let (
+            NodeKind::Symptom { codes, cut_off, .. },
+            NodeKind::Symptom {
+                codes: all,
+                cut_off: after,
+                ..
+            },
+        ) = (&mut card, full_symptom(1, "Login"))
+        {
+            (*codes, *cut_off) = (all, after);
+        }
+        let start = vec![add_problem(1), add(2, card)];
         campaign.try_do(&algorithm(None), start).unwrap();
         if set.is_some() {
             let op = Op::SetTime {

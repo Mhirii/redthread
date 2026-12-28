@@ -4,11 +4,13 @@ import type { BeforeAfter } from "./BeforeAfter";
 import type { Consequence } from "./Consequence";
 import type { ElementId } from "./ElementId";
 import type { EvidenceContent } from "./EvidenceContent";
+import type { FailureCode } from "./FailureCode";
 import type { Filled } from "./Filled";
 import type { FixStatus } from "./FixStatus";
 import type { HypothesisStatus } from "./HypothesisStatus";
 import type { LeftOut } from "./LeftOut";
 import type { Measured } from "./Measured";
+import type { Millis } from "./Millis";
 import type { ObservedTime } from "./ObservedTime";
 import type { RunId } from "./RunId";
 import type { Stamp } from "./Stamp";
@@ -24,7 +26,15 @@ phases?: Array<SymptomPhase>,
  * What the script calls the requests and user actions it is about. Those that failed
  * because of it are in `consequences`.
  */
-affected?: Array<string>, } | { "type": "evidence", run: RunId | null, time: ObservedTime | null, content: EvidenceContent, strokes: Array<Stroke>, body_by: Filled, } | { "type": "hypothesis", runs: Array<RunId>, status: HypothesisStatus, would_settle: string, left_out: LeftOut | null, } | { "type": "root_cause", runs: Array<RunId>, confirmed: Stamp | null, left_out: LeftOut | null, } | { "type": "recommendation", status: FixStatus, effort: string, values: Array<BeforeAfter>, } | { "type": "change", after: RunId | null, before: RunId | null, values: Array<BeforeAfter>, } | { "type": "open_question", 
+affected?: Array<string>, 
+/**
+ * What the requests that failed ended with, and those that failed because of them.
+ */
+codes?: Array<FailureCode>, 
+/**
+ * The time after which most of its failures were given up.
+ */
+cut_off?: Millis | null, } | { "type": "evidence", run: RunId | null, time: ObservedTime | null, content: EvidenceContent, strokes: Array<Stroke>, body_by: Filled, } | { "type": "hypothesis", runs: Array<RunId>, status: HypothesisStatus, would_settle: string, left_out: LeftOut | null, } | { "type": "root_cause", runs: Array<RunId>, confirmed: Stamp | null, left_out: LeftOut | null, } | { "type": "recommendation", status: FixStatus, effort: string, values: Array<BeforeAfter>, } | { "type": "change", after: RunId | null, before: RunId | null, values: Array<BeforeAfter>, } | { "type": "open_question", 
 /**
  * 0 to 100, sorts the questions.
  */

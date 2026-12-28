@@ -493,6 +493,8 @@ fn cards() -> Board {
                 window: window(1, 9),
             }],
             affected: vec!["Login".to_owned()],
+            codes: Vec::new(),
+            cut_off: None,
         },
         evidence(),
         NodeKind::Evidence {

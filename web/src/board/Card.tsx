@@ -124,7 +124,7 @@ type Props = {
 
 export function Card({ card, height, current = false, faded = false, id, tag }: Props) {
   const { kind, state, title, body, when, value, runsLine, stack, author } = card;
-  const { without, about, foundBy } = card;
+  const { without, error, about, foundBy } = card;
   const sealed = kind === "root_cause" && state === "confirmed";
   // At the bottom when there is one with room for it.
   const signed = card.status !== null || foundBy !== null;
@@ -172,6 +172,7 @@ export function Card({ card, height, current = false, faded = false, id, tag }: 
       ) : null}
       {without ? <div className="card-without">{without}</div> : null}
       {title ? <div className="card-title">{title}</div> : null}
+      {error ? <div className="card-body">{error}</div> : null}
       {runsLine ? <RunsLine {...runsLine} /> : null}
       {body ? <div className="card-body">{body}</div> : null}
       {about?.names ? <div className="card-body">{about.names}</div> : null}

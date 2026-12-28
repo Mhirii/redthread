@@ -45,6 +45,8 @@ function Measuring({
 
 type Props = {
   campaign: CampaignBoard;
+  /** What the header says. The project's name without it. */
+  title?: string | undefined;
   mark?: string;
   newRun?: ReactNode;
   report?: ReactNode;

@@ -8,7 +8,7 @@ use super::{
 use crate::Timestamp;
 
 /// The version of the stored format. Any change to the format raises it.
-pub const FORMAT: u32 = 5;
+pub const FORMAT: u32 = 6;
 
 /// One entry of a campaign's log, which is only ever added to.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -107,7 +107,7 @@ mod tests {
     #[test]
     fn a_record_reads_back_as_written() {
         let text = r#"{
-            "format": 5,
+            "format": 6,
             "campaign": "00000000-0000-0000-0000-000000000001",
             "seq": 7,
             "at": 1000,

@@ -105,6 +105,7 @@ fn incident(signs: Vec<Sign>, window: TimeWindow) -> Incident {
         consequences: BTreeMap::new(),
         samples: 12,
         timeouts: Vec::new(),
+        codes: Vec::new(),
     }
 }
 
@@ -590,6 +591,88 @@ fn the_same_trouble_in_another_run_joins_its_problem_if_the_person_sees_it() {
         panic!("not two cards");
     };
     assert_eq!(one, other);
+}
+
+/// A run with the same user actions in two scenarios, numbered in two ways.
+fn two_scenarios(run: u128) -> Findings {
+    let mut found = findings(Vec::new());
+    let admins = ElementId(20);
+    found.run = RunId(run);
+    found.runs[0].run = RunId(run);
+    let elements = &mut found.runs[0].elements;
+    elements.push(element(admins, None, "Admins"));
+    for (id, parent, name) in [
+        (21, admins, "S04-03 - Login"),
+        (22, ElementId(21), "POST /admin/session"),
+        (23, admins, "S04-04 - Search"),
+        (24, ElementId(23), "GET /search"),
+    ] {
+        let mut one = element(ElementId(id), Some(parent), name);
+        one.is_user_action = name.starts_with('S');
+        elements.push(one);
+    }
+    found
+}
+
+fn slow_in(run: u128, elements: &[ElementId]) -> Findings {
+    let mut found = two_scenarios(run);
+    let incidents = elements.iter();
+    let incidents = incidents.map(|id| incident(vec![slow(*id)], window(100, 200)));
+    found.incidents = incidents.collect();
+    found
+}
+
+#[test]
+fn the_same_action_in_two_scenarios_is_one_problem() {
+    let mut desk = Desk::default();
+    desk.click(ANA, &slow_in(1, &[SESSION, ElementId(22)]));
+    let homes_of = homes(&desk);
+    assert_eq!(homes_of.len(), 2, "each keeps its own card");
+    assert_eq!(homes_of[0], homes_of[1]);
+    assert_eq!(desk.campaign.board.problems().len(), 1);
+
+    // Another action has a problem of its own.
+    let mut desk = Desk::default();
+    desk.click(ANA, &slow_in(1, &[SESSION, ElementId(24)]));
+    assert_eq!(desk.campaign.board.problems().len(), 2);
+}
+
+#[test]
+fn a_later_run_finds_the_problem_from_the_other_scenario_too() {
+    let mut desk = Desk::default();
+    desk.click(ANA, &slow_in(1, &[SESSION]));
+    for (run, element) in [(2, SESSION), (3, ElementId(22)), (4, ElementId(21))] {
+        let mut found = slow_in(run, &[element]);
+        // As `service` gives them: every analyzed run.
+        found.runs.push(two_scenarios(1).runs.remove(0));
+        desk.click(ANA, &found);
+    }
+    assert_eq!(homes(&desk).len(), 4);
+    assert_eq!(desk.campaign.board.problems().len(), 1);
+}
+
+#[test]
+fn a_number_in_front_of_a_name_is_left_out() {
+    for (name, title) in [
+        ("T01_Login", "Login is slow"),
+        ("S02_03_Login", "Login is slow"),
+        ("S04-03 - Login", "Login is slow"),
+        ("03. Login", "Login is slow"),
+        ("03 Login", "Login is slow"),
+        ("S2 Login", "Login is slow"),
+        ("2 factors", "2 factors is slow"),
+        ("2FA", "2FA is slow"),
+        ("GET /page/2", "GET /page/2 is slow"),
+        ("T01_02", "T01_02 is slow"),
+    ] {
+        let mut found = findings(vec![incident(vec![slow(ACCOUNT)], window(100, 200))]);
+        let mut elements = found.runs[0].elements.iter_mut();
+        let account = elements.find(|it| it.id == ACCOUNT).unwrap();
+        account.name = name.to_owned();
+        let mut desk = Desk::default();
+        desk.click(ANA, &found);
+        assert_eq!(desk.only().content.title, title);
+    }
 }
 
 /// Some of these incidents, at times that overlap here and there.

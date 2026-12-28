@@ -4,13 +4,15 @@ import { fill } from "../src/text/en.ts";
 
 const words = text.results;
 const { phases, sla, put, stats } = words;
+/** The title of the table, whichever user action it is about. */
+const PHASES = new RegExp(`^${fill(phases.title, { action: "" })}`, "u");
 const { ramp_up: rampUp, steady, ramp_down: rampDown } = phases.kinds;
 
 const edge = (page, before, after) =>
   page.getByRole("slider", { name: fill(phases.edge, { before, after }), exact: true });
 const chart = (page) => page.getByRole("slider", { name: /^Users and Checkout p90/u });
 const row = (page, name) =>
-  page.getByRole("table", { name: phases.title }).getByRole("row").filter({ hasText: name });
+  page.getByRole("table", { name: PHASES }).getByRole("row").filter({ hasText: name });
 const over = (page) =>
   page.getByRole("region", { name: words.numbers }).getByRole("definition").last();
 const about = (action, name) => fill(text.files.aboutFile, { action, name });
@@ -59,7 +61,7 @@ test("the phases are moved by keyboard, and the results follow", async ({ page, 
   await button(page, phases.back).click();
   await expect(row(page, rampUp)).toHaveText(before);
   await expect(page.getByText(phases.guessed, { exact: true })).toBeVisible();
-  await expect(heading(page, phases.title)).toBeFocused();
+  await expect(heading(page, PHASES)).toBeFocused();
 });
 
 test("an edge is dragged with the mouse", async ({ page, email }) => {

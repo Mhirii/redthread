@@ -442,6 +442,8 @@ impl Entry<'_> {
                     time: old_time,
                     phases: old_phases,
                     affected: old_affected,
+                    codes: _,
+                    cut_off: _,
                 },
             ) => {
                 old_measured.clone_from(measured);

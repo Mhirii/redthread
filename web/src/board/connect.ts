@@ -29,7 +29,7 @@ function reasonFor(kinds: [NodeKind, NodeKind], refusals: ReadonlySet<LinkRefusa
   if (refusals.has("circle")) return words.circle;
   if (refusals.has("same_run")) return words.sameRun;
   if (has("note")) return words.note;
-  if (has("recommendation")) return words.recommendation;
+  if (has("recommendation")) return has("hypothesis") ? words.notYetCause : words.recommendation;
   if (has("open_question")) return words.question;
   if (has("change")) return words.change;
   return words.never;

@@ -2,6 +2,7 @@
 
 mod baseline;
 mod cascades;
+mod codes;
 mod error;
 mod figures;
 mod incidents;

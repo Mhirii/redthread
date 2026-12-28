@@ -17,8 +17,8 @@ pub fn write_record(record: &OpRecord) -> Result<String, serde_json::Error> {
 }
 
 /// Older records are brought to the current format here. Format 2 only added the link `needs`,
-/// format 3 fields of a symptom, format 4 what the board keeps about an AI, and format 5 the fixed
-/// sentence of a paragraph. The fields are empty in older records. Before format 5, the scenario of a
+/// format 3 fields of a symptom, format 4 what the board keeps about an AI, format 5 the fixed
+/// sentence of a paragraph, and format 6 the error codes of a symptom. The fields are empty in older records. Before format 5, the scenario of a
 /// paragraph was an ID, which is read as a name.
 pub fn read_record(text: &str) -> Result<OpRecord, ReadError> {
     #[derive(Deserialize)]
