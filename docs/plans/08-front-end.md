@@ -486,6 +486,10 @@ Also done: a toast no longer covers the field someone types in, and uploading a 
 
 ## Noticed, not done
 
+- On a Mac, turning a mouse's wheel slowly may move the board instead of zooming. Only a real mouse can tell.
+- A search that finds nothing fades every card and says nothing more. The drawings have no words for it.
+- More than seven runs should be a Select, which comes with pull request 5. Until then the row scrolls, and its end fades out.
+- The React Compiler skips `Card`, `Button`, `Icon`, `List`, `Password` and `TextField`, because it can't read a default value inside braces. It does no harm so far, and the build doesn't say it.
 - When an answer takes longer than 30 seconds, the change may have worked although the page says otherwise. If it was a refresh, the person has to log in again. Losing the connection did the same before.
 - `just release` doesn't check that the tag matches the version in `Cargo.toml`, which is still 0.0.0. The About page and `redthread --version` show that number.
 - No task builds the Settings page.

@@ -20,7 +20,7 @@ export function TopBar({ title, tab, mark, children, end }: Props) {
       <h1
         ref={usePageTitle(tab)}
         tabIndex={-1}
-        className="title max-w-80 min-w-40 truncate text-xl outline-none"
+        className="title max-w-80 truncate text-xl outline-none"
       >
         {title}
       </h1>
