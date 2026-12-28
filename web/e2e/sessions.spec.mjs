@@ -321,3 +321,25 @@ test("a refresh that fails shows the error and stays", async ({ page, context, e
   await button(page, text.sessions.logOut).click();
   await expect(heading(page, text.login.title)).toBeVisible();
 });
+
+test("a toast doesn't cover the field someone types in, in a small window", async ({
+  page,
+  email,
+  elsewhere,
+}) => {
+  await elsewhere();
+  await logIn(page, email);
+  await page.setViewportSize({ width: 900, height: 420 });
+  const field = page.getByLabel(text.password.new, { exact: true });
+  await revokeButtons(page).click();
+  await dialogOf(page).getByRole("button", { name: text.sessions.revoke, exact: true }).click();
+  await expect(dialogOf(page)).toBeHidden();
+  await field.focus();
+
+  const toast = page.getByText(text.sessions.revokeDone, { exact: true });
+  await expect(toast).toBeVisible();
+  await expect(async () => {
+    const [covers, covered] = await Promise.all([toast.boundingBox(), field.boundingBox()]);
+    expect(covered.y + covered.height).toBeLessThan(covers.y);
+  }).toPass({ timeout: 1000 });
+});

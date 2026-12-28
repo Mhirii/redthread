@@ -115,13 +115,13 @@ Done when:
 
 Done when:
 
-- [ ] The "Checkout Q3" board matches `casebook-board.png`, compared by eye, without what comes later: the threads, and each button that opens something not built yet. Such a button appears in the pull request that builds its target.
-- [ ] On the forty-incident board, no text or card overlaps at 100, 62, 48, 34, 20 and 10%.
-- [ ] With any mix of placed cards, arranging never changes a placed position.
-- [ ] Every card can be reached with the arrow keys, and Page Up and Down visit every problem.
-- [ ] Searching or picking a run fades cards and never removes one.
-- [ ] TypeScript and Rust agree on every generated case for ops and links.
-- [ ] The board's libraries load only on the board, behind the loading screen.
+- [x] The "Checkout Q3" board matches `casebook-board.png`, compared by eye, without what comes later: the threads, and each button that opens something not built yet. Such a button appears in the pull request that builds its target.
+- [x] On the forty-incident board, no text or card overlaps at 100, 62, 48, 34, 20 and 10%.
+- [x] With any mix of placed cards, arranging never changes a placed position.
+- [x] Every card can be reached with the arrow keys, and Page Up and Down visit every problem.
+- [x] Searching or picking a run fades cards and never removes one.
+- [x] TypeScript and Rust agree on every generated case for ops and links.
+- [x] The board's libraries load only on the board, behind the loading screen.
 
 ### 4. Red threads
 
@@ -261,6 +261,8 @@ There is no limit ([decision 3](#decisions)). The build prints the sizes, and ea
 | React Flow, the Base UI parts of the first view, Motion's small version, Zustand | about 134 |
 | PixiJS, without the parts we don't use | about 110 |
 | Our own code, CSS and the WASM file | not known yet, about 105 left |
+
+After pull request 3 the first load is 175.6 kB, or 272.9 kB with the board.
 
 The opened card, forms, Reconcile and uPlot (22 kB) load when first used. Pull request 3 adds the board to the sizes the build prints.
 
@@ -468,10 +470,23 @@ If the very first script doesn't arrive, the page stays empty: it is the one tha
 | Version and licences | "the About page shows the version and the licences, by keyboard alone" |
 | Time limit | "a login that never gets an answer says so, and can be tried again", and `client.test.ts` |
 
+**3. Fake backend and the board.** Checked on 2026-12-28 on macOS. The board's browser tests are in `web/e2e/board.spec.mjs`.
+
+| Criterion | How it was shown |
+|---|---|
+| Matches `casebook-board.png` | Compared by eye, screenshots with the pull request |
+| Nothing overlaps | "with forty problems, nothing overlaps at …" at 100, 62, 48, 34, 20, 10 and 5%, going through all forty problems in the first four |
+| Placed cards stay | `arrange.test.ts`, with random mixes |
+| Reached by keys | "arrow keys reach every card of …" and "page keys visit every problem" in `board.test.ts`, on both boards, and "the board works by keyboard alone" |
+| Searching or picking a run only fades | "searching fades the other cards, and Enter goes to the first match" and "a run and what waits for me fade the rest, and stay after a reload" |
+| TypeScript and Rust agree | `cases.test.ts`, on cases written by `crates/core/tests/board/cases.rs` |
+| Libraries load only on the board | "the demo board opens from the sessions page", which looks into every script the browser got |
+
+Also done: a toast no longer covers the field someone types in, and uploading a part of a file has its own time limit.
+
 ## Noticed, not done
 
 - When an answer takes longer than 30 seconds, the change may have worked although the page says otherwise. If it was a refresh, the person has to log in again. Losing the connection did the same before.
-- In a small window, a toast covers the new password field for 2 seconds. Left for Ahmed.
 - `just release` doesn't check that the tag matches the version in `Cargo.toml`, which is still 0.0.0. The About page and `redthread --version` show that number.
 - No task builds the Settings page.
 - The italic of Old Standard TT is in `design/fonts/`, but no style there uses it.

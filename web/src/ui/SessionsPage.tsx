@@ -35,7 +35,7 @@ export function SessionsPage({ onLoggedOut, below }: Props) {
   const logOut = useMutation({ mutationFn: api.logOut, onSuccess: onLoggedOut });
   const { ask, dialog } = useConfirm();
   return (
-    <main className="mx-auto flex max-w-200 flex-col gap-6 p-6">
+    <main className="mx-auto flex max-w-200 flex-col gap-6 p-6 pb-20">
       <header className="on-board flex items-start justify-between gap-4">
         <div>
           <PageTitle tab={words.tab}>{words.title}</PageTitle>

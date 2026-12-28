@@ -1,0 +1,93 @@
+/* Where the board is looked at from. Plain functions: the camera itself lives in React Flow. */
+import {
+  LABEL_FAR,
+  LABEL_MID,
+  LABEL_MOST,
+  FIT_BOTTOM,
+  FIT_PADDING,
+  ZOOM_LEAST,
+  ZOOM_LEVELS,
+  ZOOM_MOST,
+} from "../theme/sizes";
+import type { Box, Point } from "./arrange";
+
+export type View = Point & { zoom: number };
+export type Size = { width: number; height: number };
+export type Level = "near" | "mid" | "far";
+
+export function levelOf(zoom: number): Level {
+  if (zoom < ZOOM_LEVELS.far) return "far";
+  return zoom > ZOOM_LEVELS.mid ? "near" : "mid";
+}
+
+/** How much larger than at 100% a problem's name is drawn, so that it can still be read. */
+export function labelOf(zoom: number): number {
+  const level = levelOf(zoom);
+  if (level === "near") return 1;
+  return level === "mid" ? LABEL_MID : Math.min(LABEL_MOST, LABEL_FAR / zoom);
+}
+
+/** So far out that only a problem's name can still be read. */
+export const onlyNames = (zoom: number) => LABEL_FAR / zoom > LABEL_MOST;
+
+export const within = (zoom: number) => Math.min(ZOOM_MOST, Math.max(ZOOM_LEAST, zoom));
+
+/** Shows all of a box, never larger than at 100%. */
+export function fit(box: Box, screen: Size): View {
+  const width = screen.width - 2 * FIT_PADDING;
+  const height = screen.height - FIT_PADDING - FIT_BOTTOM;
+  const zoom = within(Math.min(1, width / box.width, height / box.height));
+  return {
+    zoom,
+    x: FIT_PADDING + (width - box.width * zoom) / 2 - box.x * zoom,
+    // From the top, so that a small board doesn't hang in the middle of nothing.
+    y: FIT_PADDING - box.y * zoom,
+  };
+}
+
+export const middleOf = (box: Box): Point => ({
+  x: box.x + box.width / 2,
+  y: box.y + box.height / 2,
+});
+
+export const centreOn = (point: Point, zoom: number, screen: Size): View => ({
+  zoom,
+  x: screen.width / 2 - point.x * zoom,
+  y: screen.height / 2 - point.y * zoom,
+});
+
+/** Zooms while one spot of the screen stays where it is. */
+export function zoomAround(view: View, spot: Point, times: number): View {
+  const zoom = within(view.zoom * times);
+  const change = zoom / view.zoom;
+  return {
+    zoom,
+    x: spot.x - (spot.x - view.x) * change,
+    y: spot.y - (spot.y - view.y) * change,
+  };
+}
+
+/** Where a spot of the board is on the screen. */
+export const onScreen = (view: View, point: Point): Point => ({
+  x: point.x * view.zoom + view.x,
+  y: point.y * view.zoom + view.y,
+});
+
+/** Whether all of a box can be seen, clear of the tools below. */
+export function sees(view: View, box: Box, screen: Size): boolean {
+  const start = onScreen(view, box);
+  return (
+    start.x >= 0 &&
+    start.y >= 0 &&
+    start.x + box.width * view.zoom <= screen.width &&
+    start.y + box.height * view.zoom <= screen.height - FIT_BOTTOM
+  );
+}
+
+export function around(boxes: readonly Box[]): Box {
+  const x = Math.min(...boxes.map((box) => box.x));
+  const y = Math.min(...boxes.map((box) => box.y));
+  const right = Math.max(...boxes.map((box) => box.x + box.width));
+  const bottom = Math.max(...boxes.map((box) => box.y + box.height));
+  return { x, y, width: right - x, height: bottom - y };
+}

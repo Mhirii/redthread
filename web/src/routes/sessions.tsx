@@ -17,7 +17,17 @@ function Sessions() {
   return (
     <SessionsPage
       onLoggedOut={() => void leave()}
-      below={<BoardLink to="/about">{text.about.link}</BoardLink>}
+      below={
+        <nav aria-label={text.sessions.more} className="flex flex-wrap gap-x-6 gap-y-2">
+          <BoardLink to="/demo/$board" params={{ board: "checkout" }}>
+            {text.board.demoLink}
+          </BoardLink>
+          <BoardLink to="/demo/$board" params={{ board: "incidents" }}>
+            {text.board.bigDemoLink}
+          </BoardLink>
+          <BoardLink to="/about">{text.about.link}</BoardLink>
+        </nav>
+      }
     />
   );
 }

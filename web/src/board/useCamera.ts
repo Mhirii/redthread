@@ -1,0 +1,145 @@
+/* Moves the board. The camera changes every frame, so it stays in React Flow and out of React: only
+   the level of detail is state, because it changes what is drawn. */
+import type { ReactFlowInstance } from "@xyflow/react";
+import { useLayoutEffect, useRef, useState } from "react";
+
+import { fill, text } from "../text/en";
+import { ZOOM_TO_READ } from "../theme/sizes";
+import { BOARD_MOVES } from "../theme/times";
+import type { Box, Point } from "./arrange";
+import {
+  centreOn,
+  fit,
+  labelOf,
+  type Level,
+  levelOf,
+  middleOf,
+  onlyNames,
+  onScreen,
+  sees,
+  type View,
+  zoomAround,
+} from "./camera";
+import type { BoardNode } from "./nodes";
+
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** `all` is the box around everything. */
+export function useCamera(all: Box) {
+  const frame = useRef<HTMLDivElement>(null);
+  /** What has the focus and the keys. */
+  const canvas = useRef<HTMLDivElement>(null);
+  const percent = useRef<HTMLSpanElement>(null);
+  const seen = useRef<SVGRectElement>(null);
+  const flow = useRef<ReactFlowInstance<BoardNode> | null>(null);
+  /** Where it is, and where it is on its way to. */
+  const view = useRef<View | null>(null);
+  const goal = useRef<View | null>(null);
+  const [start, setStart] = useState<View | null>(null);
+  const [level, setLevel] = useState<Level>("near");
+
+  const screen = () => {
+    const { clientWidth: width = 0, clientHeight: height = 0 } = frame.current ?? {};
+    return { width, height };
+  };
+
+  /** Everything outside React that follows the camera. */
+  const draw = (now: View) => {
+    const { width, height } = screen();
+    frame.current?.style.setProperty("--label", labelOf(now.zoom).toFixed(3));
+    frame.current?.style.setProperty("--pixel", (1 / now.zoom).toFixed(3));
+    frame.current?.toggleAttribute("data-only-names", onlyNames(now.zoom));
+    if (percent.current) {
+      const share = String(Math.round(now.zoom * 100));
+      percent.current.textContent = fill(text.board.percent, { percent: share });
+    }
+    const box = {
+      x: -now.x / now.zoom,
+      y: -now.y / now.zoom,
+      width: width / now.zoom,
+      height: height / now.zoom,
+    };
+    for (const [name, value] of Object.entries(box)) {
+      seen.current?.setAttribute(name, value.toFixed(0));
+    }
+  };
+
+  const show = (now: View) => {
+    view.current = now;
+    draw(now);
+    setLevel(levelOf(now.zoom));
+  };
+
+  /** Only the page knows how large the board may be, so it is drawn once that is known. */
+  const place = (element: HTMLDivElement | null) => {
+    frame.current = element;
+    if (!element || view.current) return;
+    const first = fit(all, screen());
+    setStart(first);
+    show(first);
+  };
+  // The map goes away far out, and comes back with nothing on it.
+  useLayoutEffect(() => {
+    if (view.current) draw(view.current);
+  });
+
+  const fly = (to: View, atOnce = false) => {
+    goal.current = to;
+    const duration = atOnce || calm() ? 0 : BOARD_MOVES;
+    void flow.current?.setViewport(to, { duration }).then(() => {
+      if (goal.current === to) goal.current = null;
+    });
+  };
+  const now = () => goal.current ?? view.current;
+
+  return {
+    frame,
+    canvas,
+    place,
+    percent,
+    seen,
+    start,
+    level,
+    show,
+    ready: (instance: ReactFlowInstance<BoardNode>) => {
+      flow.current = instance;
+    },
+    showAll: () => {
+      fly(fit(all, screen()));
+    },
+    showBox: (box: Box) => {
+      fly(fit(box, screen()));
+    },
+    /** Close enough to read it. */
+    read: (box: Box) => {
+      fly(centreOn(middleOf(box), Math.max(ZOOM_TO_READ, now()?.zoom ?? 0), screen()));
+    },
+    /** Moves only when it can't be seen. */
+    follow: (box: Box) => {
+      const from = now();
+      if (from && !sees(from, box, screen())) fly(centreOn(middleOf(box), from.zoom, screen()));
+    },
+    lookAt: (point: Point) => {
+      const from = now();
+      if (from) fly(centreOn(point, from.zoom, screen()));
+    },
+    /** Around a box if it can be seen, or the middle of the screen. */
+    zoom: (times: number, box: Box | undefined) => {
+      const from = now();
+      if (!from) return;
+      const size = screen();
+      if (!box || !sees(from, box, size)) {
+        fly(zoomAround(from, { x: size.width / 2, y: size.height / 2 }, times));
+        return;
+      }
+      const to = zoomAround(from, onScreen(from, middleOf(box)), times);
+      // At the edge of the screen it would grow out of it.
+      fly(sees(to, box, size) ? to : centreOn(middleOf(box), to.zoom, size));
+    },
+    /** By the wheel, which is a movement by itself. */
+    zoomAt: (spot: Point, times: number) => {
+      const from = now();
+      if (from) fly(zoomAround(from, spot, times), true);
+    },
+  };
+}

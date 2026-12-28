@@ -1,15 +1,9 @@
-import { useEffect, useRef } from "react";
+import { usePageTitle } from "./usePageTitle";
 
-/** The page's heading. It takes the focus when the page opens, or a keyboard and a screen reader
- *  would be left where the last page was. The browser tab gets its name too. */
+/** The page's heading, which also names the browser's tab. */
 export function PageTitle({ tab, children }: { tab: string; children: string }) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    document.title = tab;
-    heading.current?.focus();
-  }, [tab]);
   return (
-    <h1 ref={heading} tabIndex={-1} className="title text-2xl outline-none">
+    <h1 ref={usePageTitle(tab)} tabIndex={-1} className="title text-2xl outline-none">
       {children}
     </h1>
   );

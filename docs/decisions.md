@@ -73,6 +73,9 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | The binary serves the front end; no Nginx or Caddy in production | One thing to deploy |
 | React Flow with PixiJS threads on top, not tldraw | No licence to buy and no logo |
 | Our own `physics` crate, not a physics engine | Small, and shared by later effects |
+| React Flow's name isn't shown on the board | Its licence allows hiding it. Its makers ask for a subscription in return, which is still to be decided. |
+| The board is arranged in the browser, not by the server | Only the browser knows how tall a card is |
+| The fake backend repeats `core`'s rules in TypeScript, not in WASM | The page also needs the link rules while someone drags. The same cases run against both. |
 | Zustand and TanStack Query, not Redux | Smaller and simpler, with server data kept apart |
 | No limit on the size of a page. The sizes are only printed. | No feature is given up for load time. This replaces the limits of 150 and 350 kB. |
 | A loading screen in a detective's voice | It covers the wait that a big page brings. An exception to one wording, and to humour only when deleting. |
