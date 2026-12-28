@@ -13,16 +13,15 @@ use redthread_ingest::jtl::{Row, RowKind};
 use crate::names::Pattern;
 use crate::neighbours::{Held, decide};
 use crate::structure::Script;
+use crate::work::Work;
 
 /// Rows of one thread that wait for the transaction around them to end, and of all threads.
 const HELD: usize = 256;
 const HELD_TOTAL: usize = 1_000_000;
 /// Threads remembered.
 const THREADS: usize = 100_000;
-/// Room for the different sets of thread groups that their names can mean: one for each group in a
-/// set, and as much as `SCOPE` for the set itself, because a new one is compared with them all.
+/// Groups in all the different sets of them that thread names can mean.
 const SCOPES: usize = 10_000_000;
-const SCOPE: usize = 10_000;
 /// Labels remembered with their elements, counted with the elements.
 const KNOWN: usize = 1_000_000;
 /// Labels and thread names above this many bytes would fill the memory. No real one gets there.
@@ -31,10 +30,6 @@ const LONGEST: usize = 1_000;
 const CANDIDATES: usize = 1_000;
 /// Different unmatched labels that are listed.
 const LISTED: usize = 1_000;
-/// Comparisons allowed, whatever the size of the file and for each of its rows. Real tests need
-/// far less, and a script made to be slow would take days.
-const WORK: u64 = 1_000_000_000;
-const WORK_PER_ROW: u64 = 20_000;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Match {
@@ -125,6 +120,8 @@ impl Group {
 #[derive(Default)]
 struct Names {
     fixed: HashMap<String, Vec<u32>>,
+    /// Bytes of the longest fixed name.
+    longest: usize,
     patterns: Vec<(Pattern, u32)>,
 }
 
@@ -132,17 +129,29 @@ impl Names {
     fn add(&mut self, name: &str, node: u32) {
         let pattern = Pattern::new(name);
         match pattern.fixed() {
-            Some(text) => self.fixed.entry(text.to_owned()).or_default().push(node),
+            Some(text) => {
+                self.longest = self.longest.max(text.len());
+                self.fixed.entry(text.to_owned()).or_default().push(node);
+            }
             None => self.patterns.push((pattern, node)),
         }
     }
 
-    fn has(&self, label: &str) -> bool {
-        self.fixed.contains_key(label)
+    /// The elements whose name is always this label.
+    fn named(&self, label: &str, work: &Work) -> &[u32] {
+        if label.len() > self.longest || !work.spend(20 + label.len() / 3) {
+            work.spend(1);
+            return &[];
+        }
+        self.fixed.get(label).map_or(&[], Vec::as_slice)
+    }
+
+    fn has(&self, label: &str, work: &Work) -> bool {
+        !self.named(label, work).is_empty()
             || self
                 .patterns
                 .iter()
-                .any(|(pattern, _)| !pattern.is_open() && pattern.fits(label))
+                .any(|(pattern, _)| !pattern.is_open() && pattern.fits(label, work))
     }
 }
 
@@ -161,19 +170,6 @@ pub(crate) struct Found {
     /// Some are transactions with a parent sample, or without.
     pub(crate) any_parent: bool,
     pub(crate) any_plain: bool,
-}
-
-/// Counts the comparisons, so that no script can make them go on without end.
-pub(crate) struct Work {
-    left: u64,
-}
-
-impl Work {
-    /// False when there is no work left to spend.
-    pub(crate) fn spend(&mut self, count: usize) -> bool {
-        self.left = self.left.saturating_sub(count as u64);
-        self.left > 0
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -221,12 +217,12 @@ pub struct Matcher {
     groups: Vec<Group>,
     disabled: Names,
     /// The groups that a thread name can mean, each set once. The first one is all of them.
-    scopes: Vec<Vec<u32>>,
+    scopes: Vec<Rc<[u32]>>,
+    /// Where each set is, except the first.
+    scope_of: HashMap<Rc<[u32]>, usize>,
     scopes_size: usize,
     known: HashMap<(usize, Kind), HashMap<String, Lookup>>,
     known_size: usize,
-    /// Names with references, in every group and among what is switched off.
-    patterns: usize,
     work: Work,
     threads: HashMap<String, Thread>,
     held: usize,
@@ -244,11 +240,11 @@ impl Matcher {
             groups: Vec::new(),
             disabled: Names::default(),
             scopes: Vec::new(),
+            scope_of: HashMap::new(),
             scopes_size: 0,
             known: HashMap::new(),
             known_size: 0,
-            patterns: 0,
-            work: Work { left: WORK },
+            work: Work::new(),
             threads: HashMap::new(),
             held: 0,
             rows: Vec::new(),
@@ -284,10 +280,6 @@ impl Matcher {
             around.insert(element.id, inside);
         }
         matcher.rows = vec![0; matcher.nodes.len()];
-        let names = (matcher.groups.iter())
-            .flat_map(|group| [&group.requests, &group.transactions])
-            .chain([&matcher.disabled]);
-        matcher.patterns = names.map(|names| names.patterns.len()).sum();
         matcher
             .scopes
             .push((0..position(matcher.groups.len())).collect());
@@ -346,10 +338,10 @@ impl Matcher {
     }
 
     pub fn row(&mut self, number: u64, row: &Row, each: &mut impl FnMut(u64, Match)) {
-        if self.work.left == 0 {
+        if self.work.is_spent() {
             return self.unmatched(number, row.label, Reason::TooMuchWork, each);
         }
-        self.work.left = self.work.left.saturating_add(WORK_PER_ROW);
+        self.work.add_row();
         if self.known_size >= KNOWN {
             // Rows that wait keep the elements of their label.
             self.settle_all(each);
@@ -368,11 +360,16 @@ impl Matcher {
                 self.settle_all(each);
                 self.threads.clear();
                 self.scopes.truncate(1);
+                self.scope_of.clear();
                 self.scopes_size = 0;
                 self.forget();
             }
+            let scope = self.scope(name);
+            if self.work.is_spent() {
+                return self.unmatched(number, row.label, Reason::TooMuchWork, each);
+            }
             let thread = Thread {
-                scope: self.scope(name),
+                scope,
                 held: Vec::new(),
                 last: None,
             };
@@ -470,8 +467,6 @@ impl Matcher {
 
     /// The groups that a thread name can mean.
     fn scope(&mut self, thread: &str) -> usize {
-        // Up to three patterns for each group.
-        self.work.spend(30 * self.groups.len());
         // `<injector>-<group name> <group number>-<thread number>`
         let digits = |text: &str| text.parse::<u32>().ok();
         let split = thread.rsplit_once(' ').and_then(|(name, numbers)| {
@@ -483,7 +478,7 @@ impl Matcher {
         let named = |by: fn(&Group) -> &Pattern, open: bool| -> Vec<u32> {
             let fits = |&group: &u32| {
                 let group = &self.groups[group as usize];
-                group.name.is_open() == open && by(group).fits(name)
+                group.name.is_open() == open && by(group).fits(name, &self.work)
             };
             self.scopes[0].iter().copied().filter(fits).collect()
         };
@@ -498,12 +493,17 @@ impl Matcher {
         if groups.len() > 1 && groups.iter().any(numbered) {
             groups.retain(numbered);
         }
-        let known = self.scopes.iter().position(|scope| *scope == groups);
-        known.unwrap_or_else(|| {
-            self.scopes_size += SCOPE + groups.len();
-            self.scopes.push(groups);
-            self.scopes.len() - 1
-        })
+        self.work.spend(4 * groups.len());
+        // Only takes the room it needs, unlike the list it was made from.
+        let groups: Rc<[u32]> = groups.into();
+        if let Some(&known) = self.scope_of.get(&groups) {
+            return known;
+        }
+        let scope = self.scopes.len();
+        self.scopes_size += groups.len();
+        self.scopes.push(Rc::clone(&groups));
+        self.scope_of.insert(groups, scope);
+        scope
     }
 
     /// `before` is the row before in the same thread, and the end of this one.
@@ -514,6 +514,9 @@ impl Matcher {
             RowKind::Unknown => {
                 let request = self.of_kind(scope, Kind::Request, row.label);
                 let transaction = self.of_kind(scope, Kind::Transaction, row.label);
+                if self.work.is_spent() {
+                    return Err(Reason::TooMuchWork);
+                }
                 let (Ok(a), Ok(b)) = (&request, &transaction) else {
                     return request.or(transaction);
                 };
@@ -541,18 +544,7 @@ impl Matcher {
         if let Some(found) = known.get(label) {
             return found.clone();
         }
-        // Comparing a pattern takes about as long as ten numbers, and longer with a long label.
-        let pattern = 10 * (1 + label.len() / LONGEST);
-        let patterns = self.scopes[scope].iter().map(|&group| {
-            let names = self.groups[group as usize].names(kind);
-            1 + pattern * names.patterns.len()
-        });
-        self.work.spend(patterns.sum());
         let found = self.search(scope, kind, label);
-        if found.is_err() {
-            // To give the reason, the other groups were searched too.
-            self.work.spend(self.groups.len() + pattern * self.patterns);
-        }
         // The label itself takes about as much room as ten elements.
         self.known_size += 10 + found.as_ref().map_or(0, |found| found.candidates.len());
         if label.len() <= LONGEST {
@@ -563,16 +555,28 @@ impl Matcher {
     }
 
     fn search(&self, scope: usize, kind: Kind, label: &str) -> Lookup {
+        let found = self.search_all(scope, kind, label);
+        if self.work.is_spent() {
+            // It stopped halfway.
+            return Err(Reason::TooMuchWork);
+        }
+        found
+    }
+
+    fn search_all(&self, scope: usize, kind: Kind, label: &str) -> Lookup {
         let groups = || (self.scopes[scope].iter()).map(|&group| &self.groups[group as usize]);
         // With each node, how much of the label its name fixes. `None` is all of it.
         let mut fits: Vec<(u32, Option<usize>)> = Vec::new();
         let mut open = Vec::new();
         for group in groups() {
             let names = group.names(kind);
-            let fixed = names.fixed.get(label).into_iter().flatten();
-            fits.extend(fixed.map(|&node| (node, None)));
+            let fixed = names.named(label, &self.work);
+            if !self.work.spend(fixed.len()) {
+                break;
+            }
+            fits.extend(fixed.iter().map(|&node| (node, None)));
             for (pattern, node) in &names.patterns {
-                if pattern.fits(label) {
+                if pattern.fits(label, &self.work) {
                     let to = if pattern.is_open() {
                         &mut open
                     } else {
@@ -591,20 +595,23 @@ impl Matcher {
                 Kind::Request => Kind::Transaction,
                 Kind::Transaction => Kind::Request,
             };
-            let in_group =
-                |group: &Group| group.requests.has(label) || group.transactions.has(label);
+            let in_group = |group: &Group| {
+                group.requests.has(label, &self.work) || group.transactions.has(label, &self.work)
+            };
             return Err(if self.scopes[scope].is_empty() {
                 Reason::UnknownGroup
-            } else if groups().any(|group| group.names(other).has(label)) {
+            } else if groups().any(|group| group.names(other).has(label, &self.work)) {
                 Reason::OtherKind
             } else if self.groups.iter().any(in_group) {
                 Reason::OtherGroup
-            } else if self.disabled.has(label) {
+            } else if self.disabled.has(label, &self.work) {
                 Reason::Disabled
             } else {
                 Reason::UnknownName
             });
         }
+        // To sort them, and go through them a few times.
+        self.work.spend(20 * fits.len());
         fits.sort_unstable();
         let closest = fits.iter().filter_map(|(_, weight)| *weight).max();
         let loose = |weight: Option<usize>| weight.is_some() && weight < closest;
@@ -671,7 +678,7 @@ impl Matcher {
     fn settle_thread(&mut self, thread: &mut Thread, each: &mut impl FnMut(u64, Match)) {
         let held = std::mem::take(&mut thread.held);
         self.held -= held.len();
-        let chosen = decide(&self.nodes, &held, thread.last, &mut self.work);
+        let chosen = decide(&self.nodes, &held, thread.last, &self.work);
         for (one, &node) in held.iter().zip(&chosen) {
             if one.found.sure().is_none() {
                 self.settle(one.row, node, false, each);
@@ -744,52 +751,134 @@ mod tests {
 
     use super::*;
 
-    /// For a script with one thread group that holds these.
-    fn matcher(elements: &str) -> Matcher {
+    /// A row may cost this much, however many there are.
+    const ALLOWED: u64 = 20_000;
+
+    fn group(name: &str, elements: &str) -> String {
+        format!("<ThreadGroup testname=\"{name}\"/><hashTree>{elements}</hashTree>")
+    }
+
+    fn request(name: &str) -> String {
+        format!("<HTTPSamplerProxy testname=\"{name}\"/><hashTree/>")
+    }
+
+    fn matcher(groups: &str) -> Matcher {
         let plan = format!(
-            "<jmeterTestPlan><hashTree><TestPlan/><hashTree><ThreadGroup testname=\"G\"/><hashTree>{elements}</hashTree></hashTree></hashTree></jmeterTestPlan>"
+            "<jmeterTestPlan><hashTree><TestPlan/><hashTree>{groups}</hashTree></hashTree></jmeterTestPlan>"
         );
         let plan = jmx::read(Cursor::new(plan), &Limits::JMX).expect("the script is sound");
         Matcher::new(&Script::new(&plan, &[]).expect("the script is sound"))
     }
 
-    #[test]
-    fn labels_without_a_thread_are_forgotten_too() {
-        let request = "<HTTPSamplerProxy testname=\"a${x}\"/><hashTree/>";
-        let mut matcher = matcher(&request.repeat(1_000));
-        let mut results = "timeStamp,elapsed,label,success\n".to_owned();
-        for number in 0..1_500 {
-            results.push_str(&format!("1770000000000,5,a{number},true\n"));
+    /// Reads rows given as `label,threadName`, and calls back after each.
+    fn read(
+        matcher: &mut Matcher,
+        rows: impl IntoIterator<Item = String>,
+        mut after: impl FnMut(&Matcher),
+    ) -> Vec<Match> {
+        let mut results = "timeStamp,elapsed,label,threadName,success\n".to_owned();
+        for row in rows {
+            results.push_str(&format!("1770000000000,5,{row},true\n"));
         }
-        let mut most = 0;
-        jtl::read(Cursor::new(results), &jtl::Settings::default(), |row| {
-            matcher.row(0, row, &mut |_, _| ());
-            most = most.max(matcher.known_size);
-        })
-        .unwrap();
-        assert!((KNOWN..KNOWN + 2_000).contains(&most), "{most}");
-        assert_eq!(matcher.finish(&mut |_, _| ()).guessed, 1_500);
-    }
-
-    #[test]
-    fn matching_is_given_up_when_it_never_ends() {
-        // Comparing one label with these costs more than a row is allowed.
-        let request = "<HTTPSamplerProxy testname=\"a${x}b\"/><hashTree/>";
-        let mut matcher = matcher(&request.repeat(3_000));
-        matcher.work.left = 1;
-        let results = "timeStamp,elapsed,label,threadName,success\n\
-                       1770000000000,5,a1b,G 1-1,true\n\
-                       1770000000000,5,a1b,G 1-1,true\n";
         let mut answers = Vec::new();
         let mut number = 0;
         jtl::read(Cursor::new(results), &jtl::Settings::default(), |row| {
             matcher.row(number, row, &mut |_, answer| answers.push(answer));
             number += 1;
+            after(matcher);
         })
-        .unwrap();
+        .expect("the results are sound");
+        answers
+    }
+
+    /// What one row costs.
+    fn cost(groups: &str, row: &str) -> u64 {
+        let mut matcher = matcher(groups);
+        let before = matcher.work.left();
+        read(&mut matcher, [row.to_owned()], |_| ());
+        before + ALLOWED - matcher.work.left()
+    }
+
+    #[test]
+    fn labels_without_a_thread_are_forgotten_too() {
+        let mut matcher = matcher(&group("G", &request("a${x}").repeat(1_000)));
+        let mut most = 0;
+        let rows = (0..1_500).map(|number| format!("a{number},"));
+        read(&mut matcher, rows, |matcher| {
+            most = most.max(matcher.known_size);
+        });
+        assert!((KNOWN..KNOWN + 2_000).contains(&most), "{most}");
+        assert_eq!(matcher.finish(&mut |_, _| ()).guessed, 1_500);
+    }
+
+    #[test]
+    fn sets_of_groups_are_counted_and_forgotten() {
+        let groups = ["A", "B", "${x}C${y}", "${x}C${y}"].map(|name| group(name, &request("r")));
+        let mut matcher = matcher(&groups.concat());
+        read(
+            &mut matcher,
+            ["r,A 1-1", "r,1C2 9-1", "r,3C4 9-1"].map(str::to_owned),
+            |_| (),
+        );
+        // The last two mean the same set.
+        assert_eq!((matcher.scopes.len(), matcher.scopes_size), (3, 1 + 2));
+
+        matcher.scopes_size = SCOPES + 1;
+        read(&mut matcher, ["r,B 2-1".to_owned()], |_| ());
+        assert_eq!((matcher.scopes.len(), matcher.scopes_size), (2, 1));
+        assert_eq!((matcher.scope_of.len(), matcher.threads.len()), (1, 1));
         let labels = matcher.finish(&mut |_, _| ());
-        // The first one still gets an element.
-        assert_eq!((labels.guessed, labels.unmatched), (1, 1));
-        assert_eq!(answers, [Match::Unmatched(Reason::TooMuchWork)]);
+        assert_eq!((labels.matched, labels.guessed), (2, 2));
+    }
+
+    #[test]
+    fn matching_is_given_up_when_it_never_ends() {
+        let mut matcher = matcher(&group("G", &request("a${x}b").repeat(3_000)));
+        matcher.work.leave(1);
+        let rows = ["a1b,G 1-1", "a1b,G 1-1"].map(str::to_owned);
+        let answers = read(&mut matcher, rows, |_| ());
+        // Half a search could give the wrong element, so there is no answer for the first either.
+        assert_eq!(answers, [Match::Unmatched(Reason::TooMuchWork); 2]);
+        assert_eq!(matcher.finish(&mut |_, _| ()).unmatched, 2);
+    }
+
+    #[test]
+    fn slow_rows_cost_more_than_they_are_allowed() {
+        let slow = |groups: &str, row: &str| {
+            let cost = cost(groups, row);
+            assert!(cost > ALLOWED, "{cost} for {:.20}", row);
+        };
+        // Many groups to look in, and many whose name can be the thread's.
+        slow(&group("G", &request("plain")).repeat(1_000), "other,");
+        slow(&group("a${x}b", "").repeat(3_000), "other,a1c 1-1");
+        // Many elements with one name.
+        slow(&group("G", &request("r").repeat(2_000)), "r,");
+        // Many references in each name.
+        let name = "${a}x".repeat(200);
+        slow(
+            &group("G", &request(&name).repeat(20)),
+            &format!("{},", "x".repeat(200)),
+        );
+        // A long label to search in.
+        let label = format!("a{}c,", "-".repeat(10_000));
+        slow(&group("G", &request("a${x}b${y}c").repeat(20)), &label);
+    }
+
+    #[test]
+    fn usual_rows_cost_less_than_they_are_allowed() {
+        let requests: String = (0..200)
+            .map(|number| {
+                request(&format!(
+                    "GET /shop/{number}/product/${{id}}/size/${{size}}"
+                ))
+            })
+            .collect();
+        let row = "GET /shop/7/product/1234567/size/42,G 1-1";
+        let cost = cost(&group("G", &requests), row);
+        assert!(cost < ALLOWED / 4, "{cost}");
+        // Long names that can't fit are not even read.
+        let long = "-".repeat(10_000) + "${x}";
+        let cost = self::cost(&group("G", &request(&long).repeat(200)), "a,G 1-1");
+        assert!(cost < ALLOWED / 4, "{cost}");
     }
 }

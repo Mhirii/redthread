@@ -8,6 +8,7 @@ mod names;
 mod neighbours;
 mod structure;
 mod variables;
+mod work;
 
 pub use error::Error;
 pub use matching::{Labels, Match, Matcher, Reason, UnmatchedLabel};

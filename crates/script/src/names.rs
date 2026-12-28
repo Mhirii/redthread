@@ -5,6 +5,8 @@ use std::borrow::Cow;
 
 use redthread_ingest::jmx::REMOVED;
 
+use crate::work::Work;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Piece<'a> {
     Text(Cow<'a, str>),
@@ -91,6 +93,8 @@ fn closing(text: &str) -> Option<usize> {
 pub(crate) struct Pattern {
     /// The texts between the references. A name without references has one.
     texts: Vec<String>,
+    weight: usize,
+    open: bool,
 }
 
 impl Pattern {
@@ -112,7 +116,12 @@ impl Pattern {
                 }
             }
         }
-        Self { texts }
+        let has_word = |text: &String| text.contains(char::is_alphanumeric);
+        Self {
+            weight: texts.iter().map(String::len).sum(),
+            open: texts.len() > 1 && !texts.iter().any(has_word),
+            texts,
+        }
     }
 
     /// The label, when it is always the same.
@@ -125,19 +134,25 @@ impl Pattern {
 
     /// Nothing but references, so it says nothing about the label.
     pub(crate) fn is_open(&self) -> bool {
-        self.fixed().is_none()
-            && !self
-                .texts
-                .iter()
-                .any(|text| text.contains(char::is_alphanumeric))
+        self.open
     }
 
     /// How much of the label it fixes.
     pub(crate) fn weight(&self) -> usize {
-        self.texts.iter().map(String::len).sum()
+        self.weight
     }
 
-    pub(crate) fn fits(&self, label: &str) -> bool {
+    /// Whether a test can write this label. Also false when there is no work left.
+    pub(crate) fn fits(&self, label: &str, work: &Work) -> bool {
+        // Without this, names much longer than any label would be read for each one.
+        let steps = if self.weight > label.len() {
+            2
+        } else {
+            5 + self.weight / 10
+        };
+        if !work.spend(steps) || self.weight > label.len() {
+            return false;
+        }
         let [first, middle @ .., last] = &self.texts[..] else {
             return self.fixed() == Some(label);
         };
@@ -149,7 +164,9 @@ impl Pattern {
         };
         // The earliest place for each text leaves the most room for the next ones.
         for text in middle {
-            let Some(at) = rest.find(text.as_str()) else {
+            let found = rest.find(text.as_str());
+            let read = found.unwrap_or(rest.len());
+            let (true, Some(at)) = (work.spend(20 + 4 * text.len() + read), found) else {
                 return false;
             };
             rest = &rest[at + text.len()..];
@@ -190,7 +207,7 @@ mod tests {
 
     #[test]
     fn patterns_fit_what_a_test_can_write() {
-        let fits = |name: &str, label: &str| Pattern::new(name).fits(label);
+        let fits = |name: &str, label: &str| Pattern::new(name).fits(label, &Work::new());
         assert!(fits("Item ${id}", "Item 101"));
         assert!(fits("Item ${id}", "Item "));
         // JMeter leaves a variable that has no value as it is.

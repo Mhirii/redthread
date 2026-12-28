@@ -284,7 +284,7 @@ Versions and licences read from crates.io on 2026-12-27. `cargo deny` accepts th
 | Modules, includes, fragments, switched-off elements | `what_jmeter_ran_goes_to_its_elements` for the rows. For the structure: `modules_run_what_is_switched_off`, `includes`, `a_module_takes_the_last_element_with_its_path`, `a_script_that_runs_itself_is_refused` |
 | Matched, guessed and unmatched add up | `run` in `tests/common/mod.rs` checks it for nearly every matching test |
 | Load and assertions | `the_load_of_the_sample`, `the_checks_of_the_sample`, `the_generated_script`, `checks_written_in_other_ways`, `variables_come_from_everything_that_jmeter_reads` |
-| Nothing takes forever or fills the memory | `a_script_that_multiplies_is_refused`, `what_modules_repeat_has_a_limit_too`, `matching_is_given_up_when_it_never_ends`, `labels_without_a_thread_are_forgotten_too`, `thread_names_that_mean_many_different_groups` |
+| Nothing takes forever or fills the memory | `a_script_that_multiplies_is_refused`, `what_modules_repeat_has_a_limit_too`, `matching_is_given_up_when_it_never_ends`, `slow_rows_cost_more_than_they_are_allowed`, `labels_without_a_thread_are_forgotten_too`, `sets_of_groups_are_counted_and_forgotten` |
 | The counting tool prints nothing from the files | `it_prints_nothing_from_the_files` |
 | Real files | Checked: all of them were read. The counts were reported outside the repo. |
 | Speed and memory | Matching adds about 0.1 s to 200 MB of CSV, in about 4 MB of memory |

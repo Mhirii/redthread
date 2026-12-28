@@ -4,7 +4,8 @@ use std::rc::Rc;
 
 use jiff::Timestamp;
 
-use crate::matching::{Candidate, Found, Kind, Node, Work};
+use crate::matching::{Candidate, Found, Kind, Node};
+use crate::work::Work;
 
 /// A row that waits for its neighbours.
 pub(crate) struct Held {
@@ -20,12 +21,7 @@ pub(crate) struct Held {
 /// Two things count. First, a request belongs to the transactions whose rows are around it.
 /// Then, a thread goes through its script from top to bottom, so the best path is the one that
 /// jumps ahead or starts again the least.
-pub(crate) fn decide(
-    nodes: &[Node],
-    held: &[Held],
-    last: Option<u32>,
-    work: &mut Work,
-) -> Vec<u32> {
+pub(crate) fn decide(nodes: &[Node], held: &[Held], last: Option<u32>, work: &Work) -> Vec<u32> {
     let mut chosen: Vec<u32> = held
         .iter()
         .map(|one| one.found.candidates[0].node)
@@ -109,6 +105,7 @@ pub(crate) fn decide(
         let ending: Vec<u32> = inside
             .map(|row| transactions_around(nodes, chosen[row]).collect())
             .unwrap_or_default();
+        work.spend(found.candidates.len() * (1 + ending.len()));
         let costs: Vec<(u32, u64)> = found
             .candidates
             .iter()
