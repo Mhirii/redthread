@@ -30,7 +30,9 @@ function cellsOf(row: ResultRow) {
   ];
 }
 
-function Shown({ run, view }: { run: RunReport; view: View }) {
+type ChartProps = { run: RunReport; view: View; still?: boolean };
+
+export function ViewChart({ run, view, still }: ChartProps) {
   const { start, lasts, leftOut } = run;
   const label = fill(words.chart, { start: hour(start), end: hour(start + lasts) });
   return (
@@ -45,6 +47,7 @@ function Shown({ run, view }: { run: RunReport; view: View }) {
         { what: "users", name: words.users, side: "right", values: view.users },
         { what: "errors", name: words.errors, side: "right", values: view.errors },
       ]}
+      {...(still ? { still } : {})}
       parts={leftOut ? [{ ...leftOut, name: words.leftOut, tint: "muted" }] : []}
     />
   );
@@ -100,7 +103,7 @@ export function Results({ written, looking, onLook, editing }: Props) {
         {view.ran}
       </p>
       {/* Each one starts without a moment that was looked at in another. */}
-      <Shown key={said} run={run} view={view} />
+      <ViewChart key={said} run={run} view={view} />
       <div className="my-2">
         {view.observed.map((_, index) => (
           <ReportParagraph

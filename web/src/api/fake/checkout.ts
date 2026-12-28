@@ -36,6 +36,11 @@ type StoryFile = {
   /** Someone drew around where it jumps. */
   circle?: boolean;
 };
+/** What someone has read again since. One recommendation is still missing. */
+const CHECKED = new Set(
+  ["a6", "a10", "a11", "c1", "c3", "c5", "c6"].concat(["f1", "f3", "f4", "d1", "d3", "d4", "d5"]),
+);
+
 type StoryCard = {
   id: string;
   kind: Exclude<Kind, "evidence">;
@@ -84,7 +89,7 @@ const SIDES: Record<Side, LinkKind> = { for: "supports", against: "contradicts",
 /** The link that fits between two cards, and which one it starts from. */
 function linkBetween(a: StoryCard, b: StoryCard): [LinkKind, StoryCard, StoryCard] | null {
   // Two symptoms of the same run have no link between them.
-  for (const kind of ["causes", "fixes", "affects"] as const) {
+  for (const kind of ["causes", "fixes", "affects", "needs"] as const) {
     if (joins(kind, a.kind, b.kind)) return [kind, a, b];
     if (joins(kind, b.kind, a.kind)) return [kind, b, a];
   }
@@ -151,7 +156,7 @@ export function checkoutStart(): Start {
     const at = new Date(2026, 8, 21, 9).getTime() + seq * MINUTE;
     const batch_kind = { type: "change" as const };
     const who = { campaign: CAMPAIGN, at, actor, batch, batch_kind, from_proposal };
-    const record: OpRecord = { format: 1, seq, op, ...who };
+    const record: OpRecord = { format: 2, seq, op, ...who };
     log.push(record);
     board = apply(board, record) ?? board;
   };
@@ -333,6 +338,7 @@ export function checkoutStart(): Start {
     } else if (card.state === "confirmed") {
       change({ type: "set_hypothesis", id, verdict: { type: "confirmed" } }, person);
     }
+    if (CHECKED.has(card.id)) change({ type: "verify", item: { type: "node", id } }, person);
   }
 
   for (const { name, cards } of problems) {
@@ -370,8 +376,6 @@ export function checkoutStart(): Start {
       if_hidden:
         "The report says that checkout is slow, but not why. The client may look for the reason in their own network.",
     };
-    // Whoever confirmed it has read it.
-    change({ type: "verify", item }, person);
     const { seq: base_seq } = board;
     const ops: Op[] = [{ type: "publish", item }];
     change({ type: "propose", id: newId(), base_seq, ops, reason, publish_case }, assistant);

@@ -18,6 +18,7 @@ import { Route as DemoBoardRouteImport } from './../routes/demo.$board'
 import { Route as ProjectsIndexRouteImport } from './../routes/projects.index'
 import { Route as ProjectsProjectRouteImport } from './../routes/projects.$project'
 import { Route as RunsRunRouteImport } from './../routes/runs.$run'
+import { Route as DemoBoardExportRouteImport } from './../routes/demo.$board_.export'
 import { Route as DemoBoardNewRunRouteImport } from './../routes/demo.$board_.new-run'
 import { Route as DemoBoardReportRouteImport } from './../routes/demo.$board_.report'
 import { Route as RunsRunScriptRouteImport } from './../routes/runs.$run_.script'
@@ -67,6 +68,11 @@ const RunsRunRoute = RunsRunRouteImport.update({
   path: '/runs/$run',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DemoBoardExportRoute = DemoBoardExportRouteImport.update({
+  id: '/demo/$board_/export',
+  path: '/demo/$board/export',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DemoBoardNewRunRoute = DemoBoardNewRunRouteImport.update({
   id: '/demo/$board_/new-run',
   path: '/demo/$board/new-run',
@@ -93,6 +99,7 @@ export interface FileRoutesByFullPath {
   '/projects/$project': typeof ProjectsProjectRoute
   '/runs/$run': typeof RunsRunRoute
   '/projects/': typeof ProjectsIndexRoute
+  '/demo/$board/export': typeof DemoBoardExportRoute
   '/demo/$board/new-run': typeof DemoBoardNewRunRoute
   '/demo/$board/report': typeof DemoBoardReportRoute
   '/runs/$run/script': typeof RunsRunScriptRoute
@@ -107,6 +114,7 @@ export interface FileRoutesByTo {
   '/projects/$project': typeof ProjectsProjectRoute
   '/runs/$run': typeof RunsRunRoute
   '/projects': typeof ProjectsIndexRoute
+  '/demo/$board/export': typeof DemoBoardExportRoute
   '/demo/$board/new-run': typeof DemoBoardNewRunRoute
   '/demo/$board/report': typeof DemoBoardReportRoute
   '/runs/$run/script': typeof RunsRunScriptRoute
@@ -122,6 +130,7 @@ export interface FileRoutesById {
   '/projects/$project': typeof ProjectsProjectRoute
   '/runs/$run': typeof RunsRunRoute
   '/projects/': typeof ProjectsIndexRoute
+  '/demo/$board_/export': typeof DemoBoardExportRoute
   '/demo/$board_/new-run': typeof DemoBoardNewRunRoute
   '/demo/$board_/report': typeof DemoBoardReportRoute
   '/runs/$run_/script': typeof RunsRunScriptRoute
@@ -138,6 +147,7 @@ export interface FileRouteTypes {
     | '/projects/$project'
     | '/runs/$run'
     | '/projects/'
+    | '/demo/$board/export'
     | '/demo/$board/new-run'
     | '/demo/$board/report'
     | '/runs/$run/script'
@@ -152,6 +162,7 @@ export interface FileRouteTypes {
     | '/projects/$project'
     | '/runs/$run'
     | '/projects'
+    | '/demo/$board/export'
     | '/demo/$board/new-run'
     | '/demo/$board/report'
     | '/runs/$run/script'
@@ -166,6 +177,7 @@ export interface FileRouteTypes {
     | '/projects/$project'
     | '/runs/$run'
     | '/projects/'
+    | '/demo/$board_/export'
     | '/demo/$board_/new-run'
     | '/demo/$board_/report'
     | '/runs/$run_/script'
@@ -181,6 +193,7 @@ export interface RootRouteChildren {
   ProjectsProjectRoute: typeof ProjectsProjectRoute
   RunsRunRoute: typeof RunsRunRoute
   ProjectsIndexRoute: typeof ProjectsIndexRoute
+  DemoBoardExportRoute: typeof DemoBoardExportRoute
   DemoBoardNewRunRoute: typeof DemoBoardNewRunRoute
   DemoBoardReportRoute: typeof DemoBoardReportRoute
   RunsRunScriptRoute: typeof RunsRunScriptRoute
@@ -251,6 +264,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RunsRunRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/demo/$board_/export': {
+      id: '/demo/$board_/export'
+      path: '/demo/$board/export'
+      fullPath: '/demo/$board/export'
+      preLoaderRoute: typeof DemoBoardExportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/demo/$board_/new-run': {
       id: '/demo/$board_/new-run'
       path: '/demo/$board/new-run'
@@ -285,6 +305,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProjectsProjectRoute: ProjectsProjectRoute,
   RunsRunRoute: RunsRunRoute,
   ProjectsIndexRoute: ProjectsIndexRoute,
+  DemoBoardExportRoute: DemoBoardExportRoute,
   DemoBoardNewRunRoute: DemoBoardNewRunRoute,
   DemoBoardReportRoute: DemoBoardReportRoute,
   RunsRunScriptRoute: RunsRunScriptRoute,

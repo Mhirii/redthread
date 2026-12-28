@@ -16,11 +16,17 @@ import { numeral } from "./numeral";
 const words = text.board.panel;
 const number = new Intl.NumberFormat(LOCALE);
 
-function Values({ values, to }: { values: readonly BeforeAfter[]; to: "should" | "did" }) {
+type ValuesProps = {
+  values: readonly BeforeAfter[];
+  to: "should" | "did";
+  several?: boolean | undefined;
+};
+
+function Values({ values, to, several }: ValuesProps) {
   const should = to === "should";
   const title = should ? words.change : words.changed;
   return (
-    <PanelPart title={title}>
+    <PanelPart title={title} repeats={several}>
       <Table
         words
         label={title}
@@ -180,23 +186,24 @@ function Neighbours({ neighbours, onOpen, onConnect }: NeighboursProps) {
 }
 
 /** What belongs to the card itself, and is shown to the client with it. */
-export function Facts({ detail }: { detail: Detail }) {
+/** `several` when other cards show theirs beside it. */
+export function Facts({ detail, several }: { detail: Detail; several?: boolean }) {
   const { kind, answer, bars, failed, values, effort } = detail;
   return (
     <>
       {answer ? (
-        <PanelPart title={words.answer}>
+        <PanelPart title={words.answer} repeats={several}>
           <p className="wrap-anywhere">{answer}</p>
         </PanelPart>
       ) : null}
       {bars ? (
-        <PanelPart title={words.everyRun}>
+        <PanelPart title={words.everyRun} repeats={several}>
           <Bars label={words.everyRun} bars={bars.bars} overWords={words.over} />
           {bars.limit ? <p className="mt-2 text-sm text-ink-muted">{bars.limit}</p> : null}
         </PanelPart>
       ) : null}
       {failed.length > 0 ? (
-        <PanelPart title={words.failed}>
+        <PanelPart title={words.failed} repeats={several}>
           <Table
             label={words.failed}
             columns={[words.action, words.failures]}
@@ -209,7 +216,11 @@ export function Facts({ detail }: { detail: Detail }) {
         </PanelPart>
       ) : null}
       {values.length > 0 ? (
-        <Values values={values} to={kind === "recommendation" ? "should" : "did"} />
+        <Values
+          several={several}
+          values={values}
+          to={kind === "recommendation" ? "should" : "did"}
+        />
       ) : null}
       {effort ? <p className="mb-6">{fill(words.effort, { effort })}</p> : null}
     </>

@@ -176,7 +176,8 @@ test("a new run offers an update", async ({ page }) => {
   await expect(page.getByText(fill(beside.covers, { covered: 6, all: 7 }))).toBeVisible();
   await button(page, words.update).click();
   await expect(page.getByText(counted(words.tests, 7))).toBeVisible();
-  await expect(heading(page, words.compared.title)).toBeVisible();
+  // Nobody said yet that a fix was made.
+  await expect(heading(page, words.compared.neutral)).toBeVisible();
   await expect(side(page)).toContainText("Refund");
   await expectAccessible(page);
 });

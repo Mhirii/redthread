@@ -845,6 +845,9 @@ fn links_join_only_allowed_pairs() {
         (Affects, "change", "symptom"),
         (Affects, "change", "evidence"),
         (Affects, "change", "hypothesis"),
+        (Needs, "symptom", "question"),
+        (Needs, "hypothesis", "question"),
+        (Needs, "root_cause", "question"),
     ];
     let all = [
         Supports,
@@ -855,6 +858,7 @@ fn links_join_only_allowed_pairs() {
         Answers,
         Recurs,
         Affects,
+        Needs,
     ];
     for kind in all {
         for (from, a) in kinds {

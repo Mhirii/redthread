@@ -234,11 +234,11 @@ Download is disabled and says why: Markdown files come with task 12, PowerPoint 
 
 Done when:
 
-- [ ] Nothing shows in the client version until ticked, and only checked items can be ticked.
-- [ ] A marker in hidden, open, ruled out and question cards is found in neither the client version as the client gets it nor any preview. The editor's dashed lines are the only place that names a hidden item.
-- [ ] Ticking one item or "Show the 5 checked ones" uses the publish dialog from 5, once for all of them, without Undo.
-- [ ] Slides come in the order `HANDOFF.md` gives, for every run or only what matters.
-- [ ] A gap in a chart that nothing explains is reported before sending.
+- [x] Nothing shows in the client version until ticked, and only checked items can be ticked.
+- [x] A marker in hidden, open, ruled out and question cards is found in neither the client version as the client gets it nor any preview. The editor's dashed lines are the only place that names a hidden item.
+- [x] Ticking one item or "Show the 5 checked ones" uses the publish dialog from 5, once for all of them, without Undo.
+- [x] Slides come in the order `HANDOFF.md` gives, for every run or only what matters.
+- [x] A gap in a chart that nothing explains is reported before sending.
 
 ## Size
 
@@ -398,7 +398,7 @@ Redo is in `domain.md` but missing from `KEYBOARD.md`. The rules on focus and on
 
 ## Libraries
 
-Already chosen in `docs/`, added when first used: Base UI (1), React Flow, Zustand and Motion (3), PixiJS (4), react-markdown (10). uPlot isn't needed: `RunChart` is SVG, which `COMPONENTS.md` allows too. TanStack Virtual isn't needed by any drawn screen; it waits for the script tree in task 6.
+Already chosen in `docs/`, added when first used: Base UI (1), React Flow, Zustand and Motion (3), PixiJS (4). uPlot isn't needed: `RunChart` is SVG, which `COMPONENTS.md` allows too. react-markdown isn't needed either: the Markdown is shown as the file will be. TanStack Virtual isn't needed by any drawn screen; it waits for the script tree in task 6.
 
 All are MIT, checked on npm. Current docs are read again before each one is used.
 
@@ -603,8 +603,38 @@ The backend in the browser now refuses links that `core` refuses, and a hypothes
 - `Esc` leaves a paragraph and keeps what was typed. "Back to the written text" takes it back. A paragraph left empty gets its words back.
 - The text of a recommendation is a paragraph like any other, so it can be edited too.
 - The dots of the timeline are square for runs over a limit, because colour alone may not say it.
-- The switch to the client version and "Export" come with pull request 10. The text doesn't write itself in front of the reader, as it does in the prototype.
+- The text doesn't write itself in front of the reader, as it does in the prototype.
 - Below 1280 pixels the outline is hidden. Below 1024 pixels, what a sentence rests on stands under the report.
+
+**10. Client version and export preview.** Checked on 2026-12-28 on macOS. The browser tests are in `web/e2e/client.spec.mjs`, and run in three browsers. The others are in `web/src/api/fake/report.test.ts`.
+
+| Criterion | How it was shown |
+|---|---|
+| Nothing until ticked, and only what is checked | "the client version shows no finding and no recommendation until someone shows them", and in the browser "nothing is in the client version until it is ticked" |
+| Marker in hidden, open, ruled out and question cards | "nothing hidden is in the client version or in any preview of it", for the text, the board it is made from, every slide and the Markdown. "the client reads of every broken limit, and not that a cause is kept back" |
+| One dialog for all, without Undo | "nothing is in the client version until it is ticked", and "one finding is shown and hidden again" |
+| Order of the slides | "the slides come in the order that the design gives", for every run and for only what matters |
+| A gap that nothing explains | "a gap that nothing explains is reported, until a sentence mentions it", and in the browser "what to look at before sending is said here and in the export" |
+
+**Decided for Ahmed** while building:
+
+- The client version follows the board: what someone hides or reopens is gone from it at once, without "Update". It covers the same runs as the internal one.
+- Ticking a finding also shows the checked cards that lead to it, and the links between them. The dialog lists them all. Hiding it takes back what no other finding needs.
+- The dialog lists what is shown, and no "Undo" follows, although the drawing has one. A client may already have seen it.
+- Evidence files stay with the team, so the client's slides have no pictures of them. The charts and tables of the runs are there.
+- The summary names only problems that are shown. Without them, it says how many limits are broken.
+- Time that is left out of the numbers isn't explained to the client until its cause is shown, or the neutral sentence is added.
+- Someone's own words that name a hidden card, or one of its measured numbers, are reported, not blocked. So are words that still say what the board no longer does.
+- While a cause is hidden, the client reads the measured result without the reason for it.
+- The neutral sentence about left out time can be taken out again with "Take it out".
+- In a paragraph, `Esc` leaves the text, and a second `Esc` goes to the heading beside it.
+- The AI asks for the card it already asks for on the board, and not for the one in the drawing.
+- Saying yes to the AI opens the same dialog, because the way to the finding is shown with it.
+- The dialog also gives the sentences of the report, which say more than the cards do.
+- The client's files leave out empty parts, and never say "client version" or that something is hidden.
+- With more than four conclusions, a second slide follows.
+- "Only what matters" is the two compared runs. Without two, it is the run that broke the most limits.
+- Markdown is shown as the file will be, so `react-markdown` isn't added.
 
 ## Noticed, not done
 

@@ -1,12 +1,13 @@
 import { Fragment } from "react";
 
 import type { CampaignBoard } from "../api/board";
-import type { Finding, Fix, Written } from "../api/report";
+import type { Finding, Fix, ForClient, Written } from "../api/report";
 import { filesOf } from "../board/detail";
 import { FileDrawing } from "../board/EvidenceFile";
 import { fill, text } from "../text/en";
 import { Icon } from "../ui/Icon";
 import { Notice } from "../ui/Notice";
+import { HiddenLines } from "./HiddenLine";
 import { type Editing, ReportParagraph } from "./ReportParagraph";
 
 const words = text.report;
@@ -74,12 +75,12 @@ function Proof({ campaign, files }: { campaign: CampaignBoard; files: Finding["f
   );
 }
 
-type Props = { written: Written; editing: Editing };
+type Props = { written: Written; client: ForClient | null; editing: Editing };
 
 /** One for each confirmed cause. */
-export function Findings({ written: { findings, sentences }, editing }: Props) {
-  if (findings.length === 0) return <p className="text-ink-muted">{words.findings.none}</p>;
-  return findings.map((finding, index) => (
+export function Findings({ written: { findings, sentences }, client, editing }: Props) {
+  const none = client ? words.client.noFindings : words.findings.none;
+  const all = findings.map((finding, index) => (
     <section key={finding.card} aria-labelledby={`finding-${finding.card}`}>
       <h4
         id={`finding-${finding.card}`}
@@ -94,9 +95,16 @@ export function Findings({ written: { findings, sentences }, editing }: Props) {
       {finding.says.map((id) => (
         <ReportParagraph key={id} sentence={sentences[id]} {...editing} />
       ))}
+      <HiddenLines client={client} at={finding.card} />
       <Proof campaign={editing.campaign} files={finding.files} />
     </section>
   ));
+  return (
+    <>
+      {findings.length > 0 ? all : <p className="text-ink-muted">{none}</p>}
+      <HiddenLines client={client} at="findings" />
+    </>
+  );
 }
 
 function stateOf({ status, effort }: Fix) {
@@ -110,9 +118,9 @@ function stateOf({ status, effort }: Fix) {
 }
 
 /** What to do about the causes. */
-export function Fixes({ written: { fixes, sentences }, editing }: Props) {
-  if (fixes.length === 0) return <p className="text-ink-muted">{words.fixes.none}</p>;
-  return (
+export function Fixes({ written: { fixes, sentences }, client, editing }: Props) {
+  const none = client ? words.client.noFixes : words.fixes.none;
+  const all = (
     // oxlint-disable-next-line jsx-a11y/no-redundant-roles -- without its numbers, Safari takes it for no list
     <ol role="list" className="flex flex-col">
       {fixes.map((fix, index) => (
@@ -130,5 +138,11 @@ export function Fixes({ written: { fixes, sentences }, editing }: Props) {
         </li>
       ))}
     </ol>
+  );
+  return (
+    <>
+      {fixes.length > 0 ? all : <p className="text-ink-muted">{none}</p>}
+      <HiddenLines client={client} at="fixes" />
+    </>
   );
 }

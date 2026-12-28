@@ -31,6 +31,7 @@ import { Toaster } from "../src/ui/Toaster";
 import { Drawings, Fanned, Files, PanelParts } from "./panel";
 import { Asking, Reconciling, Reviewing, Suggested } from "./suggestions";
 import { Adding, Bar, Cards, Problems, SmallParts, Threads } from "./board";
+import { Slides, Ticking } from "./client";
 import { Paragraphs, Picking } from "./report";
 import { Charts, Slas } from "./results";
 import { FileRows, Guesses, Scripts } from "./run";
@@ -357,6 +358,12 @@ function Gallery() {
       </Part>
       <Part name="PickOne and LineWork">
         <Picking />
+      </Part>
+      <Part name="Checkbox and hidden lines">
+        <Ticking />
+      </Part>
+      <Part name="Slide">
+        <Slides />
       </Part>
       <section aria-label="TopBar" className="min-w-0">
         <Bar />

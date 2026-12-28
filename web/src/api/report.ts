@@ -85,6 +85,8 @@ export type Fix = {
 };
 
 export type Compared = {
+  /** It may say that something was fixed in between. */
+  fixed: boolean;
   names: [string, string];
   rows: { name: string; before: string; after: string }[];
   says: string | null;
@@ -107,7 +109,49 @@ export type Written = {
   compared: Compared | null;
   findings: Finding[];
   fixes: Fix[];
+  /** Limits that are broken in the last of these runs, and that nothing here explains. */
+  unexplained: string[];
   sentences: Record<string, Sentence>;
+};
+
+/** The client version is made only from what the client may see. */
+export type Version = "internal" | "client";
+
+/** A finding or a recommendation that can be shown to the client. */
+export type Choosable = {
+  card: NodeId;
+  title: string;
+  kind: "root_cause" | "recommendation";
+  shown: boolean;
+  /** Only what a person checked can be shown. */
+  checked: boolean;
+  /** What the client sees with it: also the way to a cause from what was seen. */
+  shows: NodeId[];
+};
+
+/** A sentence that the client reads as soon as all of these are shown. */
+export type Unsaid = { text: string; needs: NodeId[] };
+
+/** What should be looked at before it goes out. */
+export type Doubt =
+  /** Some time is left out, and nothing says why. `run` is its place in the list. */
+  | { type: "gap"; run: number; name: string; from: number; to: number }
+  /** A recommendation without the cause that it is for. */
+  | { type: "alone"; card: NodeId; title: string }
+  /** It changed since the client last saw it. */
+  | { type: "old"; card: NodeId; title: string }
+  /** Someone's own words name a hidden card or a number of one, or rest on one. */
+  | { type: "named"; sentence: string; title: string };
+
+/** What the editor has to know about the client version. The client gets none of it. */
+export type ForClient = {
+  choices: Choosable[];
+  unsaid: Unsaid[];
+  /** What is left out, and where: in the summary, the findings, the fixes or one finding. */
+  hidden: { at: string; name: string }[];
+  doubts: Doubt[];
+  /** The time that is left out is mentioned, without the reason. */
+  gapNamed: boolean;
 };
 
 export type Report = {
@@ -125,14 +169,19 @@ export type Report = {
   left: { ideas: number; questions: number; ruledOut: number };
   /** Response times, one for each minute, from 0 to 1. */
   spokes: number[];
+  /** Null for the internal version. */
+  client: ForClient | null;
 };
 
+/** What someone changes in one version stays in that version. */
 export type ReportApi = {
-  load: () => Promise<Report>;
-  /** The first time and for each update. */
-  write: () => Promise<Report>;
+  load: (version: Version) => Promise<Report>;
+  /** The first time and for each update. Both versions are written. */
+  write: (version: Version) => Promise<Report>;
   /** Null goes back to what was written. */
-  edit: (sentence: string, text: string | null) => Promise<Report>;
+  edit: (version: Version, sentence: string, text: string | null) => Promise<Report>;
   /** It is still true, although something behind it changed. */
-  keep: (sentence: string) => Promise<Report>;
+  keep: (version: Version, sentence: string) => Promise<Report>;
+  /** Mentions the time that is left out in the client version, without the reason, or no more. */
+  nameGap: (named: boolean) => Promise<Report>;
 };

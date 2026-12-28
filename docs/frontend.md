@@ -187,7 +187,9 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 - The server writes it and says for every sentence which cards it rests on, which of them changed since, and whether a person wrote it. The page only shows that. What it says is in [report.md](report.md).
 - Until the server has reports, only the demo shows this page: `/demo/checkout/report`. The board leads to it with "Write report". A reload starts over.
 - Each paragraph is one editable block. It saves when someone leaves it.
-- The run and the scenario are in the address.
+- The version, the run and the scenario are in the address.
+- The server leaves out what the client may not see. What is hidden comes beside the text, for the editor's dashed lines, and never inside it.
+- `/demo/checkout/export` shows how an export will look. Its slides use the `deck-` colours and Montserrat, from `web/src/theme/deck.css`, which only this page loads. They don't follow the theme.
 
 ## Keyboard and accessibility
 
@@ -212,7 +214,6 @@ Locked. This exact set was built together and run in Chromium, with 200 cards on
 | Dialogs, menus, tooltips | Base UI: accessible and unstyled, so the theme is ours | 1.10 |
 | Charts | Plain SVG. uPlot once a chart has too many points for it | none, 1.6 |
 | Long lists and the script tree | TanStack Virtual | 3.15 |
-| Markdown preview | react-markdown | 10.1 |
 | Lint and format | Oxlint (type-aware) and Oxfmt | 1.99, 0.84 |
 | Tests | Vitest, Playwright | 5.1, 1.66 |
 | Board, threads, animation | React Flow, PixiJS, Motion | 13.1, 8.24, 15.0 |

@@ -187,6 +187,8 @@ function relationOf(kind: LinkKind, outgoing: boolean, states: State[]): string 
       return outgoing ? relation.fixedByThis : relation.fixesThis;
     case "affects":
       return outgoing ? relation.affectedByThis : relation.affectsThis;
+    case "needs":
+      return outgoing ? relation.neededForThis : relation.needsThis;
     case "recurs":
       return relation.sameProblem;
     default:
@@ -331,14 +333,18 @@ export function detailOf(campaign: CampaignBoard, id: string): Detail | null {
   };
 }
 
-/** The links that the client sees together with this card. Some were shown before. */
-export function shownWith(campaign: CampaignBoard, id: string) {
+/** The links that the client sees together with these cards. Some were shown before. */
+export function shownWith(campaign: CampaignBoard, ...ids: readonly string[]) {
   const { board, me } = campaign;
   const threads = new Set(linksOf(campaign).threads.map((thread) => thread.id));
+  const isShown = (id: string) =>
+    ids.includes(id) || board.nodes[id]?.visibility.level === "public";
   return Object.values(board.links).flatMap((link) => {
-    if (!link || (link.from !== id && link.to !== id) || !seesLink(board, me, link)) return [];
-    const other = board.nodes[link.from === id ? link.to : link.from];
-    if (other?.visibility.level !== "public" || !link.verified) return [];
+    if (!link?.verified || !seesLink(board, me, link)) return [];
+    if (!isShown(link.from) || !isShown(link.to)) return [];
+    if (!ids.includes(link.from) && !ids.includes(link.to)) return [];
+    const other = board.nodes[ids.includes(link.from) ? link.to : link.from];
+    if (!other) return [];
     return [
       {
         link: link.id,

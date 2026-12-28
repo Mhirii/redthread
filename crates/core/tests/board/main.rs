@@ -9,4 +9,5 @@ mod properties;
 mod proposals;
 mod rules;
 mod undo;
+mod visible;
 mod who;

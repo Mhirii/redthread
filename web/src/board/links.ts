@@ -19,6 +19,7 @@ const PAIRS: Record<LinkKind, { from: Kind[]; to: Kind[] }> = {
   answers: { from: ["evidence"], to: ["open_question"] },
   recurs: { from: ["symptom"], to: ["symptom"] },
   affects: { from: ["change"], to: ["symptom", "evidence", "hypothesis"] },
+  needs: { from: ["symptom", "hypothesis", "root_cause"], to: ["open_question"] },
 };
 
 /** Whether this link can join these two kinds of item, in this direction. */

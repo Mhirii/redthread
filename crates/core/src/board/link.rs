@@ -15,6 +15,8 @@ pub enum LinkKind {
     Answers,
     Recurs,
     Affects,
+    /// What a card says depends on the answer to a question.
+    Needs,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

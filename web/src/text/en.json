@@ -420,6 +420,7 @@
     },
     "compared": {
       "title": "Before and after the fixes",
+      "neutral": "Before and after",
       "what": "At full load"
     },
     "findings": {
@@ -495,6 +496,140 @@
       "openCard": "Open on the board",
       "goneCard": "This card isn't on the board any more.",
       "yours": "Your words. An update leaves them alone."
+    },
+    "client": {
+      "which": "Version of the report",
+      "version": "Client version",
+      "title": "What the client sees",
+      "how": "Nothing, until you choose it. Only checked things can be shown.",
+      "showReady": {
+        "one": "Show the {count} checked one",
+        "many": "Show the {count} checked ones"
+      },
+      "showAll": "Show these {count} to the client?",
+      "shown": "{count} things are now in the client version",
+      "unchecked": "{kind}. Nobody has checked this yet",
+      "old": "{kind}. The client still sees the old text",
+      "asks": "The AI asks to show one more",
+      "hidden": "Hidden from the client: {name}",
+      "noFindings": "No finding is shown to the client yet.",
+      "noFixes": "No recommendation is shown to the client yet.",
+      "before": "Before you send it",
+      "doubts": {
+        "gap": "The {run} chart shows {from} to {to} as left out, and nothing explains it.",
+        "nameGap": "Add one neutral sentence",
+        "gapNamed": "The missing minutes are mentioned, without the reason.",
+        "unnameGap": "Take it out",
+        "old": "\"{title}\" changed on the board, and the client still sees the old text. Check it there.",
+        "alone": "\"{title}\" is shown, but not the problem behind it.",
+        "named": "Your own words are about \"{title}\", which the client doesn't see.",
+        "goTo": "Go to the text",
+        "noNames": "No title or number of a hidden card was found in your own words."
+      }
+    },
+    "export": {
+      "open": "Export",
+      "back": "Back to the text",
+      "title": "Export",
+      "choices": "What to export",
+      "preview": "How it will look",
+      "who": "For",
+      "us": "Us",
+      "client": "The client",
+      "as": "As",
+      "formats": {
+        "pptx": "PowerPoint",
+        "pdf": "PDF",
+        "markdown": "Markdown"
+      },
+      "length": "Length",
+      "every": "Every run",
+      "few": "Only what matters",
+      "style": "Style",
+      "styleWhat": "A neutral style, until your team adds its own template. It stays the same whatever theme you use here.",
+      "inside": "In the zip",
+      "insideWhat": "The text, every table as CSV and every picture as PNG.",
+      "numbersOnly": "Nothing is shown to the client yet, so this would be numbers only.",
+      "choose": "Choose what they see",
+      "doubts": {
+        "one": "{count} thing to check before it goes out.",
+        "many": "{count} things to check before it goes out."
+      },
+      "look": "Take a look",
+      "download": {
+        "one": "Download {count} slide",
+        "many": "Download {count} slides"
+      },
+      "downloadZip": "Download the zip",
+      "notYet": "The app can't make files yet. Markdown comes first, then PowerPoint and PDF.",
+      "slides": "Slides",
+      "previous": "Previous",
+      "next": "Next",
+      "close": "Close",
+      "place": "{at} of {all}",
+      "logo": "Your logo",
+      "clientLogo": "Client logo",
+      "source": "Source: {source}",
+      "measured": "JMeter results, {run}, {day}",
+      "sections": {
+        "summary": "Management summary",
+        "design": "Process and design",
+        "results": "Detailed results",
+        "conclusion": "Conclusion"
+      },
+      "sheets": {
+        "summary": "Management summary: result",
+        "design": "Scenario design",
+        "overview": "Detailed results: test overview",
+        "results": "Detailed results",
+        "run": "{run}: results",
+        "observation": "Observations ({number}/{all})",
+        "part": "{name} ({number}/{all})"
+      },
+      "names": {
+        "title": "Title",
+        "content": "Content",
+        "summary": "Summary",
+        "design": "Scenario design",
+        "overview": "Test overview",
+        "chart": "{name}, chart",
+        "table": "{name}, table",
+        "observations": "Key observations",
+        "observation": "Observation {number}",
+        "conclusion": "Conclusion",
+        "thanks": "Thank you"
+      },
+      "inNumbers": "In numbers",
+      "scenarios": "Scenarios",
+      "limits": "Limits",
+      "short": "TC{number}",
+      "numbered": "TC{number} {name}",
+      "steps": {
+        "one": "{count} step",
+        "many": "{count} steps"
+      },
+      "ran": "{tests}, from {from} to {to}.",
+      "of": {
+        "one": "of {count} test",
+        "many": "of {count} tests"
+      },
+      "notMet": "Over the limit",
+      "clean": "Clean",
+      "columns": {
+        "failed": "Failed (%)",
+        "hits": "Requests",
+        "average": "Average (s)",
+        "p90": "p90 (s)",
+        "p95": "p95 (s)",
+        "p99": "p99 (s)"
+      },
+      "over": "{name}: over the limit",
+      "broke": {
+        "p90": "p90 of {value} s in {run}",
+        "average": "{value} s on average in {run}",
+        "failed": "{value}% failed in {run}"
+      },
+      "picture": "Users, response time, hits and errors"
     },
     "saved": {
       "updated": "The report is up to date",
@@ -1005,6 +1140,10 @@
         "links": "Also visible, because the client already sees the other card:",
         "link": "The link to {card}",
         "files": "The files under it stay with your team.",
+        "all": "What the client will read",
+        "report": "In the report",
+        "board": "On the board",
+        "between": "The links between them become visible too.",
         "keep": "Keep it internal",
         "confirm": "Show it",
         "thread": "The red thread to {card}"
@@ -1077,6 +1216,8 @@
         "fixesThis": "fixes this",
         "affectedByThis": "changed by this",
         "affectsThis": "changed before this",
+        "neededForThis": "needed for this",
+        "needsThis": "depends on the answer",
         "sameProblem": "same problem in another run",
         "related": "related",
         "suggested": "{relation}, suggested"

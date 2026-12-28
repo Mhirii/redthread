@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
 import { detailOf, filesOf } from "../../board/detail";
+import { text } from "../../text/en";
 import type { Board } from "../../generated/board/Board";
 import type { Op } from "../../generated/board/Op";
 import type { BoardApi, CampaignBoard } from "../board";
@@ -217,6 +218,16 @@ test("every file of both boards can be read", async () => {
     }
   });
   await Promise.all(both);
+});
+
+test("a card that waits for an answer says so, and the question too", () => {
+  const { campaign } = checkoutStart();
+  const link = Object.values(campaign.board.links).find((one) => one?.content.kind === "needs");
+  if (!link) throw new Error("no card waits for an answer");
+  const relation = (id: string, other: string) =>
+    detailOf(campaign, id)?.neighbours.find(({ card }) => card === other)?.relation;
+  expect(relation(link.from, link.to)).toBe(text.board.panel.relation.neededForThis);
+  expect(relation(link.to, link.from)).toBe(text.board.panel.relation.needsThis);
 });
 
 test("every link of a card is a row in its panel", () => {

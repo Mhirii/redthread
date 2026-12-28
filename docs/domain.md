@@ -81,6 +81,8 @@ The AI gives this in the chat and files it as a request. The engineer publishes 
 - Ctrl+Z and Ctrl+Shift+Z, plus buttons. It covers every board change: moves, edits, links, statuses, accepting and denying.
 - Undo adds a new op that reverses the old one. History is never erased, so undo shows in it too.
 - You undo your own changes only, including what your AI did for you. A batch accepted together is undone together.
+- What your AI fills in, a sentence, side or time that was open, is undone and redone with your newest change to the same content. A move or a new level isn't one. Without such a change, it is a step of its own. The log alone tells what was filled in, so nothing about it is stored.
+- Filling something in doesn't end redo, unless redo would put back the same content.
 - If someone changed the same part of an item since, undo stops and says who changed what, instead of overwriting them. The parts are its content with its check, its place, and its level, so a colleague moving a card doesn't stop you from undoing its title. If the item is hidden from you now, it doesn't say who.
 - It also stops when the board would no longer be valid, for example when someone linked to the card you are about to undo.
 - Making something public is not undoable this way, because someone may have read it. Ctrl+Z skips it, and the item has to be made internal on purpose. Undo never makes anything public: a public card that was removed comes back internal.
@@ -159,6 +161,7 @@ Hypothesis status: `open`, `confirmed`, `ruled_out`. Ruling out needs a reason. 
 | answers | evidence | open question (closes it) |
 | recurs | symptom | symptom in another run |
 | affects | change | symptom, evidence, hypothesis |
+| needs | symptom, hypothesis, root cause | open question. The card depends on the answer. |
 
 `core` validates these pairs. `causes` is always stored as cause to effect, and circles are refused, as are links from a card to itself and doubles. Two evidence links between the same card and file are doubles even when they take different sides.
 
@@ -225,6 +228,7 @@ The types are in `crates/core/src/`, and TypeScript gets them in `web/src/genera
 | Every change that can be made, and how it is stored | `board/op.rs`, `board/record.rs` |
 | Who may do what | `board/who.rs` |
 | The other rules | `board/rules.rs` |
+| What each person sees, and what changed for them | `board/visible.rs` |
 | Messages and requests to an AI | `board/conversation.rs` |
 | IDs, time, amounts | `access.rs`, `time.rs`, `board/ids.rs`, `board/amount.rs` |
 
@@ -236,14 +240,15 @@ IDs are 128 bits, written the way UUIDs are. `core` has small types of its own f
 - `apply(board, record)` replays one record without checking the rules again, so a stricter rule later never breaks an old board.
 - `undo` works for every kind of change, because each record holds the parts it replaced. Those never leave the server. Redo is the undo of an undo.
 - `core` fills in who, when and every mark itself. What the caller sends there is ignored, except that it may say a time comes from the data, a file name or another card.
-- `visible_to(board, viewer)`, also a pure function in `core`, comes with task 9. Every read goes through it.
+- `visible_to(board, viewer)`, also a pure function in `core`, gives the board as one person may see it. Every read goes through it. `changes` compares two of those boards, for the open pages.
+- A client gets an item as it was last checked, without what tells how it was made: which AI, whether something was a guess, positions in the log, the file or query behind a drawing, and values of runs that no public card is about. A problem without a public name comes with an empty one.
 - `core` believes that `Actor::Person` is a person signed in to the app. Only build one from a browser session, never from an MCP token.
 - Store the current board next to the op log, so loading never replays everything.
 
 **The stored format**
 
 - Records are JSON and are never rewritten. Names in them are never changed or reused.
-- Each record carries its format number, now 1. Once the first format is in use, any change raises it, even a new optional field.
+- Each record carries its format number, now 2. Once the first format is in use, any change raises it, even a new optional field.
 - `read_record` upgrades older records as it reads them, and refuses one that is newer than it knows. So a release first learns to read a new format, and the next one writes it.
 - `crates/core/tests/format/` keeps one file per format, with every kind of record and the board they give. A file there is never edited, only a new one added.
 

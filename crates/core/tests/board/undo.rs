@@ -555,3 +555,140 @@ fn after_a_redo_only_the_redo_can_be_undone() {
     campaign.undo(ANA, again).unwrap();
     assert!(campaign.board.nodes()[&NodeId(10)].was_checked);
 }
+
+/// What an AI fills in belongs to the change before it, also with someone's change in between.
+#[test]
+fn what_an_ai_fills_in_is_one_undo_with_its_change() {
+    let mut campaign = full();
+    let before = campaign.board.clone();
+    let earlier = next_undo(&campaign.log, ANA);
+    let (file, arrow) = (99, 9);
+    let mut about = link(arrow, file, 30, LinkKind::About);
+    if let Op::AddLink { content, .. } = &mut about {
+        content.side_by = Filled::Open;
+    }
+    let added = campaign
+        .try_do(&person(ANA), vec![add(file, evidence()), about])
+        .unwrap();
+    campaign
+        .try_do(&person(BEN), vec![retitle(10, "b")])
+        .unwrap();
+    let id = LinkId(arrow);
+    let side = Side::For;
+    for op in [body(file), when(file), Op::SetSide { id, side }] {
+        campaign.try_do(&agent(ANA), vec![op]).unwrap();
+        assert_eq!(next_undo(&campaign.log, ANA), Some(added));
+    }
+    let filled = campaign.board.clone();
+
+    let undone = campaign.undo(ANA, added).unwrap();
+    assert_eq!(campaign.board.nodes().len(), before.nodes().len());
+    assert_eq!(campaign.board.links(), before.links());
+    assert_eq!(title(&campaign, 10), "b");
+    assert_eq!(next_undo(&campaign.log, ANA), earlier);
+    assert_eq!(next_redo(&campaign.log, ANA), Some(undone));
+
+    let redone = campaign.undo(ANA, undone).unwrap();
+    let content = |board: &Board| {
+        let node = board.nodes()[&NodeId(file)].content.clone();
+        (node, board.links()[&LinkId(arrow)].content.clone())
+    };
+    assert_eq!(content(&campaign.board), content(&filled));
+    assert_eq!(next_undo(&campaign.log, ANA), Some(redone));
+    assert_eq!(campaign.replayed(), campaign.board);
+    // Undoing it once more takes all of it back again.
+    campaign.undo(ANA, redone).unwrap();
+    assert_eq!(campaign.board.nodes().len(), before.nodes().len());
+}
+
+fn body(id: u128) -> Op {
+    let (title, body) = (None, Some("What it shows".to_owned()));
+    let id = NodeId(id);
+    Op::EditNode { id, title, body }
+}
+
+fn when(id: u128) -> Op {
+    let (id, time) = (NodeId(id), time(TimeSource::Ai));
+    Op::SetTime { id, time }
+}
+
+#[test]
+fn a_colleague_between_a_change_and_its_fill_is_in_the_way() {
+    let mut campaign = full();
+    let added = campaign
+        .try_do(&person(ANA), vec![add(99, evidence())])
+        .unwrap();
+    campaign
+        .try_do(&person(BEN), vec![retitle(99, "b")])
+        .unwrap();
+    campaign.try_do(&agent(ANA), vec![body(99)]).unwrap();
+    let error = campaign.undo(ANA, added).unwrap_err();
+    let card = Subject::Node(NodeId(99));
+    assert!(changed(card, person(BEN))(&error), "{error:?}");
+}
+
+#[test]
+fn a_level_keeps_what_was_filled_in_after_it() {
+    let mut campaign = full();
+    let added = campaign
+        .try_do(&person(ANA), vec![add(99, evidence())])
+        .unwrap();
+    let hidden = level(node(99), Level::Private);
+    let hidden = campaign.try_do(&person(ANA), vec![hidden]).unwrap();
+    campaign.try_do(&agent(ANA), vec![when(99)]).unwrap();
+    assert_eq!(next_undo(&campaign.log, ANA), Some(hidden));
+    let content = campaign.board.nodes()[&NodeId(99)].content.clone();
+    let shown = campaign.undo(ANA, hidden).unwrap();
+    assert_eq!(campaign.board.nodes()[&NodeId(99)].content, content);
+    assert_eq!(next_undo(&campaign.log, ANA), Some(added));
+
+    // Redo stays possible, because the AI filled in something else.
+    campaign.try_do(&agent(ANA), vec![body(99)]).unwrap();
+    assert_eq!(next_redo(&campaign.log, ANA), Some(shown));
+    campaign.undo(ANA, shown).unwrap();
+}
+
+#[test]
+fn a_move_keeps_what_was_filled_in_after_it() {
+    let mut campaign = full();
+    let ops = vec![add(99, symptom(1)), add_problem(98)];
+    let added = campaign.try_do(&person(ANA), ops).unwrap();
+    let moved = campaign
+        .try_do(&person(ANA), vec![move_to(99, 98)])
+        .unwrap();
+    campaign.try_do(&agent(ANA), vec![when(99)]).unwrap();
+    assert_eq!(next_undo(&campaign.log, ANA), Some(moved));
+    let content = campaign.board.nodes()[&NodeId(99)].content.clone();
+    campaign.undo(ANA, moved).unwrap();
+    let card = &campaign.board.nodes()[&NodeId(99)];
+    assert_eq!(card.home.unwrap().problem, ProblemId(1));
+    assert_eq!(card.content, content);
+    assert_eq!(next_undo(&campaign.log, ANA), Some(added));
+}
+
+#[test]
+fn a_fill_ends_the_redo_of_what_it_touched() {
+    let mut campaign = full();
+    campaign
+        .try_do(&person(ANA), vec![add(99, evidence())])
+        .unwrap();
+    let batch = campaign
+        .try_do(&person(ANA), vec![retitle(99, "a")])
+        .unwrap();
+    campaign.undo(ANA, batch).unwrap();
+    campaign.try_do(&agent(ANA), vec![body(99)]).unwrap();
+    assert_eq!(next_redo(&campaign.log, ANA), None);
+}
+
+/// An undo by hand of what an AI filled in without a change of the same person before it.
+#[test]
+fn a_fill_on_someone_elses_file_is_a_step_of_its_own() {
+    let mut campaign = full();
+    campaign
+        .try_do(&person(BEN), vec![add(99, evidence())])
+        .unwrap();
+    let fill = campaign.try_do(&agent(ANA), vec![body(99)]).unwrap();
+    assert_eq!(next_undo(&campaign.log, ANA), Some(fill));
+    campaign.undo(ANA, fill).unwrap();
+    assert_eq!(campaign.board.nodes()[&NodeId(99)].content.body, "");
+}

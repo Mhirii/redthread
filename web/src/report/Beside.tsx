@@ -9,6 +9,7 @@ import { counted } from "../text/when";
 import { Button } from "../ui/Button";
 import { Icon, type IconName } from "../ui/Icon";
 import { PanelPart } from "../ui/SidePanel";
+import { type ClientActions, ForClient } from "./ForClient";
 import { kindOf } from "./ReportParagraph";
 
 const words = text.report.beside;
@@ -257,12 +258,16 @@ function AboutCard({
   );
 }
 
-function titleFor(campaign: CampaignBoard, card: string | null, sentence: Sentence | undefined) {
+function titleFor(
+  { campaign, card, report }: Pick<Props, "campaign" | "card" | "report">,
+  sentence: Sentence | undefined,
+) {
   if (card) {
     const detail = detailOf(campaign, card);
     return [detail?.amount, titleOf(campaign, card)].filter(Boolean).join(" ");
   }
-  return sentence ? words.paragraph : words.title;
+  if (sentence) return words.paragraph;
+  return report.client ? text.report.client.title : words.title;
 }
 
 type Props = {
@@ -272,10 +277,12 @@ type Props = {
   card: string | null;
   sentence: string | null;
   heading: RefObject<HTMLHeadingElement | null>;
+  onClient: ClientActions;
 } & Actions;
 
 /** What the text rests on, and what the editor has to know about it. */
-export function Beside({ campaign, report, card, sentence, heading, ...actions }: Props) {
+export function Beside(props: Props) {
+  const { campaign, report, card, sentence, heading, onClient, ...actions } = props;
   const chosen = sentence === null ? undefined : report.written?.sentences[sentence];
   const kind = card ? kindOf(campaign, card) : null;
   return (
@@ -297,12 +304,17 @@ export function Beside({ campaign, report, card, sentence, heading, ...actions }
         </p>
       ) : null}
       <h2 ref={heading} tabIndex={-1} className="mb-1 title text-xl wrap-anywhere outline-none">
-        {titleFor(campaign, card, chosen)}
+        {titleFor(props, chosen)}
       </h2>
       {card ? (
         <AboutCard campaign={campaign} card={card} {...actions} />
       ) : chosen ? (
         <AboutParagraph key={chosen.id} campaign={campaign} sentence={chosen} {...actions} />
+      ) : report.client ? (
+        <>
+          {report.newRuns.length > 0 ? <News report={report} onUpdate={actions.onUpdate} /> : null}
+          <ForClient campaign={campaign} report={report} {...onClient} />
+        </>
       ) : (
         <Overview campaign={campaign} report={report} {...actions} />
       )}
