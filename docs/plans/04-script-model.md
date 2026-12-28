@@ -1,12 +1,14 @@
 # 4. Script model: variables, dependencies, self-check
 
-Status: draft
+Status: approved
 
 ## Goal
 
 Work out from the JMX which request needs a value from which earlier one, and use the JTL to check it. Whatever the code can't work out is listed as a gap, never ignored.
 
-## Decisions to approve
+## Decisions
+
+The managing session approved all four as recommended on the night of 2026-12-28, as Ahmed had asked it to decide while he slept. They are his to review.
 
 1. **The JTL check is kept per run, not on the dependency.** `domain.md` puts `jtl_check` on `Dependency`, which belongs to a JMX. But two runs with the same JMX share it, and each has its own JTL. Recommended: a `DependencyCheck` per run, holding the counts.
 2. **"Same iteration" gets one exception.** `script-model.md` links a failure to an earlier one only within an iteration. A login in a Once Only Controller runs once, and its token serves every later iteration. Recommended: when a request sits in a controller that doesn't run it every time (Once Only, If and similar), its last run in the thread counts, even from an earlier iteration.
@@ -132,7 +134,7 @@ For each dependency from A to B, each run of B is a case. It goes with the last 
 | 10, cascades on the board | `DependencyId`, which `Consequence` already holds |
 | 11, script gaps | The gap with its hash, to store answers by. The code that turns "sets" and "reads" into dependencies takes them from anywhere, so an answer goes in the same way. `Provenance` already has `Ai` and `Human`. |
 
-**Needed from task 3's matching:** the script tree must keep extractors, managers and scripts in place after modules and includes are followed. If it only keeps thread groups, controllers and requests, that is changed here.
+**Needed from task 3's matching:** the script tree must keep extractors, managers and scripts in place after modules and includes are followed. It keeps only thread groups, controllers and requests, so `crates/script/src/structure.rs` is extended here.
 
 ## Out of scope
 
@@ -236,7 +238,7 @@ The two existing scenarios and their expected results don't change by a byte.
 
 | Addition | For |
 |---|---|
-| `samples/dependencies.jmx`, and the JTL that JMeter 5.6.3 writes from it against a small local server. Same rules as the files from task 3: never edited, and searched for this machine's name, the user name and local paths. | Real behaviour: every kind of extractor, with a default, with an empty one and without, on a request and on a controller. Once Only, If, Loop, ForEach, Random Order, a module, two thread groups, a value passed on by a script. |
+| `samples/dependencies.jmx`, and the JTL that JMeter 5.6.3 writes from it against a small local server. Same rules as the files from task 3: never edited, and searched for this machine's name, the user name and local paths. | Its loop count is written out and checked, and each run has a time limit. Real behaviour: every kind of extractor, with a default, with an empty one and without, on a request and on a controller. Once Only, If, Loop, ForEach, Random Order, a module, two thread groups, a value passed on by a script. |
 | The list of its dependencies, written by hand | The answer key |
 | Changes to the login cascade, as options and not as new scenarios: start the next loop after an error; `GET /api/me` answers without a token; the token comes from a Regex extractor without a default | Skipped, contradicted, kept old value |
 | The true iteration of each row, and what was skipped, given by the generator | Checked row by row and count by count |
@@ -250,7 +252,7 @@ The fast set, the PR set and `just merge-check` from [quality.md](../quality.md#
 
 ## Steps
 
-Starts when task 3 is merged. One pull request.
+Steps 1 to 5 start on task 3's branch. Steps 6 and 7 wait until it is final. One pull request.
 
 | # | Step |
 |---|---|
