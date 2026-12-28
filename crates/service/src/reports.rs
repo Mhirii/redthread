@@ -384,6 +384,7 @@ impl Service {
         let text = info_span!("write report").in_scope(|| {
             let sight = Sight::new(&board, version);
             let mut runs = measured.runs;
+            let every = runs.len();
             runs.retain(|it| chosen.is_none_or(|chosen| chosen.contains(&it.id)));
             // Until a person confirms them, limits count as not set.
             let limits = found.sla.as_ref().filter(|it| it.confirmed);
@@ -396,7 +397,7 @@ impl Service {
                 calculation: CALCULATION,
                 zone: &zone,
             };
-            let report = as_stored(write(&facts, words), version, &board);
+            let report = as_stored(write(&facts, words), version, &board, runs.len() == every);
             markdown(&report, version == ReportVersion::Internal, words)
         });
         let kind = name_of(version);

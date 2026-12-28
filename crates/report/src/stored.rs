@@ -84,10 +84,24 @@ impl<'a> Said<'a> {
     }
 }
 
-/// The report with the stored sentences in it. One that isn't stored stays as it was written.
-pub fn as_stored(mut report: Report, version: ReportVersion, board: &Board) -> Report {
+/// The report with the stored sentences in it. One that isn't stored stays as it was written. So
+/// does a measured one when the report leaves runs out, because the stored one counts them too.
+pub fn as_stored(
+    mut report: Report,
+    version: ReportVersion,
+    board: &Board,
+    has_every_run: bool,
+) -> Report {
     let said = Said::all(&report, version, board);
-    let texts: Vec<String> = said.iter().map(|it| it.text().to_owned()).collect();
+    let texts = said.iter().map(|it| {
+        let by_person = it.stored.is_some_and(|it| it.edited_by.is_some());
+        if has_every_run || by_person || !it.written.rests_on.is_empty() {
+            it.text().to_owned()
+        } else {
+            it.written.text.clone()
+        }
+    });
+    let texts: Vec<String> = texts.collect();
     let sentences = report.sections.iter_mut().flat_map(|it| &mut it.sentences);
     for (sentence, text) in sentences.zip(texts) {
         sentence.text = text;

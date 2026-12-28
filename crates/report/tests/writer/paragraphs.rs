@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use redthread_core::ReportVersion::{Client, Internal};
 use redthread_core::*;
-use redthread_report::{ReportRun, paragraph_ids};
+use redthread_report::{ReportRun, as_stored, markdown, paragraph_ids};
 
 use crate::help::*;
 
@@ -207,4 +207,25 @@ fn a_cause_that_is_only_an_idea_now_is_in_no_client_version() {
     .unwrap();
     let new = update(&mut desk, Client, &[(CAUSE, SYMPTOM, 0)], &runs(true));
     assert!(!new.concat().contains("index"), "{new:?}");
+}
+
+#[test]
+fn a_file_without_some_runs_does_not_count_them() {
+    let mut desk = login_cascade();
+    let runs = runs(true);
+    update(&mut desk, Internal, &CHAIN, &runs);
+    let edited = with_text(&desk.board, POOL).clone();
+    desk.act(vec![reword(&edited, "The pool was too small.")])
+        .unwrap();
+    let of = |runs: &[ReportRun], has_every_run| {
+        let written = report(&desk.sight(Internal, &CHAIN), runs, Some(&limits()));
+        let stored = as_stored(written, Internal, &desk.board, has_every_run);
+        markdown(&stored, true, &words())
+    };
+    let all = of(&runs, true);
+    assert!(all.contains("We ran 2 tests") && all.contains("Pay was furthest over"));
+    let one = of(&runs[..1], false);
+    assert!(one.contains("We ran 1 test on 3 March 2026."), "{one}");
+    assert!(!one.contains("furthest over") && !one.contains("Load test"));
+    assert!(one.contains("The pool was too small."));
 }
