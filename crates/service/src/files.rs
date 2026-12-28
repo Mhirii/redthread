@@ -18,6 +18,8 @@ use crate::{AuthContext, Queries, Result, Run, Service, ServiceError};
 
 /// The biggest JMX. A real one is a few MB at most.
 const JMX_LIMIT: u64 = 50 * 1024 * 1024;
+/// The biggest picture. A screenshot of a large screen is a few MB.
+const PICTURE_LIMIT: u64 = 10 * 1024 * 1024;
 /// How much of a download is in memory at once.
 const READ_SIZE: u64 = 8 * 1024 * 1024;
 
@@ -174,7 +176,8 @@ impl Service {
     }
 
     /// A run with its files, and what is still missing of each.
-    /// The script is `None` when the run has none.
+    /// The script is `None` when the run has none. Pictures belong to the cards that show them, so
+    /// they aren't here.
     pub async fn run(
         &self,
         context: &AuthContext,
@@ -187,7 +190,11 @@ impl Service {
             state: found.state,
             refusal: found.refusal,
         });
-        let files = files.into_iter().map(File::from).collect();
+        let files = files
+            .into_iter()
+            .filter(|file| file.kind != FileKind::Picture)
+            .map(File::from)
+            .collect();
         Ok((found.into(), files, script))
     }
 
@@ -212,6 +219,7 @@ impl Service {
         let limit = match kind {
             FileKind::Jtl => self.files.jtl_limit,
             FileKind::Jmx => JMX_LIMIT,
+            FileKind::Picture => PICTURE_LIMIT,
         };
         if size == 0 {
             return Err(ServiceError::EmptyFile);
@@ -351,6 +359,9 @@ impl Service {
         main_script: bool,
     ) -> Result<File> {
         let found = self.require_file(context, file).await?;
+        if found.kind == FileKind::Picture {
+            return Err(ServiceError::UnsupportedFile);
+        }
         if main_script && found.kind != FileKind::Jmx {
             return Err(ServiceError::NotAScript);
         }

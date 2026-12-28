@@ -598,7 +598,7 @@ test("one press makes the root cause, and what fixes it is in the report", async
   expect(under).toContain("Give it forty connections");
 });
 
-test("what the board can't do yet is not there", async ({ page, email }) => {
+test("the board takes pictures, but no log yet", async ({ page, email }) => {
   const { run, campaign, change } = await boardOf(page, email);
   const [home, one] = [randomUUID(), randomUUID()];
   await change(problem(home, "Slow checkout"), hypothesis(one, home, run, "The pool is too small"));
@@ -621,13 +621,13 @@ test("what the board can't do yet is not there", async ({ page, email }) => {
   await card(page, "The pool is too small").click();
   const panel = page.locator(".side-panel");
   await expect(panel).toContainText("Every request waits for one.");
-  await expect(panel.locator("input[type=file]")).toHaveCount(0);
+  await expect(panel.locator("input[type=file]")).toHaveCount(1);
   await expectAccessible(page);
 
   await page.keyboard.press("?");
   const keys = page.getByRole("dialog");
   await expect(keys).toContainText(words.keysList.undo);
-  await expect(keys).not.toContainText(words.keysList.paste);
+  await expect(keys).toContainText(words.keysList.paste);
 });
 
 const item = (id) => ({ type: "node", id });

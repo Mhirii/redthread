@@ -117,6 +117,7 @@ pub(crate) async fn runs(
              count(f.id) FILTER (WHERE f.reading IN ('refused', 'failed'))
          FROM runs r
          LEFT JOIN files f ON f.run_id = r.id AND f.state <> 'abandoned' AND NOT f.left_out
+             AND f.kind <> 'picture'
          WHERE r.campaign_id = $1 GROUP BY r.id ORDER BY r.number",
     )
     .bind(Uuid::from_u128(campaign.0))

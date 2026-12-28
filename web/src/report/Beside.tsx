@@ -253,7 +253,7 @@ function Evidence({ detail }: { detail: Detail }) {
     <>
       <Quiet>{body}</Quiet>
       {file ? (
-        <div className="my-3 rounded-m border border-border-control bg-surface-file p-3">
+        <div className="my-3 file p-3">
           <EvidenceFile file={file} number={files.indexOf(file) + 1} small />
         </div>
       ) : null}

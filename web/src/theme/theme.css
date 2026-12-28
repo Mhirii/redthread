@@ -29,6 +29,49 @@
   src: url("./fonts/BodoniModa-500.woff2") format("woff2");
   font-display: swap;
 }
+/* Only Detective uses these. A browser fetches a typeface once something is written in it. */
+@font-face {
+  font-family: "Abril Fatface";
+  font-weight: 400;
+  font-style: normal;
+  src: url("./fonts/AbrilFatface-400.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Old Standard TT";
+  font-weight: 400;
+  font-style: normal;
+  src: url("./fonts/OldStandardTT-400.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Old Standard TT";
+  font-weight: 700;
+  font-style: normal;
+  src: url("./fonts/OldStandardTT-700.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Old Standard TT";
+  font-weight: 400;
+  font-style: italic;
+  src: url("./fonts/OldStandardTT-400-italic.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Special Elite";
+  font-weight: 400;
+  font-style: normal;
+  src: url("./fonts/SpecialElite-400.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "La Belle Aurore";
+  font-weight: 400;
+  font-style: normal;
+  src: url("./fonts/LaBelleAurore-400.woff2") format("woff2");
+  font-display: swap;
+}
 
 /* Values that are the same in every theme. The defaults of Tailwind are switched off, so nothing off the scale compiles. */
 @theme static {
@@ -271,6 +314,91 @@
   --font-hand: Geist, system-ui, sans-serif;
   --weight-title: 600;
   --board-ground: var(--surface-board);
+}
+
+[data-theme="detective"] {
+  color-scheme: light;
+  --surface-board: #3a281d;
+  --board-dot: #3a281d;
+  --board-light: #443022;
+  --surface-bar: #22150e;
+  --surface-panel: #f6edda;
+  --surface-field: #fffaf0;
+  --surface-selected: #e3d0a8;
+  --surface-card: #efe2c6;
+  --surface-quiet: #efe2c6;
+  --surface-symptom: #e8dcc0;
+  --surface-hypothesis: #f4ead2;
+  --surface-cause: #f7ecd6;
+  --surface-recommendation: #fbf4e2;
+  --surface-change: #d8bc87;
+  --surface-question: #f4e3a8;
+  --surface-note: #eadbb6;
+  --surface-stack: #d9c49a;
+  --surface-stack-under: #cbb484;
+  --surface-file: #fbf5e6;
+  --surface-picture: #ecdfc2;
+  --surface-inverse: #fbf5e6;
+  --ink: #291a10;
+  --ink-muted: #594632;
+  --ink-hand: #2b3d5c;
+  --on-bar: #f0dcae;
+  --on-bar-muted: #cdb88c;
+  --on-board: #efdcb4;
+  --on-board-muted: #c4a877;
+  --on-selected: #291a10;
+  --on-inverse: #291a10;
+  --action: #3a281d;
+  --on-action: #f7eedb;
+  --action-on-board: #d6b36a;
+  --on-action-on-board: #22150e;
+  --danger: #a3141d;
+  --on-danger: #ffffff;
+  --symptom: #844406;
+  --hypothesis: #5a3a7a;
+  --cause: #b3151f;
+  --good: #2f5f2c;
+  --change: #0f534e;
+  --question: #7a5600;
+  --note: #4b3a2a;
+  --info: #23507a;
+  --on-board-good: #9ecb95;
+  --on-board-warning: #eeb066;
+  --on-board-info: #8fc0ea;
+  --on-tag: #15181f;
+  --thread: #ef3b3f;
+  --thread-pin: #d9b265;
+  --thread-shadow: #000000;
+  --thread-shine: #ffffff;
+  --stamp: #9c2a22;
+  --focus: #8a5a10;
+  --focus-on-board: #f0c66a;
+  --border-card: #a98f68;
+  --border-soft: #d3c19c;
+  --border-control: #a48a63;
+  --border-field: #8a7250;
+  --border-group: #c9a56a59;
+  --scrim: #000000b8;
+  --radius-s: 2px;
+  --radius-m: 2px;
+  --radius-l: 3px;
+  --shadow-card: 0 2px 3px #0000004d, 0 9px 16px #0000005c;
+  --shadow-float: 0 14px 40px #00000073;
+  --shadow-lift: 0 26px 50px #000000a6;
+  --font-title: "Abril Fatface", Georgia, serif;
+  --font-ui: Geist, system-ui, sans-serif;
+  --font-card: "Old Standard TT", Georgia, serif;
+  --font-typed: "Special Elite", "Courier New", monospace;
+  --font-hand: "La Belle Aurore", cursive;
+  --weight-title: 400;
+  --board-ground: radial-gradient(ellipse at 45% 35%, var(--board-light), var(--surface-board) 75%);
+}
+
+/* What a panel goes back to when it stands on the bar or on the board. */
+:root {
+  --action-on-panel: var(--action);
+  --on-action-on-panel: var(--on-action);
+  --focus-on-panel: var(--focus);
 }
 
 /* Colour names for utilities: bg-surface-panel, text-ink, border-border-field */

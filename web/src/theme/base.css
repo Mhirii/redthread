@@ -23,6 +23,18 @@
     display: none;
   }
 
+  /* The bar is dark like the board in every theme, and a panel on either of them may be paper. */
+  .bg-surface-bar {
+    --action: var(--action-on-board);
+    --on-action: var(--on-action-on-board);
+    --focus: var(--focus-on-board);
+  }
+  .bg-surface-panel {
+    --action: var(--action-on-panel);
+    --on-action: var(--on-action-on-panel);
+    --focus: var(--focus-on-panel);
+  }
+
   /* Keeps dialogs and toasts, which are added to the body, above the page. */
   #root {
     isolation: isolate;
@@ -53,6 +65,8 @@
 
 /* For what stands directly on the page's background. */
 @utility on-board {
+  --action: var(--action-on-board);
+  --on-action: var(--on-action-on-board);
   --focus: var(--focus-on-board);
   color: var(--on-board);
 }

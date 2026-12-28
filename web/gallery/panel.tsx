@@ -193,10 +193,7 @@ export function Drawings() {
   return (
     <div className="grid grid-cols-2 gap-4">
       {DRAWINGS.map((drawing) => (
-        <div
-          key={drawing.kind}
-          className="rounded-m border border-border-control bg-surface-file p-3"
-        >
+        <div key={drawing.kind} className="file p-3">
           <Drawing name={drawing.kind} drawing={drawing} />
         </div>
       ))}
@@ -241,7 +238,7 @@ export function Files() {
     <BoardBackend value={fake}>
       <div className="grid grid-cols-2 gap-4">
         {Object.keys(READINGS).map((id, index) => (
-          <div key={id} className="rounded-m border border-border-control bg-surface-file p-3">
+          <div key={id} className="file p-3">
             <EvidenceFile file={fileOf(id, index === 1 ? "against" : "for")} number={index + 1} />
             {index === 0 ? (
               <Guessed file={{ ...fileOf(id, "for"), guessed: ["body"] }} edit={EDIT} />

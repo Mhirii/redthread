@@ -12,13 +12,13 @@ import { Pick } from "../ui/Pick";
 import { Select } from "../ui/Select";
 import { TextField } from "../ui/TextField";
 import { type FileForm, takesFiles, takesSide, typedTime } from "./adding";
-import { useReading } from "./backend";
+import { useBackend, useReading } from "./backend";
 import { ShowReading } from "./EvidenceFile";
 import { clockText, type ProblemLook } from "./look";
 import { Sketch } from "./Sketch";
 
 const words = text.board.adding.file;
-const FIND = "find";
+const NONE = "none";
 const SIDES = { ai: null, for: "for", against: "against", neither: "neither" } as const;
 type SideName = keyof typeof SIDES;
 const ICONS = { ai: "robot", for: "check", against: "close", neither: "note" } as const;
@@ -46,8 +46,9 @@ type Props = {
 };
 
 export function FileDialog({ campaign, problems, start, old, reading, onSave, ...props }: Props) {
+  const { fills } = useBackend().parts;
   const known = start.time ? clockText(start.time.window.start) : "";
-  const [card, setCard] = useState(start.card ?? FIND);
+  const [card, setCard] = useState(start.card ?? NONE);
   const [side, setSide] = useState<SideName>(start.side);
   const [body, setBody] = useState(start.body);
   const [time, setTime] = useState(known);
@@ -58,18 +59,24 @@ export function FileDialog({ campaign, problems, start, old, reading, onSave, ..
   // Without a card there is nothing to speak for or against. And nothing can speak against a symptom: it was measured.
   const sides = (["ai", "for", "against", "neither"] as const).filter((name) => {
     const chosen = SIDES[name];
-    return chosen ? !kind || takesSide(kind, chosen) : !old;
+    return chosen ? !kind || takesSide(kind, chosen) : !old && fills;
   });
-  const chosenSide = sides.includes(side) ? side : "neither";
+  const chosenSide = sides.includes(side) ? side : side === "ai" ? null : "neither";
   const onSubmit = () => {
-    const into = card === FIND ? null : card;
+    const into = card === NONE ? null : card;
     const about = { campaign, card: into, known: start.time };
     const read = time === known ? start.time : typedTime(time, about);
     if (read === undefined) {
       setBadTime(true);
       return;
     }
-    onSave({ card: into, side: SIDES[chosenSide], body: body.trim(), time: read, strokes });
+    onSave({
+      card: into,
+      side: chosenSide && SIDES[chosenSide],
+      body: body.trim(),
+      time: read,
+      strokes,
+    });
   };
   const guess = start.time && time === known ? guessOf(start.time) : null;
   return (
@@ -80,12 +87,12 @@ export function FileDialog({ campaign, problems, start, old, reading, onSave, ..
       submitKey={words.enter}
       cancel={words.cancel}
       onSubmit={onSubmit}
-      {...(old ? {} : { hint: words.hurry })}
+      {...(old || !fills ? {} : { hint: words.hurry })}
       {...props}
     >
       <div className="grid gap-6 form:grid-cols-2">
         <div>
-          <div className="rounded-m border border-border-control bg-surface-file px-3 py-2">
+          <div className="file px-3 py-2">
             <Sketch
               strokes={strokes}
               onDraw={(stroke) => {
@@ -117,7 +124,7 @@ export function FileDialog({ campaign, problems, start, old, reading, onSave, ..
               chosen={card}
               onChoose={setCard}
               options={[
-                { value: FIND, name: words.find },
+                { value: NONE, name: fills ? words.find : words.noCard },
                 ...problems.flatMap(({ name, cards }) =>
                   cards.flatMap((one) =>
                     one.state !== "suggested" && takesFiles(one.kind)
@@ -140,7 +147,7 @@ export function FileDialog({ campaign, problems, start, old, reading, onSave, ..
             label={answers ? words.answer : words.shows}
             lines={3}
             value={body}
-            placeholder={old ? "" : words.leave}
+            placeholder={old || !fills ? "" : words.leave}
             onChange={(event) => {
               setBody(event.target.value);
             }}

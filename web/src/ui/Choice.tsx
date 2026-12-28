@@ -46,7 +46,7 @@ export function Choice({ label, options, chosen, onChoose }: Props) {
           onFocus={(event) => {
             event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
           }}
-          className="min-h-(--control-s) max-w-50 flex-none cursor-pointer truncate rounded-m px-3 text-on-bar-muted transition-colors duration-(--speed-fast) hover:tint-hover aria-pressed:bg-surface-selected aria-pressed:font-semibold aria-pressed:text-on-selected"
+          className="min-h-(--control-s) max-w-50 flex-none cursor-pointer truncate rounded-m px-3 text-on-bar-muted in-[.bg-surface-panel]:text-ink-muted transition-colors duration-(--speed-fast) hover:tint-hover aria-pressed:bg-surface-selected aria-pressed:font-semibold aria-pressed:text-on-selected"
         >
           {name}
         </Toggle>

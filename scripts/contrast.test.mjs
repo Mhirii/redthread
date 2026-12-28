@@ -34,7 +34,7 @@ function contrast(theme, one, other) {
   return (light + 0.05) / (dark + 0.05);
 }
 
-for (const theme of ["casebook", "clean"]) {
+for (const theme of ["casebook", "clean", "detective"]) {
   test(`every pair of colours can be read in ${theme}`, () => {
     assert.ok(pairs.length > 100);
     for (const { color, on, min } of pairs) {

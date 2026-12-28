@@ -43,8 +43,8 @@ import type { WordSentence } from "../generated/WordSentence";
 import type { Workspace } from "../generated/Workspace";
 import { READING_WAITS } from "../theme/times";
 import type { WriteReport } from "../generated/WriteReport";
-import { type Client, read } from "./client";
-import type { Reading } from "./evidence";
+import { ApiFailure, type Client, read } from "./client";
+import type { ServerReading } from "./evidence";
 import type { BanishedProject } from "../generated/BanishedProject";
 import type { Obliteration } from "../generated/Obliteration";
 import type { ProjectContents } from "../generated/ProjectContents";
@@ -175,6 +175,21 @@ export function createApi(client: Client) {
     sendPart: (file: string, number: number, part: Blob) =>
       client("PUT", `/api/files/${of(file)}/parts/${number}`, part),
     finishUpload: (file: string) => client("POST", `/api/files/${of(file)}/complete`),
+    /** What is in a file, as it was uploaded. */
+    content: async (file: string): Promise<Blob> => {
+      const answer = await client(
+        "GET",
+        `/api/files/${of(file)}/download`,
+        undefined,
+        READING_WAITS,
+      );
+      try {
+        return await answer.blob();
+      } catch {
+        // The rest of it never came.
+        throw new ApiFailure("unreachable");
+      }
+    },
     changeFile: (file: string, body: FileSettings) =>
       client("PUT", `/api/files/${of(file)}/settings`, body),
     changeBoard: async (campaign: string, body: ChangeBoard) =>
@@ -202,7 +217,7 @@ export function createApi(client: Client) {
       read<HistoryEntry[]>(await client("GET", ofCard(campaign, card, "history"))),
     /** What a piece of evidence shows. */
     reading: async (campaign: string, card: string) =>
-      read<Reading>(
+      read<ServerReading>(
         await client("GET", ofCard(campaign, card, "reading"), undefined, READING_WAITS),
       ),
     changePassword: (body: ChangePassword) => client("PUT", "/api/me/password", body),

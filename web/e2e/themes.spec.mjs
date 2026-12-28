@@ -1,10 +1,17 @@
+// oxlint-disable no-await-in-loop -- one page after the other
 /* What each theme changes. Every other test runs in Casebook. */
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import {
+  button,
+  choose as chooseFiles,
   expect,
   expectAccessible,
   heading,
   logIn,
   logInToSessions,
+  openRun,
   test,
   text,
 } from "./fixtures.mjs";
@@ -105,4 +112,138 @@ test("nothing is hard to read in Clean", async ({ page, email }) => {
   await expect(heading(page, "Components")).toBeVisible();
   expect(await theme(page)).toBe("clean");
   await expectAccessible(page);
+});
+
+const card = (page, name) => page.locator(".react-flow .card").filter({ hasText: name }).first();
+const TYPEFACES = /AbrilFatface|OldStandard|SpecialElite|LaBelleAurore/u;
+
+const given = (name) => ({
+  name,
+  mimeType: "text/plain",
+  buffer: readFileSync(path.join(process.env.E2E_SCENARIOS, "login-cascade", name)),
+});
+
+/** What stands outside its own card, or over what follows it. */
+const runsOut = (page) =>
+  page.locator(".react-flow .card").evaluateAll((cards) =>
+    cards.flatMap((one) => {
+      const paper = one.getBoundingClientRect();
+      return [
+        ...one.querySelectorAll(
+          ".card-top, .card-value, .card-title, .card-short-title, .card-body, .card-foot",
+        ),
+      ]
+        .filter((part) => part.checkVisibility({ visibilityProperty: true }))
+        .filter((part) => {
+          const { top, right, bottom, left } = part.getBoundingClientRect();
+          return (
+            top < paper.top - 1 ||
+            right > paper.right + 1 ||
+            bottom > paper.bottom + 1 ||
+            left < paper.left - 1
+          );
+        })
+        .map((part) => `${part.className}: ${part.textContent}`);
+    }),
+  );
+
+test("nothing is hard to read on Detective's pages", async ({ page, email }) => {
+  test.slow();
+  await remember(page, "detective");
+  await page.goto("/login");
+  await expect(heading(page, text.login.title)).toBeVisible();
+  expect(await theme(page)).toBe("detective");
+  await expectAccessible(page);
+
+  const run = await openRun(page, email);
+  const saved = await page.request.put("/api/me/theme", {
+    data: { theme: "detective" },
+    headers: { Origin: new URL(page.url()).origin },
+  });
+  expect(saved.status()).toBe(204);
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "detective");
+  await chooseFiles(page, given("results.jtl"), given("script.jmx"));
+  await expect(page.getByRole("region", { name: text.results.numbers })).toBeVisible({
+    timeout: 60_000,
+  });
+  await expectAccessible(page);
+
+  const [project] = await (await page.request.get("/api/projects")).json();
+  const [campaign] = await (await page.request.get(`/api/projects/${project.id}/campaigns`)).json();
+  for (const [where, title] of [
+    [`/runs/${run}/script`, text.parsed.title],
+    ["/projects", text.projects.title],
+    [`/projects/${project.id}`, "Webshop"],
+    [`/campaigns/${campaign.id}`, "Checkout Q3"],
+    ["/sessions", text.sessions.title],
+    ["/about", text.about.title],
+  ]) {
+    await page.goto(where);
+    await expect(heading(page, title)).toBeVisible();
+    await expect(page.getByRole("status").filter({ visible: true })).toHaveCount(0);
+    expect(await theme(page)).toBe("detective");
+    await expectAccessible(page);
+  }
+  await page.goto("/demo/checkout/report");
+  await page.getByRole("button", { name: text.report.empty.write }).click();
+  await expect(page.getByRole("article")).toBeVisible();
+  await expectAccessible(page);
+});
+
+test("nothing is hard to read in Detective's components", async ({ page }) => {
+  await remember(page, "detective");
+  await page.goto(process.env.E2E_GALLERY_URL);
+  await expect(heading(page, "Components")).toBeVisible();
+  expect(await theme(page)).toBe("detective");
+  await expectAccessible(page);
+});
+
+test("Casebook doesn't load Detective's typefaces", async ({ page, email }) => {
+  const loaded = [];
+  page.on("request", (request) => {
+    if (TYPEFACES.test(request.url())) loaded.push(request.url());
+  });
+  await logInToSessions(page, email);
+  await page.goto("/demo/checkout");
+  await expect(card(page, "Connection pool exhausted")).toBeVisible();
+  expect(loaded).toEqual([]);
+  await page.goto("/sessions");
+  await choose(page, "detective");
+  await expect.poll(() => loaded.length).toBeGreaterThan(0);
+});
+
+test("the demo board is in Detective after picking it", async ({ page, email }) => {
+  await logInToSessions(page, email);
+  await choose(page, "detective");
+  await page.goto("/demo/checkout");
+  await card(page, "Garbage collection pauses").click();
+  await expect(page.locator(".board")).toHaveAttribute("data-level", "near");
+  expect(await theme(page)).toBe("detective");
+  const ruledOut = card(page, "Garbage collection pauses");
+  await expect(ruledOut.locator(".card-stamp")).toBeVisible();
+  await expect(ruledOut.locator(".card-title")).toHaveCSS("text-decoration-line", "none");
+  await expect(page.locator(".wires-over .pin").first()).toBeAttached();
+  await expectAccessible(page);
+});
+
+test("forty incidents can be read in Detective, near and far", async ({ page, email }) => {
+  await logInToSessions(page, email);
+  await choose(page, "detective");
+  await page.goto("/demo/incidents");
+  const board = page.locator(".board");
+  await expect(board).toHaveAttribute("data-level", "far");
+  await expectAccessible(page);
+  await page.locator(".react-flow .card").first().click();
+  await page.keyboard.press("Escape");
+  await expect(board).toHaveAttribute("data-level", "near");
+  await expectAccessible(page);
+  // As many cards as fit on a very large screen.
+  await page.setViewportSize({ width: 4000, height: 3000 });
+  await expect.poll(() => page.locator(".react-flow .card").count()).toBeGreaterThan(20);
+  expect(await runsOut(page)).toEqual([]);
+  await button(page, text.board.zoomOut).click();
+  await button(page, text.board.zoomOut).click();
+  await expect(board).toHaveAttribute("data-level", "mid");
+  expect(await runsOut(page)).toEqual([]);
 });

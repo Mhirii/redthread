@@ -25,7 +25,7 @@ export function Notice({ tone, title, children, actions }: Props) {
   const look = tones[tone];
   return (
     <div
-      className={`flex gap-3 rounded-m border-notice border-solid bg-surface-panel px-4 py-3 ${look.border}`}
+      className={`flex gap-3 rounded-m border-notice border-solid bg-surface-panel px-4 py-3 text-ink ${look.border}`}
     >
       <span className={`mt-0.5 ${look.colour}`}>
         <Icon name={look.icon} />

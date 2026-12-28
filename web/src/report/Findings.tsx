@@ -59,7 +59,7 @@ function Proof({ campaign, files }: { campaign: CampaignBoard; files: Finding["f
     <div className="my-3 grid gap-3 md:grid-cols-2">
       {shown.map(({ file, run }) => (
         <figure key={file.id} className="min-w-0">
-          <div className="rounded-m border border-border-control bg-surface-file p-3">
+          <div className="file p-3">
             <FileDrawing file={file} />
           </div>
           <figcaption className="mt-1.5 text-sm text-ink-muted">

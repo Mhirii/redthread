@@ -134,7 +134,7 @@ export function EvidenceFile({ file, number, small = false }: Props) {
   const { parts } = useBackend();
   return (
     <>
-      <div className="flex items-baseline gap-2">
+      <div className="file-head flex items-baseline gap-2">
         <span aria-hidden="true" className={`title ${small ? "text-lg" : "text-xl"}`}>
           {numeral(number)}
         </span>

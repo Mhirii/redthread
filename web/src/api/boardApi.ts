@@ -18,7 +18,9 @@ import type { BoardApi, CampaignBoard, Fact, Parts, Undone, UndoRefusal, Work } 
 import { ApiFailure, type Failure } from "./client";
 import { api } from "./index";
 import { isHidden } from "./queries";
+import { asItComes } from "./forms";
 import { inLocalTime } from "./reading";
+import { AT_ONCE, createTurns, PICTURE_NAME, sendFile } from "./sendFile";
 
 /** What the server has so far. A client only looks. */
 export const partsFor = ({ project }: CampaignBoard): Parts => {
@@ -26,7 +28,8 @@ export const partsFor = ({ project }: CampaignBoard): Parts => {
   return {
     change: isTeam,
     read: isTeam,
-    files: false,
+    files: isTeam,
+    fills: false,
     ai: isTeam,
     reconcile: isTeam,
     takeBackReconcile: false,
@@ -130,6 +133,12 @@ const sleep = (time: number, signal?: AbortSignal) =>
     const timer = setTimeout(end, time);
     signal?.addEventListener("abort", end);
   });
+
+const turns = createTurns(AT_ONCE);
+
+/** The server goes by the ending, and the browser by the content. */
+const pictureName = ({ name, type }: File) =>
+  PICTURE_NAME.test(name) ? name : `picture.${type.replace("image/", "")}`;
 
 /** No button leads to these yet, since `partsFor` leaves them out. */
 const notYet = () => Promise.reject(new ApiFailure("not_found"));
@@ -325,8 +334,23 @@ export function openBoard(campaign: string, client: QueryClient): OpenBoard {
     stop: async (request) => workOf(await inTurn(async () => api.stop(campaign, request)), now()),
     takeBackReconcile: notYet,
     connect: notYet,
-    read: async (card) => inLocalTime(await api.reading(campaign, card)),
-    upload: notYet,
+    read: async (card) => {
+      // A card shows before the server has it.
+      await last;
+      const reading = await api.reading(campaign, card);
+      if (reading.type !== "picture") return inLocalTime(reading);
+      return { type: "picture", src: await api.content(reading.file) };
+    },
+    upload: async (file, run) => {
+      const newest = now().runs.toSorted((a, b) => b.number - a.number)[0];
+      const into = run ?? newest?.id;
+      if (!into) throw new ApiFailure("not_found");
+      const name = pictureName(file);
+      const body = { name, size: file.size, injector: null, settings: asItComes };
+      const announced = await api.announceFile(into, body);
+      await sendFile(api, announced, file, turns, () => {});
+      return announced.id;
+    },
     fillIn: notYet,
     talk: async (card) => api.messages(campaign, card),
     say: async (card, body) => {

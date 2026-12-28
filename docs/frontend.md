@@ -26,11 +26,12 @@ Each person picks one of three themes. It is saved per user, and Casebook is the
 | Clean | Near black and flat, with no decoration on the board |
 | Detective | A brown board, where each kind of card is its own piece of paper |
 
-- Casebook and Clean are built, and Detective comes next. A light version comes later still.
+- All three are built. A light version comes later.
+- Detective's cards stand straight. The design tilts them a little, but that blurs their text while zooming and moves the pins off the edge.
 - **The picker is on the sessions page.** The server keeps the choice, so it is the same on every computer, and `GET /api/me` says it after the login. The browser remembers the last one, so the loading and login pages have it too.
 - **The detective idea lives on the board.** Other pages only take its typefaces and colours.
 - **One set of components, with tokens per theme.** A component never asks which theme is on. Only cards, evidence files and the thread have rules per theme. The PixiJS canvas and the charts read the same tokens.
-- No colour, size, corner, shadow, duration or typeface is written directly in a component. [theme.css](../web/src/theme/theme.css) holds the tokens and the values of the themes that are built. Those of Detective wait in [design/theme.css](../design/theme.css) until it is built.
+- No colour, size, corner, shadow, duration or typeface is written directly in a component. [theme.css](../web/src/theme/theme.css) holds the tokens and the values of each theme.
 - Spacing keeps Tailwind's scale, where 1 is 4 px. `STYLE.md` names the same steps in pixels.
 - Tables, forms, numbers and errors stay in a plain readable font, buttons look like buttons, and contrast meets WCAG AA. Handwriting fonts are for titles and short labels only.
 - The report on screen follows the theme. [Exports](report.md#export) always use the team's style.

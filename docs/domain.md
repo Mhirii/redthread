@@ -158,7 +158,7 @@ Only algorithms fill in names, phases and explained failures.
 
 **Time left out of the numbers.** A hypothesis or root cause can name a run and a time range whose results can't be trusted. It counts only while the card is confirmed and not private, because otherwise everyone's numbers would change and nobody else could see why. A person sets it: an AI or algorithm can only suggest it, and no permission lets an AI accept it, because it changes numbers a client reads. For the same reason an AI can't confirm, reopen, remove or make private a card in a way that changes which results count. What it leaves out is in [pipeline.md](pipeline.md).
 
-**Evidence** is a node in the data. On the board it is a file, stacked under each card it is linked to. The app draws it from a short spec, which names the file and the lines, columns or time range to read. The app reads the values itself, so a drawing can't show something the file doesn't say. A screenshot is shown as it is.
+**Evidence** is a node in the data. On the board it is a file, stacked under each card it is linked to. The app draws it from a short spec, which names the file and the lines, columns or time range to read. The app reads the values itself, so a drawing can't show something the file doesn't say. A screenshot is shown as it is. A side that nobody chose stays open.
 
 ## Link types (fixed)
 

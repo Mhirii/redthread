@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use tokio::task::JoinSet;
+use uuid::Uuid;
 
 /// Three parts, the last one short. No two parts are the same.
 fn sample() -> Vec<u8> {
@@ -161,7 +162,9 @@ async fn limits_hold_even_when_the_size_was_a_lie(_: PgPoolOptions, database: Pg
         ("a.jtl", 0, 422, "empty_file"),
         ("metrics.csv", 10, 422, "unsupported_file"),
         ("jmeter.log", 10, 422, "unsupported_file"),
-        ("shot.png", 10, 422, "unsupported_file"),
+        ("shot.png", 10 * 1024 * 1024, 201, ""),
+        ("shot.png", 10 * 1024 * 1024 + 1, 422, "file_too_big"),
+        ("shot.gif", 10, 422, "unsupported_file"),
         ("results.zip", 10, 422, "unsupported_file"),
         ("", 10, 422, "bad_name"),
         ("two\nlines.jtl", 10, 422, "bad_name"),
@@ -401,4 +404,86 @@ async fn the_list_of_runs_counts_their_files(_: PgPoolOptions, database: PgConne
     desk.set(&good, as_it_comes(), true).await;
     let expected = json!({ "working": 1, "read": 0, "stopped": 1 });
     assert_eq!(files(&mut desk).await, expected);
+}
+
+/// Evidence on a new hypothesis, which shows this file.
+async fn evidence(desk: &mut Desk, campaign: &str, file: &str) -> String {
+    let [problem, card, batch] = [(); 3].map(|()| Uuid::new_v4().to_string());
+    let run = desk.run.rsplit('/').next().unwrap().to_owned();
+    let file = file.rsplit('/').next().unwrap();
+    let ops = json!([
+        { "type": "add_problem", "id": problem, "name": "Slow checkout", "place": null },
+        { "type": "add_node", "id": card, "home": null, "level": null, "content": {
+            "title": "Dashboard", "body": "", "by_person": [], "kind": {
+                "type": "evidence", "run": run, "time": null, "strokes": [],
+                "content": { "type": "file", "file": file }, "body_by": { "type": "open" },
+            },
+        } },
+    ]);
+    let path = format!("{campaign}/board/changes");
+    let body = json!({ "batch": batch, "ops": ops });
+    let reply = desk.editor.send("POST", &path, Some(body)).await;
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    format!("{campaign}/board/cards/{card}/reading")
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_picture_changes_nothing_about_its_run(
+    options: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut desk = Desk::new(&database).await;
+    let pool = options.connect_with(database).await.unwrap();
+    let results = b"timeStamp,elapsed,label,success\n1772528400000,12,Pay,true\n";
+    let results = desk.upload("results.jtl", results).await;
+    desk.server.work().await;
+    let versions = async || -> Vec<i32> {
+        let found = sqlx::query_scalar("SELECT version FROM analyses");
+        found.fetch_all(&pool).await.unwrap()
+    };
+    let run = desk.editor.get(&desk.run).await.json();
+    let before = (versions().await, desk.analysis().await);
+    let list = format!("{}/runs", desk.campaign);
+    let runs = desk.editor.get(&list).await.json();
+
+    let data = b"\x89PNG\r\n\x1a\nmade up";
+    let picture = path_of(&desk.announce("dashboard.png", data.len()).await);
+    send(&mut desk.editor, &picture, 1, data).await;
+    let reply = desk.editor.post(&format!("{picture}/complete")).await;
+    assert_eq!(
+        (reply.status, reply.json()["state"].clone()),
+        (200, json!("read"))
+    );
+    desk.server.work().await;
+
+    assert_eq!(desk.editor.get(&desk.run).await.json(), run);
+    assert_eq!(desk.editor.get(&list).await.json(), runs);
+    assert_eq!((versions().await, desk.analysis().await), before);
+    let body = json!({ "settings": as_it_comes(), "left_out": true, "main_script": false });
+    let path = format!("{picture}/settings");
+    let reply = desk.editor.send("PUT", &path, Some(body)).await;
+    assert_eq!(reply.error(), "unsupported_file");
+
+    // A card shows it, and only it: the results are no picture.
+    let campaign = desk.campaign.clone();
+    let shown = evidence(&mut desk, &campaign, &picture).await;
+    let id = picture.rsplit('/').next().unwrap();
+    let expected = json!({ "type": "picture", "file": id });
+    assert_eq!(desk.editor.get(&shown).await.json(), expected);
+    let (_, content) = desk.editor.download(&format!("{picture}/download")).await;
+    assert!(content == data);
+    let other = evidence(&mut desk, &campaign, &results).await;
+    assert_eq!(
+        desk.editor.get(&other).await.json(),
+        json!({ "type": "missing" })
+    );
+    let mut viewer = desk.member("viewer", Role::View).await;
+    assert_eq!(viewer.get(&shown).await.status, 404);
+
+    let body = json!({
+        "name": "big.png", "size": 10 * 1024 * 1024 + 1, "injector": null, "settings": as_it_comes(),
+    });
+    let path = format!("{}/files", desk.run);
+    let reply = desk.editor.send("POST", &path, Some(body)).await;
+    assert_eq!(reply.error(), "file_too_big");
 }

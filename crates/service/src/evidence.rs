@@ -55,7 +55,7 @@ impl Service {
         };
         let (kind, source) = match content {
             EvidenceContent::Text { text } => return Ok(Evidence::Text { text }),
-            EvidenceContent::File { .. } => return Ok(Evidence::Missing),
+            EvidenceContent::File { file } => return self.picture(campaign, file).await,
             EvidenceContent::Drawing { kind, source } => (kind, source),
         };
         let Some(run) = run else {
@@ -99,6 +99,22 @@ impl Service {
                 })
             }
         }
+    }
+
+    /// Any run of the campaign can have it, because a card without a run can show one too.
+    async fn picture(&self, campaign: CampaignId, id: FileId) -> Result<Evidence> {
+        let Some(file) = self.store.file(id).await? else {
+            return Ok(Evidence::Missing);
+        };
+        let its_run = self.store.run(file.run).await?;
+        let shows = file.kind == FileKind::Picture
+            && file.state == FileState::Uploaded
+            && its_run.is_some_and(|run| run.campaign == campaign);
+        Ok(if shows {
+            Evidence::Picture { file: id }
+        } else {
+            Evidence::Missing
+        })
     }
 
     /// `None` when the file doesn't have them.

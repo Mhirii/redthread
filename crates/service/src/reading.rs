@@ -229,7 +229,8 @@ impl WorkerJobs {
         let kind = row.kind;
         let settings = row.settings.clone();
         let limits = match kind {
-            FileKind::Jtl => self.reading.jtl,
+            // Nobody asks to read a picture.
+            FileKind::Jtl | FileKind::Picture => self.reading.jtl,
             FileKind::Jmx => self.reading.jmx,
         };
         let watched = Watched::new(file, signals);

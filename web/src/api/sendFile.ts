@@ -5,6 +5,9 @@ import type { createApi } from "./endpoints";
 
 type Api = Pick<ReturnType<typeof createApi>, "checkLogin" | "sendPart" | "finishUpload">;
 
+/** What the server takes as a picture. */
+export const PICTURE_NAME = /\.(png|jpe?g|webp)$/i;
+
 /** Parts sent at once. The server holds a few in memory, for everyone together. */
 export const AT_ONCE = 3;
 

@@ -4,6 +4,9 @@ import type { EvidenceContent } from "../generated/board/EvidenceContent";
 import type { ObservedTime } from "../generated/board/ObservedTime";
 
 const PICTURE = /^image\/(png|jpeg|gif|webp|avif|bmp)$/;
+/** What the server takes. */
+const REAL_PICTURE = /^image\/(png|jpeg|webp)$/;
+const REAL_BYTES = 10 * 1024 * 1024;
 const WORDS = /\.(log|txt|csv|json|ya?ml|md|out)$/i;
 const RUN = /\.(jtl|jmx)$/i;
 /** Enough to see what it is. The server reads the rest. */
@@ -34,13 +37,20 @@ export type NewFile = {
 };
 
 /** `run` is a file of a test, which belongs in a run of its own. */
-export type Refused = { refused: "run" | "unreadable"; name: string };
+export type Refused = { refused: "run" | "unreadable" | "noPicture" | "tooBig"; name: string };
 
-export async function readNewFile(file: File, pasted: string): Promise<NewFile | Refused> {
+export async function readNewFile(
+  file: File,
+  pasted: string,
+  /** The AI can read it. Otherwise only a picture can be added. */
+  fills: boolean,
+): Promise<NewFile | Refused> {
   // What is pasted is always called the same.
   const name = !file.name || file.name === "image.png" ? pasted : file.name;
   const base = { file, name, time: timeInName(file.name) };
   if (RUN.test(name)) return { refused: "run", name };
+  if (!fills && !REAL_PICTURE.test(file.type)) return { refused: "noPicture", name };
+  if (!fills && file.size > REAL_BYTES) return { refused: "tooBig", name };
   if (PICTURE.test(file.type)) {
     return {
       ...base,

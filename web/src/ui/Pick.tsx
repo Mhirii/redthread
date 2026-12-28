@@ -7,7 +7,8 @@ import { Icon, type IconName } from "./Icon";
 type Props<T extends string> = {
   label: string;
   options: readonly { value: T; name: string; icon: IconName }[];
-  chosen: T;
+  /** Null while nothing is. */
+  chosen: T | null;
   onChoose: (value: T) => void;
 };
 
@@ -21,7 +22,7 @@ export function Pick<T extends string>({ label, options, chosen, onChoose }: Pro
       </div>
       <ToggleGroup
         aria-labelledby={id}
-        value={[chosen]}
+        value={chosen === null ? [] : [chosen]}
         onValueChange={([value]) => {
           const next = options.find((option) => option.value === value);
           if (next) onChoose(next.value);

@@ -408,6 +408,11 @@ async fn upload_file(
         ));
     }
     let name = path.rsplit('/').next().unwrap_or(&path);
+    if FileKind::of(name) == Some(FileKind::Picture) {
+        return Err(Failure::Refused(
+            "Only a person can add a picture, on the board. Send a JTL or a JMX here.".to_owned(),
+        ));
+    }
     let settings = Default::default();
     let started = service.start_upload(context, run, name, size, injector.as_deref(), &settings);
     let started = started.await.map_err(explained)?;

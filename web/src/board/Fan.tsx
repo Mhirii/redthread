@@ -208,7 +208,7 @@ export function Fan({ detail, bounds, byKey, onPick, onClosed }: Props) {
                   ...(file === null ? { minHeight: FAN.short } : { height: FAN.height }),
                 }}
               >
-                <div className="fan-face">{face}</div>
+                <div className={file === null ? "fan-face file-short" : "fan-face"}>{face}</div>
               </button>
             );
           })

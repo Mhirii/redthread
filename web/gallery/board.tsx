@@ -96,6 +96,17 @@ export function Adding() {
         />
       </div>
       <div className="w-75">
+        <Pick
+          label="It speaks"
+          chosen={null}
+          onChoose={() => {}}
+          options={[
+            { value: "for", name: "for it", icon: "check" },
+            { value: "against", name: "against it", icon: "close" },
+          ]}
+        />
+      </div>
+      <div className="w-75">
         <Select
           field
           label="Part of"
@@ -363,7 +374,7 @@ export function Threads() {
   const { under, over } = wires;
   return (
     <div className="grid gap-3">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 bg-surface-panel p-3 text-ink">
         <Button
           onClick={() => {
             setConfirmed(!confirmed);

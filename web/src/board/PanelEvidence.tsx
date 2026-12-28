@@ -113,7 +113,7 @@ function Files({ files, shown, onShow, edit }: FilesProps) {
   if (!large) return null;
   return (
     <PanelPart title={filesLine(files)}>
-      <div className="rounded-m border border-border-control bg-surface-file px-3 py-2">
+      <div className="file px-3 py-2">
         <EvidenceFile key={large.id} file={large} number={at + 1} />
       </div>
       {edit ? <Guessed file={large} edit={edit} /> : null}

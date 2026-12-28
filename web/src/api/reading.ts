@@ -1,7 +1,7 @@
 /* Reads what a piece of evidence shows. The server writes times in UTC, and here they become those
    of the reader, as everywhere on the board. */
 import { LOCALE } from "../text/en";
-import type { Reading } from "./evidence";
+import type { Reading, ServerReading } from "./evidence";
 
 const ISO_TIME = /^\d{4}-\d\d-\d\dT[\d:.]+Z$/;
 const clock = new Intl.DateTimeFormat(LOCALE, {
@@ -15,7 +15,7 @@ const clock = new Intl.DateTimeFormat(LOCALE, {
 const localTime = (words: string) =>
   ISO_TIME.test(words) ? clock.format(Date.parse(words)) : words;
 
-export function inLocalTime(reading: Reading): Reading {
+export function inLocalTime<T extends Reading | ServerReading>(reading: T): T {
   if (reading.type !== "drawing") return reading;
   const { drawing } = reading;
   if (drawing.kind === "log") {

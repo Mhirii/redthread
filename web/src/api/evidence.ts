@@ -28,8 +28,13 @@ export type Drawing =
 
 export type Reading =
   | { type: "drawing"; drawing: Drawing }
-  /** A screenshot, as it is. The file itself, until the server has it. */
+  /** A screenshot, as it is. The demo has some that come from the server by their address. */
   | { type: "picture"; src: string | Blob }
   | { type: "text"; text: string }
   /** The file doesn't have what the evidence points at. */
   | { type: "missing" };
+
+/** As the server says it. A picture is fetched on its own. */
+export type ServerReading =
+  | Exclude<Reading, { type: "picture" }>
+  | { type: "picture"; file: string };
