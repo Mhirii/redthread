@@ -353,3 +353,91 @@ fn a_new_change_ends_redo_and_a_suggestion_doesnt() {
         .unwrap();
     assert_eq!(next_redo(&campaign.log, ANA), None);
 }
+
+/// Checking a public card records nothing to undo, and is still a change to its content.
+#[test]
+fn it_stops_when_someone_showed_the_change_to_viewers() {
+    let mut campaign = full();
+    let ops = vec![verify(node(10)), publish(node(10))];
+    campaign.try_do(&person(ANA), ops).unwrap();
+    let batch = campaign
+        .try_do(&person(ANA), vec![retitle(10, "a")])
+        .unwrap();
+    campaign
+        .try_do(&person(BEN), vec![verify(node(10))])
+        .unwrap();
+    let error = campaign.undo(ANA, batch).unwrap_err();
+    let card = Subject::Node(NodeId(10));
+    assert!(changed(card, person(BEN))(&error), "{error:?}");
+}
+
+#[test]
+fn it_stops_when_someone_published_since() {
+    let hide = level(node(10), Level::Private);
+    let mut campaign = full();
+    campaign.try_do(&person(ANA), vec![hide]).unwrap();
+    let show = level(node(10), Level::Internal);
+    let batch = campaign.try_do(&person(ANA), vec![show.clone()]).unwrap();
+    let ops = vec![verify(node(10)), publish(node(10)), show];
+    campaign.try_do(&person(BEN), ops).unwrap();
+    // Internal again, but Ben decided that.
+    let error = campaign.undo(ANA, batch).unwrap_err();
+    let card = Subject::Node(NodeId(10));
+    assert!(changed(card, person(BEN))(&error), "{error:?}");
+}
+
+/// Names a link that someone removed only to who could see it.
+#[test]
+fn a_removed_link_is_named_to_who_saw_it() {
+    let supports = |id, from| link(id, from, 30, LinkKind::Supports);
+    let mut campaign = full();
+    let ops = vec![supports(1, 20), supports(2, 21)];
+    campaign.try_do(&person(ANA), ops).unwrap();
+    let edit = |id, rationale: &str| Op::EditLink {
+        id: LinkId(id),
+        rationale: rationale.to_owned(),
+    };
+    let first = campaign.try_do(&person(ANA), vec![edit(1, "a")]).unwrap();
+    let second = campaign.try_do(&person(ANA), vec![edit(2, "a")]).unwrap();
+    let cut = |id| Op::RemoveLink { id: LinkId(id) };
+    let mut plain = campaign.clone();
+    let ops = vec![cut(1), cut(2), remove(20)];
+    plain.try_do(&person(BEN), ops).unwrap();
+    for (batch, id) in [(first, 1), (second, 2)] {
+        let error = plain.clone().undo(ANA, batch).unwrap_err();
+        let arrow = Subject::Link(LinkId(id));
+        assert!(changed(arrow, person(BEN))(&error), "{error:?}");
+    }
+
+    // Here Ana could no longer see either end.
+    let bens = vec![add(98, hypothesis())];
+    campaign.try_do(&person(BEN), bens).unwrap();
+    let arrow = link(3, 20, 98, LinkKind::Supports);
+    campaign.try_do(&person(ANA), vec![arrow]).unwrap();
+    let batch = campaign.try_do(&person(ANA), vec![edit(3, "a")]).unwrap();
+    let hide = level(node(98), Level::Private);
+    let ops = vec![hide, cut(3), cut(1), remove(98)];
+    campaign.try_do(&person(BEN), ops).unwrap();
+    assert_eq!(campaign.undo(ANA, batch), Err(UndoError::Hidden));
+}
+
+#[test]
+fn an_old_text_brought_back_counts_as_new() {
+    let mut campaign = full();
+    let write = Op::WriteParagraph {
+        id: ParagraphId(1),
+        version: ReportVersion::Internal,
+        section: Section::Summary,
+        order: 0,
+        text: "It was slow.".to_owned(),
+        rests_on: [NodeId(10)].into(),
+    };
+    campaign.try_do(&agent(ANA), vec![write.clone()]).unwrap();
+    let cut = Op::RemoveParagraph { id: ParagraphId(1) };
+    let batch = campaign.try_do(&person(ANA), vec![cut]).unwrap();
+    let base = campaign.board.seq();
+    campaign.undo(ANA, batch).unwrap();
+    let paragraph = &campaign.board.paragraphs()[&ParagraphId(1)];
+    assert!(paragraph.content_seq > base);
+    assert!(paragraph.written_from < base);
+}

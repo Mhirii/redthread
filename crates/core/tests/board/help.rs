@@ -61,6 +61,14 @@ impl Campaign {
         self.act(actor, Action::Accept(ids))
     }
 
+    /// The board that the log alone gives.
+    pub fn replayed(&self) -> Board {
+        let start = Board::default();
+        let mut log = self.log.iter();
+        log.try_fold(start, |board, record| apply(&board, record))
+            .unwrap()
+    }
+
     pub fn undo(&mut self, user: UserId, id: BatchId) -> Result<BatchId, UndoError> {
         let first = self.log.iter().position(|it| it.batch == id).unwrap();
         let last = self.log.iter().rposition(|it| it.batch == id).unwrap();

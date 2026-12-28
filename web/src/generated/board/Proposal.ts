@@ -2,6 +2,7 @@
 import type { Actor } from "./Actor";
 import type { CampaignId } from "./CampaignId";
 import type { Op } from "./Op";
+import type { ParagraphId } from "./ParagraphId";
 import type { ProposalId } from "./ProposalId";
 import type { ProposalStatus } from "./ProposalStatus";
 import type { PublishCase } from "./PublishCase";
@@ -15,4 +16,9 @@ export type Proposal = { id: ProposalId, campaign: CampaignId, actor: Actor, at:
 /**
  * Required when an op makes something public.
  */
-publish_case: PublishCase | null, status: ProposalStatus, };
+publish_case: PublishCase | null, 
+/**
+ * The paragraphs that existed when it was written, among those it writes. If one is removed
+ * later, accepting must not bring it back.
+ */
+rewrites: Array<ParagraphId>, status: ProposalStatus, };

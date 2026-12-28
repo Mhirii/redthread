@@ -68,15 +68,15 @@ impl Rules<'_> {
                 filled(name, TITLE_CHARS)?;
             }
             Op::RenameProblem { id, name } => {
-                board.problem(*id)?;
+                board.problem_for(self.user, *id)?;
                 filled(name, TITLE_CHARS)?;
             }
             Op::PlaceProblem { id, .. } => {
-                board.problem(*id)?;
+                board.problem_for(self.user, *id)?;
             }
             Op::MergeProblems { from, into } => {
-                board.problem(*from)?;
-                board.problem(*into)?;
+                board.problem_for(self.user, *from)?;
+                board.problem_for(self.user, *into)?;
                 refuse_if(from == into, OpError::MergedIntoItself)?;
             }
 
@@ -89,7 +89,7 @@ impl Rules<'_> {
                 unused(board, Subject::Node(*id))?;
                 let level = level.get_or_insert_with(|| first_level(&content.kind, self.actor));
                 self.owned(*level)?;
-                in_a_problem(board, &content.kind, *home)?;
+                self.in_a_problem(board, &content.kind, *home)?;
                 self.new_content(content)?;
             }
             Op::EditNode { id, title, body } => {
@@ -104,7 +104,7 @@ impl Rules<'_> {
             }
             Op::MoveNode { id, home } => {
                 let node = self.node(board, *id)?;
-                in_a_problem(board, &node.content.kind, Some(*home))?;
+                self.in_a_problem(board, &node.content.kind, Some(*home))?;
             }
             Op::RemoveNode { id } => {
                 self.node(board, *id)?;
@@ -262,6 +262,20 @@ impl Rules<'_> {
         board.node_for(self.user, id)
     }
 
+    /// Evidence is in no problem. Every other card is in one that exists.
+    fn in_a_problem(
+        &self,
+        board: &Board,
+        kind: &NodeKind,
+        home: Option<Home>,
+    ) -> Result<(), OpError> {
+        match (kind, home) {
+            (NodeKind::Evidence { .. }, None) => Ok(()),
+            (NodeKind::Evidence { .. }, Some(_)) | (_, None) => Err(OpError::WrongHome),
+            (_, Some(home)) => board.problem_for(self.user, home.problem).map(|_| ()),
+        }
+    }
+
     fn owned(&self, level: Level) -> Result<(), OpError> {
         let nobody = level == Level::Private && self.user.is_none();
         refuse_if(nobody, OpError::PrivateWithoutOwner)
@@ -407,7 +421,7 @@ impl Rules<'_> {
         refuse_if(!self.actor.is_person(), OpError::NotAllowed)?;
         let (public, verified) = match item {
             ItemId::Problem(id) => {
-                let problem = board.problem(id)?;
+                let problem = board.problem_for(self.user, id)?;
                 (problem.visibility.is_public(), problem.verified)
             }
             ItemId::Node(id) => {
@@ -670,15 +684,6 @@ fn check_title(title: &str, kind: &NodeKind) -> Result<(), OpError> {
     match kind {
         NodeKind::Note => short_enough(title, TITLE_CHARS),
         _ => filled(title, TITLE_CHARS),
-    }
-}
-
-/// Evidence is in no problem. Every other card is in one that exists.
-fn in_a_problem(board: &Board, kind: &NodeKind, home: Option<Home>) -> Result<(), OpError> {
-    match (kind, home) {
-        (NodeKind::Evidence { .. }, None) => Ok(()),
-        (NodeKind::Evidence { .. }, Some(_)) | (_, None) => Err(OpError::WrongHome),
-        (_, Some(home)) => board.problem(home.problem).map(|_| ()),
     }
 }
 

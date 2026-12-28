@@ -253,6 +253,14 @@ impl Entry<'_> {
                     ops: ops.clone(),
                     reason: reason.clone(),
                     publish_case: publish_case.clone(),
+                    rewrites: ops
+                        .iter()
+                        .filter_map(|op| match op {
+                            Op::WriteParagraph { id, .. } => Some(*id),
+                            _ => None,
+                        })
+                        .filter(|id| board.paragraphs.contains_key(id))
+                        .collect(),
                     status: ProposalStatus::Pending,
                 };
                 // Suggesting changes nothing on the board, so there is nothing to undo.

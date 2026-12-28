@@ -889,6 +889,12 @@ fn links_dont_repeat_or_circle() {
     ] {
         refused(&campaign, link(9, from, to, kind), OpError::DuplicateLink);
     }
+    // Evidence can both answer a question and be about it.
+    let ops = vec![
+        link(9, 20, 70, LinkKind::Answers),
+        link(8, 20, 70, LinkKind::About),
+    ];
+    done(&mut campaign.clone(), ops);
     for (from, to) in [(31, 30), (32, 30)] {
         let op = link(9, from, to, LinkKind::Causes);
         refused(&campaign, op, OpError::Circle);
@@ -965,6 +971,7 @@ fn a_new_role_must_fit_the_links() {
     let before = campaign.board.links().clone();
     let batch = campaign.try_do(&person(BEN), vec![caused]).unwrap();
     assert!(!campaign.board.links().contains_key(&LinkId(1)));
+    assert_eq!(campaign.replayed(), campaign.board);
     campaign.undo(BEN, batch).unwrap();
     assert_eq!(campaign.board.links().len(), before.len());
 }
@@ -1174,4 +1181,52 @@ fn a_damaged_log_is_refused() {
     lost.op = retitle(10, "New");
     let result = apply(&Board::default(), &lost);
     assert_eq!(result, Err(OpError::Damaged(Seq(1))));
+}
+
+#[test]
+fn a_problem_is_hidden_with_its_last_visible_card() {
+    let mut campaign = full();
+    let home = Home {
+        problem: ProblemId(2),
+        place: None,
+    };
+    let ops = vec![
+        Op::MoveNode { id: card(10), home },
+        level(node(10), Level::Private),
+    ];
+    done(&mut campaign, ops);
+    let on = |id| {
+        let id = ProblemId(id);
+        let item = ItemId::Problem(id);
+        let home = Home {
+            problem: id,
+            place: None,
+        };
+        let into = |from, into| Op::MergeProblems { from, into };
+        vec![
+            Op::RenameProblem {
+                id,
+                name: "New".to_owned(),
+            },
+            Op::PlaceProblem { id, place: None },
+            into(id, ProblemId(1)),
+            into(ProblemId(1), id),
+            Op::MoveNode { id: card(11), home },
+            verify(item),
+            publish(item),
+            level(item, Level::Internal),
+        ]
+    };
+    for (hidden, missing) in on(2).into_iter().zip(on(999)) {
+        for op in [hidden, missing] {
+            let answer = campaign.clone().try_do(&person(BEN), vec![op]);
+            assert_eq!(answer, Err(OpError::NotFound));
+        }
+    }
+    let rename = on(2).swap_remove(0);
+    done(&mut campaign, vec![rename.clone()]);
+    // Anyone uses an empty one.
+    let remove = Op::RemoveNode { id: card(10) };
+    done(&mut campaign, vec![remove]);
+    campaign.try_do(&person(BEN), vec![rename]).unwrap();
 }

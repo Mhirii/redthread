@@ -82,7 +82,7 @@ fn is_less_visible(
         }
     }
     let now = match item {
-        ItemId::Problem(id) => rank(&board.problem(id)?.visibility),
+        ItemId::Problem(id) => rank(&board.problem_for(actor.user(), id)?.visibility),
         ItemId::Node(id) => rank(&board.node_for(actor.user(), id)?.visibility),
         ItemId::Link(id) => rank(&board.link_for(actor.user(), id)?.visibility),
     };
@@ -94,14 +94,32 @@ fn is_less_visible(
 }
 
 /// Whether the actor may accept this proposal. An AI also needs the `approve` permission, which
-/// `service` checks. With it, an AI can confirm a hypothesis or a root cause.
+/// `service` checks. With it, an AI can confirm a hypothesis or a root cause, but not leave time out
+/// of the numbers a client reads.
 pub(super) fn may_accept(actor: &Actor, proposal: &Proposal) -> Result<(), OpError> {
     let allowed = match actor {
         Actor::Person { .. } => true,
-        Actor::Agent { .. } => !proposal.publishes(),
+        Actor::Agent { .. } => !proposal.publishes() && !proposal.ops.iter().any(sets_left_out),
         Actor::Algorithm { .. } => false,
     };
     allowed.then_some(()).ok_or(OpError::NotAllowed)
+}
+
+fn sets_left_out(op: &Op) -> bool {
+    match op {
+        Op::SetLeftOut { .. } => true,
+        Op::AddNode { content, .. } => matches!(
+            content.kind,
+            NodeKind::Hypothesis {
+                left_out: Some(_),
+                ..
+            } | NodeKind::RootCause {
+                left_out: Some(_),
+                ..
+            }
+        ),
+        _ => false,
+    }
 }
 
 /// Holds for what an AI does directly and for what it accepts.

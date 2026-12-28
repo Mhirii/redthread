@@ -1,6 +1,8 @@
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 
-use super::{Actor, CampaignId, Op, ProposalId, Seq};
+use super::{Actor, CampaignId, Op, ParagraphId, ProposalId, Seq};
 use crate::Timestamp;
 
 /// Changes someone suggests. They reach the board when accepted.
@@ -16,6 +18,9 @@ pub struct Proposal {
     pub reason: String,
     /// Required when an op makes something public.
     pub publish_case: Option<PublishCase>,
+    /// The paragraphs that existed when it was written, among those it writes. If one is removed
+    /// later, accepting must not bring it back.
+    pub rewrites: BTreeSet<ParagraphId>,
     pub status: ProposalStatus,
 }
 

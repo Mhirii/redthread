@@ -564,7 +564,33 @@ After the design docs job is merged, because it changes the same files.
 
 ## Evidence
 
-Filled in at the end.
+Test counts, checks and the review are filled in at the end.
+
+**What differs from the plan, all small**
+
+| What | Why |
+|---|---|
+| `Propose` carries `base_seq` | Only the caller knows which board the author had read |
+| `Propose` leaves nothing to undo | Nothing on the board changed. You take a suggestion back by denying it. Otherwise Ctrl+Z after your AI suggested something would undo that, not your last change. |
+| Accepting a request to publish leaves nothing to undo either | The item stays public, so the request can't wait again. Its other changes can be undone. |
+| `AddNode` can leave the level out, and `core` fills it in | "Notes start private" is then in one place |
+| `Proposal.rewrites` | Without it, accepting an old proposal could bring back a paragraph someone removed |
+| A proposal is tried out when it is written | One that nobody could ever accept is refused at once |
+| A proposal about something that is gone can only be decided by its author | Nobody can tell any more whether that was private |
+| An AI with `approve` can't accept time left out | The addition says a person sets it |
+| An AI with `approve` can also say no | `mcp.md` gives `resolve_proposal` both answers |
+| A paragraph can't rest on a private card | Everyone on the team reads it |
+| `Amount` names its fields, `Part` boxes cards and links, `Role` is `CardRole` | JSON, size, and a name already taken |
+| `proptest` without its default features | They put a crate in the lock file that made the architecture test fail |
+| `MessageId` and `RequestId` | The types need them |
+
+**Bug hunt.** Eight Haiku agents gave 41 findings, 14 of them different. Two Sonnet agents judged each one. Five were real and are fixed, each with a test: two about who decides on a proposal for a private card, time left out, problems that hold only other people's private cards, and removed paragraphs. The others are what the plan asks for, or [open questions](#open-questions).
+
+**Planted bugs.** Of 433 small bugs planted in the rules, 99 didn't compile, 312 were caught by the named tests, and 22 were not. Tests were added for those that matter.
+
+### Open questions
+
+- Can an AI with `approve` accept a proposal that replaces a sentence or side a person wrote? The plan only forbids it for a time and a paragraph. `product.md` says an AI never overwrites what a person entered. Today it can.
 
 ## Noticed, not done
 

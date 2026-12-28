@@ -37,6 +37,8 @@ fn row(op: &Op) -> Row {
         // One that no person has edited.
         Op::WriteParagraph { .. } => row(true, true, true, true),
         Op::RemoveParagraph { .. } => only_proposed,
+        // It changes numbers a client reads, so a person decides.
+        Op::SetLeftOut { .. } => row(false, false, true, false),
         Op::Publish { .. } => row(false, false, true, false),
         Op::Verify { .. } => row(false, false, false, false),
         Op::Propose { .. } => row(true, true, false, false),
@@ -53,7 +55,6 @@ fn row(op: &Op) -> Row {
         | Op::SetRole { .. }
         | Op::SetRuns { .. }
         | Op::SetWouldSettle { .. }
-        | Op::SetLeftOut { .. }
         | Op::SetEvidence { .. }
         | Op::SetRecommendation { .. }
         | Op::SetChange { .. }
@@ -385,4 +386,57 @@ fn nothing_private_without_an_owner() {
     }
     let result = campaign.clone().try_do(&algorithm(None), vec![private]);
     assert_eq!(result, Err(OpError::PrivateWithoutOwner));
+}
+
+#[test]
+fn ai_makes_things_less_visible() {
+    let mut campaign = full();
+    let publish = vec![
+        Op::Verify { item: node(10) },
+        Op::Publish { item: node(10) },
+    ];
+    campaign.try_do(&person(ANA), publish).unwrap();
+    for level in [Level::Internal, Level::Private] {
+        let hide = Op::SetLevel {
+            item: node(10),
+            level,
+        };
+        campaign.try_do(&agent(ANA), vec![hide.clone()]).unwrap();
+        let again = campaign.try_do(&agent(ANA), vec![hide]);
+        assert_eq!(again, Err(OpError::NotAllowed));
+    }
+}
+
+/// A note from nobody can't be private, so it starts internal.
+#[test]
+fn an_algorithm_alone_can_suggest_a_note() {
+    let mut campaign = full();
+    let mut note = add(99, NodeKind::Note);
+    if let Op::AddNode { level, .. } = &mut note {
+        *level = None;
+    }
+    let suggestion = propose(1, Seq(1), vec![note]);
+    campaign.try_do(&algorithm(None), vec![suggestion]).unwrap();
+    campaign.accept(&person(BEN), &[1]).unwrap();
+    let note = &campaign.board.nodes()[&NodeId(99)];
+    assert_eq!(note.visibility, Visibility::Internal);
+}
+
+#[test]
+fn ai_accepts_no_card_with_time_left_out() {
+    let mut campaign = full();
+    let card = NodeKind::Hypothesis {
+        runs: runs(&[1]),
+        status: HypothesisStatus::Open,
+        would_settle: String::new(),
+        left_out: Some(LeftOut {
+            run: RunId(1),
+            window: window(1, 2),
+        }),
+    };
+    let suggestion = propose(1, Seq(1), vec![add(99, card)]);
+    campaign.try_do(&agent(ANA), vec![suggestion]).unwrap();
+    let by_ai = campaign.accept(&agent(ANA), &[1]);
+    assert_eq!(by_ai, Err(OpError::NotAllowed));
+    campaign.accept(&person(ANA), &[1]).unwrap();
 }

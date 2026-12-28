@@ -318,3 +318,74 @@ fn only_the_owner_decides_about_something_private() {
     let owner = &campaign.board.nodes()[&NodeId(99)].visibility;
     assert_eq!(*owner, Visibility::Private { owner: ANA });
 }
+
+#[test]
+fn a_proposal_works_on_what_it_adds() {
+    let rename = Op::RenameProblem {
+        id: ProblemId(3),
+        name: "Slow search".to_owned(),
+    };
+    let edit = Op::EditLink {
+        id: LinkId(1),
+        rationale: "Same minute".to_owned(),
+    };
+    let supports = link(1, 20, 30, LinkKind::Supports);
+    let mut campaign = proposed(vec![vec![add_problem(3), rename, supports, edit]]);
+    assert!(!stale(&campaign, 1));
+    campaign.accept(&person(ANA), &[1]).unwrap();
+    assert_eq!(campaign.board.problems()[&ProblemId(3)].name, "Slow search");
+}
+
+/// Whoever owns the card decides, also when it was made private after the proposal.
+#[test]
+fn a_card_made_private_takes_its_proposals_along() {
+    for author in [agent(BEN), algorithm(None)] {
+        let mut campaign = full();
+        let ops = vec![
+            propose(1, Seq(14), vec![retitle(10, "a")]),
+            propose(2, Seq(14), vec![retitle(11, "a")]),
+        ];
+        campaign.try_do(&author, ops).unwrap();
+        let hide = Op::SetLevel {
+            item: node(10),
+            level: Level::Private,
+        };
+        campaign.try_do(&person(ANA), vec![hide]).unwrap();
+        let no = Op::DecideProposal {
+            id: ProposalId(1),
+            accepted: false,
+        };
+        let denied = campaign.clone().try_do(&person(BEN), vec![no.clone()]);
+        assert_eq!(denied, Err(OpError::NotFound));
+        let accepted = campaign.clone().accept(&person(BEN), &[1]);
+        assert_eq!(accepted, Err(OpError::NotFound));
+        campaign.clone().try_do(&person(ANA), vec![no]).unwrap();
+        campaign.accept(&person(ANA), &[1]).unwrap();
+        campaign.accept(&person(BEN), &[2]).unwrap();
+    }
+}
+
+#[test]
+fn a_removed_paragraph_is_not_brought_back() {
+    let write = |id| Op::WriteParagraph {
+        id: ParagraphId(id),
+        version: ReportVersion::Internal,
+        section: Section::Summary,
+        order: 0,
+        text: "It was slow.".to_owned(),
+        rests_on: [].into(),
+    };
+    let mut campaign = full();
+    campaign.try_do(&agent(BEN), vec![write(1)]).unwrap();
+    let base = campaign.board.seq();
+    let ops = vec![
+        propose(1, base, vec![write(1)]),
+        propose(2, base, vec![write(2)]),
+    ];
+    campaign.try_do(&agent(BEN), ops).unwrap();
+    let cut = Op::RemoveParagraph { id: ParagraphId(1) };
+    campaign.try_do(&person(ANA), vec![cut]).unwrap();
+    assert!(stale(&campaign, 1));
+    assert!(!stale(&campaign, 2));
+    campaign.accept(&person(BEN), &[2]).unwrap();
+}

@@ -49,6 +49,10 @@ impl Proposal {
         let mut found = Vec::new();
         for op in &self.ops {
             let named = op.names().into_iter();
+            let named = named.map(|(subject, need)| match subject {
+                Subject::Paragraph(id) if self.rewrites.contains(&id) => (subject, Need::Same),
+                _ => (subject, need),
+            });
             found.extend(named.filter(|(subject, _)| !added.contains(subject)));
             added.extend(op.adds());
         }
@@ -57,20 +61,26 @@ impl Proposal {
 }
 
 impl Board {
-    /// A proposal about something private exists only for its owner. When what it was about is
-    /// gone, nobody can tell any more whether that was private, so it is treated as if it was.
+    /// A proposal about something private exists only for its owner. One that would make something
+    /// private belongs to its author. When what it was about is gone, nobody can tell any more
+    /// whether that was private, so it is left to the author too.
     pub(super) fn proposal_for(
         &self,
         user: Option<UserId>,
         id: ProposalId,
     ) -> Result<&Proposal, OpError> {
         let proposal = self.proposals.get(&id).ok_or(OpError::NotFound)?;
-        let owner = proposal.actor.user();
-        let hidden = |(subject, need)| need != Need::SameIfThere && !self.sees(None, subject);
-        let private = || {
-            proposal.ops.iter().any(Op::makes_private) || proposal.touches().into_iter().any(hidden)
+        let author = proposal.actor.user();
+        let is_author = author.is_none() || author == user;
+        let sees = |(subject, need)| {
+            if self.has(subject) {
+                self.sees(user, subject)
+            } else {
+                need == Need::SameIfThere || is_author
+            }
         };
-        if owner.is_none() || owner == user || !private() {
+        let makes_private = proposal.ops.iter().any(Op::makes_private);
+        if (is_author || !makes_private) && proposal.touches().into_iter().all(sees) {
             Ok(proposal)
         } else {
             Err(OpError::NotFound)
