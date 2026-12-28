@@ -604,8 +604,6 @@ test("what the board can't do yet is not there", async ({ page, email }) => {
   await change(problem(home, "Slow checkout"), hypothesis(one, home, run, "The pool is too small"));
   await page.goto(`/campaigns/${campaign}/board`);
   await expect(card(page, "The pool is too small")).toBeVisible();
-  const { reconcile } = words;
-  await expect(page.getByRole("button", { name: reconcile.upToDate })).toHaveCount(0);
 
   // By paste and by drop.
   await page.evaluate(() => {

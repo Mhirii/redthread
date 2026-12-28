@@ -6,16 +6,17 @@ use std::collections::BTreeMap;
 use jiff::SignedDuration;
 use redthread_core::{
     CampaignId, ClaimNumber, Message, MessageId, NodeId, Op, OpError, RequestId, RequestKind,
-    RequestStatus, Role, Target, Timestamp, check_author, check_message, check_step,
+    RequestStatus, Role, RunId, Target, Timestamp, check_author, check_message, check_step,
 };
 use redthread_storage::{ClaimRow, OpenBoard, RequestRow};
 use uuid::Uuid;
 
 use crate::board::now;
+use crate::reconciling::{Reconciled, answer};
 use crate::{AuthContext, Result, Service, ServiceError};
 
 /// After this long without a call, another agent can take over.
-const SILENCE: SignedDuration = SignedDuration::from_mins(10);
+pub(crate) const SILENCE: SignedDuration = SignedDuration::from_mins(10);
 /// An AI counts as connected for this long after its last call.
 const CONNECTED: SignedDuration = SignedDuration::from_mins(5);
 /// Older ones are in the discussion of their card.
@@ -51,6 +52,10 @@ pub struct Work {
     pub connected: bool,
     /// The newest first.
     pub requests: Vec<RequestRow>,
+    /// The runs with a result that the board doesn't have yet.
+    pub news: Vec<RunId>,
+    /// What the last Reconcile of the campaign brought, as far as this person sees it.
+    pub reconciled: Option<Reconciled>,
     /// When this was so.
     pub at: Timestamp,
 }
@@ -84,8 +89,14 @@ impl Service {
         let requests = self
             .store
             .requests_in(campaign, user, SILENCE, MOST_FINISHED);
+        let reconciled = match self.store.newest_reconcile(campaign).await? {
+            Some(row) => Some(answer(&self.store.board(campaign).await?, user, row)),
+            None => None,
+        };
         Ok(Work {
             requests: requests.await?,
+            news: self.store.runs_with_news(campaign).await?,
+            reconciled,
             connected: self.store.has_active_token(user, CONNECTED).await?,
             at: now(),
         })

@@ -1,3 +1,5 @@
+import type { Reconcile } from "../generated/Reconcile";
+import type { Reconciled } from "../generated/Reconciled";
 import type { AddedIncidents } from "../generated/AddedIncidents";
 import type { HistoryEntry } from "../generated/board/HistoryEntry";
 import type { Message } from "../generated/board/Message";
@@ -182,6 +184,10 @@ export function createApi(client: Client) {
         await client("POST", `/api/campaigns/${of(campaign)}/board/${way}`, {
           batch,
         } satisfies StepOnBoard),
+      ),
+    reconcile: async (campaign: string, body: Reconcile) =>
+      read<Reconciled>(
+        await client("POST", `/api/campaigns/${of(campaign)}/board/reconcile`, body),
       ),
     messages: async (campaign: string, card: string) =>
       read<Message[]>(await client("GET", ofCard(campaign, card, "messages"))),

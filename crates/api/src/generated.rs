@@ -10,15 +10,15 @@ use crate::banishing::{
     BanishedProject, Left, Obliterate, Obliteration, ObliterationState, ProjectContents,
 };
 use crate::board::{
-    AddIncidents, AddedIncidents, BoardAction, BoardNews, ChangeBoard, Changed, Say, StepOnBoard,
-    Stepped, WholeBoard,
+    AddIncidents, AddedIncidents, BoardAction, BoardNews, ChangeBoard, Changed, Reconcile,
+    Reconciled, Say, StepOnBoard, Stepped, WholeBoard,
 };
 use crate::campaigns::{
     Campaign, CampaignSla, DescribeRun, ListedRun, NewName, Project, ProjectWorkspace, ReadSla,
     Run, RunFileCounts, SlaFile,
 };
 use crate::corrections::{AnswerDependency, ChooseLabel};
-use crate::error::{ErrorBody, ErrorCode, InTheWay};
+use crate::error::{ErrorBody, ErrorCode, InTheWay, UnfinishedRun};
 use crate::files::{
     FileSettings, NewUpload, RunAnalysis, RunFile, RunFileKind, RunFileState, RunScript,
     RunWithFiles,
@@ -87,6 +87,8 @@ fn files() -> Vec<(String, String)> {
         file::<FileRun>(),
         file::<HiddenPart>(),
         file::<ReportChoices>(),
+        file::<Reconcile>(),
+        file::<Reconciled>(),
         file::<ReportLines>(),
         file::<ReportPage>(),
         file::<ReportSection>(),
@@ -111,6 +113,7 @@ fn files() -> Vec<(String, String)> {
         file::<NewToken>(),
         file::<TokenSettings>(),
         file::<Unexplained>(),
+        file::<UnfinishedRun>(),
         file::<WordSentence>(),
         file::<Workspace>(),
         file::<WriteReport>(),

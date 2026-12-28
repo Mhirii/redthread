@@ -243,8 +243,14 @@ impl Store {
     /// maximum could miss one that is saved later than it started.
     pub async fn work_version(&self, campaign: CampaignId, user: UserId) -> Result<i64> {
         let version = sqlx::query_scalar(
-            "SELECT coalesce(sum(version), 0)::bigint FROM agent_requests
-             WHERE campaign_id = $1 AND requested_by = $2",
+            "SELECT (SELECT coalesce(sum(version), 0) FROM agent_requests
+                     WHERE campaign_id = $1 AND requested_by = $2)::bigint
+                 + (SELECT coalesce(sum(a.version), 0) FROM analyses a
+                     JOIN runs ON runs.id = a.run_id
+                     WHERE runs.campaign_id = $1 AND a.state = 'read')::bigint
+                 + (SELECT coalesce(sum(b.version), 0) FROM board_runs b
+                     JOIN runs ON runs.id = b.run_id WHERE runs.campaign_id = $1)::bigint
+                 + (SELECT count(*) FROM reconciles WHERE campaign_id = $1)",
         )
         .bind(Uuid::from_u128(campaign.0))
         .bind(Uuid::from_u128(user.0))

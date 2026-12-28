@@ -243,9 +243,10 @@ One detector finds spikes, bursts and change points, in fixed windows of 30 s. I
 
 ## Reconcile
 
-1. The user clicks Reconcile, or an agent starts it through MCP.
-2. New files are parsed and detection runs again on what changed.
-3. An `AgentRequest` is queued if there is AI work to do.
-4. The AI goes through all files, screenshots and nodes, including their timestamps.
-5. The output is a set of proposals: links to add, hypotheses weakened, nodes to merge, times to set.
-6. The user accepts or denies each one.
+1. The user clicks Reconcile, or an agent starts it through MCP. While a file of the campaign is still read or a run analyzed, it is refused and names them. Without a new result, nothing is written.
+2. What was measured goes straight on the board: a card for each new incident, and new numbers on the cards that are there. What a person wrote stays.
+3. What follows from it for sure is only suggested: that a card shows the same problem as in an earlier run, and that a card can go because its incident is no longer in the results of its run.
+4. The answer has facts, such as a problem that is inside its limit in a newer run. That changes no card, because the older run still had it.
+5. One `AgentRequest` for the whole board is left for the user's AI, which gets the same facts. A second one isn't added while the first waits.
+6. The AI goes through the board and the runs, and suggests the rest: links to add, hypotheses weakened, nodes to merge, times to set.
+7. The user accepts or denies each one.

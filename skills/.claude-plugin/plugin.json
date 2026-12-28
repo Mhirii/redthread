@@ -1,0 +1,6 @@
+{
+  "name": "redthread",
+  "displayName": "Redthread",
+  "version": "0.0.0",
+  "description": "Find out with Redthread why a performance test was slow or failed, and write its report"
+}

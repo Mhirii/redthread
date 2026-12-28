@@ -166,7 +166,7 @@ test("a paragraph left without words gets them back", async ({ page }) => {
 test("a new run offers an update", async ({ page }) => {
   await write(page);
   await toBoard(page);
-  await button(page, fill(board.reconcile.count, { count: 8 })).press("Enter");
+  await button(page, board.reconcile.countOne).press("Enter");
   const panel = page.locator(".side-panel");
   await panel.getByRole("button", { name: board.reconcile.name, exact: true }).press("Enter");
   await expect(button(page, fill(board.reconcile.left, { count: 8 }))).toBeVisible(WORKING);

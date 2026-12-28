@@ -1,8 +1,10 @@
-//! What the analysis found in a run, as far as its cards need it.
+//! What the analysis found in the runs of a campaign, as far as its cards need it.
 
 use redthread_core::{
-    AnalysisResult, CampaignId, Cascades, Findings, GroupedBy, RunFigures, RunId, ScriptResults,
+    AnalysisResult, CampaignId, Cascades, Findings, GroupedBy, JudgedRun, Newness, Results,
+    RunFigures, RunId, ScriptResults,
 };
+use redthread_storage::StoredResult;
 use serde::de::DeserializeOwned;
 
 use crate::{Result, Service, ServiceError};
@@ -13,10 +15,30 @@ impl Service {
         &self,
         campaign: CampaignId,
         run: RunId,
-    ) -> Result<Option<Findings>> {
-        let mut runs = Vec::new();
-        let mut own = None;
-        for stored in self.store.stored_results(campaign).await? {
+    ) -> Result<Option<(Findings, i32)>> {
+        let stored = self.store.stored_results(campaign).await?;
+        let version = stored.iter().find(|it| it.run == run).map(|it| it.version);
+        let Results { runs, judged } = self.results(&stored, |it| it == run).await?;
+        let own = judged.into_iter().next();
+        let findings = own.map(|own| Findings {
+            run,
+            phases: own.phases,
+            incidents: own.incidents,
+            skipped: own.skipped,
+            runs,
+        });
+        Ok(findings.zip(version))
+    }
+
+    /// The figures of all of them, and what was found in those that are wanted. Whether any is new,
+    /// the caller knows.
+    pub(crate) async fn results(
+        &self,
+        stored: &[StoredResult],
+        is_wanted: impl Fn(RunId) -> bool,
+    ) -> Result<Results> {
+        let mut results = Results::default();
+        for stored in stored {
             // It is gone when a newer one just took its place.
             let Some(result) = self.stored::<AnalysisResult>(&stored.result).await? else {
                 continue;
@@ -28,7 +50,7 @@ impl Service {
             {
                 elements.extend(script.elements.into_iter().map(|it| it.element));
             }
-            if stored.run == run
+            if is_wanted(stored.run)
                 && stored.is_newest
                 && let Some(judged) = result.judged
             {
@@ -36,22 +58,21 @@ impl Service {
                     Some(key) => self.stored::<Cascades>(key).await?,
                     None => None,
                 };
-                let phases = result.phases.iter().map(|it| it.phase).collect();
-                own = Some((phases, judged.detected.incidents, cascades));
+                results.judged.push(JudgedRun {
+                    run: stored.run,
+                    newness: Newness::Known,
+                    phases: result.phases.iter().map(|it| it.phase).collect(),
+                    incidents: judged.detected.incidents,
+                    skipped: cascades.map(|it| it.skipped).unwrap_or_default(),
+                });
             }
-            runs.push(RunFigures {
+            results.runs.push(RunFigures {
                 run: stored.run,
                 elements,
                 figures: result.figures,
             });
         }
-        Ok(own.map(|(phases, incidents, cascades)| Findings {
-            run,
-            phases,
-            incidents,
-            skipped: cascades.map(|it| it.skipped).unwrap_or_default(),
-            runs,
-        }))
+        Ok(results)
     }
 
     pub(crate) async fn stored<T: DeserializeOwned>(&self, key: &str) -> Result<Option<T>> {

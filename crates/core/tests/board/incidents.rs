@@ -11,13 +11,13 @@ use crate::properties::{steps, walk};
 const RUN: RunId = RunId(1);
 /// The thread group, and a user action with two requests.
 const GROUP: ElementId = ElementId(10);
-const LOGIN: ElementId = ElementId(11);
-const SESSION: ElementId = ElementId(12);
-const PAGE: ElementId = ElementId(13);
-const ACCOUNT: ElementId = ElementId(14);
-const ME: ElementId = ElementId(15);
+pub const LOGIN: ElementId = ElementId(11);
+pub const SESSION: ElementId = ElementId(12);
+pub const PAGE: ElementId = ElementId(13);
+pub const ACCOUNT: ElementId = ElementId(14);
+pub const ME: ElementId = ElementId(15);
 
-fn words() -> IncidentWords {
+pub fn words() -> IncidentWords {
     IncidentWords {
         fails: "{name} fails".to_owned(),
         more_fail: "{name} and {count} more fail".to_owned(),
@@ -29,10 +29,12 @@ fn words() -> IncidentWords {
         average: "average".to_owned(),
         percentile: "p{percent}".to_owned(),
         throughput: "requests per user".to_owned(),
+        came_back: "It came back".to_owned(),
+        is_gone: "It is gone".to_owned(),
     }
 }
 
-fn element(id: ElementId, parent: Option<ElementId>, name: &str) -> ScriptElement {
+pub fn element(id: ElementId, parent: Option<ElementId>, name: &str) -> ScriptElement {
     let is_user_action = name.starts_with('T');
     ScriptElement {
         id,
@@ -50,7 +52,7 @@ fn element(id: ElementId, parent: Option<ElementId>, name: &str) -> ScriptElemen
     }
 }
 
-fn script() -> Vec<ScriptElement> {
+pub fn script() -> Vec<ScriptElement> {
     vec![
         element(GROUP, None, "Shoppers"),
         element(LOGIN, Some(GROUP), "T01_Login"),
@@ -61,13 +63,13 @@ fn script() -> Vec<ScriptElement> {
     ]
 }
 
-fn share(percent: u32) -> Amount {
+pub fn share(percent: u32) -> Amount {
     Amount::Share {
         ratio: Ratio::new(percent * 10_000).unwrap(),
     }
 }
 
-fn millis(millis: u64) -> Amount {
+pub fn millis(millis: u64) -> Amount {
     Amount::Time {
         millis: Millis(millis),
     }
@@ -84,16 +86,16 @@ fn sign(id: ElementId, measure: Measure, normal: Amount, worst: Amount) -> Sign 
     }
 }
 
-fn fails(id: ElementId) -> Sign {
+pub fn fails(id: ElementId) -> Sign {
     sign(id, Measure::Errors, share(0), share(40))
 }
 
-fn slow(id: ElementId) -> Sign {
+pub fn slow(id: ElementId) -> Sign {
     let p90 = Measure::Percentile(Percentile::P90);
     sign(id, p90, millis(200), millis(900))
 }
 
-fn incident(signs: Vec<Sign>, window: TimeWindow) -> Incident {
+pub fn incident(signs: Vec<Sign>, window: TimeWindow) -> Incident {
     Incident {
         signal: signs.iter().map(|it| it.measure.signal()).min().unwrap(),
         course: Course::Burst,
@@ -109,7 +111,7 @@ fn incident(signs: Vec<Sign>, window: TimeWindow) -> Incident {
     }
 }
 
-fn figures(id: ElementId, failures: u64, p90: u64) -> Figures {
+pub fn figures(id: ElementId, failures: u64, p90: u64) -> Figures {
     Figures {
         of: SampleOf::Element(id),
         kind: SampleKind::Request,
@@ -122,7 +124,7 @@ fn figures(id: ElementId, failures: u64, p90: u64) -> Figures {
     }
 }
 
-fn findings(incidents: Vec<Incident>) -> Findings {
+pub fn findings(incidents: Vec<Incident>) -> Findings {
     let phase = |kind, start, end| Phase {
         kind,
         window: window(start, end),
@@ -144,7 +146,7 @@ fn findings(incidents: Vec<Incident>) -> Findings {
     }
 }
 
-fn login() -> Findings {
+pub fn login() -> Findings {
     findings(vec![incident(vec![fails(SESSION)], window(100, 200))])
 }
 
@@ -676,7 +678,7 @@ fn a_number_in_front_of_a_name_is_left_out() {
 }
 
 /// Some of these incidents, at times that overlap here and there.
-fn any_findings() -> impl Strategy<Value = Findings> {
+pub fn any_findings() -> impl Strategy<Value = Findings> {
     let subject = prop::sample::select(vec![LOGIN, SESSION, PAGE, ME]);
     let one = (subject, any::<bool>(), 0..20_i64, 1..10_i64);
     let one = one.prop_map(|(id, is_slow, start, length)| {

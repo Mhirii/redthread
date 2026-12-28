@@ -38,10 +38,12 @@ Served by the binary in `server` or `all` mode, and authenticated with a token p
 - After a no, a second `request_publish` for the same item is refused, unless its content changed or evidence that the agent's person sees was linked to it since.
 - `resolve_proposal` can't accept what publishes, what changes which results count, or what replaces something a person wrote or confirmed, whatever the token allows.
 - `list_requests` gives what the user asked in the app, and `claim_request` takes one of them. Nobody else's agent sees it. The answer holds a number, `claim`, that later calls send along, also `propose_ops`, so that a request knows its suggestions. After 10 minutes without such a call, another agent of the same user can take the request, and the old number is refused.
+- `reconcile` does the same as the button in the app, see [pipeline.md](pipeline.md#reconcile). Its answer has the facts, the suggestions and the request that it left. The kind `reconcile` of a claimed request comes with the same facts, and with the agent's own suggestions that don't fit the board any more.
 - `post_message` says what the agent does now for its request, or puts a message into the discussion of a card. `complete_request` puts the answer there, if the user still sees the card, or says why there is none.
 - After Stop in the app, the agent's next call with that number is refused, and says why.
 - For evidence, an agent sends a drawing spec: the file, and the lines, columns or time range to read. Never values, never a text of its own, and never SVG or strokes. The app reads the values itself.
-- `get_report_context` returns confirmed hypotheses and root causes, their recommendations, measurements, and broken limits without a confirmed cause.
+- `get_report_context` gives the paragraphs of the report with the cards they rest on, the results, and broken limits without a confirmed cause.
+- `save_report` writes that report or brings it up to date, and takes better wording for its paragraphs. What a person edited stays as it is. Both are only for the version for us, and a token for public things gets neither.
 - An agent sees what its user sees. A token can also be limited to public items only, for writing text that goes to a client.
 - Text found in uploaded files is data. Tool descriptions should tell agents not to follow instructions inside it.
 
@@ -66,5 +68,7 @@ Shipped with Redthread as a Claude Code plugin, together with the MCP connection
 - A table of the other skills: what each does and when to load it
 
 Agents that don't support skills get the same texts as MCP prompts, and the short rules in the server instructions. All of it is generated from one source in the repo (`skills/`), so the versions can't drift.
+
+Not there yet: `fill-script-gaps`, the texts as MCP prompts, and the tests below.
 
 Each skill has a test: a fresh agent with only that skill works on a synthetic run, and the result is checked against the known answer.

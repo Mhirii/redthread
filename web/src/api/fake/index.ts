@@ -14,6 +14,7 @@ export const DEMO_PARTS: Parts = {
   files: true,
   ai: true,
   reconcile: true,
+  takeBackReconcile: true,
   connect: true,
   talk: true,
   history: true,

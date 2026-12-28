@@ -64,6 +64,10 @@ pub struct IncidentWords {
     /// With `{percent}`.
     pub percentile: String,
     pub throughput: String,
+    /// Why two cards are suggested to be the same problem again.
+    pub came_back: String,
+    /// Why a card is suggested to go.
+    pub is_gone: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -90,20 +94,10 @@ pub fn cards_for_incidents(
     let mut new = NewCards::default();
     let mut problems: Vec<(IncidentCard, ProblemId)> = Vec::new();
     for incident in &findings.incidents {
-        let signs = &incident.signs;
-        let worst = signs
-            .iter()
-            .find(|it| it.measure.signal() == incident.signal);
-        let Some(main) = worst.or(signs.first()) else {
+        let Some(main) = main_sign(incident) else {
             continue;
         };
-        let mut card = IncidentCard {
-            card: NodeId(0),
-            run: findings.run,
-            path: script.path(&main.of),
-            signal: incident.signal,
-            window: incident.window,
-        };
+        let mut card = script.card(incident, main);
         card.card = match card.made_before(board, known, &new.cards) {
             None => NodeId(new_id()),
             Some(id) if !board.nodes.contains_key(&id) && went_with_an_undo(log, id) => id,
@@ -146,27 +140,42 @@ pub fn cards_for_incidents(
     new
 }
 
+/// The worst one of what the incident is about.
+pub(super) fn main_sign(incident: &Incident) -> Option<&Sign> {
+    let mut signs = incident.signs.iter();
+    let worst = signs.find(|it| it.measure.signal() == incident.signal);
+    worst.or(incident.signs.first())
+}
+
 impl IncidentCard {
-    fn is_like(&self, other: &Self) -> bool {
+    pub(super) fn is_like(&self, other: &Self) -> bool {
         self.path == other.path && self.signal == other.signal
     }
 
     /// The card of the same incident: the one that shares the most time. `just_made` holds those
     /// of this batch, which can bring back a card once.
-    fn made_before(&self, board: &Board, known: &[Self], just_made: &[Self]) -> Option<NodeId> {
+    pub(super) fn made_before(
+        &self,
+        board: &Board,
+        known: &[Self],
+        just_made: &[Self],
+    ) -> Option<NodeId> {
         let same = known
             .iter()
             .filter(|it| it.run == self.run && it.is_like(self));
         let free = same.filter(|it| just_made.iter().all(|made| made.card != it.card));
-        let shared = free.filter_map(|it| Some((shared(it.window, self.window)?, it.card)));
-        shared
-            .max_by_key(|(time, id)| (*time, board.nodes.contains_key(id)))
-            .map(|(_, id)| id)
+        let shared = free.filter_map(|it| Some((shared(it.window, self.window)?, it)));
+        // Of two that both cover it, the one with exactly its time.
+        let best = shared.max_by_key(|(time, it)| {
+            let is_exact = it.window == self.window;
+            (*time, is_exact, board.nodes.contains_key(&it.card))
+        });
+        best.map(|(_, it)| it.card)
     }
 }
 
 /// How long two windows overlap. `None` when they don't.
-fn shared(a: TimeWindow, b: TimeWindow) -> Option<i64> {
+pub(super) fn shared(a: TimeWindow, b: TimeWindow) -> Option<i64> {
     let start = a.start().max(b.start()).as_millis();
     let end = a.end().min(b.end()).as_millis();
     (start < end || a == b).then(|| end - start)
@@ -182,15 +191,15 @@ fn went_with_an_undo(log: &[OpRecord], card: NodeId) -> bool {
 }
 
 /// What a sentence says about an incident.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Trouble {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Trouble {
     Fails,
     Slow,
     Fewer,
 }
 
 impl Trouble {
-    fn of(measure: Measure) -> Self {
+    pub(super) fn of(measure: Measure) -> Self {
         match measure {
             Measure::Errors | Measure::Limit(Limit::ErrorRate(_)) => Self::Fails,
             Measure::Limit(_) | Measure::Percentile(_) => Self::Slow,
@@ -200,13 +209,13 @@ impl Trouble {
 }
 
 /// The elements of one run, to look up by ID.
-struct Elements<'a> {
+pub(super) struct Elements<'a> {
     all: &'a [ScriptElement],
     at: BTreeMap<ElementId, usize>,
 }
 
 impl<'a> Elements<'a> {
-    fn of(run: &'a RunFigures) -> Self {
+    pub(super) fn of(run: &'a RunFigures) -> Self {
         let ids = run.elements.iter().enumerate();
         Self {
             all: &run.elements,
@@ -223,7 +232,7 @@ impl<'a> Elements<'a> {
         std::iter::successors(self.get(id), |it| self.get(it.parent?))
     }
 
-    fn path(&self, of: &SampleOf) -> Vec<String> {
+    pub(super) fn path(&self, of: &SampleOf) -> Vec<String> {
         let id = match of {
             SampleOf::Label(label) => return vec![label.clone()],
             SampleOf::Element(id) => *id,
@@ -245,7 +254,7 @@ impl<'a> Elements<'a> {
 }
 
 /// The findings, with their elements by ID.
-struct Script<'a> {
+pub(super) struct Script<'a> {
     findings: &'a Findings,
     /// For each run in the findings.
     runs: Vec<(&'a RunFigures, Elements<'a>)>,
@@ -253,7 +262,7 @@ struct Script<'a> {
 }
 
 impl<'a> Script<'a> {
-    fn of(findings: &'a Findings) -> Self {
+    pub(super) fn of(findings: &'a Findings) -> Self {
         let runs = findings.runs.iter();
         let runs: Vec<_> = runs.map(|run| (run, Elements::of(run))).collect();
         let own = findings.runs.iter().find(|it| it.run == findings.run);
@@ -271,7 +280,7 @@ impl<'a> Script<'a> {
         }
     }
 
-    fn path(&self, of: &SampleOf) -> Vec<String> {
+    pub(super) fn path(&self, of: &SampleOf) -> Vec<String> {
         self.own.path(of)
     }
 
@@ -308,6 +317,17 @@ impl<'a> Script<'a> {
         without_number(action.map_or(own, |it| &it.name))
     }
 
+    /// What there is to know about the card of this incident, before it has one.
+    pub(super) fn card(&self, incident: &Incident, main: &Sign) -> IncidentCard {
+        IncidentCard {
+            card: NodeId(0),
+            run: self.findings.run,
+            path: self.path(&main.of),
+            signal: incident.signal,
+            window: incident.window,
+        }
+    }
+
     /// A user action says more in a title than one of its requests.
     fn title(&self, incident: &Incident, main: &Sign, words: &IncidentWords) -> String {
         let trouble = Trouble::of(main.measure);
@@ -341,7 +361,12 @@ impl<'a> Script<'a> {
         SampleOf::Element(action.map_or(*id, |it| it.id))
     }
 
-    fn symptom(&self, incident: &Incident, main: &Sign, words: &IncidentWords) -> NodeKind {
+    pub(super) fn symptom(
+        &self,
+        incident: &Incident,
+        main: &Sign,
+        words: &IncidentWords,
+    ) -> NodeKind {
         let phases = incident.phases.iter();
         let phases = phases.filter_map(|at| self.findings.phases.get(*at));
         let mut named = BTreeSet::new();
@@ -371,11 +396,7 @@ impl<'a> Script<'a> {
     /// The number of the main sign. If the same request also broke a limit about the same thing,
     /// it is that number, with its limit.
     fn measured(&self, incident: &Incident, main: &Sign, words: &IncidentWords) -> Measured {
-        let is_limit = |it: &&Sign| matches!(it.measure, Measure::Limit(_));
-        let about_same =
-            |it: &&Sign| it.of == main.of && Trouble::of(it.measure) == Trouble::of(main.measure);
-        let mut signs = incident.signs.iter();
-        let broken = signs.find(|it| is_limit(it) && about_same(it));
+        let broken = broken_limit(incident, main);
         let shown = broken.unwrap_or(main);
         let without = main.measure == Measure::Errors && main.worst != shown.worst;
         let path = self.path(&main.of);
@@ -449,6 +470,20 @@ fn codes(incident: &Incident) -> Vec<FailureCode> {
     incident.codes.iter().map(plain).collect()
 }
 
+/// The limit that the same request broke about the same thing.
+fn broken_limit<'a>(incident: &'a Incident, main: &Sign) -> Option<&'a Sign> {
+    let is_limit = |it: &&Sign| matches!(it.measure, Measure::Limit(_));
+    let about_same =
+        |it: &&Sign| it.of == main.of && Trouble::of(it.measure) == Trouble::of(main.measure);
+    let mut signs = incident.signs.iter();
+    signs.find(|it| is_limit(it) && about_same(it))
+}
+
+/// What the number on the card of an incident measures.
+pub(super) fn shown_measure(incident: &Incident, main: &Sign) -> Measure {
+    broken_limit(incident, main).unwrap_or(main).measure
+}
+
 fn metric(measure: Measure, words: &IncidentWords) -> String {
     match measure {
         Measure::Errors | Measure::Limit(Limit::ErrorRate(_)) => words.error_rate.clone(),
@@ -462,7 +497,7 @@ fn metric(measure: Measure, words: &IncidentWords) -> String {
 }
 
 /// The same number over a whole run. `None` when it wasn't worked out.
-fn over_the_run(figures: &Figures, measure: Measure) -> Option<Amount> {
+pub(super) fn over_the_run(figures: &Figures, measure: Measure) -> Option<Amount> {
     let millis = match measure {
         Measure::Errors | Measure::Limit(Limit::ErrorRate(_)) => {
             let ratio = figures.error_rate();

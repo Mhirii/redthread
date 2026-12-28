@@ -21,6 +21,7 @@ Known gaps left for later, one line each.
 - **Card made private while someone writes about it** (`crates/service/src/talk.rs`): the message can end up on a card that its author no longer sees.
 - **A proxy that answers 502** (`web/src/api/boardApi.ts`): the change is taken back with a sentence, and isn't sent again.
 - **Taking away a link by hand** (`web/src/board/`): no button does it. When a hypothesis can't become the root cause because of a link, the board names the link, and only undo or an AI's suggestion removes it.
+- **Error codes after a Reconcile** (`crates/core/src/board/reconcile.rs`): a card gets its new numbers, and keeps its first codes.
 
 ## Report
 

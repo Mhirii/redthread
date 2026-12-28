@@ -18,6 +18,17 @@ pub(crate) struct ErrorBody {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     missing: Option<Vec<u32>>,
+    /// The runs whose files are still read or analyzed, when something waits for them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    unfinished: Option<Vec<UnfinishedRun>>,
+}
+
+#[derive(Serialize, TS)]
+pub(crate) struct UnfinishedRun {
+    run: String,
+    /// The names of its files.
+    files: Vec<String>,
 }
 
 #[derive(Serialize, TS)]
@@ -101,6 +112,7 @@ pub(crate) enum ErrorCode {
     QueryTooBig,
     QueriesBusy,
     NoDrawing,
+    StillWorking,
     Internal,
     // Why a board refused a change.
     ItemNotFound,
@@ -224,6 +236,7 @@ impl IntoResponse for ApiError {
                 ServiceError::NoDrawing(_) => {
                     (StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::NoDrawing)
                 }
+                ServiceError::StillWorking(_) => (StatusCode::CONFLICT, ErrorCode::StillWorking),
                 ServiceError::Files(_) => {
                     tracing::error!(%error, "request failed");
                     (StatusCode::SERVICE_UNAVAILABLE, ErrorCode::FilesUnavailable)
@@ -269,6 +282,16 @@ impl IntoResponse for ApiError {
             Self::Service(ServiceError::Undo(error)) => InTheWay::of(error),
             _ => None,
         };
+        let unfinished = match &self {
+            Self::Service(ServiceError::StillWorking(runs)) => {
+                let runs = runs.iter().map(|it| UnfinishedRun {
+                    run: it.run.to_string(),
+                    files: it.files.clone(),
+                });
+                Some(runs.collect())
+            }
+            _ => None,
+        };
         let missing = match self {
             Self::Service(ServiceError::PartsMissing(missing)) => Some(missing),
             _ => None,
@@ -277,6 +300,7 @@ impl IntoResponse for ApiError {
             error: code,
             in_the_way,
             missing,
+            unfinished,
         };
         let mut response = (status, Json(body)).into_response();
         if status == StatusCode::TOO_MANY_REQUESTS {

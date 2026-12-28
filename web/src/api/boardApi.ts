@@ -11,7 +11,10 @@ import { apply, OutOfStep } from "../board/apply";
 import { newId } from "../board/ids";
 import type { Op } from "../generated/board/Op";
 import type { OpRecord } from "../generated/board/OpRecord";
-import type { BoardApi, CampaignBoard, Parts, Undone, UndoRefusal, Work } from "./board";
+import { runName } from "../board/look";
+import type { ReconcileFact } from "../generated/board/ReconcileFact";
+import type { Run } from "../generated/Run";
+import type { BoardApi, CampaignBoard, Fact, Parts, Undone, UndoRefusal, Work } from "./board";
 import { ApiFailure, type Failure } from "./client";
 import { api } from "./index";
 import { isHidden } from "./queries";
@@ -25,7 +28,8 @@ export const partsFor = ({ project }: CampaignBoard): Parts => {
     read: isTeam,
     files: false,
     ai: isTeam,
-    reconcile: false,
+    reconcile: isTeam,
+    takeBackReconcile: false,
     connect: false,
     talk: isTeam,
     history: true,
@@ -130,8 +134,24 @@ const sleep = (time: number, signal?: AbortSignal) =>
 /** No button leads to these yet, since `partsFor` leaves them out. */
 const notYet = () => Promise.reject(new ApiFailure("not_found"));
 
-/** The board itself comes over the stream, and Reconcile isn't there yet. */
-const workOf = (work: AgentWork): Work => ({ ...work, seq: 0, news: null, reconciled: null });
+function factOf(fact: ReconcileFact, runs: readonly Run[]): Fact[] {
+  if (fact.type === "gone") return [{ ...fact, cards: [fact.card] }];
+  if (fact.type !== "run") return [fact];
+  const run = runs.find(({ id }) => id === fact.run);
+  return run ? [{ type: "run", name: runName(run), number: run.number }] : [];
+}
+
+/** The board itself comes over the stream. */
+const workOf = (work: AgentWork, { runs }: CampaignBoard): Work => ({
+  ...work,
+  seq: 0,
+  news: runs.filter(({ id }) => work.news.includes(id)),
+  reconciled: work.reconciled && {
+    facts: work.reconciled.facts.flatMap((fact) => factOf(fact, runs)),
+    proposals: work.reconciled.proposals,
+    undone: work.reconciled.is_undone,
+  },
+});
 
 const UNDO_REFUSALS: Partial<Record<Failure, UndoRefusal>> = {
   nothing_to_undo: "nothing",
@@ -283,9 +303,16 @@ export function openBoard(campaign: string, client: QueryClient): OpenBoard {
     },
     undo: async () => step("undo"),
     redo: async () => step("redo"),
-    work: async () => workOf(await api.work(campaign)),
+    work: async () => workOf(await api.work(campaign), now()),
     ask: async ({ kind, prompt, card }) => {
-      if (kind === "reconcile" || card === null) return notYet();
+      if (kind === "reconcile") {
+        const batch = newId();
+        await inTurn(async () => api.reconcile(campaign, { batch }));
+        const work = await api.work(campaign);
+        await client.invalidateQueries({ queryKey: [...queryKey, "history"] });
+        return workOf(work, now());
+      }
+      if (card === null) return notYet();
       // As with what is said: the same one again when nobody knows whether it was kept.
       if (unasked?.kind !== kind || unasked.card !== card || unasked.prompt !== prompt) {
         unasked = { id: newId(), kind, card, prompt };
@@ -293,9 +320,9 @@ export function openBoard(campaign: string, client: QueryClient): OpenBoard {
       const question = unasked;
       const work = await inTurn(async () => api.ask(campaign, question));
       unasked = null;
-      return workOf(work);
+      return workOf(work, now());
     },
-    stop: async (request) => workOf(await inTurn(async () => api.stop(campaign, request))),
+    stop: async (request) => workOf(await inTurn(async () => api.stop(campaign, request)), now()),
     takeBackReconcile: notYet,
     connect: notYet,
     read: async (card) => inLocalTime(await api.reading(campaign, card)),

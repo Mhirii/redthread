@@ -2,12 +2,13 @@
 
 use axum::extract::{Path, State};
 use axum::{Extension, Json};
-use redthread_core::{AgentRequest, CampaignId, NodeId, RequestId, RequestKind, Timestamp};
+use redthread_core::{AgentRequest, CampaignId, NodeId, RequestId, RequestKind, RunId, Timestamp};
 use redthread_service::{AuthContext, Work};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::AppState;
+use crate::board::Reconciled;
 use crate::handlers::{Body, Result, id, read};
 
 #[derive(Serialize, TS)]
@@ -29,6 +30,11 @@ pub(crate) struct AgentWork {
     connected: bool,
     /// The newest first, without those that were stopped.
     jobs: Vec<AgentJob>,
+    /// The runs with a result that the board doesn't have yet.
+    #[ts(type = "Array<string>")]
+    news: Vec<RunId>,
+    /// What the last Reconcile brought.
+    reconciled: Option<Reconciled>,
     /// The server's time, in milliseconds.
     #[ts(type = "number")]
     at: Timestamp,
@@ -45,6 +51,8 @@ impl From<Work> for AgentWork {
         Self {
             connected: work.connected,
             jobs: jobs.collect(),
+            news: work.news,
+            reconciled: work.reconciled.map(Into::into),
             at: work.at,
         }
     }

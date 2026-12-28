@@ -16,6 +16,7 @@ mod phases;
 mod projects;
 pub mod queue;
 mod reading;
+mod reconciles;
 mod reports;
 mod requests;
 mod s3;
@@ -48,6 +49,7 @@ pub use obliterations::{
 pub use phases::StoredEdges;
 pub use projects::{NewProjectError, ProjectRow};
 pub use reading::{FinishedReading, ReadingId, ReadingRow};
+pub use reconciles::{NewReconcile, ReconcileRow, UnfinishedRun};
 pub use requests::{ClaimRow, RequestRow};
 pub use s3::{BadS3Settings, S3, S3Settings};
 pub use scripts::{Matching, MatchingFile, MatchingId, ScriptState};

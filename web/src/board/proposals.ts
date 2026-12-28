@@ -397,6 +397,8 @@ function plainly(campaign: CampaignBoard, ops: readonly Op[], op: Op): About | n
     }
     case "add_link": {
       const { from, to } = op;
+      // One of them is gone, such as after an undo of the Reconcile that asked.
+      if (op.content.kind === "recurs" && !(board.nodes[from] && board.nodes[to])) return null;
       const { connect } = text.board;
       const sentences = {
         causes: connect.explains,
@@ -409,7 +411,13 @@ function plainly(campaign: CampaignBoard, ops: readonly Op[], op: Op): About | n
         contradicts: changes.contradicts,
         about: changes.about,
       };
-      const after = fill(sentences[op.content.kind], { from: name(from), to: name(to) });
+      // Both have the same title, so only the runs tell them apart.
+      const called = (id: string) => {
+        const card = board.nodes[id]?.content.kind;
+        const run = card?.type === "symptom" && op.content.kind === "recurs" ? card.run : null;
+        return run ? fill(connect.inRun, { name: name(id), run: runNamed(run) }) : name(id);
+      };
+      const after = fill(sentences[op.content.kind], { from: called(from), to: called(to) });
       return onCard(to, changes.apart, after, "connect");
     }
     case "edit_link": {

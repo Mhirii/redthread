@@ -587,9 +587,17 @@ fn started() -> Campaign {
 /// The IDs below 100 belong to the start and to made-up ones.
 const FIRST_ID: u128 = 100;
 
-pub fn walk(steps: &[Vec<u16>], mut after: impl FnMut(&Campaign, &Campaign)) -> Campaign {
-    let mut campaign = started();
-    let mut next = FIRST_ID;
+pub fn walk(steps: &[Vec<u16>], after: impl FnMut(&Campaign, &Campaign)) -> Campaign {
+    walk_on(started(), FIRST_ID, steps, after)
+}
+
+/// From a board that is there. New IDs start after `next`.
+pub fn walk_on(
+    mut campaign: Campaign,
+    mut next: u128,
+    steps: &[Vec<u16>],
+    mut after: impl FnMut(&Campaign, &Campaign),
+) -> Campaign {
     for numbers in steps {
         let before = campaign.clone();
         if step(&mut campaign, numbers, &mut next).is_err() {
