@@ -39,27 +39,27 @@ Each is one pull request, one after the other, because all of them change `theme
 
 **In:** Detective's values and its four typefaces, loaded only in Detective, with their licences on the About page. Boxes, dialogs, menus and charts are light paper, and what stands beside them is light on brown. **Out:** the board, the slides of the export (they never follow a theme), and Detective in the picker. **Files:** `web/src/theme/` (`theme.css`, `base.css`, `panel.css`, `report.css`, `fonts/`), `web/src/ui/AboutPage.tsx`, single components in `web/src/ui/` and `web/src/report/` that assume a dark page, `web/gallery/main.tsx`, `scripts/contrast.test.mjs`, `web/e2e/themes.spec.mjs`. **Done when:**
 
-- [ ] The contrast test passes for all three themes.
-- [ ] The accessibility check finds nothing in Detective on the pages login, projects, project, campaign, run, script, sessions, About, report and all components (`themes.spec.mjs`).
-- [ ] A visit in Casebook loads none of Detective's typefaces (`themes.spec.mjs`).
+- [x] The contrast test passes for all three themes.
+- [x] The accessibility check finds nothing in Detective on the pages login, projects, project, campaign, run, script, sessions, About, report and all components (`themes.spec.mjs`).
+- [x] A visit in Casebook loads none of Detective's typefaces (`themes.spec.mjs`).
 - [ ] A screenshot of each of these pages is in the pull request, and none shows a dark box left over from Casebook.
 
 ### 3. Detective's cards
 
 **In:** the brown gradient, dashed frames around problems, the seven kinds of cards in all their states, the stamp "Ruled out", and the coloured blocks when zoomed out. The rules of `design/components.css` are written anew, because names and sizes differ in `web/`. **Out:** tilted cards, and files. **Files:** `web/src/theme/board.css`, `web/src/board/Card.tsx`, `en.json`, `web/gallery/board.tsx`, `web/e2e/themes.spec.mjs`. **Done when:**
 
-- [ ] In a screenshot beside `reference.html`, each kind has the paper, typeface and mark of its design: double line (symptom), ruled lines (hypothesis), red frame and seal (confirmed cause), plain paper (recommendation), cut corners (change), handwriting (question and note).
-- [ ] A ruled out card has the stamp and no line through its title (`themes.spec.mjs`).
-- [ ] No text runs out of its card on the demo board of forty incidents (`themes.spec.mjs`).
-- [ ] The accessibility check finds nothing on that board, near and zoomed out (`themes.spec.mjs`).
+- [x] In a screenshot beside `reference.html`, each kind has the paper, typeface and mark of its design: double line (symptom), ruled lines (hypothesis), red frame and seal (confirmed cause), plain paper (recommendation), cut corners (change), handwriting (question and note).
+- [x] A ruled out card has the stamp and no line through its title (`themes.spec.mjs`).
+- [x] No text runs out of its card on the demo board of forty incidents (`themes.spec.mjs`).
+- [x] The accessibility check finds nothing on that board, near and zoomed out (`themes.spec.mjs`).
 
 ### 4. Detective's files and thread
 
 **In:** stacks, fanned files and evidence in the panel as paper with the name below the picture, the red thread between brass pins, and Detective in the picker. **Out:** new drawings. **Files:** `web/src/theme/` (`board.css`, `panel.css`), `web/src/board/` (`EvidenceFile.tsx`, `Fan.tsx`, `hanging.ts`), `web/src/ui/ThemeBox.tsx`, `web/gallery/panel.tsx`, `web/e2e/themes.spec.mjs`. **Done when:**
 
-- [ ] In a screenshot beside `reference.html`, a stack, a fanned file and a short file have the paper and typeface of their design.
-- [ ] The red thread hangs between brass pins, also in low effects (screenshots of both).
-- [ ] Picking Detective on the sessions page and opening the demo board shows it in Detective (`themes.spec.mjs`).
+- [x] In a screenshot beside `reference.html`, a stack, a fanned file and a short file have the paper and typeface of their design.
+- [x] The red thread hangs between brass pins, also in low effects (screenshots of both).
+- [x] Picking Detective on the sessions page and opening the demo board shows it in Detective (`themes.spec.mjs`).
 
 ## Decided for Ahmed
 

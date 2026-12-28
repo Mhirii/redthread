@@ -13,7 +13,7 @@ import { ErrorNotice } from "./Notice";
 const words = text.theme;
 
 /** Those that every page is ready for. */
-const FINISHED: readonly Theme[] = ["casebook", "clean"];
+const FINISHED: readonly Theme[] = ["casebook", "clean", "detective"];
 
 /** A corner of the board, in the colours of its own theme. */
 function Picture({ theme }: { theme: Theme }) {

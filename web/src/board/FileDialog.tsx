@@ -85,7 +85,7 @@ export function FileDialog({ campaign, problems, start, old, reading, onSave, ..
     >
       <div className="grid gap-6 form:grid-cols-2">
         <div>
-          <div className="rounded-m border border-border-control bg-surface-file px-3 py-2">
+          <div className="file px-3 py-2">
             <Sketch
               strokes={strokes}
               onDraw={(stroke) => {

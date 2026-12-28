@@ -85,7 +85,9 @@ function typefaces() {
   return readdirSync(folder).flatMap((file) => {
     const name = /^(.+)-LICENSE\.txt$/.exec(file)?.[1];
     if (!name) return [];
-    return { name, version: "", licence: "OFL-1.1", texts: [read(path.join(folder, file))] };
+    const text = read(path.join(folder, file));
+    const licence = text.includes("Apache License") ? "Apache-2.0" : "OFL-1.1";
+    return { name, version: "", licence, texts: [text] };
   });
 }
 

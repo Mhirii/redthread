@@ -1,8 +1,12 @@
 import licences from "virtual:licences";
 
 import { fill, text } from "../text/en";
+import abril from "../theme/fonts/AbrilFatface-LICENSE.txt?raw";
 import bodoni from "../theme/fonts/BodoniModa-LICENSE.txt?raw";
 import geist from "../theme/fonts/Geist-LICENSE.txt?raw";
+import aurore from "../theme/fonts/LaBelleAurore-LICENSE.txt?raw";
+import standard from "../theme/fonts/OldStandardTT-LICENSE.txt?raw";
+import elite from "../theme/fonts/SpecialElite-LICENSE.txt?raw";
 import { BoardLink } from "./BoardLink";
 import { boxLook } from "./box";
 import { List, ListRow } from "./List";
@@ -11,8 +15,12 @@ import { PageTitle } from "./PageTitle";
 const words = text.about;
 
 const TYPEFACES = [
+  { name: "Abril Fatface", licence: abril },
   { name: "Bodoni Moda", licence: bodoni },
   { name: "Geist", licence: geist },
+  { name: "La Belle Aurore", licence: aurore },
+  { name: "Old Standard TT", licence: standard },
+  { name: "Special Elite", licence: elite },
 ];
 
 export function AboutPage() {
@@ -32,7 +40,7 @@ export function AboutPage() {
               key={name}
               title={name}
               // Its first line says whose it is.
-              detail={licence.slice(0, licence.indexOf("\n"))}
+              detail={licence.trim().split("\n", 1)[0]}
               below={
                 <details>
                   <summary className="w-fit cursor-pointer rounded-s text-sm font-medium">

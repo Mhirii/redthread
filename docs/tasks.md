@@ -25,7 +25,7 @@ Login first, so nothing is ever built without it. Then the parser, then a check 
 | 12 | Red threads from confirmed chains, then the report as a Markdown file, client and internal | P1 | 9, 10 | done |
 | After 11 and 12 | What both left open: the report page in the app, drawings on evidence, Reconcile, script gaps, and the plugin for an agent ([plan](plans/after-12-report-and-agent.md)) | P1 | 11, 12 | to do |
 | After the try-out | What stopped a performance engineer with real files: a root cause by hand, error codes on cards, a report to deliver, fewer problems, small things ([plan](plans/after-tryout.md)) | P1 | 11, 12 | to do |
-| After 12 | Clean and Detective, and the theme picker ([plan](plans/after-12-themes.md)) | P1 | 8, 12 | to do |
+| After 12 | Clean and Detective, and the theme picker ([plan](plans/after-12-themes.md)) | P1 | 8, 12 | done |
 | 13 | Full run on real data | P1 | 1 to 12, and the rows named "After" | to do |
 | 14 | JMeter logs and injector problems | P2 | 10 | to do |
 | 15 | Metrics CSV upload | P2 | 10 | to do |

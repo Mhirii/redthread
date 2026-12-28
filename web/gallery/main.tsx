@@ -377,7 +377,7 @@ function Gallery() {
       <Part name="Reconcile">
         <Reconciling />
       </Part>
-      <section aria-label="Fan">
+      <section aria-label="Fan" className="on-board">
         <Fanned />
       </section>
       <Part name="DropArea">
@@ -423,19 +423,19 @@ function Gallery() {
       <Part name="Slide">
         <Slides />
       </Part>
-      <section aria-label="TopBar" className="min-w-0">
+      <section aria-label="TopBar" className="on-board min-w-0">
         <Bar />
       </section>
-      <section aria-label="Card">
+      <section aria-label="Card" className="on-board">
         <Cards />
       </section>
-      <section aria-label="Problem">
+      <section aria-label="Problem" className="on-board">
         <Problems />
       </section>
-      <section aria-label="What the board says">
+      <section aria-label="What the board says" className="on-board">
         <Said />
       </section>
-      <section aria-label="Thread">
+      <section aria-label="Thread" className="on-board">
         <Threads />
       </section>
       <Toaster />

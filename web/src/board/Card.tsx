@@ -201,6 +201,9 @@ export function Card({ card, height, current = false, faded = false, id, tag }: 
           <Icon name="check" size={18} />
         </span>
       ) : null}
+      {state === "ruled_out" && card.status ? (
+        <span className="card-stamp">{card.status}</span>
+      ) : null}
       {stack ? <Stack {...stack} /> : null}
       {height === undefined ? null : <Short card={card} height={height} />}
     </article>

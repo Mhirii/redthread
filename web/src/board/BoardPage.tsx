@@ -1,7 +1,9 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useStore } from "zustand";
 
 import type { CampaignBoard } from "../api/board";
 import { useBoardState } from "../state/board";
+import { type Theme, themeStore } from "../state/theme";
 import { text } from "../text/en";
 import { LoadingScreen } from "../ui/LoadingScreen";
 import { BoardScreen, type Shown } from "./BoardScreen";
@@ -56,18 +58,20 @@ type Props = {
 };
 
 /** What decides how tall a card is. */
-const looksOf = ({ place: _place, runs: _runs, ...looks }: CardLook) => JSON.stringify(looks);
+const looksOf = ({ place: _place, runs: _runs, ...looks }: CardLook, theme: Theme) =>
+  JSON.stringify({ ...looks, theme });
 
 type Known = ReadonlyMap<string, { looks: string; height: number }>;
 
 export function BoardPage({ campaign, ...rest }: Props) {
   const [known, setKnown] = useState<Known>(new Map());
   const reset = useBoardState((state) => state.reset);
+  const theme = useStore(themeStore, (state) => state.theme);
   useEffect(() => reset, [reset]);
   const problems = lookAt(campaign);
   const cards = problems.flatMap((problem) => problem.cards);
   // Also one whose text has changed. It keeps its old height until then.
-  const unknown = cards.filter((card) => known.get(card.id)?.looks !== looksOf(card));
+  const unknown = cards.filter((card) => known.get(card.id)?.looks !== looksOf(card, theme));
   const measuring =
     unknown.length > 0 ? (
       <Measuring
@@ -75,7 +79,7 @@ export function BoardPage({ campaign, ...rest }: Props) {
         onMeasured={(found) => {
           const added = unknown.map((card) => {
             const height = found.get(card.id) ?? 0;
-            return [card.id, { looks: looksOf(card), height }] as const;
+            return [card.id, { looks: looksOf(card, theme), height }] as const;
           });
           setKnown(new Map([...known, ...added]));
         }}

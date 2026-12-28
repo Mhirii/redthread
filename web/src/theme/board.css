@@ -535,7 +535,7 @@
     stroke-width: calc(max(1, var(--pixel) * 0.8) * 2.4px);
   }
   .quiet-link[data-tone="good"] {
-    stroke: var(--good);
+    stroke: var(--on-board-good);
   }
   .quiet-link[data-tone="muted"] {
     stroke: var(--on-board-muted);
@@ -678,5 +678,255 @@
   .board[data-level="far"] .card[data-current],
   .board[data-level="far"] .card[data-current]:hover {
     box-shadow: 0 0 0 calc(var(--pixel) / var(--shrink) * 3px) var(--focus-on-board);
+  }
+
+  .card-stamp {
+    display: none;
+  }
+
+  /* Detective: the board is wood, and each kind of card is its own piece of paper. */
+  [data-theme="detective"] {
+    & .problem {
+      outline: calc(max(1, var(--pixel)) * 1.5px) dashed var(--border-group);
+      background-color: transparent;
+    }
+    & .problem-edit {
+      color: var(--on-board-muted);
+    }
+    & .problem-edit:hover {
+      color: var(--on-board);
+    }
+    /* It lies half on the wood. */
+    & .card-tag {
+      --tag: var(--on-board-muted);
+    }
+    & .card-tag[data-tone="good"] {
+      --tag: var(--on-board-good);
+    }
+    & .card-tag[data-tone="look"] {
+      --tag: var(--on-board-warning);
+    }
+    & .card-tag[data-tone="news"] {
+      --tag: var(--on-board-info);
+    }
+    & .card-spot::before {
+      background-color: var(--surface-board);
+    }
+    /* The files cover the links by themselves, and zoomed out they aren't there. */
+    & .card-spot:has(.stack)::before {
+      bottom: 43px;
+    }
+
+    & .card {
+      border: 0;
+      border-radius: var(--radius-s);
+      box-shadow: var(--shadow-card);
+    }
+    & .board .card:hover {
+      box-shadow:
+        var(--shadow-card),
+        0 0 0 1.5px var(--on-board-muted);
+    }
+    & .board .card[data-current],
+    & .board .card[data-current]:hover {
+      box-shadow:
+        var(--shadow-card),
+        0 0 0 calc(max(1, var(--pixel, 1)) * 3px) var(--focus-on-board);
+    }
+    & .card-top,
+    & .card-foot,
+    & .card-body,
+    & .card-without {
+      font-family: var(--font-card);
+      font-size: var(--text-base);
+      line-height: var(--text-base--line-height);
+    }
+    & .card-kind {
+      font-weight: 700;
+    }
+    & .card-title,
+    & .card-short-title {
+      font-family: var(--font-card);
+      font-weight: 700;
+    }
+
+    /* A clipping from a newspaper. */
+    & .card[data-kind="symptom"] {
+      padding-bottom: 16px;
+    }
+    & .card[data-kind="symptom"] .card-top {
+      padding-bottom: 4px;
+      border-bottom: 3px double var(--ink);
+    }
+    & .card-value {
+      font-family: var(--font-card);
+      font-size: var(--text-lg);
+      font-style: italic;
+      line-height: var(--text-lg--line-height);
+    }
+    & .card-amount {
+      font-style: normal;
+    }
+
+    /* An index card. Its text stands on the lines. */
+    & .card[data-kind="hypothesis"] {
+      --ruled: 22px;
+      background-image: repeating-linear-gradient(
+        transparent 0 calc(var(--ruled) - 1px),
+        color-mix(in srgb, var(--info) 22%, transparent) calc(var(--ruled) - 1px) var(--ruled)
+      );
+      background-position: 0 40px;
+      background-repeat: no-repeat;
+    }
+    & .card[data-kind="hypothesis"] :is(.card-title, .card-body, .card-short-title),
+    & .card[data-kind="change"] :is(.card-title, .card-short-title) {
+      font-family: var(--font-typed);
+      font-weight: 400;
+    }
+    & .card[data-kind="hypothesis"] :is(.card-body, .card-foot) {
+      margin-top: 0;
+      line-height: var(--ruled);
+    }
+
+    & .card[data-kind="root_cause"] :is(.card-title, .card-short-title) {
+      font-family: var(--font-title);
+      font-weight: var(--weight-title);
+    }
+    & .card[data-kind="root_cause"] .card-title {
+      font-size: var(--text-xl);
+      line-height: var(--text-xl--line-height);
+    }
+    & .card[data-kind="root_cause"][data-state="confirmed"] {
+      padding: 20px;
+      outline: 2px solid var(--cause);
+      outline-offset: -8px;
+    }
+    & .card[data-kind="root_cause"][data-state="confirmed"] .card-seal {
+      right: 14px;
+      bottom: 14px;
+    }
+
+    /* A tag with cut corners. The files hang below it, so only its paper is cut. */
+    & .card[data-kind="change"] {
+      padding-left: 32px;
+      background-color: transparent;
+      box-shadow: none;
+    }
+    & .card[data-kind="change"]::before {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background-color: var(--surface-change);
+      clip-path: polygon(16px 0, 100% 0, 100% 100%, 16px 100%, 0 calc(100% - 16px), 0 16px);
+      content: "";
+    }
+
+    /* Written by hand on a sticky note. */
+    & .card[data-kind="note"] {
+      background-color: var(--surface-note);
+    }
+    & .card[data-kind="open_question"] :is(.card-title, .card-short-title),
+    & .card[data-kind="note"] :is(.card-title, .card-body, .card-short-title) {
+      color: var(--ink-hand);
+      font-family: var(--font-hand);
+      font-size: var(--text-2xl);
+      font-weight: 400;
+      line-height: var(--text-2xl--line-height);
+    }
+
+    & .card[data-state="suggested"] {
+      padding: 16px 20px;
+      outline: 2px dashed var(--kind);
+      outline-offset: -7px;
+      background-color: var(--surface-hypothesis);
+      background-image: none;
+    }
+    & .card[data-state="suggested"]::before {
+      display: none;
+    }
+
+    & .card[data-state="ruled_out"] {
+      background-color: var(--surface-quiet);
+    }
+    & .card[data-state="ruled_out"] :is(.card-title, .card-short-title) {
+      text-decoration: none;
+    }
+    /* The stamp takes its place, and needs a little more room. */
+    & .card[data-state="ruled_out"] .card-foot {
+      margin-top: 14px;
+      visibility: hidden;
+    }
+    & .card-stamp {
+      position: absolute;
+      right: 12px;
+      bottom: 9px;
+      display: block;
+      padding: 4px 8px 0;
+      border: 2.5px solid var(--stamp);
+      border-radius: var(--radius-s);
+      color: var(--stamp);
+      font-family: var(--font-typed);
+      font-size: var(--text-lg);
+      line-height: var(--text-lg--line-height);
+      transform: rotate(-7deg);
+    }
+
+    & .stack {
+      border: 0;
+      border-radius: 0;
+      box-shadow: var(--shadow-card);
+      font-family: var(--font-card);
+      font-size: var(--text-base);
+    }
+    & .stack::before,
+    & .stack::after {
+      border-radius: 0;
+    }
+
+    & .board[data-level="mid"] .card {
+      padding-block: 12px;
+    }
+    & .board[data-level="mid"] .card[data-kind="hypothesis"] {
+      --ruled: 30px;
+      background-position: 0 36px;
+    }
+    /* Handwriting reaches out of its line, so a third one would show. */
+    & .board[data-level="mid"] .card[data-kind="note"] .card-short-title {
+      clip-path: inset(0 0 4px);
+    }
+
+    & .board[data-level="far"] .card {
+      outline: 0;
+      border-radius: var(--radius-s);
+      background-color: color-mix(in srgb, var(--kind) 58%, var(--surface-hypothesis));
+      background-image: none;
+    }
+    & .board[data-level="far"] .card::before {
+      display: none;
+    }
+    & .board[data-level="far"] .card[data-state="confirmed"] {
+      background-color: color-mix(in srgb, var(--kind) 78%, var(--surface-hypothesis));
+    }
+    & .board[data-level="far"] .card[data-kind="root_cause"][data-state="confirmed"] {
+      background-color: var(--thread);
+    }
+    & .board[data-level="far"] .card[data-state="ruled_out"],
+    & .board[data-level="far"] .card[data-kind="note"] {
+      background-color: color-mix(in srgb, var(--on-board) 30%, var(--surface-board));
+    }
+    & .board[data-level="far"] .card[data-state="suggested"],
+    & .board[data-level="far"] .card[data-kind="open_question"] {
+      border: calc(var(--pixel) / var(--shrink) * 1.8px) dashed
+        color-mix(in srgb, var(--kind) 45%, var(--surface-hypothesis));
+      background-color: transparent;
+      box-shadow: none;
+    }
+    & .board[data-level="far"] .card:hover {
+      box-shadow: 0 0 0 calc(var(--pixel) / var(--shrink) * 2px) var(--on-board);
+    }
+    & .board[data-level="far"] .card[data-current],
+    & .board[data-level="far"] .card[data-current]:hover {
+      box-shadow: 0 0 0 calc(var(--pixel) / var(--shrink) * 3px) var(--focus-on-board);
+    }
   }
 }

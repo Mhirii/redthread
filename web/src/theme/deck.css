@@ -77,6 +77,7 @@
 
   .slide {
     /* What the charts and the drawings take from a theme. */
+    --font-card: var(--font-deck);
     --ink: var(--deck-ink);
     --ink-muted: var(--deck-ink-muted);
     --border-soft: var(--deck-line);
