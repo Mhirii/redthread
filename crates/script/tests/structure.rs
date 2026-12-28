@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use common::*;
 use redthread_core::{
-    Check, Comparison, ElementKind, GroupLoad, LoadShape, Loops, OnError, Order, ResponsePart,
-    Setting, Stage,
+    Check, CheckedResults, Comparison, ElementKind, Expected, GroupLoad, LoadShape, Loops, OnError,
+    Order, QueryLanguage, ResponsePart, Setting, Stage,
 };
 use redthread_script::{Error, ProblemKind, Script};
 use redthread_testgen::{Scenario, generate, samples};
@@ -200,10 +200,32 @@ fn a_script_that_multiplies_is_refused() {
     }
     parts.push(module("start", &["Plan", "G", "P29"]));
     let plan = jmx(&[group("G", &parts)]);
-    assert!(matches!(
-        Script::new(&plan, &[]),
-        Err(Error::TooLarge { .. })
-    ));
+    assert!(matches!(Script::new(&plan, &[]), Err(Error::TooLarge)));
+}
+
+#[test]
+fn what_modules_repeat_has_a_limit_too() {
+    let many = |parts: &[String]| {
+        let modules = vec![module("m", &["Plan", "G", "Part"]); 500];
+        let plan = jmx(&[group(
+            "G",
+            &[vec![controller("Part", parts)], modules].concat(),
+        )]);
+        Script::new(&plan, &[])
+    };
+    assert!(many(&[request("a")]).is_ok());
+    // Nothing of these is kept, so counting what is kept isn't enough.
+    let properties = "<intProp name=\"a\">1</intProp>".repeat(50_000);
+    let timer = element("ConstantTimer", "t", &properties, &[]);
+    assert_eq!(many(&[timer]), Err(Error::TooLarge));
+    // Few elements with long texts.
+    let long = "x".repeat(500_000);
+    assert_eq!(many(&[request(&long)]), Err(Error::TooLarge));
+    let texts = format!(
+        "<collectionProp name=\"Asserion.test_strings\"><stringProp name=\"1\">{long}</stringProp></collectionProp>"
+    );
+    let check = element("ResponseAssertion", "check", &texts, &[]);
+    assert_eq!(many(&[check]), Err(Error::TooLarge));
 }
 
 #[test]
@@ -346,6 +368,8 @@ fn the_checks_of_the_sample() {
     assert_eq!(
         *check("Is JSON"),
         Check::Query {
+            language: QueryLanguage::JsonPath,
+            of: ResponsePart::Body,
             query: "$.ok".to_owned(),
             expected: None,
             negated: false
@@ -399,6 +423,7 @@ fn checks_written_in_other_ways() {
             "<stringProp name=\"SizeAssertion.size\">10</stringProp><intProp name=\"SizeAssertion.operator\">6</intProp>"
         ),
         [Check::Size {
+            of: ResponsePart::Whole,
             bytes: setting(10, "10"),
             order: Order::AtMost
         }]
@@ -409,9 +434,44 @@ fn checks_written_in_other_ways() {
             "<stringProp name=\"JSON_PATH\">$.a</stringProp><stringProp name=\"EXPECTED_VALUE\">x</stringProp><boolProp name=\"JSONVALIDATION\">true</boolProp><boolProp name=\"INVERT\">true</boolProp>"
         ),
         [Check::Query {
+            language: QueryLanguage::JsonPath,
+            of: ResponsePart::Body,
             query: "$.a".to_owned(),
-            expected: Some("x".to_owned()),
+            // JMeter's default.
+            expected: Some(Expected {
+                how: Comparison::Matches,
+                text: "x".to_owned()
+            }),
             negated: true
+        }]
+    );
+    assert_eq!(
+        checks(
+            "JMESPathAssertion",
+            "<stringProp name=\"JMES_PATH\">a[0].b</stringProp><stringProp name=\"EXPECTED_VALUE\">x</stringProp><boolProp name=\"JSONVALIDATION\">true</boolProp><boolProp name=\"ISREGEX\">false</boolProp>"
+        ),
+        [Check::Query {
+            language: QueryLanguage::JmesPath,
+            of: ResponsePart::Body,
+            query: "a[0].b".to_owned(),
+            expected: Some(Expected {
+                how: Comparison::Equals,
+                text: "x".to_owned()
+            }),
+            negated: false
+        }]
+    );
+    assert_eq!(
+        checks(
+            "XPath2Assertion",
+            "<stringProp name=\"XPath.xpath\">//a</stringProp><stringProp name=\"Assertion.scope\">variable</stringProp><stringProp name=\"Scope.variable\">page</stringProp>"
+        ),
+        [Check::Query {
+            language: QueryLanguage::XPath,
+            of: ResponsePart::Variable("page".to_owned()),
+            query: "//a".to_owned(),
+            expected: None,
+            negated: false
         }]
     );
     assert_eq!(checks("JSR223Assertion", ""), [Check::Script]);
@@ -421,6 +481,167 @@ fn checks_written_in_other_ways() {
     );
     assert_eq!(checks("!JSR223Assertion", ""), []);
     assert_eq!(checks("RegexExtractor", ""), []);
+}
+
+#[test]
+fn what_a_size_check_measures() {
+    let of = |properties: &str| {
+        let check = element("SizeAssertion", "c", properties, &[]);
+        let script = script(&[group(
+            "G",
+            &[element("HTTPSamplerProxy", "r", "", &[check])],
+        )]);
+        match &script.assertions[0].check {
+            Check::Size { of, .. } => of.clone(),
+            other => panic!("{other:?}"),
+        }
+    };
+    let field = |name: &str| {
+        of(&format!(
+            "<stringProp name=\"Assertion.test_field\">SizeAssertion.{name}</stringProp>"
+        ))
+    };
+    assert_eq!(field("response_network_size"), ResponsePart::Whole);
+    assert_eq!(field("response_data"), ResponsePart::Body);
+    assert_eq!(field("response_headers"), ResponsePart::Headers);
+    assert_eq!(field("response_code"), ResponsePart::Code);
+    assert_eq!(field("response_message"), ResponsePart::Message);
+    assert_eq!(
+        of(
+            "<stringProp name=\"Assertion.scope\">variable</stringProp><stringProp name=\"Scope.variable\">n</stringProp>"
+        ),
+        ResponsePart::Variable("n".to_owned())
+    );
+}
+
+/// The numbers are JMeter's, and so is what it does with ones that its window never writes.
+#[test]
+fn how_a_response_check_compares() {
+    let how = |kind: u32| {
+        let kind = format!("<intProp name=\"Assertion.test_type\">{kind}</intProp>");
+        let check = element("ResponseAssertion", "c", &kind, &[]);
+        let script = script(&[group(
+            "G",
+            &[element("HTTPSamplerProxy", "r", "", &[check])],
+        )]);
+        match script.assertions[0].check {
+            Check::Response {
+                how, negated, any, ..
+            } => (how, negated, any),
+            ref other => panic!("{other:?}"),
+        }
+    };
+    assert_eq!(how(1), (Comparison::Matches, false, false));
+    assert_eq!(how(2), (Comparison::Contains, false, false));
+    assert_eq!(how(8 + 4), (Comparison::Equals, true, false));
+    assert_eq!(how(16 + 32), (Comparison::Substring, false, true));
+    assert_eq!(how(0), (Comparison::Matches, false, false));
+    assert_eq!(how(2 + 8), (Comparison::Contains, false, false));
+}
+
+#[test]
+fn which_results_a_check_reads() {
+    let results = |scope: &str| {
+        let scope = format!("<stringProp name=\"Assertion.scope\">{scope}</stringProp>");
+        let check = element("DurationAssertion", "c", &scope, &[]);
+        script(&[group("G", &[check])]).assertions[0].results
+    };
+    assert_eq!(results(""), CheckedResults::Own);
+    assert_eq!(results("children"), CheckedResults::Nested);
+    assert_eq!(results("all"), CheckedResults::Both);
+}
+
+#[test]
+fn variables_come_from_everything_that_jmeter_reads() {
+    let variables = |class: &str, list: &[(&str, &str)]| {
+        let list: String = list
+            .iter()
+            .map(|(name, value)| format!("<elementProp name=\"{name}\" elementType=\"Argument\"><stringProp name=\"Argument.name\">{name}</stringProp><stringProp name=\"Argument.value\">{value}</stringProp></elementProp>"))
+            .collect();
+        element(
+            class,
+            "v",
+            &format!("<collectionProp name=\"Arguments.arguments\">{list}</collectionProp>"),
+            &[],
+        )
+    };
+    let threads = |name: &str| {
+        let threads =
+            format!("<stringProp name=\"ThreadGroup.num_threads\">${{{name}}}</stringProp>");
+        element("ThreadGroup", name, &threads, &[])
+    };
+    let part = |class: &str, name: &str, value: &str| {
+        element(class, name, "", &[variables("Arguments", &[(name, value)])])
+    };
+    let plan = jmx(&[
+        variables(
+            "Arguments",
+            &[("twice", "1"), ("twice", "2"), ("later", "1")],
+        ),
+        threads("twice"),
+        threads("later"),
+        threads("off"),
+        threads("fragment"),
+        threads("called"),
+        threads("included"),
+        threads("outside"),
+        variables("Arguments", &[("later", "3")]),
+        variables("!Arguments", &[("off", "4")]),
+        part("TestFragmentController", "fragment", "5"),
+        part("!GenericController", "called", "6"),
+        group(
+            "G",
+            &[module("m", &["Plan", "called"]), include("i", "Vars.JMX")],
+        ),
+    ]);
+    let files = [(
+        "vars.jmx".to_owned(),
+        jmx(&[
+            variables("Arguments", &[("outside", "7")]),
+            element(
+                "!TestFragmentController",
+                "F",
+                "",
+                &[variables("Arguments", &[("included", "8")])],
+            ),
+        ]),
+    )];
+    let script = Script::new(&plan, &files).unwrap();
+    assert_eq!(script.problems, []);
+    let values: Vec<Option<u32>> = script.load[..7]
+        .iter()
+        .map(|one| one.shape.as_ref().and_then(|shape| shape.threads.value))
+        .collect();
+    assert_eq!(
+        values,
+        [Some(1), Some(3), None, Some(5), Some(6), Some(8), None]
+    );
+}
+
+#[test]
+fn a_module_runs_its_target_in_place_of_what_it_holds() {
+    let with_child = |module: String| {
+        let (start, _) = module.split_once("<hashTree></hashTree>").unwrap();
+        format!("{start}<hashTree>{}</hashTree>", request("held"))
+    };
+    let script = script(&[group(
+        "G",
+        &[
+            controller("Part", &[request("a")]),
+            with_child(module("m", &["Plan", "G", "Part"])),
+        ],
+    )]);
+    assert_eq!(
+        enabled(&script),
+        [
+            "G",
+            "G > Part",
+            "G > Part > a",
+            "G > m",
+            "G > m > Part",
+            "G > m > Part > a"
+        ]
+    );
 }
 
 /// The script of both scenarios. The numbers are those of `script.rs` in `testgen`.

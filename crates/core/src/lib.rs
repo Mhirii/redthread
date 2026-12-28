@@ -13,7 +13,7 @@ pub use access::{NotAnId, ProjectId, Role, SessionId, UnknownRole, UserId, Works
 pub use board::*;
 pub use campaign::{BadName, MAX_NAME_LENGTH, RunKind, UnknownRunKind, clean_name};
 pub use script::{
-    Assertion, Check, Comparison, ElementKind, GroupLoad, LoadShape, Loops, OnError, Order,
-    ResponsePart, ScriptElement, Setting, Stage,
+    Assertion, Check, CheckedResults, Comparison, ElementKind, Expected, GroupLoad, LoadShape,
+    Loops, OnError, Order, QueryLanguage, ResponsePart, ScriptElement, Setting, Stage,
 };
 pub use time::{EndBeforeStart, Millis, TimeWindow, Timestamp};

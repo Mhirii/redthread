@@ -7,12 +7,16 @@ use redthread_ingest::jmx::{Element, Jmx, Property, Value};
 use sha2::{Digest, Sha256};
 
 use crate::Error;
-use crate::assertions::check;
+use crate::assertions::{check, is_assertion, results};
 use crate::load::load;
 use crate::variables::Variables;
 
 /// Modules that run modules can multiply a small file without end.
 const MOST_ELEMENTS: usize = 1_000_000;
+/// Elements visited, whether they are kept or not, and their properties.
+const MOST_VISITS: usize = 20_000_000;
+/// Bytes of the names and texts that are kept.
+const MOST_TEXT: usize = 200_000_000;
 /// Each level takes room on the stack.
 const MOST_LEVELS: usize = 200;
 /// Names compared while looking for what modules point to.
@@ -56,8 +60,12 @@ impl Script {
             included,
             hashes: HashMap::new(),
             running: Vec::new(),
+            visits: 0,
+            text: 0,
             comparisons: 0,
-            variables: Variables::of(&jmx.elements),
+            variables: Variables::default(),
+            groups: Vec::new(),
+            checks: Vec::new(),
             script: Self {
                 elements: Vec::new(),
                 load: Vec::new(),
@@ -69,11 +77,12 @@ impl Script {
             id: first_id(&hash(&jmx.elements)),
             parent: None,
             enabled: true,
+            read: true,
             called: false,
             level: 0,
         };
         builder.children(&jmx.elements, place)?;
-        Ok(builder.script)
+        Ok(builder.finish())
     }
 }
 
@@ -115,6 +124,9 @@ struct Place {
     id: ElementId,
     parent: Option<ElementId>,
     enabled: bool,
+    /// Nothing around it is switched off. A test fragment isn't run where it is, but JMeter does
+    /// read the variables in it.
+    read: bool,
     /// A module points here, so it runs even when it is switched off or a fragment.
     called: bool,
     level: usize,
@@ -127,12 +139,33 @@ struct Builder<'a> {
     hashes: HashMap<usize, [u8; 32]>,
     /// The modules and files being followed, outermost first.
     running: Vec<*const Element>,
+    visits: usize,
+    text: usize,
     comparisons: usize,
     variables: Variables<'a>,
+    /// The enabled thread groups and assertions. A variable they use can be defined after them.
+    groups: Vec<(ElementId, &'a Element)>,
+    checks: Vec<(Option<ElementId>, &'a Element)>,
     script: Script,
 }
 
 impl<'a> Builder<'a> {
+    fn finish(self) -> Script {
+        let mut script = self.script;
+        for (id, group) in self.groups {
+            script.load.push(load(id, group, &self.variables));
+        }
+        for (on, element) in self.checks {
+            script.assertions.push(Assertion {
+                name: element.name.clone(),
+                on,
+                results: results(element),
+                check: check(element, &self.variables),
+            });
+        }
+        script
+    }
+
     fn children(&mut self, elements: &'a [Element], place: Place) -> Result<(), Error> {
         for (index, element) in elements.iter().enumerate() {
             let id = next_id(place.id, &(index as u64).to_le_bytes());
@@ -142,12 +175,20 @@ impl<'a> Builder<'a> {
     }
 
     fn element(&mut self, element: &'a Element, place: Place) -> Result<(), Error> {
+        self.visit(1 + element.properties.len())?;
         let class = class(element);
-        let enabled =
-            place.enabled && (place.called || (element.enabled && class != Class::Fragment));
+        let on = place.called || element.enabled;
+        let place = Place {
+            read: place.read && on,
+            ..place
+        };
+        let enabled = place.enabled && on && (place.called || class != Class::Fragment);
         let kind = match class {
             Class::Other => return self.other(element, place),
             Class::Plan => {
+                if let Some(own) = element.property("TestPlan.user_defined_variables") {
+                    self.define(own.properties(), place)?;
+                }
                 return self.children(&element.children, Place { enabled, ..place });
             }
             // A module can point to a whole thread group, and runs it as a controller.
@@ -165,11 +206,10 @@ impl<'a> Builder<'a> {
             });
         }
         if kind == ElementKind::ThreadGroup && enabled {
-            self.script
-                .load
-                .push(load(place.id, element, &self.variables));
+            self.room(size(&element.properties))?;
+            self.groups.push((place.id, element));
         }
-        self.room()?;
+        self.room(element.name.len())?;
         self.script.elements.push(ScriptElement {
             id: place.id,
             parent: place.parent,
@@ -184,37 +224,62 @@ impl<'a> Builder<'a> {
             enabled,
             called: false,
             level: place.level + 1,
+            ..place
         };
-        self.children(&element.children, inside)?;
-        match class {
-            Class::Module if enabled => self.module(element, inside),
-            Class::Include if enabled => self.include(element, inside),
-            _ => Ok(()),
-        }
+        let run = match class {
+            Class::Module if enabled => Self::module,
+            Class::Include if enabled => Self::include,
+            _ => return self.children(&element.children, inside),
+        };
+        // JMeter puts what they run in place of what they hold.
+        let replaced = Place {
+            enabled: false,
+            read: false,
+            ..inside
+        };
+        self.children(&element.children, replaced)?;
+        run(self, element, inside)
     }
 
-    fn other(&mut self, element: &Element, place: Place) -> Result<(), Error> {
-        if place.enabled
-            && element.enabled
-            && let Some(check) = check(element, &self.variables)
-        {
-            self.room()?;
-            self.script.assertions.push(Assertion {
-                name: element.name.clone(),
-                on: place.parent,
-                check,
-            });
+    fn other(&mut self, element: &'a Element, place: Place) -> Result<(), Error> {
+        if element.short_class() == "Arguments" {
+            self.define(&element.properties, place)?;
+        }
+        if place.enabled && element.enabled && is_assertion(element) {
+            self.room(element.name.len() + size(&element.properties))?;
+            self.checks.push((place.parent, element));
         }
         Ok(())
     }
 
-    fn room(&self) -> Result<(), Error> {
-        if self.script.elements.len() + self.script.assertions.len() < MOST_ELEMENTS {
+    /// The variables of an element that holds `Arguments.arguments`.
+    fn define(&mut self, holder: &'a [Property], place: Place) -> Result<(), Error> {
+        let list = holder
+            .iter()
+            .find(|property| property.name == "Arguments.arguments")
+            .map_or(&[][..], |list| list.value.properties());
+        self.visit(list.len())?;
+        if place.read {
+            self.variables.add(list);
+        }
+        Ok(())
+    }
+
+    fn visit(&mut self, count: usize) -> Result<(), Error> {
+        self.visits += count;
+        if self.visits > MOST_VISITS {
+            return Err(Error::TooLarge);
+        }
+        Ok(())
+    }
+
+    fn room(&mut self, text: usize) -> Result<(), Error> {
+        self.text += text;
+        let elements = self.script.elements.len() + self.checks.len();
+        if elements < MOST_ELEMENTS && self.text <= MOST_TEXT {
             Ok(())
         } else {
-            Err(Error::TooLarge {
-                limit: MOST_ELEMENTS,
-            })
+            Err(Error::TooLarge)
         }
     }
 
@@ -256,9 +321,7 @@ impl<'a> Builder<'a> {
             };
             self.comparisons += elements.len();
             if self.comparisons > MOST_COMPARISONS {
-                return Err(Error::TooLarge {
-                    limit: MOST_ELEMENTS,
-                });
+                return Err(Error::TooLarge);
             }
             // Last first, so the first one found is the last one of the script.
             for element in elements {
@@ -281,9 +344,14 @@ impl<'a> Builder<'a> {
     fn include(&mut self, element: &'a Element, place: Place) -> Result<(), Error> {
         let wanted = element.text("IncludeController.includepath").map(file_name);
         let included = self.included;
-        let position = included
-            .iter()
-            .position(|(name, _)| wanted == Some(file_name(name)));
+        let named = |same: fn(&str, &str) -> bool| {
+            let fits = |(name, _): &(String, Jmx)| {
+                wanted.is_some_and(|wanted| same(wanted, file_name(name)))
+            };
+            included.iter().position(fits)
+        };
+        // Written on Windows, where both are the same file.
+        let position = named(|a, b| a == b).or_else(|| named(str::eq_ignore_ascii_case));
         let Some(position) = position else {
             self.problem(place.id, ProblemKind::MissingFile);
             return Ok(());
@@ -336,8 +404,20 @@ fn fragment(elements: &[Element]) -> Option<&Element> {
     None
 }
 
+/// About how much room the texts of these take.
+fn size(properties: &[Property]) -> usize {
+    let one = |property: &Property| {
+        let value = match &property.value {
+            Value::Text(text) => text.len(),
+            value => size(value.properties()),
+        };
+        size_of::<String>() + value
+    };
+    properties.iter().map(one).sum()
+}
+
 fn file_name(path: &str) -> &str {
-    path.rsplit(['/', '\\']).next().unwrap_or(path)
+    path.trim().rsplit(['/', '\\']).next().unwrap_or(path)
 }
 
 /// The same script gives the same IDs each time it is read, and a changed one gives others.

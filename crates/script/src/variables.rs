@@ -1,9 +1,9 @@
 //! Values that the script itself gives to its variables.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use redthread_core::Setting;
-use redthread_ingest::jmx::{Element, Property, REMOVED};
+use redthread_ingest::jmx::{Property, REMOVED};
 
 use crate::names::{Piece, pieces};
 
@@ -16,36 +16,15 @@ const LENGTH: usize = 10_000;
 pub(crate) struct Variables<'a>(HashMap<&'a str, &'a str>);
 
 impl<'a> Variables<'a> {
-    /// From the test plan and every enabled User Defined Variables element. JMeter reads them
-    /// all before the test starts, wherever they are, and the last value of a name stays.
-    pub(crate) fn of(elements: &'a [Element]) -> Self {
-        let mut variables = Self::default();
-        variables.collect(elements);
-        variables
-    }
-
-    fn collect(&mut self, elements: &'a [Element]) {
-        for element in elements.iter().filter(|element| element.enabled) {
-            match element.short_class() {
-                "TestPlan" => {
-                    if let Some(own) = element.property("TestPlan.user_defined_variables") {
-                        self.add(own.properties());
-                    }
-                }
-                "Arguments" => self.add(&element.properties),
-                _ => {}
-            }
-            self.collect(&element.children);
-        }
-    }
-
-    fn add(&mut self, properties: &'a [Property]) {
-        let list = properties
-            .iter()
-            .find(|property| property.name == "Arguments.arguments");
-        for one in list.map_or(&[][..], |list| list.value.properties()) {
+    /// Adds one list. JMeter reads them all before the test starts, wherever they are, and the
+    /// last list with a name wins. In a list, the first one does.
+    pub(crate) fn add(&mut self, list: &'a [Property]) {
+        let mut own = HashSet::new();
+        for one in list {
             let value = one.value.text("Argument.value").unwrap_or_default();
-            if let Some(name) = one.value.text("Argument.name") {
+            if let Some(name) = one.value.text("Argument.name")
+                && own.insert(name)
+            {
                 self.0.insert(name, value);
             }
         }
@@ -67,7 +46,7 @@ impl<'a> Variables<'a> {
                 Piece::Reference(inside) => {
                     let value = match inside.strip_prefix("__") {
                         Some(call) => default(call)?,
-                        None => self.0.get(inside.trim())?,
+                        None => self.0.get(inside)?,
                     };
                     whole.push_str(&self.expand(value, depth, steps)?);
                 }
@@ -98,7 +77,8 @@ fn default(call: &str) -> Option<&str> {
     match function {
         // JMeter's own default is 1.
         "P" => Some(arguments.get(1).copied().unwrap_or("1")),
-        // Its second argument is the variable that keeps the value.
+        // Its second argument is the variable that keeps the value. Without a third one it gives
+        // the property's name, which says nothing.
         "property" => arguments.get(2).copied(),
         _ => None,
     }
@@ -152,6 +132,7 @@ mod tests {
             ("${__property(threads)}", None),
             ("${__Random(1,5)}", None),
             ("${unknown}", None),
+            ("${ users }", None),
             ("${me}", None),
             ("${twice}", None),
             ("${secret}", None),

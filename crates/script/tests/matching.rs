@@ -43,13 +43,13 @@ fn scenario(scenario: Scenario, layout: Layout) -> Result<(), Box<dyn std::error
     let mut products = BTreeMap::new();
     for ((label, answer), truth) in answers.iter().zip(&truth) {
         let id = match answer {
-            Match::Matched(id) => id,
-            Match::Guessed(id) => {
+            Match::Matched(id) | Match::Guessed(id) => {
                 let is_transaction = |one: &ScriptElement| {
                     one.id == *id && matches!(one.kind, ElementKind::Transaction { .. })
                 };
                 let kind = script.elements.iter().any(is_transaction);
-                assert!(ambiguous(label, kind), "{label} can only be one element");
+                let guessed = matches!(answer, Match::Guessed(_));
+                assert_eq!(guessed, ambiguous(label, kind), "{label}");
                 id
             }
             Match::Unmatched(reason) => panic!("{label}: {reason:?}"),
@@ -380,8 +380,155 @@ fn a_transaction_and_a_request_with_the_same_name() {
         "timeStamp,elapsed,label,threadName,success\n{0},5,Search,{T},true\n{0},7,Search,{T},true\n",
         1_770_000_000_000_i64
     );
-    let paths = found(&script, file.as_bytes());
-    assert!(paths[0].ends_with("Buyers > Search > Search"), "{paths:?}");
+    assert_eq!(
+        found(&script, file.as_bytes()),
+        ["~Buyers > Search > Search", "~Buyers > Search"]
+    );
+}
+
+#[test]
+fn transactions_with_the_same_name() {
+    let script = script(&[group(
+        "Buyers",
+        &[
+            transaction("Shop", &[request("login")]),
+            transaction("Shop", &[request("pay")]),
+        ],
+    )]);
+    let elements = |lines: &[Line]| {
+        let (answers, _) = run(&script, csv(lines).as_bytes());
+        let place = |(_, answer): &(String, Match)| {
+            let (Match::Matched(id) | Match::Guessed(id)) = answer else {
+                panic!("{answer:?}")
+            };
+            script.elements.iter().position(|one| one.id == *id)
+        };
+        answers.iter().filter_map(place).collect::<Vec<_>>()
+    };
+    let (first, login, second, pay) = (1, 2, 3, 4);
+    let lines = [
+        (0, 5, "login", T),
+        (0, 5, "T:Shop", T),
+        (10, 5, "pay", T),
+        (10, 5, "T:Shop", T),
+    ];
+    assert_eq!(elements(&lines), [login, first, pay, second]);
+    assert_eq!(elements(&lines[2..]), [pay, second]);
+    // The second one ran without its request.
+    let lines = [
+        (0, 5, "login", T),
+        (0, 5, "T:Shop", T),
+        (10, 0, "T:Shop", T),
+    ];
+    assert_eq!(elements(&lines), [login, first, second]);
+}
+
+#[test]
+fn a_transaction_in_one_of_the_same_name() {
+    let nested = |kind: fn(&str, &[String]) -> String, lines: &[Line]| {
+        let inner = kind("Shop", &[request("ping")]);
+        let script = script(&[group("Buyers", &[kind("Shop", &[inner])])]);
+        found(&script, csv(lines).as_bytes())
+    };
+    let ping = (0, 5, "ping", T);
+    assert_eq!(
+        nested(
+            transaction,
+            &[ping, (0, 5, "T:Shop", T), (0, 6, "T:Shop", T)]
+        ),
+        [
+            "Buyers > Shop > Shop > ping",
+            "~Buyers > Shop > Shop",
+            "~Buyers > Shop"
+        ]
+    );
+    assert_eq!(
+        nested(parent, &[(0, 6, "T:Shop", T), (0, 5, "T:Shop", T), ping]),
+        [
+            "~Buyers > Shop",
+            "~Buyers > Shop > Shop",
+            "Buyers > Shop > Shop > ping"
+        ]
+    );
+}
+
+#[test]
+fn one_of_two_transactions_has_a_parent_sample() {
+    let script = script(&[group(
+        "Buyers",
+        &[
+            parent("Shop", &[request("ping")]),
+            controller("Then", &[transaction("Shop", &[request("ping")])]),
+        ],
+    )]);
+    let file = csv(&[(0, 5, "ping", T), (0, 5, "T:Shop", T)]);
+    assert_eq!(
+        found(&script, file.as_bytes()),
+        ["~Buyers > Then > Shop > ping", "~Buyers > Then > Shop"]
+    );
+}
+
+#[test]
+fn a_request_outside_the_transaction_around_it() {
+    let script = script(&[group(
+        "Buyers",
+        &[
+            transaction("A", &[request("ping")]),
+            controller("Alone", &[request("ping")]),
+            transaction("B", &[request("x")]),
+        ],
+    )]);
+    // It took no time, so it could be in B too.
+    let file = csv(&[(0, 0, "ping", T), (0, 5, "x", T), (0, 5, "T:B", T)]);
+    assert_eq!(found(&script, file.as_bytes())[0], "~Buyers > Alone > ping");
+}
+
+#[test]
+fn rows_without_a_thread_name() {
+    let script = script(&[group(
+        "Buyers",
+        &[
+            request("Item ${id}"),
+            request("Item ${id} details"),
+            request("a"),
+        ],
+    )]);
+    let file = csv(&[
+        (0, 5, "Item 5 details", ""),
+        (0, 5, "Item 5", ""),
+        (0, 5, "a", ""),
+        (0, 5, "b", ""),
+    ]);
+    assert_eq!(
+        found(&script, file.as_bytes()),
+        [
+            "~Buyers > Item ${id} details",
+            "Buyers > Item ${id}",
+            "Buyers > a",
+            "UnknownName"
+        ]
+    );
+}
+
+#[test]
+fn very_long_labels_are_cut_in_the_list() {
+    let script = script(&[group("Buyers", &[request("a")])]);
+    let long = "é".repeat(5_000);
+    let thread = format!("Buyers {long} 1-1");
+    let file = csv(&[(0, 5, long.as_str(), T), (0, 5, "a", thread.as_str())]);
+    let (answers, totals) = run(&script, file.as_bytes());
+    assert_eq!(totals.unmatched_labels[0].label.len(), 1_000);
+    // A thread name of that length is ignored.
+    assert!(matches!(answers[1].1, Match::Matched(_)));
+}
+
+#[test]
+fn an_exact_name_after_a_thousand_patterns() {
+    let mut requests = vec![request("a${x}"); 1_200];
+    requests.push(request("abc${x}"));
+    let script = script(&[group("Buyers", &requests)]);
+    let file = csv(&[(0, 5, "abcd", T)]);
+    assert_eq!(found(&script, file.as_bytes()), ["~Buyers > abc${x}"]);
 }
 
 #[test]

@@ -284,11 +284,23 @@ pub struct LoadShape {
 
 pub enum Loops { Forever, Times(u32) }
 
-/// What the script checks: a response, its time or size, a query, or a script of its own.
 pub struct Assertion {
     pub name: String,
     pub on: Option<ElementId>, // every request under it, or None for the whole test plan
+    pub results: CheckedResults,
     pub check: Check,
+}
+
+/// The nested ones are redirects, embedded resources, or what a parent sample holds.
+pub enum CheckedResults { Own, Nested, Both }
+
+pub enum Check {
+    Response { of: ResponsePart, how: Comparison, negated: bool, any: bool, texts: Vec<String> },
+    Duration { at_most: Setting<Duration> },
+    Size { of: ResponsePart, bytes: Setting<u64>, order: Order },
+    Query { language: QueryLanguage, of: ResponsePart, query: String, expected: Option<Expected>, negated: bool },
+    Script,
+    Other(String),
 }
 
 /// How we know something. Anything but Static and Human is shown as a guess

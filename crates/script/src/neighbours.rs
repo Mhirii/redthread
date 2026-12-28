@@ -36,10 +36,13 @@ pub(crate) fn decide(nodes: &[Node], held: &[Held], last: Option<u32>) -> Vec<u3
     let mut costs: Vec<(u32, u64)> = last.map(|node| (node, 0)).into_iter().collect();
     let mut from: Vec<Vec<usize>> = Vec::with_capacity(requests.len());
     for &at in &requests {
-        let covering: Vec<&Held> = transactions
+        let covering: Vec<Covering> = transactions
             .iter()
             .filter(|&&transaction| covers(nodes, held, transaction, at))
-            .map(|&transaction| &held[transaction])
+            .map(|&transaction| Covering {
+                found: &held[transaction].found,
+                first: transaction < at,
+            })
             .collect();
         let candidates = &held[at].found.candidates;
         let steps = steps(&costs, candidates.iter().map(|one| one.node), around);
@@ -73,7 +76,10 @@ pub(crate) fn decide(nodes: &[Node], held: &[Held], last: Option<u32>) -> Vec<u3
                     let position = found
                         .candidates
                         .binary_search_by_key(&transaction, |one| one.node);
-                    if let Ok(position) = position {
+                    let first = at < request;
+                    if let Ok(position) = position
+                        && nodes[transaction as usize].parent_sample == first
+                    {
                         votes[position] += 1;
                     }
                 }
@@ -82,12 +88,23 @@ pub(crate) fn decide(nodes: &[Node], held: &[Held], last: Option<u32>) -> Vec<u3
         let before = at.checked_sub(1).map(|before| chosen[before]).or(last);
         let before: Vec<(u32, u64)> = before.map(|node| (node, 0)).into_iter().collect();
         let steps = steps(&before, found.candidates.iter().map(|one| one.node), around);
+        // Of several around the row before, the closest one ends first.
+        let inside = at
+            .checked_sub(1)
+            .filter(|&row| covers(nodes, held, at, row));
+        let ending: Vec<u32> = inside
+            .map(|row| transactions_around(nodes, chosen[row]).collect())
+            .unwrap_or_default();
         let costs: Vec<(u32, u64)> = found
             .candidates
             .iter()
             .zip(steps)
             .zip(votes)
             .map(|((one, (_, cost)), votes)| {
+                let up = ending
+                    .iter()
+                    .position(|&transaction| transaction == one.node);
+                let cost = up.map_or(cost, |levels| levels as u64);
                 let missing = (requests.len() - votes) as u64;
                 (one.node, cost + 16 * around * missing)
             })
@@ -161,17 +178,29 @@ fn steps(
     steps
 }
 
-/// Whether the request ran inside the transaction, from their rows alone.
-fn covers(nodes: &[Node], held: &[Held], transaction: usize, request: usize) -> bool {
+/// The row of a transaction around another row.
+struct Covering<'a> {
+    found: &'a Found,
+    /// It comes before that row.
+    first: bool,
+}
+
+impl Covering<'_> {
+    fn can_be(&self, nodes: &[Node], transaction: u32) -> bool {
+        nodes[transaction as usize].parent_sample == self.first && self.found.holds(transaction)
+    }
+}
+
+/// Whether a row ran inside a transaction, from the rows alone. The transaction's comes first
+/// with a parent sample, and last without.
+fn covers(nodes: &[Node], held: &[Held], transaction: usize, row: usize) -> bool {
     let around = &held[transaction];
-    let inside = &held[request];
-    let first = nodes[around.found.candidates[0].node as usize].parent_sample;
+    let inside = &held[row];
+    let first = transaction < row;
     inside.start >= around.start
-        && if first {
-            transaction < request && inside.end <= around.end
-        } else {
-            request < transaction
-        }
+        && (!first || inside.end <= around.end)
+        && (around.found.candidates.iter())
+            .any(|one| nodes[one.node as usize].parent_sample == first)
 }
 
 fn transactions_around(nodes: &[Node], node: u32) -> impl Iterator<Item = u32> {
@@ -182,13 +211,16 @@ fn transactions_around(nodes: &[Node], node: u32) -> impl Iterator<Item = u32> {
 
 /// How many transactions disagree: those around the row that aren't around the element, and the
 /// reverse.
-fn mismatches(nodes: &[Node], node: u32, covering: &[&Held]) -> u64 {
+fn mismatches(nodes: &[Node], node: u32, covering: &[Covering]) -> u64 {
     let strangers = covering
         .iter()
-        .filter(|one| !transactions_around(nodes, node).any(|around| one.found.holds(around)))
+        .filter(|one| !transactions_around(nodes, node).any(|around| one.can_be(nodes, around)))
         .count();
+    let known = |around: &u32| covering.iter().any(|one| one.can_be(nodes, *around));
+    let levels = transactions_around(nodes, node).count();
     let absent = transactions_around(nodes, node)
-        .count()
-        .saturating_sub(covering.len());
-    (strangers + absent) as u64
+        .filter(|around| !known(around))
+        .count();
+    // Two transactions of one name need two rows.
+    (strangers + absent.max(levels.saturating_sub(covering.len()))) as u64
 }

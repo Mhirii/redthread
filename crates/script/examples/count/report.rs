@@ -97,6 +97,8 @@ const KNOWN: [&str; 81] = [
     "XPathExtractor",
 ];
 
+const MOST_NAMES: usize = 1_000_000;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Kind {
     Jtl,
@@ -223,7 +225,9 @@ fn in_zip(path: &Path) -> Option<Kind> {
         .filter(|name| !name.ends_with('/') && !name.starts_with("__MACOSX/"));
     let only = files.next()?;
     let single = files.next().is_none();
-    kind_of(Path::new(only.as_ref())).filter(|_| single)
+    // Compressed twice isn't read.
+    let only = Path::new(only.as_ref());
+    kind_of(only).filter(|_| single && !is(only, "gz"))
 }
 
 fn describe(number: usize, plan: &Jmx, script: &Script, out: &mut impl Write) -> io::Result<()> {
@@ -365,7 +369,7 @@ fn results(
     )?;
     writeln!(
         out,
-        "  Different labels: {}, threads: {}",
+        "  Different labels: {}, threads: {}. Counting stops at {MOST_NAMES}.",
         rows.labels.len(),
         rows.threads.len()
     )?;
@@ -387,6 +391,7 @@ fn results(
         matched(number, script, &labels, &reasons, out)?;
     }
     match best {
+        _ if summary.rows == 0 => Ok(()),
         Some((unmatched, _, _)) if unmatched == summary.rows => {
             writeln!(out, "  Fits none of the JMX files.")
         }
@@ -462,7 +467,9 @@ fn read<'a>(
             RowKind::Unknown => rows.unknown += 1,
         }
         remember(&mut rows.labels, row.label);
-        remember(&mut rows.threads, row.thread.unwrap_or_default());
+        if let Some(thread) = row.thread {
+            remember(&mut rows.threads, thread);
+        }
         for Attempt {
             matcher, reasons, ..
         } in &mut attempts
@@ -475,7 +482,7 @@ fn read<'a>(
 }
 
 fn remember(names: &mut HashSet<String>, name: &str) {
-    if names.len() < 1_000_000 && !names.contains(name) {
+    if names.len() < MOST_NAMES && !names.contains(name) {
         names.insert(name.to_owned());
     }
 }

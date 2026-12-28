@@ -95,7 +95,18 @@ pub struct Assertion {
     /// It applies to this request, or to every request under this element. `None` is the whole
     /// test plan.
     pub on: Option<ElementId>,
+    pub results: CheckedResults,
     pub check: Check,
+}
+
+/// Which results of a request a check reads. The nested ones are its redirects and embedded
+/// resources, or the requests of a transaction with a parent sample.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CheckedResults {
+    Own,
+    Nested,
+    Both,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -111,16 +122,21 @@ pub enum Check {
         texts: Vec<String>,
     },
     Duration {
+        /// JMeter checks nothing when it is 0.
         at_most: Setting<Duration>,
     },
     Size {
+        /// A variable holds the size itself.
+        of: ResponsePart,
         bytes: Setting<u64>,
         order: Order,
     },
-    /// A JSON or XPath query, and the value it must give.
+    /// It passes when the query finds something, or the expected value if there is one.
     Query {
+        language: QueryLanguage,
+        of: ResponsePart,
         query: String,
-        expected: Option<String>,
+        expected: Option<Expected>,
         negated: bool,
     },
     /// Decided by a script.
@@ -129,9 +145,25 @@ pub enum Check {
     Other(String),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum QueryLanguage {
+    JsonPath,
+    JmesPath,
+    XPath,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Expected {
+    pub how: Comparison,
+    pub text: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ResponsePart {
+    /// Headers and body, as they came over the network.
+    Whole,
     Body,
     Code,
     Message,

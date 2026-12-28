@@ -18,8 +18,10 @@ use crate::structure::Script;
 const HELD: usize = 256;
 const HELD_TOTAL: usize = 1_000_000;
 const THREADS: usize = 100_000;
-/// Different labels remembered with their elements.
-const LABELS: usize = 100_000;
+/// Labels remembered with their elements, counted with the elements.
+const KNOWN: usize = 1_000_000;
+/// Labels and thread names above this many bytes would fill the memory. No real one gets there.
+const LONGEST: usize = 1_000;
 /// Elements considered for one label.
 const CANDIDATES: usize = 1_000;
 /// Different unmatched labels that are listed.
@@ -53,7 +55,7 @@ pub struct Labels {
     pub matched: u64,
     pub guessed: u64,
     pub unmatched: u64,
-    /// At most 1,000 different ones, those with the most rows first.
+    /// At most 1,000 different ones, those with the most rows first. Each is cut at 1,000 bytes.
     pub unmatched_labels: Vec<UnmatchedLabel>,
     /// Unmatched rows whose label isn't listed.
     pub unlisted: u64,
@@ -136,6 +138,9 @@ pub(crate) struct Found {
     pub(crate) candidates: Vec<Candidate>,
     /// Their names are only variables, so they can give any label.
     open: bool,
+    /// More elements can give it: those of the other kind when the row doesn't say what it is,
+    /// or those above the limit.
+    more: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -148,9 +153,15 @@ pub(crate) struct Candidate {
 impl Found {
     pub(crate) fn sure(&self) -> Option<u32> {
         match self.candidates[..] {
-            [only] if !self.open => Some(only.node),
+            [only] if !self.open && !self.more => Some(only.node),
             _ => None,
         }
+    }
+
+    /// The likeliest one when nothing around the row can tell.
+    fn first(&self) -> u32 {
+        let close = self.candidates.iter().find(|one| !one.loose);
+        close.unwrap_or(&self.candidates[0]).node
     }
 
     pub(crate) fn holds(&self, node: u32) -> bool {
@@ -176,10 +187,10 @@ pub struct Matcher {
     nodes: Vec<Node>,
     groups: Vec<Group>,
     disabled: Names,
-    /// The groups that a thread name can mean, each set once.
+    /// The groups that a thread name can mean, each set once. The first one is all of them.
     scopes: Vec<Vec<u32>>,
     known: HashMap<(usize, Kind), HashMap<String, Lookup>>,
-    known_labels: usize,
+    known_size: usize,
     threads: HashMap<String, Thread>,
     held: usize,
     /// Rows of each node.
@@ -197,7 +208,7 @@ impl Matcher {
             disabled: Names::default(),
             scopes: Vec::new(),
             known: HashMap::new(),
-            known_labels: 0,
+            known_size: 0,
             threads: HashMap::new(),
             held: 0,
             rows: Vec::new(),
@@ -233,6 +244,9 @@ impl Matcher {
             around.insert(element.id, inside);
         }
         matcher.rows = vec![0; matcher.nodes.len()];
+        matcher
+            .scopes
+            .push((0..position(matcher.groups.len())).collect());
         matcher
     }
 
@@ -285,14 +299,10 @@ impl Matcher {
     }
 
     pub fn row(&mut self, number: u64, row: &Row, each: &mut impl FnMut(u64, Match)) {
-        let Some(name) = row.thread else {
+        let Some(name) = row.thread.filter(|name| name.len() <= LONGEST) else {
             // Nothing tells which rows are its neighbours, so the first element has to do.
-            let scope = self.scope(None);
-            match self.look_up(scope, row, None) {
-                Ok(found) => {
-                    let first = found.candidates[0].node;
-                    self.settle(number, first, found.sure().is_some(), each);
-                }
+            match self.look_up(0, row, None) {
+                Ok(found) => self.settle(number, found.first(), found.sure().is_some(), each),
                 Err(reason) => self.unmatched(number, row.label, reason, each),
             }
             return;
@@ -303,7 +313,7 @@ impl Matcher {
                 self.threads.clear();
             }
             let thread = Thread {
-                scope: self.scope(Some(name)),
+                scope: self.scope(name),
                 held: Vec::new(),
                 last: None,
             };
@@ -354,6 +364,8 @@ impl Matcher {
         } else if thread.held.is_empty()
             && !first
             && let Some(node) = sure
+            // In a transaction, it shows which one ends after it.
+            && self.nodes[node as usize].transaction.is_none()
         {
             if found.kind == Kind::Request || thread.last.is_none() {
                 thread.last = Some(node);
@@ -394,41 +406,34 @@ impl Matcher {
         self.labels
     }
 
-    /// The groups that a thread name can mean. Without a name, all of them.
-    fn scope(&mut self, thread: Option<&str>) -> usize {
-        let all = 0..position(self.groups.len());
-        let groups = match thread {
-            None => all.collect(),
-            Some(thread) => {
-                // `<injector>-<group name> <group number>-<thread number>`
-                let digits = |text: &str| text.parse::<u32>().ok();
-                let split = thread.rsplit_once(' ').and_then(|(name, numbers)| {
-                    let (group, thread) = numbers.split_once('-')?;
-                    digits(thread)?;
-                    Some((name, digits(group)))
-                });
-                let (name, number) = split.unwrap_or((thread, None));
-                let named = |by: fn(&Group) -> &Pattern, open: bool| -> Vec<u32> {
-                    let fits = |&group: &u32| {
-                        let group = &self.groups[group as usize];
-                        group.name.is_open() == open && by(group).fits(name)
-                    };
-                    all.clone().filter(fits).collect()
-                };
-                let mut groups = named(|group| &group.name, false);
-                if groups.is_empty() {
-                    groups = named(|group| &group.prefixed, false);
-                }
-                if groups.is_empty() {
-                    groups = named(|group| &group.name, true);
-                }
-                let numbered = |&group: &u32| Some(self.groups[group as usize].number) == number;
-                if groups.len() > 1 && groups.iter().any(numbered) {
-                    groups.retain(numbered);
-                }
-                groups
-            }
+    /// The groups that a thread name can mean.
+    fn scope(&mut self, thread: &str) -> usize {
+        // `<injector>-<group name> <group number>-<thread number>`
+        let digits = |text: &str| text.parse::<u32>().ok();
+        let split = thread.rsplit_once(' ').and_then(|(name, numbers)| {
+            let (group, thread) = numbers.split_once('-')?;
+            digits(thread)?;
+            Some((name, digits(group)))
+        });
+        let (name, number) = split.unwrap_or((thread, None));
+        let named = |by: fn(&Group) -> &Pattern, open: bool| -> Vec<u32> {
+            let fits = |&group: &u32| {
+                let group = &self.groups[group as usize];
+                group.name.is_open() == open && by(group).fits(name)
+            };
+            self.scopes[0].iter().copied().filter(fits).collect()
         };
+        let mut groups = named(|group| &group.name, false);
+        if groups.is_empty() {
+            groups = named(|group| &group.prefixed, false);
+        }
+        if groups.is_empty() {
+            groups = named(|group| &group.name, true);
+        }
+        let numbered = |&group: &u32| Some(self.groups[group as usize].number) == number;
+        if groups.len() > 1 && groups.iter().any(numbered) {
+            groups.retain(numbered);
+        }
         let known = self.scopes.iter().position(|scope| *scope == groups);
         known.unwrap_or_else(|| {
             self.scopes.push(groups);
@@ -449,8 +454,19 @@ impl Matcher {
                 };
                 let around =
                     before.is_some_and(|(one, end)| row.start <= one.start && one.end <= end);
-                let choice = if a.open == b.open { around } else { a.open };
-                return if choice { transaction } else { request };
+                if a.open != b.open {
+                    return if a.open { transaction } else { request };
+                }
+                let found = if around { b } else { a };
+                return Ok(match found.sure() {
+                    None => Rc::clone(found),
+                    Some(_) => Rc::new(Found {
+                        kind: found.kind,
+                        candidates: found.candidates.clone(),
+                        open: found.open,
+                        more: true,
+                    }),
+                });
             }
         };
         self.of_kind(scope, kind, row.label)
@@ -462,11 +478,15 @@ impl Matcher {
             return found.clone();
         }
         let found = self.search(scope, kind, label);
-        if self.known_labels >= LABELS {
-            self.known.clear();
-            self.known_labels = 0;
+        if label.len() > LONGEST {
+            return found;
         }
-        self.known_labels += 1;
+        if self.known_size >= KNOWN {
+            self.known.clear();
+            self.known_size = 0;
+        }
+        // The label itself takes about as much room as ten elements.
+        self.known_size += 10 + found.as_ref().map_or(0, |found| found.candidates.len());
         let known = self.known.entry((scope, kind)).or_default();
         known.insert(label.to_owned(), found.clone());
         found
@@ -516,19 +536,24 @@ impl Matcher {
             });
         }
         fits.sort_unstable();
-        fits.truncate(CANDIDATES);
         let closest = fits.iter().filter_map(|(_, weight)| *weight).max();
-        let candidates = fits
-            .into_iter()
-            .map(|(node, weight)| Candidate {
-                node,
-                loose: weight.is_some() && weight < closest,
-            })
-            .collect();
+        let loose = |weight: Option<usize>| weight.is_some() && weight < closest;
+        let more = fits.len() > CANDIDATES;
+        if more {
+            fits.retain(|&(_, weight)| !loose(weight));
+            fits.truncate(CANDIDATES);
+        }
+        // Kept for as long as the label is, so without the room that `collect` would leave.
+        let mut candidates = Vec::with_capacity(fits.len());
+        candidates.extend(fits.iter().map(|&(node, weight)| Candidate {
+            node,
+            loose: loose(weight),
+        }));
         Ok(Rc::new(Found {
             kind,
             candidates,
             open: only_open,
+            more,
         }))
     }
 
@@ -553,6 +578,7 @@ impl Matcher {
     ) {
         self.labels.unmatched += 1;
         each(row, Match::Unmatched(reason));
+        let label = &label[..label.floor_char_boundary(LONGEST)];
         let labels = self.unmatched.entry(reason).or_default();
         if let Some(rows) = labels.get_mut(label) {
             *rows += 1;

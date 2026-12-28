@@ -8,7 +8,7 @@ pub enum Error {
     )]
     TooDeep { line: u64, limit: usize },
     #[error(
-        "the script has more than {limit} elements once its modules and includes are followed. No real test needs that"
+        "the script becomes far too large once its modules and includes are followed. No real test needs that"
     )]
-    TooLarge { limit: usize },
+    TooLarge,
 }
