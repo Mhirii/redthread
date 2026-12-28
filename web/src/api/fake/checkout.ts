@@ -12,6 +12,7 @@ import type { NodeKind } from "../../generated/board/NodeKind";
 import type { ObservedTime } from "../../generated/board/ObservedTime";
 import type { Message } from "../../generated/board/Message";
 import type { Op } from "../../generated/board/Op";
+import type { PhaseKind } from "../../generated/board/PhaseKind";
 import type { OpRecord } from "../../generated/board/OpRecord";
 import type { Side } from "../../generated/board/Side";
 import type { Run } from "../../generated/Run";
@@ -54,6 +55,8 @@ type StoryCard = {
   at?: string;
   measured?: { metric: string; value: Amount; limit: Amount | null; perRun: Amount[] };
   failed?: { name: string; samples: number }[];
+  affected?: string[];
+  phase?: { kind: PhaseKind; from: string; to: string };
   values?: BeforeAfter[];
   effort?: string;
   wouldSettle?: string;
@@ -141,7 +144,6 @@ export function checkoutStart(): Start {
     created_at: new Date(2026, 8, day, 9).toISOString(),
   }));
   const runId = (index: number) => runs[index]?.id ?? idOf(100);
-  const elements: Record<string, string> = {};
   const all = problems.flatMap(({ cards }) => cards);
   const ids = new Map(all.map((card) => [card.id, newId()]));
   const idFor = (card: StoryCard) => ids.get(card.id) ?? newId();
@@ -156,16 +158,22 @@ export function checkoutStart(): Start {
     const at = new Date(2026, 8, 21, 9).getTime() + seq * MINUTE;
     const batch_kind = { type: "change" as const };
     const who = { campaign: CAMPAIGN, at, actor, batch, batch_kind, from_proposal };
-    const record: OpRecord = { format: 2, seq, op, ...who };
+    const record: OpRecord = { format: 3, seq, op, ...who };
     log.push(record);
     board = apply(board, record) ?? board;
   };
 
-  function timeOf({ at, runs: seen }: StoryCard): ObservedTime | null {
+  /** A time of the day on which its run was. */
+  function timeIn({ runs: seen }: StoryCard, at: string | undefined): number | null {
     const day = storyRuns[seen?.at(0) ?? -1]?.day;
     if (at === undefined || day === undefined) return null;
     const [hour, minute] = at.split(":").map(Number);
-    const start = new Date(2026, 8, day, hour, minute).getTime();
+    return new Date(2026, 8, day, hour, minute).getTime();
+  }
+
+  function timeOf(card: StoryCard): ObservedTime | null {
+    const start = timeIn(card, card.at);
+    if (start === null) return null;
     return { window: { start, end: start + 5 * MINUTE }, source: "data" };
   }
 
@@ -174,11 +182,15 @@ export function checkoutStart(): Start {
     switch (card.kind) {
       case "symptom": {
         const { measured } = card;
-        const consequences = (card.failed ?? []).map(({ name, samples }) => {
-          const element = newId();
-          elements[element] = name;
-          return { element, failed_samples: samples, via: [] };
-        });
+        const consequences = (card.failed ?? []).map(({ name, samples }) => ({
+          element: newId(),
+          name,
+          failed_samples: samples,
+          via: [],
+        }));
+        const { phase, affected } = card;
+        const [start, end] = [timeIn(card, phase?.from), timeIn(card, phase?.to)];
+        const isTimed = phase && start !== null && end !== null;
         const per_run = (measured?.perRun ?? []).map((amount, index): [string, Amount] => [
           runId(index),
           amount,
@@ -192,6 +204,8 @@ export function checkoutStart(): Start {
             ? { metric: measured.metric, value: measured.value, limit: measured.limit, per_run }
             : null,
           consequences,
+          ...(affected ? { affected } : {}),
+          ...(isTimed ? { phases: [{ kind: phase.kind, window: { start, end } }] } : {}),
         };
       }
       case "hypothesis":
@@ -406,7 +420,6 @@ export function checkoutStart(): Start {
       },
       runs,
       board,
-      elements,
       me: ME,
       people: { [LENA]: "Lena" },
       maybe: Object.fromEntries(Object.entries(guesses).map(([id, { card }]) => [id, card])),

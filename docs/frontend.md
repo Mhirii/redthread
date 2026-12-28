@@ -118,7 +118,7 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 **Stacks**
 
 - Files sit under their card, with a count, and fan out like a hand of cards. Picking one opens the card at that file.
-- Failures caused by a symptom are stacked and fanned the same way, with a count.
+- Failures caused by a symptom are stacked and fanned the same way, with a count. Those that never ran because of it are counted beside them.
 - "Add it" adds a file in one click. What the AI then fills in is marked until someone checks it.
 - A single file asks what it shows. Several at once are added without a form: onto the card they were dropped on, or as loose files.
 - A file that speaks against something confirmed, and is newer than the confirmation, puts "Check again" on the card. Confirming again takes it away.
@@ -141,6 +141,11 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 - In Casebook and Detective, threads sag under their own weight and sway when a card moves, using the `physics` crate.
 - When a chain gets confirmed, the thread draws itself across the board.
 - With reduced motion or low effects, the finished thread simply appears.
+
+**What a symptom says**
+
+- The card names the first request or action it is about and counts the others. The opened card lists every name in full, and the phases with their times.
+- The number without the failures it explains stands beside the full one.
 
 **Opened card**
 
@@ -167,6 +172,7 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 **Authorship**
 
 - A person or robot icon on each card shows who made it. An AI is always the robot, whichever one it is. No vendor logos.
+- What an algorithm found has the robot too, with the words "Found by Redthread". Only what an AI found says "Found by AI".
 - Initials only in discussions.
 - Each card has a History tab. History mode, on demand, colours the whole board by author and shows who added, deleted or approved what, with the agent's name.
 
@@ -196,6 +202,7 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 - "Against the baseline" names the run it was compared with, and lists what is clearly better or worse, phase by phase. It names the phases that couldn't be compared, or says that nothing could. It has one line when the scripts differ, and one when the load does. The baseline itself doesn't have it.
 - Time that is left out of the numbers is shaded in the chart, over the phases. A line under it says how much it is, when, and that a card on the board is the reason.
 - Slowness that is no incident, such as "Slower with more users", stands under the phases.
+- "Put it on the board" says what it waits for: a decision about a file, results, the limits, or the analysis. It adds a card for each new incident, leaves the others as they are, and opens the board.
 
 **The report**
 

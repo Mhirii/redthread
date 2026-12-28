@@ -147,6 +147,14 @@ If the deletion fails: "Not everything could be deleted. The project stays hidde
 
 Hypothesis status: `open`, `confirmed`, `ruled_out`. Ruling out needs a reason. A root cause is open or confirmed. A card never starts confirmed, and a hypothesis that becomes a root cause, or the other way round, is open again.
 
+**What a symptom holds.** All of it is on the card, so nothing about a hidden card has to be looked up elsewhere.
+
+- Its number and its limit, or what is normal in the same run when no limit was broken. Also the number without the failures it explains, and one value per run.
+- The names of the requests and user actions it is about, and the phases it was in, each with its kind and time range.
+- The failures it explains, each with its name, how many samples failed and how many never ran. A request without a script has a name but no script element.
+
+Only algorithms fill in names, phases and explained failures.
+
 **Time left out of the numbers.** A hypothesis or root cause can name a run and a time range whose results can't be trusted. It counts only while the card is confirmed and not private, because otherwise everyone's numbers would change and nobody else could see why. A person sets it: an AI or algorithm can only suggest it, and no permission lets an AI accept it, because it changes numbers a client reads. For the same reason an AI can't confirm, reopen, remove or make private a card in a way that changes which results count. What it leaves out is in [pipeline.md](pipeline.md).
 
 **Evidence** is a node in the data. On the board it is a file, stacked under each card it is linked to. The app draws it from a short spec, which names the file and the lines, columns or time range to read. The app reads the values itself, so a drawing can't show something the file doesn't say. A screenshot is shown as it is.
@@ -244,16 +252,17 @@ IDs are 128 bits, written the way UUIDs are. `core` has small types of its own f
 - `undo` works for every kind of change, because each record holds the parts it replaced. Those never leave the server. Redo is the undo of an undo.
 - `core` fills in who, when and every mark itself. What the caller sends there is ignored, except that it may say a time comes from the data, a file name or another card.
 - `visible_to(board, viewer)`, also a pure function in `core`, gives the board as one person may see it. Every read goes through it. `changes` compares two of those boards, for the open pages.
-- A client gets an item as it was last checked, without what tells how it was made: which AI, whether something was a guess, positions in the log, the file or query behind a drawing, and values of runs that no public card is about. A problem without a public name comes with an empty one.
+- A client gets an item as it was last checked, without what tells how it was made: which AI, whether something was a guess, positions in the log, the file or query behind a drawing, and values of runs that no public card is about. What is normal comes from the symptom's own run, so it stays. A problem without a public name comes with an empty one.
 - `core` believes that `Actor::Person` is a person signed in to the app. Only build one from a browser session, never from an MCP token.
 - The current board is stored next to the op log, in `boards` and `board_records`, so loading never replays everything. One that an older format wrote is replayed from its records.
-- `service` checks what `core` can't know: that the runs and files a change names are in this campaign. A person can't name parts of a script, only algorithms can.
+- `service` checks what `core` can't know: that the runs and files a change names are in this campaign. A person can't name parts of a script or phases, only algorithms can.
 - Every batch has an ID that its sender makes. The same batch sent again is done once.
 
 **The stored format**
 
 - Records are JSON and are never rewritten. Names in them are never changed or reused.
-- Each record carries its format number, now 2. Once the first format is in use, any change raises it, even a new optional field.
+- Each record carries its format number, now 3. Once the first format is in use, any change raises it, even a new optional field.
+- Format 2 added the link `needs`. Format 3 added names, skipped samples, phases, what is normal, and the number without explained failures to symptoms. In older records these are empty.
 - `read_record` upgrades older records as it reads them, and refuses one that is newer than it knows. So a release first learns to read a new format, and the next one writes it.
 - `crates/core/tests/format/` keeps one file per format, with every kind of record and the board they give. A file there is never edited, only a new one added.
 

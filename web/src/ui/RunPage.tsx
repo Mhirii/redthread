@@ -1,8 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 
+import { api } from "../api";
 import { analysisQuery, campaignQuery, runQuery, whatIsMissing } from "../api/queries";
 import type { AnalysisResult } from "../generated/analysis/AnalysisResult";
+import type { RunAnalysis } from "../generated/RunAnalysis";
 import { fill, text } from "../text/en";
 import { LOADING_WAITS } from "../theme/times";
 import { AboutRun } from "./AboutRun";
@@ -16,6 +19,7 @@ import { DropArea } from "./DropArea";
 import { GuessedForYou } from "./GuessedForYou";
 import { LoadingScreen } from "./LoadingScreen";
 import { PageTitle } from "./PageTitle";
+import { PutOnBoard } from "./PutOnBoard";
 import { NoFiles, RunFiles, useAddFiles, useNotTaken } from "./RunFiles";
 import { aboutRun, runName } from "./runName";
 import { RunResults } from "./RunResults";
@@ -50,10 +54,18 @@ function useNewLimits(campaign: string | undefined, result: AnalysisResult | nul
   }, [queries, campaign, result]);
 }
 
+/** Results that can't be read are as good as none. */
+function progressOf({ state }: RunAnalysis) {
+  if (state === null || state === "refused") return "missing";
+  if (state === "read") return "done";
+  return state === "failed" ? "failed" : "running";
+}
+
 /** A run with its files and its numbers: dropping files, watching them being read and analyzed, and
  *  saying what was guessed. */
 export function RunPage({ run: id }: { run: string }) {
   useKeptFocus();
+  const navigate = useNavigate();
   const found = useQuery(runQuery(id));
   const campaign = useQuery({
     ...campaignQuery(found.data?.run.campaign ?? ""),
@@ -80,10 +92,13 @@ export function RunPage({ run: id }: { run: string }) {
   const { run, script } = found.data;
   const name = runName(run);
   const isJudged = (result?.judged?.verdicts.verdicts.length ?? 0) > 0;
+  const undecided = files.find(
+    (file) => !file.left_out && (file.state === "refused" || file.state === "failed"),
+  );
   const empty = files.length === 0 && notTaken.length === 0;
   return (
-    <DropArea onFiles={add} className="min-h-dvh">
-      <main className="mx-auto flex max-w-300 flex-col gap-6 p-6 pb-20">
+    <DropArea onFiles={add} className="flex min-h-dvh flex-col">
+      <main className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-6 p-6 pb-20">
         <header className="flex flex-col gap-2 on-board">
           <BoardLink to="/campaigns/$campaign" params={{ campaign: campaign.data.id }}>
             {campaign.data.name}
@@ -127,6 +142,15 @@ export function RunPage({ run: id }: { run: string }) {
           </div>
         </div>
       </main>
+      <PutOnBoard
+        analysis={progressOf(analysis.data)}
+        limits={campaign.data.sla?.confirmed ?? false}
+        undecided={undecided?.name ?? null}
+        put={(batch) => api.putOnBoard(id, batch)}
+        onDone={() =>
+          void navigate({ to: "/campaigns/$campaign/board", params: { campaign: run.campaign } })
+        }
+      />
     </DropArea>
   );
 }

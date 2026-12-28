@@ -103,6 +103,40 @@ pub fn symptom(run: u128) -> NodeKind {
         time: None,
         measured: None,
         consequences: Vec::new(),
+        phases: Vec::new(),
+        affected: Vec::new(),
+    }
+}
+
+/// With something in every field.
+pub fn full_symptom(run: u128, name: &str) -> NodeKind {
+    let amount = |millis| Amount::Time {
+        millis: Millis(millis),
+    };
+    let phase = |kind, start, end| SymptomPhase {
+        kind,
+        window: window(start, end),
+    };
+    NodeKind::Symptom {
+        run: RunId(run),
+        time: time(TimeSource::Data),
+        measured: Some(Measured {
+            metric: "p95".to_owned(),
+            value: amount(4200),
+            limit: None,
+            per_run: vec![(RunId(run), amount(4200))],
+            without_consequences: Some(amount(3100)),
+            normal: Some(amount(900)),
+        }),
+        consequences: vec![Consequence {
+            element: None,
+            name: name.to_owned(),
+            failed_samples: 12,
+            skipped_samples: 5,
+            via: Vec::new(),
+        }],
+        phases: vec![phase(PhaseKind::Climb, 1, 2), phase(PhaseKind::Step, 2, 3)],
+        affected: vec![name.to_owned()],
     }
 }
 

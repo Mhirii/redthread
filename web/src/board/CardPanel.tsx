@@ -19,7 +19,7 @@ import { useActions, useBackend, useTalk, type useWork } from "./backend";
 import { type Detail, shownWith } from "./detail";
 import { isWaiting, isWorking } from "./jobs";
 import { Answer, AskTheAi, Suggested } from "./PanelAsks";
-import { type FileEdit, PanelEvidence } from "./PanelEvidence";
+import { type FileEdit, PanelEvidence, Without } from "./PanelEvidence";
 import { PanelHistory, PanelTalk } from "./PanelTalk";
 import { Shown } from "./Shown";
 
@@ -369,7 +369,7 @@ export function CardPanel({
             {text.board.kinds[kind]}
           </span>
           <span className="flex min-w-0 items-center gap-1">
-            <Icon name={detail.byAi ? "robot" : "person"} />
+            <Icon name={detail.byRobot ? "robot" : "person"} />
             <span className="truncate">{detail.makers}</span>
           </span>
         </>
@@ -399,7 +399,12 @@ export function CardPanel({
       head={
         <div className="pb-3">
           <div className="title mt-1 text-2xl">
-            {detail.amount ? <p className="text-3xl">{detail.amount}</p> : null}
+            {detail.amount ? (
+              <div className="flex flex-wrap items-baseline gap-x-3">
+                <p className="text-3xl">{detail.amount}</p>
+                {detail.without ? <Without>{detail.without}</Without> : null}
+              </div>
+            ) : null}
             {fixed ? (
               <p className="wrap-anywhere">{title}</p>
             ) : (

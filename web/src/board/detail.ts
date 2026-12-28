@@ -17,7 +17,7 @@ import { fill, text } from "../text/en";
 import type { Bar } from "../ui/Bars";
 import { againstLimit, amountNumber, amountText } from "./amounts";
 import { seesLink } from "./links";
-import { type CardKind, newlyAgainst, runName, runsOf } from "./look";
+import { type CardKind, clockText, newlyAgainst, runName, runsOf } from "./look";
 import { isStale } from "./proposals";
 import { linksOf } from "./threads";
 
@@ -61,8 +61,11 @@ export type Detail = {
   /** That can only be denied. */
   stale: boolean;
   makers: string;
-  byAi: boolean;
+  /** An AI or an algorithm, and no person. */
+  byRobot: boolean;
   amount: string | null;
+  /** The number beside it, without the failures it explains. */
+  without: string | null;
   title: string;
   body: string;
   /** The names of those it is about. */
@@ -82,7 +85,11 @@ export type Detail = {
   answer: string;
   settle: string;
   bars: { bars: Bar[]; limit: string | null } | null;
-  failed: { id: string; name: string; count: number }[];
+  /** `skipped` is how many never ran. It is left out when all of them did. */
+  failed: { id: string; name: string; count: number; skipped?: number }[];
+  /** The names of the requests and actions it is about. */
+  affected: readonly string[];
+  phases: { id: string; name: string; from: string; to: string }[];
   values: BeforeAfter[];
   effort: string;
   files: FileLook[];
@@ -151,9 +158,10 @@ export function filesOf({ board, me }: CampaignBoard, card: string): FileLook[] 
 
 /** Everyone who made it or put something on it. */
 function makersOf(campaign: CampaignBoard, { node, proposal }: Found, files: FileLook[]) {
-  if (!node) return { byAi: true, makers: words.suggestedByAi };
+  if (!node) return { byRobot: true, makers: words.suggestedByAi };
   const by = node.suggested_by ?? proposal?.actor ?? node.added.by;
-  if (by.type !== "person") return { byAi: true, makers: words.foundByAi };
+  if (by.type === "agent") return { byRobot: true, makers: words.foundByAi };
+  if (by.type === "algorithm") return { byRobot: true, makers: words.foundByRedthread };
   const users = new Set([by.user]);
   for (const { id } of files) {
     const adder = campaign.board.nodes[id]?.added.by;
@@ -163,9 +171,9 @@ function makersOf(campaign: CampaignBoard, { node, proposal }: Found, files: Fil
     .toSorted((a, b) => Number(b === campaign.me) - Number(a === campaign.me))
     .map((user) => nameOf(campaign, user));
   const last = names.at(-1) ?? "";
-  if (names.length < 2) return { byAi: false, makers: last };
+  if (names.length < 2) return { byRobot: false, makers: last };
   const people = names.slice(0, -1).join(", ");
-  return { byAi: false, makers: fill(words.and, { people, last }) };
+  return { byRobot: false, makers: fill(words.and, { people, last }) };
 }
 
 type State = "confirmed" | "ruled_out" | "open" | null;
@@ -267,18 +275,35 @@ function barsOf({ runs }: CampaignBoard, { kind }: NodeContent): Detail["bars"] 
 }
 
 /** What only some kinds of card have. */
-function extrasOf(campaign: CampaignBoard, content: NodeContent) {
+function extrasOf(content: NodeContent) {
   const none = { settle: "", ruledOut: "", answer: "", effort: "" };
-  const lists = { values: [] as BeforeAfter[], failed: [] as Detail["failed"] };
+  const lists = {
+    values: [] as BeforeAfter[],
+    failed: [] as Detail["failed"],
+    affected: [] as Detail["affected"],
+    phases: [] as Detail["phases"],
+  };
   const { kind } = content;
   switch (kind.type) {
     case "symptom": {
-      const failed = kind.consequences.map(({ element, failed_samples }) => ({
-        id: element,
-        name: campaign.elements[element] ?? element,
-        count: failed_samples,
+      const failed = kind.consequences.map((one, index) => {
+        const { element, name, failed_samples: count, skipped_samples: skipped } = one;
+        return {
+          // Without a script there is no element, and two of them can have the same name.
+          id: element ?? `${index}`,
+          // An old card has no names.
+          name: name || (element ?? ""),
+          count,
+          ...(skipped ? { skipped } : {}),
+        };
+      });
+      const phases = (kind.phases ?? []).map(({ kind: phase, window: { start, end } }) => ({
+        id: `${phase} ${start}`,
+        name: text.board.phases[phase],
+        from: clockText(start),
+        to: clockText(end),
       }));
-      return { ...none, ...lists, failed };
+      return { ...none, ...lists, failed, affected: kind.affected ?? [], phases };
     }
     case "hypothesis": {
       const { status } = kind;
@@ -318,6 +343,9 @@ export function detailOf(campaign: CampaignBoard, id: string): Detail | null {
     stale: !node && proposal !== null && isStale(campaign.board, proposal),
     ...makersOf(campaign, found, files),
     amount: measured ? amountText(measured.value) : null,
+    without: measured?.without_consequences
+      ? fill(words.without, { amount: amountText(measured.without_consequences) })
+      : null,
     title: content.title,
     body: content.body,
     level,
@@ -331,7 +359,7 @@ export function detailOf(campaign: CampaignBoard, id: string): Detail | null {
       name && runsOf(content)?.includes(run) ? [name] : [],
     ),
     bars: barsOf(campaign, content),
-    ...extrasOf(campaign, content),
+    ...extrasOf(content),
     files,
     neighbours,
     moment: momentOf(campaign, [id, ...neighbours.map(({ card }) => card)]),

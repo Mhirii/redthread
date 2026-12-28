@@ -503,7 +503,24 @@ fn texts_have_limits() {
             value,
             limit: None,
             per_run: Vec::new(),
+            without_consequences: None,
+            normal: None,
         })
+    };
+    let failed = |name: String| Consequence {
+        element: None,
+        name,
+        failed_samples: 1,
+        skipped_samples: 0,
+        via: Vec::new(),
+    };
+    let about = |consequences, affected| NodeKind::Symptom {
+        run: RunId(1),
+        time: None,
+        measured: None,
+        consequences,
+        phases: Vec::new(),
+        affected,
     };
     let run = Some(RunId(1));
     let show = |content| Op::SetEvidence {
@@ -596,6 +613,22 @@ fn texts_have_limits() {
                 measured: measured(metric),
                 consequences: Vec::new(),
             }),
+        ),
+        (
+            SHORT_TEXT_CHARS,
+            Box::new(|name| Op::SetFindings {
+                id: card(10),
+                measured: None,
+                consequences: vec![failed(name)],
+            }),
+        ),
+        (
+            SHORT_TEXT_CHARS,
+            Box::new(|name| add(99, about(vec![failed(name)], Vec::new()))),
+        ),
+        (
+            SHORT_TEXT_CHARS,
+            Box::new(|name| add(99, about(Vec::new(), vec![name]))),
         ),
         (
             SHORT_TEXT_CHARS,
@@ -1293,4 +1326,27 @@ fn a_paragraph_says_which_board_its_author_had_read() {
     campaign.accept(&person(ANA), &[2, 3]).unwrap();
     assert_eq!(paragraph(&campaign, 3).0, base);
     assert_eq!(campaign.replayed(), campaign.board);
+}
+
+/// `service` refuses these from a person, who can't know them.
+#[test]
+fn phases_and_affected_names_count_as_parts_of_a_script() {
+    let named = |has_phase: bool, name: Option<&str>| {
+        let phase = SymptomPhase {
+            kind: PhaseKind::Steady,
+            window: window(1, 2),
+        };
+        let kind = NodeKind::Symptom {
+            run: RunId(1),
+            time: None,
+            measured: None,
+            consequences: Vec::new(),
+            phases: has_phase.then_some(phase).into_iter().collect(),
+            affected: name.map(str::to_owned).into_iter().collect(),
+        };
+        add(99, kind).outside().script
+    };
+    assert!(!named(false, None));
+    assert!(named(true, None));
+    assert!(named(false, Some("Login")));
 }

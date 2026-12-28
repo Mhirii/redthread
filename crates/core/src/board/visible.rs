@@ -8,10 +8,10 @@ use super::rules::joins;
 use super::sight::Subject;
 use super::stale::Need;
 use super::{
-    Actor, Board, EvidenceContent, FileId, Filled, HypothesisStatus, Link, LinkContent, LinkId,
-    Node, NodeContent, NodeId, NodeKind, ObservedTime, Op, Paragraph, ParagraphId, Problem,
-    ProblemId, ProblemName, Proposal, ProposalId, ProposalStatus, RunId, Seq, Source, Stamp,
-    TimeSource, Verification, Visibility,
+    Actor, Board, Consequence, EvidenceContent, FileId, Filled, HypothesisStatus, Link,
+    LinkContent, LinkId, Measured, Node, NodeContent, NodeId, NodeKind, ObservedTime, Op,
+    Paragraph, ParagraphId, Problem, ProblemId, ProblemName, Proposal, ProposalId, ProposalStatus,
+    RunId, Seq, Source, Stamp, TimeSource, Verification, Visibility,
 };
 use crate::UserId;
 
@@ -217,20 +217,37 @@ fn card_for_client(
             time.source = TimeSource::Human;
         }
     };
-    // Every kind is named, so that a new one can't be forgotten here.
+    // Every kind and field is named, so that a new one can't be forgotten here.
     match &mut content.kind {
         NodeKind::Symptom {
             run: _,
             time,
             measured,
             consequences,
+            phases: _,
+            affected: _,
         } => {
             sure(time);
-            if let Some(measured) = measured {
-                measured.per_run.retain(|(run, _)| runs.contains(run));
+            if let Some(Measured {
+                metric: _,
+                value: _,
+                limit: _,
+                per_run,
+                without_consequences: _,
+                normal: _,
+            }) = measured
+            {
+                per_run.retain(|(run, _)| runs.contains(run));
             }
-            for consequence in consequences {
-                consequence.via.clear();
+            for Consequence {
+                element: _,
+                name: _,
+                failed_samples: _,
+                skipped_samples: _,
+                via,
+            } in consequences
+            {
+                via.clear();
             }
         }
         NodeKind::Evidence {

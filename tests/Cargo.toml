@@ -31,6 +31,10 @@ name = "front_end"
 path = "front_end.rs"
 
 [[test]]
+name = "incidents"
+path = "incidents.rs"
+
+[[test]]
 name = "leaks"
 path = "leaks.rs"
 

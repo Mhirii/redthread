@@ -19,8 +19,35 @@ const EVERYONE: [Viewer; 4] = [
 
 /// In every text that someone may not see.
 const MARK: &str = "SECRET";
+/// The same for numbers.
+const MARKED_NUMBER: u64 = 987_654_321;
 
-/// Adds the mark to every text below, or only to the names of AIs and algorithms.
+/// Marks what a symptom holds beside its texts.
+fn mark_finding(key: &str, value: &mut Value) {
+    match (key, value) {
+        ("affected", Value::Array(names)) => {
+            for name in names {
+                *name = format!("{}{MARK}", name.as_str().unwrap()).into();
+            }
+        }
+        ("phases", Value::Array(phases)) => {
+            for phase in phases {
+                phase["window"]["end"] = MARKED_NUMBER.into();
+            }
+        }
+        ("skipped_samples", value) => *value = MARKED_NUMBER.into(),
+        ("without_consequences" | "normal", value) => {
+            *value = serde_json::json!({ "type": "time", "millis": MARKED_NUMBER });
+        }
+        _ => {}
+    }
+}
+
+fn is_marked(text: &str) -> bool {
+    text.contains(MARK) || text.contains(&MARKED_NUMBER.to_string())
+}
+
+/// Adds the mark to every text and finding below, or only to the names of AIs and algorithms.
 fn mark(value: &mut Value, names_only: bool) {
     const TEXTS: [&str; 16] = [
         "title",
@@ -46,6 +73,9 @@ fn mark(value: &mut Value, names_only: bool) {
             let no_person = matches!(kind, Some("agent" | "ai" | "algorithm"));
             for (key, value) in fields {
                 let is_id = |text: &str| text.parse::<RunId>().is_ok();
+                if !names_only {
+                    mark_finding(key, value);
+                }
                 match value {
                     Value::String(text) => {
                         let hidden = !names_only || no_person;
@@ -175,7 +205,7 @@ proptest! {
         let seen = visible_to(&board, Viewer::Client);
         check_whole(&seen);
         let text = serde_json::to_string(&seen).unwrap();
-        prop_assert!(!text.contains(MARK), "{}", text);
+        prop_assert!(!is_marked(&text), "{}", text);
         for (id, node) in board.nodes() {
             let public = matches!(node.visibility, Visibility::Public { .. });
             prop_assert_eq!(seen.nodes().contains_key(id), public);
@@ -189,7 +219,7 @@ proptest! {
             let board = marked_for(&board, user);
             let seen = visible_to(&board, Viewer::Team(user));
             let text = serde_json::to_string(&seen).unwrap();
-            prop_assert!(!text.contains(MARK), "{}", text);
+            prop_assert!(!is_marked(&text), "{}", text);
             let private: Vec<NodeId> = board
                 .nodes()
                 .values()
@@ -383,12 +413,21 @@ fn cards() -> Board {
                 value: amount,
                 limit: None,
                 per_run: [1, 2, 3, 4].map(|run| (RunId(run), amount)).to_vec(),
+                without_consequences: Some(amount),
+                normal: Some(amount),
             }),
             consequences: vec![Consequence {
-                element: ElementId(1),
+                element: Some(ElementId(1)),
+                name: "Pay".to_owned(),
                 failed_samples: 3,
+                skipped_samples: 2,
                 via: vec![DependencyId(1)],
             }],
+            phases: vec![SymptomPhase {
+                kind: PhaseKind::Steady,
+                window: window(1, 9),
+            }],
+            affected: vec!["Login".to_owned()],
         },
         evidence(),
         NodeKind::Evidence {
@@ -494,6 +533,8 @@ fn a_public_card_tells_nothing_of_how_it_was_made() {
         time: symptom_time,
         measured: Some(measured),
         consequences,
+        phases,
+        affected,
         ..
     } = kind(10)
     else {
@@ -504,6 +545,20 @@ fn a_public_card_tells_nothing_of_how_it_was_made() {
     let runs: Vec<u128> = measured.per_run.iter().map(|(run, _)| run.0).collect();
     assert_eq!(runs, [1, 2, 3]);
     assert!(consequences[0].via.is_empty());
+    // All about its own run, and checked with the card.
+    assert_eq!(
+        (
+            consequences[0].name.as_str(),
+            consequences[0].skipped_samples
+        ),
+        ("Pay", 2)
+    );
+    assert_eq!(measured.without_consequences, Some(measured.value));
+    assert_eq!(measured.normal, Some(measured.value));
+    assert_eq!(
+        (phases.len(), affected.as_slice()),
+        (1, &["Login".to_owned()][..])
+    );
 
     let NodeKind::Evidence {
         content, body_by, ..
@@ -539,6 +594,44 @@ fn a_public_card_tells_nothing_of_how_it_was_made() {
         panic!("not answered")
     };
     assert_eq!((&answer.by.by, answer.by.seq), (&person(BEN), Seq(0)));
+}
+
+#[test]
+fn a_client_gets_no_name_or_number_of_a_symptom_that_is_hidden_or_unchecked() {
+    let mut campaign = started();
+    let found = [(4, "Shown"), (5, "Hidden")].map(|(id, name)| add(id, full_symptom(1, name)));
+    campaign.try_do(&algorithm(None), found.to_vec()).unwrap();
+    let ops = vec![verify(node(4)), publish(node(4))];
+    campaign.try_do(&person(ANA), ops).unwrap();
+    let NodeKind::Symptom {
+        measured,
+        consequences,
+        ..
+    } = full_symptom(2, "Unchecked")
+    else {
+        panic!("not a symptom")
+    };
+    let measured_again = Op::SetFindings {
+        id: NodeId(4),
+        measured,
+        consequences,
+    };
+    campaign
+        .try_do(&algorithm(None), vec![measured_again])
+        .unwrap();
+
+    let seen = visible_to(&campaign.board, Viewer::Client);
+    let text = serde_json::to_string(&seen).unwrap();
+    assert!(
+        !text.contains("Hidden") && !text.contains("Unchecked"),
+        "{text}"
+    );
+    let mut expected = full_symptom(1, "Shown");
+    if let NodeKind::Symptom { time, .. } = &mut expected {
+        *time = self::time(TimeSource::Human);
+    }
+    let kinds: Vec<_> = seen.nodes().values().map(|it| &it.content.kind).collect();
+    assert_eq!(kinds, [&expected]);
 }
 
 #[test]

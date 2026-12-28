@@ -3,7 +3,6 @@
 import type { AgentRequest } from "../generated/board/AgentRequest";
 import type { Amount } from "../generated/board/Amount";
 import type { Board } from "../generated/board/Board";
-import type { ElementId } from "../generated/board/ElementId";
 import type { FileId } from "../generated/board/FileId";
 import type { Message } from "../generated/board/Message";
 import type { NodeId } from "../generated/board/NodeId";
@@ -22,8 +21,6 @@ export type CampaignBoard = {
   project: Project;
   runs: Run[];
   board: Board;
-  /** What the script calls the actions that failed. */
-  elements: Record<ElementId, string>;
   /** The person who looks at it. */
   me: UserId;
   /** Which card a loose file may belong to. */

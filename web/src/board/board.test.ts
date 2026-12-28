@@ -7,6 +7,7 @@ import type { Amount } from "../generated/board/Amount";
 import { againstLimit, amountText } from "./amounts";
 import type { Box } from "./arrange";
 import { fit, labelOf, levelOf, middleOf, onScreen, sees, zoomAround } from "./camera";
+import { detailOf } from "./detail";
 import { layOut } from "./layout";
 import { fadedBy, lookAt } from "./look";
 import { type Direction, nearest, nextProblem } from "./move";
@@ -49,6 +50,37 @@ test("a card reads as one sentence", () => {
   expect(sentences).toContain(
     "Open question: Which pool size runs in production. Needs an answer.",
   );
+});
+
+test("what failed because of a symptom is named by its card", () => {
+  const campaign = demos.checkout;
+  const names = () =>
+    Object.keys(campaign.board.nodes).flatMap((id) => detailOf(campaign, id)?.failed ?? []);
+  const elements = Object.values(campaign.board.nodes).flatMap((node) => {
+    const kind = node?.content.kind;
+    return kind?.type === "symptom" ? kind.consequences.map((it) => it.element) : [];
+  });
+  expect(names().map(({ id }) => id)).toEqual(elements);
+  expect(names().some(({ id, name }) => name === "" || name === id)).toBe(false);
+});
+
+test("a request without a script has its own row, and an old card shows what it has", () => {
+  const campaign = structuredClone(demos.checkout);
+  const symptom = Object.values(campaign.board.nodes).find(
+    (node) => node?.content.kind.type === "symptom",
+  );
+  if (symptom?.content.kind.type !== "symptom") throw new Error("no symptom");
+  const failed = { failed_samples: 2, via: [] };
+  symptom.content.kind.consequences = [
+    { ...failed, element: null, name: "Pay" },
+    { ...failed, element: null, name: "Pay" },
+    { ...failed, element: "an-element" },
+  ];
+  expect(detailOf(campaign, symptom.id)?.failed).toEqual([
+    { id: "0", name: "Pay", count: 2 },
+    { id: "1", name: "Pay", count: 2 },
+    { id: "an-element", name: "an-element", count: 2 },
+  ]);
 });
 
 const time = (millis: number): Amount => ({ type: "time", millis });

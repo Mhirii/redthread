@@ -33,9 +33,10 @@ import { Asking, Reconciling, Reviewing, Suggested } from "./suggestions";
 import { Adding, Bar, Cards, Problems, Said, SmallParts, Threads } from "./board";
 import { Slides, Ticking } from "./client";
 import { Paragraphs, Picking } from "./report";
-import { Charts, Results, Slas } from "./results";
+import { Charts, Putting, Results, Slas } from "./results";
 import { FileRows, Guesses, Scripts } from "./run";
 import { Tree, WhatWasRead } from "./script";
+import { Symptoms } from "./symptom";
 
 const queries = new QueryClient();
 
@@ -310,6 +311,9 @@ function Gallery() {
       <Part name="In the opened card">
         <PanelParts />
       </Part>
+      <Part name="Symptom">
+        <Symptoms />
+      </Part>
       <Part name="Drawing">
         <Drawings />
       </Part>
@@ -355,6 +359,9 @@ function Gallery() {
       </Part>
       <Part name="SlaBox">
         <Slas />
+      </Part>
+      <Part name="PutOnBoard">
+        <Putting />
       </Part>
       <Part name="ReportParagraph">
         <Paragraphs />

@@ -33,6 +33,10 @@ export type CardLook = {
     line: string;
     /** Null without a limit. */ within: boolean | null;
   } | null;
+  /** The number without the failures it explains. */
+  without: string | null;
+  /** What it is about, as much as fits: the first name and how many more, and the phases. */
+  about: { names: string; phases: string } | null;
   /** One value per run, for the small line. */
   runsLine: { values: number[]; limit: number | null } | null;
   /** Something newer speaks against what was confirmed. */
@@ -40,6 +44,8 @@ export type CardLook = {
   filesFor: number;
   filesAgainst: number;
   author: "person" | "ai";
+  /** Who found it, in words. Null where the icon has to be enough. */
+  foundBy: string | null;
   /** What lies under it: the first one's name, how many in words, and how many. */
   stack: { name: string; count: string; size: number } | null;
   /** It waits for this person. */
@@ -151,6 +157,22 @@ function measuredBy({ kind }: NodeContent): Pick<CardLook, "value" | "runsLine">
   };
 }
 
+/** What an algorithm wrote about a symptom. The opened card has all of the names. */
+function aboutOf({ kind }: NodeContent): Pick<CardLook, "without" | "about"> {
+  if (kind.type !== "symptom") return { without: null, about: null };
+  const { measured, affected = [], phases = [] } = kind;
+  const less = measured?.without_consequences;
+  const [first = ""] = affected;
+  const more = affected.length - 1;
+  const names = more > 0 ? fill(words.card.more, { name: first, count: String(more) }) : first;
+  // Three steps of a stress test are one word.
+  const kinds = new Set(phases.map((phase) => words.phases[phase.kind]));
+  return {
+    without: less ? fill(words.card.without, { amount: amountText(less) }) : null,
+    about: first || kinds.size > 0 ? { names, phases: [...kinds].join(", ") } : null,
+  };
+}
+
 const counted = (count: number, one: string, more: string) =>
   count === 1 ? one : fill(more, { count: String(count) });
 
@@ -173,12 +195,13 @@ function stackOf({ kind }: NodeContent, files: Files): CardLook["stack"] {
 
 /** Whether a word stands anywhere on a card. */
 export function matches(card: CardLook, search: string): boolean {
-  const { title, body, value, stack, when } = card;
+  const { title, body, value, stack, when, about } = card;
   const all = [
     title,
     body,
     value?.amount,
     stack?.name,
+    about?.names,
     when?.run,
     when?.time,
     words.kinds[card.kind],
@@ -275,9 +298,11 @@ function itemsByProblem({ board }: CampaignBoard): Map<string, Item[]> {
 /** One sentence: "Hypothesis: Connection pool exhausted. Confirmed. 8 files." */
 function sentenceOf(look: Omit<CardLook, "sentence">): string {
   const { kind, title, body, value, status, stack, isPrivate, when } = look;
+  const { without, about, foundBy } = look;
   const name = [value?.amount, title || body].filter(Boolean).join(" ");
   const at = when && [when.run, when.time].filter(Boolean).join(", ");
-  const parts = [`${words.kinds[kind]}: ${name}`, at, status, stack?.count];
+  const parts = [`${words.kinds[kind]}: ${name}`, at, without, about?.names, about?.phases, status];
+  parts.push(foundBy, stack?.count);
   if (isPrivate) parts.push(words.states.private);
   return parts.flatMap((part) => (part ? [`${part.replace(/[.?!]$/, "")}.`] : [])).join(" ");
 }
@@ -295,6 +320,7 @@ function lookAtCard(
     ? (["suggested", words.states.suggested] as const)
     : stateOf(content);
   const status = checkAgain ? words.states.checkAgain : said;
+  const about = aboutOf(content);
   const look = {
     id,
     kind,
@@ -307,9 +333,12 @@ function lookAtCard(
     checkAgain,
     place,
     ...measuredBy(content),
+    ...about,
     filesFor: files.filter(({ side }) => side === "for").length,
     filesAgainst: files.filter(({ side }) => side === "against").length,
     author: by.type === "person" ? ("person" as const) : ("ai" as const),
+    foundBy:
+      about.about && !suggested && by.type === "algorithm" ? words.panel.foundByRedthread : null,
     stack: stackOf(content, files),
     forYou: suggested || (kind === "open_question" && state === "open"),
     runs: runsOf(content),

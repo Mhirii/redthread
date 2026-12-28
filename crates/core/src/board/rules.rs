@@ -6,11 +6,11 @@ use super::apply::{Entry, change_role};
 use super::sight::Subject;
 use super::who::first_level;
 use super::{
-    Actor, BeforeAfter, Board, CardRole, EvidenceContent, Filled, Home, HypothesisStatus, ItemId,
-    LONG_TEXT_CHARS, LeftOut, Level, Lines, Link, LinkContent, LinkId, LinkKind, Measured, Node,
-    NodeContent, NodeId, NodeKind, ObservedTime, Op, OpError, Part, ProposalStatus, PublishCase,
-    ReportVersion, RunId, SHORT_TEXT_CHARS, STROKE_POINTS, Section, Seq, Source, Stroke,
-    TITLE_CHARS, TimeSource, Verdict,
+    Actor, BeforeAfter, Board, CardRole, Consequence, EvidenceContent, Filled, Home,
+    HypothesisStatus, ItemId, LONG_TEXT_CHARS, LeftOut, Level, Lines, Link, LinkContent, LinkId,
+    LinkKind, Measured, Node, NodeContent, NodeId, NodeKind, ObservedTime, Op, OpError, Part,
+    ProposalStatus, PublishCase, ReportVersion, RunId, SHORT_TEXT_CHARS, STROKE_POINTS, Section,
+    Seq, Source, Stroke, TITLE_CHARS, TimeSource, Verdict,
 };
 use crate::UserId;
 
@@ -145,10 +145,15 @@ impl Rules<'_> {
                 ))?;
                 self.mark_time(time);
             }
-            Op::SetFindings { id, measured, .. } => {
+            Op::SetFindings {
+                id,
+                measured,
+                consequences,
+            } => {
                 let node = self.node(board, *id)?;
                 needs(matches!(node.content.kind, NodeKind::Symptom { .. }))?;
                 check_measured(measured.as_ref())?;
+                check_consequences(consequences)?;
             }
             Op::SetEvidence {
                 id,
@@ -289,9 +294,18 @@ impl Rules<'_> {
         short_enough(&content.body, LONG_TEXT_CHARS)?;
         content.mark_new(self.author);
         match &mut content.kind {
-            NodeKind::Symptom { time, measured, .. } => {
+            NodeKind::Symptom {
+                time,
+                measured,
+                consequences,
+                affected,
+                ..
+            } => {
                 self.mark_time(time);
-                check_measured(measured.as_ref())
+                check_measured(measured.as_ref())?;
+                check_consequences(consequences)?;
+                let mut names = affected.iter();
+                names.try_for_each(|name| filled(name, SHORT_TEXT_CHARS))
             }
             NodeKind::Evidence {
                 run,
@@ -730,6 +744,12 @@ fn check_runs(runs: &BTreeSet<RunId>, left_out: Option<LeftOut>) -> Result<(), O
 
 fn check_measured(measured: Option<&Measured>) -> Result<(), OpError> {
     measured.map_or(Ok(()), |it| filled(&it.metric, SHORT_TEXT_CHARS))
+}
+
+/// A name can be empty, as in every record from before format 3.
+fn check_consequences(consequences: &[Consequence]) -> Result<(), OpError> {
+    let mut names = consequences.iter().map(|it| &it.name);
+    names.try_for_each(|name| short_enough(name, SHORT_TEXT_CHARS))
 }
 
 fn check_values(values: &[BeforeAfter]) -> Result<(), OpError> {

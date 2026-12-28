@@ -19,6 +19,33 @@ function stackOf(card: string): DOMRect | null {
   return stack?.height ? stack : (element?.getBoundingClientRect() ?? null);
 }
 
+/** About how tall the card of a failed action gets. Only the browser knows it exactly. */
+function roomFor({ name, count, skipped }: Detail["failed"][number]): number {
+  const lines = Math.ceil(name.length / FAN.letters) - 1 + (count > 0 && skipped ? 1 : 0);
+  return FAN.short + Math.max(0, lines) * FAN.line;
+}
+
+/** How often an action failed, and how often it never ran because of that. */
+function Failed({ name, count, skipped = 0 }: Detail["failed"][number]) {
+  const failures = fill(words.failure, { count: number.format(count) });
+  const never = fill(words.skipped, { count: number.format(skipped) });
+  const onlySkipped = count === 0 && skipped > 0;
+  return (
+    <>
+      <span className="block font-medium wrap-anywhere">{name}</span>
+      <span className="mt-1 block text-xl text-cause tabular-nums">
+        {onlySkipped ? never : failures}
+      </span>
+      <span className="block text-sm text-ink-muted">
+        {onlySkipped ? words.because : words.failed}
+      </span>
+      {skipped > 0 && !onlySkipped ? (
+        <span className="block text-sm text-ink-muted tabular-nums">{never}</span>
+      ) : null}
+    </>
+  );
+}
+
 type Props = {
   detail: Detail;
   /** The board, which the fan stays inside of. */
@@ -36,7 +63,8 @@ export function Fan({ detail, bounds, byKey, onPick, onClosed }: Props) {
   const cards = useRef<(HTMLButtonElement | null)[]>([]);
   const { id, title, files, failed } = detail;
   const count = files.length + failed.length;
-  const height = files.length > 0 ? FAN.height : FAN.short;
+  const tallest = Math.max(FAN.short, ...failed.map(roomFor));
+  const height = files.length > 0 ? Math.max(FAN.height, tallest) : tallest;
 
   const place = (element: HTMLDivElement | null) => {
     const board = bounds();
@@ -115,18 +143,10 @@ export function Fan({ detail, bounds, byKey, onPick, onClosed }: Props) {
       file: file.id,
       face: <EvidenceFile small file={file} number={index + 1} />,
     })),
-    ...failed.map(({ id: element, name, count: times }) => ({
-      id: element,
+    ...failed.map((action) => ({
+      id: action.id,
       file: null,
-      face: (
-        <>
-          <span className="block font-medium wrap-anywhere">{name}</span>
-          <span className="mt-1 block text-xl text-cause tabular-nums">
-            {fill(words.failure, { count: number.format(times) })}
-          </span>
-          <span className="block text-sm text-ink-muted">{words.failed}</span>
-        </>
-      ),
+      face: <Failed {...action} />,
     })),
   ];
   return (
@@ -175,7 +195,7 @@ export function Fan({ detail, bounds, byKey, onPick, onClosed }: Props) {
                 onClick={(event) => {
                   onPick(file, event.detail === 0);
                 }}
-                className="fan-card cursor-pointer rounded-m"
+                className="fan-card grid cursor-pointer rounded-m"
                 style={{
                   "--turn": `${hand.turns[index] ?? 0}deg`,
                   "--index": index,
@@ -185,7 +205,7 @@ export function Fan({ detail, bounds, byKey, onPick, onClosed }: Props) {
                   left: hand.left,
                   top: hand.top,
                   width: FAN.width,
-                  height: file === null ? FAN.short : FAN.height,
+                  ...(file === null ? { minHeight: FAN.short } : { height: FAN.height }),
                 }}
               >
                 <div className="fan-face">{face}</div>

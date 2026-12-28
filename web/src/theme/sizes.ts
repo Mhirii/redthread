@@ -90,8 +90,10 @@ export const CLOCK = { left: 44, right: 8, top: 20, lane: 66, gap: 8, most: 3 } 
 export const FAN = {
   width: 268,
   height: 196,
-  /** A failed action has no drawing. */
+  /** A failed action has no drawing. It grows with its name, by about a line for so many letters. */
   short: 104,
+  letters: 26,
+  line: 24,
   radius: 760,
   step: 15,
   most: 44,

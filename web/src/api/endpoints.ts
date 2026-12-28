@@ -1,3 +1,4 @@
+import type { AddedIncidents } from "../generated/AddedIncidents";
 import type { HistoryEntry } from "../generated/board/HistoryEntry";
 import type { Message } from "../generated/board/Message";
 import type { Say } from "../generated/Say";
@@ -96,6 +97,9 @@ export function createApi(client: Client) {
     /** Goes back to the guess. */
     resetPhases: (run: string) => client("DELETE", `/api/runs/${of(run)}/phases`),
     describeRun: (id: string, body: DescribeRun) => client("PUT", `/api/runs/${of(id)}`, body),
+    /** The same batch again adds nothing twice. */
+    putOnBoard: async (run: string, batch: string) =>
+      read<AddedIncidents>(await client("POST", `/api/runs/${of(run)}/board`, { batch })),
     script: async (run: string) =>
       whole(await read<ScriptResults>(await client("GET", `/api/runs/${of(run)}/script`))),
     chooseLabel: (run: string, body: ChooseLabel) =>

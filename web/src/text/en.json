@@ -17,6 +17,7 @@
     "phases_changed": "The edge wasn't moved. The phases of this run have changed, or they can't be moved at the moment.",
     "too_slow": "The connection stopped sending. Try again.",
     "files_unavailable": "The file storage can't be reached. Try again in a moment.",
+    "not_analyzed": "This run has no results yet. Try again once it is analyzed.",
     "not_logged_in": "You are no longer logged in. Log in again.",
     "forbidden": "You aren't allowed to do that.",
     "not_found": "That no longer exists.",
@@ -480,9 +481,17 @@
       "label": "Put this run on the board",
       "decide": "Decide about {name} first",
       "sla": "Say first what the SLA is",
-      "ready": "The board stays as it is until you reconcile.",
+      "missing": "Add the results of the test first",
+      "running": "The run is still being analyzed",
+      "failed": "The analysis failed, so there is nothing to add",
+      "ready": "New cards are added. Those on the board stay as they are.",
       "button": "Put it on the board",
-      "done": "{name} is ready. Reconcile to bring it onto the board."
+      "done": "{name} is ready. Reconcile adds its new cards to the board.",
+      "added": {
+        "one": "1 new card is on the board",
+        "many": "{count} new cards are on the board"
+      },
+      "nothing": "Nothing new. The board stays as it is."
     },
     "numbers": "The run in numbers",
     "state": {
@@ -1203,7 +1212,16 @@
       "failed": "Failed after it",
       "action": "1 action",
       "actions": "{count} actions",
+      "more": "{name} and {count} more",
+      "without": "{amount} without what failed after it",
       "someone": "Someone"
+    },
+    "phases": {
+      "ramp_up": "Ramp-up",
+      "steady": "Steady load",
+      "step": "Step",
+      "climb": "Rising load",
+      "ramp_down": "Ramp-down"
     },
     "values": {
       "milliseconds": "{number} ms",
@@ -1260,6 +1278,7 @@
       "tabs": "About this card",
       "you": "You",
       "foundByAi": "Found by AI",
+      "foundByRedthread": "Found by Redthread",
       "suggestedByAi": "Suggested by AI",
       "and": "{people} and {last}",
       "title": "Title",
@@ -1327,6 +1346,15 @@
       "failed": "Failed because of it",
       "action": "Action",
       "failures": "Failed requests",
+      "skipped": "Never ran",
+      "without": "{amount} without what failed after it",
+      "affected": "Affected",
+      "phases": {
+        "title": "Where in the run",
+        "phase": "Phase",
+        "from": "From",
+        "to": "To"
+      },
       "change": "What should change",
       "changed": "What changed",
       "what": "What",
@@ -1421,7 +1449,8 @@
         "changed": "changed it",
         "undone": "took a change back",
         "redone": "did it again",
-        "ai": "AI"
+        "ai": "AI",
+        "redthread": "Redthread"
       },
       "saved": {
         "confirmed": "Confirmed",
@@ -1470,7 +1499,9 @@
     "fan": {
       "label": "Files of {card}",
       "failed": "Failed because of it",
-      "failure": "{count} failed"
+      "failure": "{count} failed",
+      "skipped": "{count} never ran",
+      "because": "Because of it"
     },
     "moved": {
       "card": "Moved",
@@ -1741,6 +1772,18 @@
       "explainedBy": "Explained by \"{name}\"",
       "andAlso": "and \"{name}\""
     }
+  },
+  "incidents": {
+    "fails": "{name} fails",
+    "moreFail": "{name} and {count} more fail",
+    "slow": "{name} is slow",
+    "moreSlow": "{name} and {count} more are slow",
+    "fewer": "{name} sends fewer requests than usual",
+    "moreFewer": "{name} and {count} more send fewer requests than usual",
+    "errorRate": "errors",
+    "average": "average",
+    "percentile": "p{percent}",
+    "throughput": "requests per user"
   },
   "notFound": {
     "tab": "No page here – Redthread",

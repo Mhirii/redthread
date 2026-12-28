@@ -49,7 +49,7 @@ Task 7 can run in parallel with 3 to 6. The phases below give the detail.
 | 8 | As its first pull request, which doesn't wait for tasks 6 and 7: the theme file, the typefaces, and the final look of the login and sessions pages with the components they need. Then the operator's text file, About page, automated contrast check. |
 | 9 | The part of the multi-replica test where two people edit one board |
 | 10 | Moved out of task 6: writing the rows as Parquet to S3, because nothing before task 10 reads them on the server |
-| 11 | MCP tokens on the sessions page, and telling people from agents |
+| 11 | MCP tokens on the sessions page, and telling people from agents. Moved out of task 10, with Reconcile: updating the numbers of cards that are on the board, `recurs` links, cards whose incident is gone, and suggestions by an algorithm. |
 | 22 | The page to manage people |
 
 **Phase 1: login and parsing work for real**

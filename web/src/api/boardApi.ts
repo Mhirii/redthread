@@ -46,8 +46,7 @@ const whole = (page: WholeBoard, me: string): CampaignBoard => ({
   canUndo: page.can_undo,
   canRedo: page.can_redo,
   me,
-  // Both come with the files.
-  elements: {},
+  // Comes with the files.
   maybe: {},
 });
 
@@ -151,7 +150,7 @@ function onTop(campaign: CampaignBoard, change: Change): CampaignBoard {
   try {
     for (const op of change.ops) {
       const record: OpRecord = {
-        format: 2,
+        format: 3,
         campaign: "",
         seq: board.seq + 1,
         at: change.at,

@@ -7,6 +7,7 @@ mod board;
 mod campaigns;
 mod corrections;
 mod files;
+mod incidents;
 mod live;
 mod messages;
 mod objects;
@@ -26,7 +27,8 @@ use sqlx::postgres::PgPoolOptions;
 
 pub use accounts::{Account, NewAccountError};
 pub use analyses::{
-    Analysis, AnalysisId, AnalysisKeys, AnalysisState, Baseline, FinishedAnalysis, StoredRows,
+    Analysis, AnalysisId, AnalysisKeys, AnalysisState, Baseline, FinishedAnalysis, StoredResult,
+    StoredRows,
 };
 pub use attempts::{AttemptId, AttemptLimits};
 pub use board::OpenBoard;

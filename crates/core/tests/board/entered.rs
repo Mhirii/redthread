@@ -59,10 +59,14 @@ fn findings(metric: Option<&str>, failed: Option<u64>) -> Op {
         value: Amount::Time { millis: Millis(1) },
         limit: None,
         per_run: Vec::new(),
+        without_consequences: None,
+        normal: None,
     });
     let consequence = |failed_samples| Consequence {
-        element: ElementId(1),
+        element: Some(ElementId(1)),
+        name: "Login".to_owned(),
         failed_samples,
+        skipped_samples: 0,
         via: Vec::new(),
     };
     Op::SetFindings {

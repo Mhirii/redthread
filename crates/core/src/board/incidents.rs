@@ -1,0 +1,462 @@
+//! Puts the incidents of a run on the board, one card each. What is there already stays as it is.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::{Deserialize, Serialize};
+
+use super::{
+    Amount, BatchKind, Board, Consequence, ElementId, Home, Level, Measured, NodeContent, NodeId,
+    NodeKind, ObservedTime, Op, OpRecord, Part, ProblemId, RunId, SHORT_TEXT_CHARS, SymptomPhase,
+    TITLE_CHARS, TimeSource,
+};
+use crate::{
+    Figures, Incident, Limit, Measure, Millis, Phase, SampleOf, ScriptElement, Sign, Signal,
+    Skipped, TimeWindow, UserId,
+};
+
+/// The most of a name in a title, so that the rest of the sentence always fits.
+const NAME_IN_TITLE: usize = 120;
+
+/// What the analysis says about a run, as far as its cards need it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Findings {
+    pub run: RunId,
+    pub phases: Vec<Phase>,
+    pub incidents: Vec<Incident>,
+    /// Over the whole run.
+    pub skipped: Vec<Skipped>,
+    /// Every analyzed run of the campaign, in their order. This one is always there.
+    pub runs: Vec<RunFigures>,
+}
+
+/// What was measured in one run.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RunFigures {
+    pub run: RunId,
+    /// In the order of the script, each one after its parent. Empty without a script.
+    pub elements: Vec<ScriptElement>,
+    /// Over the whole run.
+    pub figures: Vec<Figures>,
+}
+
+/// The incident that a card was made for. It is kept when the card is removed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IncidentCard {
+    pub card: NodeId,
+    pub run: RunId,
+    /// The names from the thread group down to the request. IDs differ from script to script.
+    pub path: Vec<String>,
+    pub signal: Signal,
+    pub window: TimeWindow,
+}
+
+/// The sentences for titles, with `{name}` and `{count}`, and what the numbers are called.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IncidentWords {
+    pub fails: String,
+    pub more_fail: String,
+    pub slow: String,
+    pub more_slow: String,
+    pub fewer: String,
+    pub more_fewer: String,
+    pub error_rate: String,
+    pub average: String,
+    /// With `{percent}`.
+    pub percentile: String,
+    pub throughput: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct NewCards {
+    /// Empty when every incident has its card.
+    pub ops: Vec<Op>,
+    /// One for each card that the ops add.
+    pub cards: Vec<IncidentCard>,
+}
+
+/// The changes that give every incident a card, for the person who asked. `known` holds the cards
+/// made before in this campaign. `log` holds every record of the board, and may be empty while all
+/// of the run's known cards are on it.
+pub fn cards_for_incidents(
+    board: &Board,
+    user: UserId,
+    findings: &Findings,
+    known: &[IncidentCard],
+    log: &[OpRecord],
+    words: &IncidentWords,
+    mut new_id: impl FnMut() -> u128,
+) -> NewCards {
+    let script = Script::of(findings);
+    let mut new = NewCards::default();
+    let mut problems: Vec<(IncidentCard, ProblemId)> = Vec::new();
+    for incident in &findings.incidents {
+        let signs = &incident.signs;
+        let worst = signs
+            .iter()
+            .find(|it| it.measure.signal() == incident.signal);
+        let Some(main) = worst.or(signs.first()) else {
+            continue;
+        };
+        let mut card = IncidentCard {
+            card: NodeId(0),
+            run: findings.run,
+            path: script.path(&main.of),
+            signal: incident.signal,
+            window: incident.window,
+        };
+        card.card = match card.made_before(board, known, &new.cards) {
+            None => NodeId(new_id()),
+            Some(id) if !board.nodes.contains_key(&id) && went_with_an_undo(log, id) => id,
+            Some(_) => continue,
+        };
+
+        let title = script.title(incident, main, words);
+        let there = card.problem_on(board, user, known);
+        let there = there.or_else(|| {
+            let mut made = problems.iter();
+            made.find(|(it, _)| it.is_like(&card)).map(|(_, id)| *id)
+        });
+        let problem = there.unwrap_or_else(|| {
+            let id = ProblemId(new_id());
+            new.ops.push(Op::AddProblem {
+                id,
+                name: title.clone(),
+                place: None,
+            });
+            id
+        });
+        problems.push((card.clone(), problem));
+        new.ops.push(Op::AddNode {
+            id: card.card,
+            home: Some(Home {
+                problem,
+                place: None,
+            }),
+            level: Some(Level::Internal),
+            content: NodeContent {
+                title,
+                body: String::new(),
+                kind: script.symptom(incident, main, words),
+                by_person: BTreeSet::new(),
+            },
+        });
+        new.cards.push(card);
+    }
+    new
+}
+
+impl IncidentCard {
+    fn is_like(&self, other: &Self) -> bool {
+        self.path == other.path && self.signal == other.signal
+    }
+
+    /// The card of the same incident: the one that shares the most time. `just_made` holds those
+    /// of this batch, which can bring back a card once.
+    fn made_before(&self, board: &Board, known: &[Self], just_made: &[Self]) -> Option<NodeId> {
+        let same = known
+            .iter()
+            .filter(|it| it.run == self.run && it.is_like(self));
+        let free = same.filter(|it| just_made.iter().all(|made| made.card != it.card));
+        let shared = free.filter_map(|it| Some((shared(it.window, self.window)?, it.card)));
+        shared
+            .max_by_key(|(time, id)| (*time, board.nodes.contains_key(id)))
+            .map(|(_, id)| id)
+    }
+
+    /// The problem of the newest card about the same request and signal, in any run, that this
+    /// person sees.
+    fn problem_on(&self, board: &Board, user: UserId, known: &[Self]) -> Option<ProblemId> {
+        let like = known.iter().filter(|it| it.is_like(self));
+        let seen = like.filter_map(|it| board.node_for(Some(user), it.card).ok());
+        let newest = seen.max_by_key(|node| node.added.seq)?;
+        newest.home.map(|home| home.problem)
+    }
+}
+
+/// How long two windows overlap. `None` when they don't.
+fn shared(a: TimeWindow, b: TimeWindow) -> Option<i64> {
+    let start = a.start().max(b.start()).as_millis();
+    let end = a.end().min(b.end()).as_millis();
+    (start < end || a == b).then(|| end - start)
+}
+
+/// Whether undo took this card off the board, and not a person who didn't want it.
+fn went_with_an_undo(log: &[OpRecord], card: NodeId) -> bool {
+    let removes = |part: &Part| matches!(part, Part::Node { id, was: Some(_) } if *id == card);
+    let mut newest = log.iter().rev();
+    newest
+        .find(|record| record.before.iter().any(removes))
+        .is_some_and(|record| matches!(record.batch_kind, BatchKind::Undo { .. }))
+}
+
+/// What a sentence says about an incident.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Trouble {
+    Fails,
+    Slow,
+    Fewer,
+}
+
+impl Trouble {
+    fn of(measure: Measure) -> Self {
+        match measure {
+            Measure::Errors | Measure::Limit(Limit::ErrorRate(_)) => Self::Fails,
+            Measure::Limit(_) | Measure::Percentile(_) => Self::Slow,
+            Measure::Throughput => Self::Fewer,
+        }
+    }
+}
+
+/// The elements of one run, to look up by ID.
+struct Elements<'a> {
+    all: &'a [ScriptElement],
+    at: BTreeMap<ElementId, usize>,
+}
+
+impl<'a> Elements<'a> {
+    fn of(run: &'a RunFigures) -> Self {
+        let ids = run.elements.iter().enumerate();
+        Self {
+            all: &run.elements,
+            at: ids.map(|(at, element)| (element.id, at)).collect(),
+        }
+    }
+
+    fn get(&self, id: ElementId) -> Option<&'a ScriptElement> {
+        self.at.get(&id).and_then(|at| self.all.get(*at))
+    }
+
+    /// The element and everything around it, from the inside out.
+    fn upwards(&self, id: ElementId) -> impl Iterator<Item = &'a ScriptElement> {
+        std::iter::successors(self.get(id), |it| self.get(it.parent?))
+    }
+
+    fn path(&self, of: &SampleOf) -> Vec<String> {
+        let id = match of {
+            SampleOf::Label(label) => return vec![label.clone()],
+            SampleOf::Element(id) => *id,
+        };
+        let mut path: Vec<String> = self.upwards(id).map(|it| it.name.clone()).collect();
+        path.reverse();
+        path
+    }
+
+    fn name<'b>(&self, of: &'b SampleOf) -> &'b str
+    where
+        'a: 'b,
+    {
+        match of {
+            SampleOf::Label(label) => label,
+            SampleOf::Element(id) => self.get(*id).map_or("", |it| &it.name),
+        }
+    }
+}
+
+/// The findings, with their elements by ID.
+struct Script<'a> {
+    findings: &'a Findings,
+    /// For each run in the findings.
+    runs: Vec<(&'a RunFigures, Elements<'a>)>,
+    own: Elements<'a>,
+}
+
+impl<'a> Script<'a> {
+    fn of(findings: &'a Findings) -> Self {
+        let runs = findings.runs.iter();
+        let runs: Vec<_> = runs.map(|run| (run, Elements::of(run))).collect();
+        let own = findings.runs.iter().find(|it| it.run == findings.run);
+        let own = own.map_or(
+            Elements {
+                all: &[],
+                at: BTreeMap::new(),
+            },
+            Elements::of,
+        );
+        Self {
+            findings,
+            runs,
+            own,
+        }
+    }
+
+    fn path(&self, of: &SampleOf) -> Vec<String> {
+        self.own.path(of)
+    }
+
+    /// A user action says more in a title than one of its requests.
+    fn title(&self, incident: &Incident, main: &Sign, words: &IncidentWords) -> String {
+        let trouble = Trouble::of(main.measure);
+        let signs = incident.signs.iter();
+        let same = signs.filter(|it| Trouble::of(it.measure) == trouble);
+        let subjects: BTreeSet<SampleOf> = same.map(|it| self.subject(&it.of)).collect();
+        let more = subjects.len().saturating_sub(1);
+        let sentence = match (trouble, more) {
+            (Trouble::Fails, 0) => &words.fails,
+            (Trouble::Fails, _) => &words.more_fail,
+            (Trouble::Slow, 0) => &words.slow,
+            (Trouble::Slow, _) => &words.more_slow,
+            (Trouble::Fewer, 0) => &words.fewer,
+            (Trouble::Fewer, _) => &words.more_fewer,
+        };
+        let subject = self.subject(&main.of);
+        let name = shorten(without_number(self.own.name(&subject)), NAME_IN_TITLE);
+        let title = sentence
+            .replace("{count}", &more.to_string())
+            .replace("{name}", &name);
+        shorten(&title, TITLE_CHARS)
+    }
+
+    /// The user action around it, or the thing itself.
+    fn subject(&self, of: &SampleOf) -> SampleOf {
+        let SampleOf::Element(id) = of else {
+            return of.clone();
+        };
+        let mut around = self.own.upwards(*id);
+        let action = around.find(|it| it.is_user_action);
+        SampleOf::Element(action.map_or(*id, |it| it.id))
+    }
+
+    fn symptom(&self, incident: &Incident, main: &Sign, words: &IncidentWords) -> NodeKind {
+        let phases = incident.phases.iter();
+        let phases = phases.filter_map(|at| self.findings.phases.get(*at));
+        let mut named = BTreeSet::new();
+        let names = incident.signs.iter().map(|it| self.own.name(&it.of));
+        let names = names.filter(|name| !name.trim().is_empty() && named.insert(*name));
+        NodeKind::Symptom {
+            run: self.findings.run,
+            time: Some(ObservedTime {
+                window: incident.window,
+                source: TimeSource::Data,
+            }),
+            measured: Some(self.measured(incident, main, words)),
+            consequences: self.consequences(incident),
+            phases: phases
+                .map(|phase| SymptomPhase {
+                    kind: phase.kind,
+                    window: phase.window,
+                })
+                .collect(),
+            affected: names.map(|name| shorten(name, SHORT_TEXT_CHARS)).collect(),
+        }
+    }
+
+    /// The number of the main sign. If the same request also broke a limit about the same thing,
+    /// it is that number, with its limit.
+    fn measured(&self, incident: &Incident, main: &Sign, words: &IncidentWords) -> Measured {
+        let is_limit = |it: &&Sign| matches!(it.measure, Measure::Limit(_));
+        let about_same =
+            |it: &&Sign| it.of == main.of && Trouble::of(it.measure) == Trouble::of(main.measure);
+        let mut signs = incident.signs.iter();
+        let broken = signs.find(|it| is_limit(it) && about_same(it));
+        let shown = broken.unwrap_or(main);
+        let without = main.measure == Measure::Errors && main.worst != shown.worst;
+        let path = self.path(&main.of);
+        let per_run = self.runs.iter().filter_map(|(run, elements)| {
+            let mut figures = run.figures.iter();
+            let same = figures.find(|it| elements.path(&it.of) == path)?;
+            Some((run.run, over_the_run(same, shown.measure)?))
+        });
+        Measured {
+            metric: shorten(&metric(shown.measure, words), SHORT_TEXT_CHARS),
+            value: shown.worst,
+            limit: broken.map(|it| it.normal),
+            per_run: per_run.collect(),
+            without_consequences: without.then_some(main.worst),
+            normal: broken.is_none().then_some(shown.normal),
+        }
+    }
+
+    /// In the order of the script.
+    fn consequences(&self, incident: &Incident) -> Vec<Consequence> {
+        let skipped = self.skipped(incident);
+        let ids = incident.consequences.keys().chain(skipped.keys());
+        let ids: BTreeSet<ElementId> = ids.copied().collect();
+        let mut ids: Vec<ElementId> = ids.into_iter().collect();
+        ids.sort_by_key(|id| self.own.at.get(id));
+        let count = |of: &BTreeMap<_, u64>, id| of.get(&id).copied().unwrap_or_default();
+        let consequence = |id| Consequence {
+            element: Some(id),
+            name: shorten(self.own.name(&SampleOf::Element(id)), SHORT_TEXT_CHARS),
+            failed_samples: count(&incident.consequences, id),
+            skipped_samples: count(&skipped, id),
+            via: Vec::new(),
+        };
+        ids.into_iter().map(consequence).collect()
+    }
+
+    /// What never ran because of this. The counts are those of the whole run, so they are left out
+    /// when another incident can have a part in them.
+    fn skipped(&self, incident: &Incident) -> BTreeMap<ElementId, u64> {
+        let fails = |incident: &Incident, id: ElementId| {
+            let mut signs = incident.signs.iter();
+            let is_it = |it: &Sign| {
+                it.of == SampleOf::Element(id) && Trouble::of(it.measure) == Trouble::Fails
+            };
+            incident.consequences.contains_key(&id) || signs.any(is_it)
+        };
+        let mut skipped = BTreeMap::new();
+        for one in &self.findings.skipped {
+            let all = self.findings.incidents.iter();
+            let share = all.filter(|it| fails(it, one.because_of)).count();
+            if share == 1 && fails(incident, one.because_of) {
+                *skipped.entry(one.element).or_default() += one.times;
+            }
+        }
+        skipped
+    }
+}
+
+fn metric(measure: Measure, words: &IncidentWords) -> String {
+    match measure {
+        Measure::Errors | Measure::Limit(Limit::ErrorRate(_)) => words.error_rate.clone(),
+        Measure::Limit(Limit::Average(_)) => words.average.clone(),
+        Measure::Limit(Limit::Percentile(one, _)) | Measure::Percentile(one) => {
+            let percent = one.percent().to_string();
+            words.percentile.replace("{percent}", &percent)
+        }
+        Measure::Throughput => words.throughput.clone(),
+    }
+}
+
+/// The same number over a whole run. `None` when it wasn't worked out.
+fn over_the_run(figures: &Figures, measure: Measure) -> Option<Amount> {
+    let millis = match measure {
+        Measure::Errors | Measure::Limit(Limit::ErrorRate(_)) => {
+            let ratio = figures.error_rate();
+            return Some(Amount::Share { ratio });
+        }
+        Measure::Limit(Limit::Average(_)) => {
+            Millis(u64::try_from(figures.average().as_millis()).ok()?)
+        }
+        Measure::Limit(Limit::Percentile(one, _)) | Measure::Percentile(one) => {
+            *figures.percentiles.get(&one)?
+        }
+        // It is per thread, which no figure is.
+        Measure::Throughput => return None,
+    };
+    Some(Amount::Time { millis })
+}
+
+/// Many scripts number their user actions, as in `T01_Login`.
+fn without_number(name: &str) -> &str {
+    let Some((number, rest)) = name.split_once('_') else {
+        return name;
+    };
+    let digits = number.trim_start_matches(|c: char| c.is_ascii_alphabetic());
+    let is_number = !digits.is_empty()
+        && number.len() - digits.len() <= 3
+        && digits.chars().all(|c| c.is_ascii_digit());
+    if is_number && !rest.trim().is_empty() {
+        rest.trim()
+    } else {
+        name
+    }
+}
+
+fn shorten(text: &str, most: usize) -> String {
+    if text.chars().count() <= most {
+        return text.to_owned();
+    }
+    let kept: String = text.chars().take(most.saturating_sub(1)).collect();
+    format!("{}…", kept.trim_end())
+}

@@ -428,6 +428,12 @@
   .card-value[data-within="false"] {
     color: var(--symptom);
   }
+  .card-without {
+    color: var(--ink-muted);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+  }
+  .card-without + .card-title,
   .card-value + .card-title {
     margin-top: 0;
     font-weight: 500;

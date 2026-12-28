@@ -9,7 +9,7 @@ use super::{EvidenceContent, FileId, NodeKind, Op, RunId, Section, Source};
 pub struct Outside {
     pub runs: BTreeSet<RunId>,
     pub files: BTreeSet<FileId>,
-    /// Whether it names an element or a dependency of a script. Only algorithms know those.
+    /// Whether it names a part of a script, or the phases of a run. Only algorithms know those.
     pub script: bool,
 }
 
@@ -88,11 +88,14 @@ impl Outside {
                 time: _,
                 measured,
                 consequences,
+                phases,
+                affected,
             } => {
                 self.runs.insert(*run);
                 let measured = measured.iter().flat_map(|measured| &measured.per_run);
                 self.runs.extend(measured.map(|(run, _)| run));
                 self.script |= !consequences.is_empty();
+                self.script |= !phases.is_empty() || !affected.is_empty();
             }
             NodeKind::Evidence { run, content, .. } => {
                 self.runs.extend(run);

@@ -9,6 +9,8 @@ mod board;
 mod campaigns;
 mod corrections;
 mod files;
+mod findings;
+mod incidents;
 mod label;
 mod live;
 mod matching;
@@ -82,6 +84,8 @@ pub enum ServiceError {
     NotAScript,
     #[error("this can't be a label")]
     BadLabel,
+    #[error("this run has no finished result yet")]
+    NotAnalyzed,
     /// The board refused a change.
     #[error(transparent)]
     Board(#[from] OpError),

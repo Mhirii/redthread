@@ -82,7 +82,7 @@ impl Service {
     }
 
     /// Waits for the board, and says at which position this batch ended when it is already there.
-    async fn start(
+    pub(crate) async fn start(
         &self,
         campaign: CampaignId,
         batch: BatchId,
@@ -118,8 +118,12 @@ fn by_person(id: BatchId, campaign: CampaignId, user: UserId) -> Batch {
         id,
         campaign,
         actor: Actor::Person { user },
-        at: redthread_core::Timestamp::from_millis(Timestamp::now().as_millisecond()),
+        at: now(),
     }
+}
+
+pub(crate) fn now() -> redthread_core::Timestamp {
+    redthread_core::Timestamp::from_millis(Timestamp::now().as_millisecond())
 }
 
 /// How often people agree with what is suggested to them.

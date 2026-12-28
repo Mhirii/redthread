@@ -5,4 +5,16 @@ import type { ElementId } from "./ElementId";
 /**
  * Failures explained by a symptom, stacked under its card.
  */
-export type Consequence = { element: ElementId, failed_samples: number, via: Array<DependencyId>, };
+export type Consequence = { 
+/**
+ * None without a script.
+ */
+element: ElementId | null, 
+/**
+ * What the script or the results call it. Empty in records from before format 3.
+ */
+name?: string, failed_samples: number, 
+/**
+ * How many never ran because of the failure.
+ */
+skipped_samples?: number, via: Array<DependencyId>, };

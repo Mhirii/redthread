@@ -158,6 +158,11 @@ pub(crate) fn routes() -> Vec<Route<AppState>> {
         closed(Method::GET, "/api/runs/{id}", get(files::run)),
         closed(
             Method::POST,
+            "/api/runs/{id}/board",
+            post(board::add_incidents),
+        ),
+        closed(
+            Method::POST,
             "/api/runs/{id}/files",
             post(files::start_upload),
         ),

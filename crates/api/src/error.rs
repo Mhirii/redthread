@@ -90,6 +90,7 @@ pub(crate) enum ErrorCode {
     PhasesChanged,
     TooSlow,
     FilesUnavailable,
+    NotAnalyzed,
     Internal,
     // Why a board refused a change.
     ItemNotFound,
@@ -196,6 +197,7 @@ impl IntoResponse for ApiError {
                 ServiceError::PhasesChanged => (StatusCode::CONFLICT, ErrorCode::PhasesChanged),
                 ServiceError::PartBusy => (StatusCode::CONFLICT, ErrorCode::PartBusy),
                 ServiceError::PartsMissing => (StatusCode::CONFLICT, ErrorCode::PartsMissing),
+                ServiceError::NotAnalyzed => (StatusCode::CONFLICT, ErrorCode::NotAnalyzed),
                 ServiceError::Files(_) => {
                     tracing::error!(%error, "request failed");
                     (StatusCode::SERVICE_UNAVAILABLE, ErrorCode::FilesUnavailable)

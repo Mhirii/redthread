@@ -244,7 +244,7 @@ export function inMemory(given: Start): BoardApi {
     by: Actor = actor,
     from_proposal: string | null = null,
   ): OpRecord => ({
-    format: 2,
+    format: 3,
     campaign: campaignId,
     seq: board.seq + 1,
     at: Date.now(),

@@ -6,7 +6,7 @@ use super::{
     Actor, Amount, DependencyId, ElementId, FileId, NodeId, Place, ProblemId, RunId, Seq, Stamp,
     Verification, Visibility,
 };
-use crate::TimeWindow;
+use crate::{PhaseKind, TimeWindow};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -86,6 +86,13 @@ pub enum NodeKind {
         time: Option<ObservedTime>,
         measured: Option<Measured>,
         consequences: Vec<Consequence>,
+        /// The parts of the run it was in. Empty when nobody worked them out.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        phases: Vec<SymptomPhase>,
+        /// What the script calls the requests and user actions it is about. Those that failed
+        /// because of it are in `consequences`.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        affected: Vec<String>,
     },
     Evidence {
         run: Option<RunId>,
@@ -193,6 +200,21 @@ pub struct Measured {
     pub value: Amount,
     pub limit: Option<Amount>,
     pub per_run: Vec<(RunId, Amount)>,
+    /// The value without the failures in `consequences`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub without_consequences: Option<Amount>,
+    /// What is normal in the same run, when no limit was broken. A client gets it, so what another
+    /// run measured never goes here, only into `per_run`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub normal: Option<Amount>,
+}
+
+/// A part of a run that a symptom was in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct SymptomPhase {
+    pub kind: PhaseKind,
+    pub window: TimeWindow,
 }
 
 /// Results that can't be trusted. Counts only while the card is confirmed and not private.
@@ -207,9 +229,24 @@ pub struct LeftOut {
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Consequence {
-    pub element: ElementId,
+    /// None without a script.
+    pub element: Option<ElementId>,
+    /// What the script or the results call it. Empty in records from before format 3.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
     pub failed_samples: u64,
+    /// How many never ran because of the failure.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub skipped_samples: u64,
     pub via: Vec<DependencyId>,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde passes a reference"
+)]
+fn is_zero(count: &u64) -> bool {
+    *count == 0
 }
 
 /// What a piece of evidence shows. It names what to read and holds no value from it.
@@ -369,8 +406,12 @@ mod tests {
                                 ratio: crate::Ratio::new(5000).unwrap(),
                             },
                         )],
+                        without_consequences: None,
+                        normal: None,
                     }),
                     consequences: Vec::new(),
+                    phases: Vec::new(),
+                    affected: Vec::new(),
                 },
                 by_person: [Field::Title].into(),
             },

@@ -124,9 +124,10 @@ type Props = {
 
 export function Card({ card, height, current = false, faded = false, id, tag }: Props) {
   const { kind, state, title, body, when, value, runsLine, stack, author } = card;
+  const { without, about, foundBy } = card;
   const sealed = kind === "root_cause" && state === "confirmed";
   // At the bottom when there is one with room for it.
-  const signed = card.status !== null;
+  const signed = card.status !== null || foundBy !== null;
   const maker = <Icon name={author === "ai" ? "robot" : "person"} />;
   return (
     <article
@@ -169,12 +170,15 @@ export function Card({ card, height, current = false, faded = false, id, tag }: 
           {value.line}
         </div>
       ) : null}
+      {without ? <div className="card-without">{without}</div> : null}
       {title ? <div className="card-title">{title}</div> : null}
       {runsLine ? <RunsLine {...runsLine} /> : null}
       {body ? <div className="card-body">{body}</div> : null}
+      {about?.names ? <div className="card-body">{about.names}</div> : null}
+      {about?.phases ? <div className="card-body">{about.phases}</div> : null}
       {signed ? (
         <div className="card-foot">
-          <State card={card} />
+          {foundBy ? <span>{foundBy}</span> : <State card={card} />}
           <span>
             {kind === "hypothesis" && card.filesFor > 0 ? (
               <span className="text-good">

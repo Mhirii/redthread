@@ -16,7 +16,8 @@ pub fn write_record(record: &OpRecord) -> Result<String, serde_json::Error> {
     serde_json::to_string(record)
 }
 
-/// Older records are brought to the current format here. Format 2 only added the link `needs`.
+/// Older records are brought to the current format here. Format 2 only added the link `needs`,
+/// and format 3 fields of a symptom that are empty in older records.
 pub fn read_record(text: &str) -> Result<OpRecord, ReadError> {
     #[derive(Deserialize)]
     struct Version {

@@ -10,6 +10,8 @@ use crate::who::all_names;
 const V1: &str = include_str!("../format/v1.jsonl");
 /// The same with the link `needs`.
 const V2: &str = include_str!("../format/v2.jsonl");
+/// The same with every field of a symptom.
+const V3: &str = include_str!("../format/v3.jsonl");
 
 fn names_in(value: &serde_json::Value, found: &mut BTreeSet<String>) {
     for part in value.as_array().unwrap() {
@@ -19,7 +21,7 @@ fn names_in(value: &serde_json::Value, found: &mut BTreeSet<String>) {
 
 #[test]
 fn every_format_still_reads() {
-    for (format, file) in [(1, V1), (2, V2)] {
+    for (format, file) in [(1, V1), (2, V2), (3, V3)] {
         reads(format, file);
     }
 }
@@ -82,6 +84,7 @@ fn every_stored_name_is_in_the_file() {
         names_of::<Level>(PLAIN),
         names_of::<LinkKind>(PLAIN),
         names_of::<NodeKind>(TAGGED),
+        names_of::<PhaseKind>(PLAIN),
         names_of::<ProposalStatus>(PLAIN),
         names_of::<ReportVersion>(PLAIN),
         names_of::<Section>(TAGGED),
@@ -92,21 +95,21 @@ fn every_stored_name_is_in_the_file() {
         names_of::<Visibility<String>>(r#"{"level":"?"}"#),
     ] {
         for name in names {
-            assert!(V2.contains(&format!("\"{name}\"")), "{name}");
+            assert!(V3.contains(&format!("\"{name}\"")), "{name}");
         }
     }
 }
 
 #[test]
 fn a_newer_format_is_refused_by_name() {
-    let line = V2.lines().next().unwrap();
-    let newer = line.replacen("\"format\":2", "\"format\":3", 1);
+    let line = V3.lines().next().unwrap();
+    let newer = line.replacen("\"format\":3", "\"format\":4", 1);
     assert_ne!(newer, line);
-    assert!(matches!(read_record(&newer), Err(ReadError::Newer(3))));
+    assert!(matches!(read_record(&newer), Err(ReadError::Newer(4))));
     // Even when nothing else about it is known.
-    let unknown = r#"{"format":4,"op":{"type":"something_new"}}"#;
+    let unknown = r#"{"format":5,"op":{"type":"something_new"}}"#;
     let error = read_record(unknown).unwrap_err();
-    assert!(error.to_string().contains("format 4"), "{error}");
+    assert!(error.to_string().contains("format 5"), "{error}");
     let broken = read_record(r#"{"op":{}}"#);
     assert!(matches!(broken, Err(ReadError::Unreadable(_))));
 }

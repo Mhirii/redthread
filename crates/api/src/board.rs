@@ -9,7 +9,7 @@ use axum::{Extension, Json};
 use futures_util::{Stream, StreamExt, stream};
 use redthread_core::{
     Action, BatchId, Board, CampaignId, Changes, HistoryEntry, Message, MessageId, NodeId, Op,
-    ProposalId, UserId,
+    ProposalId, RunId, UserId,
 };
 use redthread_service::{AuthContext, BoardEvent, Step};
 use serde::{Deserialize, Serialize};
@@ -202,6 +202,37 @@ async fn step(
     let done = state.service.step_on_board(&context, campaign, batch, step);
     let (seq, changes) = done.await?;
     Ok(Json(Stepped { seq, changes }))
+}
+
+#[derive(Deserialize, TS)]
+pub(crate) struct AddIncidents {
+    /// Made by the browser. Sent again after a lost answer, it adds nothing more.
+    #[ts(type = "string")]
+    batch: BatchId,
+}
+
+#[derive(Serialize, TS)]
+pub(crate) struct AddedIncidents {
+    /// How many cards are new. 0 when every incident had one.
+    cards: usize,
+}
+
+/// Puts the incidents of a run on the board of its campaign.
+pub(crate) async fn add_incidents(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+    Path(run): Path<String>,
+    body: Body<AddIncidents>,
+) -> Result<Json<AddedIncidents>> {
+    let run: RunId = id(&run)?;
+    let batch = read(body)?.batch;
+    let words = state.web.text.incident_words();
+    let added = state
+        .service
+        .put_incidents_on_board(&context, run, batch, &words);
+    Ok(Json(AddedIncidents {
+        cards: added.await?,
+    }))
 }
 
 #[derive(Deserialize, TS)]

@@ -44,6 +44,12 @@ impl MemoryObjects {
         self.content.lock().unwrap().files.keys().cloned().collect()
     }
 
+    /// Puts a whole file there, as a job does.
+    pub fn put(&self, key: &str, data: Vec<u8>) {
+        let mut content = self.content.lock().unwrap();
+        content.files.insert(key.to_owned(), data.into());
+    }
+
     fn open(&self) -> Result<MutexGuard<'_, Content>, ObjectError> {
         if self.down.load(Ordering::SeqCst) {
             return Err(ObjectError::Unavailable);

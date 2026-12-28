@@ -66,7 +66,7 @@ impl Dice<'_> {
     fn kind(&mut self) -> NodeKind {
         match self.below(9) {
             0 => symptom(1),
-            1 => symptom(2),
+            1 => full_symptom(2, self.pick(&["Login", "Search"])),
             2 | 3 => evidence(),
             4 => hypothesis(),
             5 => root_cause(),
@@ -249,8 +249,10 @@ impl Dice<'_> {
                 id: self.node(board, |kind| matches!(kind, NodeKind::Symptom { .. })),
                 measured: None,
                 consequences: vec![Consequence {
-                    element: ElementId(1),
+                    element: Some(ElementId(1)),
+                    name: "Pay".to_owned(),
                     failed_samples: self.below(3) as u64,
+                    skipped_samples: 2,
                     via: Vec::new(),
                 }],
             },
