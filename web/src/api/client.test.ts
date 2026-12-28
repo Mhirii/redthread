@@ -273,3 +273,19 @@ test("a part of a file gets more time than other requests", async () => {
     vi.useRealTimers();
   }
 });
+
+test("a part's expired login is renewed, even when the answer never ends", async () => {
+  const asked: string[] = [];
+  const client = createClient(
+    async (path) => {
+      asked.push(path);
+      const isFirst = asked.length === 1;
+      return Promise.resolve(
+        isFirst ? new Response(new ReadableStream(), { status: 401 }) : new Response(null),
+      );
+    },
+    () => {},
+  );
+  await client("PUT", "/api/files/f/parts/1", new Blob(["part"]));
+  expect(asked).toEqual(["/api/files/f/parts/1", "/api/auth/refresh", "/api/files/f/parts/1"]);
+});
