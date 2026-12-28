@@ -2492,6 +2492,7 @@ dependencies = [
  "redthread-service",
  "rust-embed",
  "serde",
+ "serde_json",
  "thiserror",
  "tokio",
  "tracing",

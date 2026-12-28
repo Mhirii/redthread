@@ -9,11 +9,11 @@ Desktop only, in current Chrome, Edge, Firefox and Safari. English only, for the
 ## Text
 
 - All text lives in text files, none in the code: UI, dialogs, notifications, errors, emails later, and the report's fixed sentences.
-- An operator can change any of it with their own file, which holds only the lines they want to replace. No rebuild, no editor in the UI.
+- An operator can change any of it with their own file, which holds only the lines they want to replace. No rebuild, no editor in the UI. [How it works](architecture.md#the-operators-own-text).
 - One wording for everyone, in plain words that a tester, a developer and a manager all understand. A file is a "file" in every theme. The rules are under "Words" in [STYLE.md](../design/STYLE.md).
 - Humour only in the messages about [deleting a project](domain.md#deleting-a-project) and on the [loading screen](#performance), never when something fails.
 - A replaced line must keep its placeholders, such as the project name or the number of runs. The server checks the file at start, reports bad lines and uses the original for those.
-- Some lines can be reworded but not emptied: what a deletion removes, what a publish shows to the client, and errors.
+- Only a few lines, such as hints, can be emptied. The others can only be reworded, above all what a deletion removes, what a publish shows to the client, and errors.
 - MCP tool names, statuses and op names are not text and never change.
 
 ## Theme
@@ -169,7 +169,7 @@ Locked. This exact set was built together and run in Chromium, with 200 cards on
 
 **Where state lives**
 
-- **Data from the server:** TanStack Query only. Never copied into Zustand.
+- **Data from the server:** TanStack Query only. Never copied into Zustand. A request without an answer after 30 seconds counts as "can't be reached".
 - **What the user is looking at** (run filter, selected card, history mode): the URL when it makes sense to share or reload it, otherwise Zustand.
 - **Anything that changes every frame** (threads, camera, dragging): plain memory outside React. Neither Zustand nor React state.
 

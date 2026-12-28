@@ -11,11 +11,11 @@ export function List({ label, children }: { label: string; children: ReactNode }
 
 type Props = {
   title: ReactNode;
-  /** The second line. A row never has a third. */
+  /** The second line. */
   detail?: ReactNode;
   /** What state it is in, or what can be done with it. */
   end?: ReactNode;
-  /** What went wrong with it. */
+  /** What went wrong with it, or something to fold out. */
   below?: ReactNode;
   /** It is over, and only kept to be looked at. */
   past?: boolean;

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 
 import { api } from "../api";
 import { sessionsQuery } from "../api/queries";
@@ -14,7 +14,13 @@ import { PageTitle } from "./PageTitle";
 import { SessionsList } from "./SessionsList";
 import { toast } from "./toast";
 
-export function SessionsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
+type Props = {
+  onLoggedOut: () => void;
+  /** Stands at the end. It comes from the route, since a link needs the router. */
+  below?: ReactNode;
+};
+
+export function SessionsPage({ onLoggedOut, below }: Props) {
   const queries = useQueryClient();
   const sessions = useQuery(sessionsQuery);
   const list = useRef<HTMLElement>(null);
@@ -95,6 +101,7 @@ export function SessionsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
       </section>
 
       <ChangePasswordForm />
+      {below}
     </main>
   );
 }

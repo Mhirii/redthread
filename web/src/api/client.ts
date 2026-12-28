@@ -2,8 +2,9 @@
    again. */
 import type { ErrorBody } from "../generated/ErrorBody";
 import type { ErrorCode } from "../generated/ErrorCode";
+import { ANSWER_WAITS } from "../theme/times";
 
-/** What the API answered, or `unreachable` when it didn't. */
+/** What the API answered, or `unreachable` when it didn't, or not in time. */
 export type Failure = ErrorCode | "unreachable";
 
 export class ApiFailure extends Error {
@@ -23,23 +24,42 @@ export type Client = (
   body?: object,
 ) => Promise<Response>;
 
+/** What an answer holds. */
+export async function read<T>(answer: Response): Promise<T> {
+  try {
+    return await answer.json();
+  } catch (error) {
+    // Either it isn't JSON, or the rest of it never came.
+    throw new ApiFailure(error instanceof SyntaxError ? "internal" : "unreachable");
+  }
+}
+
 async function failureOf(response: Response): Promise<ErrorCode | null> {
   if (response.ok) return null;
   try {
-    const body: Partial<ErrorBody> = await response.json();
-    return body.error ?? "internal";
-  } catch {
+    return (await read<Partial<ErrorBody> | null>(response))?.error ?? "internal";
+  } catch (error) {
     // A proxy in front of the server can answer with something else.
-    return "internal";
+    if (error instanceof ApiFailure && error.code === "internal") return "internal";
+    throw error;
   }
+}
+
+/** Ends a request, also when its answer stops halfway. Once everything is there, it does nothing. */
+function timeLimit(): AbortSignal {
+  const limit = new AbortController();
+  setTimeout(() => {
+    limit.abort();
+  }, ANSWER_WAITS);
+  return limit.signal;
 }
 
 export function createClient(send: Send, onLoggedOut: () => void): Client {
   let refreshing: Promise<boolean> | null = null;
   let refreshes = 0;
 
-  async function call(method: string, path: string, body?: object) {
-    const init: RequestInit = { method };
+  async function call(limit: AbortSignal, method: string, path: string, body?: object) {
+    const init: RequestInit = { method, signal: limit };
     if (body) {
       init.headers = { "Content-Type": "application/json" };
       init.body = JSON.stringify(body);
@@ -55,7 +75,7 @@ export function createClient(send: Send, onLoggedOut: () => void): Client {
   /** False when the login is over. Throws when that couldn't be found out. */
   async function renew(): Promise<boolean> {
     try {
-      const { response, failure } = await call("POST", "/api/auth/refresh");
+      const { response, failure } = await call(timeLimit(), "POST", "/api/auth/refresh");
       if (response.status === 401) {
         onLoggedOut();
         return false;
@@ -69,14 +89,16 @@ export function createClient(send: Send, onLoggedOut: () => void): Client {
   }
 
   return async (method, path, body) => {
+    // One for both tries. A refresh between them has its own, since other requests may share it.
+    const limit = timeLimit();
     const refreshesBefore = refreshes;
-    let answer = await call(method, path, body);
+    let answer = await call(limit, method, path, body);
     // Only this code means the token expired. A wrong password at login is a 401 too.
     if (answer.failure === "not_logged_in") {
       // Another request may have renewed the token while this one was on its way.
       // Simultaneous requests share one refresh, since each one replaces the refresh token.
       if (refreshes !== refreshesBefore || (await (refreshing ??= renew()))) {
-        answer = await call(method, path, body);
+        answer = await call(limit, method, path, body);
         if (answer.failure === "not_logged_in") onLoggedOut();
       }
     }

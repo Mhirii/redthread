@@ -1,6 +1,5 @@
-import { Link } from "@tanstack/react-router";
-
 import { text } from "../text/en";
+import { BoardLink } from "./BoardLink";
 import { Button } from "./Button";
 import { Notice } from "./Notice";
 import { PageTitle } from "./PageTitle";
@@ -9,9 +8,7 @@ export function NotFound() {
   return (
     <main className="flex flex-col items-start gap-3 p-6 on-board">
       <PageTitle tab={text.notFound.tab}>{text.notFound.title}</PageTitle>
-      <Link to="/sessions" className="font-medium text-on-board-info underline underline-offset-3">
-        {text.notFound.back}
-      </Link>
+      <BoardLink to="/sessions">{text.notFound.back}</BoardLink>
     </main>
   );
 }

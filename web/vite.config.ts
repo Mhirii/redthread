@@ -4,7 +4,10 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
+import { version } from "./scripts/version.mjs";
+
 export default defineConfig({
+  define: { REDTHREAD_VERSION: JSON.stringify(version) },
   plugins: [
     // Must come before React's. The route tree goes where lint and format leave files alone.
     tanstackRouter({

@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 
-import { ApiFailure, createClient } from "./client";
+import { ANSWER_WAITS } from "../theme/times";
+import { ApiFailure, createClient, read } from "./client";
 import { createApi } from "./endpoints";
 
 const done = () => new Response(null, { status: 204 });
@@ -180,4 +181,70 @@ test("each action sends what the server expects", async () => {
     ["PUT", "/api/me/password", '{"current":"old","new":"new"}'],
     ["POST", "/api/auth/logout", undefined],
   ]);
+});
+
+/** A server that takes the request, then says nothing more. */
+const silent = (_: string, init: RequestInit) =>
+  new Promise<Response>((_resolve, reject) => {
+    init.signal?.addEventListener("abort", () => reject(new DOMException("", "AbortError")));
+  });
+
+test("a server that never answers counts as one that can't be reached", async () => {
+  vi.useFakeTimers();
+  try {
+    let failure: unknown;
+    const waiting = createClient(silent, () => {})("GET", "/api/me").catch((error: unknown) => {
+      failure = error;
+    });
+    await vi.advanceTimersByTimeAsync(ANSWER_WAITS - 1);
+    expect(failure).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    await waiting;
+    expect(failure).toEqual(new ApiFailure("unreachable"));
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("a refresh that never answers doesn't log anyone out", async () => {
+  vi.useFakeTimers();
+  try {
+    const onLoggedOut = vi.fn<() => void>();
+    const client = createClient(
+      (path, init) =>
+        path === "/api/auth/refresh" ? silent(path, init) : Promise.resolve(expired()),
+      onLoggedOut,
+    );
+    const [result] = await Promise.all([
+      Promise.allSettled([client("GET", "/api/me")]),
+      vi.advanceTimersByTimeAsync(ANSWER_WAITS),
+    ]);
+    expect(result).toEqual([{ status: "rejected", reason: failsWith("unreachable") }]);
+    expect(onLoggedOut).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+/** The start of an answer whose rest never comes. */
+const halfway = () =>
+  new ReadableStream({
+    pull: (stream) => stream.error(new DOMException("", "AbortError")),
+  });
+
+test("an answer that can't be read gives a code too", async () => {
+  await expect(read(new Response(halfway()))).rejects.toEqual(failsWith("unreachable"));
+  await expect(read(new Response("<html>"))).rejects.toEqual(failsWith("internal"));
+
+  const odd = createClient(
+    async () => new Response("null", { status: 502 }),
+    () => {},
+  );
+  await expect(odd("GET", "/api/me")).rejects.toEqual(failsWith("internal"));
+
+  const refusedHalfway = createClient(
+    async () => new Response(halfway(), { status: 500 }),
+    () => {},
+  );
+  await expect(refusedHalfway("GET", "/api/me")).rejects.toEqual(failsWith("unreachable"));
 });
