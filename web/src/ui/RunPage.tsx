@@ -45,23 +45,17 @@ export function RunPage({ run: id }: { run: string }) {
           <PageTitle tab={fill(words.tab, { name })}>{name}</PageTitle>
           <p className="text-on-board-muted">{aboutRun(run)}</p>
         </header>
-        {empty ? (
-          <>
-            <NoFiles run={id} />
-            <AboutRun run={run} files={files} />
-          </>
-        ) : (
-          <div className="grid items-start gap-6 lg:grid-cols-5">
-            <div className="min-w-0 lg:col-span-2">
-              <RunFiles run={id} files={files} />
-            </div>
-            <div className="flex min-w-0 flex-col gap-6 lg:col-span-3">
-              {script ? <ScriptState run={id} script={script} files={files} /> : null}
-              <AboutRun run={run} files={files} />
-              <GuessedForYou files={files} />
-            </div>
+        {/* What someone types about the run stays when the first file changes the page around it. */}
+        <div className={empty ? "flex flex-col gap-6" : "grid items-start gap-6 lg:grid-cols-5"}>
+          <div className="min-w-0 lg:col-span-2">
+            {empty ? <NoFiles run={id} /> : <RunFiles run={id} files={files} />}
           </div>
-        )}
+          <div className="flex min-w-0 flex-col gap-6 lg:col-span-3">
+            {script ? <ScriptState run={id} script={script} files={files} /> : null}
+            <AboutRun run={run} files={files} />
+            <GuessedForYou files={files} />
+          </div>
+        </div>
       </main>
     </DropArea>
   );

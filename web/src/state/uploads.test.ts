@@ -1,18 +1,22 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { ApiFailure } from "../api/client";
 import { asItComes } from "../api/forms";
 import type { RunFile } from "../generated/RunFile";
 
 const announceFile = vi.fn<() => Promise<RunFile>>();
 const sendPart = vi.fn<(file: string, number: number, part: Blob) => Promise<void>>();
 const finishUpload = vi.fn<() => Promise<void>>();
-vi.mock("../api", () => ({ api: { announceFile, sendPart, finishUpload } }));
+const run = vi.fn<() => Promise<{ files: RunFile[] }>>();
+vi.mock("../api", () => ({
+  api: { announceFile, sendPart, finishUpload, run, checkLogin: finishUpload },
+}));
 const listen = vi.fn<(name: string) => void>();
 const unlisten = vi.fn<(name: string) => void>();
 vi.stubGlobal("addEventListener", listen);
 vi.stubGlobal("removeEventListener", unlisten);
 
-const { addFiles, useUploads } = await import("./uploads");
+const { addFiles, sendAgain, useUploads } = await import("./uploads");
 
 const half: RunFile = {
   id: "half",
@@ -35,6 +39,7 @@ const sending = () => useUploads.getState().sending;
 beforeEach(() => {
   sendPart.mockResolvedValue();
   finishUpload.mockResolvedValue();
+  run.mockResolvedValue({ files: [half] });
 });
 afterEach(() => {
   vi.clearAllMocks();
@@ -49,6 +54,23 @@ test("the same file goes on, and another one with its name is new", async () => 
   await addFiles("r", [new File(["xyz"], "big.jtl")], [half], async () => {});
   expect(announceFile).toHaveBeenCalledOnce();
   expect(sendPart).toHaveBeenLastCalledWith("new", 1, expect.any(Blob));
+});
+
+test("going on asks the server what is missing", async () => {
+  const data = new File(["abcdef"], "big.jtl");
+  // The page still believes that nothing arrived.
+  await addFiles("r", [data], [{ ...half, missing: [1, 2] }], async () => {});
+  expect(sendPart.mock.calls.map(([, number]) => number)).toEqual([2]);
+
+  sendPart.mockRejectedValueOnce(new ApiFailure("bad_part"));
+  await addFiles("r", [data], [half], async () => {});
+  expect(sending()).toMatchObject({ half: { failure: "bad_part" } });
+  sendPart.mockClear();
+  sendAgain({ ...half, missing: [1, 2] }, async () => {});
+  await vi.waitFor(() => {
+    expect(sending()).toEqual({});
+  });
+  expect(sendPart.mock.calls.map(([, number]) => number)).toEqual([2]);
 });
 
 test("a file counts as sent once the page knows what the server says now", async () => {

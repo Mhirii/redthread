@@ -21,6 +21,8 @@ export function createApi(client: Client) {
   return {
     logIn: (body: LoginRequest) => client("POST", "/api/auth/login", body),
     logOut: () => client("POST", "/api/auth/logout"),
+    /** Costs next to nothing, and renews the login when it has expired. */
+    checkLogin: () => client("GET", "/api/me"),
     sessions: async () => read<Session[]>(await client("GET", "/api/sessions")),
     revokeSession: (id: string) => client("POST", `/api/sessions/${of(id)}/revoke`),
     revokeOtherSessions: () => client("POST", "/api/sessions/revoke-others"),

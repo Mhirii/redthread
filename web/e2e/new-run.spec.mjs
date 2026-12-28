@@ -35,6 +35,13 @@ const choose = (page, ...files) => page.locator("input[type=file]").setInputFile
 // The page offers the timezone of whoever looks at it.
 test.use({ timezoneId: "Europe/Zurich" });
 
+/** Three parts of 8 MiB, the last one short. */
+const big = (name) =>
+  jtl(
+    name,
+    Array.from({ length: 480_000 }, () => "1772528400000,12,Pay,Buyers 1-1,true"),
+  );
+
 /** Lands on a run without files. */
 async function openRun(page, email) {
   const workspace = `Team ${randomUUID()}`;
@@ -177,12 +184,6 @@ test("files that can't be used say why, and what to do", async ({ page, email })
 
 test("an upload that stopped goes on with what is missing", async ({ page, email }) => {
   await openRun(page, email);
-  const line = "1772528400000,12,Pay,Buyers 1-1,true";
-  // Three parts of 8 MiB, the last one short.
-  const big = jtl(
-    "big.jtl",
-    Array.from({ length: 480_000 }, () => line),
-  );
   const sent = [];
   const arrived = [];
   page.on("request", (request) => {
@@ -194,7 +195,7 @@ test("an upload that stopped goes on with what is missing", async ({ page, email
     if (part) arrived.push(part[1]);
   });
   await page.route("**/parts/2", (route) => route.abort());
-  await choose(page, big);
+  await choose(page, big("big.jtl"));
   await expect
     .poll(() => arrived.toSorted((a, b) => a - b), { timeout: 20_000 })
     .toEqual(["1", "3"]);
@@ -203,10 +204,13 @@ test("an upload that stopped goes on with what is missing", async ({ page, email
   page.on("dialog", (dialog) => void dialog.accept());
   await page.reload();
   await expect(rowOf(page, "big.jtl")).toContainText(text.files.half);
+  await expect(
+    rowOf(page, "big.jtl").getByRole("button", { name: text.files.leaveOut }),
+  ).toBeVisible();
   await expectAccessible(page);
   await page.unroute("**/parts/2");
   sent.length = 0;
-  await choose(page, big);
+  await choose(page, big("big.jtl"));
   await expect(rowOf(page, "big.jtl")).toContainText("480,000 requests.", { timeout: 60_000 });
   expect(sent).toEqual(["2"]);
 });
@@ -225,8 +229,9 @@ test("a login that expires during the upload doesn't stop it", async ({ page, em
   });
   // The page would ask for the run in between, and renew it then.
   await page.route("**/api/runs/*", (route) => (renewed > 0 ? route.continue() : route.abort()));
-  await choose(page, jtl("long.jtl", ["1772528400000,12,Pay,Buyers 1-1,true"]));
-  await expect(rowOf(page, "long.jtl")).toContainText("1 request.", { timeout: 20_000 });
+  // Two whole parts and a bit. A server refuses a big part before it has read all of it.
+  await choose(page, big("long.jtl"));
+  await expect(rowOf(page, "long.jtl")).toContainText("480,000 requests.", { timeout: 60_000 });
   expect(renewed).toBe(1);
 });
 
@@ -249,8 +254,13 @@ test("a person says which script the test ran", async ({ page, email }) => {
   isHeld = false;
   await expect(notice).toBeVisible({ timeout: 20_000 });
   await expectAccessible(page);
-  await button(page, "structure.jmx").click();
+  await page.getByRole("button", { name: /^structure\.jmx, \d+ kB$/ }).click();
   await expect(notice).toBeHidden({ timeout: 20_000 });
+  const [one, other] = [rowOf(page, "structure.jmx"), rowOf(page, "dependencies.jmx")];
+  await expect(one).toContainText(text.files.main);
+  await other.getByRole("button", { name: text.files.makeMain }).click();
+  await expect(other).toContainText(text.files.main);
+  await expect(one).not.toContainText(text.files.main);
 });
 
 test("a reload during the reading shows how far it is", async ({ page, email }) => {
@@ -275,4 +285,14 @@ test("a reload during the reading shows how far it is", async ({ page, email }) 
   await page.unroute("**/api/runs/*");
   // The page asks again by itself.
   await expect(rowOf(page, "half.jtl")).toContainText("1 request.");
+});
+
+test("what was typed before the first file stays", async ({ page, email }) => {
+  await openRun(page, email);
+  await page.getByLabel(text.runs.name).fill("Before the index");
+  await button(page, text.runs.kinds.load).click();
+  await choose(page, jtl("stress.jtl", ["1772528400000,12,Pay,Buyers 1-1,true"]));
+  await expect(rowOf(page, "stress.jtl")).toContainText("1 request.", { timeout: 20_000 });
+  await expect(page.getByLabel(text.runs.name)).toHaveValue("Before the index");
+  await expect(button(page, text.runs.kinds.load)).toHaveAttribute("aria-pressed", "true");
 });

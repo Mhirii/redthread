@@ -160,7 +160,7 @@
     "more": "Add more",
     "choose": "Choose files",
     "remove": "Remove",
-    "drop": "Drop everything from the test here",
+    "drop": "Drop the results and the script here",
     "dropHow": "All at once, in any order. Each can be zipped on its own.",
     "needs": {
       "results": {
@@ -175,13 +175,15 @@
     "sending": "Sending",
     "waiting": "Waiting to be read.",
     "reading": "Reading",
-    "half": "Only a part of it arrived. Choose or drop the same file again to send the rest.",
+    "half": "Not all of it is here yet. If nobody is sending it any more, choose or drop the same file again.",
     "failed": "This couldn't be read because of a problem on our side.",
     "leftOut": "Left out. It counts for nothing.",
     "leaveOut": "Leave it out",
     "useIt": "Use it again",
     "useAnyway": "Use it anyway",
     "readAgain": "Try again",
+    "main": "The test ran this script.",
+    "makeMain": "The test ran this one",
     "sendAgain": "Send the rest",
     "dayFirst": "The day comes first",
     "monthFirst": "The month comes first",
@@ -250,6 +252,7 @@
   "script": {
     "failed": "The script couldn't be put together with the results because of a problem on our side.",
     "chooseMain": "Which script did the test run?",
+    "withSize": "{name}, {size}",
     "chooseMainWhy": "None of them includes all the others.",
     "resultsStillCount": "The results can be read without it.",
     "refused": {

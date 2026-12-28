@@ -33,10 +33,16 @@ afterEach(() => {
 function server(answers: (number: number) => Error | null = () => null) {
   const got = new Map<number, string>();
   let finished = 0;
+  let checked = 0;
   return {
     got,
     finished: () => finished,
+    checked: () => checked,
     api: {
+      checkLogin: async () => {
+        checked += 1;
+        return Promise.resolve(new Response());
+      },
       sendPart: async (_: string, number: number, part: Blob) => {
         const error = answers(number);
         if (error) throw error;
@@ -65,7 +71,7 @@ test("only the missing parts are sent, each with its own bytes", async () => {
 
 test("a part is sent again after a lost connection", async () => {
   let failures = 2;
-  const { api, got, finished } = server((number) => {
+  const { api, got, finished, checked } = server((number) => {
     if (number !== 1 || failures === 0) return null;
     failures -= 1;
     return new ApiFailure("unreachable");
@@ -74,6 +80,8 @@ test("a part is sent again after a lost connection", async () => {
   await vi.runAllTimersAsync();
   await done;
   expect([got.size, finished()]).toEqual([3, 1]);
+  // An expired login can look like that too.
+  expect(checked()).toBe(2);
 });
 
 test("a refusal ends the file at once, and nothing is put together", async () => {
@@ -98,4 +106,24 @@ test("only a few pieces of work go on at once", async () => {
   };
   await Promise.all(Array.from({ length: 7 }, async () => turns(work)));
   expect([now, most]).toEqual([0, 2]);
+});
+
+test("a small file doesn't wait for all of a big one", async () => {
+  const order: string[] = [];
+  const api = {
+    checkLogin: async () => Promise.resolve(new Response()),
+    sendPart: async (id: string, number: number) => {
+      await Promise.resolve();
+      order.push(`${id}${number}`);
+      return new Response();
+    },
+    finishUpload: async () => Promise.resolve(new Response()),
+  };
+  const turns = createTurns(3);
+  const parts = Array.from({ length: 20 }, (_, at) => at + 1);
+  const big = sendFile(api, { ...file(parts), id: "big" }, data, turns, () => {});
+  await sendFile(api, { ...file([1]), id: "small" }, data, turns, () => {});
+  expect(order.indexOf("small1")).toBeLessThan(7);
+  await big;
+  expect(order).toHaveLength(21);
 });

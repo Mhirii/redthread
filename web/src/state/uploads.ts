@@ -2,7 +2,7 @@ import { create } from "zustand";
 
 import { api } from "../api";
 import { ApiFailure, type Failure } from "../api/client";
-import { bytesThere, createTurns, sendFile } from "../api/sendFile";
+import { AT_ONCE, bytesThere, createTurns, sendFile } from "../api/sendFile";
 import { asItComes } from "../api/forms";
 import type { RunFile } from "../generated/RunFile";
 
@@ -24,8 +24,7 @@ export const useUploads = create<Uploads>()(() => ({ sending: {}, notTaken: [] }
 
 /** What was chosen, by the ID of its file, to try again without choosing it again. */
 const chosen = new Map<string, File>();
-/** Parts sent at once. The server holds a few in memory, for everyone together. */
-const turns = createTurns(3);
+const turns = createTurns(AT_ONCE);
 
 const failureOf = (error: unknown): Failure =>
   error instanceof ApiFailure ? error.code : "internal";
@@ -66,6 +65,26 @@ async function send(file: RunFile, data: File, onChange: () => Promise<void>) {
   note(file.id, () => null);
 }
 
+/** Sends the rest of a file. What the page knew about it can be old, so the server says what is
+ *  missing. */
+async function goOn(file: RunFile, data: File, onChange: () => Promise<void>) {
+  note(file.id, () => ({ sent: bytesThere(file), failure: null }));
+  try {
+    const { files } = await api.run(file.run);
+    const now = files.find(({ id }) => id === file.id);
+    if (now?.state === "uploading") {
+      await send(now, data, onChange);
+      return;
+    }
+  } catch (error) {
+    note(file.id, (now) => ({ ...now, failure: failureOf(error) }));
+    return;
+  }
+  // Someone else finished it.
+  await onChange();
+  note(file.id, () => null);
+}
+
 /** Sends files to a run. One that is only half there goes on where it stopped. */
 export async function addFiles(
   run: string,
@@ -87,12 +106,14 @@ export async function addFiles(
     );
     if (half) {
       started.add(half.id);
-      await send(half, data, onChange);
+      await goOn(half, data, onChange);
       return;
     }
     try {
       const body = { name: data.name, size: data.size, injector: null, settings: asItComes };
       const file = await api.announceFile(run, body);
+      // Before the page shows it, or it would look half sent for a moment.
+      note(file.id, () => ({ sent: 0, failure: null }));
       await onChange();
       await send(file, data, onChange);
     } catch (error) {
@@ -105,12 +126,10 @@ export async function addFiles(
   await Promise.all(files.toSorted((a, b) => a.size - b.size).map(add));
 }
 
-/** Sends the rest of a file that stopped. False when it has to be chosen again. */
-export function sendAgain(file: RunFile, onChange: () => Promise<void>): boolean {
+/** Sends the rest of a file that stopped on this page. */
+export function sendAgain(file: RunFile, onChange: () => Promise<void>) {
   const data = chosen.get(file.id);
-  if (!data) return false;
-  void send(file, data, onChange);
-  return true;
+  if (data) void goOn(file, data, onChange);
 }
 
 export function forget(key: string) {

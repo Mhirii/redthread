@@ -30,6 +30,7 @@ import { toast } from "../src/ui/toast";
 import { Toaster } from "../src/ui/Toaster";
 import { Drawings, Fanned, Files, PanelParts } from "./panel";
 import { Adding, Bar, Cards, Problems, SmallParts, Threads } from "./board";
+import { FileRows, Guesses, Scripts } from "./run";
 
 const queries = new QueryClient();
 
@@ -111,7 +112,7 @@ function Dialogs() {
 function Names() {
   const [name, setName] = useState("Checkout Q3");
   return (
-    <QueryClientProvider client={queries}>
+    <>
       <RouterContextProvider router={router}>
         <List label="Campaigns">
           <NamedRow
@@ -141,7 +142,7 @@ function Names() {
         error={new ApiFailure("name_taken")}
         onName={() => {}}
       />
-    </QueryClientProvider>
+    </>
   );
 }
 
@@ -311,6 +312,15 @@ function Gallery() {
         <DropArea onFiles={() => {}} className="rounded-l p-4">
           <ChooseFiles onFiles={() => {}}>Choose files</ChooseFiles>
         </DropArea>
+      </Part>
+      <Part name="RunFileRow">
+        <FileRows />
+      </Part>
+      <Part name="GuessedForYou">
+        <Guesses />
+      </Part>
+      <Part name="ScriptState">
+        <Scripts />
       </Part>
       <section aria-label="TopBar" className="min-w-0">
         <Bar />

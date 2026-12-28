@@ -3,7 +3,10 @@ import { RETRY_WAITS } from "../theme/times";
 import { ApiFailure } from "./client";
 import type { createApi } from "./endpoints";
 
-type Api = Pick<ReturnType<typeof createApi>, "sendPart" | "finishUpload">;
+type Api = Pick<ReturnType<typeof createApi>, "checkLogin" | "sendPart" | "finishUpload">;
+
+/** Parts sent at once. The server holds a few in memory, for everyone together. */
+export const AT_ONCE = 3;
 
 export type Turns = <T>(work: () => Promise<T>) => Promise<T>;
 
@@ -62,14 +65,29 @@ export async function sendFile(
     if (stopped) return;
     const start = (number - 1) * part_size;
     const part = data.slice(start, start + part_size);
+    let isAgain = false;
     try {
-      await persist(async () => api.sendPart(id, number, part), RETRY_WAITS);
+      await persist(async () => {
+        // The server refuses a part before it has read all of it. Some browsers then say that the
+        // connection broke, so an expired login only shows with something small.
+        if (isAgain) await api.checkLogin();
+        isAgain = true;
+        await api.sendPart(id, number, part);
+      }, RETRY_WAITS);
       onSent(part.size);
     } catch (error) {
       stopped = true;
       throw error;
     }
   };
-  await Promise.all(missing.map(async (number) => turns(async () => send(number))));
+  // A file only holds a few places in the queue, so one that comes later gets its turn too.
+  const left = [...missing];
+  const sendOn = async (): Promise<void> => {
+    const number = stopped ? undefined : left.shift();
+    if (number === undefined) return;
+    await turns(async () => send(number));
+    await sendOn();
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, sendOn));
   await persist(async () => api.finishUpload(id), RETRY_WAITS);
 }

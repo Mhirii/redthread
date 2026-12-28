@@ -5,7 +5,7 @@ import { runQuery } from "../api/queries";
 import type { RunFile } from "../generated/RunFile";
 import type { RunScript } from "../generated/RunScript";
 import { fill, text } from "../text/en";
-import { amount } from "../text/size";
+import { amount, size } from "../text/size";
 import { Button } from "./Button";
 import { ErrorNotice, Notice } from "./Notice";
 
@@ -48,7 +48,7 @@ export function ScriptState({
                   choose.mutate(file);
                 }}
               >
-                {file.name}
+                {fill(words.withSize, { name: file.name, size: size(file.size) })}
               </Button>
             ))}
         >

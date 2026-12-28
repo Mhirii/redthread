@@ -109,20 +109,31 @@ export function RunFileRow({ file, files }: { file: RunFile; files: readonly Run
     if (file.outcome.kind === "refused") {
       return <Line sign="look">{whyRefused(file.outcome, files)}</Line>;
     }
-    return <Found outcome={file.outcome} />;
+    return (
+      <>
+        <Found outcome={file.outcome} />
+        {file.main_script ? <Line>{words.main}</Line> : null}
+      </>
+    );
   };
 
   const actions = () => {
     if (file.left_out) return press(words.useIt, { left_out: false });
-    if (file.state === "uploading" && sending?.failure) {
-      return (
-        <Button
-          size="s"
-          aria-label={fill(words.aboutFile, { action: words.sendAgain, name: file.name })}
-          onClick={() => sendAgain(file, refresh)}
-        >
-          {words.sendAgain}
-        </Button>
+    if (file.state === "uploading") {
+      const stopped = sending?.failure;
+      return sending && !stopped ? null : (
+        <>
+          {stopped ? (
+            <Button
+              size="s"
+              aria-label={fill(words.aboutFile, { action: words.sendAgain, name: file.name })}
+              onClick={() => sendAgain(file, refresh)}
+            >
+              {words.sendAgain}
+            </Button>
+          ) : null}
+          {press(words.leaveOut, { left_out: true })}
+        </>
       );
     }
     const leaveOut = press(words.leaveOut, { left_out: true });
@@ -151,7 +162,16 @@ export function RunFileRow({ file, files }: { file: RunFile; files: readonly Run
         </>
       );
     }
-    return file.state === "read" || refused ? leaveOut : null;
+    if (file.state !== "read" && !refused) return null;
+    // Someone chose between several scripts, and can still choose another one.
+    const isOther = file.kind === "jmx" && !refused && !file.main_script;
+    const canChange = isOther && files.some((one) => one.main_script && !one.left_out);
+    return (
+      <>
+        {leaveOut}
+        {canChange ? press(words.makeMain, { main_script: true }) : null}
+      </>
+    );
   };
 
   const buttons = actions();
