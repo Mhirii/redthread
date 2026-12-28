@@ -21,6 +21,7 @@ import { CantShow } from "./CantShow";
 import { Icon } from "./Icon";
 import { List, ListRow } from "./List";
 import { LoadingScreen } from "./LoadingScreen";
+import { DownloadReport } from "./DownloadReport";
 import { ErrorNotice } from "./Notice";
 import { PageTitle } from "./PageTitle";
 import { RowLink } from "./RowLink";
@@ -83,6 +84,7 @@ export function CampaignPage({
           <BarLink to="/campaigns/$campaign/board" params={{ campaign: id }}>
             {text.board.open}
           </BarLink>
+          {project.data.role === "view" ? null : <DownloadReport campaign={campaign.data} />}
           <Button
             look="main"
             working={create.isPending || create.isSuccess}

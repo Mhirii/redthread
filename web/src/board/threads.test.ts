@@ -2,9 +2,11 @@
 import { expect, test } from "vitest";
 
 import type { CampaignBoard } from "../api/board";
+import { withNews } from "../api/boardApi";
 import { checkout } from "../api/fake/checkout";
 import { incidents } from "../api/fake/incidents";
 import type { NodeKind } from "../generated/board/NodeKind";
+import { detailOf } from "./detail";
 import { flatPath, hanging, lengthOf, spotOf } from "./paths";
 import { connectedTo, linksOf } from "./threads";
 
@@ -92,6 +94,33 @@ test("a circle ends", () => {
   const links = { ...campaign.board.links, back };
   const { threads } = linksOf({ ...campaign, board: { ...campaign.board, links } });
   expect(threads.length).toBe(linksOf(campaign).threads.length + 1);
+});
+
+test("a client's threads come from the pairs beside the board", () => {
+  const campaign = checkout();
+  const [idea, cause] = [idOf(campaign, IDEA), idOf(campaign, CAUSE)];
+  const board = { ...campaign.board, links: {}, proposals: {} };
+  const symptom = linksOf(campaign).threads.find((thread) => thread.cause === idea)?.effect ?? "";
+  // As if the idea between them was hidden.
+  const client = { ...campaign, board, causes: [{ from: cause, to: symptom }] };
+  expect(linksOf(client).threads).toMatchObject([{ cause, effect: symptom, step: 0 }]);
+  expect(detailOf(client, cause)?.neighbours.map(({ card }) => card)).toEqual([symptom]);
+
+  const nothing = { problems: {}, nodes: {}, links: {}, paragraphs: {}, proposals: {} };
+  const news = {
+    seq: 0,
+    changes: nothing,
+    causes: null,
+    project: null,
+    runs: null,
+    people: null,
+    can_undo: null,
+    can_redo: null,
+    talk: [],
+    work: false,
+  };
+  expect(linksOf(withNews(client, news)).threads).toHaveLength(1);
+  expect(linksOf(withNews(client, { ...news, causes: [] }))).toEqual({ threads: [], quiet: [] });
 });
 
 test("a suggested card has dashed links", () => {

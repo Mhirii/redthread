@@ -14,6 +14,10 @@ pub(crate) struct ErrorBody {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     in_the_way: Option<InTheWay>,
+    /// The numbers of the parts still to send, when some are missing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    missing: Option<Vec<u32>>,
 }
 
 #[derive(Serialize, TS)]
@@ -79,6 +83,7 @@ pub(crate) enum ErrorCode {
     WeakPassword,
     BadName,
     NameTaken,
+    WrongName,
     UnsupportedFile,
     EmptyFile,
     FileTooBig,
@@ -90,6 +95,7 @@ pub(crate) enum ErrorCode {
     PhasesChanged,
     TooSlow,
     FilesUnavailable,
+    NotAnalyzed,
     Internal,
     // Why a board refused a change.
     ItemNotFound,
@@ -176,6 +182,7 @@ impl IntoResponse for ApiError {
                 }
                 ServiceError::BadName(_) => (StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::BadName),
                 ServiceError::NameTaken => (StatusCode::CONFLICT, ErrorCode::NameTaken),
+                ServiceError::WrongName => (StatusCode::BAD_REQUEST, ErrorCode::WrongName),
                 ServiceError::UnsupportedFile => {
                     (StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::UnsupportedFile)
                 }
@@ -195,7 +202,8 @@ impl IntoResponse for ApiError {
                 }
                 ServiceError::PhasesChanged => (StatusCode::CONFLICT, ErrorCode::PhasesChanged),
                 ServiceError::PartBusy => (StatusCode::CONFLICT, ErrorCode::PartBusy),
-                ServiceError::PartsMissing => (StatusCode::CONFLICT, ErrorCode::PartsMissing),
+                ServiceError::PartsMissing(_) => (StatusCode::CONFLICT, ErrorCode::PartsMissing),
+                ServiceError::NotAnalyzed => (StatusCode::CONFLICT, ErrorCode::NotAnalyzed),
                 ServiceError::Files(_) => {
                     tracing::error!(%error, "request failed");
                     (StatusCode::SERVICE_UNAVAILABLE, ErrorCode::FilesUnavailable)
@@ -209,6 +217,12 @@ impl IntoResponse for ApiError {
                         }
                     }
                 }
+                ServiceError::Refused(_) => (
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    ErrorCode::ChangeNotAllowed,
+                ),
+                // Only an agent has a claim, and it hears of it in its own words.
+                ServiceError::Claim(_) => (StatusCode::CONFLICT, ErrorCode::ChangeNotAllowed),
                 ServiceError::Undo(error) => {
                     let code = match error {
                         UndoError::ChangedSince { .. } => ErrorCode::ChangedSince,
@@ -233,9 +247,14 @@ impl IntoResponse for ApiError {
             Self::Service(ServiceError::Undo(error)) => InTheWay::of(error),
             _ => None,
         };
+        let missing = match self {
+            Self::Service(ServiceError::PartsMissing(missing)) => Some(missing),
+            _ => None,
+        };
         let body = ErrorBody {
             error: code,
             in_the_way,
+            missing,
         };
         let mut response = (status, Json(body)).into_response();
         if status == StatusCode::TOO_MANY_REQUESTS {

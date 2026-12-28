@@ -1,0 +1,31 @@
+//! One program for all of these tests: each program links everything again, which takes time and disk.
+
+mod analyses;
+mod architecture;
+mod at_once;
+mod banishing;
+mod board;
+mod files;
+mod front_end;
+mod incidents;
+mod leaks;
+mod live;
+mod login;
+mod mcp;
+mod migrations;
+mod obliterating;
+mod projects;
+mod reading;
+mod reports;
+mod requests;
+mod roles;
+mod routes;
+mod script_results;
+mod sessions;
+mod setup;
+mod slas;
+mod storage;
+mod suggesting;
+mod talk;
+mod tokens;
+mod undo;

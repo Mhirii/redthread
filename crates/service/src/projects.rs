@@ -17,11 +17,12 @@ pub struct Project {
     pub last_run: Option<Timestamp>,
 }
 
-fn read(row: ProjectRow) -> Result<Project> {
+fn read(row: ProjectRow, context: &AuthContext) -> Result<Project> {
     let role = row
         .workspace_role
         .max(row.project_role)
         .ok_or(ServiceError::NotFound)?;
+    let role = context.limit(role);
     Ok(Project {
         id: row.id,
         name: row.name,
@@ -51,7 +52,7 @@ impl Service {
         needed: Role,
     ) -> Result<Project> {
         let row = self.store.project(context.user(), project).await?;
-        let found = read(row.ok_or(ServiceError::NotFound)?)?;
+        let found = read(row.ok_or(ServiceError::NotFound)?, context)?;
         if !found.role.includes(needed) {
             return Err(ServiceError::Forbidden);
         }
@@ -60,7 +61,7 @@ impl Service {
 
     pub async fn projects(&self, context: &AuthContext) -> Result<Vec<Project>> {
         let rows = self.store.projects(context.user()).await?;
-        rows.into_iter().map(read).collect()
+        rows.into_iter().map(|row| read(row, context)).collect()
     }
 
     pub async fn project(&self, context: &AuthContext, project: ProjectId) -> Result<Project> {
@@ -92,12 +93,14 @@ impl Service {
         })
     }
 
+    /// Only for a person.
     pub async fn rename_project(
         &self,
         context: &AuthContext,
         project: ProjectId,
         name: &str,
     ) -> Result<Project> {
+        context.session()?;
         let found = self
             .require_project_role(context, project, Role::Edit)
             .await?;

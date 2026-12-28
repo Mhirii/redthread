@@ -1,0 +1,268 @@
+//! Whole reports, from a board and results to the file.
+#![allow(clippy::unwrap_used, reason = "tests")]
+
+mod help;
+mod leaks;
+
+use std::path::PathBuf;
+
+use redthread_core::ReportVersion::{Client, Internal};
+use redthread_core::*;
+use redthread_report::{Sight, Unexplained, what_matters};
+
+use help::*;
+
+/// `REWRITE_REPORTS=1 cargo test -p redthread-report` writes them again.
+fn expect(name: &str, file: &str) {
+    // Read when the test runs, not when it is built: worktrees can share a build folder.
+    let folder = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
+    let path = folder.join("tests/writer/expected").join(name);
+    if std::env::var_os("REWRITE_REPORTS").is_some() {
+        std::fs::write(path, file).unwrap();
+        return;
+    }
+    let expected = std::fs::read_to_string(&path).unwrap_or_default();
+    assert!(file == expected, "{name} is different now:\n{file}");
+}
+
+/// Everything under a heading, up to the next one of its size.
+fn part<'a>(file: &'a str, heading: &str) -> &'a str {
+    let start = file.find(heading).unwrap_or_else(|| panic!("no {heading}"));
+    let rest = &file[start + heading.len()..];
+    let size = heading.split(' ').next().unwrap();
+    let end = rest.find(&format!("\n{size} ")).unwrap_or(rest.len());
+    &rest[..end]
+}
+
+fn in_order(text: &str, all: &[&str]) {
+    let places: Vec<usize> = all
+        .iter()
+        .map(|one| {
+            text.find(one)
+                .unwrap_or_else(|| panic!("no {one:?} in {text}"))
+        })
+        .collect();
+    assert!(places.is_sorted(), "{places:?} in {text}");
+}
+
+#[test]
+fn a_confirmed_chain_is_one_finding_until_its_cause_is_open_again() {
+    let mut desk = login_cascade();
+    for id in [SYMPTOM, IDEA, CAUSE, FIX] {
+        desk.publish(node(id));
+    }
+    desk.publish(ItemId::Link(LinkId(3)));
+    let (runs, limits) = (runs(true), limits());
+    for version in [Internal, Client] {
+        let text = file(&desk.sight(version, &CHAIN), &runs, Some(&limits), version);
+        let found = part(&text, "## Findings");
+        assert_eq!(found.matches("### ").count(), 1);
+        in_order(
+            found,
+            &[
+                "1. The index on sessions is missing",
+                "Login fails: errors 40%, and 1% is allowed.",
+                "Every login waits",
+                "Each login reads",
+            ],
+        );
+        assert!(text.contains("We found 1 cause: The index on sessions is missing."));
+        in_order(
+            part(&text, "## Recommendations"),
+            &[
+                "Add the index",
+                "Not done yet",
+                "2 days",
+                "It fixes: The index",
+                "| Connections | 10 | 50 |",
+            ],
+        );
+    }
+
+    desk.act(vec![confirm(false)]).unwrap();
+    // The client still sees it as it was.
+    assert_eq!(Sight::new(&desk.board, Client).board.nodes().len(), 4);
+    for version in [Internal, Client] {
+        let text = file(&desk.sight(version, &CHAIN), &runs, Some(&limits), version);
+        for gone in [
+            "index",
+            "waits",
+            "## Findings",
+            "## Recommendations",
+            "We found",
+        ] {
+            assert!(!text.contains(gone), "{gone} in {text}");
+        }
+        assert!(text.contains("the error rate of POST /api/session reached 40%. 1% is allowed."));
+    }
+}
+
+#[test]
+fn a_client_gets_from_the_symptom_to_the_cause_across_an_internal_step() {
+    let mut desk = login_cascade();
+    for id in [SYMPTOM, CAUSE] {
+        desk.publish(node(id));
+    }
+    // What the client gets instead of the two links.
+    let sight = desk.sight(Client, &[(CAUSE, SYMPTOM, 0)]);
+    let text = file(&sight, &runs(true), Some(&limits()), Client);
+    let found = part(&text, "## Findings");
+    in_order(found, &["Login fails:", "Each login reads"]);
+    for hidden in [
+        "pool",
+        "waits",
+        "Add the index",
+        "## Recommendations",
+        "Internal",
+    ] {
+        assert!(!text.contains(hidden), "{hidden} in {text}");
+    }
+    // Even when the hidden card is named in a thread.
+    let sight = desk.sight(Client, &CHAIN);
+    let text = file(&sight, &runs(true), Some(&limits()), Client);
+    assert!(!text.contains("pool"));
+}
+
+#[test]
+fn the_earliest_symptom_leads_and_one_sentence_names_the_others() {
+    let mut desk = login_cascade();
+    desk.add(20, "Search is slow.", "", symptom(LOAD, 9));
+    desk.add(21, "The page is empty", "", symptom(LOAD, 3));
+    let threads = [(CAUSE, SYMPTOM, 0), (CAUSE, 20, 0), (CAUSE, 21, 0)];
+    let text = file(&desk.sight(Internal, &threads), &runs(true), None, Internal);
+    in_order(
+        part(&text, "## Findings"),
+        &[
+            "The page is empty: errors 40%",
+            "It also led to: Login fails and Search is slow.",
+        ],
+    );
+}
+
+#[test]
+fn what_the_client_is_not_told_is_counted() {
+    let mut desk = login_cascade();
+    let runs = runs(true);
+    let missing = |desk: &Desk, theirs: &[(u128, u128, u32)]| {
+        let (ours, theirs) = (desk.sight(Internal, &CHAIN), desk.sight(Client, theirs));
+        Unexplained::between(&ours, &theirs, &runs)
+    };
+    // The card names the request, and the limit is on the user action around it.
+    let of = |causes, limits| Unexplained { causes, limits };
+    assert_eq!(missing(&desk, &[]), of(1, 1));
+    desk.publish(node(SYMPTOM));
+    desk.publish(node(CAUSE));
+    assert_eq!(missing(&desk, &[(CAUSE, SYMPTOM, 0)]), of(0, 0));
+}
+
+#[test]
+fn only_what_matters_leaves_out_the_other_runs() {
+    let desk = login_cascade();
+    let mut all = runs(true);
+    let mut other = all[0].clone();
+    (other.id, other.kind) = (RunId(3), Some(RunKind::Other));
+    all.push(other);
+    let ids = |sight| -> Vec<RunId> { what_matters(&all, sight).iter().map(|it| it.id).collect() };
+    assert_eq!(ids(&desk.sight(Client, &[])), [BASELINE, LOAD]);
+    // Nothing is over a limit, nothing was found and there is no baseline.
+    let quiet = &all[2..];
+    assert_eq!(what_matters(quiet, &desk.sight(Client, &[])).len(), 1);
+}
+
+#[test]
+fn time_that_is_left_out_is_named_once_per_run() {
+    let mut runs = runs(true);
+    let desk = Desk::default();
+    let of = |runs: &[_]| file(&desk.sight(Internal, &[]), runs, Some(&limits()), Internal);
+    assert!(!of(&runs).contains("not included"));
+    let window = runs[1].result.phases[0].phase.window;
+    runs[1].result.left_out = vec![window];
+    let text = of(&runs);
+    assert_eq!(text.matches("is not included in these numbers.").count(), 1);
+    assert!(part(&text, "### Load test").contains("The time from "));
+}
+
+#[test]
+fn each_scenario_has_its_own_table_and_sentences() {
+    let mut runs = runs(true);
+    let result = &mut runs[1].result;
+    let totals = |samples| Totals {
+        samples,
+        failures: 3,
+        average: Millis(1_234),
+        p90: Millis(2_345),
+        p95: Millis(3_456),
+        p99: Millis(4_567),
+    };
+    let rows = |from: usize, to| {
+        let figures = result.figures[from..to].iter();
+        let row = figures.map(|it| ScenarioRow {
+            of: it.of.clone(),
+            kind: it.kind,
+            totals: totals(it.samples),
+            broke: vec![Limit::Average(Millis(1_000))],
+        });
+        row.collect::<Vec<_>>()
+    };
+    let scenario = |name: Option<&str>, samples, share: Option<u32>, rows| Scenario {
+        name: name.map(str::to_owned),
+        actions: 2,
+        share: share.map(|it| Ratio::new(it).unwrap()),
+        points: Vec::new(),
+        all: Some(totals(samples)),
+        rows,
+    };
+    result.scenarios = vec![
+        scenario(None, 5_000, None, rows(0, 5)),
+        scenario(Some("Shoppers"), 4_000, Some(750_000), rows(0, 2)),
+        scenario(Some("Buyers"), 1_000, Some(250_000), rows(2, 5)),
+    ];
+    let desk = Desk::default();
+    let text = file(&desk.sight(Internal, &[]), &runs, Some(&limits()), Internal);
+    assert!(text.contains("| Shoppers | 2 | 75.0% |"));
+    let run = part(&text, "### Load test");
+    // The totals are never the sum of the rows, which count some samples twice.
+    in_order(
+        run,
+        &[
+            "| All user actions | 0.1 | 5,000 |",
+            "| Shoppers | 0.1 | 4,000 |",
+            "#### Shoppers",
+        ],
+    );
+    let first = part(run, "#### Shoppers");
+    assert!(first.contains("POST /api/session reached 40%") && !first.contains("Pay"));
+    assert!(first.contains("| Login | 0.2 | 1,500 | **1.23** | 2.35 | 3.46 | 4.57 |"));
+    let second = part(run, "#### Buyers");
+    assert!(second.contains("Pay became slower") && !second.contains("Login"));
+    assert_eq!(text.matches("POST /api/session reached").count(), 1);
+}
+
+#[test]
+fn reports_stay_as_they_were() {
+    let mut found = login_cascade();
+    for id in [SYMPTOM, CAUSE, FIX] {
+        found.publish(node(id));
+    }
+    found.publish(ItemId::Link(LinkId(3)));
+    let nothing = Desk::default();
+    let limits = limits();
+    let across = [(CAUSE, SYMPTOM, 0)];
+    let ours = found.sight(Internal, &CHAIN);
+    expect(
+        "cause-internal.md",
+        &file(&ours, &runs(true), Some(&limits), Internal),
+    );
+    let theirs = found.sight(Client, &across);
+    expect(
+        "cause-client.md",
+        &file(&theirs, &runs(true), Some(&limits), Client),
+    );
+    let empty = nothing.sight(Client, &[]);
+    expect(
+        "no-cause.md",
+        &file(&empty, &runs(true), Some(&limits), Client),
+    );
+    expect("no-limits.md", &file(&empty, &runs(false), None, Client));
+    expect("no-results.md", &file(&empty, &[], None, Client));
+}

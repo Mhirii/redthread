@@ -3,6 +3,7 @@ import { queryOptions, type UseQueryResult } from "@tanstack/react-query";
 import { type Demo, fakeApi, fakeReport } from "./fake";
 import { ApiFailure } from "./client";
 import { api } from "./index";
+import type { Obliteration } from "../generated/Obliteration";
 import type { Version } from "./report";
 import type { RunAnalysis } from "../generated/RunAnalysis";
 import type { RunWithFiles } from "../generated/RunWithFiles";
@@ -63,6 +64,14 @@ export const campaignsQuery = (project: string) =>
 export const campaignQuery = (id: string) =>
   queryOptions({ queryKey: ["campaigns", id], queryFn: async () => api.campaign(id) });
 
+/** What a client's file leaves without a reason. It changes with the board, so it is never kept. */
+export const unexplainedQuery = (campaign: string) =>
+  queryOptions({
+    queryKey: ["campaigns", campaign, "unexplained"],
+    queryFn: async () => api.unexplained(campaign),
+    gcTime: 0,
+  });
+
 export const runsQuery = (campaign: string) =>
   queryOptions({
     queryKey: ["campaigns", campaign, "runs"],
@@ -112,6 +121,20 @@ type Asked = Pick<UseQueryResult, "data" | "error" | "isFetching" | "refetch">;
 /** This person may not see it, or not any more. It doesn't say which, as the server doesn't. */
 export const isHidden = (error: Error | null) =>
   error instanceof ApiFailure && ["not_found", "forbidden"].includes(error.code);
+
+export const banishedQuery = queryOptions({ queryKey: ["banished"], queryFn: api.banished });
+
+/** Whether to ask again how far it is. A break in the network ends nothing. */
+export const obliterationAsks = (found: Obliteration | undefined, error: Error | null) =>
+  (found && found.state !== "running") || isHidden(error) ? false : PROGRESS_ASKS;
+
+/** How far the deletion of a project is. Only for the person who asked for it. */
+export const obliterationQuery = (project: string) =>
+  queryOptions({
+    queryKey: ["obliterations", project],
+    queryFn: async () => api.obliteration(project),
+    refetchInterval: ({ state }) => obliterationAsks(state.data, state.error),
+  });
 
 /** The answers that a page can't do without and that failed to come, asked for again together. One
  *  that came before still counts when asking again fails, or a short break in the network would

@@ -27,7 +27,7 @@ function SessionRow({ session, ask }: { session: Session; ask: Ask }) {
     onSettled: () => queries.invalidateQueries(sessionsQuery),
   });
   const active = session.state === "active";
-  const lastUsed = when(session.last_used_at);
+  const lastUsed = when(session.last_used_at ?? session.created_at);
   const end = () => {
     if (!active) return words.states[session.state];
     // This session is ended with "Log out".
@@ -80,6 +80,7 @@ function SessionRow({ session, ask }: { session: Session; ask: Ask }) {
   );
 }
 
+/** The browsers. The tokens of AI agents have a box of their own. */
 export function SessionsList({ sessions }: { sessions: Session[] }) {
   const { ask, dialog } = useConfirm();
   return (

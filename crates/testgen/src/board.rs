@@ -1,7 +1,7 @@
 //! A board of the largest size we expect: forty incidents, 200 cards, fifty red threads, and names
 //! long enough to break a layout. Every change goes through `core`, so it is a valid board.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use jiff::SignedDuration;
 use redthread_core::*;
@@ -101,7 +101,6 @@ struct Demo<'a> {
     project: &'a str,
     me: UserId,
     runs: Vec<DemoRun<'a>>,
-    elements: BTreeMap<ElementId, &'a str>,
     board: &'a Board,
 }
 
@@ -117,7 +116,6 @@ struct Writer {
     random: Random,
     last_id: u128,
     batches: u128,
-    elements: BTreeMap<ElementId, &'static str>,
 }
 
 fn run_id(index: usize) -> RunId {
@@ -131,6 +129,7 @@ fn person() -> Actor {
 fn assistant() -> Actor {
     Actor::Agent {
         name: "assistant".to_owned(),
+        model: None,
         on_behalf_of: ME,
     }
 }
@@ -214,6 +213,8 @@ impl Writer {
                 millis: Millis(1_000),
             }),
             per_run,
+            without_consequences: None,
+            normal: None,
         }
     }
 
@@ -281,10 +282,11 @@ impl Writer {
         for index in 0..incident % 4 {
             let element = ElementId(self.id());
             let name = ACTIONS[(incident + index + 1) % ACTIONS.len()];
-            self.elements.insert(element, name);
             consequences.push(Consequence {
-                element,
+                element: Some(element),
+                name: name.to_owned(),
                 failed_samples: 7 + self.random.up_to(90),
+                skipped_samples: 0,
                 via: Vec::new(),
             });
         }
@@ -299,6 +301,8 @@ impl Writer {
                 }),
             measured: Some(measured),
             consequences,
+            phases: Vec::new(),
+            affected: Vec::new(),
         };
         let body = "It starts in the middle of the run and gets worse with every step of users.";
         let symptom = self.card(detector(), problem, &format!("{action} p90"), body, kind)?;
@@ -384,6 +388,8 @@ impl Writer {
             ops: vec![add(id, problem, title, body, kind.clone())],
             reason: "Nothing else changed between the two runs.".to_owned(),
             publish_case: None,
+            confidence: None,
+            rests_on: BTreeSet::new(),
         };
         self.change(assistant(), Action::Do(vec![op]))?;
         if incident % 8 == 5 {
@@ -396,6 +402,8 @@ impl Writer {
         let question = NodeKind::OpenQuestion {
             impact: 60,
             answer: None,
+            run: None,
+            element: None,
         };
         let title = "Which pool size runs in production, and who may change it before Friday?";
         let body = "The test used 50.";
@@ -460,7 +468,6 @@ pub fn forty_incidents() -> Result<String, BoardError> {
         random: Random::new(1, 40),
         last_id: 1_000,
         batches: 0,
-        elements: BTreeMap::new(),
     };
     for incident in 0..INCIDENTS {
         writer.incident(incident)?;
@@ -473,7 +480,6 @@ pub fn forty_incidents() -> Result<String, BoardError> {
         project: "Order platform, autumn campaign with every market and both data centres",
         me: ME,
         runs: runs.collect(),
-        elements: writer.elements,
         board: &writer.board,
     };
     Ok(serde_json::to_string(&demo)? + "\n")

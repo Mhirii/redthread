@@ -9,6 +9,7 @@ import { Choice } from "../src/ui/Choice";
 import { AgainstBaseline } from "../src/ui/AgainstBaseline";
 import { AnalysisState } from "../src/ui/AnalysisState";
 import type { MovableEdges } from "../src/ui/PhasesBox";
+import { PutOnBoard } from "../src/ui/PutOnBoard";
 import { RunChart } from "../src/ui/RunChart";
 import { RunResults } from "../src/ui/RunResults";
 import { type PastRun, RunTimeline } from "../src/ui/RunTimeline";
@@ -16,6 +17,7 @@ import { SlaBars } from "../src/ui/SlaBars";
 import { SlaBox } from "../src/ui/SlaBox";
 import { Stats } from "../src/ui/Stats";
 import { comparedResult, labelResult, stressResult } from "./madeResult";
+import { toast } from "../src/ui/toast";
 
 const run = newRun(false);
 const { at, users, p90, failed } = measured();
@@ -174,3 +176,35 @@ export function Slas() {
     </>
   );
 }
+
+const BARS = {
+  file: { undecided: "results-old.jtl" },
+  missing: { analysis: "missing" },
+  running: { analysis: "running" },
+  failed: { analysis: "failed" },
+  limits: { limits: false },
+  ready: {},
+  working: { put: async () => new Promise<never>(() => {}) },
+  refused: { put: async () => Promise.reject(new ApiFailure("unreachable")) },
+} as const;
+
+/** What the button waits for, and pressing it: it adds three cards, works forever, or fails. */
+export const Putting = () => (
+  <>
+    {Object.entries(BARS).map(([state, more]) => (
+      <div key={state}>
+        <PutOnBoard
+          analysis="done"
+          limits
+          undecided={null}
+          script={false}
+          put={async () => Promise.resolve({ cards: 3 })}
+          onDone={() => {
+            toast({ message: "The board opens" });
+          }}
+          {...more}
+        />
+      </div>
+    ))}
+  </>
+);

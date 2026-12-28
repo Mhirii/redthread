@@ -19,10 +19,10 @@ Login first, so nothing is ever built without it. Then the parser, then a check 
 | After 6 | Installation and dashboard: the container image, production Compose, licences file, smoke test, and the local Grafana with its dashboard | P1 | 6 | in progress |
 | 7 | Board types and op log format | P1 | 1 | done |
 | 8 | Full front end on the fake backend | P1 | 7. The upload pages also need 6. | done |
-| 9 | Real board storage: nodes, links, accept and deny, visibility with `visible_to`. Banishing and obliterating a project. | P1 | 2, 7, 8 | in progress |
-| 10 | Incidents and cascades on the board, with the SLA settings | P1 | 4, 9 | to do |
-| 11 | MCP server, script gaps and reconcile | P1 | 9, 10 | to do |
-| 12 | Red threads from confirmed chains, then the Markdown report, client and internal | P1 | 9, 10 | to do |
+| 9 | Real board storage: nodes, links, accept and deny, visibility with `visible_to`. Banishing and obliterating a project. | P1 | 2, 7, 8 | done |
+| 10 | Incidents and cascades on the board, with the SLA settings | P1 | 4, 9 | in progress |
+| 11 | MCP server, script gaps and reconcile | P1 | 9, 10 | in progress |
+| 12 | Red threads from confirmed chains, then the Markdown report, client and internal | P1 | 9, 10 | in progress |
 | After 12 | Clean and Detective, and the theme picker | P1 | 8, 12 | to do |
 | 13 | Full run on real data | P1 | 1 to 12, and both rows named "After" | to do |
 | 14 | JMeter logs and injector problems | P2 | 10 | to do |
@@ -49,7 +49,7 @@ Task 7 can run in parallel with 3 to 6. The phases below give the detail.
 | 8 | As its first pull request, which doesn't wait for tasks 6 and 7: the theme file, the typefaces, and the final look of the login and sessions pages with the components they need. Then the operator's text file, About page, automated contrast check. |
 | 9 | The part of the multi-replica test where two people edit one board |
 | 10 | Moved out of task 6: writing the rows as Parquet to S3, because nothing before task 10 reads them on the server |
-| 11 | MCP tokens on the sessions page, and telling people from agents |
+| 11 | MCP tokens on the sessions page, and telling people from agents. Moved out of task 10, with Reconcile: updating the numbers of cards that are on the board, `recurs` links, cards whose incident is gone, and suggestions by an algorithm. |
 | 22 | The page to manage people |
 
 **Phase 1: login and parsing work for real**

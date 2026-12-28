@@ -9,4 +9,8 @@ export type WholeBoard = { project: Project, runs: Array<Run>,
 /**
  * What everyone is called.
  */
-people: Record<string, string>, can_undo: boolean, can_redo: boolean, board: import("./board/Board").Board, };
+people: Record<string, string>, can_undo: boolean, can_redo: boolean, board: import("./board/Board").Board, 
+/**
+ * What causes what, for a client. Null for the team, whose board has the links.
+ */
+causes: Array<import("./board/CausePair").CausePair> | null, };

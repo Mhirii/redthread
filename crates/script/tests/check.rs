@@ -1,11 +1,9 @@
 //! Iterations, the self-check and the skipped requests.
 
-mod common;
-
 use std::collections::BTreeMap;
 use std::io::Cursor;
 
-use common::{
+use crate::common::{
     Line, code, controller, csv, element, get, group, parent, paths, read, regex, script,
     transaction,
 };

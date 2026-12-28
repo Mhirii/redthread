@@ -114,12 +114,62 @@ fn a_suggested_card_has_a_history_before_and_after_the_yes() {
     let no = Op::DecideProposal {
         id: ProposalId(6),
         accepted: false,
+        why: None,
+        position: None,
     };
     campaign.try_do(&ana, vec![no]).unwrap();
     assert_eq!(
         told(&campaign, Viewer::Team(ANA), 2),
         [Suggested, Accepted, Suggested, Denied]
     );
+}
+
+#[test]
+fn the_history_says_how_sure_an_ai_was_what_led_to_it_and_why_not() {
+    let mut campaign = Campaign::default();
+    let ana = person(ANA);
+    let start = vec![add_problem(1), add(2, symptom(1)), add(3, symptom(2))];
+    campaign.try_do(&ana, start).unwrap();
+    let ai = Actor::Agent {
+        name: "claude".to_owned(),
+        model: Some("big-3".to_owned()),
+        on_behalf_of: BEN,
+    };
+    let suggest = |id, base| {
+        let mut op = resting_on(propose(id, base, vec![retitle(2, "Slower")]), &[3]);
+        if let Op::Propose { confidence, .. } = &mut op {
+            *confidence = Some(Confidence::Medium);
+        }
+        op
+    };
+    let ops = [5, 6].map(|id| suggest(id, campaign.board.seq())).to_vec();
+    campaign.try_do(&ai, ops).unwrap();
+    campaign.try_do(&ana, vec![deny(5, None)]).unwrap();
+    let explain = Op::ExplainNo {
+        id: ProposalId(5),
+        why: Some("It is fixed".to_owned()),
+    };
+    let said = campaign.try_do(&ana, vec![explain]).unwrap();
+    let take_back = Op::WithdrawProposal { id: ProposalId(6) };
+    campaign
+        .try_do(&algorithm(Some(BEN)), vec![take_back])
+        .unwrap();
+    let entries = |campaign: &Campaign| {
+        let entries = history(&campaign.log, Viewer::Team(ANA), NodeId(2));
+        entries.unwrap().unwrap()
+    };
+    let told = entries(&campaign);
+    use Happened::*;
+    let what: Vec<_> = told.iter().map(|entry| entry.what.clone()).collect();
+    assert_eq!(what, [Added, Suggested, Suggested, Denied, Withdrawn]);
+    assert_eq!(told[1].who, ai);
+    assert_eq!(told[1].confidence, Some(Confidence::Medium));
+    assert_eq!(told[1].rests_on, [NodeId(3)].into());
+    assert_eq!(told[3].why_not.as_deref(), Some("It is fixed"));
+    assert_eq!((told[3].confidence, told[3].rests_on.len()), (None, 0));
+    // Taking the words back takes them from the no.
+    campaign.undo(ANA, said).unwrap();
+    assert_eq!(entries(&campaign)[3].why_not, None);
 }
 
 #[test]

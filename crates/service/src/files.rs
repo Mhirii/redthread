@@ -186,6 +186,10 @@ impl Service {
         Ok((found.into(), files, script))
     }
 
+    pub async fn file(&self, context: &AuthContext, file: FileId) -> Result<File> {
+        Ok(self.require_file(context, file).await?.into())
+    }
+
     pub async fn start_upload(
         &self,
         context: &AuthContext,
@@ -311,7 +315,7 @@ impl Service {
             return Ok(row.into());
         }
         if row.parts.len() as u64 != part_count(row.size) {
-            return Err(ServiceError::PartsMissing);
+            return Err(ServiceError::PartsMissing(File::from(row).missing));
         }
         let objects = &self.files.objects;
         let parts = self.store.parts(file).await?;
@@ -384,6 +388,17 @@ impl Service {
         Err(ServiceError::NotFound)
     }
 
+    /// Only how far the analysis is, without its result. `None` when the run has no results.
+    pub async fn analysis_state(
+        &self,
+        context: &AuthContext,
+        run: RunId,
+    ) -> Result<Option<ReadingState>> {
+        self.require_run_role(context, run).await?;
+        let found = self.store.analysis_state(run).await?;
+        Ok(found.map(|found| found.state))
+    }
+
     pub async fn analysis(&self, context: &AuthContext, run: RunId) -> Result<RunAnalysis> {
         self.require_run_role(context, run).await?;
         let objects = &self.files.objects;
@@ -413,7 +428,7 @@ impl Service {
     pub async fn download(&self, context: &AuthContext, file: FileId) -> Result<Download> {
         let row = self.require_file(context, file).await?;
         if row.state != FileState::Uploaded {
-            return Err(ServiceError::PartsMissing);
+            return Err(ServiceError::PartsMissing(File::from(row).missing));
         }
         let mut download = Download {
             name: row.name,

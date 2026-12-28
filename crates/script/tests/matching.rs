@@ -1,12 +1,10 @@
 //! Which element each result came from. Expected values are written by hand, or are the truth
 //! that `testgen` keeps for each row it makes.
 
-mod common;
-
 use std::collections::{BTreeMap, HashSet};
 use std::io::Cursor;
 
-use common::*;
+use crate::common::*;
 use redthread_core::{ElementKind, ScriptElement};
 use redthread_ingest::jtl;
 use redthread_script::{Match, Matcher, Reason, Script};

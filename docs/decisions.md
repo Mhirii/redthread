@@ -36,7 +36,12 @@ One line per decision, and why. Read this before proposing an alternative. To ch
 | Creating projects, campaigns and runs takes edit, not admin | Whoever runs the tests sets up the campaign |
 | Someone with a role on the workspace and on the project gets the higher one | A role on a project adds access. It never takes any away. |
 | A viewer learns of a run only through a public card | A name like "Retest after the crash" already says too much |
+| A client gets what causes what as pairs, without the reason written on a link | A pair across a hidden step has no reason, author or ID, so a link that had one would give the step away |
+| An internal link between two public cards gives a client no pair | Someone hid exactly that link, and a pair would show it |
 | A run starts as a number, its name and type can come later | Files can be dropped at once |
+| "Put it on the board" adds a card for each incident directly, without a decision for each | An algorithm may add symptoms, and one undo takes them back |
+| It never changes a card that is there | Updating cards belongs to Reconcile. Until that is built, a card keeps its first numbers. |
+| A card for an incident that a person removed stays away. One that went with an undo comes back with the next click. | Removing says no, and an undo only takes the click back |
 
 ## Front end, board and report
 
@@ -57,6 +62,10 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | Nothing unproven goes into any report or export | A consultant should never appear unsure | "Ruled out" and "Open questions" sections |
 | Every run and every scenario gets a chart, then a table | That is how the team reports | Tables only |
 | The report view follows the theme, the export always uses the team's style | - | "Exported reports always use the light version" |
+| Viewers get no report in the app, an editor hands them the file | A report is full of numbers of whole runs, which a viewer may not see | A report page for viewers |
+| The Markdown file has tables and no charts, until the zip | One file can't hold pictures | The chart before every table, in this file |
+| "Only what matters" is a run over a limit or with a finding, and the baseline | Those are what a client asks about | - |
+| The fixed sentences of the report are in `en.json`, like all other text | An operator can reword them | Sentences in the code |
 | No single key shows something to the client, and "accept the rest" leaves it out | It can't be taken back | - |
 | Confirming a card also counts as checking it | Whoever confirms has read it, and a second button would only be pressed without looking | - |
 | Showing a card to the client also shows its links to cards that they already see, and says so | Two cards without what connects them explain nothing | - |
@@ -85,6 +94,8 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | Edges come with the guess they were made for, and another one is refused | Otherwise edges for an older guess would count as if they fitted |
 | Detection goes by the moved phases too | A person who moves an edge says when the level began, and an incident must name a phase that the page shows |
 | With several baselines, the one with the lowest number counts | It is the same one every time, and nobody has to choose |
+| Obliterating a project leaves old versions in S3, so the bucket must not keep any | `object_store` can't delete them |
+| The dialog says that backups keep a copy until they expire, without a date, and nothing is said when a banished project is obliterated after its days | Redthread doesn't know when backups expire, and the project's name is gone by then |
 | S3 API only, RustFS by default, not MinIO | MinIO is no longer maintained. Azure Blob is out because it doesn't speak S3. |
 | The binary serves the front end; no Nginx or Caddy in production | One thing to deploy |
 | React Flow with PixiJS threads on top, not tldraw | No licence to buy and no logo |
@@ -109,6 +120,8 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | `core` has its own small types for IDs and time | `uuid` and `jiff` declare dependencies that do I/O |
 | Rules are checked when a change is made, not when old history is replayed | A stricter rule later must not break an old board |
 | Suggestions are in the op log, and hold a list of changes | Only what is in the log can be undone, and "add this and connect it" is one decision |
+| How sure an AI is has three steps: low, medium, high | A percentage would look measured |
+| Algorithms add questions about the script without asking | A question changes no conclusion, and someone answers it anyway |
 | Undo puts back the parts each record replaced | It works the same for every change, also future ones |
 | Types from `ts-rs`, not OpenAPI | `openapi-typescript` breaks on TypeScript 7 |
 | proptest, not Hegel | Hegel is still in beta |
@@ -127,6 +140,14 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | The self-check needs 5 runs after a failure, half of them failing, and twice as often as otherwise | Fewer could be chance, and a request that fails anyway shows nothing |
 | `vars.get` is recognised like `vars.put`, as a guess | A script that builds a header from the token would break the chain from the login |
 | A page that lost its connection gets the whole board again, not everything since its last position | One path instead of two, and a client has no position to ask from |
+| Tokens of AI agents don't expire | An agent would stop in the middle of its work. The sessions page shows when each was last used, and revoking works at once. |
+| A request with an `Authorization` header never uses the cookie | It skips the check of `Origin`, so it must not act as whoever is logged in |
+| A token can't undo or rename a project | Both stay with a person, and undo takes back that person's own changes |
+| No Tasks extension for MCP | No tool has to wait. Uploads and requests answer at once, and `get_job_status` tells the rest. |
+| An agent that is silent for 10 minutes loses its request | Otherwise it would wait forever for one that has stopped |
+| A request to an AI belongs to the person who asked, and not even an admin sees it | It is work of that person's agent, with that person's view. The question and the answer are in the discussion of the card for everyone who sees it. |
+| The number of a claim works only with the token that got it | Two agents of one person can't get in each other's way |
+| The list of MCP tools is a plain table in the code, without the macros of `rmcp` | The test that walks over all tools reads the same table, so a new tool can't be missed |
 
 ## Process
 

@@ -1,0 +1,490 @@
+//! What each run measured. All of it comes from its results, never from a card.
+
+use std::collections::BTreeSet;
+
+use redthread_core::{
+    Amount, AnalysisResult, Difference, Figures, Incident, Limit, Measure, Millis, NoteKind,
+    Outcome, Percentile, PhaseKind, Ratio, SampleKind, SampleOf, Scenario, ScenarioRow, Sign,
+    TimeWindow, Totals,
+};
+
+use crate::facts::{Facts, ReportRun};
+use crate::names::Names;
+use crate::numbers::{Clock, beside, count, metric, percent, seconds};
+use crate::summary::MOST_NAMES;
+use crate::words::{Words, fill};
+use crate::{Cell, Column, Place, Section, Sentence, Table};
+
+/// How many incidents, and how many comparisons, a run or scenario tells of.
+const MOST: usize = 3;
+
+pub(crate) fn results(facts: &Facts, words: &Words) -> Vec<Section> {
+    let runs = facts.runs.iter();
+    runs.flat_map(|run| Writer::new(facts, run, words).sections())
+        .collect()
+}
+
+/// Which elements a section is about.
+enum Scope<'a> {
+    All,
+    Only(BTreeSet<&'a SampleOf>),
+    /// Those of no scenario, such as what runs before the test.
+    Except(BTreeSet<&'a SampleOf>),
+}
+
+impl Scope<'_> {
+    fn has(&self, of: &SampleOf) -> bool {
+        match self {
+            Self::All => true,
+            Self::Only(rows) => rows.contains(of),
+            Self::Except(rows) => !rows.contains(of),
+        }
+    }
+}
+
+struct Writer<'a> {
+    run: &'a ReportRun,
+    result: &'a AnalysisResult,
+    names: Names<'a>,
+    baseline: Option<String>,
+    clock: Clock<'a>,
+    words: &'a Words,
+}
+
+impl<'a> Writer<'a> {
+    fn new(facts: &'a Facts<'a>, run: &'a ReportRun, words: &'a Words) -> Self {
+        let result = &run.result;
+        let against = result.judged.as_ref().and_then(|it| it.against.as_ref());
+        let baseline = against.and_then(|against| {
+            let mut runs = facts.runs.iter();
+            runs.find(|it| it.id == against.baseline)
+        });
+        Self {
+            run,
+            result,
+            names: Names::of(result),
+            baseline: baseline.map(|it| it.called(words)),
+            clock: facts.clock(),
+            words,
+        }
+    }
+
+    /// The whole run, and then each scenario when there is more than one. No sentence is in both.
+    fn sections(&self) -> Vec<Section> {
+        let named = self.result.scenarios.iter();
+        let named: Vec<&Scenario> = named.filter(|it| it.name.is_some()).collect();
+        let whole = self.result.scenarios.iter().find(|it| it.name.is_none());
+        if named.len() < 2 {
+            let scenario = whole.or(named.first().copied());
+            let table = match scenario {
+                Some(scenario) => self.table(scenario.all.as_ref(), &scenario.rows),
+                None => self.table_of_figures(),
+            };
+            return vec![self.section(None, &Scope::All, table)];
+        }
+        let rows = |it: &'a Scenario| it.rows.iter().map(|row| &row.of);
+        let all = named.iter().flat_map(|it| rows(it)).collect();
+        let whole = self.table_of_scenarios(whole, &named);
+        let mut sections = vec![self.section(None, &Scope::Except(all), whole)];
+        for scenario in named {
+            let table = self.table(scenario.all.as_ref(), &scenario.rows);
+            let scope = Scope::Only(rows(scenario).collect());
+            sections.push(self.section(scenario.name.clone(), &scope, table));
+        }
+        sections
+    }
+
+    fn section(&self, scenario: Option<String>, scope: &Scope, table: Option<Table>) -> Section {
+        let mut texts = self.sentences(scope);
+        if scenario.is_none() {
+            texts.extend(self.left_out());
+        }
+        Section {
+            heading: scenario
+                .clone()
+                .unwrap_or_else(|| self.run.called(self.words)),
+            place: Place::Results {
+                run: self.run.id,
+                scenario,
+            },
+            sentences: texts.into_iter().map(Sentence::measured).collect(),
+            tables: table.into_iter().collect(),
+        }
+    }
+
+    fn name(&self, of: &SampleOf) -> Option<String> {
+        self.names
+            .clear(of, &self.words.report.written.results.within)
+    }
+
+    fn list(&self, names: &[String]) -> String {
+        self.words.report.written.list.of(names, MOST_NAMES)
+    }
+
+    /// The time that a person took out of the numbers of this run.
+    fn left_out(&self) -> impl Iterator<Item = String> {
+        let line = &self.words.report.written.results.left_out;
+        self.result.left_out.iter().map(move |window| {
+            let (start, end) = self.clock.hours(*window);
+            fill(line, &[("start", &start), ("end", &end)])
+        })
+    }
+
+    fn sentences(&self, scope: &Scope) -> Vec<String> {
+        let Some(judged) = &self.result.judged else {
+            return Vec::new();
+        };
+        let lines = &self.words.report.written.results;
+        let mut texts = Vec::new();
+        let incidents = judged.detected.incidents.iter();
+        let incidents = incidents.filter_map(|it| self.incident(it, scope));
+        for incident in incidents.take(MOST) {
+            texts.extend(incident);
+        }
+        for note in &judged.detected.notes {
+            if note.kind == NoteKind::WarmUp {
+                continue;
+            }
+            let names = self.named(note.signs.iter().map(|it| &it.of), scope);
+            if names.is_empty() {
+                continue;
+            }
+            let users = count(note.users);
+            let line = match note.users {
+                0 => &lines.slower_unknown,
+                _ => &lines.slower_with_users,
+            };
+            let values = [("request", self.list(&names)), ("users", users)];
+            let values = values
+                .each_ref()
+                .map(|(name, value)| (*name, value.as_str()));
+            texts.push(fill(line, &values));
+        }
+        texts.extend(self.compared(scope));
+        let verdicts = judged.verdicts.verdicts.iter();
+        let few = verdicts.filter(|it| it.run.outcome == Outcome::TooFew);
+        let few: Vec<SampleOf> = few.map(|it| SampleOf::Element(it.element)).collect();
+        let few = self.named(few.iter(), scope);
+        if !few.is_empty() {
+            texts.push(fill(&lines.too_few, &[("action", &self.list(&few))]));
+        }
+        texts
+    }
+
+    /// Each name once.
+    fn named<'b>(&self, all: impl Iterator<Item = &'b SampleOf>, scope: &Scope) -> Vec<String> {
+        let mut names = Vec::new();
+        for name in all
+            .filter(|of| scope.has(of))
+            .filter_map(|of| self.name(of))
+        {
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        }
+        names
+    }
+
+    fn incident(&self, incident: &Incident, scope: &Scope) -> Option<Vec<String>> {
+        let written = &self.words.report.written;
+        let lines = &written.results;
+        let is_limit = |it: &&Sign| matches!(it.measure, Measure::Limit(_));
+        let signs = || incident.signs.iter();
+        // The worst sign gives the incident its name, and a limit says more than what is usual.
+        let main = signs().find(|it| it.measure.signal() == incident.signal);
+        let main = main.or(incident.signs.first())?;
+        let sign = signs().filter(is_limit).find(|it| it.of == main.of);
+        let sign = sign.or_else(|| signs().find(is_limit)).unwrap_or(main);
+        if !scope.has(&sign.of) {
+            return None;
+        }
+        let request = self.name(&sign.of)?;
+        let (value, limit) = beside(sign.worst, sign.normal, &written.amounts);
+        let line = match sign.measure {
+            Measure::Throughput => &lines.fell,
+            _ => &lines.reached,
+        };
+        let when = self.when(sign.window, &incident.phases);
+        let metric = metric(sign.measure, &written.metrics);
+        let values = [
+            ("when", when.as_str()),
+            ("metric", &metric),
+            ("request", &request),
+            ("value", &value),
+        ];
+        let mut text = fill(line, &values);
+        if is_limit(&sign) {
+            text = format!("{text} {}", fill(&lines.allowed, &[("limit", &limit)]));
+        }
+        let mut texts = vec![text];
+        // Those of user actions are the same failures once more.
+        let failed = incident.consequences.iter();
+        let failed = failed.filter(|(id, _)| self.names.is_request(&SampleOf::Element(**id)));
+        let failed: u64 = failed.map(|(_, failures)| failures).sum();
+        if failed > 0 {
+            let line = lines
+                .failed
+                .of(usize::try_from(failed).unwrap_or(usize::MAX));
+            texts.push(fill(line, &[("count", &count(failed))]));
+        }
+        Some(texts)
+    }
+
+    fn when(&self, window: TimeWindow, phases: &[usize]) -> String {
+        let written = &self.words.report.written;
+        let (start, end) = self.clock.hours(window);
+        let names: Vec<String> = phases.iter().filter_map(|at| self.phase(*at)).collect();
+        let phase = self.list(&names);
+        let line = if names.is_empty() {
+            &written.results.when
+        } else {
+            &written.results.during
+        };
+        fill(line, &[("start", &start), ("end", &end), ("phase", &phase)])
+    }
+
+    /// `None` when the whole run is one phase, which says nothing.
+    fn phase(&self, at: usize) -> Option<String> {
+        let words = &self.words.report.written.phases;
+        let phases = &self.result.phases;
+        if phases.len() < 2 {
+            return None;
+        }
+        let kind = phases.get(at)?.phase.kind;
+        let before = phases[..=at].iter();
+        let steps = before.filter(|it| it.phase.kind == PhaseKind::Step).count();
+        Some(match kind {
+            PhaseKind::RampUp => words.ramp_up.clone(),
+            PhaseKind::Steady => words.steady.clone(),
+            PhaseKind::Step => fill(&words.step, &[("number", &steps.to_string())]),
+            PhaseKind::Climb => words.climb.clone(),
+            PhaseKind::RampDown => words.ramp_down.clone(),
+        })
+    }
+
+    /// With other load, being slower says little, so then there is nothing. User actions, or
+    /// requests when no user action differs.
+    fn compared(&self, scope: &Scope) -> Vec<String> {
+        let judged = self.result.judged.as_ref();
+        let against = judged.and_then(|it| it.against.as_ref());
+        let (Some(against), Some(baseline)) = (against, &self.baseline) else {
+            return Vec::new();
+        };
+        if !against.same_load {
+            return Vec::new();
+        }
+        let differences = against.comparison.differences.iter();
+        let mut found: Vec<(u128, &Difference)> = differences
+            .filter(|it| scope.has(&it.of))
+            .filter_map(|it| Some((change(it)?, it)))
+            .collect();
+        if found.iter().any(|(_, it)| self.names.is_action(&it.of)) {
+            found.retain(|(_, it)| self.names.is_action(&it.of));
+        }
+        // The worst first, and what is better at the end.
+        found.sort_by_key(|(percent, it)| (it.is_better, std::cmp::Reverse(*percent)));
+        let lines = &self.words.report.written.results;
+        let mut told = BTreeSet::new();
+        let mut texts = Vec::new();
+        for (percent, difference) in found {
+            let Some(name) = self.name(&difference.of) else {
+                continue;
+            };
+            if texts.len() == MOST || !told.insert(name.clone()) {
+                continue;
+            }
+            let line = if difference.is_better {
+                &lines.faster
+            } else {
+                &lines.slower
+            };
+            let percent = percent.to_string();
+            let values = [
+                ("baseline", baseline.as_str()),
+                ("action", &name),
+                ("percent", &percent),
+            ];
+            texts.push(fill(line, &values));
+        }
+        texts
+    }
+
+    fn columns(&self, first: &str) -> Vec<Column> {
+        let names = &self.words.report.export.columns;
+        let numbers = [
+            &names.failed,
+            &names.hits,
+            &names.average,
+            &names.p90,
+            &names.p95,
+            &names.p99,
+        ];
+        let numbers = numbers.map(|name| Column {
+            name: name.clone(),
+            is_number: true,
+        });
+        let first = Column {
+            name: first.to_owned(),
+            is_number: false,
+        };
+        [first].into_iter().chain(numbers).collect()
+    }
+
+    fn finished(&self, first: &str, rows: Vec<Vec<Cell>>) -> Option<Table> {
+        let is_over = rows.iter().flatten().any(|cell| cell.is_over);
+        let note = is_over.then(|| self.words.report.written.results.over.clone());
+        (!rows.is_empty()).then(|| Table {
+            columns: self.columns(first),
+            rows,
+            note,
+        })
+    }
+
+    fn row(&self, name: String, totals: &Shown, broke: &[Limit]) -> Vec<Cell> {
+        let none = &self.words.report.results.none;
+        let time = |time: Option<Millis>, is_over: bool| Cell {
+            text: time.map_or_else(|| none.clone(), seconds),
+            is_over,
+        };
+        let percentile = |percent: u8| {
+            broke
+                .iter()
+                .any(|it| matches!(it, Limit::Percentile(one, _) if one.percent() == percent))
+        };
+        // One that has no column of its own.
+        let is_other = |it: &Limit| matches!(it, Limit::Percentile(one, _) if ![90, 95, 99].contains(&one.percent()));
+        let average = broke.iter().any(|it| matches!(it, Limit::Average(_)));
+        let failed = broke.iter().any(|it| matches!(it, Limit::ErrorRate(_)));
+        vec![
+            Cell {
+                text: name,
+                is_over: broke.iter().any(is_other),
+            },
+            Cell {
+                text: percent(share(totals.failures, totals.samples)),
+                is_over: failed,
+            },
+            Cell::plain(count(totals.samples)),
+            time(Some(totals.average), average),
+            time(totals.p90, percentile(90)),
+            time(totals.p95, percentile(95)),
+            time(totals.p99, percentile(99)),
+        ]
+    }
+
+    /// What the totals of these rows count: requests only where there is no user action.
+    fn all_of(&self, rows: &[ScenarioRow]) -> &str {
+        let written = &self.words.report.written.results;
+        if rows.iter().any(|it| it.kind == SampleKind::UserAction) {
+            &written.all_actions
+        } else {
+            &written.all_requests
+        }
+    }
+
+    fn table(&self, all: Option<&Totals>, rows: &[ScenarioRow]) -> Option<Table> {
+        let written = &self.words.report.written.results;
+        let all = all.map(|it| self.row(self.all_of(rows).to_owned(), &it.into(), &[]));
+        let rows = rows.iter().filter_map(|row| {
+            let name = self.names.long(&row.of, &written.within)?;
+            Some(self.row(name, &(&row.totals).into(), &row.broke))
+        });
+        let rows = all.into_iter().chain(rows).collect();
+        self.finished(&self.words.report.results.action, rows)
+    }
+
+    /// For a result without scenarios. What it doesn't say stays open.
+    fn table_of_figures(&self) -> Option<Table> {
+        let written = &self.words.report.written.results;
+        let judged = self.result.judged.iter();
+        let verdicts: Vec<_> = judged.flat_map(|it| &it.verdicts.verdicts).collect();
+        let mut figures: Vec<&Figures> = self.result.figures.iter().collect();
+        figures.sort_by_key(|it| self.names.place(&it.of));
+        let rows = figures.into_iter().filter_map(|figures| {
+            let name = self.names.long(&figures.of, &written.within)?;
+            let own = verdicts.iter().filter(|it| {
+                SampleOf::Element(it.element) == figures.of && it.run.outcome == Outcome::Broken
+            });
+            let broke: Vec<Limit> = own.map(|it| it.limit).collect();
+            Some(self.row(name, &figures.into(), &broke))
+        });
+        self.finished(&self.words.report.results.action, rows.collect())
+    }
+
+    fn table_of_scenarios(&self, whole: Option<&Scenario>, named: &[&Scenario]) -> Option<Table> {
+        let rows = whole.into_iter().chain(named.iter().copied());
+        let rows = rows.filter_map(|it| {
+            let name = it.name.as_deref().unwrap_or_else(|| self.all_of(&it.rows));
+            Some(self.row(name.to_owned(), &it.all.as_ref()?.into(), &[]))
+        });
+        self.finished(&self.words.report.how.scenario, rows.collect())
+    }
+}
+
+/// The numbers of one row, as far as they are known.
+struct Shown {
+    samples: u64,
+    failures: u64,
+    average: Millis,
+    p90: Option<Millis>,
+    p95: Option<Millis>,
+    p99: Option<Millis>,
+}
+
+impl From<&Totals> for Shown {
+    fn from(totals: &Totals) -> Self {
+        Self {
+            samples: totals.samples,
+            failures: totals.failures,
+            average: totals.average,
+            p90: Some(totals.p90),
+            p95: Some(totals.p95),
+            p99: Some(totals.p99),
+        }
+    }
+}
+
+impl From<&Figures> for Shown {
+    fn from(figures: &Figures) -> Self {
+        let of = |percent| {
+            let mut all = figures.percentiles.iter();
+            all.find(|(one, _)| one.percent() == percent)
+                .map(|(_, time)| *time)
+        };
+        Self {
+            samples: figures.samples,
+            failures: figures.failures,
+            average: Millis(u64::try_from(figures.average().as_millis()).unwrap_or(u64::MAX)),
+            p90: of(Percentile::P90.percent()),
+            p95: of(Percentile::P95.percent()),
+            p99: of(99),
+        }
+    }
+}
+
+fn share(failures: u64, samples: u64) -> Ratio {
+    let millionths = u128::from(failures) * 1_000_000 / u128::from(samples.max(1));
+    let millionths = u32::try_from(millionths).unwrap_or(u32::MAX);
+    // More failures than samples can't be.
+    Ratio::new(millionths).unwrap_or_default()
+}
+
+/// How much slower or faster, in percent. `None` for anything but a response time.
+fn change(difference: &Difference) -> Option<u128> {
+    let (Measure::Percentile(_), Some(before), Some(now)) = (
+        difference.measure,
+        millis(difference.before),
+        millis(difference.now),
+    ) else {
+        return None;
+    };
+    let percent = (now.abs_diff(before) * 100 + before / 2).checked_div(before)?;
+    (percent > 0).then_some(percent)
+}
+
+fn millis(amount: Amount) -> Option<u128> {
+    match amount {
+        Amount::Time { millis } => Some(millis.0.into()),
+        _ => None,
+    }
+}

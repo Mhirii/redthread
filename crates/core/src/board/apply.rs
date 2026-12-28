@@ -261,6 +261,8 @@ impl Entry<'_> {
                 ops,
                 reason,
                 publish_case,
+                confidence,
+                rests_on,
             } => {
                 let proposal = Proposal {
                     id: *id,
@@ -280,12 +282,21 @@ impl Entry<'_> {
                         .filter(|id| board.paragraphs.contains_key(id))
                         .collect(),
                     status: ProposalStatus::Pending,
+                    confidence: *confidence,
+                    rests_on: rests_on.clone(),
+                    decided: None,
+                    why_not: None,
                 };
                 // Suggesting changes nothing on the board, so there is nothing to undo.
                 board.proposals.insert(*id, proposal);
                 Vec::new()
             }
-            Op::DecideProposal { id, accepted } => {
+            Op::DecideProposal {
+                id,
+                accepted,
+                why,
+                position,
+            } => {
                 let proposal = board.proposals.get_mut(id).ok_or(self.damaged())?;
                 let was = Box::new(proposal.clone());
                 proposal.status = if *accepted {
@@ -293,12 +304,30 @@ impl Entry<'_> {
                 } else {
                     ProposalStatus::Denied
                 };
+                proposal.decided = position.map(|seq| Stamp {
+                    seq,
+                    ..self.stamp()
+                });
+                proposal.why_not.clone_from(why);
                 // Publishing can't be undone, so neither can the yes to it.
                 if *accepted && proposal.publishes() {
                     Vec::new()
                 } else {
                     vec![Part::Proposal { id: *id, was }]
                 }
+            }
+            Op::WithdrawProposal { id } => {
+                let proposal = board.proposals.get_mut(id).ok_or(self.damaged())?;
+                let was = Box::new(proposal.clone());
+                proposal.status = ProposalStatus::Withdrawn;
+                proposal.decided = Some(self.stamp());
+                vec![Part::Proposal { id: *id, was }]
+            }
+            Op::ExplainNo { id, why } => {
+                let proposal = board.proposals.get_mut(id).ok_or(self.damaged())?;
+                let was = Box::new(proposal.clone());
+                proposal.why_not.clone_from(why);
+                vec![Part::Proposal { id: *id, was }]
             }
 
             Op::WriteParagraph {
@@ -308,19 +337,23 @@ impl Entry<'_> {
                 section,
                 order,
                 text,
+                fixed,
                 rests_on,
             } => {
                 let was = board.paragraphs.get(id);
                 let edited_by = match author {
+                    // Who writes the fixed sentence gives the paragraph back.
+                    Actor::Person { .. } if fixed.as_ref() == Some(text) => None,
                     Actor::Person { user } => Some(*user),
                     _ => was.and_then(|paragraph| paragraph.edited_by),
                 };
                 let paragraph = Paragraph {
                     id: *id,
                     version: *version,
-                    section: *section,
+                    section: section.clone(),
                     order: *order,
                     text: text.clone(),
+                    fixed: fixed.clone(),
                     rests_on: rests_on.clone(),
                     written_from: *base_seq,
                     edited_by,
@@ -395,18 +428,34 @@ impl Entry<'_> {
             }
             (
                 Op::SetFindings {
+                    id: _,
                     measured,
                     consequences,
-                    ..
+                    time,
+                    phases,
+                    affected,
                 },
                 NodeKind::Symptom {
+                    run: _,
                     measured: old_measured,
                     consequences: old_consequences,
-                    ..
+                    time: old_time,
+                    phases: old_phases,
+                    affected: old_affected,
                 },
             ) => {
                 old_measured.clone_from(measured);
                 old_consequences.clone_from(consequences);
+                let by_hand = old_time.is_some_and(|time| time.source == TimeSource::Human);
+                if time.is_some() && !by_hand {
+                    *old_time = *time;
+                }
+                if let Some(phases) = phases {
+                    old_phases.clone_from(phases);
+                }
+                if let Some(affected) = affected {
+                    old_affected.clone_from(affected);
+                }
             }
             (
                 Op::SetEvidence {

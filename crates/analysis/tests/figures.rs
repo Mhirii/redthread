@@ -8,11 +8,15 @@ use std::time::Duration;
 
 use proptest::prelude::*;
 use redthread_analysis::{DefaultMethod, Method, Resources, Run, RunWriter};
-use redthread_core::{Figures, Millis, Percentile, SampleKind, SampleOf, TimeWindow, Timestamp};
+use redthread_core::{
+    AnalysisResult, Cascades, Figures, GroupedBy, Millis, Percentile, SampleKind, SampleOf,
+    TimeWindow, Timestamp,
+};
 use redthread_ingest::Limits;
 use redthread_ingest::jmx;
 use redthread_ingest::jtl::Settings;
 use redthread_script::{Dependencies, Script};
+use redthread_testgen::{Scenario, generate};
 
 /// A user action and its request have the same name.
 const JMX: &str = r#"<jmeterTestPlan><hashTree>
@@ -276,4 +280,157 @@ fn throughput_is_per_second_of_the_part_that_ran() {
         percentiles: BTreeMap::new(),
     };
     assert_eq!(figures.throughput(), 7_500);
+}
+
+/// Without limits.
+async fn result(jmx: &[u8], results: &[u8], left_out: &[TimeWindow]) -> AnalysisResult {
+    let jmx = jmx::read(Cursor::new(jmx), &Limits::JMX).expect("the script should be read");
+    let script = Script::new(&jmx, &[]).expect("the script should be followed");
+    let folder = tempfile::tempdir().expect("a folder");
+    let path = |name: &str| folder.path().join(name);
+    let create = |name: &str| File::create(path(name)).expect("a file");
+    let dependencies = Dependencies::new(&script);
+    let mut writer =
+        RunWriter::new(&script, &dependencies, create("rows"), create("needs")).expect("a writer");
+    writer
+        .add(Cursor::new(results), &Settings::default())
+        .expect("the results should be read");
+    writer.finish().expect("the files should be written");
+    let run = Run::new(&script, &path("rows"), folder.path(), &Resources::default())
+        .await
+        .expect("the run should be opened");
+    let nothing = Cascades {
+        outages: Vec::new(),
+        attributed: Vec::new(),
+        skipped: Vec::new(),
+    };
+    run.result(&script, GroupedBy::Script, &nothing, None, None, left_out)
+        .await
+        .expect("the result")
+}
+
+/// Of the rows of one thread group, or of all: the most users, and the samples, the failures and
+/// the 99th percentile of its user actions, or of its requests without any.
+fn plain(results: &[u8], group: &str, users: &str) -> (u64, u64, u64, u64) {
+    let mut most = 0;
+    let (mut actions, mut requests) = (Vec::new(), Vec::new());
+    for line in csv::Reader::from_reader(results).deserialize() {
+        let line: BTreeMap<String, String> = line.expect("testgen writes sound CSV");
+        if !line["threadName"].starts_with(group) {
+            continue;
+        }
+        let number = |column: &str| line[column].parse::<u64>().expect("a number");
+        most = number(users).max(most);
+        // A user action that was cut off has no message. Every request has one.
+        let message = &line["responseMessage"];
+        let is_action =
+            message.is_empty() || message.starts_with("Number of samples in transaction");
+        let rows = if is_action {
+            &mut actions
+        } else {
+            &mut requests
+        };
+        rows.push((number("elapsed"), line["success"] != "true"));
+    }
+    let mut rows = if actions.is_empty() {
+        requests
+    } else {
+        actions
+    };
+    rows.sort_unstable();
+    let failures = rows.iter().filter(|(_, failed)| *failed).count() as u64;
+    let p99 = rows[(rows.len() * 99).div_ceil(100) - 1].0;
+    (most, rows.len() as u64, failures, p99)
+}
+
+#[tokio::test]
+async fn the_chart_of_each_scenario_agrees_with_its_table() {
+    for scenario in [
+        Scenario::CleanRun,
+        Scenario::LoginCascade,
+        Scenario::ErrorBurst,
+        Scenario::GeneralOutage,
+        Scenario::Regression,
+        Scenario::LoadOnly,
+        Scenario::PoolSaturation,
+    ] {
+        let data = generate(scenario, 1).expect("a scenario");
+        let found = result(&data.script, &data.results, &[]).await;
+        let groups = if matches!(scenario, Scenario::LoadOnly) {
+            3
+        } else {
+            2
+        };
+        assert_eq!(found.scenarios.len(), 1 + groups, "{scenario:?}");
+        for one in &found.scenarios {
+            let context = format!("{scenario:?}, {:?}", one.name);
+            let all = one.all.expect("samples");
+            let sum = |of: fn(&redthread_core::ScenarioPoint) -> u64| {
+                one.points.iter().map(of).sum::<u64>()
+            };
+            assert_eq!(sum(|point| point.samples), all.samples, "{context}");
+            assert_eq!(sum(|point| point.failures), all.failures, "{context}");
+            let total = sum(|point| point.average.map_or(0, |average| average.0 * point.samples));
+            // Both averages are rounded to whole milliseconds.
+            let off = total.abs_diff(all.average.0 * all.samples);
+            assert!(off <= all.samples, "{context}: {off}");
+
+            let (group, column) = match &one.name {
+                Some(name) => (name.as_str(), "grpThreads"),
+                None => ("", "allThreads"),
+            };
+            let users = one.points.iter().filter_map(|point| point.users).max();
+            let measured = (users.expect("users"), all.samples, all.failures, all.p99.0);
+            assert_eq!(measured, plain(&data.results, group, column), "{context}");
+        }
+
+        let whole = &found.scenarios[0];
+        assert_eq!(whole.rows.len(), found.figures.len());
+        for row in &whole.rows {
+            let figures = found.figures.iter().find(|one| one.of == row.of);
+            let figures = figures.expect("the figures of the same element");
+            let totals = row.totals;
+            assert_eq!(totals.samples, figures.samples);
+            assert_eq!(totals.failures, figures.failures);
+            assert_eq!(totals.p90, figures.percentiles[&Percentile::P90]);
+            assert_eq!(totals.p95, figures.percentiles[&Percentile::P95]);
+        }
+        // Each element is in the table of its own thread group, and in no other.
+        let groups = &found.scenarios[1..];
+        let of_groups: Vec<_> = groups.iter().flat_map(|one| &one.rows).collect();
+        assert!(of_groups.into_iter().eq(&whole.rows), "{scenario:?}");
+        let actions: u64 = groups.iter().map(|one| one.actions).sum();
+        assert_eq!(whole.actions, actions);
+        let shares = groups.iter().map(|one| one.share.expect("a plan"));
+        let shares: u32 = shares.map(|share| share.millionths()).sum();
+        assert!(shares.abs_diff(1_000_000) < 3, "{scenario:?}: {shares}");
+    }
+}
+
+#[tokio::test]
+async fn time_that_is_left_out_stays_in_the_chart_and_not_in_the_table() {
+    let data = generate(Scenario::ErrorBurst, 1).expect("a scenario");
+    let whole = result(&data.script, &data.results, &[]).await;
+    let last = whole.phases.last().expect("phases").phase.window.end();
+    let minutes = |count: i64| Timestamp::from_millis(last.as_millis() - count * 60_000);
+    let window = TimeWindow::new(minutes(10), minutes(5)).expect("a window");
+    let found = result(&data.script, &data.results, &[window]).await;
+    assert_eq!(found.left_out.len(), 1);
+
+    let (before, after) = (&whole.scenarios[0], &found.scenarios[0]);
+    assert_eq!(before.points, after.points);
+    let kept = after.points.iter().filter(|point| {
+        let mut windows = found.left_out.iter();
+        !windows.any(|window| window.start() <= point.at && point.at < window.end())
+    });
+    let kept: u64 = kept.map(|point| point.samples).sum();
+    let samples = after.all.expect("samples").samples;
+    assert_eq!(samples, kept);
+    assert!(samples < before.all.expect("samples").samples);
+    for row in &after.rows {
+        let figures = found.figures.iter().find(|one| one.of == row.of);
+        let figures = figures.expect("the figures of the same element");
+        assert_eq!(row.totals.samples, figures.samples);
+        assert_eq!(row.totals.p95, figures.percentiles[&Percentile::P95]);
+    }
 }

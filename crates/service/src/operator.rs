@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use jiff::SignedDuration;
 use redthread_analysis::CALCULATION;
-use redthread_core::{Role, UserId, WorkspaceId, clean_name};
+use redthread_core::{ProjectId, Role, UserId, WorkspaceId, clean_name};
 use redthread_storage::queue::Jobs;
 use redthread_storage::{
     AnalysisId, MatchingId, NewAccountError, Objects, ReadingId, StorageError, Store,
@@ -108,7 +108,7 @@ impl Operator {
         }
     }
 
-    /// Also revokes every session of this user.
+    /// Also revokes every session and token of this user.
     pub async fn reset_password(&self, email: &str, password: &str) -> Result<()> {
         check_strength(password)?;
         let user = self.user(email).await?;
@@ -134,11 +134,13 @@ impl Operator {
 #[derive(Clone)]
 pub struct WorkerJobs {
     pub store: Store,
-    /// How long an ended session stays visible.
+    /// How long an ended session or token stays visible.
     pub session_retention: SignedDuration,
     pub objects: Arc<dyn Objects>,
     /// How long an upload can wait for its next part.
     pub upload_retention: SignedDuration,
+    /// How long a banished project can be brought back.
+    pub banished_retention: SignedDuration,
     pub reading: Reading,
     pub queries: Queries,
     /// Turns true when this worker has to stop.
@@ -151,13 +153,29 @@ impl Jobs for WorkerJobs {
             .store
             .delete_sessions_ended_before(self.session_retention)
             .await?;
+        let tokens = self
+            .store
+            .delete_tokens_revoked_before(self.session_retention)
+            .await?;
         let attempts = self
             .store
             .delete_attempts_older_than(ATTEMPT_LIMITS.window)
             .await?;
         let uploads = self.delete_abandoned_uploads().await?;
         let analyses = self.store.ask_missing_analyses(CALCULATION).await?;
-        tracing::info!(sessions, attempts, uploads, analyses, "cleaned up");
+        let projects = self
+            .store
+            .ask_overdue_obliterations(self.banished_retention)
+            .await?;
+        tracing::info!(
+            sessions,
+            tokens,
+            attempts,
+            uploads,
+            analyses,
+            projects,
+            "cleaned up"
+        );
         Ok(())
     }
 
@@ -171,6 +189,10 @@ impl Jobs for WorkerJobs {
 
     async fn analyze_run(&self, id: AnalysisId) -> Result<(), StorageError> {
         self.analyze(id).await
+    }
+
+    async fn obliterate_project(&self, id: ProjectId) -> Result<(), StorageError> {
+        self.obliterate(id).await
     }
 }
 

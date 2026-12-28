@@ -16,6 +16,11 @@ Known gaps left for later, one line each.
 - **Card made private while someone writes about it** (`crates/service/src/talk.rs`): the message can end up on a card that its author no longer sees.
 - **A proxy that answers 502** (`web/src/api/boardApi.ts`): the change is taken back with a sentence, and isn't sent again.
 
+## Report
+
+- **Publishing a cause** (`web/src/board/detail.ts`): the question before it doesn't name a thread that a client then sees across an internal hypothesis.
+- **Limits without a cause** (`web/src/ui/ReportFileDialog.tsx`): the dialog counts what only the client can't see, and not the limits that nothing explains at all.
+
 ## Detection
 
 - **An action that only ran in time that is left out** (`crates/analysis/src/slas.rs`): the page says that the results have nothing about it.
@@ -37,6 +42,11 @@ Known gaps left for later, one line each.
 
 ## Upload and storage
 
+- **An upload that starts together with an obliteration** (`crates/storage/src/obliterations.rs`): it can leave parts in S3 without a row. The bucket rule in the README removes them.
+- **An admin who loses the role during an obliteration** (`crates/service/src/obliterating.rs`): they can still read whether it is done. The answer has no name and no content.
+- **The obliterate dialog** (`web/src/ui/ObliterateDialog.tsx`): when the answer to its request gets lost, or the page is loaded again, it no longer says how far it is.
+- **Days left of a banished project** (`web/src/ui/DeleteProject.tsx`): the dialog says 30 days, whatever `BANISHED_RETENTION_DAYS` says.
+
 ## Security
 
 ## Installation
@@ -44,6 +54,27 @@ Known gaps left for later, one line each.
 - **The local dashboard** (`deploy/dev/grafana/redthread.json`): nobody has looked at it with real data yet. The open boxes of part 6 in `docs/plans/after-06-installation.md` say what to check, the names of the jobs in "Jobs" included.
 - **Licence of the Rust standard library** (`web/scripts/notices.mjs`): it ships in the binary, and no tool lists it, so the licences file leaves it out.
 - **Licences on another processor** (`web/scripts/notices.mjs`): the file always lists the packages for x86-64, also in an image built for ARM.
+
+## AI agents
+
+- **Numbers of the MCP server** (`grafana/mcp.json`): nothing loads this dashboard before the local Grafana is there, so its metric names were never tried.
+- **A lost upload script** (`crates/mcp/src/setup.rs`): an agent can't get it again. It leaves the file out and announces a new one.
+- **A tool call sent again after a lost answer** (`crates/mcp/src/suggest.rs`): it makes a second suggestion. An agent can also ask twice to publish the same card.
+- **How sure an AI is, and what it rests on** (`web/src/board/ReviewBar.tsx`): neither shows while a suggestion is reviewed.
+- **Why someone said no** (`web/src/board/`): the reason can't be added or changed later, from the history.
+- **An open question about a script** (`web/src/board/`): the card shows neither its run nor its step in the script.
+- **A request to publish the name of a problem** (`web/src/board/`): nobody can check such a name in the app, so the request can only be denied.
+- **How long a request takes** (`web/src/board/AiTray.tsx`): the tray counts in seconds only, also after many minutes.
+
+## Before the first client gets a login
+
+- **The report page for a client** (plan 12, part 9): the page only has the version for us. A client gets the report as a file from an editor.
+- **Preview and checks of that version** (plan 12, the client half of part 10).
+- **What an agent writes for a client** (plan 12, the client half of part 11).
+- **New routes** (`tests/leaks.rs`): they are in its list, without cases of their own for a client.
+- **New tools with a token for public things** (`tests/leaks.rs`): the walk over the tools doesn't try them as a client. They read through `visible_to` like the others.
+- **What the history says about an AI** (`crates/core/tests/board/`): the tests on random boards don't look at what a suggestion rests on, its model, how sure it is, and why it was denied.
+- **Requests to an AI** (`tests/requests.rs`): never tried by a client, or with a token for public things.
 
 ## Possibilities
 
@@ -54,3 +85,5 @@ Found while checking how far the work is. None of this is planned or has to be d
 - **The official MCP inspector** (`crates/mcp`): the server was never tried with it. It needs a download.
 - **Reconcile** (`tests/`): no test runs it against a real server. Two of its rules have no test: it asks again only after a stop, and a request waits while no AI is connected.
 - **A shorter heavy set** (`scripts/check.mjs`, `scripts/e2e.mjs`, `scripts/storage.mjs`): one server build for all checks, the storage tests, the two servers and the browser tests side by side, SeaweedFS only for a release, and the environments of several worktrees only when their files change.
+- **The count of what obliterating deletes** (`crates/storage/src/obliterations.rs`): it leaves out requests to an AI. The rows themselves are deleted.
+- **Two requests with the same name on a card** (`crates/service/src/incidents.rs`): both show the same value under "Over each whole run".

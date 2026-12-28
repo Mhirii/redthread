@@ -1,12 +1,16 @@
+import type { AddedIncidents } from "../generated/AddedIncidents";
 import type { HistoryEntry } from "../generated/board/HistoryEntry";
 import type { Message } from "../generated/board/Message";
 import type { Say } from "../generated/Say";
 import type { Campaign } from "../generated/Campaign";
+import type { AgentWork } from "../generated/AgentWork";
+import type { AskAgent } from "../generated/AskAgent";
 import type { AnswerDependency } from "../generated/AnswerDependency";
 import type { ChangeBoard } from "../generated/ChangeBoard";
 import type { Changed } from "../generated/Changed";
 import type { ChangePassword } from "../generated/ChangePassword";
 import type { ChooseLabel } from "../generated/ChooseLabel";
+import type { CreatedToken } from "../generated/CreatedToken";
 import type { DescribeRun } from "../generated/DescribeRun";
 import type { FileSettings } from "../generated/FileSettings";
 import type { ListedRun } from "../generated/ListedRun";
@@ -14,9 +18,11 @@ import type { LoginRequest } from "../generated/LoginRequest";
 import type { Me } from "../generated/Me";
 import type { MovedEdges } from "../generated/analysis/MovedEdges";
 import type { NewName } from "../generated/NewName";
+import type { NewToken } from "../generated/NewToken";
 import type { NewUpload } from "../generated/NewUpload";
 import type { Project } from "../generated/Project";
 import type { ReadSla } from "../generated/ReadSla";
+import type { ReportChoices } from "../generated/ReportChoices";
 import type { Run } from "../generated/Run";
 import type { RunAnalysis } from "../generated/RunAnalysis";
 import type { RunFile } from "../generated/RunFile";
@@ -27,14 +33,21 @@ import type { SlaFile } from "../generated/SlaFile";
 import type { Slas } from "../generated/analysis/Slas";
 import type { StepOnBoard } from "../generated/StepOnBoard";
 import type { Stepped } from "../generated/Stepped";
+import type { TokenSettings } from "../generated/TokenSettings";
+import type { Unexplained } from "../generated/Unexplained";
 import type { Workspace } from "../generated/Workspace";
 import { type Client, read } from "./client";
+import type { BanishedProject } from "../generated/BanishedProject";
+import type { Obliteration } from "../generated/Obliteration";
+import type { ProjectContents } from "../generated/ProjectContents";
 
 /** IDs come from the address too, where anyone can write anything. */
 const of = encodeURIComponent;
 
 const ofCard = (campaign: string, card: string, what: "messages" | "history") =>
   `/api/campaigns/${of(campaign)}/board/cards/${of(card)}/${what}`;
+
+const ofAi = (campaign: string) => `/api/campaigns/${of(campaign)}/board/requests`;
 
 /** Results that were stored before people could correct them don't have these three. */
 const whole = ({ guesses, chosen, dependencies, ...others }: ScriptResults): ScriptResults => ({
@@ -65,6 +78,14 @@ export function createApi(client: Client) {
     sessions: async () => read<Session[]>(await client("GET", "/api/sessions")),
     revokeSession: (id: string) => client("POST", `/api/sessions/${of(id)}/revoke`),
     revokeOtherSessions: () => client("POST", "/api/sessions/revoke-others"),
+    /** The only answer that holds the token. */
+    createToken: async (name: string, publicOnly: boolean) =>
+      read<CreatedToken>(
+        await client("POST", "/api/tokens", { name, public_only: publicOnly } satisfies NewToken),
+      ),
+    letTokenApprove: (id: string, approve: boolean) =>
+      client("PUT", `/api/tokens/${of(id)}`, { approve } satisfies TokenSettings),
+    revokeToken: (id: string) => client("POST", `/api/tokens/${of(id)}/revoke`),
     workspaces: async () => read<Workspace[]>(await client("GET", "/api/workspaces")),
     projects: async () => read<Project[]>(await client("GET", "/api/projects")),
     project: async (id: string) => read<Project>(await client("GET", `/api/projects/${of(id)}`)),
@@ -72,6 +93,18 @@ export function createApi(client: Client) {
       read<Project>(await client("POST", `/api/workspaces/${of(workspace)}/projects`, { name })),
     renameProject: async (id: string, name: string) =>
       read<Project>(await client("PUT", `/api/projects/${of(id)}`, { name } satisfies NewName)),
+    /** It disappears for everyone, and can be brought back for a while. */
+    banish: (project: string) => client("PUT", `/api/projects/${of(project)}/banished`),
+    bringBack: (project: string) => client("DELETE", `/api/projects/${of(project)}/banished`),
+    /** Only those that this person may bring back. */
+    banished: async () => read<BanishedProject[]>(await client("GET", "/api/banished")),
+    contents: async (project: string) =>
+      read<ProjectContents>(await client("GET", `/api/projects/${of(project)}/contents`)),
+    /** Deletes it for good. The answer comes before the work is done. */
+    obliterate: (project: string, name: string) =>
+      client("POST", `/api/projects/${of(project)}/obliteration`, { name }),
+    obliteration: async (project: string) =>
+      read<Obliteration>(await client("GET", `/api/projects/${of(project)}/obliteration`)),
     campaigns: async (project: string) =>
       read<Campaign[]>(await client("GET", `/api/projects/${of(project)}/campaigns`)),
     campaign: async (id: string) => read<Campaign>(await client("GET", `/api/campaigns/${of(id)}`)),
@@ -84,6 +117,13 @@ export function createApi(client: Client) {
     /** Saves nothing. */
     readSla: async (campaign: string, body: SlaFile) =>
       read<ReadSla>(await client("POST", `/api/campaigns/${of(campaign)}/sla/read`, body)),
+    reportFile: async (campaign: string, choices: ReportChoices) => {
+      const chosen = new URLSearchParams(choices).toString();
+      const answer = await client("GET", `/api/campaigns/${of(campaign)}/report.md?${chosen}`);
+      return answer.blob();
+    },
+    unexplained: async (campaign: string) =>
+      read<Unexplained>(await client("GET", `/api/campaigns/${of(campaign)}/report/unexplained`)),
     runs: async (campaign: string) =>
       read<ListedRun[]>(await client("GET", `/api/campaigns/${of(campaign)}/runs`)),
     run: async (id: string) => read<RunWithFiles>(await client("GET", `/api/runs/${of(id)}`)),
@@ -96,6 +136,9 @@ export function createApi(client: Client) {
     /** Goes back to the guess. */
     resetPhases: (run: string) => client("DELETE", `/api/runs/${of(run)}/phases`),
     describeRun: (id: string, body: DescribeRun) => client("PUT", `/api/runs/${of(id)}`, body),
+    /** The same batch again adds nothing twice. */
+    putOnBoard: async (run: string, batch: string) =>
+      read<AddedIncidents>(await client("POST", `/api/runs/${of(run)}/board`, { batch })),
     script: async (run: string) =>
       whole(await read<ScriptResults>(await client("GET", `/api/runs/${of(run)}/script`))),
     chooseLabel: (run: string, body: ChooseLabel) =>
@@ -121,6 +164,11 @@ export function createApi(client: Client) {
       read<Message[]>(await client("GET", ofCard(campaign, card, "messages"))),
     say: async (campaign: string, card: string, body: Say) =>
       read<Message[]>(await client("POST", ofCard(campaign, card, "messages"), body)),
+    work: async (campaign: string) => read<AgentWork>(await client("GET", ofAi(campaign))),
+    ask: async (campaign: string, body: AskAgent) =>
+      read<AgentWork>(await client("POST", ofAi(campaign), body)),
+    stop: async (campaign: string, request: string) =>
+      read<AgentWork>(await client("POST", `${ofAi(campaign)}/${of(request)}/stop`)),
     cardHistory: async (campaign: string, card: string) =>
       read<HistoryEntry[]>(await client("GET", ofCard(campaign, card, "history"))),
     changePassword: (body: ChangePassword) => client("PUT", "/api/me/password", body),

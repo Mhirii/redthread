@@ -1,10 +1,8 @@
 //! Who needs whom, on small scripts, on the login cascade and on the script that JMeter ran.
 
-mod common;
-
 use std::collections::{BTreeSet, HashSet};
 
-use common::{code, element, get, group, paths, read, regex, script, text, transaction};
+use crate::common::{code, element, get, group, paths, read, regex, script, text, transaction};
 use redthread_core::{ElementId, Provenance};
 use redthread_script::{Dependencies, Effect, Script};
 use redthread_testgen::{Scenario, Twist, samples, twisted};

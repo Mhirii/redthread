@@ -118,6 +118,25 @@ test("a card opened while reviewing gives the focus back once it is decided on",
   await expect(canvas(page)).toBeFocused();
 });
 
+test("someone can say why after a no, and the history keeps it", async ({ page }) => {
+  await open(page, "Locks on the orders table");
+  await side(page).getByRole("tab", { name: panel.tab.history }).click();
+  await expect(side(page).getByText(panel.history.sure.low, { exact: true })).toBeVisible();
+  await expectAccessible(page);
+  await canvas(page).press("Escape");
+  await startReview(page);
+  await page.keyboard.press("d");
+  await toasts(page).getByRole("button", { name: review.why.say, exact: true }).click();
+  await press(page, review.why.save).click();
+  await expect(page.getByText(review.why.missing, { exact: true })).toBeVisible();
+  await page.getByRole("textbox", { name: review.why.label }).fill("It is fixed");
+  await expectAccessible(page);
+  await page.keyboard.press("Enter");
+  await expect(toasts(page).getByText(review.why.saved, { exact: true })).toBeVisible();
+  await expect(canvas(page)).toBeFocused();
+  await at(page, 2, 6);
+});
+
 test("a suggestion is also decided on in its card", async ({ page }) => {
   await open(page, "31,000 synonyms");
   await side(page).getByRole("button", { name: review.accept, exact: true }).press("Enter");

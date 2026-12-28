@@ -1,6 +1,7 @@
 /* What came in after the demo board was made: the stress run again, with the fixes in it. */
 import type { Amount } from "../../generated/board/Amount";
 import type { Board } from "../../generated/board/Board";
+import type { Confidence } from "../../generated/board/Confidence";
 import type { Op } from "../../generated/board/Op";
 import type { Run } from "../../generated/Run";
 import type { Fact } from "../board";
@@ -8,7 +9,13 @@ import { curveFile } from "./files";
 import { NOT_DONE } from "./findings";
 import { idOf } from "./ids";
 
-export type Suggested = { reason: string; ops: Op[] };
+export type Suggested = {
+  reason: string;
+  ops: Op[];
+  confidence: Confidence;
+  /** The cards that led to it. */
+  rests_on: string[];
+};
 
 /** A run that waits for Reconcile. */
 export type NewRun = {
@@ -139,9 +146,14 @@ export function stress2({ campaign, runs, idFor }: Known): NewRun {
 
   function suggest(board: Board): ReturnType<NewRun["suggest"]> {
     /** Nothing about a card that isn't there any more. */
-    const about = (name: string, reason: string, ops: (id: string) => Op[]): Suggested[] => {
+    const about = (
+      name: string,
+      confidence: Confidence,
+      reason: string,
+      ops: (id: string) => Op[],
+    ): Suggested[] => {
       const id = idFor(name);
-      return board.nodes[id] ? [{ reason, ops: ops(id) }] : [];
+      return board.nodes[id] ? [{ reason, ops: ops(id), confidence, rests_on: [id] }] : [];
     };
     const worked = (id: string, what: string, before: string, after: string): Op[] => {
       const kind = board.nodes[id]?.content.kind;
@@ -153,16 +165,19 @@ export function stress2({ campaign, runs, idFor }: Known): NewRun {
       decisions: [
         ...about(
           "a11",
+          "high",
           "The index fixed the checkout\nSame 1,500 users, same script. The only change that touches checkout is the index, and the pool never went above 11 of 50.",
           (id) => worked(id, "Checkout p90", "4.2 s", "1.2 s"),
         ),
         ...about(
           "d5",
+          "high",
           "All injectors stayed healthy\nWithout the listener, injector 3 used 1.4 GB and sent load for the full hour.",
           (id) => worked(id, "Injector memory", "4 GB", "1.4 GB"),
         ),
         ...about(
           "a9",
+          "medium",
           "Rule out the locks\nThe lock waits are the same as before, and checkout is fast anyway. So they were not the reason.",
           (id) => [
             {
@@ -177,6 +192,7 @@ export function stress2({ campaign, runs, idFor }: Known): NewRun {
         ),
         ...about(
           "b3",
+          "medium",
           "The same two search nodes again\nSearch is still slow, and the same two of six nodes hit 95%. That speaks for uneven shards rather than bad luck.",
           (id) => [
             {
@@ -214,11 +230,13 @@ export function stress2({ campaign, runs, idFor }: Known): NewRun {
         ),
         ...about(
           "i1",
+          "medium",
           "The export had the same cause\nNobody touched the export, but it dropped from 30 s to 6 s once the index was back. That makes it one problem, not two.",
           (id) => [link("causes", idFor("a10"), id, 2)],
         ),
         ...about(
           "d1",
+          "high",
           "Two cards about the same 12 minutes\n14:50 to 15:02 is unreliable because injector 3 was down. It is a consequence, not a second symptom.",
           (id) => [
             {
@@ -232,11 +250,13 @@ export function stress2({ campaign, runs, idFor }: Known): NewRun {
         ),
         ...about(
           "e4",
+          "medium",
           "heap-08h.png belongs here\nIt was loose. The clock in the picture says 05:52 and the process name is orders-svc, which matches this card.",
           (id) => [link("supports", idFor("heap-08h.png"), id, 3)],
         ),
         ...about(
           "c6",
+          "low",
           "The login fix was never put in\nLogin failed again for 38 s, with the same memory limit as before. The recommendation is right, it just hasn't been done.",
           (id) => [
             {
@@ -250,6 +270,8 @@ export function stress2({ campaign, runs, idFor }: Known): NewRun {
       ],
       ideas: [
         {
+          confidence: "medium",
+          rests_on: [refunds],
           reason:
             "The same pattern as the checkout problem: one query takes nearly all the time, and it reads every row.",
           ops: [

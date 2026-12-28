@@ -1,12 +1,16 @@
 /* The same changes and the same links as in core, with core's answers. */
 import { expect, test } from "vitest";
 
+import { checkout } from "../api/fake/checkout";
 import type { Board } from "../generated/board/Board";
+import type { CausePair } from "../generated/board/CausePair";
 import type { LinkKind } from "../generated/board/LinkKind";
 import type { OpRecord } from "../generated/board/OpRecord";
 import lines from "../generated/board-cases.jsonl?raw";
+import threadLines from "../generated/thread-cases.jsonl?raw";
 import { apply } from "./apply";
 import { type LinkRefusal, refuseLink } from "./links";
+import { linksOf } from "./threads";
 
 type Items = "problems" | "nodes" | "links" | "paragraphs" | "proposals";
 type Case =
@@ -74,4 +78,32 @@ test("every link is allowed or refused as in core", () => {
     links += 1;
   }
   expect(links).toBeGreaterThan(1000);
+});
+
+type ThreadCase = {
+  board: Board;
+  me: string;
+  /** Null when `me` is of the team. */
+  causes: CausePair[] | null;
+  threads: { cause: string; effect: string; step: number }[];
+};
+
+test("every board has the threads that it has in core", () => {
+  const campaign = checkout();
+  const found = { team: 0, client: 0 };
+  for (const line of threadLines.trimEnd().split("\n")) {
+    const { threads, ...one }: ThreadCase = JSON.parse(line);
+    // Two private links can say the same.
+    const drawn = new Set(
+      linksOf({ ...campaign, ...one }).threads.map(
+        ({ cause, effect, step }) => `${cause} ${effect} ${step}`,
+      ),
+    );
+    expect([...drawn].toSorted()).toEqual(
+      threads.map(({ cause, effect, step }) => `${cause} ${effect} ${step}`),
+    );
+    found[one.causes ? "client" : "team"] += threads.length;
+  }
+  expect(found.team).toBeGreaterThan(50);
+  expect(found.client).toBeGreaterThan(30);
 });

@@ -190,7 +190,7 @@ function editedKind(content: NodeContent, op: Op, by: Stamp, author: Actor): Nod
     }
     case "set_findings":
       if (kind.type !== "symptom") break;
-      return { ...kind, measured: op.measured, consequences: op.consequences };
+      return found(kind, op);
     case "set_evidence":
       if (kind.type !== "evidence") break;
       return { ...kind, run: op.run, content: op.content, strokes: op.strokes };
@@ -207,6 +207,25 @@ function editedKind(content: NodeContent, op: Op, by: Stamp, author: Actor): Nod
       break;
   }
   throw new OutOfStep(`${op.type} doesn't fit a ${kind.type}`);
+}
+
+type Symptom = Extract<NodeKind, { type: "symptom" }>;
+type Findings = Extract<Op, { type: "set_findings" }>;
+
+/** What isn't sent stays. A time that a person set always does. */
+function found(kind: Symptom, op: Findings): Symptom {
+  const { phases: old_phases, affected: old_affected, ...rest } = kind;
+  const phases = op.phases ?? old_phases ?? [];
+  const affected = op.affected ?? old_affected ?? [];
+  return {
+    ...rest,
+    measured: op.measured,
+    consequences: op.consequences,
+    time: kind.time?.source === "human" ? kind.time : (op.time ?? kind.time),
+    // Empty ones are left out, as in core.
+    ...(phases.length > 0 ? { phases } : {}),
+    ...(affected.length > 0 ? { affected } : {}),
+  };
 }
 
 /** The card in its other role, open again. */
@@ -435,7 +454,7 @@ export function apply(board: Board, record: OpRecord): Board | null {
         return { links: { ...links, [id]: { ...was, visibility: seen } } };
       }
       case "propose": {
-        const { type: _, ...asked } = change;
+        const { type: _, confidence, rests_on, ...asked } = change;
         const written = asked.ops.flatMap((one) => (one.type === "write_paragraph" ? one.id : []));
         const proposal = {
           ...asked,
@@ -444,21 +463,43 @@ export function apply(board: Board, record: OpRecord): Board | null {
           at,
           rewrites: written.filter((id) => paragraphs[id]),
           status: "pending" as const,
+          ...(confidence ? { confidence } : {}),
+          ...(rests_on?.length ? { rests_on } : {}),
         };
         return { proposals: { ...proposals, [asked.id]: proposal } };
       }
       case "decide_proposal": {
+        const { decided: _, why_not: __, ...was } = there(proposals[change.id]);
+        const { accepted, why, position } = change;
+        const proposal = {
+          ...was,
+          status: accepted ? ("accepted" as const) : ("denied" as const),
+          // Older records don't say where it was decided.
+          ...(position ? { decided: { ...stamp, seq: position } } : {}),
+          ...(typeof why === "string" ? { why_not: why } : {}),
+        };
+        return { proposals: { ...proposals, [was.id]: proposal } };
+      }
+      case "withdraw_proposal": {
         const was = there(proposals[change.id]);
-        const status = change.accepted ? ("accepted" as const) : ("denied" as const);
-        return { proposals: { ...proposals, [was.id]: { ...was, status } } };
+        const proposal = { ...was, status: "withdrawn" as const, decided: stamp };
+        return { proposals: { ...proposals, [was.id]: proposal } };
+      }
+      case "explain_no": {
+        const { why_not: _, ...was } = there(proposals[change.id]);
+        const { why } = change;
+        const proposal = why === null ? was : { ...was, why_not: why };
+        return { proposals: { ...proposals, [was.id]: proposal } };
       }
       case "write_paragraph": {
         const { type: _, base_seq, ...written } = change;
         const editor = paragraphs[written.id]?.edited_by ?? null;
+        // Who writes the fixed sentence gives the paragraph back.
+        const mine = (user: string) => (written.fixed === written.text ? null : user);
         const paragraph = {
           ...written,
           written_from: base_seq,
-          edited_by: author.type === "person" ? author.user : editor,
+          edited_by: author.type === "person" ? mine(author.user) : editor,
           content_seq: seq,
         };
         return { paragraphs: { ...paragraphs, [written.id]: paragraph } };

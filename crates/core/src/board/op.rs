@@ -3,9 +3,9 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    BeforeAfter, Consequence, EvidenceContent, FixStatus, Home, ItemId, LeftOut, Level,
+    BeforeAfter, Confidence, Consequence, EvidenceContent, FixStatus, Home, ItemId, LeftOut, Level,
     LinkContent, LinkId, Measured, NodeContent, NodeId, ObservedTime, ParagraphId, Part, Place,
-    ProblemId, ProposalId, PublishCase, ReportVersion, RunId, Section, Seq, Stroke,
+    ProblemId, ProposalId, PublishCase, ReportVersion, RunId, Section, Seq, Stroke, SymptomPhase,
 };
 
 /// One change to a board. `core` fills in every stamp, owner and mark itself.
@@ -86,6 +86,13 @@ pub enum Op {
         id: NodeId,
         measured: Option<Measured>,
         consequences: Vec<Consequence>,
+        /// Empty, like the two below: it stays as it is. One that a person set always stays.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        time: Option<ObservedTime>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        phases: Option<Vec<SymptomPhase>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        affected: Option<Vec<String>>,
     },
     SetEvidence {
         id: NodeId,
@@ -147,10 +154,30 @@ pub enum Op {
         ops: Vec<Op>,
         reason: String,
         publish_case: Option<PublishCase>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        confidence: Option<Confidence>,
+        /// Cards on the board that led to it.
+        #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+        rests_on: BTreeSet<NodeId>,
     },
     DecideProposal {
         id: ProposalId,
         accepted: bool,
+        /// Only with a no.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        why: Option<String>,
+        /// Where in the log it was decided. `core` fills it in, and older records don't have it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        position: Option<Seq>,
+    },
+    /// An algorithm takes back a suggestion that still waits.
+    WithdrawProposal {
+        id: ProposalId,
+    },
+    /// Says why, after a no. Only who said no can. Without a text, the words go again.
+    ExplainNo {
+        id: ProposalId,
+        why: Option<String>,
     },
 
     WriteParagraph {
@@ -161,6 +188,9 @@ pub enum Op {
         section: Section,
         order: u32,
         text: String,
+        /// The fixed sentence behind the text. Older records don't have it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fixed: Option<String>,
         rests_on: BTreeSet<NodeId>,
     },
     RemoveParagraph {
@@ -207,6 +237,8 @@ impl Op {
             Self::SetLevel { .. } => "set_level",
             Self::Propose { .. } => "propose",
             Self::DecideProposal { .. } => "decide_proposal",
+            Self::WithdrawProposal { .. } => "withdraw_proposal",
+            Self::ExplainNo { .. } => "explain_no",
             Self::WriteParagraph { .. } => "write_paragraph",
             Self::RemoveParagraph { .. } => "remove_paragraph",
             Self::Restore { .. } => "restore",

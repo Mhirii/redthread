@@ -7,84 +7,8 @@ publish.workspace = true
 autotests = false
 
 [[test]]
-name = "analyses"
-path = "analyses.rs"
-
-[[test]]
-name = "at_once"
-path = "at_once.rs"
-
-[[test]]
-name = "architecture"
-path = "architecture.rs"
-
-[[test]]
-name = "board"
-path = "board.rs"
-
-[[test]]
-name = "files"
-path = "files.rs"
-
-[[test]]
-name = "front_end"
-path = "front_end.rs"
-
-[[test]]
-name = "leaks"
-path = "leaks.rs"
-
-[[test]]
-name = "live"
-path = "live.rs"
-
-[[test]]
-name = "login"
-path = "login.rs"
-
-[[test]]
-name = "migrations"
-path = "migrations.rs"
-
-[[test]]
-name = "projects"
-path = "projects.rs"
-
-[[test]]
-name = "reading"
-path = "reading.rs"
-
-[[test]]
-name = "script_results"
-path = "script_results.rs"
-
-[[test]]
-name = "roles"
-path = "roles.rs"
-
-[[test]]
-name = "routes"
-path = "routes.rs"
-
-[[test]]
-name = "sessions"
-path = "sessions.rs"
-
-[[test]]
-name = "slas"
-path = "slas.rs"
-
-[[test]]
-name = "storage"
-path = "storage.rs"
-
-[[test]]
-name = "talk"
-path = "talk.rs"
-
-[[test]]
-name = "undo"
-path = "undo.rs"
+name = "all"
+path = "main.rs"
 
 [[example]]
 name = "open_board"
@@ -94,6 +18,7 @@ path = "examples/open_board.rs"
 jiff.workspace = true
 redthread-api.workspace = true
 redthread-core.workspace = true
+redthread-mcp.workspace = true
 redthread-service.workspace = true
 redthread-storage.workspace = true
 serde_json.workspace = true

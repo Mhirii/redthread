@@ -15,8 +15,8 @@ use crate::handlers::{Body, Result, id, read};
 #[derive(Serialize, TS)]
 pub(crate) struct ProjectWorkspace {
     #[ts(type = "string")]
-    id: WorkspaceId,
-    name: String,
+    pub id: WorkspaceId,
+    pub name: String,
 }
 
 #[derive(Serialize, TS)]

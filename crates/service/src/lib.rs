@@ -5,28 +5,38 @@
 
 mod analyzing;
 mod auth;
+mod banishing;
 mod board;
 mod campaigns;
 mod corrections;
 mod files;
+mod findings;
+mod incidents;
 mod label;
 mod live;
 mod matching;
+mod obliterating;
 mod operator;
 mod password;
 mod phases;
 mod projects;
 mod reading;
+mod reports;
+mod requests;
 mod sessions;
+mod suggesting;
 mod talk;
 mod token;
+mod tokens;
 mod workspaces;
 
+use jiff::SignedDuration;
 use redthread_core::{BadEdges, BadName, OpError, UndoError};
 use redthread_storage::{StorageError, Store};
 
 pub use analyzing::Queries;
 pub use auth::{AuthContext, LOGIN_WINDOW, Login, Tokens};
+pub use banishing::{BanishedProject, Obliteration, ObliterationState, ProjectContents};
 pub use board::Step;
 pub use campaigns::{Campaign, CampaignSla, Run};
 pub use files::{Download, File, Files, RunAnalysis, RunScript};
@@ -37,9 +47,14 @@ pub use projects::Project;
 pub use reading::Reading;
 pub use redthread_analysis::SlaError;
 pub use redthread_ingest::Limits;
-pub use redthread_storage::ObjectError;
+pub use redthread_report::Words as ReportWords;
+pub use redthread_storage::{Left, ObjectError, RequestRow as Request};
+pub use reports::{ReportFile, ReportRuns, Unexplained};
+pub use requests::{ClaimError, Outcome, Work};
 pub use sessions::Session;
+pub use suggesting::Refusal;
 pub use token::{ACCESS_LIFETIME, JwtKey, REFRESH_LIFETIME, ShortKey};
+pub use tokens::{CreatedToken, Token};
 pub use workspaces::Workspace;
 
 #[derive(Debug, thiserror::Error)]
@@ -64,6 +79,8 @@ pub enum ServiceError {
     BadName(#[from] BadName),
     #[error("this name is taken")]
     NameTaken,
+    #[error("this isn't the name of the project")]
+    WrongName,
     #[error("only JTL and JMX files can be uploaded")]
     UnsupportedFile,
     #[error("the file is empty")]
@@ -74,19 +91,28 @@ pub enum ServiceError {
     BadPart,
     #[error("this part is already being sent")]
     PartBusy,
+    /// With their numbers.
     #[error("some parts are missing")]
-    PartsMissing,
+    PartsMissing(Vec<u32>),
     #[error("there is no timezone with this name")]
     UnknownTimezone,
     #[error("only a script can be the main one")]
     NotAScript,
     #[error("this can't be a label")]
     BadLabel,
+    #[error("this run has no finished result yet")]
+    NotAnalyzed,
     /// The board refused a change.
     #[error(transparent)]
     Board(#[from] OpError),
     #[error(transparent)]
     Undo(#[from] UndoError),
+    /// An AI agent can't do this, or not again.
+    #[error(transparent)]
+    Refused(#[from] Refusal),
+    /// The claim that an AI agent sent along doesn't count, or not any more.
+    #[error(transparent)]
+    Claim(#[from] ClaimError),
     #[error("these can't be the limits of a campaign")]
     BadLimits,
     #[error(transparent)]
@@ -110,16 +136,24 @@ pub struct Service {
     hasher: password::Hasher,
     files: Files,
     news: live::Channel,
+    /// How long a banished project can be brought back.
+    banished_retention: SignedDuration,
 }
 
 impl Service {
-    pub fn new(store: Store, key: JwtKey, files: Files) -> Self {
+    pub fn new(
+        store: Store,
+        key: JwtKey,
+        files: Files,
+        banished_retention: SignedDuration,
+    ) -> Self {
         Self {
             store,
             key,
             hasher: password::Hasher::default(),
             files,
             news: live::Channel::default(),
+            banished_retention,
         }
     }
 }

@@ -2,6 +2,8 @@
    What this person changes shows at once, on top of that. */
 import { type QueryClient, queryOptions, skipToken } from "@tanstack/react-query";
 
+import type { AgentWork } from "../generated/AgentWork";
+import type { AskAgent } from "../generated/AskAgent";
 import type { BoardNews } from "../generated/BoardNews";
 import type { WholeBoard } from "../generated/WholeBoard";
 import { LIVE_TRIES } from "../theme/times";
@@ -9,7 +11,7 @@ import { apply, OutOfStep } from "../board/apply";
 import { newId } from "../board/ids";
 import type { Op } from "../generated/board/Op";
 import type { OpRecord } from "../generated/board/OpRecord";
-import type { BoardApi, CampaignBoard, Parts, Undone, UndoRefusal } from "./board";
+import type { BoardApi, CampaignBoard, Parts, Undone, UndoRefusal, Work } from "./board";
 import { ApiFailure, type Failure } from "./client";
 import { api } from "./index";
 import { isHidden } from "./queries";
@@ -17,7 +19,15 @@ import { isHidden } from "./queries";
 /** What the server has so far. A client only looks. */
 export const partsFor = ({ project }: CampaignBoard): Parts => {
   const isTeam = project.role !== "view";
-  return { change: isTeam, files: false, ai: false, talk: isTeam, history: true };
+  return {
+    change: isTeam,
+    files: false,
+    ai: isTeam,
+    reconcile: false,
+    connect: false,
+    talk: isTeam,
+    history: true,
+  };
 };
 
 /** Nothing asks for it. `openBoard` writes it. */
@@ -42,12 +52,12 @@ const whole = (page: WholeBoard, me: string): CampaignBoard => ({
   project: page.project,
   runs: page.runs,
   board: page.board,
+  causes: page.causes,
   people: page.people,
   canUndo: page.can_undo,
   canRedo: page.can_redo,
   me,
-  // Both come with the files.
-  elements: {},
+  // Comes with the files.
   maybe: {},
 });
 
@@ -58,6 +68,7 @@ export function withNews(before: CampaignBoard, news: BoardNews): CampaignBoard 
     ...before,
     project: news.project ?? before.project,
     runs: news.runs ?? before.runs,
+    causes: news.causes ?? before.causes,
     people: news.people ?? before.people,
     canUndo: news.can_undo ?? before.canUndo,
     canRedo: news.can_redo ?? before.canRedo,
@@ -117,6 +128,9 @@ const sleep = (time: number, signal?: AbortSignal) =>
 /** No button leads to these yet, since `partsFor` leaves them out. */
 const notYet = () => Promise.reject(new ApiFailure("not_found"));
 
+/** The board itself comes over the stream, and Reconcile isn't there yet. */
+const workOf = (work: AgentWork): Work => ({ ...work, seq: 0, news: null, reconciled: null });
+
 const UNDO_REFUSALS: Partial<Record<Failure, UndoRefusal>> = {
   nothing_to_undo: "nothing",
   public_now: "public",
@@ -151,7 +165,7 @@ function onTop(campaign: CampaignBoard, change: Change): CampaignBoard {
   try {
     for (const op of change.ops) {
       const record: OpRecord = {
-        format: 2,
+        format: 5,
         campaign: "",
         seq: board.seq + 1,
         at: change.at,
@@ -188,6 +202,7 @@ export function openBoard(campaign: string, client: QueryClient): OpenBoard {
 
   /** One after the other, also when the answer to one is lost. Each can build on the one before. */
   let last: Promise<unknown> = Promise.resolve();
+  let unasked: AskAgent | null = null;
   let unsaid: { card: string; message: { id: string; body: string } } | null = null;
   const inTurn = <T>(request: () => Promise<T>): Promise<T> => {
     const mine = last.then(async () => send(request));
@@ -266,9 +281,19 @@ export function openBoard(campaign: string, client: QueryClient): OpenBoard {
     },
     undo: async () => step("undo"),
     redo: async () => step("redo"),
-    work: notYet,
-    ask: notYet,
-    stop: notYet,
+    work: async () => workOf(await api.work(campaign)),
+    ask: async ({ kind, prompt, card }) => {
+      if (kind === "reconcile" || card === null) return notYet();
+      // As with what is said: the same one again when nobody knows whether it was kept.
+      if (unasked?.kind !== kind || unasked.card !== card || unasked.prompt !== prompt) {
+        unasked = { id: newId(), kind, card, prompt };
+      }
+      const question = unasked;
+      const work = await inTurn(async () => api.ask(campaign, question));
+      unasked = null;
+      return workOf(work);
+    },
+    stop: async (request) => workOf(await inTurn(async () => api.stop(campaign, request))),
     takeBackReconcile: notYet,
     connect: notYet,
     read: notYet,
@@ -288,8 +313,8 @@ export function openBoard(campaign: string, client: QueryClient): OpenBoard {
     history: async (card) => api.cardHistory(campaign, card),
   };
 
-  /** Of the card that is open. */
-  const loadAgain = (...what: ["talk" | "history", string?]) =>
+  /** Of the card that is open, or what the AI does. */
+  const loadAgain = (...what: ["talk" | "history" | "work", string?]) =>
     void client.invalidateQueries({ queryKey: [...queryKey, ...what] });
 
   const follow: OpenBoard["follow"] = async (signal, tell) => {
@@ -306,12 +331,14 @@ export function openBoard(campaign: string, client: QueryClient): OpenBoard {
             // Something may have been said while there was no stream.
             loadAgain("talk");
             loadAgain("history");
+            loadAgain("work");
           },
           changes: (news) => {
             known = known && withNews(known, news);
             show();
             loadAgain("history");
             for (const card of news.talk) loadAgain("talk", card);
+            if (news.work) loadAgain("work");
           },
         });
         if (came && performance.now() - opened < LIVE_TRIES) {

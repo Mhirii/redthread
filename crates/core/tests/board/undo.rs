@@ -419,6 +419,7 @@ fn an_old_text_brought_back_counts_as_new() {
         section: Section::Summary,
         order: 0,
         text: "It was slow.".to_owned(),
+        fixed: None,
         rests_on: [NodeId(10)].into(),
     };
     campaign.try_do(&agent(ANA), vec![write.clone()]).unwrap();
@@ -429,6 +430,60 @@ fn an_old_text_brought_back_counts_as_new() {
     let paragraph = &campaign.board.paragraphs()[&ParagraphId(1)];
     assert!(paragraph.content_seq > base);
     assert!(paragraph.written_from < base);
+}
+
+#[test]
+fn a_paragraph_that_was_given_back_stays_so() {
+    let mut campaign = full();
+    let write = |text: &str, fixed: &str| Op::WriteParagraph {
+        id: ParagraphId(1),
+        base_seq: Seq(0),
+        version: ReportVersion::Internal,
+        section: Section::Summary,
+        order: 0,
+        text: text.to_owned(),
+        fixed: Some(fixed.to_owned()),
+        rests_on: [NodeId(10)].into(),
+    };
+    let now = |campaign: &Campaign| {
+        assert_eq!(campaign.replayed(), campaign.board);
+        let paragraph = campaign.board.paragraphs()[&ParagraphId(1)].clone();
+        (
+            paragraph.text,
+            paragraph.fixed.unwrap(),
+            paragraph.edited_by,
+        )
+    };
+    let is = |text: &str, fixed: &str, by| (text.to_owned(), fixed.to_owned(), by);
+    let by_algorithm = |text: &str| vec![write(text, text)];
+    campaign
+        .try_do(&algorithm(None), by_algorithm("It was slow."))
+        .unwrap();
+    assert_eq!(now(&campaign), is("It was slow.", "It was slow.", None));
+
+    let own = vec![write("Far too slow.", "It was slow.")];
+    campaign.try_do(&person(ANA), own).unwrap();
+    let edited = is("Far too slow.", "It was slow.", Some(ANA));
+    assert_eq!(now(&campaign), edited);
+    let result = campaign
+        .clone()
+        .try_do(&algorithm(None), by_algorithm("It got slower."));
+    assert_eq!(result, Err(OpError::EnteredByAPerson));
+
+    // Also when the sentence is another one by now, and when someone else does it.
+    let back = campaign
+        .try_do(&person(BEN), by_algorithm("It took 4 s."))
+        .unwrap();
+    let given_back = is("It took 4 s.", "It took 4 s.", None);
+    assert_eq!(now(&campaign), given_back);
+    let undone = campaign.undo(BEN, back).unwrap();
+    assert_eq!(now(&campaign), edited);
+    campaign.undo(BEN, undone).unwrap();
+    assert_eq!(now(&campaign), given_back);
+    campaign
+        .try_do(&algorithm(None), by_algorithm("It got slower."))
+        .unwrap();
+    assert_eq!(now(&campaign), is("It got slower.", "It got slower.", None));
 }
 
 #[test]

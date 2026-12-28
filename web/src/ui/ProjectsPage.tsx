@@ -2,12 +2,19 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api } from "../api";
-import { projectQuery, projectsQuery, whatIsMissing, workspacesQuery } from "../api/queries";
+import {
+  banishedQuery,
+  projectQuery,
+  projectsQuery,
+  whatIsMissing,
+  workspacesQuery,
+} from "../api/queries";
 import type { Project } from "../generated/Project";
 import type { Workspace } from "../generated/Workspace";
 import { fill, text } from "../text/en";
 import { counted, day } from "../text/when";
 import { LOADING_WAITS } from "../theme/times";
+import { BanishedProjects } from "./BanishedProjects";
 import { boxLook } from "./box";
 import { CantShow } from "./CantShow";
 import { Choice } from "./Choice";
@@ -16,6 +23,7 @@ import { LoadingScreen } from "./LoadingScreen";
 import { MorePages } from "./MorePages";
 import { NamedRow } from "./NamedRow";
 import { NameForm } from "./NameForm";
+import { ErrorNotice } from "./Notice";
 import { PageTitle } from "./PageTitle";
 import { RowLink } from "./RowLink";
 
@@ -82,6 +90,7 @@ export function ProjectsPage({ onCreated }: { onCreated: (project: string) => vo
   const queries = useQueryClient();
   const projects = useQuery(projectsQuery);
   const workspaces = useQuery(workspacesQuery);
+  const banished = useQuery(banishedQuery);
   const broken = whatIsMissing(projects, workspaces);
   if (broken) return <CantShow title={words.broken} what={broken} />;
   if (!projects.data || !workspaces.data)
@@ -123,6 +132,11 @@ export function ProjectsPage({ onCreated }: { onCreated: (project: string) => vo
         )}
       </section>
       {first ? <NewProject workspaces={[first, ...others]} onCreated={onCreated} /> : null}
+      {banished.data ? (
+        <BanishedProjects projects={banished.data} />
+      ) : (
+        <ErrorNotice error={banished.error} />
+      )}
       <MorePages here="projects" />
     </main>
   );

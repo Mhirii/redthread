@@ -12,6 +12,7 @@ mod read;
 mod result;
 mod rows;
 mod run;
+mod scenarios;
 mod series;
 mod slas;
 mod stretches;

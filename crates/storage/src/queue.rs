@@ -13,7 +13,7 @@ use graphile_worker::{
 use jiff::SignedDuration;
 use opentelemetry::trace::{SpanContext, SpanId, TraceContextExt, TraceFlags, TraceId, TraceState};
 use opentelemetry::{Context, KeyValue, global};
-use redthread_core::{FileId, RunId};
+use redthread_core::{FileId, ProjectId, RunId};
 use serde::{Deserialize, Serialize};
 use sqlx::types::Json;
 use sqlx::{PgConnection, PgPool};
@@ -35,6 +35,9 @@ pub trait Jobs: Send + Sync + 'static {
 
     /// Runs one at a time, for all replicas together.
     fn analyze_run(&self, id: AnalysisId) -> impl Future<Output = Result<()>> + Send;
+
+    /// Deletes everything of a project, once someone asked for that.
+    fn obliterate_project(&self, id: ProjectId) -> impl Future<Output = Result<()>> + Send;
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -171,6 +174,34 @@ impl TaskHandler for AnalyzeRun {
     }
 }
 
+#[derive(Clone)]
+struct ObliterateProjectWork(Arc<dyn Fn(ProjectId) -> Work + Send + Sync>);
+
+impl fmt::Debug for ObliterateProjectWork {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ObliterateProjectWork")
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct ObliterateProject {
+    project: Uuid,
+    trace: Option<String>,
+}
+
+impl TaskHandler for ObliterateProject {
+    const IDENTIFIER: &'static str = "obliterate_project";
+
+    async fn run(self, context: WorkerContext) -> impl IntoTaskHandlerResult {
+        let Some(work) = context.get_ext::<ObliterateProjectWork>() else {
+            return Err("the job has no code".to_owned());
+        };
+        let id = ProjectId(self.project.as_u128());
+        let parent = self.trace.as_deref().and_then(read_trace);
+        observed(Self::IDENTIFIER, parent, (work.0)(id)).await
+    }
+}
+
 /// The jobs in it run one after the other. An analysis takes long, so with more at once, uploads
 /// could be left without a worker.
 const ANALYSES: &str = "analyses";
@@ -246,13 +277,74 @@ fn analysis_key(run: RunId) -> String {
     format!("analyze {run}")
 }
 
+/// Asks for everything of a project to be deleted, in the same way.
+pub(crate) async fn add_obliteration(
+    connection: &mut PgConnection,
+    project: ProjectId,
+    wait: SignedDuration,
+) -> Result<()> {
+    let job = ObliterateProject {
+        project: Uuid::from_u128(project.0),
+        trace: write_trace(),
+    };
+    add_job(
+        connection,
+        ObliterateProject::IDENTIFIER,
+        Json(&job),
+        obliteration_key(project),
+        None,
+        wait,
+    )
+    .await
+}
+
+fn obliteration_key(project: ProjectId) -> String {
+    format!("obliterate {project}")
+}
+
+/// Whether a job to delete this project waits or runs.
+pub(crate) async fn has_obliteration(
+    connection: &mut PgConnection,
+    project: ProjectId,
+) -> Result<bool> {
+    has_job(connection, obliteration_key(project)).await
+}
+
+/// Removes the jobs for these files and runs that no worker has. It goes by what is in them,
+/// because one that was replaced while it ran has lost its key.
+pub(crate) async fn remove_waiting(connection: &mut PgConnection, named: &[Uuid]) -> Result<()> {
+    sqlx::query(
+        "DELETE FROM graphile_worker._private_jobs WHERE locked_at IS NULL
+             AND coalesce(payload->>'file', payload->>'run') = ANY($1::uuid[]::text[])",
+    )
+    .bind(named)
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+/// Whether a worker has a job for one of these files and runs.
+pub(crate) async fn has_running(connection: &mut PgConnection, named: &[Uuid]) -> Result<bool> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT FROM graphile_worker._private_jobs WHERE locked_at IS NOT NULL
+             AND coalesce(payload->>'file', payload->>'run') = ANY($1::uuid[]::text[]))",
+    )
+    .bind(named)
+    .fetch_one(connection)
+    .await?)
+}
+
 /// Whether a job for the analysis of a run waits or runs.
 pub(crate) async fn has_analysis(connection: &mut PgConnection, run: RunId) -> Result<bool> {
+    has_job(connection, analysis_key(run)).await
+}
+
+async fn has_job(connection: &mut PgConnection, key: String) -> Result<bool> {
     let query = "SELECT EXISTS (SELECT FROM graphile_worker.jobs
                      WHERE key = $1
                          AND (locked_at IS NOT NULL OR attempts < max_attempts))";
     Ok(sqlx::query_scalar(query)
-        .bind(analysis_key(run))
+        .bind(key)
         .fetch_one(connection)
         .await?)
 }
@@ -367,6 +459,11 @@ pub async fn run_worker(
         let jobs = Arc::clone(&analyst);
         Box::pin(async move { jobs.analyze_run(id).await })
     }));
+    let remover = Arc::clone(&jobs);
+    let obliterate_project = ObliterateProjectWork(Arc::new(move |id| {
+        let jobs = Arc::clone(&remover);
+        Box::pin(async move { jobs.obliterate_project(id).await })
+    }));
     let read_file = ReadFileWork(Arc::new(move |id| {
         let jobs = Arc::clone(&jobs);
         Box::pin(async move { jobs.read_file(id).await })
@@ -389,10 +486,12 @@ pub async fn run_worker(
         .add_extension(read_file)
         .add_extension(match_script)
         .add_extension(analyze_run)
+        .add_extension(obliterate_project)
         .define_job::<CleanUp>()
         .define_job::<ReadFile>()
         .define_job::<MatchScript>()
         .define_job::<AnalyzeRun>()
+        .define_job::<ObliterateProject>()
         .with_cron(SCHEDULE)
         .map_err(|error| queue_error(&error))?
         .init()

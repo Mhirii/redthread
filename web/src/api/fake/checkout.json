@@ -810,6 +810,8 @@
           "title": "Login fails for 40 s",
           "body": "118 requests failed after it.",
           "by": "algorithm",
+          "affected": ["POST /login"],
+          "phase": { "kind": "steady", "from": "14:10", "to": "14:50" },
           "runs": [3],
           "at": "14:44",
           "measured": {

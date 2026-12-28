@@ -8,10 +8,10 @@ use super::rules::joins;
 use super::sight::Subject;
 use super::stale::Need;
 use super::{
-    Actor, Board, EvidenceContent, FileId, Filled, HypothesisStatus, Link, LinkContent, LinkId,
-    Node, NodeContent, NodeId, NodeKind, ObservedTime, Op, Paragraph, ParagraphId, Problem,
-    ProblemId, ProblemName, Proposal, ProposalId, ProposalStatus, RunId, Seq, Source, Stamp,
-    TimeSource, Verification, Visibility,
+    Actor, Board, Consequence, EvidenceContent, FileId, Filled, HypothesisStatus, Link,
+    LinkContent, LinkId, LinkKind, Measured, Node, NodeContent, NodeId, NodeKind, ObservedTime, Op,
+    Paragraph, ParagraphId, Problem, ProblemId, ProblemName, Proposal, ProposalId, ProposalStatus,
+    RunId, Seq, Source, Stamp, TimeSource, Verification, Visibility,
 };
 use crate::UserId;
 
@@ -68,13 +68,19 @@ fn for_team(board: &Board, user: UserId) -> Board {
             && proposal.touches().into_iter().all(sees)
             && proposal.ops.iter().filter_map(Op::adds).all(shows_added)
     };
+    let mut proposals = kept(&board.proposals, suggests);
+    for proposal in proposals.values_mut() {
+        // A card that is gone goes too: nobody is left to say whether it was private.
+        let sees = |id: &NodeId| board.node_for(user, *id).is_ok();
+        proposal.rests_on.retain(sees);
+    }
     Board {
         seq: board.seq,
         problems: kept(&board.problems, |id, _| board.problem_for(user, id).is_ok()),
         nodes: kept(&board.nodes, |id, _| board.node_for(user, id).is_ok()),
         links: kept(&board.links, |_, link| board.sees_link(user, link)),
         paragraphs: kept(&board.paragraphs, |_, paragraph| shows(paragraph)),
-        proposals: kept(&board.proposals, suggests),
+        proposals,
     }
 }
 
@@ -87,6 +93,8 @@ fn for_client(board: &Board) -> Board {
     });
     let runs: BTreeSet<RunId> = public
         .clone()
+        // A client doesn't read which run a question is about.
+        .filter(|(_, content, _)| !matches!(content.kind, NodeKind::OpenQuestion { .. }))
         .flat_map(|(_, content, _)| content.kind.about_runs())
         .collect();
     let nodes: BTreeMap<NodeId, Node> = public
@@ -110,7 +118,37 @@ fn for_client(board: &Board) -> Board {
         })
         .collect();
 
-    let links = board.links.values().filter_map(|link| {
+    let homes: BTreeSet<ProblemId> = nodes
+        .values()
+        .filter_map(|node| node.home.map(|home| home.problem))
+        .collect();
+    let problems = homes.iter().filter_map(|id| {
+        let problem = board.problems.get(id)?;
+        Some((*id, problem_for_client(problem)))
+    });
+
+    // Those that say what causes what go out as pairs: see `causes_for_client`.
+    let links = links_for_client(board, &nodes)
+        .filter(|link| link.content.kind != LinkKind::Causes)
+        .map(|link| (link.id, link))
+        .collect();
+
+    Board {
+        seq: Seq(0),
+        problems: problems.collect(),
+        links,
+        nodes,
+        paragraphs: BTreeMap::new(),
+        proposals: BTreeMap::new(),
+    }
+}
+
+/// The public links between cards that the client sees, given as they see them.
+pub(super) fn links_for_client(
+    board: &Board,
+    nodes: &BTreeMap<NodeId, Node>,
+) -> impl Iterator<Item = Link> {
+    board.links.values().filter_map(|link| {
         let (content, verified) = published(&link.visibility)?;
         let (from, to) = (nodes.get(&link.from)?, nodes.get(&link.to)?);
         // The kind of a card can have changed since someone last checked it.
@@ -124,7 +162,7 @@ fn for_client(board: &Board) -> Board {
             rationale_by: Filled::Person,
             side_by: Filled::Person,
         };
-        let link = Link {
+        Some(Link {
             id: link.id,
             added: stamp_for_client(&link.added, verified),
             suggested_by: None,
@@ -138,27 +176,8 @@ fn for_client(board: &Board) -> Board {
             was_checked: true,
             content,
             content_seq: Seq(0),
-        };
-        Some((link.id, link))
-    });
-
-    let homes: BTreeSet<ProblemId> = nodes
-        .values()
-        .filter_map(|node| node.home.map(|home| home.problem))
-        .collect();
-    let problems = homes.iter().filter_map(|id| {
-        let problem = board.problems.get(id)?;
-        Some((*id, problem_for_client(problem)))
-    });
-
-    Board {
-        seq: Seq(0),
-        problems: problems.collect(),
-        links: links.collect(),
-        nodes,
-        paragraphs: BTreeMap::new(),
-        proposals: BTreeMap::new(),
-    }
+        })
+    })
 }
 
 fn published<T>(visibility: &Visibility<T>) -> Option<(&T, Verification)> {
@@ -217,20 +236,37 @@ fn card_for_client(
             time.source = TimeSource::Human;
         }
     };
-    // Every kind is named, so that a new one can't be forgotten here.
+    // Every kind and field is named, so that a new one can't be forgotten here.
     match &mut content.kind {
         NodeKind::Symptom {
             run: _,
             time,
             measured,
             consequences,
+            phases: _,
+            affected: _,
         } => {
             sure(time);
-            if let Some(measured) = measured {
-                measured.per_run.retain(|(run, _)| runs.contains(run));
+            if let Some(Measured {
+                metric: _,
+                value: _,
+                limit: _,
+                per_run,
+                without_consequences: _,
+                normal: _,
+            }) = measured
+            {
+                per_run.retain(|(run, _)| runs.contains(run));
             }
-            for consequence in consequences {
-                consequence.via.clear();
+            for Consequence {
+                element: _,
+                name: _,
+                failed_samples: _,
+                skipped_samples: _,
+                via,
+            } in consequences
+            {
+                via.clear();
             }
         }
         NodeKind::Evidence {
@@ -272,7 +308,14 @@ fn card_for_client(
                 by_a_person(by);
             }
         }
-        NodeKind::OpenQuestion { impact: _, answer } => {
+        NodeKind::OpenQuestion {
+            impact: _,
+            answer,
+            run,
+            element,
+        } => {
+            *run = None;
+            *element = None;
             if let Some(answer) = answer {
                 by_a_person(&mut answer.by);
             }
@@ -320,13 +363,15 @@ impl NodeKind {
     fn about_runs(&self) -> Vec<RunId> {
         match self {
             Self::Symptom { run, .. } => vec![*run],
-            Self::Evidence { run, .. } => run.iter().copied().collect(),
+            Self::Evidence { run, .. } | Self::OpenQuestion { run, .. } => {
+                run.iter().copied().collect()
+            }
             Self::Hypothesis { runs, left_out, .. } | Self::RootCause { runs, left_out, .. } => {
                 let left_out = left_out.map(|left_out| left_out.run);
                 runs.iter().copied().chain(left_out).collect()
             }
             Self::Change { after, before, .. } => after.iter().chain(before).copied().collect(),
-            Self::Recommendation { .. } | Self::OpenQuestion { .. } | Self::Note => Vec::new(),
+            Self::Recommendation { .. } | Self::Note => Vec::new(),
         }
     }
 }

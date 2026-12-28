@@ -54,21 +54,31 @@ impl PublicUrl {
         Ok(Self { origin, https })
     }
 
+    /// With its port, unless that is the usual one, and without a slash at the end.
+    pub(crate) fn origin(&self) -> &str {
+        &self.origin
+    }
+
     pub(crate) fn is_https(&self) -> bool {
         self.https
     }
 }
 
 /// Refuses a request that changes something unless it comes from our own pages. Browsers send
-/// `Origin` with every such request, so one without it is refused too.
+/// `Origin` with every such request, so one without it is refused too. A request with a token isn't
+/// asked: no other site has it, and its cookies never count.
 pub(crate) async fn check(
     State(state): State<AppState>,
     request: Request,
     next: Next,
 ) -> Result<Response, ApiError> {
     let reads = [Method::GET, Method::HEAD, Method::OPTIONS].contains(request.method());
+    let has_token = request.headers().contains_key(header::AUTHORIZATION);
     let origin = request.headers().get(header::ORIGIN);
-    if !reads && origin.is_none_or(|origin| origin != state.web.public_url.origin.as_str()) {
+    if !reads
+        && !has_token
+        && origin.is_none_or(|origin| origin != state.web.public_url.origin.as_str())
+    {
         return Err(ApiError::OtherSite);
     }
     Ok(next.run(request).await)

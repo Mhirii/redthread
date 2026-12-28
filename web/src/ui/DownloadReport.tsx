@@ -1,0 +1,72 @@
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { api } from "../api";
+import { unexplainedQuery } from "../api/queries";
+import type { Campaign } from "../generated/Campaign";
+import type { ReportChoices } from "../generated/ReportChoices";
+import { text } from "../text/en";
+import { Button } from "./Button";
+import { ReportFileDialog } from "./ReportFileDialog";
+
+/** Hands a file to the browser, which puts it where downloads go. */
+function save(file: Blob, name: string) {
+  const address = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = address;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(address);
+}
+
+function OpenDialog({ campaign, onClose }: { campaign: Campaign; onClose: () => void }) {
+  const facts = useQuery(unexplainedQuery(campaign.id));
+  const known = facts.isFetching ? null : (facts.data ?? null);
+  const download = useMutation({
+    mutationFn: async (choices: ReportChoices) => api.reportFile(campaign.id, choices),
+    onSuccess: (file) => {
+      save(file, `${campaign.name}.md`);
+      onClose();
+    },
+  });
+  return (
+    <ReportFileDialog
+      facts={known}
+      error={download.error ?? (facts.isFetching ? null : facts.error)}
+      onDownload={(version, runs) => {
+        if (download.isPending) return;
+        if (version === "client" && !known) {
+          void facts.refetch();
+          return;
+        }
+        const { timeZone: timezone } = Intl.DateTimeFormat().resolvedOptions();
+        download.mutate({ version, runs, timezone });
+      }}
+      onClose={onClose}
+    />
+  );
+}
+
+/** Only for someone who can edit. */
+export function DownloadReport({ campaign }: { campaign: Campaign }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        {text.report.file.open}
+      </Button>
+      {open ? (
+        <OpenDialog
+          campaign={campaign}
+          onClose={() => {
+            setOpen(false);
+          }}
+        />
+      ) : null}
+    </>
+  );
+}

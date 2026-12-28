@@ -2,7 +2,7 @@
 
 use jiff::SignedDuration;
 use redthread_core::{
-    MovedEdges, Phase, ProjectId, ReadingState, RunId, Slas, TimeWindow, Timestamp,
+    CampaignId, MovedEdges, Phase, ProjectId, ReadingState, RunId, Slas, TimeWindow, Timestamp,
 };
 use sqlx::PgConnection;
 use sqlx::types::{Json, JsonValue};
@@ -566,5 +566,44 @@ impl Store {
             })
         })
         .transpose()
+    }
+}
+
+/// Where the last result of a run is, and what it was worked out with.
+#[derive(Debug)]
+pub struct StoredResult {
+    pub run: RunId,
+    /// False while the run is analyzed again.
+    pub is_newest: bool,
+    pub result: String,
+    pub cascades: Option<String>,
+    /// `None` without a script that can be used.
+    pub script: Option<String>,
+}
+
+type ResultRow = (Uuid, bool, String, Option<String>, Option<String>);
+
+impl Store {
+    /// Those of a campaign, in the order of its runs.
+    pub async fn stored_results(&self, campaign: CampaignId) -> Result<Vec<StoredResult>> {
+        let rows: Vec<ResultRow> = sqlx::query_as(
+            "SELECT runs.id, analyses.state = 'read', analyses.object_key, analyses.rows_key,
+                 CASE WHEN script_results.state = 'read' THEN script_results.object_key END
+             FROM runs JOIN analyses ON analyses.run_id = runs.id
+             LEFT JOIN script_results ON script_results.run_id = runs.id
+             WHERE runs.campaign_id = $1 AND analyses.object_key IS NOT NULL
+             ORDER BY runs.number",
+        )
+        .bind(Uuid::from_u128(campaign.0))
+        .fetch_all(&self.pool)
+        .await?;
+        let read = |(run, is_newest, result, folder, script): ResultRow| StoredResult {
+            run: RunId(run.as_u128()),
+            is_newest,
+            cascades: folder.map(|folder| AnalysisKeys::in_folder(folder, String::new()).cascades),
+            result,
+            script,
+        };
+        Ok(rows.into_iter().map(read).collect())
     }
 }

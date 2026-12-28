@@ -1,11 +1,9 @@
 //! Any script and any results give an answer that holds together.
 
-mod common;
-
 use std::collections::HashMap;
 use std::io::Cursor;
 
-use common::{Line, code, csv, element, get, group, jmx, regex, text};
+use crate::common::{Line, code, csv, element, get, group, jmx, regex, text};
 use proptest::prelude::*;
 use redthread_ingest::jtl::{self, Settings};
 use redthread_script::{Checker, Dependencies, Match, Matcher, Script};

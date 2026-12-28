@@ -1,14 +1,12 @@
 //! The counting tool reads files that can be a client's, so nothing of them may be printed.
 
-mod common;
-
 #[path = "../examples/count/report.rs"]
 mod report;
 
 use std::io::Write as _;
 use std::path::PathBuf;
 
-use common::*;
+use crate::common::*;
 
 /// Files where every text that a person chose holds `mark`.
 fn folder(mark: &str) -> std::io::Result<PathBuf> {

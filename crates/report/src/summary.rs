@@ -1,0 +1,256 @@
+//! The summary, and how the tests were done.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use redthread_core::{
+    Amount, LimitCheck, Limits, Measure, NodeId, Outcome, SampleOf, Scenario, SlaVerdict,
+};
+
+use crate::facts::Facts;
+use crate::findings::{by_time, title_of};
+use crate::names::Names;
+use crate::numbers::{allowed, beside, count, limit, metric, percent};
+use crate::words::{Words, fill};
+use crate::{Cell, Column, Place, Section, Sentence, Table};
+
+/// More names than this make a sentence nobody reads.
+pub(crate) const MOST_NAMES: usize = 5;
+
+pub(crate) fn summary(facts: &Facts, words: &Words) -> Section {
+    let mut sentences: Vec<Sentence> = Vec::new();
+    sentences.extend(ran(facts, words).map(Sentence::measured));
+    sentences.extend(verdict(facts, words).into_iter().map(Sentence::measured));
+    sentences.extend(causes(facts, words));
+    Section {
+        place: Place::Summary,
+        heading: String::new(),
+        sentences,
+        tables: Vec::new(),
+    }
+}
+
+fn ran(facts: &Facts, words: &Words) -> Option<String> {
+    let lines = &words.report.written.summary;
+    let windows: Vec<_> = facts.runs.iter().filter_map(|it| it.window()).collect();
+    let first = windows.iter().map(|it| it.start()).min()?;
+    let last = windows.iter().map(|it| it.end()).max()?;
+    let clock = facts.clock();
+    let (from, to) = (clock.day(first), clock.day(last));
+    let tests = windows.len();
+    let line = if from == to {
+        lines.ran_on.of(tests)
+    } else {
+        lines.ran_between.of(tests)
+    };
+    let tests = tests.to_string();
+    let values = [("count", tests.as_str()), ("date", &from)];
+    Some(fill(
+        line,
+        &[&values[..], &[("from", &from), ("to", &to)]].concat(),
+    ))
+}
+
+struct Broken {
+    name: String,
+    verdict: SlaVerdict,
+}
+
+/// Whether one is further over its limit than another. Without fractions, so nothing is rounded.
+fn is_further(one: &SlaVerdict, other: &SlaVerdict) -> bool {
+    let parts = |verdict: &SlaVerdict| {
+        let number = |amount| match amount {
+            Amount::Time { millis } => u128::from(millis.0),
+            Amount::Share { ratio } => u128::from(ratio.millionths()),
+            Amount::PerSecond { thousandths } => u128::from(thousandths),
+        };
+        (number(verdict.run.measured), number(allowed(verdict.limit)))
+    };
+    let ((value, most), (other, other_most)) = (parts(one), parts(other));
+    match (most, other_most) {
+        (0, 0) => value > other,
+        _ => value * other_most > other * most,
+    }
+}
+
+fn verdict(facts: &Facts, words: &Words) -> Vec<String> {
+    let written = &words.report.written;
+    let lines = &written.summary;
+    let mut checked: BTreeSet<String> = BTreeSet::new();
+    let mut names: Vec<String> = Vec::new();
+    let mut furthest: Option<Broken> = None;
+    for run in facts.runs {
+        let Some(judged) = &run.result.judged else {
+            continue;
+        };
+        let known = Names::of(&run.result);
+        for verdict in &judged.verdicts.verdicts {
+            let of = SampleOf::Element(verdict.element);
+            let Some(name) = known.clear(&of, &written.results.within) else {
+                continue;
+            };
+            let LimitCheck { outcome, .. } = verdict.run;
+            if outcome == Outcome::TooFew {
+                continue;
+            }
+            checked.insert(name.clone());
+            if outcome != Outcome::Broken {
+                continue;
+            }
+            if !names.contains(&name) {
+                names.push(name.clone());
+            }
+            if furthest
+                .as_ref()
+                .is_none_or(|it| is_further(verdict, &it.verdict))
+            {
+                let verdict = verdict.clone();
+                furthest = Some(Broken { name, verdict });
+            }
+        }
+    }
+    let all = checked.len();
+    if all == 0 {
+        return Vec::new();
+    }
+    let count = all.to_string();
+    let Some(Broken { name, verdict }) = furthest else {
+        return vec![fill(lines.kept.of(all), &[("count", &count)])];
+    };
+    let broken = names.len().to_string();
+    let names = written.list.of(&names, MOST_NAMES);
+    let values = [
+        ("broken", broken.as_str()),
+        ("count", &count),
+        ("names", &names),
+    ];
+    let most = allowed(verdict.limit);
+    let (value, most) = beside(verdict.run.measured, most, &written.amounts);
+    let metric = metric(Measure::Limit(verdict.limit), &written.metrics);
+    let furthest = [
+        ("action", name.as_str()),
+        ("metric", &metric),
+        ("value", &value),
+        ("limit", &most),
+    ];
+    vec![
+        fill(lines.broke.of(all), &values),
+        fill(&lines.furthest, &furthest),
+    ]
+}
+
+fn causes(facts: &Facts, words: &Words) -> Option<Sentence> {
+    let causes = by_time(facts.sight);
+    if causes.is_empty() {
+        return None;
+    }
+    let written = &words.report.written;
+    let titles: Vec<String> = causes.iter().map(|it| title_of(it)).collect();
+    let titles = written.list.of(&titles, usize::MAX);
+    let count = causes.len().to_string();
+    let values = [("count", count.as_str()), ("titles", &titles)];
+    let rests_on: BTreeSet<NodeId> = causes.iter().map(|it| it.id).collect();
+    Some(Sentence {
+        text: fill(written.summary.causes.of(causes.len()), &values),
+        rests_on,
+    })
+}
+
+pub(crate) fn how_we_tested(facts: &Facts, words: &Words) -> Section {
+    let written = &words.report.written;
+    let lines = &written.how;
+    let clock = facts.clock();
+    let mut texts = Vec::new();
+    if let Some(zone) = facts.zone.iana_name() {
+        texts.push(fill(&lines.zone, &[("zone", &zone.replace('_', " "))]));
+    }
+    for run in facts.runs {
+        let Some(window) = run.window() else {
+            continue;
+        };
+        let (start, end) = clock.minutes(window);
+        let users = run.result.phases.iter().map(|it| it.phase.users).max();
+        let users = users.unwrap_or_default();
+        let line = match users {
+            0 => &lines.ran_unknown,
+            1 => &lines.ran_alone,
+            _ => &lines.ran,
+        };
+        let values = [
+            ("run", run.called(words)),
+            ("date", clock.day(window.start())),
+            ("start", start),
+            ("end", end),
+            ("users", count(users)),
+        ];
+        let values = values
+            .each_ref()
+            .map(|(name, value)| (*name, value.as_str()));
+        texts.push(fill(line, &values));
+    }
+    if let Some(limits) = facts.limits {
+        let list = |limits: &Limits| {
+            let limits = limits.list().into_iter();
+            let limits = limits.map(|it| limit(it, &written.limits, &written.amounts));
+            written.list.of(&limits.collect::<Vec<_>>(), usize::MAX)
+        };
+        let of_all = list(&limits.default);
+        if !of_all.is_empty() {
+            texts.push(fill(&lines.limits_of_all, &[("limits", &of_all)]));
+        }
+        for (name, limits) in &limits.overrides {
+            let own = list(limits);
+            if !own.is_empty() {
+                let values = [("name", name.as_str()), ("limits", &own)];
+                texts.push(fill(&lines.limits_of_one, &values));
+            }
+        }
+    }
+    if !facts.runs.is_empty() {
+        let version = facts.calculation.to_string();
+        texts.push(fill(&lines.method, &[("version", &version)]));
+    }
+    // What was tested on. Only a person knows, so it is empty until one writes it.
+    texts.push(String::new());
+    Section {
+        place: Place::HowWeTested,
+        heading: String::new(),
+        sentences: texts.into_iter().map(Sentence::measured).collect(),
+        tables: scenarios(facts, words).into_iter().collect(),
+    }
+}
+
+/// Each scenario as the newest run with it has it.
+fn scenarios(facts: &Facts, words: &Words) -> Option<Table> {
+    let mut order: Vec<&str> = Vec::new();
+    let mut newest: BTreeMap<&str, &Scenario> = BTreeMap::new();
+    for scenario in facts.runs.iter().flat_map(|it| &it.result.scenarios) {
+        let Some(name) = scenario.name.as_deref() else {
+            continue;
+        };
+        if newest.insert(name, scenario).is_none() {
+            order.push(name);
+        }
+    }
+    let row = |name: &&str| {
+        let scenario = newest.get(name)?;
+        let none = || words.report.results.none.clone();
+        let share = scenario.share.map(percent).map(|it| format!("{it}%"));
+        Some(vec![
+            Cell::plain(*name),
+            Cell::plain(count(scenario.actions)),
+            Cell::plain(share.unwrap_or_else(none)),
+        ])
+    };
+    let rows: Vec<_> = order.iter().filter_map(row).collect();
+    let how = &words.report.how;
+    let names = [&how.scenario, &words.report.written.how.actions, &how.share];
+    let columns = names.into_iter().enumerate().map(|(at, name)| Column {
+        name: name.clone(),
+        is_number: at > 0,
+    });
+    (!rows.is_empty()).then(|| Table {
+        columns: columns.collect(),
+        rows,
+        note: None,
+    })
+}

@@ -68,6 +68,8 @@ fn what_a_proposal_cant_hold() {
     let decide = Op::DecideProposal {
         id: ProposalId(1),
         accepted: true,
+        why: None,
+        position: None,
     };
     for op in [
         Op::Verify { item: node(10) },
@@ -121,6 +123,8 @@ fn a_request_to_publish_has_four_parts() {
             impact: impact.to_owned(),
             if_hidden: if_hidden.to_owned(),
         }),
+        confidence: None,
+        rests_on: [].into(),
     };
     for incomplete in [
         ask("a", None),
@@ -187,6 +191,8 @@ fn a_proposal_goes_stale_when_what_it_read_changes() {
     let deny = |id| Op::DecideProposal {
         id: ProposalId(id),
         accepted: false,
+        why: None,
+        position: None,
     };
     campaign.try_do(&person(ANA), vec![deny(1)]).unwrap();
     assert_eq!(status(&campaign, 1), ProposalStatus::Denied);
@@ -203,6 +209,7 @@ fn a_paragraph_goes_stale_with_its_cards() {
         section: Section::Summary,
         order: 0,
         text: "It was slow.".to_owned(),
+        fixed: None,
         rests_on: [NodeId(10)].into(),
     };
     let campaign = proposed(vec![vec![write.clone()]]);
@@ -272,6 +279,8 @@ fn an_undone_no_doesnt_make_an_old_proposal_fresh() {
     let no = Op::DecideProposal {
         id: ProposalId(1),
         accepted: false,
+        why: None,
+        position: None,
     };
     let batch = campaign.try_do(&person(ANA), vec![no]).unwrap();
     campaign.undo(ANA, batch).unwrap();
@@ -306,6 +315,8 @@ fn only_the_owner_decides_about_something_private() {
     let no = |id| Op::DecideProposal {
         id: ProposalId(id),
         accepted: false,
+        why: None,
+        position: None,
     };
     for id in [1, 2, 3, 5] {
         let accepted = campaign.clone().accept(&person(BEN), &[id]);
@@ -358,6 +369,8 @@ fn a_card_made_private_takes_its_proposals_along() {
         let no = Op::DecideProposal {
             id: ProposalId(1),
             accepted: false,
+            why: None,
+            position: None,
         };
         let denied = campaign.clone().try_do(&person(BEN), vec![no.clone()]);
         assert_eq!(denied, Err(OpError::NotFound));
@@ -378,6 +391,7 @@ fn a_removed_paragraph_is_not_brought_back() {
         section: Section::Summary,
         order: 0,
         text: "It was slow.".to_owned(),
+        fixed: None,
         rests_on: [].into(),
     };
     let mut campaign = full();
@@ -414,6 +428,8 @@ fn a_request_to_publish_changes_nothing_else_on_the_item() {
                 impact: "They see it".to_owned(),
                 if_hidden: "They ask".to_owned(),
             }),
+            confidence: None,
+            rests_on: [].into(),
         },
         op => op,
     };
@@ -468,4 +484,81 @@ fn a_request_to_publish_changes_nothing_else_on_the_item() {
     }
     campaign.try_do(&agent(ANA), vec![request]).unwrap();
     campaign.accept(&person(ANA), &[1]).unwrap();
+}
+
+#[test]
+fn only_who_said_no_says_why() {
+    let mut campaign = proposed(vec![
+        vec![retitle(10, "a")],
+        vec![retitle(10, "b")],
+        vec![retitle(10, "c")],
+    ]);
+    let why = |text: Option<&str>| Op::ExplainNo {
+        id: ProposalId(1),
+        why: text.map(str::to_owned),
+    };
+    let ana = person(ANA);
+    let early = campaign.try_do(&ana, vec![why(Some("a"))]);
+    assert_eq!(early, Err(OpError::NotAllowed));
+    let no = campaign.try_do(&ana, vec![deny(1, None)]).unwrap();
+    let decided = campaign.board.proposals()[&ProposalId(1)].decided.clone();
+    assert_eq!(decided.as_ref().unwrap().seq, campaign.board.seq());
+    assert_eq!(decided.as_ref().unwrap().by, ana);
+    for other in [person(BEN), agent(ANA), algorithm(Some(ANA))] {
+        let result = campaign.clone().try_do(&other, vec![why(Some("a"))]);
+        assert_eq!(result, Err(OpError::NotAllowed));
+    }
+    let blank = campaign.try_do(&ana, vec![why(Some(" "))]);
+    assert_eq!(blank, Err(OpError::EmptyText));
+    let said = campaign
+        .try_do(&ana, vec![why(Some("It is fixed"))])
+        .unwrap();
+    let denied = &campaign.board.proposals()[&ProposalId(1)];
+    assert_eq!(denied.why_not.as_deref(), Some("It is fixed"));
+    // The words came later than the no.
+    assert_eq!(denied.decided, decided);
+    campaign.undo(ANA, said).unwrap();
+    campaign.undo(ANA, no).unwrap();
+    let waits = &campaign.board.proposals()[&ProposalId(1)];
+    assert_eq!(waits.status, ProposalStatus::Pending);
+    assert_eq!((&waits.decided, &waits.why_not), (&None, &None));
+
+    // An AI says it with its no, and `core` says where that was.
+    let mut by_ai = deny(2, Some("Not in this run"));
+    if let Op::DecideProposal { position, .. } = &mut by_ai {
+        *position = Some(Seq(1));
+    }
+    campaign.try_do(&agent(ANA), vec![by_ai]).unwrap();
+    let denied = &campaign.board.proposals()[&ProposalId(2)];
+    assert_eq!(denied.why_not.as_deref(), Some("Not in this run"));
+    assert_eq!(denied.decided.as_ref().unwrap().seq, campaign.board.seq());
+    campaign.accept(&ana, &[3]).unwrap();
+    let accepted = &campaign.board.proposals()[&ProposalId(3)];
+    assert_eq!(accepted.decided.as_ref().unwrap().seq, campaign.board.seq());
+}
+
+#[test]
+fn a_suggestion_rests_on_cards_its_author_sees() {
+    let mut campaign = full();
+    let hide = level(node(30), Level::Private);
+    campaign.try_do(&person(ANA), vec![hide]).unwrap();
+    let base = campaign.board.seq();
+    let suggest = |cards: &[u128]| {
+        let ops = vec![retitle(10, "a"), add(99, hypothesis())];
+        vec![resting_on(propose(1, base, ops), cards)]
+    };
+    for (cards, by) in [
+        (&[11, 30][..], agent(BEN)),
+        (&[98], agent(ANA)),
+        (&[99], agent(ANA)),
+    ] {
+        let result = campaign.clone().try_do(&by, suggest(cards));
+        assert_eq!(result, Err(OpError::NotFound));
+    }
+    campaign.try_do(&agent(ANA), suggest(&[11, 30])).unwrap();
+    // What it rests on may change: that is for whoever decides.
+    campaign
+        .try_do(&person(ANA), vec![retitle(11, "b")])
+        .unwrap();
+    assert!(!stale(&campaign, 1));
 }

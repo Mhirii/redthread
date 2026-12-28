@@ -41,6 +41,7 @@ async fn parts_in_any_order_over_two_servers_come_back_identical(
     assert_eq!(desk.files().await[0]["missing"], json!([2]));
     let early = there.post(&format!("{path}/complete")).await;
     assert_eq!((early.status, early.error()), (409, "parts_missing".into()));
+    assert_eq!(early.json()["missing"], json!([2]));
     let early = there.get(&format!("{path}/download")).await;
     assert_eq!((early.status, early.error()), (409, "parts_missing".into()));
 

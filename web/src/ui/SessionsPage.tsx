@@ -13,6 +13,7 @@ import { ErrorNotice } from "./Notice";
 import { PageTitle } from "./PageTitle";
 import { SessionsList } from "./SessionsList";
 import { toast } from "./toast";
+import { TokensBox } from "./TokensBox";
 
 type Props = {
   onLoggedOut: () => void;
@@ -59,7 +60,9 @@ export function SessionsPage({ onLoggedOut, below }: Props) {
         tabIndex={-1}
         className={`flex flex-col gap-4 ${boxLook}`}
       >
-        {sessions.data ? <SessionsList sessions={sessions.data} /> : null}
+        {sessions.data ? (
+          <SessionsList sessions={sessions.data.filter(({ kind }) => kind === "browser")} />
+        ) : null}
         {sessions.isPending ? <Loading words={words.loading} /> : null}
         <ErrorNotice
           error={sessions.error}
@@ -101,6 +104,9 @@ export function SessionsPage({ onLoggedOut, below }: Props) {
       </section>
 
       <ChangePasswordForm />
+      {sessions.data ? (
+        <TokensBox tokens={sessions.data.filter(({ kind }) => kind === "token")} />
+      ) : null}
       {below}
     </main>
   );

@@ -16,11 +16,12 @@ use tracing_subscriber::{EnvFilter, Layer};
 
 use crate::run::Result;
 
-/// The queue's own messages hold the content of jobs, and those of the S3 client hold addresses.
+/// The queue's own messages hold the content of jobs, those of the S3 client hold addresses, and
+/// those of the MCP server hold what an agent says about itself.
 /// Ours say how each one ended.
-const LEVELS: &str = "info,h2=off,hyper=off,tonic=off,tower=off,graphile_worker=off,object_store=off,opentelemetry=warn";
+const LEVELS: &str = "info,h2=off,hyper=off,tonic=off,tower=off,graphile_worker=off,object_store=off,rmcp=off,opentelemetry=warn";
 /// Without the exporter's own messages, or sending a log would create another one.
-const SENT_LEVELS: &str = "info,h2=off,hyper=off,tonic=off,tower=off,graphile_worker=off,object_store=off,opentelemetry=off";
+const SENT_LEVELS: &str = "info,h2=off,hyper=off,tonic=off,tower=off,graphile_worker=off,object_store=off,rmcp=off,opentelemetry=off";
 
 /// In seconds. The library's own start at 5, so nearly every request would fall into the first one.
 const DURATIONS: [f64; 15] = [

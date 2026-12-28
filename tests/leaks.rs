@@ -3,6 +3,8 @@
 
 use redthread_api::{Access, route_list};
 use redthread_core::{Action, Actor, Batch, BatchId, CampaignId, Role, Timestamp, UserId, change};
+use redthread_mcp::tool_names;
+use redthread_service::ServiceError;
 use redthread_tests::desk::Desk;
 use redthread_tests::{Client, PASSWORD};
 use serde_json::{Value, json};
@@ -157,26 +159,40 @@ impl Hidden {
         let mut answers = Vec::new();
         for (method, path, access) in route_list() {
             let ids: Vec<&str> = match path {
-                _ if access == Access::Public => continue,
+                // The tools have a test of their own below.
+                _ if access != Access::LoggedIn => continue,
                 // These only ever end something, or are about the person asking.
                 "/api/auth/logout"
                 | "/api/me/password"
                 | "/api/sessions/{id}/revoke"
-                | "/api/sessions/revoke-others" => continue,
-                "/api/me" | "/api/sessions" | "/api/workspaces" | "/api/projects" => vec![""],
+                | "/api/sessions/revoke-others"
+                | "/api/projects/{id}/banished"
+                | "/api/tokens"
+                | "/api/tokens/{id}"
+                | "/api/tokens/{id}/revoke" => continue,
+                "/api/me" | "/api/sessions" | "/api/workspaces" | "/api/projects"
+                | "/api/banished" => vec![""],
                 "/api/workspaces/{id}" | "/api/workspaces/{id}/projects" => vec![&workspace],
-                "/api/projects/{id}" | "/api/projects/{id}/campaigns" => vec![&project],
+                "/api/projects/{id}"
+                | "/api/projects/{id}/campaigns"
+                | "/api/projects/{id}/contents"
+                | "/api/projects/{id}/obliteration" => vec![&project],
                 "/api/campaigns/{id}"
                 | "/api/campaigns/{id}/sla"
                 | "/api/campaigns/{id}/sla/read"
                 | "/api/campaigns/{id}/runs"
+                | "/api/campaigns/{id}/report.md"
+                | "/api/campaigns/{id}/report/unexplained"
                 | "/api/campaigns/{id}/board"
                 | "/api/campaigns/{id}/board/changes"
                 | "/api/campaigns/{id}/board/undo"
                 | "/api/campaigns/{id}/board/redo"
+                | "/api/campaigns/{id}/board/requests"
+                | "/api/campaigns/{id}/board/requests/{request}/stop"
                 | "/api/campaigns/{id}/board/cards/{card}/messages"
                 | "/api/campaigns/{id}/board/cards/{card}/history" => vec![campaign],
                 "/api/runs/{id}"
+                | "/api/runs/{id}/board"
                 | "/api/runs/{id}/files"
                 | "/api/runs/{id}/analysis"
                 | "/api/runs/{id}/phases"
@@ -193,7 +209,14 @@ impl Hidden {
                 for card in [&self.public, &self.internal, &self.private] {
                     let path = path.replace("{id}", id).replace("{number}", "1");
                     let path = path.replace("{card}", card);
-                    let answer = if path.ends_with("/board") {
+                    if path.ends_with("/report.md") {
+                        for version in ["internal", "client"] {
+                            let answer = report(client, &self.desk.campaign, version).await;
+                            answers.push((format!("{path} {version}"), answer.body));
+                        }
+                        continue;
+                    }
+                    let answer = if method.as_str() == "GET" && path.ends_with("/board") {
                         let mut events = client.follow(&path).await;
                         events.soon().await.1.to_string()
                     } else {
@@ -206,6 +229,11 @@ impl Hidden {
         }
         answers
     }
+}
+
+async fn report(client: &mut Client, campaign: &str, version: &str) -> redthread_tests::Reply {
+    let choices = format!("version={version}&runs=every&timezone=Europe%2FZurich");
+    client.get(&format!("{campaign}/report.md?{choices}")).await
 }
 
 /// As an AI does for the editor. No route does it yet.
@@ -221,6 +249,7 @@ async fn suggest(desk: &mut Desk, op: Value) {
         campaign,
         actor: Actor::Agent {
             name: "assistant".to_owned(),
+            model: None,
             on_behalf_of: user,
         },
         at: Timestamp::from_millis(jiff::Timestamp::now().as_millisecond()),
@@ -307,6 +336,75 @@ async fn nothing_hidden_gets_to_a_client(_: PgPoolOptions, database: PgConnectOp
 }
 
 #[sqlx::test(migrations = false)]
+async fn nothing_hidden_is_in_a_report(_: PgPoolOptions, database: PgConnectOptions) {
+    let mut hidden = Hidden::new(&database).await;
+    let campaign = hidden.desk.campaign.clone();
+    let mut page = hidden
+        .desk
+        .editor
+        .follow(&format!("{campaign}/board"))
+        .await;
+    let whole = page.soon().await.1;
+    let home = &whole["board"]["nodes"][&hidden.public]["home"]["problem"];
+    let card = |id: &str, level: &str, title: &str, kind: Value| {
+        json!({
+            "type": "add_node", "id": id, "home": { "problem": home, "place": null },
+            "level": level,
+            "content": { "title": title, "body": title, "by_person": [], "kind": kind },
+        })
+    };
+    let run = &hidden.desk.run.rsplit('/').next().unwrap();
+    let cause = json!({
+        "type": "root_cause", "runs": [run], "confirmed": null, "left_out": null,
+    });
+    let fix = json!({ "type": "recommendation", "status": "open", "effort": "", "values": [] });
+    let fixes = |from: &str, to: &str, level: &str| {
+        let mut link = causes(from, to, level, "");
+        link["content"]["kind"] = json!("fixes");
+        link
+    };
+    let confirm = |id: &str| json!({ "type": "set_cause", "id": id, "confirmed": true });
+    let [public, internal, private, ours, own] = [(); 5].map(|()| new_id());
+    let ops = json!([
+        card(&public, "internal", "Twenty connections", cause.clone()),
+        card(&internal, "internal", &format!("The {TEAM} cause"), cause.clone()),
+        card(&private, "private", &format!("The {OWN} cause"), cause),
+        card(&ours, "internal", &format!("Ask the {TEAM}"), fix.clone()),
+        card(&own, "private", &format!("Ask the {OWN}"), fix),
+        causes(&public, &hidden.public, "internal", ""),
+        causes(&internal, &hidden.internal, "internal", ""),
+        causes(&private, &hidden.public, "private", ""),
+        fixes(&ours, &public, "internal"),
+        fixes(&own, &public, "private"),
+        confirm(&public),
+        confirm(&internal),
+        confirm(&private),
+        verify(&public),
+        { "type": "publish", "item": node(&public) },
+        // Not checked since.
+        edit(&public, &format!("Ask the {TEAM} again")),
+    ]);
+    let editor = &mut hidden.desk.editor;
+    let reply = send(editor, &campaign, &ops).await;
+    assert_eq!(reply.status, 200, "{}", reply.body);
+
+    let client = report(editor, &campaign, "client").await;
+    assert_eq!(client.status, 200, "{}", client.body);
+    assert!(client.body.contains("### 1. Twenty connections"));
+    let internal = report(editor, &campaign, "internal").await;
+    assert!(internal.body.contains(&format!("The {TEAM} cause")));
+    assert!(internal.body.contains(&format!("Ask the {TEAM}")));
+    without(&[("the client's file".to_owned(), client.body)], TEAM);
+    // Not even its owner gets it, because a file is passed on.
+    for version in ["client", "internal"] {
+        let file = report(editor, &campaign, version).await.body;
+        without(&[(version.to_owned(), file)], OWN);
+    }
+    let counted = editor.get(&format!("{campaign}/report/unexplained")).await;
+    assert_eq!(counted.json()["causes"], 1);
+}
+
+#[sqlx::test(migrations = false)]
 async fn nothing_private_gets_to_an_admin(_: PgPoolOptions, database: PgConnectOptions) {
     let hidden = Hidden::new(&database).await;
     let mut admin = hidden.colleague("admin", Role::Admin).await;
@@ -359,6 +457,261 @@ async fn nothing_unchecked_gets_public(_: PgPoolOptions, database: PgConnectOpti
     let mut page = client.follow(&format!("{campaign}/board")).await;
     let (_, first) = page.soon().await;
     assert_eq!(first["board"]["nodes"].as_object().unwrap().len(), 1);
+}
+
+/// The tools that set something up.
+const SETS_UP: [&str; 6] = [
+    "create_project",
+    "create_campaign",
+    "create_run",
+    "set_sla",
+    "upload_file",
+    "set_file_settings",
+];
+
+/// These IDs with nothing that any of the tools above takes.
+fn setting_up(ids: &Value) -> Value {
+    let mut asked = json!({
+        "name": "", "default": {}, "path": "/notes.txt", "size": 4, "timezone": "Nowhere",
+    });
+    let all = ids.as_object().unwrap().clone();
+    asked.as_object_mut().unwrap().extend(all);
+    asked
+}
+
+/// Tools that change something. The walk asks them only for what everyone is refused.
+const WRITING: [&str; 8] = [
+    "propose_ops",
+    "add_note",
+    "restrict_visibility",
+    "request_publish",
+    "resolve_proposal",
+    "claim_request",
+    "complete_request",
+    "post_message",
+];
+
+/// Wrong in a way that only shows to someone who sees the card.
+fn refused_call(tool: &str, campaign: &str, card: &str) -> Value {
+    match tool {
+        "propose_ops" => json!({
+            "campaign": campaign, "position": 0, "reason": "A better title", "how_sure": "low",
+            "ops": [{ "type": "edit_node", "id": card, "title": "" }],
+        }),
+        "add_note" => json!({ "campaign": campaign, "problem": card, "text": "A note" }),
+        "restrict_visibility" => json!({
+            "campaign": campaign, "item": { "type": "problem", "id": card }, "level": "private",
+        }),
+        "request_publish" => json!({
+            "campaign": campaign, "position": 0, "item": node(card), "why": "It explains it",
+            "impact": " ", "if_hidden": "The report misses it", "how_sure": "low",
+        }),
+        "resolve_proposal" => json!({ "campaign": campaign, "proposal": card, "accept": true }),
+        "claim_request" => json!({ "request": card }),
+        "complete_request" => json!({ "claim": 0, "outcome": "done", "result": "It is" }),
+        "post_message" => json!({ "campaign": campaign, "card": card, "text": "" }),
+        _ => panic!("{tool} only reads"),
+    }
+}
+
+/// The workspace and the project of the campaign.
+async fn places(hidden: &Hidden) -> (String, String) {
+    let mut owner = hidden.desk.editor.clone();
+    let project = owner.get(&hidden.desk.campaign).await.json()["project"].clone();
+    let project = project.as_str().unwrap().to_owned();
+    let found = owner.get(&format!("/api/projects/{project}")).await.json();
+    let workspace = found["workspace"]["id"].as_str().unwrap().to_owned();
+    (workspace, project)
+}
+
+/// Every tool with everything it can be asked for. A new tool fails here until it is in this list.
+async fn every_tool(hidden: &Hidden, agent: &mut Client) -> Vec<(String, Result<String, String>)> {
+    let campaign = hidden.desk.campaign.rsplit('/').next().unwrap();
+    let shown = hidden.desk.run.rsplit('/').next().unwrap();
+    let (workspace, project) = places(hidden).await;
+    let mut answers = Vec::new();
+    for name in tool_names() {
+        let asked = match name {
+            "list_projects" | "list_requests" => vec![json!({})],
+            "get_board" | "list_proposals" => vec![json!({ "campaign": campaign })],
+            "get_node" => [&hidden.public, &hidden.internal, &hidden.private]
+                .map(|card| json!({ "campaign": campaign, "card": card }))
+                .to_vec(),
+            "describe_run" | "list_incidents" | "compare_runs" => [hidden.run.as_str(), shown]
+                .map(|run| json!({ "run": run, "full": true }))
+                .to_vec(),
+            "get_job_status" => vec![json!({ "run": hidden.run }), json!({ "run": shown })],
+            // Nothing here may change, so they get something that is refused after the IDs.
+            _ if SETS_UP.contains(&name) => vec![setting_up(&json!({
+                "workspace": workspace, "project": project, "campaign": campaign,
+                "run": hidden.run, "file": hidden.file,
+            }))],
+            _ if WRITING.contains(&name) => {
+                let cards = [&hidden.public, &hidden.internal, &hidden.private];
+                cards
+                    .map(|card| refused_call(name, campaign, card))
+                    .to_vec()
+            }
+            _ => panic!("the tool {name} isn't looked at for leaks"),
+        };
+        for arguments in asked {
+            let answer = agent.tool(name, arguments.clone()).await;
+            let answer = answer.map(|value| value.to_string());
+            answers.push((format!("{name} {arguments}"), answer));
+        }
+    }
+    answers
+}
+
+#[sqlx::test(migrations = false)]
+async fn every_tool_keeps_what_is_hidden(_: PgPoolOptions, database: PgConnectOptions) {
+    let mut hidden = Hidden::new(&database).await;
+    let server = hidden.desk.server.address;
+    let campaign = hidden.desk.campaign.clone();
+    let mut admin = hidden.colleague("admin", Role::Admin).await;
+    let mut client = hidden.colleague("client", Role::View).await;
+    let mut stranger = hidden.desk.server.person("stranger").await;
+    let mut owner = hidden.desk.editor.clone();
+    let before = owner
+        .follow(&format!("{campaign}/board"))
+        .await
+        .soon()
+        .await;
+
+    let (_, normal) = admin.create_token("Normal", false).await;
+    let (id, approving) = admin.create_token("Approving", false).await;
+    let body = json!({ "approve": true });
+    let path = format!("/api/tokens/{id}");
+    assert_eq!(admin.send("PUT", &path, Some(body)).await.status, 204);
+    let (_, public) = admin.create_token("Public", true).await;
+    let (_, elsewhere) = stranger.create_token("Elsewhere", false).await;
+    let (_, own) = owner.create_token("Own", false).await;
+    let (_, own_public) = owner.create_token("Own, public", true).await;
+    let (_, viewing) = client.create_token("Viewing", false).await;
+    let walk = async |token: &str| every_tool(&hidden, &mut Client::agent(server, token)).await;
+    let text = |answers: &[(String, Result<String, String>)]| -> Vec<(String, String)> {
+        let text = answers.iter().cloned();
+        text.map(|(name, answer)| (name, answer.unwrap_or_else(|refused| refused)))
+            .collect()
+    };
+
+    // The team's things, but nothing private of someone else, whether it may approve or not.
+    for token in [&normal, &approving] {
+        let answers = walk(token).await;
+        for (name, answer) in &answers {
+            let mut changes = SETS_UP.iter().chain(&WRITING);
+            let refused =
+                name.contains(&hidden.private) || changes.any(|tool| name.starts_with(tool));
+            assert_eq!(answer.is_err(), refused, "{name}: {answer:?}");
+        }
+        let answers = text(&answers);
+        without(&answers, OWN);
+        for tool in [
+            "list_projects",
+            "get_board",
+            "get_node",
+            "list_proposals",
+            "describe_run",
+        ] {
+            let mut of_tool = answers.iter().filter(|(name, _)| name.starts_with(tool));
+            assert!(of_tool.any(|(_, answer)| answer.contains(TEAM)), "{tool}");
+        }
+    }
+    // The owner gets it, or the test above would show nothing.
+    let answers = text(&walk(&own).await);
+    for tool in ["get_board", "get_node", "list_proposals"] {
+        let mut of_tool = answers.iter().filter(|(name, _)| name.starts_with(tool));
+        assert!(of_tool.any(|(_, answer)| answer.contains(OWN)), "{tool}");
+    }
+
+    // Exactly what a client gets, also for the admin and for the owner.
+    let seen = walk(&viewing).await;
+    assert!(
+        text(&seen)
+            .iter()
+            .any(|(_, it)| it.contains("The pool is too small"))
+    );
+    for token in [&public, &own_public] {
+        let answers = walk(token).await;
+        assert_eq!(answers, seen);
+        let answers = text(&answers);
+        without(&answers, TEAM);
+        without(&answers, OWN);
+        without(&answers, "discussion");
+        for (name, answer) in &walk(token).await {
+            let of_run = ["describe_run", "list_incidents", "compare_runs"];
+            if of_run.iter().any(|tool| name.starts_with(tool)) {
+                assert!(answer.is_err(), "{name}: {answer:?}");
+            }
+        }
+    }
+
+    // Someone from elsewhere gets what they would for an ID that nothing has.
+    let mut agent = Client::agent(server, &elsewhere);
+    let shown = hidden.desk.run.rsplit('/').next().unwrap();
+    let (workspace, project) = places(&hidden).await;
+    let known = [
+        campaign.rsplit('/').next().unwrap(),
+        &hidden.public,
+        &hidden.internal,
+        &hidden.private,
+        &hidden.run,
+        shown,
+        &hidden.file,
+        &workspace,
+        &project,
+    ];
+    for (name, answer) in walk(&elsewhere).await {
+        if name.starts_with("list_projects") || name.starts_with("list_requests") {
+            let answer = answer.unwrap();
+            assert!(
+                !answer.contains(campaign.rsplit('/').next().unwrap()),
+                "{answer}"
+            );
+            continue;
+        }
+        let (tool, asked) = name.split_once(' ').unwrap();
+        let never = known
+            .iter()
+            .fold(asked.to_owned(), |asked, id| asked.replace(id, &new_id()));
+        let never = serde_json::from_str(&never).unwrap();
+        let unknown = agent.tool(tool, never).await.unwrap_err();
+        assert_eq!(answer, Err(unknown), "{name}");
+    }
+
+    // Nothing above changed anything, and nothing is public that wasn't.
+    let after = owner
+        .follow(&format!("{campaign}/board"))
+        .await
+        .soon()
+        .await;
+    assert_eq!(before, after);
+    // Neither can a token do it in the service, which later tools will use.
+    let id: CampaignId = serde_json::from_value(json!(campaign.rsplit('/').next())).unwrap();
+    let service = hidden.desk.server.service.clone();
+    for token in [&normal, &approving, &public, &own] {
+        let context = service.authenticate_token(token).await.unwrap();
+        for op in [
+            verify(&hidden.internal),
+            json!({ "type": "publish", "item": node(&hidden.public) }),
+            json!({ "type": "publish", "item": node(&hidden.internal) }),
+        ] {
+            let ops = serde_json::from_value(json!([op])).unwrap();
+            let batch = BatchId(Uuid::new_v4().as_u128());
+            let done = service
+                .change_board(&context, id, batch, Action::Do(ops))
+                .await;
+            let refused = matches!(done, Err(ServiceError::Board(_) | ServiceError::Forbidden));
+            assert!(refused, "{op}: {done:?}");
+        }
+    }
+    let editor = &mut hidden.desk.editor;
+    let same = editor
+        .follow(&format!("{campaign}/board"))
+        .await
+        .soon()
+        .await;
+    assert_eq!(before, same);
 }
 
 /// What an open page gets while something is done that its reader may not notice.
@@ -513,4 +866,181 @@ async fn undo_shows_a_client_nothing_again(_: PgPoolOptions, database: PgConnect
         assert_eq!(reply.status, 200, "{}", reply.body);
         assert!(!page.soon().await.1["changes"]["nodes"][&public].is_null());
     }
+}
+
+/// Two root causes that a client sees, with the symptom of each. A hypothesis that they don't see
+/// lies between the first two, and a public link between the others.
+struct Chains {
+    /// The root cause, the hypothesis and the symptom.
+    across: [String; 3],
+    direct: [String; 2],
+}
+
+fn idea(id: &str, home: &str, kind: Value, title: &str) -> Value {
+    json!({
+        "type": "add_node", "id": id, "home": { "problem": home, "place": null },
+        "level": "internal",
+        "content": { "title": title, "body": "", "by_person": [], "kind": kind },
+    })
+}
+
+fn pair(from: &str, to: &str) -> Value {
+    json!({ "from": from, "to": to })
+}
+
+async fn chains(hidden: &mut Hidden) -> Chains {
+    let [
+        problem_id,
+        root,
+        between,
+        effect,
+        other_root,
+        other_effect,
+        link,
+    ] = [(); 7].map(|()| new_id());
+    let shown = hidden.desk.run.rsplit('/').next().unwrap();
+    let cause = json!({
+        "type": "root_cause", "runs": [shown], "confirmed": null, "left_out": null,
+    });
+    let slow = json!({
+        "type": "symptom", "run": shown, "time": null, "measured": null, "consequences": [],
+        "phases": [], "affected": [],
+    });
+    let sure = |id: &str| json!({ "type": "set_cause", "id": id, "confirmed": true });
+    let public_link = json!({ "type": "link", "id": link });
+    let mut direct = causes(&other_root, &other_effect, "internal", TEAM);
+    direct["id"] = json!(link);
+    let mut ops = vec![
+        problem(&problem_id, TEAM),
+        idea(&root, &problem_id, cause.clone(), "An index is missing"),
+        hypothesis(&between, &problem_id, "internal", &hidden.run, TEAM),
+        idea(&effect, &problem_id, slow.clone(), "The checkout is slow"),
+        idea(&other_root, &problem_id, cause, "The cache is off"),
+        idea(&other_effect, &problem_id, slow, "The search is slow"),
+        causes(&root, &between, "internal", TEAM),
+        causes(&between, &effect, "internal", TEAM),
+        direct,
+        sure(&root),
+        sure(&other_root),
+        confirm(&between),
+        json!({ "type": "verify", "item": public_link }),
+    ];
+    for card in [&root, &effect, &other_root, &other_effect] {
+        ops.push(verify(card));
+        ops.push(json!({ "type": "publish", "item": node(card) }));
+    }
+    ops.push(json!({ "type": "publish", "item": public_link }));
+    let campaign = hidden.desk.campaign.clone();
+    let reply = send(&mut hidden.desk.editor, &campaign, &json!(ops)).await;
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    Chains {
+        across: [root, between, effect],
+        direct: [other_root, other_effect],
+    }
+}
+
+fn sorted(mut pairs: Vec<Value>) -> Value {
+    pairs.sort_by_key(|pair| pair["from"].to_string() + &pair["to"].to_string());
+    json!(pairs)
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_client_cant_tell_a_thread_across_a_hidden_step(
+    _: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut hidden = Hidden::new(&database).await;
+    let made = chains(&mut hidden).await;
+    let ([root, between, effect], [other_root, other_effect]) = (&made.across, &made.direct);
+    let mut client = hidden.colleague("client", Role::View).await;
+    let campaign = hidden.desk.campaign.clone();
+    let board = format!("{campaign}/board");
+
+    let whole = client.follow(&board).await.soon().await.1;
+    let both = sorted(vec![pair(root, effect), pair(other_root, other_effect)]);
+    assert_eq!(whole["causes"], both);
+    // The link has no ID, no author and no reason that the other one lacks.
+    assert_eq!(whole["board"]["links"], json!({}));
+    let mut answers = vec![("the board".to_owned(), whole.to_string())];
+    let mut histories = Vec::new();
+    for card in [root, effect, other_root, other_effect] {
+        let path = format!("{board}/cards/{card}/history");
+        let reply = client.get(&path).await;
+        assert_eq!(reply.status, 200, "{}", reply.body);
+        histories.push(reply.body.clone());
+        answers.push((path, reply.body));
+    }
+    assert_eq!(histories[..2], histories[2..]);
+    without(&answers, TEAM);
+    without(&answers, between);
+
+    // The team has the links, and no pairs.
+    let team = hidden.desk.editor.follow(&board).await.soon().await.1;
+    assert_eq!(team["causes"], Value::Null);
+    let links = team["board"]["links"].as_object().unwrap();
+    let ends = |link: &Value| (link["from"].clone(), link["to"].clone());
+    assert!(
+        links
+            .values()
+            .any(|link| ends(link) == (json!(root), json!(between)))
+    );
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_thread_leaves_an_open_page_with_its_root_cause(
+    _: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut hidden = Hidden::new(&database).await;
+    let made = chains(&mut hidden).await;
+    let ([root, between, effect], [other_root, other_effect]) = (&made.across, &made.direct);
+    let client = hidden.colleague("client", Role::View).await;
+    let campaign = hidden.desk.campaign.clone();
+    let mut page = client.follow(&format!("{campaign}/board")).await;
+    page.soon().await;
+    page.rest().await;
+    let editor = &mut hidden.desk.editor;
+    let other = pair(other_root, other_effect);
+    let both = sorted(vec![pair(root, effect), other.clone()]);
+    let open = json!({ "type": "set_hypothesis", "id": between, "verdict": { "type": "open" } });
+    let internal = |id: &str| json!({ "type": "set_level", "item": node(id), "level": "internal" });
+
+    // Nobody checked these yet.
+    let unchecked =
+        json!([edit(root, TEAM), { "type": "set_cause", "id": root, "confirmed": false }]);
+    assert_eq!(send(editor, &campaign, &unchecked).await.status, 200);
+    hears_nothing(&mut page, "an unchecked edit").await;
+    let edited = json!([edit(between, TEAM)]);
+    assert_eq!(send(editor, &campaign, &edited).await.status, 200);
+    hears_nothing(&mut page, "an edit of the hidden step").await;
+
+    let mut events = Vec::new();
+    for (ops, causes, cards) in [
+        (json!([open]), json!([other]), json!({})),
+        (json!([confirm(between)]), both, json!({})),
+        (
+            json!([internal(root)]),
+            json!([other]),
+            json!({ root: null }),
+        ),
+        (
+            json!([internal(other_root)]),
+            json!([]),
+            json!({ other_root: null }),
+        ),
+    ] {
+        let reply = send(editor, &campaign, &ops).await;
+        assert_eq!(reply.status, 200, "{ops} {}", reply.body);
+        let (name, news) = page.soon().await;
+        assert_eq!(
+            (&news["causes"], &news["seq"]),
+            (&causes, &json!(0)),
+            "{ops}"
+        );
+        assert_eq!(news["changes"]["nodes"], cards, "{ops}");
+        assert_eq!(news["changes"]["links"], json!({}), "{ops}");
+        events.push((name, news.to_string()));
+    }
+    without(&events, TEAM);
+    without(&events, between);
 }

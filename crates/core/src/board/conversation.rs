@@ -3,7 +3,10 @@
 use serde::{Deserialize, Serialize};
 
 use super::rules::filled;
-use super::{Actor, LONG_TEXT_CHARS, LinkId, MessageId, NodeId, OpError, ProposalId, RequestId};
+use super::who::says_who_it_is;
+use super::{
+    Actor, LONG_TEXT_CHARS, LinkId, MessageId, NodeId, OpError, ProposalId, RequestId, TITLE_CHARS,
+};
 use crate::{Timestamp, UserId};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -30,6 +33,16 @@ pub fn check_message(body: &str) -> Result<(), OpError> {
     filled(body, LONG_TEXT_CHARS)
 }
 
+/// Whether an agent says who it is in a way that can be kept.
+pub fn check_author(actor: &Actor) -> Result<(), OpError> {
+    says_who_it_is(actor)
+}
+
+/// Whether an AI can say this about what it does now. It stands on the edge of a card.
+pub fn check_step(step: &str) -> Result<(), OpError> {
+    filled(step, TITLE_CHARS)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -47,7 +60,14 @@ pub enum RequestStatus {
     Claimed,
     Done,
     Failed,
+    /// By the person who asked. Nothing more happens for it.
+    Stopped,
 }
+
+/// Says that an agent works on a request. It belongs to one claim, and a later claim of the same
+/// request has another one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClaimNumber(pub i64);
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]

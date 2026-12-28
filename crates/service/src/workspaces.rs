@@ -24,13 +24,14 @@ impl Service {
             .workspace(context.user(), workspace)
             .await?
             .ok_or(ServiceError::NotFound)?;
-        if !found.role.includes(needed) {
+        let role = context.limit(found.role);
+        if !role.includes(needed) {
             return Err(ServiceError::Forbidden);
         }
         Ok(Workspace {
             id: found.id,
             name: found.name,
-            role: found.role,
+            role,
         })
     }
 
@@ -45,7 +46,7 @@ impl Service {
             .map(|row| Workspace {
                 id: row.id,
                 name: row.name,
-                role: row.role,
+                role: context.limit(row.role),
             })
             .collect())
     }

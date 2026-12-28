@@ -4,15 +4,16 @@ Formats, client and internal versions, structure.
 
 Markdown is the single source.
 
-- **v0:** Markdown, previewed in the platform.
-- **Zip:** main report plus the other Markdown files, CSVs and PNGs.
+- **v0:** one Markdown file, from "Download report" on the page of a campaign. It has tables and no charts, no IDs and no links into the app.
+- **Zip:** main report plus the other Markdown files, CSVs and PNGs. The charts come with it.
 - **v1:** PowerPoint built from the team template, then PDF converted from that deck.
 
 **Two versions**
 
 - **Internal:** built from public and internal items.
 - **Client:** built from public items only. The AI that writes it never receives the hidden ones, so it can't hint at them. This is safer than telling it to keep quiet.
-- Private items never go into a report.
+- Private items never go into a report, not even into one that their owner downloads.
+- **A client gets a file.** Viewers have no report in the app: an editor downloads the client version and hands it over. Before that, the app counts the confirmed causes and the broken limits that the file doesn't explain, because the client can't see the cards. The file says nothing about them.
 - With an external agent, write the client version in a fresh session with a public-only token. A session that has already read internal items can let them slip.
 - After writing, search the client version for the titles and distinctive values of internal items, and show any match before export.
 
@@ -61,5 +62,8 @@ How each part looks and behaves is under "Report" in [HANDOFF.md](../design/HAND
 Exports always use the team's own style, whatever theme someone uses. The formats, and which version brings them, are at the top of this page.
 
 - **Choices:** for us or for the client, and every run or only what matters.
+- **What matters** is a run that broke a limit, one that a finding is about, and the baseline. When that is none, it is every run. For a client it is the first choice.
+- **Times** are in the timezone of whoever downloads the file, which names it once.
+- A run without current results is left out, and the app says so before the download.
 - For slides, a preview shows every one.
 - **Order of the slides:** title, content, summary, design, test overview. Then for each run a divider, and a chart and table for the whole run and for every scenario. Then before and after, observations, conclusion, recommendations.

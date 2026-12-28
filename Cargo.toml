@@ -38,11 +38,14 @@ redthread-analysis = { path = "crates/analysis" }
 redthread-api = { path = "crates/api" }
 redthread-core = { path = "crates/core" }
 redthread-ingest = { path = "crates/ingest" }
+redthread-mcp = { path = "crates/mcp" }
+redthread-report = { path = "crates/report" }
 redthread-script = { path = "crates/script" }
 redthread-service = { path = "crates/service" }
 redthread-storage = { path = "crates/storage" }
 redthread-testgen = { path = "crates/testgen" }
 redthread-tests = { path = "tests" }
+rmcp = { version = "=3.17.0", default-features = false, features = ["server", "transport-streamable-http-server"] }
 rust-embed = "=8.14.0"
 serde = { version = "=1.0.230", features = ["derive"] }
 serde-saphyr = { version = "=3.2.0", default-features = false, features = ["deserialize"] }

@@ -6,8 +6,8 @@ use std::time::Duration;
 use jiff::Timestamp;
 use opentelemetry::{global, metrics::UpDownCounter};
 use redthread_core::{
-    Board, CampaignId, Changes, NodeId, Role, UserId, Viewer, changes, has_card, next_redo,
-    next_undo, visible_to,
+    Board, CampaignId, CausePair, Changes, NodeId, Role, UserId, Viewer, causes_for_client,
+    changes, has_card, next_redo, next_undo, visible_to,
 };
 use redthread_storage::StorageError;
 use tokio::sync::broadcast::{self, error::RecvError};
@@ -47,8 +47,13 @@ pub struct BoardPage {
     pub can_undo: bool,
     pub can_redo: bool,
     pub board: Board,
+    /// What causes what, only for a client. Their board has no such links, and nothing says that
+    /// one of these runs across a card that they don't see.
+    pub causes: Option<Vec<CausePair>>,
     /// How much was said about each card that this person sees.
     talk: BTreeMap<NodeId, i64>,
+    /// Grows with what happens to the requests of this person, and of nobody else.
+    work: i64,
 }
 
 /// What is different since the last event. Empty where nothing is.
@@ -57,6 +62,8 @@ pub struct BoardChange {
     /// The board's position now.
     pub seq: u64,
     pub changes: Changes,
+    /// All of them.
+    pub causes: Option<Vec<CausePair>>,
     pub project: Option<Project>,
     pub runs: Option<Vec<Run>>,
     pub people: Option<BTreeMap<UserId, String>>,
@@ -64,6 +71,8 @@ pub struct BoardChange {
     pub can_redo: Option<bool>,
     /// The cards about which something new was said.
     pub talk: Vec<NodeId>,
+    /// Whether something happened to what this person asked of their AI.
+    pub work: bool,
 }
 
 #[derive(Debug)]
@@ -146,7 +155,7 @@ impl Service {
         let left = context.ends().duration_since(Timestamp::now());
         Ok(OpenPage {
             service: self.clone(),
-            context: *context,
+            context: context.clone(),
             campaign,
             news,
             ends: Instant::now() + left.try_into().unwrap_or_default(),
@@ -154,6 +163,15 @@ impl Service {
             new: true,
             _counted: Counted::new(),
         })
+    }
+
+    /// Once, for whoever doesn't stay to hear of changes.
+    pub async fn read_board(
+        &self,
+        context: &AuthContext,
+        campaign: CampaignId,
+    ) -> Result<BoardPage> {
+        Ok(self.board_page(context, campaign).await?.0)
     }
 
     /// The page as this person sees it, and the position of their own newest change in it.
@@ -190,14 +208,18 @@ impl Service {
             can_undo: next_undo(&own, user).is_some(),
             can_redo: next_redo(&own, user).is_some(),
             board,
+            causes: None,
             talk,
+            work: self.store.work_version(campaign, user).await?,
         };
         Ok((page, newest))
     }
 
     /// Runs and people are only those that something public tells of.
     async fn page_for_client(&self, project: Project, campaign: CampaignId) -> Result<BoardPage> {
-        let board = visible_to(&self.store.board(campaign).await?, Viewer::Client);
+        let board = self.store.board(campaign).await?;
+        let causes = causes_for_client(&board);
+        let board = visible_to(&board, Viewer::Client);
         let (about, seen) = (board.runs(), board.people());
         let runs = self.store.runs(campaign).await?;
         let runs = runs.into_iter().map(|(run, _)| Run::from(run));
@@ -214,7 +236,9 @@ impl Service {
             can_undo: false,
             can_redo: false,
             board,
+            causes: Some(causes),
             talk: BTreeMap::new(),
+            work: 0,
         })
     }
 }
@@ -249,8 +273,10 @@ impl OpenPage {
             let said = said.filter(|(card, count)| before.talk.get(card) != Some(count));
             let change = BoardChange {
                 talk: said.map(|(card, _)| *card).collect(),
+                work: page.work != before.work,
                 seq: page.board.seq().0,
                 changes: changes(&before.board, &page.board),
+                causes: different(&before.causes, page.causes.clone()).flatten(),
                 project: different(&before.project, page.project.clone()),
                 runs: different(&before.runs, page.runs.clone()),
                 people: different(&before.people, page.people.clone()),
@@ -261,8 +287,11 @@ impl OpenPage {
             // that shows. For anyone else, an event without one would tell of something hidden. So
             // what else is different, like a new colleague, comes with the next one.
             let own = newest > before.board.seq().0;
-            let shows =
-                !change.changes.is_empty() || change.runs.is_some() || !change.talk.is_empty();
+            let shows = !change.changes.is_empty()
+                || change.causes.is_some()
+                || change.runs.is_some()
+                || !change.talk.is_empty()
+                || change.work;
             if own || shows {
                 self.sent = page;
                 return Ok(Some(BoardEvent::Changed(Box::new(change))));

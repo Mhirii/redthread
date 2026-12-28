@@ -8,10 +8,12 @@ import { AiTray } from "../src/board/AiTray";
 import { Answer, AskTheAi, Suggested as Decide } from "../src/board/PanelAsks";
 import { waitingOf } from "../src/board/proposals";
 import { ReconcilePanel } from "../src/board/ReconcilePanel";
+import { WhyNot } from "../src/board/WhyNot";
 import { ReviewBar } from "../src/board/ReviewBar";
 import { text } from "../src/text/en";
 import { AskToShow } from "../src/ui/AskToShow";
 import { BeforeAfter } from "../src/ui/BeforeAfter";
+import { Button } from "../src/ui/Button";
 import { Choice } from "../src/ui/Choice";
 import { toast } from "../src/ui/toast";
 
@@ -32,7 +34,6 @@ const jobOf = (id: string, change: Partial<Job>, kind: "ask" | "reconcile" = "as
   },
   started: null,
   steps: ["Reading the query plan"],
-  all: 4,
   result: null,
   ...change,
 });
@@ -40,12 +41,16 @@ const running: Partial<Job> = {
   started: NOW - 4000,
   steps: ["Reading the query plan", "Comparing it with the run before"],
 };
+const failed = jobOf("9", { result: "The log of the injector isn't there." });
+const FAILED: Job = { ...failed, request: { ...failed.request, status: "failed" } };
 const BASE: Work = {
   connected: true,
   jobs: [
     jobOf("1", running),
     jobOf("2", {}),
+    jobOf("8", { started: NOW - 1000, steps: [] }),
     jobOf("3", { result: "Nothing new on the board changes this." }),
+    FAILED,
   ],
   at: NOW,
   seq: 1,
@@ -132,9 +137,50 @@ const BARS = {
   idea: { name: "An idea", asked: idea },
   stale: { name: "Out of date", asked: idea && { ...idea, stale: true } },
   publish: { name: "Show it to the client", asked: shows },
+  change: {
+    name: "Another change",
+    asked: idea && {
+      ...idea,
+      what: "answer" as const,
+      kind: "open_question" as const,
+      change: {
+        before: { name: "Which pool size?", line: "Needs an answer" },
+        after: { name: "Which pool size?", line: "Answer: 50" },
+      },
+    },
+  },
+  none: { name: "About no card", asked: idea && { ...idea, card: null, kind: null } },
 };
 const optionsOf = (states: Record<string, { name: string }>) =>
   Object.entries(states).map(([value, { name }]) => ({ value, name }));
+
+/** What someone may say after a no. */
+export function SayingWhy() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        {text.board.review.why.say}
+      </Button>
+      {open ? (
+        <WhyNot
+          proposal="1"
+          onSave={(_, message) => {
+            setOpen(false);
+            toast({ message });
+          }}
+          onClose={() => {
+            setOpen(false);
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
 
 export function Reviewing() {
   const [state, setState] = useState("idea");
@@ -181,7 +227,7 @@ const decisions = (next?.suggest(campaign.board).decisions ?? []).map(
     publish_case: null,
     // The last one is out of date.
     base_seq: index === 7 ? 0 : campaign.board.seq,
-    status: index === 0 ? "accepted" : index === 1 ? "denied" : "pending",
+    status: (["accepted", "denied", "withdrawn"] as const)[index] ?? "pending",
   }),
 );
 const proposals = {
@@ -228,7 +274,7 @@ const STATES: Record<string, { name: string; work: Work }> = {
 
 export function Reconciling() {
   const [state, setState] = useState("news");
-  const [chosen, setChosen] = useState(reconciled.proposals[2] ?? null);
+  const [chosen, setChosen] = useState(reconciled.proposals[3] ?? null);
   const work = STATES[state]?.work;
   return (
     <>

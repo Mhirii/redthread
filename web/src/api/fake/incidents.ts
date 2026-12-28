@@ -9,13 +9,12 @@ type Generated = {
   project: string;
   me: string;
   runs: { id: string; name: string; kind: Run["kind"] }[];
-  elements: Record<string, string>;
   board: Board;
 };
 
 export function incidents(): CampaignBoard {
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- `testgen` writes it from core's own types, and TypeScript only sees strings
-  const { project, me, runs, elements, board } = generated as unknown as Generated;
+  const { project, me, runs, board } = generated as unknown as Generated;
   return {
     project: {
       id: idOf(1),
@@ -34,7 +33,7 @@ export function incidents(): CampaignBoard {
       created_at: new Date(0).toISOString(),
     })),
     board,
-    elements,
+    causes: null,
     me,
     people: {},
     maybe: {},

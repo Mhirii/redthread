@@ -1,6 +1,7 @@
 use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::Timestamp as Stored;
 use redthread_core::{SessionId, UserId};
+use sqlx::PgConnection;
 use uuid::Uuid;
 
 use crate::{Result, Store};
@@ -141,19 +142,23 @@ impl Store {
         Ok(done.rows_affected() == 1)
     }
 
+    /// Also revokes every token.
     pub async fn revoke_other_sessions(&self, user: UserId, keep: SessionId) -> Result<()> {
+        let mut transaction = self.pool.begin().await?;
         sqlx::query(
             "UPDATE sessions SET revoked_at = now()
              WHERE user_id = $1 AND id <> $2 AND revoked_at IS NULL",
         )
         .bind(Uuid::from_u128(user.0))
         .bind(Uuid::from_u128(keep.0))
-        .execute(&self.pool)
+        .execute(&mut *transaction)
         .await?;
+        revoke_tokens(&mut transaction, user).await?;
+        transaction.commit().await?;
         Ok(())
     }
 
-    /// Sets the password and revokes every session but `keep`, together. When `expected_hash` is
+    /// Sets the password and revokes every token and every session but `keep`, together. When `expected_hash` is
     /// given, nothing happens unless it is still the stored one.
     pub async fn replace_password(
         &self,
@@ -183,6 +188,7 @@ impl Store {
         .bind(keep.map(|session| Uuid::from_u128(session.0)))
         .execute(&mut *transaction)
         .await?;
+        revoke_tokens(&mut transaction, user).await?;
         transaction.commit().await?;
         Ok(true)
     }
@@ -198,4 +204,15 @@ impl Store {
         .await?;
         Ok(done.rows_affected())
     }
+}
+
+/// After the sessions, which stops one of them from making another token meanwhile.
+async fn revoke_tokens(transaction: &mut PgConnection, user: UserId) -> Result<()> {
+    sqlx::query(
+        "UPDATE mcp_tokens SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL",
+    )
+    .bind(Uuid::from_u128(user.0))
+    .execute(transaction)
+    .await?;
+    Ok(())
 }

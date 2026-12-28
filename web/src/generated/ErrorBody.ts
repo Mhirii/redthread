@@ -9,4 +9,8 @@ export type ErrorBody = { error: ErrorCode,
 /**
  * What stops an undo. Only for something that the person asking can see.
  */
-in_the_way?: InTheWay, };
+in_the_way?: InTheWay, 
+/**
+ * The numbers of the parts still to send, when some are missing.
+ */
+missing?: Array<number>, };

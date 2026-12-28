@@ -24,11 +24,12 @@ impl Service {
 
     /// Everything logged in as this user, ended sessions included until they are cleaned up.
     pub async fn sessions(&self, context: &AuthContext) -> Result<Vec<Session>> {
+        let session = context.session()?;
         let rows = self.store.sessions(context.user()).await?;
         Ok(rows
             .into_iter()
             .map(|row| Session {
-                current: row.id == context.session(),
+                current: row.id == session,
                 id: row.id,
                 label: row.label,
                 created_at: row.created_at,
@@ -40,6 +41,7 @@ impl Service {
     }
 
     pub async fn revoke_session(&self, context: &AuthContext, session: SessionId) -> Result<()> {
+        context.session()?;
         if !self.store.revoke_session(context.user(), session).await? {
             return Err(ServiceError::NotFound);
         }
@@ -47,29 +49,30 @@ impl Service {
         Ok(())
     }
 
+    /// Also revokes every token.
     pub async fn revoke_other_sessions(&self, context: &AuthContext) -> Result<()> {
         self.store
-            .revoke_other_sessions(context.user(), context.session())
+            .revoke_other_sessions(context.user(), context.session()?)
             .await?;
         tracing::info!(user = %context.user(), "other sessions revoked");
         Ok(())
     }
 
     pub async fn log_out(&self, context: &AuthContext) -> Result<()> {
-        self.store
-            .revoke_session(context.user(), context.session())
-            .await?;
-        tracing::info!(user = %context.user(), session = %context.session(), "logged out");
+        let session = context.session()?;
+        self.store.revoke_session(context.user(), session).await?;
+        tracing::info!(user = %context.user(), %session, "logged out");
         Ok(())
     }
 
-    /// Also revokes every other session.
+    /// Also revokes every token and every other session.
     pub async fn change_password(
         &self,
         context: &AuthContext,
         current: &str,
         new: &str,
     ) -> Result<()> {
+        let session = context.session()?;
         check_strength(new)?;
         let (_, stored) = self
             .store
@@ -82,12 +85,7 @@ impl Service {
         let hash = self.hasher.hash(new).await?;
         let replaced = self
             .store
-            .replace_password(
-                context.user(),
-                &hash,
-                Some(&stored),
-                Some(context.session()),
-            )
+            .replace_password(context.user(), &hash, Some(&stored), Some(session))
             .await?;
         if !replaced {
             // Someone else changed it in the meantime.

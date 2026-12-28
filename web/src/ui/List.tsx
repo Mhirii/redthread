@@ -19,16 +19,18 @@ type Props = {
   below?: ReactNode;
   /** It is over, and only kept to be looked at. */
   past?: boolean;
+  /** `end` is wide, so it goes below the title when there is little room. */
+  wideEnd?: boolean;
 };
 
-export function ListRow({ title, detail, end, below, past = false }: Props) {
+export function ListRow({ title, detail, end, below, past = false, wideEnd = false }: Props) {
   return (
     <li
       // For when what had the focus in it goes away.
       tabIndex={-1}
       className={`flex flex-wrap items-center gap-3 border-t border-border-soft px-2 py-3 ${past ? "text-ink-muted" : ""}`}
     >
-      <div className="min-w-0 flex-1">
+      <div className={`min-w-0 grow ${wideEnd ? "basis-40" : "basis-0"}`}>
         <div className="font-semibold wrap-anywhere">{title}</div>
         {detail ? <div className="text-sm wrap-anywhere text-ink-muted">{detail}</div> : null}
       </div>

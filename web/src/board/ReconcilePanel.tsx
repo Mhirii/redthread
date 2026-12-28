@@ -2,12 +2,12 @@
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import type { CampaignBoard, Fact, Job, Work } from "../api/board";
+import type { ProposalStatus } from "../generated/board/ProposalStatus";
 import { fill, text } from "../text/en";
 import { BeforeAfter } from "../ui/BeforeAfter";
 import { Button } from "../ui/Button";
 import { Icon, type IconName } from "../ui/Icon";
 import { KeyHint } from "../ui/KeyHint";
-import { ProgressBar } from "../ui/Progress";
 import { PanelPart, SidePanel } from "../ui/SidePanel";
 import { amountText } from "./amounts";
 import { titleOf } from "./detail";
@@ -27,6 +27,9 @@ const COLOURS: Record<Asked["what"], string> = {
   merge: "text-ink-muted",
   file: "text-info",
   reminder: "text-symptom",
+  confirm: "text-good",
+  answer: "text-good",
+  remove: "text-symptom",
   change: "text-ink-muted",
 };
 
@@ -152,11 +155,7 @@ export function ReconcilePanel({ campaign, work, chosen, onClose, ...props }: Pr
       <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-10">
         {job ? (
           <div className="mb-6">
-            <ProgressBar
-              label={words.progress}
-              percent={Math.round(((job.steps.length - 1) / job.all) * 100)}
-            />
-            <ol className="mt-4 grid gap-1.5">
+            <ol className="grid gap-1.5">
               {steps.map((step, index) => {
                 const isNow = isWorking(job) && index === steps.length - 1;
                 return (
@@ -248,7 +247,7 @@ export function ReconcilePanel({ campaign, work, chosen, onClose, ...props }: Pr
                       onDecide(asked, accepted);
                     }}
                     onOpen={() => {
-                      onOpen(asked.card);
+                      if (asked.card) onOpen(asked.card);
                     }}
                   />
                 );
@@ -292,7 +291,7 @@ export function ReconcilePanel({ campaign, work, chosen, onClose, ...props }: Pr
 
 type DecisionProps = {
   asked: Asked;
-  status: "pending" | "accepted" | "denied";
+  status: ProposalStatus;
   open: boolean;
   onChoose: () => void;
   onDecide: (accepted: boolean) => void;
@@ -326,7 +325,7 @@ function Decision({ asked, status, open, onChoose, onDecide, onOpen }: DecisionP
             className={`flex flex-none items-center gap-1 text-sm font-medium ${status === "accepted" ? "text-good" : "text-ink-muted"}`}
           >
             <Icon name={status === "accepted" ? "check" : "close"} size={13} />
-            {status === "accepted" ? words.yes : words.no}
+            {status === "accepted" ? words.yes : status === "denied" ? words.no : words.withdrawn}
           </span>
         )}
       </button>
@@ -355,7 +354,7 @@ function Decision({ asked, status, open, onChoose, onDecide, onOpen }: DecisionP
               {review.deny}
               <KeyHint>D</KeyHint>
             </Button>
-            <Button onClick={onOpen}>{review.open}</Button>
+            {asked.card ? <Button onClick={onOpen}>{review.open}</Button> : null}
           </div>
         </div>
       ) : null}

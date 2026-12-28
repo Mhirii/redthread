@@ -8,6 +8,7 @@ import type { MeasuredPhase } from "./MeasuredPhase";
 import type { NamedElement } from "./NamedElement";
 import type { Phase } from "./Phase";
 import type { PhaseSource } from "./PhaseSource";
+import type { Scenario } from "./Scenario";
 import type { TimeWindow } from "./TimeWindow";
 
 /**
@@ -47,4 +48,9 @@ judged: Judged | null,
 /**
  * What has figures or limits, in the order of the script.
  */
-elements: Array<NamedElement>, };
+elements: Array<NamedElement>, 
+/**
+ * The whole run first, then each main thread group in the order of the script. Empty in older
+ * results, and without rows.
+ */
+scenarios: Array<Scenario>, };

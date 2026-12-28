@@ -21,7 +21,7 @@ function Toasts() {
       className="pointer-events-auto rounded-m bg-surface-inverse px-4 py-2 font-medium text-on-inverse shadow-float transition-opacity duration-(--speed-base) data-ending-style:opacity-0 data-limited:hidden data-starting-style:opacity-0"
     >
       <Toast.Content className="flex items-center gap-3">
-        <Toast.Title render={<p />} />
+        <Toast.Title render={<p />} className="wrap-anywhere" />
         {item.data?.actions.map(({ label, run }) => (
           <Button
             key={label}

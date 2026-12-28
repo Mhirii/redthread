@@ -103,9 +103,11 @@ function Doubts({ report, onNameGap, onGoTo }: { report: Report } & ClientAction
 
 /** The AI wants to show something that isn't shown. */
 function Asking({ campaign, onAnswer }: { campaign: CampaignBoard } & ClientActions) {
-  return waitingOf(campaign, []).map(({ id, card, what, publish, why, stale }) => {
-    const detail = detailOf(campaign, card);
-    if (what !== "publish" || !publish || !detail || detail.level === "public") return null;
+  return waitingOf(campaign, []).map(({ id, card, change, what, publish, why, stale }) => {
+    // A connection or a name is asked for on the board.
+    const detail = card && !change ? detailOf(campaign, card) : null;
+    if (!card || what !== "publish" || !publish || !detail || detail.level === "public")
+      return null;
     return (
       <section
         key={id}

@@ -2,4 +2,20 @@
 import type { SessionKind } from "./SessionKind";
 import type { SessionState } from "./SessionState";
 
-export type Session = { id: string, label: string, kind: SessionKind, state: SessionState, current: boolean, created_at: string, last_used_at: string, };
+export type Session = { id: string, 
+/**
+ * The browser, or the name of the token.
+ */
+label: string, kind: SessionKind, state: SessionState, current: boolean, created_at: string, 
+/**
+ * Null for a token that was never used.
+ */
+last_used_at: string | null, 
+/**
+ * Whether this token may accept suggestions. False for a browser.
+ */
+approve: boolean, 
+/**
+ * Whether this token sees only what a client sees. False for a browser.
+ */
+public_only: boolean, };

@@ -79,6 +79,7 @@ async fn closed_routes_show_nothing_of_another_workspace(
         "default": { "average": 1, "percentiles": {}, "error_rate": null }, "overrides": {}
     });
     let yaml = json!({ "text": "default: { avg_ms: 1 }" });
+    let (token, _) = victim.create_token("victim's agent", false).await;
     let mut create = async |path: String, body: &Value| {
         let reply = victim.send("POST", &path, Some(body.clone())).await;
         reply.json()["id"].as_str().unwrap().to_owned()
@@ -101,6 +102,13 @@ async fn closed_routes_show_nothing_of_another_workspace(
             ("POST", "/api/sessions/{id}/revoke") => {
                 same_as_unknown(&mut intruder, &method, path, &session, None).await;
             }
+            ("PUT", "/api/tokens/{id}") => {
+                let body = json!({ "approve": true });
+                same_as_unknown(&mut intruder, &method, path, &token, Some(&body)).await;
+            }
+            ("POST", "/api/tokens/{id}/revoke") => {
+                same_as_unknown(&mut intruder, &method, path, &token, None).await;
+            }
             ("POST", "/api/workspaces/{id}/projects") => {
                 let real = workspace.to_string();
                 same_as_unknown(&mut intruder, &method, path, &real, Some(&name)).await;
@@ -108,11 +116,25 @@ async fn closed_routes_show_nothing_of_another_workspace(
             ("GET", "/api/projects/{id}" | "/api/projects/{id}/campaigns") => {
                 same_as_unknown(&mut intruder, &method, path, &project, None).await;
             }
+            ("PUT" | "DELETE", "/api/projects/{id}/banished")
+            | ("GET", "/api/projects/{id}/contents" | "/api/projects/{id}/obliteration") => {
+                same_as_unknown(&mut intruder, &method, path, &project, None).await;
+            }
+            ("POST", "/api/projects/{id}/obliteration") => {
+                same_as_unknown(&mut intruder, &method, path, &project, Some(&name)).await;
+            }
             ("PUT", "/api/projects/{id}") | ("POST", "/api/projects/{id}/campaigns") => {
                 same_as_unknown(&mut intruder, &method, path, &project, Some(&name)).await;
             }
             ("GET", "/api/campaigns/{id}" | "/api/campaigns/{id}/runs") => {
                 same_as_unknown(&mut intruder, &method, path, &campaign, None).await;
+            }
+            ("GET", "/api/campaigns/{id}/report/unexplained") => {
+                same_as_unknown(&mut intruder, &method, path, &campaign, None).await;
+            }
+            ("GET", "/api/campaigns/{id}/report.md") => {
+                let path = format!("{path}?version=client&runs=every&timezone=UTC");
+                same_as_unknown(&mut intruder, &method, &path, &campaign, None).await;
             }
             ("PUT", "/api/campaigns/{id}") => {
                 same_as_unknown(&mut intruder, &method, path, &campaign, Some(&name)).await;
@@ -173,6 +195,10 @@ async fn closed_routes_show_nothing_of_another_workspace(
                 let body = json!({ "batch": session, "ops": [op] });
                 same_as_unknown(&mut intruder, &method, path, &campaign, Some(&body)).await;
             }
+            ("POST", "/api/runs/{id}/board") => {
+                let body = json!({ "batch": session });
+                same_as_unknown(&mut intruder, &method, path, &run, Some(&body)).await;
+            }
             ("POST", "/api/campaigns/{id}/board/undo" | "/api/campaigns/{id}/board/redo") => {
                 let body = json!({ "batch": session });
                 same_as_unknown(&mut intruder, &method, path, &campaign, Some(&body)).await;
@@ -185,6 +211,19 @@ async fn closed_routes_show_nothing_of_another_workspace(
                 let path = path.replace("{card}", &session);
                 same_as_unknown(&mut intruder, &method, &path, &campaign, None).await;
             }
+            ("GET", "/api/campaigns/{id}/board/requests") => {
+                same_as_unknown(&mut intruder, &method, path, &campaign, None).await;
+            }
+            ("POST", "/api/campaigns/{id}/board/requests") => {
+                let body = json!({
+                    "id": session, "kind": "ask", "card": session, "prompt": "Why?"
+                });
+                same_as_unknown(&mut intruder, &method, path, &campaign, Some(&body)).await;
+            }
+            ("POST", "/api/campaigns/{id}/board/requests/{request}/stop") => {
+                let path = path.replace("{request}", &session);
+                same_as_unknown(&mut intruder, &method, &path, &campaign, None).await;
+            }
             ("POST", "/api/campaigns/{id}/board/cards/{card}/messages") => {
                 let path = path.replace("{card}", &session);
                 let body = json!({ "id": session, "body": "Why?" });
@@ -194,15 +233,24 @@ async fn closed_routes_show_nothing_of_another_workspace(
                 same_as_unknown(&mut intruder, &method, path, &run, Some(&about_run)).await;
             }
             // Only ever about the person asking.
-            ("GET", "/api/me" | "/api/sessions" | "/api/workspaces" | "/api/projects") => {
+            (
+                "GET",
+                "/api/me" | "/api/sessions" | "/api/workspaces" | "/api/projects" | "/api/banished",
+            ) => {
                 let reply = intruder.get(path).await;
                 assert_eq!(reply.status, 200, "{path}");
-                for secret in ["victim", &session, &workspace.to_string(), &project] {
+                for secret in ["victim", &session, &token, &workspace.to_string(), &project] {
                     assert!(!reply.body.contains(secret), "{path} shows {secret}");
                 }
             }
             ("POST", "/api/sessions/revoke-others") => {
                 assert_eq!(intruder.post(path).await.status, 204);
+            }
+            ("POST", "/api/tokens") => {
+                // The others share a login, which logging out ends. Only an open one gets a token.
+                let mut newcomer = server.person("newcomer").await;
+                let body = json!({ "name": "Mine", "public_only": false });
+                assert_eq!(newcomer.send(&method, path, Some(body)).await.status, 201);
             }
             ("PUT", "/api/me/password") => {
                 let body = json!({

@@ -15,7 +15,7 @@ use crate::properties::{steps, walk};
 use crate::who::all_names;
 
 /// One record of each op, since a few are rare in the random batches.
-const EACH: &str = include_str!("../format/v2.jsonl");
+const EACH: &str = include_str!("../format/v5.jsonl");
 
 const WALKS: usize = 6;
 
@@ -92,7 +92,7 @@ fn cases() -> String {
     let mut runner = TestRunner::new_with_rng(Config::default(), rng);
     let mut text = String::new();
     let mut answers = std::collections::BTreeSet::new();
-    let mut ops = std::collections::BTreeSet::new();
+    let mut done = std::collections::BTreeSet::new();
     let mut write = |line: &Value| {
         text.push_str(&line.to_string());
         text.push('\n');
@@ -100,6 +100,13 @@ fn cases() -> String {
     let (each, _) = EACH.trim_end().rsplit_once('\n').unwrap();
     let each = each.lines().map(|line| read_record(line).unwrap());
     let mut logs: Vec<Vec<OpRecord>> = vec![each.collect()];
+    // Three in a row, or the random ones below could miss a circle.
+    let mut chain = Campaign::default();
+    let mut ops = vec![add_problem(1)];
+    ops.extend([2, 3, 4].map(|id| add(id, hypothesis())));
+    ops.extend([(5, 2, 3), (6, 3, 4)].map(|(id, from, to)| link(id, from, to, LinkKind::Causes)));
+    chain.try_do(&person(ANA), ops).unwrap();
+    logs.push(chain.log);
     for _ in 0..WALKS {
         let steps = steps().new_tree(&mut runner).unwrap().current();
         logs.push(walk(&steps, |_, _| {}).log);
@@ -108,7 +115,7 @@ fn cases() -> String {
         write(&json!({"start": true}));
         let mut board = Board::default();
         for record in &log {
-            ops.insert(record.op.name());
+            done.insert(record.op.name());
             let after = apply(&board, record).unwrap();
             let [was, now] = [&board, &after].map(|board| serde_json::to_value(board).unwrap());
             let mut record = serde_json::to_value(record).unwrap();
@@ -176,7 +183,7 @@ fn cases() -> String {
     assert_eq!(answers.len(), 7, "{answers:?}");
     let missing: Vec<_> = all_names()
         .into_iter()
-        .filter(|name| !ops.contains(name.as_str()))
+        .filter(|name| !done.contains(name.as_str()))
         .collect();
     assert!(missing.is_empty(), "no case for {missing:?}");
     text

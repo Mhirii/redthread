@@ -3,4 +3,4 @@
 /**
  * Stale is worked out, not stored.
  */
-export type ProposalStatus = "pending" | "accepted" | "denied";
+export type ProposalStatus = "pending" | "accepted" | "denied" | "withdrawn";

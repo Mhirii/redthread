@@ -1,0 +1,74 @@
+//! Putting the incidents of a run on the board of its campaign.
+
+use redthread_core::{
+    Action, Actor, Batch, BatchId, IncidentWords, Op, RunId, Viewer, cards_for_incidents, change,
+    visible_to,
+};
+use uuid::Uuid;
+
+use crate::board::now;
+use crate::{AuthContext, Result, Service, ServiceError};
+
+/// Who the cards are by, as each of them says.
+const ALGORITHM: &str = "detection";
+const VERSION: &str = "1";
+
+impl Service {
+    /// Gives every incident of the newest result a card, unless it has one or had one that a
+    /// person removed. Answers with how many cards are new. The same batch a second time adds
+    /// nothing and counts those of the first that this person still sees.
+    pub async fn put_incidents_on_board(
+        &self,
+        context: &AuthContext,
+        run: RunId,
+        batch: BatchId,
+        words: &IncidentWords,
+    ) -> Result<usize> {
+        self.require_run_role(context, run).await?;
+        let found = self.store.run(run).await?.ok_or(ServiceError::NotFound)?;
+        let campaign = found.campaign;
+        let findings = self.newest_findings(campaign, run).await?;
+        let findings = findings.ok_or(ServiceError::NotAnalyzed)?;
+        let user = context.user();
+        let (mut open, done) = self.start(campaign, batch, user).await?;
+        if done.is_some() {
+            let records = open.records_from(batch).await?;
+            let seen = visible_to(&open.board, Viewer::Team(user));
+            let records = records.iter().take_while(|it| it.batch == batch);
+            let added = records.filter(
+                |it| matches!(&it.op, Op::AddNode { id, .. } if seen.nodes().contains_key(id)),
+            );
+            return Ok(added.count());
+        }
+
+        let known = open.incident_cards().await?;
+        let mut of_run = known.iter().filter(|it| it.run == run);
+        let is_gone = of_run.any(|it| !open.board.nodes().contains_key(&it.card));
+        let log = if is_gone {
+            open.records().await?
+        } else {
+            Vec::new()
+        };
+        let new_id = || Uuid::new_v4().as_u128();
+        let new = cards_for_incidents(&open.board, user, &findings, &known, &log, words, new_id);
+        if new.ops.is_empty() {
+            return Ok(0);
+        }
+        let batch = Batch {
+            id: batch,
+            campaign,
+            actor: Actor::Algorithm {
+                name: ALGORITHM.to_owned(),
+                version: VERSION.to_owned(),
+                started_by: Some(user),
+            },
+            at: now(),
+        };
+        let (board, records) = change(&open.board, &batch, Action::Do(new.ops))?;
+        open.add_incident_cards(&new.cards).await?;
+        open.save(&board, &records).await?;
+        let (seq, cards) = (board.seq().0, new.cards.len());
+        tracing::info!(%user, %campaign, %run, seq, cards, "incidents were put on the board");
+        Ok(cards)
+    }
+}

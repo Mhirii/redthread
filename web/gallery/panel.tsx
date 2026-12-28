@@ -62,9 +62,9 @@ export function PanelParts() {
               name: "Numbers",
               content: (
                 <>
-                  <PanelPart title="In every run">
+                  <PanelPart title="Every run">
                     <Bars
-                      label="In every run"
+                      label="Every run"
                       overWords="outside the limit"
                       bars={[
                         { id: "1", name: "Average", value: "1.2 s", share: 0.28, over: false },
@@ -79,9 +79,9 @@ export function PanelParts() {
                       ]}
                     />
                   </PanelPart>
-                  <PanelPart title="Failed because of it">
+                  <PanelPart title="Failed after it">
                     <Table
-                      label="Failed because of it"
+                      label="Failed after it"
                       columns={["Action", "Failed requests"]}
                       rows={[
                         { id: "1", name: "POST /payment", cells: [{ value: "14", wrong: true }] },
@@ -101,7 +101,12 @@ export function PanelParts() {
                   <Message who="Lena" when="Friday 14:02">
                     Is it the database?
                   </Message>
-                  <Message robot who="AI" when="Friday 14:03">
+                  <Message
+                    robot
+                    who="AI"
+                    when="Friday 14:03"
+                    facts={["Model: demo-model-2", "Fairly sure", 'Because of "Pool in use"']}
+                  >
                     It sits at 46%{" "}
                     <Source
                       number="VIII"

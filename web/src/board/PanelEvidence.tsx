@@ -186,10 +186,49 @@ function Neighbours({ neighbours, onOpen, onConnect }: NeighboursProps) {
   );
 }
 
+/** The number without the failures it explains, beside the full one. */
+export const Without = ({ children }: { children: string }) => (
+  <p className="font-ui text-sm font-normal text-ink-muted">{children}</p>
+);
+
+/** Every name in full, however many there are. */
+function Affected({ names, several }: { names: readonly string[]; several?: boolean | undefined }) {
+  return (
+    <PanelPart title={words.affected} repeats={several}>
+      {/* oxlint-disable-next-line jsx-a11y/no-redundant-roles -- without its dots, Safari takes it for no list */}
+      <ul role="list" aria-label={words.affected}>
+        {names.map((name) => (
+          <li key={name} className="border-t border-border-soft px-2 py-1.5 wrap-anywhere">
+            {name}
+          </li>
+        ))}
+      </ul>
+    </PanelPart>
+  );
+}
+
+function Phases({ phases, several }: Pick<Detail, "phases"> & { several?: boolean | undefined }) {
+  const { title, phase, from, to } = words.phases;
+  return (
+    <PanelPart title={title} repeats={several}>
+      <Table
+        label={title}
+        columns={[phase, from, to]}
+        rows={phases.map((one) => ({
+          id: one.id,
+          name: one.name,
+          cells: [{ value: one.from }, { value: one.to }],
+        }))}
+      />
+    </PanelPart>
+  );
+}
+
 /** What belongs to the card itself, and is shown to the client with it. */
 /** `several` when other cards show theirs beside it. */
 export function Facts({ detail, several }: { detail: Detail; several?: boolean }) {
-  const { kind, answer, bars, failed, values, effort } = detail;
+  const { kind, answer, bars, failed, affected, phases, values, effort } = detail;
+  const skips = failed.some(({ skipped }) => skipped);
   return (
     <>
       {answer ? (
@@ -203,15 +242,20 @@ export function Facts({ detail, several }: { detail: Detail; several?: boolean }
           {bars.limit ? <p className="mt-2 text-sm text-ink-muted">{bars.limit}</p> : null}
         </PanelPart>
       ) : null}
+      {affected.length > 0 ? <Affected names={affected} several={several} /> : null}
+      {phases.length > 0 ? <Phases phases={phases} several={several} /> : null}
       {failed.length > 0 ? (
         <PanelPart title={words.failed} repeats={several}>
           <Table
             label={words.failed}
-            columns={[words.action, words.failures]}
-            rows={failed.map(({ id, name, count }) => ({
+            columns={[words.action, words.failures, ...(skips ? [words.skipped] : [])]}
+            rows={failed.map(({ id, name, count, skipped = 0 }) => ({
               id,
               name,
-              cells: [{ value: number.format(count), wrong: true }],
+              cells: [
+                { value: number.format(count), wrong: count > 0 },
+                ...(skips ? [{ value: number.format(skipped) }] : []),
+              ],
             }))}
           />
         </PanelPart>
@@ -242,10 +286,12 @@ type Props = {
 export function PanelEvidence({ detail, shown, onShow, onOpen, onConnect, ...props }: Props) {
   const { onFiles, edit } = props;
   const { parts } = useBackend();
-  const { why, bars, failed, values, files, neighbours } = detail;
+  const { why, bars, failed, affected, phases, values, files, neighbours } = detail;
   const { kind, settle, ruledOut, answer, effort } = detail;
   const shows = [why, bars, settle, ruledOut, answer, effort].some(Boolean);
-  const lists = [failed, values, files, neighbours].some(({ length }) => length > 0);
+  const lists = [failed, affected, phases, values, files, neighbours].some(
+    ({ length }) => length > 0,
+  );
   const canConnect = onConnect !== null && !detail.suggested && kind !== "note";
   if (!shows && !lists && !canConnect) return <p className="text-ink-muted">{words.files.none}</p>;
   return (

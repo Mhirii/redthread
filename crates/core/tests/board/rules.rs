@@ -102,6 +102,7 @@ fn paragraph(version: ReportVersion, section: Section, rests_on: &[u128]) -> Op 
         section,
         order: 0,
         text: "It was slow.".to_owned(),
+        fixed: None,
         rests_on: rests_on.iter().map(|id| card(*id)).collect(),
     }
 }
@@ -144,6 +145,8 @@ fn a_missing_item_is_not_found() {
         Op::DecideProposal {
             id: ProposalId(9),
             accepted: false,
+            why: None,
+            position: None,
         },
         verify(node(9)),
         publish(node(9)),
@@ -203,6 +206,9 @@ fn a_private_item_looks_missing_to_others() {
                 id,
                 measured: None,
                 consequences: Vec::new(),
+                time: None,
+                phases: None,
+                affected: None,
             },
             Op::SetEvidence {
                 id,
@@ -334,6 +340,9 @@ fn a_change_must_fit_the_kind_of_item() {
         id,
         measured: None,
         consequences: Vec::new(),
+        time: None,
+        phases: None,
+        affected: None,
     });
     wrong(&[20], &|id| Op::SetEvidence {
         id,
@@ -477,6 +486,8 @@ fn a_new_card_starts_open() {
                 text: "Yes".to_owned(),
                 by,
             }),
+            run: None,
+            element: None,
         },
     ];
     for kind in decided {
@@ -503,7 +514,24 @@ fn texts_have_limits() {
             value,
             limit: None,
             per_run: Vec::new(),
+            without_consequences: None,
+            normal: None,
         })
+    };
+    let failed = |name: String| Consequence {
+        element: None,
+        name,
+        failed_samples: 1,
+        skipped_samples: 0,
+        via: Vec::new(),
+    };
+    let about = |consequences, affected| NodeKind::Symptom {
+        run: RunId(1),
+        time: None,
+        measured: None,
+        consequences,
+        phases: Vec::new(),
+        affected,
     };
     let run = Some(RunId(1));
     let show = |content| Op::SetEvidence {
@@ -524,6 +552,8 @@ fn texts_have_limits() {
         ops: vec![retitle(10, "New")],
         reason,
         publish_case: Some(case),
+        confidence: None,
+        rests_on: BTreeSet::new(),
     };
     let case = |impact: &str, if_hidden: &str| PublishCase {
         impact: impact.to_owned(),
@@ -595,7 +625,40 @@ fn texts_have_limits() {
                 id: card(10),
                 measured: measured(metric),
                 consequences: Vec::new(),
+                time: None,
+                phases: None,
+                affected: None,
             }),
+        ),
+        (
+            SHORT_TEXT_CHARS,
+            Box::new(|name| Op::SetFindings {
+                id: card(10),
+                measured: None,
+                consequences: vec![failed(name)],
+                time: None,
+                phases: None,
+                affected: None,
+            }),
+        ),
+        (
+            SHORT_TEXT_CHARS,
+            Box::new(|name| Op::SetFindings {
+                id: card(10),
+                measured: None,
+                consequences: Vec::new(),
+                time: None,
+                phases: None,
+                affected: Some(vec![name]),
+            }),
+        ),
+        (
+            SHORT_TEXT_CHARS,
+            Box::new(|name| add(99, about(vec![failed(name)], Vec::new()))),
+        ),
+        (
+            SHORT_TEXT_CHARS,
+            Box::new(|name| add(99, about(Vec::new(), vec![name]))),
         ),
         (
             SHORT_TEXT_CHARS,
@@ -679,6 +742,7 @@ fn texts_have_limits() {
                 section: Section::Summary,
                 order: 0,
                 text,
+                fixed: None,
                 rests_on: [].into(),
             }),
         ),
@@ -756,8 +820,13 @@ fn some_texts_are_required() {
 fn numbers_and_drawings_stay_in_bounds() {
     let campaign = full();
     let asked = |impact| {
-        let answer = None;
-        add(99, NodeKind::OpenQuestion { impact, answer })
+        let kind = NodeKind::OpenQuestion {
+            impact,
+            answer: None,
+            run: None,
+            element: None,
+        };
+        add(99, kind)
     };
     refused(&campaign, asked(101), OpError::ImpactTooHigh);
     done(&mut campaign.clone(), vec![asked(100)]);
@@ -1293,4 +1362,27 @@ fn a_paragraph_says_which_board_its_author_had_read() {
     campaign.accept(&person(ANA), &[2, 3]).unwrap();
     assert_eq!(paragraph(&campaign, 3).0, base);
     assert_eq!(campaign.replayed(), campaign.board);
+}
+
+/// `service` refuses these from a person, who can't know them.
+#[test]
+fn phases_and_affected_names_count_as_parts_of_a_script() {
+    let named = |has_phase: bool, name: Option<&str>| {
+        let phase = SymptomPhase {
+            kind: PhaseKind::Steady,
+            window: window(1, 2),
+        };
+        let kind = NodeKind::Symptom {
+            run: RunId(1),
+            time: None,
+            measured: None,
+            consequences: Vec::new(),
+            phases: has_phase.then_some(phase).into_iter().collect(),
+            affected: name.map(str::to_owned).into_iter().collect(),
+        };
+        add(99, kind).outside().script
+    };
+    assert!(!named(false, None));
+    assert!(named(true, None));
+    assert!(named(false, Some("Login")));
 }

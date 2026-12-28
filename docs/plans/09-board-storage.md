@@ -59,7 +59,7 @@ Touches `crates/core/src/board/` (new `visible.rs`), `crates/core/tests/`, gener
   - Every stamp names a person: the one behind an AI or algorithm, or else the one who checked the item. `Filled` is always `Person`, a time always comes from a person, and `suggested_by` and `by_person` are empty.
   - A link needs both cards, and has to fit the kinds the client sees. A problem needs a visible card, and has an empty name until the name is public.
   - `per_run` keeps only runs that a public card is about. Evidence keeps its kind of drawing, without what it reads: a drawing gets a query with empty SQL, and a file gets an ID of zeros. `via` goes from consequences.
-  - No suggestions, and no report paragraphs until task 12.
+  - No suggestions, and no report paragraphs, also after task 12: a client gets the report as a file.
 - `changes(&Board, &Board) -> Changes` compares two visible boards: whole items that are new or different, and IDs that are gone. The position alone is no difference.
 
 Done when:
@@ -195,9 +195,9 @@ Touches `crates/storage/` (`projects.rs`, a migration), `crates/service/src/proj
 
 Done when:
 
-- [ ] A banished project gives "not found" on every route that names something in it, for admins too, except bringing it back.
-- [ ] A project banished while a file is read comes back with that file read, and with its runs and files.
-- [ ] An editor can't do either.
+- [x] A banished project gives "not found" on every route that names something in it, for admins too, except bringing it back.
+- [x] A project banished while a file is read comes back with that file read, and with its runs and files.
+- [x] An editor can't do either.
 
 ### 11. Obliterate
 
@@ -213,11 +213,11 @@ Touches `crates/storage/` (a migration, `objects.rs`, `s3.rs`, `queue.rs`), `cra
 
 Done when:
 
-- [ ] Afterwards, a search for the project's ID and a marker through every table and every S3 key finds only that line.
-- [ ] With S3 away in the middle, the project stays hidden, and the job finishes once S3 is back.
-- [ ] A project banished longer ago than the setting is obliterated by the hourly job, and one a day younger isn't.
-- [ ] Only an admin who sends the exact name gets it started.
-- [ ] Banishing ends an open board page. A project brought back has its board and history.
+- [x] Afterwards, a search for the project's ID and a marker through every table and every S3 key finds only that line.
+- [x] With S3 away in the middle, the project stays hidden, and the job finishes once S3 is back.
+- [x] A project banished longer ago than the setting is obliterated by the hourly job, and one a day younger isn't.
+- [x] Only an admin who sends the exact name gets it started.
+- [x] Banishing ends an open board page. A project brought back has its board and history.
 
 ### 12. The obliterate dialog
 
@@ -227,8 +227,8 @@ Touches `web/src/ui/`, `web/src/api/`, `web/src/text/en.json`, `crates/api/`, `c
 
 Done when:
 
-- [ ] The button works only with the exact name. The numbers are those of the project.
-- [ ] A failure is shown plainly, with no joke. By keyboard too, and the accessibility check finds nothing.
+- [x] The button works only with the exact name. The numbers are those of the project.
+- [x] A failure is shown plainly, with no joke. By keyboard too, and the accessibility check finds nothing.
 
 ## Out of scope
 
@@ -237,7 +237,7 @@ Done when:
 | Names of script elements on cards, moving phases, time left out of the numbers | 10 |
 | MCP, asking the AI, Reconcile with "Take it all back", reading run data for a drawing | 11 |
 | Adding files to a board, and that a file is never more visible than its item. Until then clients get no file at all. | 14, 15, 16 |
-| Red threads for a client over a hidden step, report paragraphs for a client | 12. Until then, a client sees a thread only when every step is public. |
+| Red threads for a client over a hidden step | 12. Until then, a client sees a thread only when every step is public. |
 | Four facts in the history: AI model, how sure, why denied, what a suggestion rests on | 11 |
 | Publishing several items with one dialog | 8, pull request 10 |
 | History of the whole board, zip | 17 |
@@ -443,5 +443,39 @@ The history of one card took 1.2 s in a release build, for 3,200 changes of a bo
 - The question before publishing names the runs of a card, because a client then reads their names.
 - What would settle a confirmed card, and the reason of a link, stay with the team. No screen shows them before publishing.
 - The day a card was added goes to the client with it.
+
+**10. Banish and bring back.** Checked on 2026-12-28. The tests are in `tests/banishing.rs` and `web/e2e/banish.spec.mjs`.
+
+| Criterion | How it was shown |
+|---|---|
+| "Not found" on every route | `a_banished_project_is_there_for_nobody`, for an admin too |
+| A file that is being read | `a_file_is_read_to_its_end_meanwhile` |
+| An editor can't do either | `only_admins_can_do_it`, and `an editor can do neither` in the browser |
+
+**11. Obliterate.** Checked on 2026-12-28. The tests are in `tests/obliterating.rs`, against Postgres and an S3 of the tests.
+
+| Criterion | How it was shown |
+|---|---|
+| Only one line is left | `only_one_line_is_left` searches every table and every key |
+| S3 away in the middle | `it_goes_on_once_s3_is_back`, and `a_worker_that_reads_a_file_of_it_stops` |
+| Only what is overdue | `the_hourly_job_takes_only_what_is_overdue` |
+| Only an admin with the exact name | `only_an_admin_with_the_exact_name_starts_it` |
+| An open board | `an_open_board_ends_and_comes_back_whole` in `tests/banishing.rs` |
+
+**12. The obliterate dialog.** Checked on 2026-12-28. The tests are in `web/e2e/banish.spec.mjs`.
+
+| Criterion | How it was shown |
+|---|---|
+| The exact name, and the right numbers | `a project is obliterated, only with its exact name`, and `the_numbers_are_those_of_the_project` for the server |
+| A failure, the keyboard and accessibility | `a banished project is obliterated, and a failure is said plainly` |
+
+**Decided for Ahmed** while building 10 to 12:
+
+- `BANISHED_RETENTION_DAYS` is 30, and has to be the same on servers and workers.
+- The name of a banished project stays taken until it is gone.
+- The hourly job works in the name of whoever banished the project.
+- Obliterating twice gives "not found". Bringing back twice does nothing more.
+- The amount of data counts the uploaded files only.
+- After a failure, the job tries again after 10 seconds, 1, 5 and 30 minutes, and then every hour.
 
 ## Noticed, not done

@@ -7,16 +7,20 @@ mod board;
 mod campaigns;
 mod corrections;
 mod files;
+mod incidents;
 mod live;
 mod messages;
 mod objects;
+mod obliterations;
 mod phases;
 mod projects;
 pub mod queue;
 mod reading;
+mod requests;
 mod s3;
 mod scripts;
 mod sessions;
+mod tokens;
 mod workspaces;
 
 use std::time::Duration;
@@ -26,7 +30,8 @@ use sqlx::postgres::PgPoolOptions;
 
 pub use accounts::{Account, NewAccountError};
 pub use analyses::{
-    Analysis, AnalysisId, AnalysisKeys, AnalysisState, Baseline, FinishedAnalysis, StoredRows,
+    Analysis, AnalysisId, AnalysisKeys, AnalysisState, Baseline, FinishedAnalysis, StoredResult,
+    StoredRows,
 };
 pub use attempts::{AttemptId, AttemptLimits};
 pub use board::OpenBoard;
@@ -36,12 +41,17 @@ pub use corrections::Corrections;
 pub use files::{AbandonedFile, FileRow, NewFile};
 pub use live::News;
 pub use objects::{ObjectError, ObjectWork, Objects};
+pub use obliterations::{
+    Asked, ContentRow, KeptProject, Left, ObliterationRow, StartedObliteration,
+};
 pub use phases::StoredEdges;
 pub use projects::{NewProjectError, ProjectRow};
 pub use reading::{FinishedReading, ReadingId, ReadingRow};
+pub use requests::{ClaimRow, RequestRow};
 pub use s3::{BadS3Settings, S3, S3Settings};
 pub use scripts::{Matching, MatchingFile, MatchingId, ScriptState};
 pub use sessions::{NewSession, Rotation, SessionRow};
+pub use tokens::{NewToken, TokenRow, UsedToken};
 pub use workspaces::{WorkspaceError, WorkspaceRow};
 
 /// What went wrong in Postgres. Its text never holds values from the data.

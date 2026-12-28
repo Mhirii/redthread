@@ -252,6 +252,7 @@ function analyze(points: Points, sla: Slas | null, edges: readonly number[]): An
       against: null,
     },
     elements: ACTIONS.map(({ name }) => ({ id: name, names: [name], is_transaction: true })),
+    scenarios: [],
   };
 }
 

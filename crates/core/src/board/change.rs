@@ -35,6 +35,7 @@ pub fn change(
         batch,
         records: Vec::new(),
     };
+    who::says_who_it_is(&batch.actor)?;
     match action {
         Action::Do(ops) => {
             for op in ops {
@@ -117,11 +118,13 @@ impl Work<'_> {
                 }
                 self.step(op, Some(*id))?;
             }
+            let entry = self.batch.entry(&self.board, Some(*id));
             let decision = Op::DecideProposal {
                 id: *id,
                 accepted: true,
+                why: None,
+                position: Some(entry.seq),
             };
-            let entry = self.batch.entry(&self.board, Some(*id));
             let before = entry.run(&mut self.board, &decision, &[])?;
             let kind = BatchKind::Change;
             self.records

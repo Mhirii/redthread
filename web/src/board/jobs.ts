@@ -18,11 +18,17 @@ const TONES: Record<Asked["what"], CardTag["tone"]> = {
   merge: "look",
   file: "news",
   reminder: "look",
+  confirm: "good",
+  answer: "good",
+  remove: "look",
   change: "plain",
 };
 
 export const isWorking = ({ started, result }: Job) => started !== null && result === null;
 export const isWaiting = ({ result }: Job) => result === null;
+
+/** An AI says only after a while what it does. */
+export const doing = ({ steps }: Job) => steps.at(-1) ?? words.starts;
 
 export function jobName(campaign: CampaignBoard, { request }: Job): string {
   if (request.kind === "reconcile" || !request.target) return RECONCILE;
@@ -46,7 +52,7 @@ export function decisionsOf(campaign: CampaignBoard, work: Work | undefined) {
 export function tagsOf(campaign: CampaignBoard, work: Work | undefined): Map<string, CardTag> {
   const tags = new Map<string, CardTag>();
   for (const { card, what } of waitingOf(campaign, [])) {
-    if (what === "publish") tags.set(card, { text: TAGS.publish, tone: TONES.publish });
+    if (card && what === "publish") tags.set(card, { text: TAGS.publish, tone: TONES.publish });
   }
   if (!work) return tags;
   const { waiting } = decisionsOf(campaign, work);
@@ -59,10 +65,12 @@ export function tagsOf(campaign: CampaignBoard, work: Work | undefined): Map<str
       tags.set(fact.card, { text: TAGS[fact.type], tone: "look" });
     }
   }
-  for (const { card, what } of waiting) tags.set(card, { text: TAGS[what], tone: TONES[what] });
+  for (const { card, what } of waiting) {
+    if (card) tags.set(card, { text: TAGS[what], tone: TONES[what] });
+  }
   for (const job of work.jobs.filter(isWorking)) {
     const { target } = job.request;
-    if (target) tags.set(target.id, { text: job.steps.at(-1) ?? "", tone: "news", reading: true });
+    if (target) tags.set(target.id, { text: doing(job), tone: "news", reading: true });
   }
   return tags;
 }

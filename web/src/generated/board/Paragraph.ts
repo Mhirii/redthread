@@ -6,14 +6,19 @@ import type { Section } from "./Section";
 import type { Seq } from "./Seq";
 import type { UserId } from "./UserId";
 
-export type Paragraph = { id: ParagraphId, version: ReportVersion, section: Section, order: number, text: string, rests_on: Array<NodeId>, 
+export type Paragraph = { id: ParagraphId, version: ReportVersion, section: Section, order: number, text: string, 
+/**
+ * The fixed sentence behind the text, as it was when the text was written. Paragraphs from
+ * before format 5 don't have it.
+ */
+fixed?: string | null, rests_on: Array<NodeId>, 
 /**
  * The board position its author had read. When a proposal is accepted and nothing it touches
  * changed since, the position just before.
  */
 written_from: Seq, 
 /**
- * Set once a person changes it.
+ * Set once a person changes it. Empty again when they write exactly the fixed sentence.
  */
 edited_by: UserId | null, 
 /**

@@ -4,7 +4,10 @@ import type { Sentence } from "../src/api/report";
 import { checkoutStart, storyCards } from "../src/api/fake/checkout";
 import { type Editing, ReportParagraph } from "../src/report/ReportParagraph";
 import { LineWork } from "../src/ui/LineWork";
+import { Button } from "../src/ui/Button";
 import { PickOne } from "../src/ui/PickOne";
+import { BeforeDownload, ReportFileDialog } from "../src/ui/ReportFileDialog";
+import { toast } from "../src/ui/toast";
 
 const { campaign } = checkoutStart();
 const card = (name: string) => storyCards().get(name)?.id ?? "";
@@ -69,6 +72,41 @@ export function Picking() {
         spokes={Array.from({ length: 60 }, (_, minute) => (minute < 21 ? 0.3 : 0.9))}
         look="size-50 opacity-45"
       />
+    </>
+  );
+}
+
+const FACTS = { causes: 1, limits: 3, waiting: 1 };
+
+/** What someone reads before a file goes out, and the dialog around it. */
+export function ReportFiles() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <BeforeDownload version="client" facts={FACTS} />
+      <BeforeDownload version="client" facts={{ causes: 0, limits: 0, waiting: 0 }} />
+      <div>
+        <Button
+          onClick={() => {
+            setOpen(true);
+          }}
+        >
+          Download a report
+        </Button>
+      </div>
+      {open ? (
+        <ReportFileDialog
+          facts={FACTS}
+          error={null}
+          onDownload={() => {
+            toast({ message: "Downloaded" });
+            setOpen(false);
+          }}
+          onClose={() => {
+            setOpen(false);
+          }}
+        />
+      ) : null}
     </>
   );
 }

@@ -4,6 +4,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, LazyLock};
 
+use redthread_core::IncidentWords;
+use redthread_service::{ReportWords, ServiceError};
 use serde_json::Value;
 
 #[expect(
@@ -48,6 +50,7 @@ enum BadLine {
 /// The lines that passed the check, and what was wrong with the others.
 #[derive(Clone, Debug, Default)]
 pub struct ReplacedText {
+    lines: Arc<BTreeMap<String, String>>,
     /// A tag for the head of the page, unless nothing is replaced.
     tag: Option<Arc<str>>,
     bad: Arc<[(String, BadLine)]>,
@@ -80,6 +83,7 @@ impl ReplacedText {
             format!(r#"<meta name="replaced-text" content="{lines}">"#).into()
         });
         Ok(Self {
+            lines: good.into(),
             tag,
             bad: bad.into(),
         })
@@ -95,6 +99,44 @@ impl ReplacedText {
         }
     }
 
+    /// What the server itself writes: the titles of cards for incidents.
+    pub(crate) fn incident_words(&self) -> IncidentWords {
+        let line = |name| self.line(&format!("incidents.{name}"));
+        IncidentWords {
+            fails: line("fails"),
+            more_fail: line("moreFail"),
+            slow: line("slow"),
+            more_slow: line("moreSlow"),
+            fewer: line("fewer"),
+            more_fewer: line("moreFewer"),
+            error_rate: line("errorRate"),
+            average: line("average"),
+            percentile: line("percentile"),
+            throughput: line("throughput"),
+        }
+    }
+
+    /// The sentences of a report, with those of the operator.
+    pub(crate) fn report_words(&self) -> Result<ReportWords, ServiceError> {
+        let mut words = ORIGINAL.clone();
+        for (name, line) in self.lines.iter() {
+            let mut steps = name.split('.');
+            let place = steps.try_fold(&mut words, |group, step| group.get_mut(step));
+            if let Some(place) = place {
+                *place = Value::String(line.clone());
+            }
+        }
+        let words = serde_json::from_value(words);
+        words.map_err(|_| ServiceError::Internal("a sentence of the report is missing"))
+    }
+
+    /// The operator's line, or the original. Empty when there is none with this name.
+    fn line(&self, name: &str) -> String {
+        let replaced = self.lines.get(name).map(String::as_str);
+        let line = replaced.or_else(|| original(name)?.as_str());
+        line.unwrap_or_default().to_owned()
+    }
+
     /// The page with the replaced lines in it, or nothing when there are none.
     pub(crate) fn put_into(&self, page: &[u8]) -> Option<String> {
         let tag = self.tag.as_ref()?;
@@ -103,10 +145,13 @@ impl ReplacedText {
     }
 }
 
-fn check<'a>(name: &str, line: &'a Value) -> Result<&'a str, BadLine> {
-    let original = name
-        .split('.')
+fn original(name: &str) -> Option<&'static Value> {
+    name.split('.')
         .try_fold(&*ORIGINAL, |group, step| group.get(step))
+}
+
+fn check<'a>(name: &str, line: &'a Value) -> Result<&'a str, BadLine> {
+    let original = original(name)
         .and_then(Value::as_str)
         .ok_or(BadLine::Unknown)?;
     let line = line.as_str().ok_or(BadLine::NotText)?;
@@ -239,10 +284,28 @@ mod tests {
     #[test]
     fn what_can_be_empty_exists() {
         for name in CAN_BE_EMPTY.iter() {
-            let found = name
-                .split('.')
-                .try_fold(&*ORIGINAL, |group, step| group.get(step));
-            assert!(found.is_some_and(Value::is_string), "{name}");
+            assert!(original(name).is_some_and(Value::is_string), "{name}");
         }
+    }
+
+    #[test]
+    fn the_titles_of_incidents_can_be_reworded() {
+        let words = ReplacedText::default().incident_words();
+        assert_eq!(words.fails, "{name} fails");
+        let all = format!("{words:?}");
+        assert!(!all.contains("\"\""), "a line is missing: {all}");
+
+        let file = r#"{"incidents.fails": "{name} is broken"}"#;
+        let words = ReplacedText::parse(file).unwrap().incident_words();
+        assert_eq!(words.fails, "{name} is broken");
+        assert_eq!(words.slow, "{name} is slow");
+    }
+
+    #[test]
+    fn a_report_has_every_sentence_and_those_of_the_operator() {
+        assert!(ReplacedText::default().report_words().is_ok());
+        let file = r#"{"report.parts.findings": "What we found"}"#;
+        let words = ReplacedText::parse(file).unwrap().report_words().unwrap();
+        assert!(format!("{words:?}").contains("What we found"));
     }
 }

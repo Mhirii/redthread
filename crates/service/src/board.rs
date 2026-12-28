@@ -8,6 +8,9 @@ use redthread_core::{
 };
 use redthread_storage::OpenBoard;
 
+use crate::suggesting::{
+    asks_to_publish, check_action, check_asked_again, check_no_paragraphs, check_up_to_date,
+};
 use crate::{AuthContext, Result, Service, ServiceError};
 
 /// What a person does with their own changes.
@@ -19,7 +22,9 @@ pub enum Step {
 
 impl Service {
     /// Makes all of it happen, or nothing, and answers with the board's new position. The same
-    /// batch a second time changes nothing and gets the same answer.
+    /// batch a second time changes nothing and gets the same answer. A token can suggest and fill in
+    /// what is open. It decides only with `approve`, and never checks or publishes. Nobody
+    /// writes a paragraph of the report here.
     pub async fn change_board(
         &self,
         context: &AuthContext,
@@ -29,16 +34,30 @@ impl Service {
     ) -> Result<u64> {
         self.require_campaign_role(context, campaign, Role::Edit)
             .await?;
+        check_action(context, &action)?;
+        // What an agent asks for. A person needs no such check.
+        let mut asked = Vec::new();
         if let Action::Do(ops) = &action {
             self.check_outside(campaign, ops).await?;
+            if context.token().is_some() {
+                asked.clone_from(ops);
+            }
         }
+        // Before the board, so that a refused change keeps the claim alive too.
+        self.keep_claim(context, campaign).await?;
         let user = context.user();
-        let (open, done) = self.start(campaign, batch, user).await?;
+        let (mut open, done) = self.start(campaign, batch, user).await?;
         if let Some(seq) = done {
             return Ok(seq);
         }
-        let batch = by_person(batch, campaign, user);
+        if asked.iter().flat_map(asks_to_publish).next().is_some() {
+            check_asked_again(&visible_to(&open.board, Viewer::Team(user)), &asked)?;
+        }
+        let batch = by(context, batch, campaign);
         let (board, records) = change(&open.board, &batch, action)?;
+        check_no_paragraphs(&records)?;
+        check_up_to_date(&board, &asked)?;
+        self.note_suggestions(context, &mut open, &asked).await?;
         open.save(&board, &records).await?;
         count_decisions(&board, &records);
         let seq = board.seq().0;
@@ -48,7 +67,7 @@ impl Service {
 
     /// Takes back this person's newest change, or does the last one taken back again. Answers with
     /// the board's new position and what this person sees that is different. The same batch a second
-    /// time does nothing more, and its answer has no differences.
+    /// time does nothing more, and its answer has no differences. A token is refused.
     pub async fn step_on_board(
         &self,
         context: &AuthContext,
@@ -56,6 +75,7 @@ impl Service {
         batch: BatchId,
         step: Step,
     ) -> Result<(u64, Changes)> {
+        context.session()?;
         self.require_campaign_role(context, campaign, Role::Edit)
             .await?;
         let user = context.user();
@@ -72,7 +92,7 @@ impl Service {
         let records = open.records_from(next).await?;
         let later = records.iter().position(|record| record.batch != next);
         let (undone, later) = records.split_at(later.unwrap_or(records.len()));
-        let batch = by_person(batch, campaign, user);
+        let batch = by(context, batch, campaign);
         let (board, records) = undo(&open.board, &batch, undone, later)?;
         let [before, after] = [&open.board, &board].map(|it| visible_to(it, Viewer::Team(user)));
         open.save(&board, &records).await?;
@@ -82,7 +102,7 @@ impl Service {
     }
 
     /// Waits for the board, and says at which position this batch ended when it is already there.
-    async fn start(
+    pub(crate) async fn start(
         &self,
         campaign: CampaignId,
         batch: BatchId,
@@ -113,19 +133,23 @@ impl Service {
     }
 }
 
-fn by_person(id: BatchId, campaign: CampaignId, user: UserId) -> Batch {
+fn by(context: &AuthContext, id: BatchId, campaign: CampaignId) -> Batch {
     Batch {
         id,
         campaign,
-        actor: Actor::Person { user },
-        at: redthread_core::Timestamp::from_millis(Timestamp::now().as_millisecond()),
+        actor: context.actor(),
+        at: now(),
     }
+}
+
+pub(crate) fn now() -> redthread_core::Timestamp {
+    redthread_core::Timestamp::from_millis(Timestamp::now().as_millisecond())
 }
 
 /// How often people agree with what is suggested to them.
 fn count_decisions(board: &Board, records: &[OpRecord]) {
     for record in records {
-        let Op::DecideProposal { id, accepted } = record.op else {
+        let Op::DecideProposal { id, accepted, .. } = record.op else {
             continue;
         };
         let by = match board.proposals().get(&id).map(|proposal| &proposal.actor) {

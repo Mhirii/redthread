@@ -6,6 +6,7 @@
     "weak_password": "The new password needs at least 12 characters.",
     "bad_name": "A name needs 1 to 200 characters, on one line.",
     "name_taken": "That name is already used here.",
+    "wrong_name": "That isn't the name of this project. Someone may have renamed it.",
     "unsupported_file": "Only JTL and JMX files can be uploaded, plain or as .gz or .zip.",
     "empty_file": "That file is empty.",
     "file_too_big": "That file is too big.",
@@ -17,6 +18,7 @@
     "phases_changed": "The edge wasn't moved. The phases of this run have changed, or they can't be moved at the moment.",
     "too_slow": "The connection stopped sending. Try again.",
     "files_unavailable": "The file storage can't be reached. Try again in a moment.",
+    "not_analyzed": "This run has no results yet. Try again once it is analyzed.",
     "not_logged_in": "You are no longer logged in. Log in again.",
     "forbidden": "You aren't allowed to do that.",
     "not_found": "That no longer exists.",
@@ -94,7 +96,8 @@
     "retry": "Try again",
     "detail": "{kind}. Last used {lastUsed}, logged in {created}.",
     "kinds": {
-      "browser": "Browser"
+      "browser": "Browser",
+      "token": "AI agent"
     },
     "states": {
       "active": "Active",
@@ -111,10 +114,41 @@
     "logOut": "Log out",
     "logOutOthers": "Log out everywhere else",
     "othersTitle": "Log out everywhere else?",
-    "othersConsequence": "All your other sessions end within 10 minutes, and unsaved text there is lost. This one stays logged in.",
+    "othersConsequence": "All your other sessions end within 10 minutes, and unsaved text there is lost. The tokens of your AI agents stop working at once. This session stays logged in.",
     "othersKeep": "Keep them",
     "othersConfirm": "Log them out",
     "othersDone": "Logged out everywhere else"
+  },
+  "tokens": {
+    "title": "AI agents",
+    "intro": "With a token, an AI agent works on your boards for you. It works until you revoke it, change your password or log out everywhere else.",
+    "used": "Last used {lastUsed}, created {created}.",
+    "neverUsed": "Never used, created {created}.",
+    "publicOnly": "Sees only what clients see.",
+    "approve": "May accept suggestions",
+    "approveHint": "It can say yes or no to suggestions for you. It can never make anything public.",
+    "revoke": "Revoke",
+    "revokeName": "Revoke {name}",
+    "revokeTitle": "Revoke this token?",
+    "revokeConsequence": "{name} can't do anything any more, starting now. A token can't be brought back.",
+    "revokeKeep": "Keep it",
+    "revokeDone": "Token revoked",
+    "new": "New token",
+    "name": "Name of the agent",
+    "onlyPublic": "Only what clients see",
+    "onlyPublicHint": "For writing text that goes to a client. It can't change anything.",
+    "create": "Create the token",
+    "cancel": "Cancel",
+    "token": "Your new token",
+    "once": "You see it only now. Copy it into the settings of your agent, and nowhere else.",
+    "copy": "Copy the token",
+    "copied": "Token copied",
+    "connect": "How to connect your agent",
+    "connectHint": "The setup holds the address and the token. Paste it into the MCP settings of your agent.",
+    "address": "Address: {address}",
+    "copySetup": "Copy the setup",
+    "setupCopied": "Setup copied",
+    "done": "Done"
   },
   "more": {
     "label": "More pages",
@@ -145,6 +179,48 @@
     "name": "Name of the project",
     "workspace": "Workspace",
     "create": "Create the project"
+  },
+  "deletion": {
+    "title": "Delete the project",
+    "about": "Banishing hides it for everyone, and it can be brought back for a while. Obliterating deletes it at once and for good.",
+    "banish": "Banish",
+    "banishTitle": "Banish \"{name}\"?",
+    "banishConsequence": "It disappears for everyone. You have 30 days to bring it back.",
+    "banishConfirm": "Banish it",
+    "banishKeep": "Let it stay",
+    "banished": "\"{name}\" has been banished. It's somewhere cold, thinking about what it did.",
+    "list": "Banished",
+    "aboutList": "Nobody sees these projects. When the days are over, a project is deleted for good.",
+    "daysLeft": { "one": "1 day left.", "many": "{count} days left." },
+    "bringBack": "Bring back",
+    "bringBackWhat": "Bring back {name}",
+    "broughtBack": "\"{name}\" is back from exile. It doesn't want to talk about it.",
+    "obliterate": "Obliterate",
+    "obliterateWhat": "Obliterate {name}",
+    "obliterateTitle": "Obliterate \"{name}\"?",
+    "obliterateConsequence": "This permanently deletes {runs}, {cards} and {size} of files. It can't be undone. Backups keep a copy until they expire.",
+    "runs": { "one": "1 run", "many": "{count} runs" },
+    "cards": { "one": "1 card", "many": "{count} cards" },
+    "typeName": "Type the project's name to confirm.",
+    "obliterateConfirm": "Obliterate it",
+    "obliterateKeep": "Spare it",
+    "working": "Obliterating \"{name}\"",
+    "busy": "Deleting runs, cards and files",
+    "canClose": "You can close this. The work goes on.",
+    "done": "Obliterated",
+    "lastWords": {
+      "oblivion": "\"{name}\" has been obliterated to oblivion. Oblivion left no forwarding address.",
+      "neverHeard": "\"{name}\"? Never heard of it.",
+      "noBody": "\"{name}\" has been obliterated. No body, no case.",
+      "ash": "The evidence is ash. The witnesses are ash. \"{name}\" is ash."
+    },
+    "failed": "Not everything could be deleted.",
+    "failedDetails": "The project stays hidden and we will try again. Details: {left}",
+    "left": "{files} and {rows} are left.",
+    "leftUnknown": "what is left isn't known yet.",
+    "files": { "one": "1 file", "many": "{count} files" },
+    "rows": { "one": "1 database entry", "many": "{count} database entries" },
+    "close": "Close"
   },
   "campaigns": {
     "tab": "{name} – Redthread",
@@ -480,9 +556,18 @@
       "label": "Put this run on the board",
       "decide": "Decide about {name} first",
       "sla": "Say first what the SLA is",
-      "ready": "The board stays as it is until you reconcile.",
+      "missing": "Add the results of the test first",
+      "script": "Choose the main script first",
+      "running": "The run is still being analyzed",
+      "failed": "The analysis failed, so there is nothing to add",
+      "ready": "New cards are added. Those on the board stay as they are.",
       "button": "Put it on the board",
-      "done": "{name} is ready. Reconcile to bring it onto the board."
+      "done": "{name} is ready. Reconcile adds its new cards to the board.",
+      "added": {
+        "one": "1 new card is on the board",
+        "many": "{count} new cards are on the board"
+      },
+      "nothing": "Nothing new. The board stays as it is."
     },
     "numbers": "The run in numbers",
     "state": {
@@ -501,6 +586,127 @@
     }
   },
   "report": {
+    "written": {
+      "about": "Performance tests of {project}.",
+      "summary": {
+        "ranOn": {
+          "one": "We ran {count} test on {date}.",
+          "many": "We ran {count} tests on {date}."
+        },
+        "ranBetween": {
+          "one": "We ran {count} test between {from} and {to}.",
+          "many": "We ran {count} tests between {from} and {to}."
+        },
+        "kept": {
+          "one": "The {count} checked action stayed within the agreed limits.",
+          "many": "All {count} checked actions stayed within the agreed limits."
+        },
+        "broke": {
+          "one": "{broken} of {count} checked action broke an agreed limit: {names}.",
+          "many": "{broken} of {count} checked actions broke an agreed limit: {names}."
+        },
+        "furthest": "{action} was furthest over: {metric} was {value}, and {limit} is allowed.",
+        "causes": {
+          "one": "We found {count} cause: {titles}.",
+          "many": "We found {count} causes: {titles}."
+        }
+      },
+      "how": {
+        "ran": "{run} ran on {date} from {start} to {end}, with up to {users} users.",
+        "ranAlone": "{run} ran on {date} from {start} to {end}, with 1 user.",
+        "ranUnknown": "{run} ran on {date} from {start} to {end}.",
+        "limitsOfAll": "The limits for every action: {limits}.",
+        "limitsOfOne": "The limits for {name}: {limits}.",
+        "method": "Averages and percentiles are exact, over every sample. They come from version {version} of our calculation.",
+        "zone": "All times are in the time zone {zone}.",
+        "actions": "User actions"
+      },
+      "results": {
+        "when": "From {start} to {end}",
+        "during": "From {start} to {end}, during {phase}",
+        "reached": "{when}, {metric} of {request} reached {value}.",
+        "fell": "{when}, {metric} of {request} fell to {value}.",
+        "allowed": "{limit} is allowed.",
+        "failed": {
+          "one": "{count} other request failed as a result.",
+          "many": "{count} other requests failed as a result."
+        },
+        "slowerWithUsers": "{request} became slower with more users, from about {users} on.",
+        "slowerUnknown": "{request} became slower with more users.",
+        "slower": "Compared with {baseline}, {action} was {percent}% slower.",
+        "faster": "Compared with {baseline}, {action} was {percent}% faster.",
+        "tooFew": "{action} had too few samples to judge.",
+        "leftOut": "The time from {start} to {end} is not included in these numbers.",
+        "allActions": "All user actions",
+        "allRequests": "All requests",
+        "within": "{action} > {request}",
+        "over": "Numbers in bold are over an agreed limit."
+      },
+      "finding": {
+        "measured": "{title}: {metric} {value}.",
+        "limit": "{title}: {metric} {value}, and {limit} is allowed.",
+        "usual": "{title}: {metric} {value}, and {normal} is usual.",
+        "others": "It also led to: {titles}."
+      },
+      "fix": {
+        "open": "Not done yet",
+        "status": "Status: {status}.",
+        "effort": "Effort: {effort}.",
+        "fixes": "It fixes: {titles}.",
+        "what": "What",
+        "before": "Before",
+        "after": "After"
+      },
+      "metrics": {
+        "average": "the average",
+        "percentile": "p{percent}",
+        "errors": "the error rate",
+        "throughput": "requests per user"
+      },
+      "limits": {
+        "average": "average {limit}",
+        "percentile": "p{percent} {limit}",
+        "errors": "errors {limit}"
+      },
+      "phases": {
+        "ramp_up": "the ramp-up",
+        "steady": "the steady load",
+        "step": "step {number}",
+        "climb": "the climb",
+        "ramp_down": "the ramp-down"
+      },
+      "amounts": {
+        "millis": "{count} ms",
+        "seconds": "{count} s",
+        "percent": "{count}%"
+      },
+      "list": {
+        "next": ", ",
+        "last": "{names} and {last}",
+        "more": "{names} and {count} more"
+      }
+    },
+    "file": {
+      "open": "Download report",
+      "what": "One Markdown file. It opens in any text editor.",
+      "download": "Download",
+      "cancel": "Cancel",
+      "counting": "Looking for what the client can't see.",
+      "hidden": "Not explained in the client's file, because the client can't see the cards:",
+      "causes": {
+        "one": "{count} confirmed cause",
+        "many": "{count} confirmed causes"
+      },
+      "limits": {
+        "one": "{count} broken limit",
+        "many": "{count} broken limits"
+      },
+      "allExplained": "Nothing confirmed is kept from the client.",
+      "waiting": {
+        "one": "{count} run isn't in the file, because it has no current results.",
+        "many": "{count} runs aren't in the file, because they have no current results."
+      }
+    },
     "title": "Report",
     "tab": "{title} – Redthread",
     "loading": "Opening the report",
@@ -1203,7 +1409,16 @@
       "failed": "Failed after it",
       "action": "1 action",
       "actions": "{count} actions",
+      "more": "{name} and {count} more",
+      "without": "{amount} without what failed after it",
       "someone": "Someone"
+    },
+    "phases": {
+      "ramp_up": "Ramp-up",
+      "steady": "Steady load",
+      "step": "Step",
+      "climb": "Rising load",
+      "ramp_down": "Ramp-down"
     },
     "values": {
       "milliseconds": "{number} ms",
@@ -1260,6 +1475,7 @@
       "tabs": "About this card",
       "you": "You",
       "foundByAi": "Found by AI",
+      "foundByRedthread": "Found by Redthread",
       "suggestedByAi": "Suggested by AI",
       "and": "{people} and {last}",
       "title": "Title",
@@ -1320,13 +1536,22 @@
         "history": "History"
       },
       "why": "Why the AI thinks so",
-      "everyRun": "In every run",
+      "everyRun": "Over each whole run",
       "allowed": "Allowed: {amount}",
       "expected": "Expected: {amount}",
       "over": "outside the limit",
       "failed": "Failed because of it",
       "action": "Action",
       "failures": "Failed requests",
+      "skipped": "Never ran",
+      "without": "{amount} without what failed after it",
+      "affected": "Affected",
+      "phases": {
+        "title": "Where in the run",
+        "phase": "Phase",
+        "from": "From",
+        "to": "To"
+      },
       "change": "What should change",
       "changed": "What changed",
       "what": "What",
@@ -1404,6 +1629,7 @@
         "suggested": "suggested this",
         "accepted": "accepted it",
         "denied": "denied a suggestion about it",
+        "withdrawn": "took a suggestion about it back",
         "edited": "changed the text",
         "confirmed": "confirmed it",
         "ruled_out": "ruled it out: {reason}",
@@ -1421,7 +1647,17 @@
         "changed": "changed it",
         "undone": "took a change back",
         "redone": "did it again",
-        "ai": "AI"
+        "ai": "AI",
+        "redthread": "Redthread",
+        "model": "Model: {model}",
+        "sure": {
+          "low": "Not very sure",
+          "medium": "Fairly sure",
+          "high": "Very sure"
+        },
+        "restsOn": "Because of {cards}",
+        "card": "\"{name}\"",
+        "whyNot": "Why not: {why}"
       },
       "saved": {
         "confirmed": "Confirmed",
@@ -1470,7 +1706,9 @@
     "fan": {
       "label": "Files of {card}",
       "failed": "Failed because of it",
-      "failure": "{count} failed"
+      "failure": "{count} failed",
+      "skipped": "{count} never ran",
+      "because": "Because of it"
     },
     "moved": {
       "card": "Moved",
@@ -1607,7 +1845,7 @@
       "many": "AI, {count} suggestions",
       "connected": "An AI is connected",
       "notConnected": "No AI connected",
-      "how": "Through MCP, with your account. It can suggest, never decide.",
+      "how": "Through MCP, with your account. It suggests, and decides only if you let it.",
       "without": "Everything still works. What you ask waits in line until one connects.",
       "close": "Close",
       "nothing": "Nothing running.",
@@ -1625,12 +1863,16 @@
       "finished": "Finished",
       "disconnect": "See it without an AI",
       "connect": "Connect the AI again",
+      "setUp": "Connect an AI",
       "recheck": "Recheck: {card}",
       "askAbout": "Question: {card}",
       "rechecking": "The AI is rechecking this. Keep working.",
       "asked": "The AI looks for an answer. Keep working.",
-      "waits": "In line until an AI connects",
-      "found": "{card}: {result}"
+      "waits": "In line until an AI takes it",
+      "starts": "Starting",
+      "found": "{card}: {result}",
+      "failed": "No answer. {card}: {result}",
+      "noAnswer": "No answer: {reason}"
     },
     "review": {
       "label": "Suggestions to review",
@@ -1646,7 +1888,49 @@
       "denied": "Denied. The AI won't suggest it again.",
       "done": "All reviewed",
       "left": "Done. {count} left for later.",
-      "stale": "This has changed since the AI looked at it. You can only deny it, and ask again."
+      "stale": "This has changed since the AI looked at it. You can only deny it, and ask again.",
+      "why": {
+        "say": "Say why",
+        "title": "Why not?",
+        "label": "The reason, in one line",
+        "hint": "It goes into the card's history, for your team and for the AI.",
+        "save": "Save",
+        "cancel": "Cancel",
+        "saved": "Saved with your no",
+        "missing": "Write the reason first."
+      },
+      "changes": {
+        "none": "Nothing yet",
+        "notThere": "Not on the board yet",
+        "onBoard": "On the board",
+        "takenOff": "Taken off the board",
+        "part": "Part of \"{problem}\"",
+        "loose": "Loose, no problem",
+        "place": "Where it is now",
+        "moved": "Moved on the board",
+        "together": "Together with \"{name}\"",
+        "runs": "Seen in {runs}",
+        "noRuns": "In no run",
+        "allCounts": "Every minute counts",
+        "leftOut": "{run} is left out from {from} to {to}",
+        "time": "{from} to {to}",
+        "noTime": "No time",
+        "affected": "About {names}",
+        "otherPart": "Another part of the file",
+        "between": "Between {before} and {after}",
+        "start": "the start",
+        "now": "now",
+        "link": "\"{from}\" and \"{to}\"",
+        "apart": "Not connected",
+        "needs": "\"{from}\" depends on the answer to \"{to}\"",
+        "answers": "\"{from}\" answers \"{to}\"",
+        "supports": "\"{from}\" speaks for \"{to}\"",
+        "contradicts": "\"{from}\" speaks against \"{to}\"",
+        "about": "\"{from}\" belongs to \"{to}\"",
+        "noReport": "Not in the report yet",
+        "outOfReport": "Taken out of the report",
+        "client": "The client can see it"
+      }
     },
     "askToShow": {
       "title": "Show \"{card}\" to the client?",
@@ -1673,7 +1957,6 @@
       "how": "Reconcile reads everything again, old and new, and lists what should change. New measurements go straight in. Anything that changes a conclusion waits for you.",
       "files": "The new files",
       "keepWorking": "You can keep working while it runs.",
-      "progress": "Progress",
       "title": "What changed",
       "needOne": "1 needs your decision.",
       "needMany": "{count} need your decision.",
@@ -1688,6 +1971,7 @@
       "yourCall": "Your call",
       "yes": "Accepted",
       "no": "Denied",
+      "withdrawn": "Taken back",
       "rest": "Accept the {count} left",
       "allAccepted": "{count} accepted",
       "whole": "See the whole board",
@@ -1712,7 +1996,10 @@
         "merge": "Merge",
         "file": "File found",
         "reminder": "Reminder",
-        "change": "Change"
+        "change": "Change",
+        "confirm": "Confirm",
+        "answer": "Answer",
+        "remove": "Remove"
       },
       "tags": {
         "idea": "New idea",
@@ -1725,6 +2012,9 @@
         "file": "+1 file",
         "reminder": "Still open",
         "change": "Change?",
+        "confirm": "Confirm?",
+        "answer": "Answer?",
+        "remove": "Remove?",
         "gone": "Gone",
         "again": "Again",
         "new": "New"
@@ -1741,6 +2031,18 @@
       "explainedBy": "Explained by \"{name}\"",
       "andAlso": "and \"{name}\""
     }
+  },
+  "incidents": {
+    "fails": "{name} fails",
+    "moreFail": "{name} and {count} more fail",
+    "slow": "{name} is slow",
+    "moreSlow": "{name} and {count} more are slow",
+    "fewer": "{name} sends fewer requests than usual",
+    "moreFewer": "{name} and {count} more send fewer requests than usual",
+    "errorRate": "errors",
+    "average": "average",
+    "percentile": "p{percent}",
+    "throughput": "requests per user"
   },
   "notFound": {
     "tab": "No page here – Redthread",

@@ -4,6 +4,7 @@ import type { Ref } from "react";
 import type { CampaignBoard } from "../api/board";
 import { fill, text } from "../text/en";
 import { AskToShow } from "../ui/AskToShow";
+import { BeforeAfter } from "../ui/BeforeAfter";
 import { Button } from "../ui/Button";
 import { Icon } from "../ui/Icon";
 import { IconButton } from "../ui/IconButton";
@@ -38,12 +39,12 @@ type Props = {
 
 export function ReviewBar({ campaign, asked, at, all, showButton, ...props }: Props) {
   const { onDecide, onLater, onOpen, onStop } = props;
-  const { what, kind, title, why, publish, stale, card } = asked;
-  const detail = what === "publish" ? detailOf(campaign, card) : null;
+  const { what, kind, title, why, publish, stale, card, change, unchecked } = asked;
+  const detail = what === "publish" && card && !change ? detailOf(campaign, card) : null;
   const { check } = text.board.panel;
   const refused = stale
     ? words.stale
-    : detail?.blocked === "unchecked"
+    : unchecked || detail?.blocked === "unchecked"
       ? check.checkFirst
       : detail?.blocked
         ? check.confirmFirst
@@ -51,7 +52,9 @@ export function ReviewBar({ campaign, asked, at, all, showButton, ...props }: Pr
   const name =
     what === "publish"
       ? fill(askToShow.title, { card: title })
-      : fill(words.idea, { kind: text.board.kinds[kind], title });
+      : kind
+        ? fill(words.idea, { kind: text.board.kinds[kind], title })
+        : title;
   return (
     <section
       aria-label={words.label}
@@ -65,8 +68,8 @@ export function ReviewBar({ campaign, asked, at, all, showButton, ...props }: Pr
         <div aria-live="polite">
           <div className="flex items-start justify-between gap-3">
             <h2 className="flex min-w-0 items-start gap-2 font-semibold wrap-anywhere">
-              <span data-kind-colour={kind} className="kind-ink mt-0.5">
-                <Icon name={what === "publish" ? "eye" : kind} />
+              <span data-kind-colour={kind ?? "note"} className="kind-ink mt-0.5">
+                <Icon name={what === "publish" ? "eye" : (kind ?? "file")} />
               </span>
               {name}
             </h2>
@@ -74,15 +77,19 @@ export function ReviewBar({ campaign, asked, at, all, showButton, ...props }: Pr
               {fill(words.place, { at: String(at), all: String(all) })}
             </span>
           </div>
-          {publish && detail ? (
+          {publish && (detail || change) ? (
             <div className="mt-3">
               <AskToShow
                 words={askToShow}
                 what={
-                  <Shown
-                    detail={detail}
-                    links={shownWith(campaign, card).filter(({ known }) => known)}
-                  />
+                  detail && card ? (
+                    <Shown
+                      detail={detail}
+                      links={shownWith(campaign, card).filter(({ known }) => known)}
+                    />
+                  ) : (
+                    title
+                  )
                 }
                 why={why}
                 impact={publish.impact}
@@ -90,7 +97,14 @@ export function ReviewBar({ campaign, asked, at, all, showButton, ...props }: Pr
               />
             </div>
           ) : (
-            <p className="mt-1.5 text-lg wrap-anywhere">{why}</p>
+            <>
+              {why ? <p className="mt-1.5 text-lg wrap-anywhere">{why}</p> : null}
+              {change ? (
+                <div className="mt-2">
+                  <BeforeAfter {...change} becomes={text.board.reconcile.becomes} />
+                </div>
+              ) : null}
+            </>
           )}
           {refused ? <p className="mt-2 text-symptom">{refused}</p> : null}
         </div>
@@ -127,7 +141,7 @@ export function ReviewBar({ campaign, asked, at, all, showButton, ...props }: Pr
           {words.later}
           <KeyHint>S</KeyHint>
         </Button>
-        <Button onClick={onOpen}>{words.open}</Button>
+        {card ? <Button onClick={onOpen}>{words.open}</Button> : null}
         <span className="ml-auto">
           <IconButton icon="close" label={words.stop} onClick={onStop} />
         </span>

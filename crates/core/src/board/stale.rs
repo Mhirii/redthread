@@ -58,6 +58,12 @@ impl Proposal {
         }
         found
     }
+
+    /// Everything it works on, also what it adds.
+    pub fn subjects(&self) -> Vec<Subject> {
+        let named = self.touches().into_iter().map(|(subject, _)| subject);
+        named.chain(self.ops.iter().filter_map(Op::adds)).collect()
+    }
 }
 
 impl Board {
@@ -173,7 +179,9 @@ impl Op {
             Self::Verify { item } | Self::Publish { item } | Self::SetLevel { item, .. } => {
                 vec![(Subject::from(*item), Need::Same)]
             }
-            Self::DecideProposal { id, .. } => vec![(Subject::Proposal(*id), Need::Exists)],
+            Self::DecideProposal { id, .. }
+            | Self::WithdrawProposal { id }
+            | Self::ExplainNo { id, .. } => vec![(Subject::Proposal(*id), Need::Exists)],
             Self::WriteParagraph {
                 id,
                 section,

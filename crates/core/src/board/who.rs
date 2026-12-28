@@ -4,8 +4,10 @@
 //! both (`keeps_what_a_person_entered`).
 
 use super::entered::{changes_left_out, changes_what_was_checked, replaces_a_persons};
+use super::rules::filled;
 use super::{
-    Actor, Board, Filled, ItemId, Level, NodeId, NodeKind, Op, OpError, Part, Proposal, Visibility,
+    Actor, Board, Filled, ItemId, Level, LinkKind, NodeId, NodeKind, Op, OpError, Part, Proposal,
+    ProposalStatus, TITLE_CHARS, Visibility,
 };
 
 /// The level of a new item when nobody chose one.
@@ -35,10 +37,14 @@ fn writes_directly(board: &Board, actor: &Actor, op: &Op) -> Result<bool, OpErro
 
         Op::AddNode { content, .. } => match content.kind {
             NodeKind::Note => agent,
-            NodeKind::Symptom { .. } => !agent,
+            NodeKind::Symptom { .. } | NodeKind::OpenQuestion { .. } => !agent,
             _ => false,
         },
-        Op::AddProblem { .. } => !agent,
+        Op::AddProblem { .. } | Op::WithdrawProposal { .. } => !agent,
+        // Only to a question of its own.
+        Op::AddLink { to, content, .. } if content.kind == LinkKind::Needs => {
+            same_algorithm(actor, &node(to)?.added.by)
+        }
         Op::SetFindings { id, .. } => {
             node(id)?;
             !agent
@@ -67,6 +73,46 @@ fn writes_directly(board: &Board, actor: &Actor, op: &Op) -> Result<bool, OpErro
         }
         _ => false,
     })
+}
+
+fn same_algorithm(actor: &Actor, other: &Actor) -> bool {
+    match (actor, other) {
+        (Actor::Algorithm { name, .. }, Actor::Algorithm { name: other, .. }) => name == other,
+        _ => false,
+    }
+}
+
+/// An algorithm takes back its own suggestions, whoever started it. It also takes back those that
+/// an AI made for the person who started it, because what it asked the AI for may be off.
+pub(super) fn may_withdraw(actor: &Actor, proposal: &Proposal) -> bool {
+    match (actor, &proposal.actor) {
+        (
+            Actor::Algorithm {
+                started_by: Some(user),
+                ..
+            },
+            Actor::Agent { on_behalf_of, .. },
+        ) => user == on_behalf_of,
+        (actor, author) => same_algorithm(actor, author),
+    }
+}
+
+/// Only the person who said no knows why. An AI says it with its no.
+pub(super) fn may_explain(actor: &Actor, proposal: &Proposal) -> bool {
+    let decided = proposal.decided.as_ref();
+    proposal.status == ProposalStatus::Denied
+        && actor.is_person()
+        && decided.is_some_and(|decided| decided.by == *actor)
+}
+
+/// What an agent says about its model has to be a name.
+pub(super) fn says_who_it_is(actor: &Actor) -> Result<(), OpError> {
+    match actor {
+        Actor::Agent {
+            model: Some(model), ..
+        } => filled(model, TITLE_CHARS),
+        _ => Ok(()),
+    }
 }
 
 fn is_less_visible(

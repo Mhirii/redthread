@@ -70,10 +70,11 @@ The AI gives this in the chat and files it as a request. The engineer publishes 
 **Hidden means never sent.** The server filters in the service layer, so the UI, the API, MCP, live updates, exports and file downloads all follow the same rule. Hiding something in the browser doesn't count. That includes the indirect ways to notice it:
 
 - Counts on evidence stacks, on problems and in "For you" only count what that person can see.
-- The history of a card says who, when and what kind of change, never the change itself. Only the team also reads the reason for ruling it out. It starts with "appeared" for whoever couldn't see the card before.
+- The history of a card says who, when and what kind of change, never the change itself. Only the team also reads the reason for ruling it out, and of a suggestion its model, how sure it was, the cards it rests on and the reason for a no. It starts with "appeared" for whoever couldn't see the card before.
+- A suggestion can rest on a card that others can't see. They get it without that card, on the board, live, in the history and after an undo, and nothing says that one is missing.
 - History and live updates skip hidden changes. Viewers get no position numbers of the board, so there are no gaps to notice.
 - A viewer asking for a hidden item gets the same "not found" as for one that never existed.
-- Red threads are drawn per person from the items they can see. If a step is hidden, the thread runs between the visible ones.
+- Red threads are drawn per person from the items they can see. For a client, a thread across an internal hypothesis runs between the visible cards. See [Red thread](#red-thread).
 - Of a campaign, a viewer gets its name and what is public on its board. They learn of a run only through a public card: its name and type, and its number only when it has no name. The number of any other run would tell how many there are. The limits of a campaign are left out.
 - Whoever stands behind something public, as its author or by checking it, is named to viewers too. So is the day it was added.
 - Viewers get no raw files, SQL or run-wide data, only what is on public cards. Otherwise they could find a hidden problem in the data itself.
@@ -90,14 +91,14 @@ The AI gives this in the chat and files it as a request. The engineer publishes 
 - Making something public is not undoable this way, because someone may have read it. Ctrl+Z skips it, and the item has to be made internal on purpose. Undo never makes anything public: a public card that was removed comes back internal.
 - Undoing a check takes the check away, but the board still remembers that there was one, so an AI can't remove the item. Undoing an accepted link removes the link, and then there is nothing to remember.
 - After a redo, only the redo can be undone, not the first change again.
-- A suggestion leaves nothing to undo. You take it back by denying it. After an undone yes or no it waits again, except a yes to a publish request.
+- A suggestion leaves nothing to undo. You take it back by denying it. After an undone yes, no or withdrawal it waits again, except after a yes to a publish request. The reason for a no is a step of its own.
 
 ## Deleting a project
 
-- **Banish:** the project disappears for everyone and can be brought back for 30 days, set in config. Then it is obliterated.
+- **Banish:** the project disappears for everyone, and open pages of it end. Its admins can bring it back for 30 days (`BANISHED_RETENTION_DAYS`). Then it is obliterated, in the name of the person who banished it. Its name stays taken until then, and what is being read or analyzed is finished.
 - **Obliterate:** gone at once and for good. Admins only, after typing the project's name.
-- Obliterating removes rows, op log, conversations, files and old file versions in S3, Parquet, local caches and queued jobs. A job verifies that nothing is left and reports it.
-- What stays is one line with the project's ID, who did it and when. No name and no content.
+- Obliterating removes rows, op log, conversations, files in S3, Parquet, local caches and queued jobs. A job verifies that nothing is left and reports it. When something is, the project stays hidden and the job tries again. Old file versions stay, so the bucket [must not keep any](../README.md#file-storage).
+- What stays is one line with the project's ID, who did it, when it was asked for and when it was done. No name and no content.
 - Backups made earlier still hold the data until they expire, and the dialog says so. After a restore, the list of obliterated IDs is applied again, so a dead project doesn't come back.
 
 **The words**
@@ -112,12 +113,11 @@ Humour is welcome here, with one rule: the dialog states the facts plainly first
 
 - Done: "Checkout Q3" has been banished. It's somewhere cold, thinking about what it did.
 - Brought back: "Checkout Q3" is back from exile. It doesn't want to talk about it.
-- After 30 days: Nobody came back for "Checkout Q3". It has faded into oblivion.
 
 *Obliterate*
 
 > **Obliterate "Checkout Q3"?**
-> This permanently deletes 12 runs, 214 cards and 8.3 GB of files. It can't be undone. Backups keep a copy until 3 March.
+> This permanently deletes 12 runs, 214 cards and 8.3 GB of files. It can't be undone. Backups keep a copy until they expire.
 > Type the project's name to confirm.
 > [Obliterate it] [Spare it]
 
@@ -142,10 +142,18 @@ If the deletion fails: "Not everything could be deleted. The project stays hidde
 | Root cause | The confirmed origin | One or more | Red, a pin |
 | Recommendation | What to fix | Any | Green, a check |
 | Change | Something changed between runs, e.g. "pool raised to 50" | Between runs | Teal, two arrows |
-| Open question | Something only a person or an agent can answer, or missing evidence to fetch. A dashed card on the board ([script-model.md](script-model.md#asking-the-user)) | Any | Yellow, a question mark |
+| Open question | Something only a person or an agent can answer, or missing evidence to fetch. A dashed card on the board ([script-model.md](script-model.md#asking-the-user)). It can name a run and an element of its script | Any | Yellow, a question mark |
 | Note | Anything else | Any | Grey, lines of text |
 
 Hypothesis status: `open`, `confirmed`, `ruled_out`. Ruling out needs a reason. A root cause is open or confirmed. A card never starts confirmed, and a hypothesis that becomes a root cause, or the other way round, is open again.
+
+**What a symptom holds.** All of it is on the card, so nothing about a hidden card has to be looked up elsewhere.
+
+- Its number and its limit, or what is normal in the same run when no limit was broken. Also the number without the failures it explains, and one value per run.
+- The names of the requests and user actions it is about, and the phases it was in, each with its kind and time range.
+- The failures it explains, each with its name, how many samples failed and how many never ran. A request without a script has a name but no script element.
+
+Only algorithms fill in names, phases and explained failures.
 
 **Time left out of the numbers.** A hypothesis or root cause can name a run and a time range whose results can't be trusted. It counts only while the card is confirmed and not private, because otherwise everyone's numbers would change and nobody else could see why. A person sets it: an AI or algorithm can only suggest it, and no permission lets an AI accept it, because it changes numbers a client reads. For the same reason an AI can't confirm, reopen, remove or make private a card in a way that changes which results count. What it leaves out is in [pipeline.md](pipeline.md).
 
@@ -177,7 +185,19 @@ A red thread is a path of accepted `causes` links from a root cause to a symptom
 
 Example: missing index → pool exhausted → slow checkout.
 
-It is computed from the board, never stored as its own object, so it cannot go stale.
+It is computed from the board, never stored as its own object, so it cannot go stale. `threads` in `core` and `threads.ts` in the browser follow the same rule, and one set of cases checks both.
+
+**A client gets pairs instead of `causes` links.** Beside their board, the page and its live updates hold one sorted list of "from" and "to":
+
+- The public `causes` links between cards that they see.
+- For each thread whose root cause and symptom they see, a pair across the internal hypotheses on the way.
+
+Nothing tells the two apart: not an ID, an author, a reason, the order or the history of a card. The browser draws the client's threads from these pairs.
+
+- Public cards and links count as the client sees them, so an unchecked edit changes nothing. An internal hypothesis counts as it is now, so reopening it takes the thread away.
+- With an internal root cause or symptom there is no thread. A public link between two public cards still shows.
+- An internal link between two public cards stays hidden, and no thread runs along it.
+- **A thread over a private card or link** exists only for its owner. The server never makes a pair across one.
 
 ## Problems
 
@@ -196,7 +216,7 @@ Everything they want to change is a suggestion, except this:
 | Who | Without asking | Accepts suggestions |
 |---|---|---|
 | AI, for a person | Add a note, private unless it says otherwise. Make something less visible, unless that changes which results count. Fill in a sentence, side or time that is still open. Write report text. Deny a suggestion, with the `approve` permission. | Only with the `approve` permission. It can then confirm a hypothesis or root cause, so that v0 works through MCP alone. Never one that publishes or that changes which results count. |
-| Algorithm | Add symptoms and the problems they go in. Update a symptom's measurements. Write report text. | Never |
+| Algorithm | Add symptoms and the problems they go in. Update a symptom's measurements, time, phases and affected requests. Add an open question, and a `needs` link to one of its own. Take back suggestions. Write report text. | Never |
 
 **Neither ever replaces or removes what a person entered,** whatever the permission: not a title, a text, a value, a decision, an answer, a place, a link or a report paragraph. Neither ever removes something a person once checked or published, whatever happened to it since: the board remembers it. Accepting a link counts as checking it. A link that the AI's user can't see still goes with its card, because a refusal would give it away. An AI can't change a checked card or problem either. An algorithm can still update a symptom's measurements, and then a person checks it again. For the rest, an AI suggests it and a person accepts.
 
@@ -205,12 +225,22 @@ Everything they want to change is a suggestion, except this:
 - A place on the board always counts as a person's.
 - An empty field is open again, except a decision: reopening a card is one too.
 
+**Report paragraphs**
+
+- Only the report's own functions write or remove them. The route for changes, suggestions and every MCP tool that changes the board are refused.
+- Each keeps the fixed sentence behind it, as it was when the text was written. A person who writes exactly that sentence gives the paragraph back, and then an algorithm or AI may change it again.
+
 **Suggestions**
 
 - Whoever accepts a suggestion is the author of the change and can undo it. The item also names who suggested it.
 - A suggestion can hold several changes. All of them happen or none.
 - It can't confirm or rule out a card it adds, or change something and then publish it.
 - It goes stale when something it touches is removed or its content changes. Moving a card doesn't count. A stale one has to be made again.
+- It keeps four facts about where it came from: the model, as the agent gives it with its call, how sure its author is (low, medium or high), the cards it rests on, and why someone said no. The history of a card shows them.
+- It rests only on cards that are on the board and that its author can see. A change to one of them doesn't make it stale.
+- The app offers a line for the reason after a no, and only who said no can fill it in. An agent gives the reason with its no.
+- It keeps the position at which it was decided, so that an AI can tell what is new since a no.
+- An algorithm can withdraw a suggestion that still waits: its own, or one from the AI of the person who started it, as when a Reconcile is taken back. That is neither a yes nor a no.
 - Only a person can undo and redo.
 
 ## Time
@@ -218,7 +248,7 @@ Everything they want to change is a suggestion, except this:
 - Every symptom belongs to one run, and evidence to one or none yet. Both have a time range, or none yet.
 - A screenshot's time can come from, in order: a human, the card it was dropped on, the file name, or AI reading the image. It can also stay empty.
 - A node without a time stays on the board with a small "no time" tag, and correlation treats it as weaker.
-- AI can fill an empty time or flag a wrong one. It never overwrites a time set by a human.
+- AI can fill an empty time or flag a wrong one. It never overwrites a time set by a human. New measurements leave such a time alone too.
 
 ## Core schema
 
@@ -244,17 +274,18 @@ IDs are 128 bits, written the way UUIDs are. `core` has small types of its own f
 - `undo` works for every kind of change, because each record holds the parts it replaced. Those never leave the server. Redo is the undo of an undo.
 - `core` fills in who, when and every mark itself. What the caller sends there is ignored, except that it may say a time comes from the data, a file name or another card.
 - `visible_to(board, viewer)`, also a pure function in `core`, gives the board as one person may see it. Every read goes through it. `changes` compares two of those boards, for the open pages.
-- A client gets an item as it was last checked, without what tells how it was made: which AI, whether something was a guess, positions in the log, the file or query behind a drawing, and values of runs that no public card is about. A problem without a public name comes with an empty one.
+- A client gets an item as it was last checked, without what tells how it was made: which AI, whether something was a guess, positions in the log, the file or query behind a drawing, and values of runs that no public card is about. What is normal comes from the symptom's own run, so it stays. A problem without a public name comes with an empty one.
 - `core` believes that `Actor::Person` is a person signed in to the app. Only build one from a browser session, never from an MCP token.
 - The current board is stored next to the op log, in `boards` and `board_records`, so loading never replays everything. One that an older format wrote is replayed from its records.
-- `service` checks what `core` can't know: that the runs and files a change names are in this campaign. A person can't name parts of a script, only algorithms can.
+- `service` checks what `core` can't know: that the runs and files a change names are in this campaign. A person can't name parts of a script or phases, only algorithms can.
 - Every batch has an ID that its sender makes. The same batch sent again is done once.
 
 **The stored format**
 
 - Records are JSON and are never rewritten. Names in them are never changed or reused.
-- Each record carries its format number, now 2. Once the first format is in use, any change raises it, even a new optional field.
-- `read_record` upgrades older records as it reads them, and refuses one that is newer than it knows. So a release first learns to read a new format, and the next one writes it.
+- Each record carries its format number, now 5. Once the first format is in use, any change raises it, even a new optional field.
+- Format 2 added the link `needs`. Format 3 added names, skipped samples, phases, what is normal, and the number without explained failures to symptoms. Format 4 added the model of an agent, how sure a suggestion is, what it rests on, where it was decided, why someone said no, withdrawing, the time, phases and requests that come with new measurements, and the run and script element of an open question. In older records these are empty. Format 5 added the fixed sentence of a report paragraph, and names its scenario instead of giving an ID. In older records the new fields are empty, and an old scenario ID is read as a name.
+- `read_record` upgrades older records as it reads them, and refuses one that is newer than it knows. So a release first learns to read a new format, and the next one writes it. Nobody uses the app yet, so formats 3 and 4 were read and written by the same release.
 - `crates/core/tests/format/` keeps one file per format, with every kind of record and the board they give. A file there is never edited, only a new one added.
 
 **The script types.** Those down to `ResponsePart` are in `script.rs`, the rest in `dependency.rs`:
@@ -431,6 +462,35 @@ pub struct NamedElement {
     pub is_transaction: bool, // a user action in no other one, or a request in none
 }
 
+/// The whole run, or one of its main thread groups.
+pub struct Scenario {
+    pub name: Option<String>, // `None` for the whole run
+    pub actions: u64,         // how many different user actions it has
+    pub share: Option<Ratio>, // of the planned users
+    pub points: Vec<ScenarioPoint>, // of the same samples as `all`
+    pub all: Option<Totals>, // its outermost user actions, or its requests without any
+    pub rows: Vec<ScenarioRow>, // in the order of the script
+}
+
+pub struct ScenarioPoint {
+    pub at: Timestamp, // the start of 10 s
+    pub users: Option<u64>,
+    pub average: Option<Millis>,
+    pub samples: u64,
+    pub failures: u64,
+}
+
+pub struct Totals {
+    pub samples: u64,
+    pub failures: u64,
+    pub average: Millis,
+    pub p90: Millis,
+    pub p95: Millis,
+    pub p99: Millis,
+}
+
+pub struct ScenarioRow { pub of: SampleOf, pub kind: SampleKind, pub totals: Totals, pub broke: Vec<Limit> }
+
 /// What the analysis of a run stores in S3 and the page shows.
 pub struct AnalysisResult {
     pub grouped_by: GroupedBy,
@@ -443,6 +503,7 @@ pub struct AnalysisResult {
     pub main: Option<MainAction>,
     pub judged: Option<Judged>, // `None` until a person confirmed the limits
     pub elements: Vec<NamedElement>, // what has figures or limits, in the order of the script
+    pub scenarios: Vec<Scenario>, // the whole run, then each main thread group
 }
 
 /// A time in which nearly everything failed.

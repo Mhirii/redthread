@@ -1,4 +1,5 @@
-//! What a person says about the script of a run, where the app only guessed or found nothing.
+//! What a person says about the script of a run, where the app only guessed or found nothing. A
+//! token is refused.
 
 use redthread_core::{DependencyId, ElementId, RunId};
 
@@ -16,6 +17,7 @@ impl Service {
         label: &str,
         element: Option<ElementId>,
     ) -> Result<()> {
+        context.session()?;
         self.require_run_role(context, run).await?;
         // Postgres can't store a zero byte.
         if label.len() > LONGEST_LABEL || label.contains('\0') {
@@ -35,6 +37,7 @@ impl Service {
         dependency: DependencyId,
         holds: Option<bool>,
     ) -> Result<()> {
+        context.session()?;
         self.require_run_role(context, run).await?;
         let user = context.user();
         self.store

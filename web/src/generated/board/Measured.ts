@@ -5,4 +5,13 @@ import type { RunId } from "./RunId";
 /**
  * The number on a symptom, its limit, and one value per run for the small line.
  */
-export type Measured = { metric: string, value: Amount, limit: Amount | null, per_run: Array<[RunId, Amount]>, };
+export type Measured = { metric: string, value: Amount, limit: Amount | null, per_run: Array<[RunId, Amount]>, 
+/**
+ * The value without the failures in `consequences`.
+ */
+without_consequences?: Amount | null, 
+/**
+ * What is normal in the same run, when no limit was broken. A client gets it, so what another
+ * run measured never goes here, only into `per_run`.
+ */
+normal?: Amount | null, };

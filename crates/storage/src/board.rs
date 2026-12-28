@@ -15,9 +15,9 @@ use crate::{Result, StorageError, Store};
 
 /// A board that only this change can work on. Dropping it leaves everything as it was.
 pub struct OpenBoard {
-    transaction: Transaction<'static, Postgres>,
-    campaign: Uuid,
-    workspace: Uuid,
+    pub(crate) transaction: Transaction<'static, Postgres>,
+    pub(crate) campaign: Uuid,
+    pub(crate) workspace: Uuid,
     pub board: Board,
 }
 
@@ -51,6 +51,16 @@ fn read_records(records: &[String]) -> Result<Vec<OpRecord>> {
     records
         .collect::<Result<_, _>>()
         .map_err(|_| damaged("change"))
+}
+
+async fn all_records(connection: &mut PgConnection, campaign: Uuid) -> Result<Vec<OpRecord>> {
+    let records: Vec<String> = sqlx::query_scalar(
+        "SELECT record::text FROM board_records WHERE campaign_id = $1 ORDER BY seq",
+    )
+    .bind(campaign)
+    .fetch_all(connection)
+    .await?;
+    read_records(&records)
 }
 
 async fn records_of(
@@ -125,13 +135,8 @@ impl Store {
 
     /// Every change of a board, oldest first.
     pub async fn records(&self, campaign: CampaignId) -> Result<Vec<OpRecord>> {
-        let records: Vec<String> = sqlx::query_scalar(
-            "SELECT record::text FROM board_records WHERE campaign_id = $1 ORDER BY seq",
-        )
-        .bind(Uuid::from_u128(campaign.0))
-        .fetch_all(&self.pool)
-        .await?;
-        read_records(&records)
+        let mut connection = self.pool.acquire().await?;
+        all_records(&mut connection, Uuid::from_u128(campaign.0)).await
     }
 
     /// The emails of everyone who can edit in this campaign's project, and of those who once
@@ -212,6 +217,11 @@ impl OpenBoard {
     /// The newest changes of one person, and of an AI for them, oldest first.
     pub async fn records_of(&mut self, user: UserId) -> Result<Vec<OpRecord>> {
         records_of(&mut self.transaction, self.campaign, user).await
+    }
+
+    /// Every change of the board, oldest first.
+    pub async fn records(&mut self) -> Result<Vec<OpRecord>> {
+        all_records(&mut self.transaction, self.campaign).await
     }
 
     /// The records of a batch and every one after it.
