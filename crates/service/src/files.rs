@@ -67,6 +67,7 @@ impl From<FileRow> for File {
 pub struct Download {
     pub name: String,
     pub size: u64,
+    file: FileId,
     objects: Arc<dyn Objects>,
     key: String,
     first: Option<Bytes>,
@@ -102,7 +103,9 @@ impl Download {
         }
         let data = match self.first.take() {
             Some(first) => first,
-            None => self.read().await?,
+            None => self.read().await.inspect_err(|error| {
+                tracing::warn!(file = %self.file, %error, "a download broke off");
+            })?,
         };
         self.sent += data.len() as u64;
         Ok(Some(data))
@@ -275,6 +278,7 @@ impl Service {
         let mut download = Download {
             name: row.name,
             size: row.size,
+            file,
             objects: Arc::clone(&self.files.objects),
             key: row.object_key,
             first: None,

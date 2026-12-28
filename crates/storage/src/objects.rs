@@ -12,7 +12,9 @@ use bytes::Bytes;
 pub enum ObjectError {
     #[error("the file storage can't be reached")]
     Unavailable,
-    #[error("the file storage refused the request")]
+    #[error(
+        "the file storage refused the request, which can be the bucket or the key in the settings"
+    )]
     Refused,
 }
 

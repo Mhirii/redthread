@@ -44,6 +44,9 @@ impl fmt::Debug for CleanUpWork {
     }
 }
 
+/// A line without a payload sends `null`, which no job accepts.
+const SCHEDULE: &str = "0 * * * * clean_up {}";
+
 #[derive(Serialize, Deserialize)]
 struct CleanUp {}
 
@@ -115,11 +118,27 @@ pub async fn run_worker(
         .shutdown_grace_period(settings.grace)
         .add_extension(clean_up)
         .define_job::<CleanUp>()
-        .with_cron("0 * * * * clean_up")
+        .with_cron(SCHEDULE)
         .map_err(|error| queue_error(&error))?
         .init()
         .await
         .map_err(|error| queue_error(&error))?;
     tracing::info!("worker started");
     worker.run().await.map_err(|error| queue_error(&error))
+}
+
+#[cfg(test)]
+mod tests {
+    use graphile_worker::parse_crontab;
+
+    use super::*;
+
+    #[test]
+    fn the_scheduled_job_can_be_read() {
+        let lines = parse_crontab(SCHEDULE).unwrap();
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0].task_identifier, CleanUp::IDENTIFIER);
+        let payload = lines[0].payload.clone().unwrap();
+        CleanUp::deserialize(payload).unwrap();
+    }
 }

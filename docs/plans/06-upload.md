@@ -455,6 +455,8 @@ Twelve faults were planted by hand, one at a time, and the tests caught each: a 
 
 The code review found no lost or mixed-up data and no wrong access. Fixed: a browser test that couldn't start its server any more, the limit of 8 parts in memory when senders hang up, and the span of a part cut off from its request.
 
+QA on the real program found one serious mistake: **the hourly cleanup never ran**, also not for old sessions since task 2, because its line in the schedule had no payload. Fixed, with a test that reads the real line. Also fixed: a download that breaks off is now in the log, and a refusal of S3 names the settings to look at. Everything else held: uploads continued on another server and after `kill -9`, S3 down, wrong keys, and names in three browsers.
+
 **Decided for Ahmed** while building:
 
 - **A server claims a part in Postgres before sending it to S3.** Otherwise, two copies sent at once could leave S3 and Postgres with a different one, and the upload could never finish. A claim ends after 2 minutes, in case its server died.
