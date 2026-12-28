@@ -3,6 +3,8 @@ import { CARD_WIDTH, PROBLEM_HEAD, STACK_HEIGHT } from "../theme/sizes";
 import { arrange, type Box } from "./arrange";
 import { type CardLook, columnOf, type ProblemLook } from "./look";
 import type { Spot } from "./move";
+import type { Links } from "./threads";
+import type { Scene } from "./wires";
 
 export type Heights = ReadonlyMap<string, number>;
 
@@ -50,4 +52,20 @@ export function layOut(problems: readonly ProblemLook[], heights: Heights): Plac
     }
   }
   return placed;
+}
+
+/** What the threads and links need of it. */
+export function sceneOf(placed: Placed, links: Links, current: string | null): Scene {
+  const problems = new Map(placed.problems.map(({ problem, box }) => [problem.id, box]));
+  const cards = new Map(placed.cards.map((spot) => [spot.id, spot]));
+  const stands = placed.cards.flatMap(({ id, box, height, inProblem, problem }) => {
+    const around = problems.get(problem);
+    return around ? [[id, { box, height, inProblem, problem: around }] as const] : [];
+  });
+  return {
+    ...links,
+    stands: new Map(stands),
+    problemOf: (card) => cards.get(card)?.problem,
+    current,
+  };
 }

@@ -134,10 +134,10 @@ PixiJS and WASM load after the cards are visible.
 
 Done when:
 
-- [ ] A thread appears only when every card on its way is confirmed.
-- [ ] An idle board asks for no frames for five seconds, with threads and in low effects.
-- [ ] With 200 cards and 50 threads, dragging and panning run at 60 fps on this machine, and at 30 fps or more in low effects with the CPU slowed four times. Measured by hand. The old laptop is checked before a release, as `quality.md` says.
-- [ ] Low effects loads neither PixiJS nor WASM, and every feature still works.
+- [x] A thread appears only when every card on its way is confirmed.
+- [x] An idle board asks for no frames for five seconds, with threads and in low effects.
+- [x] With 200 cards and 50 threads, panning and zooming run at 60 fps on this machine, and at 30 fps or more in low effects with the CPU slowed four times. Measured by hand. Dragging a card is measured in 5, which brings it. The old laptop is checked before a release, as `quality.md` says.
+- [x] Low effects loads neither PixiJS nor WASM, and every feature still works.
 
 ### 5. Opened card, evidence, the fan and undo
 
@@ -484,6 +484,28 @@ If the very first script doesn't arrive, the page stays empty: it is the one tha
 
 Also done: a toast no longer covers the field someone types in, and uploading a part of a file has its own time limit.
 
+**4. Red threads.** Checked on 2026-12-28 on macOS. The browser tests are in `web/e2e/threads.spec.mjs`, and run in three browsers.
+
+| Criterion | How it was shown |
+|---|---|
+| A thread only when all is confirmed | `threads.test.ts`: taking back the root cause or the hypothesis takes the red from the whole chain, and every card on every thread of both boards is confirmed |
+| No frames when idle | "an idle board asks for no frames", for five seconds far out and up close, with threads and in low effects |
+| Speed | Below, measured by hand in Chromium on the board with 200 cards and 50 threads |
+| Low effects loads neither | "low effects loads neither PixiJS nor WASM, and is remembered". The tests of the board run in low effects, except for those of the canvas |
+
+Frames per second, on an M1 Max:
+
+| | Panning | Zooming |
+|---|---|---|
+| Threads that hang | 60 | 60 |
+| Low effects, CPU slowed four times | 60 | 37 or more |
+
+The first time that threads show, one frame can take long, while the graphics driver prepares itself. Dragging a card comes with pull request 5, and is measured there.
+
+Two things differ from the list above. Quiet links, and a thread into another problem, are SVG under the cards, as in the drawings. And `wasm-bindgen` turned out not to be needed.
+
+Nothing on the demo boards can be confirmed or moved yet. Until pull requests 5 and 6, the thread that draws itself and sways is on the page of components only.
+
 ## Noticed, not done
 
 - On a Mac, turning a mouse's wheel slowly may move the board instead of zooming. Only a real mouse can tell.
@@ -494,3 +516,6 @@ Also done: a toast no longer covers the field someone types in, and uploading a 
 - `just release` doesn't check that the tag matches the version in `Cargo.toml`, which is still 0.0.0. The About page and `redthread --version` show that number.
 - No task builds the Settings page.
 - The italic of Old Standard TT is in `design/fonts/`, but no style there uses it.
+- With "reduce motion" on in the system, the board starts in low effects. Switched off there, threads hang but still don't move.
+- A thread over a hidden step runs between the visible cards, says `domain.md`. The browser never hears of a hidden step, so the server has to say it.
+- `HANDOFF.md` draws a link between a question and a hypothesis. The rules of `core` have no such link.

@@ -25,8 +25,10 @@ pub fn built_front_end(path: &str) -> Option<Cow<'static, [u8]>> {
 }
 
 /// Nothing inline, nothing from elsewhere, and no page may frame ours. Forms are sent by script,
-/// so the browser never has to send one itself.
-const POLICY: &str = "default-src 'self'; base-uri 'none'; form-action 'none'; \
+/// so the browser never has to send one itself. The board's physics is WASM, which has a permission
+/// of its own. It doesn't allow `eval`.
+const POLICY: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; \
+                      base-uri 'none'; form-action 'none'; \
                       frame-ancestors 'none'; object-src 'none'";
 /// An asset's name holds a hash of its content, so it never changes.
 const FOREVER: &str = "public, max-age=31536000, immutable";

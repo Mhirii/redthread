@@ -24,8 +24,8 @@ import type { BoardNode } from "./nodes";
 
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** `all` is the box around everything. */
-export function useCamera(all: Box) {
+/** `all` is the box around everything. `onLook` hears of every movement. */
+export function useCamera(all: Box, onLook: (view: View) => void) {
   const frame = useRef<HTMLDivElement>(null);
   /** What has the focus and the keys. */
   const canvas = useRef<HTMLDivElement>(null);
@@ -49,6 +49,7 @@ export function useCamera(all: Box) {
 
   /** Everything outside React that follows the camera. */
   const draw = (now: View) => {
+    onLook(now);
     const { width, height } = screen();
     frame.current?.style.setProperty("--label", labelOf(now.zoom).toFixed(3));
     frame.current?.style.setProperty("--pixel", (1 / now.zoom).toFixed(3));

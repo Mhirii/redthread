@@ -23,3 +23,10 @@ export const PART_WAITS = 600_000;
 
 /** A wheel that rested this long starts a new movement. */
 export const WHEEL_PAUSE = 200;
+
+/** How long a red thread takes to draw itself. The same as `speed-thread`. */
+export const THREAD_DRAWS = 1_300;
+
+/** Frames that take this long, so many in a row, mean that the computer can't keep up. After a
+ *  pause it counts from the start. */
+export const SLOW_FRAMES = { each: 40, count: 40, pause: 1_000 } as const;
