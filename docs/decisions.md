@@ -86,7 +86,9 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | The front end's components are tested on a page of their own in real browsers, not in Vitest | Focus, keys and contrast can only be checked in a browser |
 | `@axe-core/playwright` for the accessibility check | MPL-2.0, used as a tool only |
 | Oxlint and Oxfmt, not Biome | Real type-aware checks |
-| `jiff` for time, never `chrono` | Works with sqlx and `ts-rs`, and one time library is enough |
+| `jiff` for time, never `chrono` | Works with sqlx and `ts-rs`, and one time library is enough. `chrono` only exists inside other libraries, such as `object_store`. |
+| `object_store` as the S3 client, behind our own interface | DataFusion uses the same one, and any replica can continue an upload. `rust-s3` fails the licence check, and `aws-sdk-s3` is larger. |
+| A licence exception for `webpki-root-certs` alone | `object_store` names it for WebAssembly only, so it is never compiled into Redthread |
 | `core` has its own small types for IDs and time | `uuid` and `jiff` declare dependencies that do I/O |
 | Rules are checked when a change is made, not when old history is replayed | A stricter rule later must not break an old board |
 | Suggestions are in the op log, and hold a list of changes | Only what is in the log can be undone, and "add this and connect it" is one decision |

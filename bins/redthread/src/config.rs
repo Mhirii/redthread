@@ -4,16 +4,22 @@ use std::net::IpAddr;
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
-use redthread_core::Role;
+use redthread_core::{MAX_PARTS, PART_SIZE, Role};
+
+pub const GB: u64 = 1 << 30;
+/// S3 limits how many parts a file has.
+#[expect(clippy::cast_possible_wrap, reason = "it is 78")]
+const MAX_UPLOAD_GB: i64 = (MAX_PARTS * PART_SIZE / GB) as i64;
 
 #[derive(Parser)]
 #[command(
     version,
     about = "A detective board for performance test results.",
-    after_help = "Two settings are only read from the environment:\n  \
+    after_help = "Some settings are only read from the environment:\n  \
                   DATABASE_URL  Postgres, such as postgres://user:password@host/redthread\n  \
                   JWT_KEY       Signs the access tokens, for server and all. At least 32 random \
-                  characters, the same on every server."
+                  characters, the same on every server.\n  \
+                  S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY  For the file storage"
 )]
 pub struct Cli {
     #[command(subcommand)]
@@ -52,6 +58,25 @@ pub struct Common {
     /// Where to send logs, metrics and traces over OTLP. Nothing is sent when unset.
     #[arg(long, env = "OTEL_EXPORTER_OTLP_ENDPOINT", hide_env_values = true)]
     pub otlp_endpoint: Option<String>,
+    #[command(flatten)]
+    pub storage: Storage,
+}
+
+/// Where uploaded files are kept. Any S3-compatible storage works.
+#[derive(Args)]
+pub struct Storage {
+    /// The address of the storage, such as https://s3.example.com. Amazon's own when unset.
+    #[arg(long, env = "S3_ENDPOINT", hide_env_values = true)]
+    pub s3_endpoint: Option<String>,
+    #[arg(long, env = "S3_REGION", default_value = "us-east-1")]
+    pub s3_region: String,
+    /// It must exist already.
+    #[arg(long, env = "S3_BUCKET")]
+    pub s3_bucket: String,
+    /// Put the bucket in the path of each address. Turn it off for a storage that wants it in the
+    /// host name.
+    #[arg(long, env = "S3_PATH_STYLE", value_parser = clap::value_parser!(bool), num_args = 1, default_value = "true")]
+    pub s3_path_style: bool,
 }
 
 #[derive(Args)]
@@ -68,6 +93,10 @@ pub struct Web {
     /// A JSON file with your own wording for lines of the pages, such as {"login.title": "Welcome"}
     #[arg(long, env = "TEXT_FILE")]
     pub text_file: Option<PathBuf>,
+    /// The biggest JTL file, in GB.
+    #[arg(long, env = "UPLOAD_LIMIT_GB", default_value_t = 5,
+          value_parser = clap::value_parser!(u8).range(1..=MAX_UPLOAD_GB))]
+    pub upload_limit_gb: u8,
 }
 
 #[derive(Args)]
@@ -75,6 +104,10 @@ pub struct Work {
     /// How long ended sessions are kept.
     #[arg(long, env = "SESSION_RETENTION_DAYS", default_value_t = 90)]
     pub session_retention_days: u16,
+    /// How long an unfinished upload waits for its next part before it is deleted.
+    #[arg(long, env = "UPLOAD_RETENTION_DAYS", default_value_t = 7,
+          value_parser = clap::value_parser!(u16).range(1..))]
+    pub upload_retention_days: u16,
     /// How long a worker can stay silent before another one takes its jobs.
     #[arg(long, env = "WORKER_RECOVERY_SECONDS", default_value_t = 300,
           value_parser = clap::value_parser!(u32).range(5..))]

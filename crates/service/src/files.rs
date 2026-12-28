@@ -1,0 +1,292 @@
+use std::fmt;
+use std::sync::Arc;
+use std::time::Duration;
+
+use jiff::SignedDuration;
+use redthread_core::{FileId, FileKind, FileState, RunId, clean_name, part_count, part_length};
+use redthread_storage::{Bytes, FileRow, NewFile, ObjectError, Objects};
+use tracing::Instrument;
+use uuid::Uuid;
+
+use crate::{AuthContext, Result, Run, Service, ServiceError};
+
+/// The biggest JMX. A real one is a few MB at most.
+const JMX_LIMIT: u64 = 50 * 1024 * 1024;
+/// How much of a download is in memory at once.
+const READ_SIZE: u64 = 8 * 1024 * 1024;
+
+/// How long S3 gets to take one part.
+const SEND_TIME: Duration = Duration::from_secs(60);
+/// After this, whoever was sending a part is gone. Longer than anyone can be sending.
+const CLAIM_TIME: SignedDuration = SignedDuration::from_secs(120);
+
+/// Where files go, and how big they can be.
+#[derive(Clone, Debug)]
+pub struct Files {
+    pub objects: Arc<dyn Objects>,
+    pub jtl_limit: u64,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct File {
+    pub id: FileId,
+    pub run: RunId,
+    pub name: String,
+    pub kind: FileKind,
+    pub size: u64,
+    /// The load generator it came from, when there are several.
+    pub injector: Option<String>,
+    pub state: FileState,
+    /// The numbers of the parts still to send.
+    pub missing: Vec<u32>,
+}
+
+impl From<FileRow> for File {
+    fn from(row: FileRow) -> Self {
+        let missing = match row.state {
+            FileState::Uploaded => Vec::new(),
+            FileState::Uploading => (1..=part_count(row.size))
+                .filter_map(|number| u32::try_from(number).ok())
+                .filter(|number| row.parts.binary_search(number).is_err())
+                .collect(),
+        };
+        Self {
+            id: row.id,
+            run: row.run,
+            name: row.name,
+            kind: row.kind,
+            size: row.size,
+            injector: row.injector,
+            state: row.state,
+            missing,
+        }
+    }
+}
+
+/// A file on its way to someone allowed to have it.
+pub struct Download {
+    pub name: String,
+    pub size: u64,
+    file: FileId,
+    objects: Arc<dyn Objects>,
+    key: String,
+    first: Option<Bytes>,
+    sent: u64,
+}
+
+// Without the key and the content.
+impl fmt::Debug for Download {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Download")
+            .field("size", &self.size)
+            .field("sent", &self.sent)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Download {
+    async fn read(&self) -> Result<Bytes, ObjectError> {
+        let end = self.size.min(self.sent + READ_SIZE);
+        let data = self.objects.read(&self.key, self.sent..end).await?;
+        // Anything shorter would end up as a damaged copy, or never end.
+        if data.len() as u64 == end - self.sent {
+            Ok(data)
+        } else {
+            Err(ObjectError::Refused)
+        }
+    }
+
+    /// The next piece, or `None` at the end.
+    pub async fn next(&mut self) -> Result<Option<Bytes>, ObjectError> {
+        if self.sent == self.size {
+            return Ok(None);
+        }
+        let data = match self.first.take() {
+            Some(first) => first,
+            None => self.read().await.inspect_err(|error| {
+                tracing::warn!(file = %self.file, %error, "a download broke off");
+            })?,
+        };
+        self.sent += data.len() as u64;
+        Ok(Some(data))
+    }
+}
+
+impl Service {
+    /// Like a run, a file doesn't exist for a viewer.
+    async fn require_file(&self, context: &AuthContext, file: FileId) -> Result<FileRow> {
+        let row = self.store.file(file).await?.ok_or(ServiceError::NotFound)?;
+        self.hide_unless_editor(context, row.project).await?;
+        Ok(row)
+    }
+
+    /// A run with its files, and what is still missing of each.
+    pub async fn run(&self, context: &AuthContext, run: RunId) -> Result<(Run, Vec<File>)> {
+        self.require_run_role(context, run).await?;
+        let found = self.store.run(run).await?.ok_or(ServiceError::NotFound)?;
+        let files = self.store.files(run).await?;
+        Ok((found.into(), files.into_iter().map(File::from).collect()))
+    }
+
+    pub async fn start_upload(
+        &self,
+        context: &AuthContext,
+        run: RunId,
+        name: &str,
+        size: u64,
+        injector: Option<&str>,
+    ) -> Result<File> {
+        let project = self.require_run_role(context, run).await?;
+        let name = clean_name(name)?;
+        let injector = injector.map(clean_name).transpose()?;
+        let kind = FileKind::of(name).ok_or(ServiceError::UnsupportedFile)?;
+        let limit = match kind {
+            FileKind::Jtl => self.files.jtl_limit,
+            FileKind::Jmx => JMX_LIMIT,
+        };
+        if size == 0 {
+            return Err(ServiceError::EmptyFile);
+        }
+        if size > limit {
+            return Err(ServiceError::FileTooBig);
+        }
+
+        let id = FileId(Uuid::new_v4().as_u128());
+        // Starts with the project, so that everything of a project can be found and deleted.
+        let key = format!("{project}/files/{id}");
+        let upload = self.files.objects.start(&key).await?;
+        let file = NewFile {
+            id,
+            run,
+            name,
+            kind,
+            size,
+            injector,
+            object_key: &key,
+            upload_id: &upload,
+        };
+        let added = self.store.add_file(file, context.user()).await;
+        if !matches!(added, Ok(true)) {
+            // No row will ever lead to it.
+            if let Err(error) = self.files.objects.abandon(&key, &upload).await {
+                tracing::warn!(file = %id, %error, "an upload without a row is left in S3");
+            }
+            added?;
+            return Err(ServiceError::NotFound);
+        }
+        tracing::info!(user = %context.user(), file = %id, "upload started");
+        let row = self.store.file(id).await?;
+        Ok(row.ok_or(ServiceError::NotFound)?.into())
+    }
+
+    /// How many bytes this part must have.
+    pub async fn part_length(
+        &self,
+        context: &AuthContext,
+        file: FileId,
+        number: u32,
+    ) -> Result<u64> {
+        let row = self.require_file(context, file).await?;
+        part_length(row.size, number.into()).ok_or(ServiceError::BadPart)
+    }
+
+    /// Sending a part again changes nothing: the first one stays. `turn` is dropped once the part
+    /// has left the memory, which can be after the sender hung up.
+    pub async fn send_part(
+        &self,
+        context: &AuthContext,
+        file: FileId,
+        number: u32,
+        data: Bytes,
+        turn: impl Send + 'static,
+    ) -> Result<()> {
+        let row = self.require_file(context, file).await?;
+        if part_length(row.size, number.into()) != Some(data.len() as u64) {
+            return Err(ServiceError::BadPart);
+        }
+        if row.state == FileState::Uploaded || row.parts.contains(&number) {
+            return Ok(());
+        }
+        if !self.store.claim_part(file, number, CLAIM_TIME).await? {
+            let now = self.require_file(context, file).await?;
+            let arrived = now.state == FileState::Uploaded || now.parts.contains(&number);
+            return if arrived {
+                Ok(())
+            } else {
+                Err(ServiceError::PartBusy)
+            };
+        }
+        // On its own, so that the claim is settled even when the sender hangs up now.
+        let service = self.clone();
+        let work = async move {
+            let _turn = turn;
+            service.store_claimed_part(row, number, data).await
+        };
+        tokio::spawn(work.instrument(tracing::Span::current()))
+            .await
+            .map_err(|_| ServiceError::Internal("storing a part panicked"))?
+    }
+
+    async fn store_claimed_part(&self, file: FileRow, number: u32, data: Bytes) -> Result<()> {
+        let sending = self
+            .files
+            .objects
+            .send_part(&file.object_key, &file.upload_id, number, data);
+        let sent = tokio::time::timeout(SEND_TIME, sending).await;
+        match sent.unwrap_or(Err(ObjectError::Unavailable)) {
+            Ok(tag) => Ok(self.store.add_part(file.id, number, &tag).await?),
+            Err(error) => {
+                self.store.release_part(file.id, number).await?;
+                Err(error.into())
+            }
+        }
+    }
+
+    /// Puts the parts together. It can be asked again at any point, also after a server died
+    /// halfway, and by two people at once.
+    pub async fn finish_upload(&self, context: &AuthContext, file: FileId) -> Result<File> {
+        let row = self.require_file(context, file).await?;
+        if row.state == FileState::Uploaded {
+            return Ok(row.into());
+        }
+        if row.parts.len() as u64 != part_count(row.size) {
+            return Err(ServiceError::PartsMissing);
+        }
+        let objects = &self.files.objects;
+        let parts = self.store.parts(file).await?;
+        if let Err(error) = objects
+            .finish(&row.object_key, &row.upload_id, &parts)
+            .await
+        {
+            // An earlier try may have got this far without telling Postgres.
+            if objects.size(&row.object_key).await? != Some(row.size) {
+                return Err(error.into());
+            }
+        }
+        if self.store.finish_file(file).await? {
+            tracing::info!(user = %context.user(), %file, "upload finished");
+        }
+        let row = self.store.file(file).await?;
+        Ok(row.ok_or(ServiceError::NotFound)?.into())
+    }
+
+    pub async fn download(&self, context: &AuthContext, file: FileId) -> Result<Download> {
+        let row = self.require_file(context, file).await?;
+        if row.state != FileState::Uploaded {
+            return Err(ServiceError::PartsMissing);
+        }
+        let mut download = Download {
+            name: row.name,
+            size: row.size,
+            file,
+            objects: Arc::clone(&self.files.objects),
+            key: row.object_key,
+            first: None,
+            sent: 0,
+        };
+        // Before the answer starts, so that a failure can still be reported.
+        download.first = Some(download.read().await?);
+        tracing::info!(user = %context.user(), %file, "file downloaded");
+        Ok(download)
+    }
+}

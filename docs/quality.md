@@ -66,6 +66,7 @@ GitHub runs a short, cheap check. The slow work runs locally, so CI fits in half
 - A lint rule that refuses hex colours and arbitrary sizes in components
 - clippy on the whole workspace, all targets, warnings denied, `unwrap` denied outside tests
 - All Rust tests with nextest: units, proptest, insta snapshots, and every synthetic scenario
+- Uploads use an S3 in memory. The storage tests in the heavy set use real ones.
 - The auth test and the leak test
 - `tsc` strict and Vitest. The size of the front end is printed, and never fails
 - Generated TypeScript types match the Rust ones
@@ -85,7 +86,7 @@ A new push cancels the run still going for the same pull request. Changes to doc
 
 - Playwright on Chromium, Firefox and WebKit, in every theme that is built. Playwright's WebKit covers Safari's engine without a Mac.
 - The multi-replica test
-- The storage tests against both S3 implementations
+- The storage tests against both S3 implementations, RustFS and SeaweedFS (`node scripts/storage.mjs`)
 - The idle board test
 - Benchmarks (warning only, see below)
 

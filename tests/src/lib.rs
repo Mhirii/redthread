@@ -2,13 +2,16 @@
 //! Not part of the product.
 #![allow(clippy::unwrap_used, reason = "only tests use this crate")]
 
+mod objects;
+
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
+use std::sync::Arc;
 
 use redthread_api::{PublicUrl, ReplacedText, WebSettings};
 use redthread_core::{Role, WorkspaceId};
-use redthread_service::{Health, JwtKey, Operator, Service};
+use redthread_service::{Files, Health, JwtKey, Operator, Service};
 use redthread_storage::Store;
 use serde_json::Value;
 use sqlx::ConnectOptions;
@@ -16,10 +19,14 @@ use sqlx::postgres::PgConnectOptions;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
+pub use objects::MemoryObjects;
+
 /// The address the servers under test believe they have.
 pub const PUBLIC_URL: &str = "http://test.localhost:4000";
 pub const JWT_KEY: &str = "a key for tests only, nothing to protect";
 pub const PASSWORD: &str = "correct horse battery";
+/// The biggest JTL the servers under test take.
+pub const JTL_LIMIT: u64 = 100 * 1024 * 1024;
 pub const CHROME: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 \
                           (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
 
@@ -43,6 +50,7 @@ pub struct TestServer {
     pub operator: Operator,
     pub service: Service,
     pub store: Store,
+    pub objects: MemoryObjects,
 }
 
 pub async fn store(database: &PgConnectOptions) -> Store {
@@ -55,13 +63,30 @@ pub async fn store(database: &PgConnectOptions) -> Store {
 
 impl TestServer {
     pub async fn start(database: &PgConnectOptions) -> Self {
-        Self::start_with(database, ReplacedText::default()).await
+        Self::start_on(database, MemoryObjects::default(), ReplacedText::default()).await
     }
 
     /// With the lines that an operator replaces.
     pub async fn start_with(database: &PgConnectOptions, text: ReplacedText) -> Self {
+        Self::start_on(database, MemoryObjects::default(), text).await
+    }
+
+    /// A second server on the same Postgres and S3.
+    pub async fn start_another(&self, database: &PgConnectOptions) -> Self {
+        Self::start_on(database, self.objects.clone(), ReplacedText::default()).await
+    }
+
+    async fn start_on(
+        database: &PgConnectOptions,
+        objects: MemoryObjects,
+        text: ReplacedText,
+    ) -> Self {
         let store = store(database).await;
-        let service = Service::new(store.clone(), JwtKey::new(JWT_KEY).unwrap());
+        let files = Files {
+            objects: Arc::new(objects.clone()),
+            jtl_limit: JTL_LIMIT,
+        };
+        let service = Service::new(store.clone(), JwtKey::new(JWT_KEY).unwrap(), files);
         let settings = WebSettings {
             public_url: PublicUrl::parse(PUBLIC_URL, false).unwrap(),
             // The client below plays the proxy, so a test can choose its address.
@@ -82,6 +107,7 @@ impl TestServer {
             operator: Operator::new(store.clone()),
             service,
             store,
+            objects,
         }
     }
 
@@ -176,6 +202,19 @@ impl Client {
     /// Sends one request on its own connection and keeps the cookies of the reply.
     pub async fn send(&mut self, method: &str, path: &str, body: Option<Value>) -> Reply {
         let body = body.map(|body| body.to_string()).unwrap_or_default();
+        self.exchange(method, path, body.as_bytes()).await.0
+    }
+
+    pub async fn send_bytes(&mut self, method: &str, path: &str, body: &[u8]) -> Reply {
+        self.exchange(method, path, body).await.0
+    }
+
+    /// Like `get`, with the body as bytes, since a file need not be text.
+    pub async fn download(&mut self, path: &str) -> (Reply, Vec<u8>) {
+        self.exchange("GET", path, b"").await
+    }
+
+    async fn exchange(&mut self, method: &str, path: &str, body: &[u8]) -> (Reply, Vec<u8>) {
         let mut head = format!(
             "{method} {path} HTTP/1.1\r\nHost: test.localhost:4000\r\nConnection: close\r\n\
              User-Agent: {}\r\nX-Forwarded-For: {}\r\nContent-Length: {}\r\n",
@@ -202,12 +241,15 @@ impl Client {
         }
         let mut stream = TcpStream::connect(self.server).await.unwrap();
         stream
-            .write_all(format!("{head}\r\n{body}").as_bytes())
+            .write_all(&[format!("{head}\r\n").as_bytes(), body].concat())
             .await
             .unwrap();
         let mut answer = Vec::new();
         stream.read_to_end(&mut answer).await.unwrap();
-        let reply = parse(&String::from_utf8(answer).unwrap());
+        let end = answer.windows(4).position(|four| four == b"\r\n\r\n");
+        let content = answer.split_off(end.unwrap() + 4);
+        let head = String::from_utf8(answer).unwrap();
+        let reply = parse(&head, &String::from_utf8_lossy(&content));
         for cookie in &reply.cookies {
             let (name, value) = cookie.split(';').next().unwrap().split_once('=').unwrap();
             if value.is_empty() {
@@ -216,12 +258,11 @@ impl Client {
                 self.cookies.insert(name.to_owned(), value.to_owned());
             }
         }
-        reply
+        (reply, content)
     }
 }
 
-fn parse(answer: &str) -> Reply {
-    let (head, body) = answer.split_once("\r\n\r\n").unwrap();
+fn parse(head: &str, body: &str) -> Reply {
     let mut lines = head.lines();
     let status = lines.next().unwrap().split(' ').nth(1).unwrap();
     let mut reply = Reply {
@@ -230,7 +271,7 @@ fn parse(answer: &str) -> Reply {
         cookies: Vec::new(),
         body: body.to_owned(),
     };
-    for line in lines {
+    for line in lines.filter(|line| !line.is_empty()) {
         let (name, value) = line.split_once(": ").unwrap();
         if name.eq_ignore_ascii_case("set-cookie") {
             reply.cookies.push(value.to_owned());

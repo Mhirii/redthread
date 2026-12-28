@@ -5,6 +5,7 @@
 
 mod auth;
 mod campaigns;
+mod files;
 mod label;
 mod operator;
 mod password;
@@ -18,9 +19,11 @@ use redthread_storage::{StorageError, Store};
 
 pub use auth::{AuthContext, LOGIN_WINDOW, Login, Tokens};
 pub use campaigns::{Campaign, Run};
+pub use files::{Download, File, Files};
 pub use operator::{CleanUpJobs, Operator, OperatorError};
 pub use password::{MIN_PASSWORD_LENGTH, WeakPassword};
 pub use projects::Project;
+pub use redthread_storage::ObjectError;
 pub use sessions::Session;
 pub use token::{ACCESS_LIFETIME, JwtKey, REFRESH_LIFETIME, ShortKey};
 pub use workspaces::Workspace;
@@ -47,6 +50,20 @@ pub enum ServiceError {
     BadName(#[from] BadName),
     #[error("this name is taken")]
     NameTaken,
+    #[error("only JTL and JMX files can be uploaded")]
+    UnsupportedFile,
+    #[error("the file is empty")]
+    EmptyFile,
+    #[error("the file is too big")]
+    FileTooBig,
+    #[error("this isn't a part of the file")]
+    BadPart,
+    #[error("this part is already being sent")]
+    PartBusy,
+    #[error("some parts are missing")]
+    PartsMissing,
+    #[error(transparent)]
+    Files(#[from] ObjectError),
     #[error(transparent)]
     Storage(#[from] StorageError),
     #[error("{0}")]
@@ -60,14 +77,16 @@ pub struct Service {
     store: Store,
     key: JwtKey,
     hasher: password::Hasher,
+    files: Files,
 }
 
 impl Service {
-    pub fn new(store: Store, key: JwtKey) -> Self {
+    pub fn new(store: Store, key: JwtKey, files: Files) -> Self {
         Self {
             store,
             key,
             hasher: password::Hasher::default(),
+            files,
         }
     }
 }
