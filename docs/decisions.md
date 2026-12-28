@@ -158,6 +158,7 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | `just check` needs Docker | Login is tested on a real Postgres |
 | A written and approved plan before any code | Keeps scope tight |
 | Heavy checks run locally, GitHub runs a short set | Limited free CI minutes |
+| On GitHub, the Rust tests run only on `main`, no longer on pull requests | They run locally before a pull request is opened, and didn't fit into its 15 minutes. The catch: a failure that only shows on Linux is seen after the merge. |
 | Before v0, browser tests run only in Chromium, and no speed test runs before a merge | Both cost minutes before every merge, for a tool without users yet |
 | Slower benchmarks warn, they don't fail | A feature may be worth its cost |
 | Only synthetic data in the repo | Potentially sensitive data must never leak |
