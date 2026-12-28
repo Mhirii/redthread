@@ -158,10 +158,10 @@ In ramp-down only errors and SLAs count.
 
 Done when:
 
-- [ ] Login cascade, error burst, outage and pool saturation give exactly the incident of their expected file, with start and end within 60 s. The clean run gives none, with 20 more seeds too.
-- [ ] Forty requests that turn slow at once give one incident with forty names.
-- [ ] Each number in `limits.rs` has a hand-made case on both sides of it.
-- [ ] Any rows give a result, never a crash (property test).
+- [x] Login cascade, error burst, outage and pool saturation give exactly the incident of their expected file, with start and end within 60 s. The clean run gives none, with 20 more seeds too.
+- [x] Forty requests that turn slow at once give one incident with forty names.
+- [x] Each number in `limits.rs` has a hand-made case on both sides of it, except two under "Noticed".
+- [x] Any rows give a result, never a crash (property test).
 
 ### 9. Load, baseline and ramp-up
 
@@ -172,8 +172,8 @@ Done when:
 
 Done when:
 
-- [ ] Load only and regression give exactly what their expected files say, load only with 20 more seeds too.
-- [ ] A hand-written warm-up, a break at a known number of users, and a recovery are each reported, with the users right to one bucket.
+- [x] Load only and regression give exactly what their expected files say, load only with 20 more seeds too.
+- [x] A hand-written warm-up, a break at a known number of users, and a recovery are each reported, with the users right to one bucket.
 - [ ] `just merge-check` shows the time of `analyze` on the 200 MB JTL (`crates/analysis/examples/analyze.rs`, `scripts/benchmark.mjs`).
 
 ### 10. The check on real tests
@@ -194,10 +194,10 @@ Also here:
 
 Done when:
 
-- [ ] Either the check passed, or two rounds were run and `tasks.md` still says "in progress" for task 5, until Ahmed decides.
+- [x] Either the check passed, or two rounds were run and `tasks.md` still says "in progress" for task 5, until Ahmed decides.
 - [ ] The list was made after the output was saved, and Ahmed has it, with the expected files of the five new scenarios. No merge waits for his review.
 - [ ] No commit holds a label, thread group, host, address, company name or measured value from the real files or the report.
-- [ ] The Heimr list is in this plan.
+- [x] The Heimr list is in this plan.
 
 ## Out of scope
 
@@ -272,6 +272,26 @@ The fast set, the PR set and `just merge-check` from [quality.md](../quality.md#
 - **A number that looks like its limit** but is over it is printed as "just over 1 s".
 - **Limits that hold** are one line per transaction. Broken ones get a line for each phase.
 - **At most 10 labels** that fit nothing are listed by name, the most frequent first. The rest is one number.
+- **"A whole phase"** in the rule for incidents means a whole level. A climb between two steps can last only a minute, so a short burst that covers it would be kept apart from others at the same time.
+- **The time of an incident** comes from its other signs when it has any, because the windows of the limits are longer. A limit that is broken for much longer than something else is an incident of its own.
+- **How much a number moves** is also measured from one window to the next, over the whole step. The best part also has at least 5 windows. By the MAD of the best 5 minutes alone, requests with few samples would look slower in most runs without any problem.
+- **An error limit in a window** needs 3 failures too. Otherwise a single one in a quiet minute is an incident. A failure in a user action counts against its limit, although it goes back to a request.
+- **Two minutes within a limit** end an incident of that limit, as two normal windows do for the others.
+- **An outage in which no request alone has 3 failures** in a window is still an incident.
+- **Throughput leaves out windows in which most requests fail.** A server that refuses at once gets many more of them.
+- **A user action that the end of the test cuts off** is left out of the detector, for all measures. The verdict of the whole run still counts it, as JMeter does.
+- **The affected samples** are those of requests. User actions hold the same time again, so they count only when no request is affected.
+- **"At the same number of users"** means windows with 10% more or fewer. If at least half of a slow stretch is also slow for so many users, all of it is the incident. Otherwise only that part is, and the rest is a note.
+- **A step slower than the one before without more users** is an incident, not a note.
+- **A warm-up of response times alone is a note.** With errors or a broken limit it is an incident that says it is a warm-up.
+- **A long stretch that rises with users** only joins others that share half of the longer one. By half of the shorter one, it would take in every spike.
+- **Phases of the baseline are matched by kind and order,** and each worse phase is one incident.
+- **The scripts are compared by the content of their files.**
+- **A request that fails at least half the time even at its best** never worked, so all of it is one incident. Compared with its own best, it came and went.
+- **The error limit of a user action** belongs to the failing request in it. On its own it reached much further, and joined problems that have nothing to do with each other.
+- **When only the user action breaks its limit,** the requests behind it are named with it.
+- **A shift** doesn't end with a ramp-up or climb, because more users follow.
+- **A slower step that is over later,** with at least as many users, is an incident and no note.
 
 ## Evidence
 
@@ -355,13 +375,55 @@ The review and QA each compared it with a program of their own: 60 scenario runs
 | What stops it says what to do | `what_stops_it_says_what_to_do`, `a_file_that_makes_no_sense_says_why` |
 | Runs from folders and by name | `each_folder_is_a_run_and_named_files_are_one` |
 
+**Pull request 8**
+
+| Point | Shown by |
+|---|---|
+| The incidents of the expected files, within 60 s, with their affected requests and consequences | `each_scenario_has_the_incidents_of_its_expected_file`, with 3 seeds each |
+| None in the clean run | `a_clean_run_has_none`, with 24 seeds |
+| Forty slow requests are one incident | `forty_slow_requests_are_one_incident` |
+| Both sides of the numbers for each measure in `limits.rs` | The other tests in `crates/analysis/tests/incidents.rs` |
+| Any rows give an answer | `any_rows_give_an_answer` |
+| Ordinary noise, with few samples too | `ordinary_noise_is_none_however_rare_a_request_is`, `what_gets_slow_and_rare_is_still_found` |
+| Single failures, and failures in a user action | `single_failures_are_neither_an_incident_nor_its_start`, `a_user_action_breaks_its_limit_by_what_fails_in_it` |
+| Outages, long broken limits, a server that refuses at once | `an_outage_is_an_incident_even_with_few_requests`, `a_limit_that_is_broken_much_longer_is_an_incident_of_its_own`, `a_server_that_refuses_at_once_does_not_set_the_usual_throughput` |
+
+**Pull request 9**
+
+| Point | Shown by |
+|---|---|
+| Load only has no incident and no note | `more_load_alone_is_none`, with 24 seeds |
+| The regression shows only against the baseline, and a clean run doesn't | `a_regression_only_shows_against_the_baseline` |
+| Warm-up, break and recovery, with the users | `a_warm_up_ends_while_users_are_added`, `what_breaks_in_the_ramp_up_says_with_how_many_users` |
+| Rises with users, and a real problem next to it | `a_spike_shows_although_more_users_are_slower` |
+| Slower steps, both sides of the numbers | `a_slower_step_is_a_note_only_with_more_users` |
+| The numbers of the comparison, both sides | `the_baseline_is_only_beaten_by_a_clear_difference` |
+| What is printed | `a_run_is_compared_with_the_baseline` |
+| A request that never works is one incident | `what_fails_all_the_time_is_one_incident` |
+| A user action and what failed in it | `a_user_action_is_no_incident_beside_what_failed_in_it` |
+| Notes don't repeat an incident | `what_an_incident_says_is_no_note` |
+
+QA tried made-up runs of its own. It found one problem that was listed as several, the same thing as a note and an incident, and wording that misled. These are fixed. What it found and is left is under "Noticed".
+
+[Heimr](https://pypi.org/project/heimr-ai/) 0.1.0 ran on the login cascade and the full pool, in a container without network. It reports nothing that Redthread misses: totals and percentiles per label, with user actions and requests in one table and a row for each order ID, and a number of anomalies without times. It names no cause, no cascade and no period, and calls both runs failed.
+
+### The check on real tests
+
+It ran twice and didn't pass, so the rules stay as they are until Ahmed decides. The list is in the notes folder of the sessions. The false incidents are within the limit. What a run of these tests has and no incident says:
+
+- **A user action that is over its limit all the time, but runs rarely.** Its own best counts as normal, and a window holds too few samples. The verdict of the run shows it.
+- **Errors spread over several requests,** each with fewer than 3 failures in a window.
+- **Failures that all take the same long time.** No rule looks at how long failures take.
+
 ## Noticed, not done
 
+- **A slow first minute** with too few samples is only seen when it breaks a limit.
+- **A drift of 15% over the whole run** isn't found when the limits are loose.
+- **Rates are cut, not rounded,** when they are printed.
+- **`EDGE` and `NAMED`** in `limits.rs` have no test on both sides. They only decide what is grouped and named.
 - **A failed user action with "Generate parent sample"** stays without a cause when the results don't hold its requests. JMeter seems to leave them out of CSV files. The check on real tests will show whether that matters.
 - **A JTL without thread names** shows a login cascade as an outage, because nothing says which rows needed the login.
 - **A ramp-up of a few users with a minute or more between them** looks like one step per user, by the definition of a level.
 - **Two JTLs of which only one has the active threads** show only the users of that one.
-- **For pull request 8:** a user action that the end of the test cuts off counts its pauses as response time, as in JMeter itself, when it has "Generate parent sample". In 2 of 20 seeds this alone breaks the p90 limit in the last minute of the clean run. The SLA windows have to leave such rows out.
-- **For pull request 8:** a fixed window can begin just before a fault or end just after it, so an incident can be exactly 60 s off.
 - **Two JTLs with the rows of one thread scattered over both** can swap requests of the same name, because each file is matched on its own. Injectors don't write such files.
 - **Labels with a credential in free text,** such as `Authorization: Bearer …` or JSON, keep it. `clean_label` only knows forms like `token=…`.

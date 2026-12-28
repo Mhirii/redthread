@@ -1,15 +1,21 @@
 //! Aggregates, SLA checks and detection. The only crate using DataFusion.
 
+mod baseline;
 mod cascades;
 mod error;
 mod figures;
+mod incidents;
+mod limits;
 mod phases;
 mod read;
 mod rows;
 mod run;
+mod series;
 mod slas;
+mod stretches;
 mod tables;
 
+pub use baseline::Summary;
 pub use error::Error;
 pub use figures::{DefaultMethod, Method};
 pub use rows::{FileRead, RunWriter};

@@ -195,7 +195,7 @@ fn check(limit: Limit, figures: &Figures) -> LimitCheck {
 /// Everything with limits, in the order of the script. The default is for the outermost user
 /// actions, and for requests outside any. An override also reaches what is inside, but then only
 /// its own limits count.
-fn covered(script: &Script, slas: &Slas) -> Vec<(ElementId, Limits)> {
+pub(crate) fn covered(script: &Script, slas: &Slas) -> Vec<(ElementId, Limits)> {
     let mut inside: HashSet<ElementId> = HashSet::new();
     let mut covered = Vec::new();
     // What is around an element comes before it.

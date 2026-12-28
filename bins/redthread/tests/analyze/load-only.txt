@@ -12,6 +12,9 @@ Phases
   09:13:30 to 09:15:20  climb, up to 60 users
   09:15:20 to 09:20:10  step, 60 users
 
+Incidents
+  None.
+
 Limits that hold
   TG_01 - Shoppers > Set cart reference: average 2 ms of 500 ms, p90 3 ms of 800 ms, errors 0% of 1%
   TG_01 - Shoppers > T01_Login: average 277 ms of 500 ms, p90 371 ms of 800 ms, errors 0% of 1%

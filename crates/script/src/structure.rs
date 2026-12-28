@@ -49,6 +49,15 @@ pub struct Script {
 }
 
 impl Script {
+    /// Whether one is anywhere inside the other.
+    pub fn is_inside(&self, one: ElementId, around: ElementId) -> bool {
+        let parent = |id: ElementId| {
+            let element = self.elements.iter().find(|element| element.id == id);
+            element.and_then(|element| element.parent)
+        };
+        std::iter::successors(parent(one), |id| parent(*id)).any(|id| id == around)
+    }
+
     /// Whether JMeter writes rows for the element at this position when it runs. It never does for
     /// a Flow Control Action.
     pub fn has_rows(&self, at: usize) -> bool {

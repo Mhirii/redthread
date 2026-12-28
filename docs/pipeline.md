@@ -145,14 +145,45 @@ Nothing is excluded. Some problems only show during ramp-up: cold caches, slow a
 
 **Detection in v0**
 
-- SLA breach per transaction, over the run and per time window
-- Rolling median and MAD for spikes
-- Error bursts
-- Change points in latency, throughput and error rate
-- Latency against load, to separate "more users" from a real deviation
-- Comparison with the baseline run, when there is one
+One detector finds spikes, bursts and change points, in fixed windows of 30 s. Its numbers are in `crates/analysis/src/limits.rs`.
 
-**Grouping:** breaches that overlap in time become one incident, shown as one symptom node listing the affected transactions. Forty slow requests must not make forty cards. Failures explained by an earlier failure are stacked under it ([script-model.md](script-model.md)).
+- A **step** is a level with the ramp-up or climb before it. The last one also has the climb after it. A run without a level is one step.
+- **Normal** is the rolling median at its best 5 minutes of the step, but at least 5 windows, or half of a shorter step. How much it moves is the scaled MAD of the same windows, or the usual change from one window to the next in the whole step, whichever is more. The best part is also the calmest, so alone it would take ordinary noise for a problem. For errors, the best step counts for all.
+- Two windows in a row beyond the limit begin a stretch, two normal ones end it. It starts at the first window that was already 3 MAD and 20% off, and for errors also 1%.
+- A request that fails at least half the time even at its best never worked. None of that is normal, so it is one incident for all that time.
+
+| What is measured | Beyond the limit |
+|---|---|
+| Median of the samples that worked, per request and user action | 1.5 times normal, and 5 MAD and 50 ms above it. A window needs 10 samples, so it widens to 60 or 120 s, for the whole run or only where the request gets rare. |
+| Their p90 | Twice normal, and 5 MAD and 50 ms above it. A window needs 20 samples. |
+| Errors, without those that go back to another failure | 3 failures and 1%, and either 3 times normal or 20 points above it |
+| Requests per active thread, per thread group | 30% below normal, on levels only. Windows in which most requests fail don't count. |
+| SLA | One window of 60 s over the limit, with 30 samples, and 3 failures for an error limit. Two others in a row end it. |
+
+- An outage in which no request alone has enough failures is an incident too.
+- In ramp-down only errors and SLAs count, because everything else changes there anyway.
+- A user action that the end of the test cuts off is left out. JMeter may count its pauses as response time.
+
+**More users or a real problem**
+
+- A response time that is out of line while there are over 10% more users than at its best is a note, "rises with users". It is an incident when it is also out of line for windows with as many users, 10% more or fewer, or when a limit breaks or errors rise.
+- A step that is 1.5 times and 50 ms slower than the one before is a note too, "slower than the step before". Without over 10% more users, or when it is over in a later step with as many, it is an incident.
+- What begins while users are added and ends before all of them are there is a **warm-up**. What is still there then is a **break**, given with the users at its start, and it recovers when it ends before the step does. A warm-up of response times alone is a note. A broken limit alone doesn't say with how many users it began, because its first window needs too many samples.
+- What an incident lists isn't in a note for the same time.
+
+**Against the baseline**
+
+- Each phase is compared with the same one of the baseline: the first ramp-up with the first ramp-up, the second step with the second step. Elements are matched by the names from the thread group down, because an `ElementId` changes with every edit of the script.
+- Worse is a median that is 20% and 20 ms slower, or an error rate one point higher, with 200 samples on both sides. Each worse phase is one incident.
+- The output says how many requests and user actions could be compared, and which phases couldn't.
+- When the peak users differ by over 10%, the comparison is only for information. The output also says when the scripts differ.
+
+**Grouping:** stretches that share at least half of the shorter one become one incident, shown as one symptom node listing the affected transactions. Forty slow requests must not make forty cards. What lasts for a whole level, give or take a minute at each end and a quarter of it, is only joined with what does too, and a limit that is broken for much longer than something else is an incident of its own. Failures explained by an earlier failure are stacked under it ([script-model.md](script-model.md)).
+
+- The error limit of a user action goes with the failing request in it that explains at least half. It joins nothing and is no incident beside it. Without such a sign, the limit is the incident, and each request with a fifth of the failures is named with it.
+- The worst sign names the incident: errors, then SLA, latency, throughput.
+- Up to 2 minutes is a spike, longer is a burst, and until the end of its phase is a shift. The end of a ramp-up or climb doesn't count, unless the run ends there.
+- First come incidents behind a broken limit of the run, then those that break one for a while, then the rest, each by affected samples.
 
 ## Traps that compile and still give wrong results
 

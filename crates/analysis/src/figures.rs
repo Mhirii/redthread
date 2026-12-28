@@ -146,7 +146,9 @@ impl Counted {
     }
 
     fn figures(self, length: Millis, percentiles: &[Percentile]) -> Figures {
-        let percentiles = percentiles.iter().map(|&one| (one, self.percentile(one)));
+        let percentiles = percentiles
+            .iter()
+            .map(|&one| (one, Millis(nearest_rank(&self.times, self.samples, one))));
         Figures {
             percentiles: percentiles.collect::<BTreeMap<_, _>>(),
             of: self.of,
@@ -157,15 +159,19 @@ impl Counted {
             length,
         }
     }
+}
 
-    /// Nearest rank.
-    fn percentile(&self, percentile: Percentile) -> Millis {
-        let rank = (self.samples * u64::from(percentile.percent())).div_ceil(100);
-        let mut up_to = 0;
-        let reached = self.times.iter().find(|(_, samples)| {
-            up_to += samples;
-            up_to >= rank
-        });
-        Millis(reached.map_or(0, |(elapsed, _)| *elapsed))
-    }
+/// The smallest time that so many of these samples took at most. `times` go from short to long.
+pub(crate) fn nearest_rank<'a>(
+    times: impl IntoIterator<Item = &'a (u64, u64)>,
+    samples: u64,
+    percentile: Percentile,
+) -> u64 {
+    let rank = (samples * u64::from(percentile.percent())).div_ceil(100);
+    let mut up_to = 0;
+    let reached = times.into_iter().find(|(_, samples)| {
+        up_to += samples;
+        up_to >= rank
+    });
+    reached.map_or(0, |(elapsed, _)| *elapsed)
 }

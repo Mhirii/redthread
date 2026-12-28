@@ -8,6 +8,22 @@ Phases
   09:00:00 to 09:02:00  ramp-up, up to 35 users
   09:02:00 to 09:20:10  steady load, 35 users
 
+Incidents
+  1. Over a limit, 09:07:30 to 09:20:00, until the end of the steady load, breaks a limit of the run
+    During: steady load with 35 users
+    TG_01 - Shoppers > T01_Login: average 1.237 s in a minute, limit 500 ms; p90 1.684 s in a minute, limit 800 ms; median 1.22 s, 211 ms at best; p90 1.701 s, 278 ms at best
+    TG_01 - Shoppers > T01_Login > POST /api/session: median 1.237 s, 173 ms at best; p90 1.828 s, 232 ms at best
+    TG_01 - Shoppers > T02_Browse catalogue: average 667 ms in a minute, limit 500 ms; p90 844 ms in a minute, limit 800 ms; median 686 ms, 107 ms at best; p90 880 ms, 132 ms at best
+    TG_01 - Shoppers > T02_Browse catalogue > GET /api/items: median 390 ms, 58 ms at best; p90 601 ms, 82 ms at best
+    TG_01 - Shoppers > T02_Browse catalogue > Get product ${productId}: median 307 ms, 43 ms at best; p90 426 ms, 63 ms at best
+    TG_01 - Shoppers > T03_My account: average 955 ms in a minute, limit 500 ms; p90 1.244 s in a minute, limit 800 ms; median 1.034 s, 150 ms at best; p90 1.244 s, 187 ms at best
+    TG_01 - Shoppers > T03_My account > GET /api/me: median 223 ms, 29 ms at best; p90 297 ms, 38 ms at best
+    TG_01 - Shoppers > T03_My account > GET /api/orders?status=open&page=1: median 874 ms, 120 ms at best; p90 1.08 s, 161 ms at best
+    TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm: average 2.933 s in a minute, limit 1 s; p90 3.705 s in a minute, limit 1.5 s; median 3.048 s, 471 ms at best; p90 4.189 s, 572 ms at best
+    TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > GET /api/items: median 374 ms, 58 ms at best; p90 570 ms, 81 ms at best
+    TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > POST /api/cart/items: median 1.065 s, 149 ms at best; p90 1.406 s, 209 ms at best
+    TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > POST /api/orders/${orderId}/confirm: median 1.654 s, 247 ms at best; p90 2.417 s, 333 ms at best
+
 Broken limits
   TG_01 - Shoppers > T01_Login
     average, limit 500 ms: fails with 705 ms

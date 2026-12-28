@@ -8,19 +8,33 @@ Phases
   09:00:00 to 09:02:00  ramp-up, up to 35 users
   09:02:00 to 09:20:00  steady load, 35 users
 
+Incidents
+  1. Errors, 09:10:00 to 09:13:00, a burst, breaks a limit of the run
+    During: steady load with 35 users
+    TG_01 - Shoppers > T01_Login > POST /api/session: errors 45.161%, 0% at best
+    Failed because of it:
+      TG_01 - Shoppers > T01_Login: 72
+      TG_01 - Shoppers > T03_My account: 72
+      TG_01 - Shoppers > T03_My account > GET /api/me: 72
+      TG_01 - Shoppers > T03_My account > GET /api/orders?status=open&page=1: 72
+      TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm: 72
+      TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > GET /api/items: 72
+      TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > POST /api/cart/items: 72
+      TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > POST /api/orders/${orderId}/confirm: 72
+
 Broken limits
   TG_01 - Shoppers > T01_Login
     errors, limit 1%: fails with 6.451%
       ramp-up, up to 35 users: passes with 0%
       steady load, 35 users: fails with 6.903%
   TG_01 - Shoppers > T03_My account
-    errors, limit 1%: fails with 6.48%
+    errors, limit 1%: fails with 6.48%, 0% without consequences
       ramp-up, up to 35 users: passes with 0%
-      steady load, 35 users: fails with 6.85%
+      steady load, 35 users: fails with 6.85%, 0% without consequences
   TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm
-    errors, limit 1%: fails with 6.545%
+    errors, limit 1%: fails with 6.545%, 0% without consequences
       ramp-up, up to 35 users: passes with 0%
-      steady load, 35 users: fails with 6.889%
+      steady load, 35 users: fails with 6.889%, 0% without consequences
 
 Limits that hold
   TG_01 - Shoppers > Set cart reference: average 2 ms of 500 ms, p90 3 ms of 800 ms, errors 0% of 1%
