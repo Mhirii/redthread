@@ -514,3 +514,90 @@ fn which_run_a_request_is_compared_with() {
         ["Login -> A h: 1/1 0/0", "Script -> A h: 0/0 1/1"]
     );
 }
+
+fn looped(times: &str, children: &[String]) -> String {
+    let count = format!("<stringProp name=\"LoopController.loops\">{times}</stringProp>");
+    element("LoopController", "Loop", &count, children)
+}
+
+#[test]
+fn a_loop_count_from_the_command_line_is_not_the_limit() {
+    let children = [
+        get("Login", "/", &[regex("token", &[])]),
+        looped("${__P(loops,1)}", &[get("A", "/${token}", &[])]),
+    ];
+    let script = script(&[group("G", &children)]);
+    let labels = ["!Login", "!A", "!A", "!A", "Login", "A", "A", "A"];
+    let outcome = run(&script, rows("G 1-1", &labels).as_bytes());
+    assert_eq!(outcome.iterations, [1, 1, 1, 1, 2, 2, 2, 2]);
+    assert_eq!(counts(&script, &outcome), ["Login -> A token: 3/3 0/3"]);
+}
+
+#[test]
+fn a_request_that_renews_what_it_reads() {
+    let next = get("Next", "/${cur}", &[regex("cur", &[])]);
+    let children = [
+        get("Start", "/", &[regex("cur", &[])]),
+        looped("4", &[next]),
+    ];
+    let script = script(&[group("G", &children)]);
+    let failed = ["!Start", "!Next", "Next", "Next", "Next"];
+    let worked = ["Start", "Next", "Next", "!Next", "!Next"];
+    let labels = [failed, failed, worked].concat();
+    let outcome = run(&script, rows("G 1-1", &labels).as_bytes());
+    // Only the first page needs the start.
+    assert_eq!(counts(&script, &outcome), ["Start -> Next cur: 2/2 0/1"]);
+}
+
+/// A Flow Control Action with a script. JMeter writes no row for it.
+fn action(script: &str) -> String {
+    let script = code("JSR223PreProcessor", script);
+    element("TestAction", "Action", "", &[script])
+}
+
+#[test]
+fn a_value_passed_on_without_a_row() {
+    let login = |name| get(name, "/", &[regex("token", &[])]);
+    let pass = || action("vars.put('auth', vars.get('token'))");
+    let children = [
+        element("OnceOnlyController", "Once", "", &[login("Login"), pass()]),
+        element("IfController", "If", "", &[login("Refresh"), pass()]),
+        get("A", "/${auth}", &[]),
+    ];
+    let script = script(&[group("G", &children)]);
+    let labels = ["!Login", "!A", "Refresh", "A", "A", "A"];
+    let found = counts(&script, &run(&script, rows("G 1-1", &labels).as_bytes()));
+    let last = found.iter().filter(|one| one.contains(" -> A "));
+    let last: Vec<&str> = last.map(String::as_str).collect();
+    let expected = ["Login -> A auth: 1/1 0/0", "Refresh -> A auth: 0/0 0/3"];
+    assert_eq!(last, expected);
+}
+
+#[test]
+fn what_already_ran_or_never_has_a_row_is_not_skipped() {
+    let found = |children: &[String], labels: &[&str]| {
+        let script = with_on_error("startnextloop", &[looped("2", children)]);
+        let outcome = run(&script, rows("G 1-1", labels).as_bytes());
+        skipped(&script, &outcome.checked)
+    };
+    let login = || get("Login", "/", &[regex("token", &[])]);
+    let user = || get("A", "/${token}", &[]);
+    let one = |path: &str| BTreeMap::from([(path.to_owned(), 1)]);
+    assert!(found(&[login(), user()], &["Login", "A", "!Login"]).is_empty());
+    assert_eq!(found(&[login(), user()], &["!Login"]), one("G > Loop > A"));
+    // The results have only the parent, so nobody knows about the request in it.
+    let hidden = [login(), parent("T", &[user()])];
+    assert!(found(&hidden, &["Login", "T:T", "!Login"]).is_empty());
+    let labels = ["Login", "T:T", "Login", "T:T", "!Login"];
+    assert_eq!(found(&hidden, &labels), one("G > Loop > T"));
+    let silent = [login(), action("vars.put('auth', vars.get('token'))")];
+    assert!(found(&silent, &["!Login"]).is_empty());
+}
+
+#[test]
+fn a_loop_around_a_mixed_order_starts_it_again() {
+    let mixed = within("RandomOrderController", "", &["A", "B"]);
+    let labels = ["A", "B", "B", "A", "B", "A", "A", "B"];
+    let found = iterations(&[looped("2", &[mixed])], &labels);
+    assert_eq!(found, [1, 1, 1, 1, 2, 2, 2, 2]);
+}

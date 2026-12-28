@@ -16,6 +16,8 @@ pub(crate) struct Flow {
     /// Another order than the script's.
     mixes: bool,
     repeats: Repeats,
+    /// A Flow Control Action. JMeter never writes a row for it.
+    silent: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,12 +33,13 @@ pub(crate) fn flow(element: &Element, variables: &Variables<'_>) -> Flow {
         may_skip,
         mixes,
         repeats,
+        silent: false,
     };
     let class = element.short_class();
     match class {
         "LoopController" => {
             let written = element.text("LoopController.loops").unwrap_or_default();
-            let times = variables.resolve(written);
+            let times = variables.resolve_fixed(written);
             let times = times.and_then(|times| times.trim().parse().ok());
             flow(false, false, times.map_or(Repeats::Unknown, Repeats::Times))
         }
@@ -53,7 +56,10 @@ pub(crate) fn flow(element: &Element, variables: &Variables<'_>) -> Flow {
         | "CriticalSectionController" => flow(false, false, Repeats::Never),
         // Once Only, If, Switch and Throughput, and those of plugins that we don't know.
         name if name.ends_with("Controller") => flow(true, false, Repeats::Never),
-        _ => flow(false, false, Repeats::Never),
+        name => Flow {
+            silent: name == "TestAction",
+            ..flow(false, false, Repeats::Never)
+        },
     }
 }
 
@@ -97,6 +103,10 @@ impl Tree {
     /// Whether `inside` is this element or in it.
     pub(crate) fn holds(&self, at: usize, inside: usize) -> bool {
         (at..=self.ends[at]).contains(&inside)
+    }
+
+    pub(crate) fn is_silent(&self, at: usize) -> bool {
+        self.flows[at].silent
     }
 
     /// Its thread group.

@@ -45,8 +45,8 @@ The thread group's "action after a sampler error" matters too. If it starts the 
 Login fails, the token is empty, and the next thirty requests return 401. The board shows one symptom, "Login failed", with the other thirty stacked under it as consequences.
 
 - Attribute a failure to an earlier one only within the same thread and iteration, and only along a dependency. One exception: a request that doesn't run every time, such as a login in a Once Only Controller, counts with its last run in the thread.
-- The JTL doesn't record the iteration, so infer it from sample order within a thread. A row that comes at or before the previous one in the script starts a new iteration, except when a loop repeats it, or a controller mixes the order and it hasn't run yet. After an error that starts the next loop, so does the next row.
-- Two iterations look like one when nothing in the rows shows where the first ends, as in a script that is only a loop of unknown length.
+- The JTL doesn't record the iteration, so infer it from sample order within a thread. A row that comes at or before the previous one in the script starts a new iteration, except when a loop repeats it, or a controller mixes the order and it hasn't run yet. A loop repeats up to its count. One that the command line can change, as in `${__P(loops,1)}`, counts as unknown. After an error that starts the next loop, so does the next row.
+- Two iterations look like one when nothing in the rows shows where the first ends, as in a script that is only a loop of unknown length, or only an Interleave or Random Controller.
 - Don't attribute when unrelated requests fail at the same time. That looks like a general outage, not a cascade.
 - SLA error rates still use every failed request. Show the rate without consequences next to it, never instead of it.
 
@@ -62,7 +62,7 @@ If the model says B depends on A, the JTL should show B failing right after A fa
 | In at least half, but nearly as often after A succeeded | Not tested, because B fails anyway |
 
 - The counts are kept with the result, for each run. Several JTLs of a run are checked one by one and added up.
-- A run of B is left out when something else set the variable since A ran, or when A failed and left the old value.
+- A run of B is left out when something else set the variable since A ran (B itself too, as when each page gives the address of the next), or when A failed and left the old value.
 - Without the thread column nothing can be checked, and the rows without one are counted.
 
 ## AI step

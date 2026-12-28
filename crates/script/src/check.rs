@@ -11,6 +11,7 @@ use crate::flow::Tree;
 use crate::iterations::Position;
 use crate::matching::Match;
 use crate::structure::Script;
+use crate::uses::Use;
 
 /// Where a row of the results is. Unmatched rows, and those without a thread, have none.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -83,9 +84,17 @@ struct Edge {
     link: Link,
     /// Its source doesn't run in every iteration, so an earlier one counts too.
     any_iteration: bool,
+    /// The reader then gives the variable a new value itself, as with the next page of a list.
+    renews: Option<Renews>,
 }
 
-/// An element that never runs, with the requests that would show that it did.
+#[derive(Clone, Copy)]
+struct Renews {
+    /// Not when it fails.
+    keeps: bool,
+}
+
+/// An element that never runs, with the rows that would show that it did.
 struct Dragged {
     element: usize,
     shown_by: Vec<usize>,
@@ -123,6 +132,8 @@ impl<'a> Checker<'a> {
         let mut readers: HashMap<usize, Vec<usize>> = HashMap::new();
         let mut followed = HashSet::new();
         let mut affected: HashMap<ElementId, Vec<ElementId>> = HashMap::new();
+        let uses: HashMap<ElementId, &Use> =
+            script.uses.iter().map(|one| (one.element, one)).collect();
         for (one, link) in dependencies.list.iter().zip(&dependencies.links) {
             let next = variables.len();
             let variable = *variables.entry((one.to, &one.variable)).or_insert(next);
@@ -138,6 +149,7 @@ impl<'a> Checker<'a> {
                 last,
                 link: *link,
                 any_iteration: tree.may_miss(from, to),
+                renews: uses.get(&one.to).and_then(|to| renews(to, &one.variable)),
             });
         }
         let kinds = script.elements.iter().map(|element| match element.kind {
@@ -253,6 +265,15 @@ impl<'a> Checker<'a> {
         // A transaction that ends belongs to the iteration of what was in it.
         let iteration = state.position.iteration.max(1);
         let mut needs = Vec::new();
+        if self.kinds[at] == Kind::ParentSample {
+            let run = Run {
+                row,
+                iteration,
+                failed,
+                worked: false,
+            };
+            state.runs.insert(at, run);
+        }
         if self.kinds[at] == Kind::Request {
             needs = self.compare(thread, at, failed);
             let state = &mut self.states[thread];
@@ -319,7 +340,11 @@ impl<'a> Checker<'a> {
                     .is_some_and(|run| run.worked || !run.failed)
             };
             let kept = source.failed && edge.link.keeps && (source.worked || others().any(worked));
-            if replaced || kept {
+            let renewed = edge.renews.is_some_and(|own| {
+                runs.get(&at)
+                    .is_some_and(|run| run.row > touched(edge) && !(run.failed && own.keeps))
+            });
+            if replaced || renewed || kept {
                 continue;
             }
             let check = &mut self.checks[one];
@@ -361,13 +386,13 @@ impl<'a> Checker<'a> {
             .iter()
             .filter_map(|one| self.tree.position(one.element))
             // Nobody knows whether these would have run.
-            .filter(|&one| !self.tree.may_miss(one, at))
+            .filter(|&one| !self.tree.may_miss(one, at) && !self.tree.is_silent(one))
             .collect();
         let shown_by = |element: usize| {
-            let inside = all
-                .iter()
-                .copied()
-                .filter(|&one| self.kinds[one] == Kind::Request && self.tree.holds(element, one));
+            let inside = all.iter().copied().filter(|&one| {
+                let is_shown = self.kinds[one] == Kind::Request || one == element;
+                is_shown && self.tree.holds(element, one)
+            });
             inside.collect()
         };
         all.iter()
@@ -377,4 +402,16 @@ impl<'a> Checker<'a> {
             })
             .collect()
     }
+}
+
+/// Whether this request replaces the variable after reading it.
+fn renews(reader: &Use, variable: &str) -> Option<Renews> {
+    let mut own = reader
+        .after
+        .iter()
+        .filter(|set| set.own && set.from.is_empty());
+    let set = own.find(|set| set.gives(variable))?;
+    Some(Renews {
+        keeps: set.keeps && set.variable == variable,
+    })
 }

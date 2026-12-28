@@ -446,3 +446,16 @@ fn too_many_are_counted_and_left_out() {
     let readers: BTreeSet<_> = found.list.iter().map(|one| one.to.0).collect();
     assert_eq!(readers.len(), 250);
 }
+
+#[test]
+fn long_chains_of_scripts_stop_too() {
+    // Each script passes the value of the one before it on.
+    let pass = code("JSR223Sampler", "vars.put('x', vars.get('x'))");
+    let mut children = vec![sets("A", "x")];
+    children.extend(vec![pass; 700]);
+    let script = script(&[group("G", &children)]);
+    let start = std::time::Instant::now();
+    let found = Dependencies::new(&script);
+    assert!(start.elapsed().as_secs() < 10);
+    assert!(found.left_out > 0 && found.list.len() < 100_000);
+}

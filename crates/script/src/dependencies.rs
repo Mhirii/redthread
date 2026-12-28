@@ -37,8 +37,8 @@ pub struct WithoutSource {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Link {
-    /// The last request that touches the value: the source itself, or one whose script passes it
-    /// on.
+    /// The last request with a row that touches the value: the source itself, or one whose script
+    /// passes it on.
     pub last: ElementId,
     /// When the source fails, the reader can still get an old value.
     pub keeps: bool,
@@ -262,7 +262,8 @@ impl<'a> Walk<'a> {
                 // One that loops reads its own value from the time before.
                 if set.own && element != reader {
                     let is_request = self.script.elements[last].kind == ElementKind::Sampler;
-                    let last = if is_request { last } else { element };
+                    let has_row = is_request && !self.tree.is_silent(last);
+                    let last = if has_row { last } else { element };
                     let source = Source {
                         element,
                         guessed,

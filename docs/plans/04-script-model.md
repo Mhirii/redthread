@@ -96,11 +96,11 @@ The JTL has none, so they come from the order of rows in each thread.
 
 - A row whose element comes at or before the previous one in the script starts a new iteration.
 - When the thread group starts the next loop after an error, the row after a failed one starts a new iteration too. Without this, an iteration cut short would swallow the next one when that starts further down, after an If that didn't run its requests.
-- Except inside a loop that holds both, other than the thread group's own. There it is a repeat, up to the number of loops when the JMX gives it.
+- Except inside a loop that holds both, other than the thread group's own. There it is a repeat, up to the number of loops when the JMX gives it. A count that the command line can change is unknown.
 - Except in a controller that mixes the order (Random Order, Random, Interleave), where only an element already seen counts.
 - Rows of transaction controllers are ignored here and take the iteration of their requests. Unmatched rows are ignored. Guessed rows count like matched ones.
 
-**Limit:** two iterations look like one when nothing in the rows shows where the first ends. That happens when a loop of unknown length is the whole script, or when the requests at the start of an iteration don't run because of an If or similar.
+**Limit:** two iterations look like one when nothing in the rows shows where the first ends. That happens when a loop of unknown length, an Interleave or a Random Controller is the whole script, or when the requests at the start of an iteration don't run because of an If or similar.
 
 ### Self-check
 
@@ -318,7 +318,21 @@ Steps 1 to 5 start on task 3's branch. Steps 6 and 7 wait until it is final. One
 - **Scripts made to use up time or memory**: a small file can still take gigabytes or hours while its variables are read. Ahmed's rule: no work on hostile files yet.
 - **AJP requests** get no headers, cookies or defaults from around them.
 - **Other ways to set a variable from a request**, such as a JDBC Request, `${__regexFunction}` and plugins. Their variables are listed as without a source.
+- **A User Defined Variable as fallback** for an extractor without a default: the self-check doesn't know that there was an old value.
 - **Assertions that read a variable** make a request fail when it is missing. The docs only name URL, headers and body.
+
+## Review of steps 6 and 7
+
+By a fresh Opus, 2026-12-28. It broke the code in 12 ways, and the tests caught 8.
+
+**Fixed,** each with a test:
+
+- A loop count such as `${__P(loops,1)}` was taken as exact, so a test started with another count lost its cascades.
+- A request that renews the variable it reads, as with pages, was charged to the first source on every pass.
+- A value passed on in a Flow Control Action was never seen as replaced, because JMeter writes no row for it. It isn't counted as skipped any more either.
+- The four changes that no test caught have one now. A user action whose parent sample did run is no longer counted as skipped.
+
+**Not done:** see [Noticed](#noticed-not-done).
 
 ## Review of steps 1 to 5
 
