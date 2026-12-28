@@ -186,6 +186,7 @@ test("nothing is hard to read on Detective's pages", async ({ page, email }) => 
     await expectAccessible(page);
   }
   await page.goto("/demo/checkout/report");
+  await page.getByRole("button", { name: text.report.empty.write }).click();
   await expect(page.getByRole("article")).toBeVisible();
   await expectAccessible(page);
 });

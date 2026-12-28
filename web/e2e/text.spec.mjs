@@ -92,7 +92,9 @@ test("the About page shows the version and the licences, by keyboard alone", asy
   ).toBeVisible();
 
   const licences = page.getByText("SIL OPEN FONT LICENSE Version 1.1", { exact: false });
-  await expect(licences).toHaveCount(2);
+  // Two of Casebook, and three of the four of Detective. Special Elite has the Apache licence.
+  await expect(licences).toHaveCount(5);
+  await expect(page.locator("summary")).toHaveCount(6);
   await expect(licences.first()).toBeHidden();
   // The page's heading has the focus, and the first licence comes next.
   await tab(page, 1);
@@ -102,7 +104,7 @@ test("the About page shows the version and the licences, by keyboard alone", asy
   await expect(licences.first()).toBeVisible();
   await expectAccessible(page);
 
-  await tab(page, 3);
+  await tab(page, 7);
   await expect(page.getByRole("link", { name: text.about.back })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(heading(page, text.login.title)).toBeVisible();

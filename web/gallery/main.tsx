@@ -190,7 +190,7 @@ function Tokens() {
 function Gallery() {
   return (
     <main className="mx-auto grid max-w-200 gap-6 p-6">
-      <h1 className="title text-2xl">Components</h1>
+      <h1 className="title on-board text-2xl">Components</h1>
       <section aria-label="BoardLink">
         <RouterContextProvider router={router}>
           <BoardLink to="/about">A link on the board</BoardLink>
