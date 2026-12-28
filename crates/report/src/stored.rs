@@ -1,10 +1,12 @@
 //! What a stored report says now: the paragraphs of the board in the place of the sentences that
 //! the writer would write.
 
-use redthread_core::{Board, Op, Paragraph, ParagraphId, ReportVersion};
+use std::collections::BTreeSet;
+
+use redthread_core::{Board, Op, Paragraph, ParagraphId, ReportVersion, RunId};
 
 use crate::paragraphs::write_paragraph;
-use crate::{Place, Report, Sentence, paragraph_ids};
+use crate::{About, Place, Report, Sentence, paragraph_ids};
 
 /// A sentence of the report, and its paragraph once it is stored.
 #[derive(Clone, Copy, Debug)]
@@ -91,4 +93,16 @@ pub fn as_stored(mut report: Report, version: ReportVersion, board: &Board) -> R
         sentence.text = text;
     }
     report
+}
+
+/// The runs that came since the report was written. How each one was tested is always told, so that
+/// sentence tells whether the run is in it.
+pub fn new_runs(said: &[Said], runs: impl Iterator<Item = RunId>) -> BTreeSet<RunId> {
+    let is_new = |run: &RunId| {
+        let about = About::run(*run);
+        said.iter().any(|it| {
+            *it.place == Place::HowWeTested && it.written.about == about && it.stored.is_none()
+        })
+    };
+    runs.filter(is_new).collect()
 }

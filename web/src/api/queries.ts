@@ -64,6 +64,13 @@ export const campaignsQuery = (project: string) =>
 export const campaignQuery = (id: string) =>
   queryOptions({ queryKey: ["campaigns", id], queryFn: async () => api.campaign(id) });
 
+/** Our version. `seq` is how far the board has come. */
+export const campaignReportQuery = (campaign: string, seq: number) =>
+  queryOptions({
+    queryKey: ["campaigns", campaign, "report", seq],
+    queryFn: async () => api.report(campaign, "internal"),
+  });
+
 /** What a client's file leaves without a reason. It changes with the board, so it is never kept. */
 export const unexplainedQuery = (campaign: string) =>
   queryOptions({

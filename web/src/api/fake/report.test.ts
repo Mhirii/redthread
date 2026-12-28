@@ -449,7 +449,9 @@ test("the dialog lists every sentence that the client gets, in the words they ge
     await show(both, ...names);
     const { written } = await both.report.load("client");
     // A recommendation is in the dialog as its card.
-    const onCard = new Set(written?.fixes.map(({ says }) => says && written.sentences[says]?.text));
+    const onCard = new Set(
+      written?.fixes.flatMap(({ says }) => says.map((id) => written.sentences[id]?.text)),
+    );
     const added = (await saidIn()).filter((text) => !before.includes(text) && !onCard.has(text));
     expect(listed.toSorted()).toEqual(added.toSorted());
   }

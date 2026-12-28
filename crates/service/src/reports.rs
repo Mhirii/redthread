@@ -10,8 +10,8 @@ use redthread_core::{
     ReportVersion, Role, Section, change,
 };
 use redthread_report::{
-    Facts, Report, ReportRun, Said, Sight, Wording, Words, as_stored, markdown, updates,
-    what_matters, write,
+    Facts, Report, ReportRun, RunFacts, Said, Sight, WithoutCause, Wording, Words, as_stored,
+    markdown, new_runs, updates, what_matters, without_cause, write,
 };
 use redthread_storage::{RunFiles, RunRow, StoredResult};
 use tracing::{Instrument, info_span};
@@ -51,7 +51,15 @@ pub struct Unexplained {
 /// One version of the report. Without sections, nobody has let it be written yet.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StoredReport {
+    pub title: String,
     pub sections: Vec<StoredSection>,
+    /// Those that it covers.
+    pub runs: Vec<RunFacts>,
+    /// The names of those that came since.
+    pub new_runs: Vec<String>,
+    /// How many sentences an update would write.
+    pub updates: usize,
+    pub without_cause: Vec<WithoutCause>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -236,8 +244,12 @@ impl Service {
             zone: &zone,
         };
         let report = info_span!("write report").in_scope(|| write(&facts, words));
+        let all = Said::all(&report, version, &board);
+        let new = new_runs(&all, measured.runs.iter().map(|it| it.id));
+        let facts = measured.runs.iter().map(|it| RunFacts::of(it, words));
+        let (new_runs, runs): (Vec<_>, Vec<_>) = facts.partition(|it| new.contains(&it.id));
         let mut sections: Vec<StoredSection> = Vec::new();
-        for said in Said::all(&report, version, &board) {
+        for said in all {
             if said.stored.is_none() {
                 continue;
             }
@@ -260,7 +272,14 @@ impl Service {
                 });
             }
         }
-        Ok(StoredReport { sections })
+        Ok(StoredReport {
+            title: report.title.clone(),
+            sections,
+            runs,
+            new_runs: new_runs.into_iter().map(|it| it.name).collect(),
+            updates: updates(&report, version, &board).len(),
+            without_cause: without_cause(&sight, &measured.runs, words),
+        })
     }
 
     /// As one Markdown file. Its times are in this time zone, or in that of the stored report.

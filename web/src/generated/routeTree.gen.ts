@@ -19,6 +19,7 @@ import { Route as ProjectsIndexRouteImport } from './../routes/projects.index'
 import { Route as ProjectsProjectRouteImport } from './../routes/projects.$project'
 import { Route as RunsRunRouteImport } from './../routes/runs.$run'
 import { Route as CampaignsCampaignBoardRouteImport } from './../routes/campaigns.$campaign_.board'
+import { Route as CampaignsCampaignReportRouteImport } from './../routes/campaigns.$campaign_.report'
 import { Route as DemoBoardExportRouteImport } from './../routes/demo.$board_.export'
 import { Route as DemoBoardNewRunRouteImport } from './../routes/demo.$board_.new-run'
 import { Route as DemoBoardReportRouteImport } from './../routes/demo.$board_.report'
@@ -74,6 +75,11 @@ const CampaignsCampaignBoardRoute = CampaignsCampaignBoardRouteImport.update({
   path: '/campaigns/$campaign/board',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CampaignsCampaignReportRoute = CampaignsCampaignReportRouteImport.update({
+  id: '/campaigns/$campaign_/report',
+  path: '/campaigns/$campaign/report',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DemoBoardExportRoute = DemoBoardExportRouteImport.update({
   id: '/demo/$board_/export',
   path: '/demo/$board/export',
@@ -106,6 +112,7 @@ export interface FileRoutesByFullPath {
   '/runs/$run': typeof RunsRunRoute
   '/projects/': typeof ProjectsIndexRoute
   '/campaigns/$campaign/board': typeof CampaignsCampaignBoardRoute
+  '/campaigns/$campaign/report': typeof CampaignsCampaignReportRoute
   '/demo/$board/export': typeof DemoBoardExportRoute
   '/demo/$board/new-run': typeof DemoBoardNewRunRoute
   '/demo/$board/report': typeof DemoBoardReportRoute
@@ -122,6 +129,7 @@ export interface FileRoutesByTo {
   '/runs/$run': typeof RunsRunRoute
   '/projects': typeof ProjectsIndexRoute
   '/campaigns/$campaign/board': typeof CampaignsCampaignBoardRoute
+  '/campaigns/$campaign/report': typeof CampaignsCampaignReportRoute
   '/demo/$board/export': typeof DemoBoardExportRoute
   '/demo/$board/new-run': typeof DemoBoardNewRunRoute
   '/demo/$board/report': typeof DemoBoardReportRoute
@@ -139,6 +147,7 @@ export interface FileRoutesById {
   '/runs/$run': typeof RunsRunRoute
   '/projects/': typeof ProjectsIndexRoute
   '/campaigns/$campaign_/board': typeof CampaignsCampaignBoardRoute
+  '/campaigns/$campaign_/report': typeof CampaignsCampaignReportRoute
   '/demo/$board_/export': typeof DemoBoardExportRoute
   '/demo/$board_/new-run': typeof DemoBoardNewRunRoute
   '/demo/$board_/report': typeof DemoBoardReportRoute
@@ -157,6 +166,7 @@ export interface FileRouteTypes {
     | '/runs/$run'
     | '/projects/'
     | '/campaigns/$campaign/board'
+    | '/campaigns/$campaign/report'
     | '/demo/$board/export'
     | '/demo/$board/new-run'
     | '/demo/$board/report'
@@ -173,6 +183,7 @@ export interface FileRouteTypes {
     | '/runs/$run'
     | '/projects'
     | '/campaigns/$campaign/board'
+    | '/campaigns/$campaign/report'
     | '/demo/$board/export'
     | '/demo/$board/new-run'
     | '/demo/$board/report'
@@ -189,6 +200,7 @@ export interface FileRouteTypes {
     | '/runs/$run'
     | '/projects/'
     | '/campaigns/$campaign_/board'
+    | '/campaigns/$campaign_/report'
     | '/demo/$board_/export'
     | '/demo/$board_/new-run'
     | '/demo/$board_/report'
@@ -206,6 +218,7 @@ export interface RootRouteChildren {
   RunsRunRoute: typeof RunsRunRoute
   ProjectsIndexRoute: typeof ProjectsIndexRoute
   CampaignsCampaignBoardRoute: typeof CampaignsCampaignBoardRoute
+  CampaignsCampaignReportRoute: typeof CampaignsCampaignReportRoute
   DemoBoardExportRoute: typeof DemoBoardExportRoute
   DemoBoardNewRunRoute: typeof DemoBoardNewRunRoute
   DemoBoardReportRoute: typeof DemoBoardReportRoute
@@ -284,6 +297,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CampaignsCampaignBoardRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/campaigns/$campaign_/report': {
+      id: '/campaigns/$campaign_/report'
+      path: '/campaigns/$campaign/report'
+      fullPath: '/campaigns/$campaign/report'
+      preLoaderRoute: typeof CampaignsCampaignReportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/demo/$board_/export': {
       id: '/demo/$board_/export'
       path: '/demo/$board/export'
@@ -326,6 +346,7 @@ const rootRouteChildren: RootRouteChildren = {
   RunsRunRoute: RunsRunRoute,
   ProjectsIndexRoute: ProjectsIndexRoute,
   CampaignsCampaignBoardRoute: CampaignsCampaignBoardRoute,
+  CampaignsCampaignReportRoute: CampaignsCampaignReportRoute,
   DemoBoardExportRoute: DemoBoardExportRoute,
   DemoBoardNewRunRoute: DemoBoardNewRunRoute,
   DemoBoardReportRoute: DemoBoardReportRoute,

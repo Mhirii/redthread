@@ -1,5 +1,5 @@
-/* The report of a campaign, as its editor sees it. Written by hand until the server has it. Times
-   are in milliseconds, and shares go from 0 to 1. */
+/* The report of a campaign, as its editor sees it. `report/real.ts` makes it from what the server
+   has, and `fake/` for the demo. Times are in milliseconds, and shares go from 0 to 1. */
 import type { CardKind } from "../board/look";
 import type { FixStatus } from "../generated/board/FixStatus";
 import type { NodeId } from "../generated/board/NodeId";
@@ -45,6 +45,9 @@ export type View = {
   errors: number[];
   /** What stands out. */
   observed: string[];
+  /** Its sentences, by their ID: what stands out, and what the table comes to. */
+  says: string[];
+  concludes: string | null;
   rows: ResultRow[];
   /** What the table comes to. */
   verdict: string;
@@ -56,8 +59,8 @@ export type RunReport = {
   start: number;
   lasts: number;
   load: string;
-  /** How many actions broke a limit. */
-  over: number;
+  /** How many actions broke a limit. Null without limits. */
+  over: number | null;
   /** Not in any number, because a confirmed card says so. */
   leftOut: { from: number; to: number } | null;
   views: View[];
@@ -81,8 +84,8 @@ export type Fix = {
   title: string;
   status: FixStatus;
   effort: string;
-  /** Null when its card only has a title. */
-  says: string | null;
+  /** Sentences, by their ID. None when its card only has a title. */
+  says: string[];
 };
 
 export type Compared = {
@@ -96,14 +99,15 @@ export type Compared = {
 /** Everything but the sentences themselves, which are listed by their ID. */
 export type Written = {
   title: string;
-  from: number;
-  to: number;
+  /** Null when nothing ran. */
+  from: number | null;
+  to: number | null;
   lead: string;
   stats: { value: string; name: string }[];
   summary: string[];
   how: {
-    says: string;
-    limits: string;
+    says: string[];
+    limits: string[];
     scenarios: { name: string; steps: number; share: number }[];
   };
   runs: RunReport[];

@@ -207,7 +207,7 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 **The report**
 
 - The server writes it and says for every sentence which cards it rests on, which of them changed since, and whether a person wrote it. The page only shows that. What it says is in [report.md](report.md).
-- Until the server has reports, only the demo shows this page: `/demo/checkout/report`. The board leads to it with "Write report". A reload starts over.
+- The page of a real campaign, `/campaigns/{id}/report`, shows its sentences and what they rest on. The demo, `/demo/checkout/report`, has the parts that the server does not have yet. A reload of the demo starts over.
 - Each paragraph is one editable block. It saves when someone leaves it.
 - The version, the run and the scenario are in the address.
 - The server leaves out what the client may not see. What is hidden comes beside the text, for the editor's dashed lines, and never inside it.

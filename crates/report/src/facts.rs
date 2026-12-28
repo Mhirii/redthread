@@ -2,8 +2,8 @@ use std::collections::BTreeSet;
 
 use jiff::tz::TimeZone;
 use redthread_core::{
-    AnalysisResult, Board, NodeId, NodeKind, Outcome, ReportVersion, RunId, RunKind, Slas,
-    TimeWindow,
+    AnalysisResult, Board, NodeId, NodeKind, Outcome, ReportVersion, RunId, RunKind, SampleOf,
+    Slas, TimeWindow,
 };
 
 use crate::findings::findings;
@@ -105,6 +105,96 @@ pub fn what_matters(runs: &[ReportRun], sight: &Sight) -> Vec<ReportRun> {
     } else {
         matters
     }
+}
+
+/// What the page says about a run beside its sentences.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RunFacts {
+    pub id: RunId,
+    pub name: String,
+    /// `None` when nothing ran.
+    pub window: Option<TimeWindow>,
+    /// The most at one time. 0 when the results don't say.
+    pub users: u64,
+    /// How many requests and user actions broke a limit. `None` without limits.
+    pub over: Option<usize>,
+}
+
+impl RunFacts {
+    pub fn of(run: &ReportRun, words: &Words) -> Self {
+        let judged = run.result.judged.as_ref();
+        let over = judged.map(|it| {
+            let broken = it.verdicts.verdicts.iter();
+            let broken = broken.filter(|it| it.run.outcome == Outcome::Broken);
+            broken.map(|it| it.element).collect::<BTreeSet<_>>().len()
+        });
+        let users = run.result.phases.iter().map(|it| it.phase.users).max();
+        Self {
+            id: run.id,
+            name: run.called(words),
+            window: run.window(),
+            users: users.unwrap_or_default(),
+            over,
+        }
+    }
+}
+
+/// A limit that is broken, and that no finding is about.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WithoutCause {
+    /// Of the request or user action.
+    pub name: String,
+    /// The symptom that shows it.
+    pub card: Option<NodeId>,
+}
+
+/// Each name once, in the order of the runs.
+pub fn without_cause(sight: &Sight, runs: &[ReportRun], words: &Words) -> Vec<WithoutCause> {
+    let explained = explained(sight, runs);
+    let mut found: Vec<WithoutCause> = Vec::new();
+    for run in runs {
+        let names = Names::of(&run.result);
+        let verdicts = run
+            .result
+            .judged
+            .iter()
+            .flat_map(|it| &it.verdicts.verdicts);
+        for (at, verdict) in verdicts.enumerate() {
+            let of = SampleOf::Element(verdict.element);
+            let Some(name) = names.clear(&of, &words.report.written.results.within) else {
+                continue;
+            };
+            let is_known = found.iter().any(|it| it.name == name);
+            let is_open =
+                verdict.run.outcome == Outcome::Broken && !explained.contains(&(run.id, at));
+            if is_known || !is_open {
+                continue;
+            }
+            let mut nodes = sight.board.nodes().values();
+            let card = nodes.find(|node| {
+                about(&node.content.kind, run.id)
+                    .is_some_and(|about| names.is_about(verdict.element, &about))
+            });
+            let card = card.map(|it| it.id);
+            found.push(WithoutCause { name, card });
+        }
+    }
+    found
+}
+
+/// The names that a symptom of this run is about. `None` for any other card.
+fn about(kind: &NodeKind, of: RunId) -> Option<BTreeSet<&String>> {
+    let NodeKind::Symptom {
+        run,
+        affected,
+        consequences,
+        ..
+    } = kind
+    else {
+        return None;
+    };
+    let failed = consequences.iter().map(|it| &it.name);
+    (*run == of).then(|| affected.iter().chain(failed).collect())
 }
 
 /// What the file for us explains and the one for the client doesn't. Private cards count in

@@ -7,7 +7,9 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderValue, header};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
-use redthread_core::{BatchId, CampaignId, NodeId, ParagraphId, ReportVersion, Section};
+use redthread_core::{
+    BatchId, CampaignId, NodeId, ParagraphId, ReportVersion, RunId, Section, TimeWindow,
+};
 use redthread_service::{AuthContext, ServiceError, Wording};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -111,7 +113,40 @@ pub(crate) struct WhichReport {
 /// One version of the report as it is stored. Without sections, it isn't written yet.
 #[derive(Serialize, TS)]
 pub(crate) struct ReportPage {
+    title: String,
     sections: Vec<ReportSection>,
+    /// Those that it covers.
+    runs: Vec<ReportedRun>,
+    /// The names of those that came since.
+    new_runs: Vec<String>,
+    /// How many sentences an update would write.
+    updates: usize,
+    /// Limits that are broken and that no finding is about.
+    without_cause: Vec<LimitWithoutCause>,
+}
+
+#[derive(Serialize, TS)]
+pub(crate) struct ReportedRun {
+    #[ts(type = "string")]
+    id: RunId,
+    name: String,
+    /// `None` when nothing ran.
+    #[ts(type = "import(\"./analysis/TimeWindow\").TimeWindow | null")]
+    window: Option<TimeWindow>,
+    /// The most at one time. 0 when the results don't say.
+    #[ts(type = "number")]
+    users: u64,
+    /// How many requests and user actions broke a limit. `None` without limits.
+    over: Option<usize>,
+}
+
+#[derive(Serialize, TS)]
+pub(crate) struct LimitWithoutCause {
+    /// Of the request or user action.
+    name: String,
+    /// The symptom that shows it.
+    #[ts(type = "string | null")]
+    card: Option<NodeId>,
 }
 
 #[derive(Serialize, TS)]
@@ -153,8 +188,25 @@ impl From<redthread_service::StoredReport> for ReportPage {
                 })
                 .collect(),
         });
+        let runs = report.runs.into_iter().map(|it| ReportedRun {
+            id: it.id,
+            name: it.name,
+            window: it.window,
+            users: it.users,
+            over: it.over,
+        });
+        let without_cause = report.without_cause.into_iter();
+        let without_cause = without_cause.map(|it| LimitWithoutCause {
+            name: it.name,
+            card: it.card,
+        });
         Self {
+            title: report.title,
             sections: sections.collect(),
+            runs: runs.collect(),
+            new_runs: report.new_runs,
+            updates: report.updates,
+            without_cause: without_cause.collect(),
         }
     }
 }

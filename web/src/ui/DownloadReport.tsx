@@ -7,6 +7,7 @@ import type { Campaign } from "../generated/Campaign";
 import type { ReportChoices } from "../generated/ReportChoices";
 import { text } from "../text/en";
 import { Button } from "./Button";
+import type { ButtonLook } from "./buttonLook";
 import { ReportFileDialog } from "./ReportFileDialog";
 
 /** Hands a file to the browser, which puts it where downloads go. */
@@ -48,11 +49,14 @@ function OpenDialog({ campaign, onClose }: { campaign: Campaign; onClose: () => 
 }
 
 /** Only for someone who can edit. */
-export function DownloadReport({ campaign }: { campaign: Campaign }) {
+type Props = { campaign: Campaign; look?: ButtonLook };
+
+export function DownloadReport({ campaign, look = "plain" }: Props) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button
+        look={look}
         onClick={() => {
           setOpen(true);
         }}

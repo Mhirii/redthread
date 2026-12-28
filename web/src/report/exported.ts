@@ -12,8 +12,8 @@ export type Length = "every" | "few";
 export function runsFor({ runs, compared }: Written, length: Length): RunReport[] {
   if (length === "every") return runs;
   if (compared) return runs.filter(({ name }) => compared.names.includes(name));
-  const most = Math.max(...runs.map(({ over }) => over));
-  return runs.filter(({ over }) => over === most).slice(0, 1);
+  const most = Math.max(...runs.map(({ over }) => over ?? 0));
+  return runs.filter(({ over }) => (over ?? 0) === most).slice(0, 1);
 }
 
 export const said = ({ sentences }: Written, id: string) => sentences[id]?.text ?? "";
@@ -24,7 +24,7 @@ export const placeOf = ({ runs }: Written, run: RunReport, view: number) =>
 export const seconds = (millis: number | null) =>
   millis === null ? results.none : (millis / 1000).toFixed(2);
 
-export const verdictOf = ({ over }: RunReport) => (over > 0 ? words.notMet : words.clean);
+export const verdictOf = ({ over }: RunReport) => ((over ?? 0) > 0 ? words.notMet : words.clean);
 export const scenarioName = (scenario: string | null, view: number) =>
   scenario === null ? results.all : fill(words.numbered, { number: String(view), name: scenario });
 
@@ -94,8 +94,8 @@ export function markdownOf(written: Written, length: Length, version: Version): 
   const { parts, about, tests } = text.report;
   const head = {
     tests: counted(tests, runs.length),
-    from: dayAndMonth(from),
-    to: day(to),
+    from: dayAndMonth(from ?? 0),
+    to: day(to ?? 0),
     version: "",
   };
   // Only the team needs to be told which one it has.
@@ -112,9 +112,9 @@ export function markdownOf(written: Written, length: Length, version: Version): 
     stats.map(({ value, name }) => `- ${value}: ${name}`).join("\n"),
     ...summary.map((id) => said(written, id)),
     `## ${parts.how}`,
-    said(written, how.says),
+    ...how.says.map((id) => said(written, id)),
     [row([scenario, steps, share]), row(["---", "---:", "---:"]), ...scenarios].join("\n"),
-    said(written, how.limits),
+    ...how.limits.map((id) => said(written, id)),
     `## ${parts.results}`,
     ...runsFor(written, length).flatMap((run) => runText(written, run)),
     ...(compared
@@ -136,7 +136,7 @@ export function markdownOf(written: Written, length: Length, version: Version): 
     ...(fixes.length > 0 ? [`## ${parts.fixes}`] : []),
     fixes
       .map(({ title: name, says }, index) =>
-        `${index + 1}. **${name}** ${says ? said(written, says) : ""}`.trim(),
+        `${index + 1}. **${name}** ${says.map((id) => said(written, id)).join(" ")}`.trim(),
       )
       .join("\n"),
   ]

@@ -2,8 +2,9 @@ import { type ReactNode, type RefObject } from "react";
 
 import type { CampaignBoard } from "../api/board";
 import type { Report, Sentence } from "../api/report";
-import { detailOf, titleOf } from "../board/detail";
+import { type Detail, detailOf, titleOf } from "../board/detail";
 import { EvidenceFile } from "../board/EvidenceFile";
+import { Facts } from "../board/PanelEvidence";
 import { fill, text } from "../text/en";
 import { counted } from "../text/when";
 import { Button } from "../ui/Button";
@@ -34,7 +35,7 @@ function Lines({ lines }: { lines: readonly Line[] }) {
             {onOpen ? (
               <button
                 type="button"
-                // Or Safari\'s Tab key skips it.
+                // Or Safari's Tab key skips it.
                 tabIndex={0}
                 onClick={onOpen}
                 className={`cursor-pointer rounded-s hover:tint-hover ${look}`}
@@ -107,7 +108,7 @@ function News({ report, onUpdate }: { report: Report; onUpdate: () => void }) {
   if (changed > 0) {
     return (
       <Asked title={words.moved} button={button}>
-        {counted(words.movedBy, changed)}
+        {words.movedBy}
       </Asked>
     );
   }
@@ -175,9 +176,12 @@ function Overview({
 function AboutParagraph({
   campaign,
   sentence,
+  isFixed,
   ...actions
-}: { campaign: CampaignBoard; sentence: Sentence } & Actions) {
+}: { campaign: CampaignBoard; sentence: Sentence; isFixed: boolean } & Actions) {
   const { id, rests_on, measured: isMeasured, changed, edited } = sentence;
+  const [only] = rests_on.length === 1 ? rests_on : [];
+  const detail = only ? detailOf(campaign, only) : null;
   return (
     <>
       {changed.length > 0 ? (
@@ -195,8 +199,8 @@ function AboutParagraph({
           {counted(words.restsOnChanged, changed.length)}
         </Asked>
       ) : null}
-      <Quiet>{edited ? words.yours : words.click}</Quiet>
-      {edited ? (
+      {isFixed && !edited ? null : <Quiet>{edited ? words.yours : words.click}</Quiet>}
+      {edited && !isFixed ? (
         <Button
           onClick={() => {
             actions.onUndo(id);
@@ -218,12 +222,37 @@ function AboutParagraph({
                 return [{ id: card, kind, name: titleOf(campaign, card), onOpen }];
               })}
             />
+            {/* Several would push each other away, so those are looked at one by one. */}
+            {detail ? (
+              <div className="mt-3">
+                <Evidence detail={detail} />
+              </div>
+            ) : null}
           </PanelPart>
         ) : (
           <PanelPart title={isMeasured ? words.measured : words.noCard}>
             <Quiet>{isMeasured ? words.measuredWhy : words.noCardWhy}</Quiet>
           </PanelPart>
         )}
+      </div>
+    </>
+  );
+}
+
+/** What a card says, and what was measured for it. */
+function Evidence({ detail }: { detail: Detail }) {
+  const { body, files } = detail;
+  const file = files.find(({ side }) => side === "for") ?? files[0];
+  return (
+    <>
+      <Quiet>{body}</Quiet>
+      {file ? (
+        <div className="my-3 rounded-m border border-border-control bg-surface-file p-3">
+          <EvidenceFile file={file} number={files.indexOf(file) + 1} small />
+        </div>
+      ) : null}
+      <div className="mt-4">
+        <Facts detail={detail} />
       </div>
     </>
   );
@@ -236,16 +265,9 @@ function AboutCard({
 }: { campaign: CampaignBoard; card: string } & Actions) {
   const detail = detailOf(campaign, card);
   if (!detail) return <Quiet>{words.goneCard}</Quiet>;
-  const { body, files } = detail;
-  const file = files.find(({ side }) => side === "for") ?? files[0];
   return (
     <>
-      <Quiet>{body}</Quiet>
-      {file ? (
-        <div className="my-3 rounded-m border border-border-control bg-surface-file p-3">
-          <EvidenceFile file={file} number={files.indexOf(file) + 1} small />
-        </div>
-      ) : null}
+      <Evidence detail={detail} />
       <Button
         look="main"
         onClick={() => {
@@ -278,11 +300,13 @@ type Props = {
   sentence: string | null;
   heading: RefObject<HTMLHeadingElement | null>;
   onClient: ClientActions;
+  /** Nothing in the text can be changed. */
+  isFixed: boolean;
 } & Actions;
 
 /** What the text rests on, and what the editor has to know about it. */
 export function Beside(props: Props) {
-  const { campaign, report, card, sentence, heading, onClient, ...actions } = props;
+  const { campaign, report, card, sentence, heading, onClient, isFixed, ...actions } = props;
   const chosen = sentence === null ? undefined : report.written?.sentences[sentence];
   const kind = card ? kindOf(campaign, card) : null;
   return (
@@ -309,7 +333,13 @@ export function Beside(props: Props) {
       {card ? (
         <AboutCard campaign={campaign} card={card} {...actions} />
       ) : chosen ? (
-        <AboutParagraph key={chosen.id} campaign={campaign} sentence={chosen} {...actions} />
+        <AboutParagraph
+          key={chosen.id}
+          campaign={campaign}
+          sentence={chosen}
+          isFixed={isFixed}
+          {...actions}
+        />
       ) : report.client ? (
         <>
           {report.newRuns.length > 0 ? <News report={report} onUpdate={actions.onUpdate} /> : null}

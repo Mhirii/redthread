@@ -23,6 +23,7 @@ import type { NewUpload } from "../generated/NewUpload";
 import type { Project } from "../generated/Project";
 import type { ReadSla } from "../generated/ReadSla";
 import type { ReportChoices } from "../generated/ReportChoices";
+import type { ReportPage } from "../generated/ReportPage";
 import type { Run } from "../generated/Run";
 import type { RunAnalysis } from "../generated/RunAnalysis";
 import type { RunFile } from "../generated/RunFile";
@@ -37,6 +38,7 @@ import type { TokenSettings } from "../generated/TokenSettings";
 import type { Unexplained } from "../generated/Unexplained";
 import type { Workspace } from "../generated/Workspace";
 import { READING_WAITS } from "../theme/times";
+import type { WriteReport } from "../generated/WriteReport";
 import { type Client, read } from "./client";
 import type { Reading } from "./evidence";
 import type { BanishedProject } from "../generated/BanishedProject";
@@ -124,6 +126,13 @@ export function createApi(client: Client) {
       const answer = await client("GET", `/api/campaigns/${of(campaign)}/report.md?${chosen}`);
       return answer.blob();
     },
+    report: async (campaign: string, version: ReportChoices["version"]) =>
+      read<ReportPage>(
+        await client("GET", `/api/campaigns/${of(campaign)}/report?version=${version}`),
+      ),
+    /** The first time and for each update. */
+    writeReport: async (campaign: string, body: WriteReport) =>
+      read<Changed>(await client("POST", `/api/campaigns/${of(campaign)}/report`, body)),
     unexplained: async (campaign: string) =>
       read<Unexplained>(await client("GET", `/api/campaigns/${of(campaign)}/report/unexplained`)),
     runs: async (campaign: string) =>

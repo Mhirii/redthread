@@ -133,7 +133,9 @@ export function Fixes({ written: { fixes, sentences }, client, editing }: Props)
               <h4 className="text-lg font-semibold wrap-anywhere">{fix.title}</h4>
               <span className="text-sm text-ink-muted">{stateOf(fix)}</span>
             </div>
-            {fix.says ? <ReportParagraph sentence={sentences[fix.says]} {...editing} /> : null}
+            {fix.says.map((id) => (
+              <ReportParagraph key={id} sentence={sentences[id]} {...editing} />
+            ))}
           </div>
         </li>
       ))}

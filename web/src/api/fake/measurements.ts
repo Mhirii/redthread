@@ -460,6 +460,8 @@ function viewOf(
       : `The test ran ${when}, with up to ${count(users)} users.`,
     ...linesOf(run, scenario, leftOut, sum),
     observed,
+    says: [],
+    concludes: null,
     rows,
     verdict: verdictOf(rows, known ? "steps" : "actions", leftOut ? LEFT_OUT[says] : ""),
   };

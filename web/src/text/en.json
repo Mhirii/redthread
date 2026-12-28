@@ -725,6 +725,7 @@
       "many": "{count} tests"
     },
     "about": "{tests}, {from} to {to}. {version}",
+    "aboutDay": "{tests}, {to}. {version}",
     "empty": {
       "title": "No report yet",
       "what": "It gets written from the board: {causes}, {fixes} and {runs}. Open ideas stay on the board.",
@@ -819,10 +820,7 @@
       "newRuns": "New runs are not in here yet",
       "covers": "The report covers {covered} runs, the board has {all}.",
       "moved": "The board moved on",
-      "movedBy": {
-        "one": "{count} card changed since this was written.",
-        "many": "{count} cards changed since this was written."
-      },
+      "movedBy": "The board says something else than the report by now.",
       "update": "Update the report",
       "own": {
         "one": "{count} paragraph in your own words. An update won't touch it.",

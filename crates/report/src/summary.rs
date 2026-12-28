@@ -189,7 +189,7 @@ pub(crate) fn how_we_tested(facts: &Facts, words: &Words) -> Section {
         let values = values
             .each_ref()
             .map(|(name, value)| (*name, value.as_str()));
-        say(About::kind("run").with(run.id), fill(line, &values));
+        say(About::run(run.id), fill(line, &values));
     }
     if let Some(limits) = facts.limits {
         let list = |limits: &Limits| {

@@ -1,0 +1,113 @@
+/* The report of a real campaign as a page, from the login cascade. */
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+import {
+  button,
+  choose,
+  expect,
+  expectAccessible,
+  heading,
+  openRun,
+  test,
+  text,
+} from "./fixtures.mjs";
+
+const words = text.report;
+const { put, sla } = text.results;
+const scenario = (what) =>
+  readFileSync(path.join(process.env.E2E_SCENARIOS, "login-cascade", what));
+const file = (name) => ({ name, mimeType: "text/plain", buffer: scenario(name) });
+
+const CAUSE = "The session store is full";
+const WHY = "Every login waits for a free place in the session store.";
+
+test.use({ viewport: { width: 1440, height: 900 }, contextOptions: { reducedMotion: "reduce" } });
+
+/** The board with the login that fails, and the cause that someone confirmed for it. */
+async function explained(page, email) {
+  const run = await openRun(page, email);
+  await choose(page, file("script.jmx"), file("results.jtl"));
+  await expect(page.getByText(put.sla)).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel(sla.fields.average).fill("1000");
+  await page.getByLabel(sla.fields.p90).fill("2000");
+  await page.getByLabel(sla.fields.failed).fill("1");
+  await button(page, sla.save).click();
+  await expect(page.getByText(put.ready)).toBeVisible({ timeout: 20_000 });
+  await button(page, put.button).click();
+  await expect(page).toHaveURL(/\/campaigns\/[^/]+\/board/u);
+  const cards = page.locator(".react-flow .card");
+  await expect(cards).toHaveCount(1);
+
+  const [, campaign] = /campaigns\/([^/]+)\/board/u.exec(page.url());
+  const change = async (...ops) => {
+    const reply = await page.request.post(`/api/campaigns/${campaign}/board/changes`, {
+      data: { batch: randomUUID(), ops },
+      headers: { Origin: new URL(page.url()).origin },
+    });
+    expect(reply.status(), await reply.text()).toBe(200);
+  };
+  const symptom = await cards.locator("xpath=ancestor::*[@data-id][1]").getAttribute("data-id");
+  const [home, cause] = [randomUUID(), randomUUID()];
+  const person = { type: "person" };
+  await change(
+    { type: "add_problem", id: home, name: "Login", place: null },
+    {
+      type: "add_node",
+      id: cause,
+      home: { problem: home, place: null },
+      level: "internal",
+      content: {
+        title: CAUSE,
+        body: WHY,
+        by_person: [],
+        kind: { type: "root_cause", runs: [run], confirmed: null, left_out: null },
+      },
+    },
+    {
+      type: "add_link",
+      id: randomUUID(),
+      from: cause,
+      to: symptom,
+      level: "internal",
+      content: { kind: "causes", rationale: "", rationale_by: person, side_by: person },
+    },
+    { type: "set_cause", id: cause, confirmed: true },
+  );
+  return { run, campaign, change, symptom, cause };
+}
+
+const sentence = (page, said) =>
+  page.getByRole("article").getByRole("button", { name: said }).first();
+
+test("a report is written from the board, and a sentence shows what it rests on", async ({
+  page,
+  email,
+}) => {
+  await explained(page, email);
+  await page.getByRole("link", { name: words.open, exact: true }).click();
+  await expect(page).toHaveURL(/\/campaigns\/[^/]+\/report/u);
+  await button(page, words.empty.write).click();
+
+  await expect(heading(page, words.parts.findings)).toBeVisible();
+  await expect(page.getByRole("heading", { name: CAUSE })).toBeVisible();
+  await expectAccessible(page);
+
+  await sentence(page, WHY).click();
+  const beside = page.getByRole("complementary", { name: words.beside.label });
+  await expect(beside.getByRole("button", { name: CAUSE })).toBeVisible();
+  await expect(beside).toContainText(WHY);
+  await expectAccessible(page);
+
+  // The symptom's own sentence shows what was measured for it.
+  await sentence(page, "Login fails:").click();
+  await expect(beside.getByRole("button", { name: "Login fails" })).toBeVisible();
+  await expect(beside.getByRole("table").first()).toBeVisible();
+
+  // It is still there after a reload, and the board says that it's written.
+  await page.reload();
+  await expect(page.getByRole("heading", { name: CAUSE })).toBeVisible();
+  await page.getByRole("link", { name: words.back }).click();
+  await expect(page.getByRole("link", { name: words.title, exact: true })).toBeVisible();
+});

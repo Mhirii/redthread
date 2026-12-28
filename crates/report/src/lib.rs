@@ -17,11 +17,13 @@ use std::collections::BTreeSet;
 
 use redthread_core::{NodeId, RunId};
 
-pub use facts::{Facts, ReportRun, Unexplained, what_matters, write};
+pub use facts::{
+    Facts, ReportRun, RunFacts, Unexplained, WithoutCause, what_matters, without_cause, write,
+};
 pub use markdown::markdown;
 pub use paragraphs::{paragraph_ids, updates};
 pub use sight::Sight;
-pub use stored::{Said, Wording, as_stored};
+pub use stored::{Said, Wording, as_stored, new_runs};
 pub use words::Words;
 
 /// A report as it was written, before it is a file.
@@ -98,6 +100,10 @@ pub struct About(Vec<String>);
 impl About {
     fn kind(kind: &str) -> Self {
         Self(vec![kind.to_owned()])
+    }
+
+    fn run(id: RunId) -> Self {
+        Self::kind("run").with(id)
     }
 
     fn card(id: NodeId) -> Self {

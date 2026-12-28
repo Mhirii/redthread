@@ -115,8 +115,8 @@ function Design({ written }: { written: Written }) {
         </div>
         <div>
           <p className="slide-part">{words.limits}</p>
-          <p className="mb-3">{said(written, how.limits)}</p>
-          <p className="slide-quiet">{said(written, how.says)}</p>
+          <p className="mb-3">{how.limits.map((id) => said(written, id)).join(" ")}</p>
+          <p className="slide-quiet">{how.says.map((id) => said(written, id)).join(" ")}</p>
         </div>
       </div>
     </Sheet>
@@ -126,15 +126,15 @@ function Design({ written }: { written: Written }) {
 function Overview({ written: { runs, from, to } }: { written: Written }) {
   const line = {
     tests: counted(text.report.tests, runs.length),
-    from: dayAndMonth(from),
-    to: day(to),
+    from: dayAndMonth(from ?? 0),
+    to: day(to ?? 0),
   };
   return (
     <Sheet title={words.sheets.overview}>
       <p>{fill(words.ran, line)}</p>
       <div className="slide-line">
         {runs.map((run) => (
-          <div key={run.id} data-over={run.over > 0 ? "" : undefined}>
+          <div key={run.id} data-over={(run.over ?? 0) > 0 ? "" : undefined}>
             <b>{run.name}</b>
             {dayAndMonth(run.start)}
             <br />
