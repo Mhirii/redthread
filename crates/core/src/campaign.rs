@@ -15,12 +15,17 @@ fn is_invisible(c: char) -> bool {
     matches!(c, '\u{200b}'..='\u{200d}' | '\u{2060}' | '\u{feff}')
 }
 
+/// Line breaks, control characters, and those that show the rest of a name in reverse.
+fn is_refused(c: char) -> bool {
+    c.is_control()
+        || matches!(c, '\u{2028}'..='\u{2029}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+}
+
 /// The name of a project, campaign or run as it is stored: without spaces around it.
 pub fn clean_name(text: &str) -> Result<&str, BadName> {
     let name = text.trim_matches(|c: char| c.is_whitespace() || is_invisible(c));
     let fits = (1..=MAX_NAME_LENGTH).contains(&name.chars().count());
-    let breaks = |c: char| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}');
-    if fits && !name.chars().any(breaks) {
+    if fits && !name.chars().any(is_refused) {
         Ok(name)
     } else {
         Err(BadName)
@@ -92,6 +97,7 @@ mod tests {
             "two\nlines",
             "two\u{2028}lines",
             "a\0b",
+            "pay\u{202e}gnp.exe",
             &"x".repeat(201),
         ] {
             assert_eq!(clean_name(wrong), Err(BadName), "{wrong:?}");

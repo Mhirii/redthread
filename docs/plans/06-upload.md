@@ -427,10 +427,14 @@ Filled in per pull request.
 | Twenty runs at once get 1 to 20 | `projects.rs`: `runs_created_together_get_different_numbers` |
 | A bad migration fails `just check` | `migrations.rs` |
 
-Nine faults were planted by hand, one at a time, and the tests caught each: an old migration edited, a new column without a value, a migration that deletes rows, a table without sample rows, a viewer told 403 for a run, the lower role counting, the workspace shown to a guest, run numbers counted without a lock, and runs listed for a viewer.
+Twelve faults were planted by hand, one at a time, and the tests caught each: an old migration edited, a new column without a value, a migration that deletes rows, one that erases values, one that refuses two campaigns with the same name, a table without sample rows, a client learning the workspace, a viewer told 403 for a run, the lower role counting, the workspace shown to a guest, run numbers counted without a lock, and runs listed for a viewer. A correct migration that adds rows and a column passes.
+
+A code review and QA on the real program found no wrong access and no lost data. QA also updated a database of the version before this one, with three new servers starting at once while the old one kept running: everyone stayed logged in.
 
 ## Noticed, not done
 
+- **Two names can still look the same**, with "é" typed in two ways or a zero-width character in the middle. Catching that needs a Unicode library.
+- **An address with broken text instead of an ID**, such as `/api/workspaces/%FF`, gets a plain 400 in English and not our 404. Older routes do it too. It reveals nothing.
 - **A role can't be taken away.** There is no command for it, only for changing it. This matters more once clients have a role on a project.
 - **The calculation method** is "a setting on the campaign, built now" in `pipeline.md`, but no task has it. It fits where numbers are first computed: the interface in task 5, the setting in task 10.
 - **Phase 1 ends with a real pair**, while `quality.md` allows real data only in tasks 5 and 13, and in 3 once its pull request is merged. Pull request 8 leaves that step to Ahmed.
