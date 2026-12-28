@@ -316,19 +316,21 @@ async fn a_long_text_fits_in_a_change(_: PgPoolOptions, database: PgConnectOptio
     let note = json!({ "type": "note" });
     let ops = json!([problem(&home), card(&id, &home, note)]);
     change(&mut desk.editor, &desk.campaign, ops).await;
-    let mut edit = async |characters: usize| {
-        let body = "é".repeat(characters);
+    let edited = |body: String| {
         let op = json!({ "type": "edit_node", "id": id, "title": null, "body": body });
-        let body = json!({ "batch": new_id(), "ops": [op] });
-        send(&mut desk.editor, &desk.campaign, body).await
+        json!({ "batch": new_id(), "ops": [op] })
     };
-    assert_eq!(edit(20_000).await.status, 200);
-    let reply = edit(20_001).await;
+    let mut edit = async |body: String| send(&mut desk.editor, &desk.campaign, edited(body)).await;
+    assert_eq!(edit("é".repeat(20_000)).await.status, 200);
+    let reply = edit("é".repeat(20_001)).await;
     assert_eq!(
         (reply.status, reply.error()),
         (422, "text_too_long".to_owned())
     );
-    assert_eq!(edit(200_000).await.status, 400);
+    // One byte more than the server reads. With more left, it would hang up on what is still sent.
+    let around = edited(String::new()).to_string().len();
+    let too_big = "x".repeat(256 * 1024 + 1 - around);
+    assert_eq!(edit(too_big).await.status, 400);
 }
 
 /// A counter as it is now, by the words on it. No other test here moves these two.

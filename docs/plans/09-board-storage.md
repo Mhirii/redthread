@@ -346,6 +346,7 @@ One session: 1 to 9, then 10 to 12. Two sessions: the second takes 6 while the f
 | Another server within a second | `a_change_reaches_a_page_on_another_server`, also for a new and a renamed run |
 | Nothing for others about a private card | `a_private_change_is_only_told_to_its_owner` |
 | The current board after a cut connection | `after_a_lost_connection_every_page_is_current`: Postgres ends the listener's connection, and a change follows at once |
+| A page that opens during a change has it | `a_page_opened_during_a_change_has_it`, 40 times with the change a little later each time |
 | A lost role, and a server that stops | `a_page_ends_with_its_role_and_with_its_server`. `a_page_ends_with_its_access_token` for a login that runs out |
 | The metric | `decisions_and_open_pages_are_counted` in `tests/board.rs` |
 
