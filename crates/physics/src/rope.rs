@@ -1,7 +1,7 @@
 //! A thread that hangs between two pins.
 
 /// One more than its pieces. The ends are the pins.
-pub const POINTS: usize = 17;
+pub const POINTS: usize = 21;
 
 pub type Point = [f32; 2];
 

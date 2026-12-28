@@ -59,3 +59,23 @@ export const SHORT_TITLE = { line: 32, icon: 28, value: 50, padding: 24, most: 3
 
 /** The small line over all runs on a symptom. */
 export const RUNS_LINE = { width: 250, height: 44 } as const;
+
+/** Where a red thread is pinned, from a card's edges, and how large the pin is. */
+export const PIN = {
+  inset: 7,
+  top: 8,
+  radius: 7,
+  shadow: 3,
+  shine: 2,
+  shineAt: -2.2,
+  shineOpacity: 0.7,
+} as const;
+export const THREAD_WIDTH = 3.6;
+/** Its shadow is this far below it. */
+export const THREAD_SHADOW = { width: 4, below: 5, opacity: 0.28 } as const;
+/** How far a thread hangs below its lower pin, at most. */
+export const THREAD_SAG = 34;
+/** How far a link between two cards of one column goes around them. */
+export const LINK_BULGE = 50;
+/** Cards that stand this close to one above the other are in one column. */
+export const SAME_COLUMN = 40;

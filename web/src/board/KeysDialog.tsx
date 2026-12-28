@@ -2,21 +2,42 @@ import { Dialog } from "@base-ui/react/dialog";
 
 import { useRef } from "react";
 
+import { isLow, useEffects } from "../state/effects";
 import { text } from "../text/en";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
 import { KeyHint } from "../ui/KeyHint";
+import { Toggle } from "../ui/Toggle";
 
 const words = text.board.keysList;
 
 const KEYS = [
   { does: words.move, keys: ["←", "↑", "→", "↓"] },
   { does: words.problem, keys: [words.pageDown, words.pageUp] },
+  { does: words.links, keys: [words.enter] },
   { does: words.find, keys: ["/"] },
   { does: words.zoom, keys: ["+", "-", "0"] },
   { does: words.list, keys: ["?"] },
   { does: words.closes, keys: [words.escape] },
 ];
+
+/** Here until there is a page for settings. */
+function LowEffects() {
+  const effects = useEffects();
+  const { effects: hints } = words;
+  const byItself =
+    effects.chosen === null && (effects.slow ? "slow" : effects.calm ? "calm" : null);
+  const why = hints[effects.unable ? "unable" : byItself || "what"];
+  return (
+    <Toggle
+      label={hints.name}
+      hint={why}
+      on={isLow(effects)}
+      onChange={effects.choose}
+      disabled={effects.unable}
+    />
+  );
+}
 
 type Props = { open: boolean; onOpen: (open: boolean) => void };
 
@@ -51,6 +72,9 @@ export function KeysDialog({ open, onOpen }: Props) {
                 </div>
               ))}
             </dl>
+            <div className="mt-5 border-t border-border-soft pt-4">
+              <LowEffects />
+            </div>
           </Dialog.Popup>
         </Dialog.Viewport>
       </Dialog.Portal>

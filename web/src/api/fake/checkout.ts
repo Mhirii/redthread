@@ -177,6 +177,19 @@ export function checkout(): CampaignBoard {
     return { type: "add_link", id: newId(), from, to, level: "internal", content };
   }
 
+  /** What a suggested card would be linked to. */
+  function linksWith(card: StoryCard): Op[] {
+    const others = all.filter(
+      (other) =>
+        other.state !== "suggested" &&
+        (card.linked?.includes(other.id) || other.linked?.includes(card.id)),
+    );
+    return others.flatMap((other) => {
+      const link = linkBetween(card, other);
+      return link ? [linkOp(link[0], idFor(link[1]), idFor(link[2]))] : [];
+    });
+  }
+
   function add(card: StoryCard, problem: string) {
     const id = idFor(card);
     const home = { problem, place: null };
@@ -190,8 +203,9 @@ export function checkout(): CampaignBoard {
     const suggestion = newId();
     const { reason = "" } = card;
     const { seq: base_seq } = board;
+    const ops = [op, ...(card.state === "suggested" ? linksWith(card) : [])];
     change(
-      { type: "propose", id: suggestion, base_seq, ops: [op], reason, publish_case: null },
+      { type: "propose", id: suggestion, base_seq, ops, reason, publish_case: null },
       assistant,
     );
     if (card.state === "suggested") return;

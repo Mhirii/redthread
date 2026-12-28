@@ -5,7 +5,8 @@ use redthread_service::Health;
 use redthread_tests::{Client, Reply, TestServer, store};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 
-const POLICY: &str = "default-src 'self'; base-uri 'none'; form-action 'none'; \
+const POLICY: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; \
+                      base-uri 'none'; form-action 'none'; \
                       frame-ancestors 'none'; object-src 'none'";
 
 fn header<'a>(reply: &'a Reply, name: &str) -> &'a str {

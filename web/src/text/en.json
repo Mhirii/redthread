@@ -160,13 +160,22 @@
       "close": "Close",
       "move": "Move between cards",
       "problem": "Next or previous problem",
+      "links": "Show only what is connected",
       "find": "Find a card",
       "zoom": "Zoom in, out, fit",
       "list": "List all keys",
       "closes": "Close whatever is open",
       "pageDown": "Page Down",
       "pageUp": "Page Up",
-      "escape": "Esc"
+      "escape": "Esc",
+      "enter": "Enter",
+      "effects": {
+        "name": "Low effects",
+        "what": "Threads are plain curves and don't move. Easier for an old computer.",
+        "calm": "On because your system asks for less motion. Threads are plain curves and don't move.",
+        "slow": "On because the board was slow on this computer. Threads are plain curves and don't move.",
+        "unable": "Always on here, because this browser can't draw moving threads."
+      }
     }
   },
   "notFound": {

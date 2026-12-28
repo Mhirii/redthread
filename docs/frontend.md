@@ -67,7 +67,9 @@ From back to front:
 
 1. **Background:** dots in Casebook, flat in Clean, a brown gradient in Detective. No image, and nothing to compute.
 2. **Cards:** React Flow nodes, normal HTML, so text stays sharp and editable.
-3. **Threads and links:** one transparent PixiJS canvas that follows the board's camera. Threads hang between pins in Casebook and Detective, and are plain curves in Clean.
+3. **Red threads:** one transparent PixiJS canvas that follows the board's camera. Threads hang between pins in Casebook and Detective, and are plain curves in Clean.
+
+Other links, and a thread into another problem, run under the cards, so that they never cross a text. They are SVG on the board itself. So are all red threads below 34%, where they are plain curves, and in low effects.
 
 - The canvas ignores the mouse. Clicks on links go to invisible, wider React Flow edges beneath.
 - In Casebook and Detective, pins sit at the top edge of cards. Threads avoid crossing a card's text where they can.
@@ -83,7 +85,9 @@ It must be usable on an old office laptop.
 - Zoomed far out, cards become coloured blocks.
 - Charts receive small, pre-aggregated series from the server, never raw samples.
 - Load only the typefaces of the chosen theme.
-- **Low-effects mode:** plain curves instead of physics, and no shadows. It uses SVG, so it also covers machines without WebGL. It switches on when frames are slow or the system asks for reduced motion, and there is a manual switch in settings. Every feature still works.
+- **Low-effects mode:** plain curves instead of physics, and no shadows. It uses SVG, so it also covers machines without WebGL. It switches on when frames are slow or the system asks for reduced motion, and there is a manual switch. Every feature still works.
+- The switch is in the list of keys on the board until there is a page for settings. This browser remembers it, because it depends on the computer and not on the person. It wins over the other two reasons. Without WebGL it is always on.
+- PixiJS and the WASM file load after the cards are there, and never in low effects.
 
 Targets, on a board with 200 cards and 50 threads:
 
@@ -124,7 +128,7 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 
 **Links**
 
-- Only red threads show by default. Selecting a card shows its own links and fades the cards that aren't connected.
+- Only red threads show by default. The card that the keyboard is on shows its own links. Selecting one, with a click or Enter, also fades the cards that aren't connected. Esc or a click on the empty board lets go of it.
 - A thread into another problem shows only while one of its cards is selected.
 - Suggested links are dashed. Guessed links have their own line style, different from confirmed and suggested ones.
 

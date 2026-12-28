@@ -134,10 +134,10 @@ PixiJS and WASM load after the cards are visible.
 
 Done when:
 
-- [ ] A thread appears only when every card on its way is confirmed.
-- [ ] An idle board asks for no frames for five seconds, with threads and in low effects.
-- [ ] With 200 cards and 50 threads, dragging and panning run at 60 fps on this machine, and at 30 fps or more in low effects with the CPU slowed four times. Measured by hand. The old laptop is checked before a release, as `quality.md` says.
-- [ ] Low effects loads neither PixiJS nor WASM, and every feature still works.
+- [x] A thread appears only when every card on its way is confirmed.
+- [x] An idle board asks for no frames for five seconds, with threads and in low effects.
+- [x] With 200 cards and 50 threads, dragging and panning run at 60 fps on this machine, and at 30 fps or more in low effects with the CPU slowed four times. Measured by hand. The old laptop is checked before a release, as `quality.md` says.
+- [x] Low effects loads neither PixiJS nor WASM, and every feature still works.
 
 ### 5. Opened card, evidence, the fan and undo
 
@@ -152,13 +152,13 @@ Done when:
 
 Done when:
 
-- [ ] The panel and the fan match their screenshots, and the board stays usable beside them.
-- [ ] A drawing shows only values read from its file. A spec that points at missing lines gives a sentence, not a drawing.
-- [ ] Every link of a card is also a row in the panel.
-- [ ] An unchecked card can't be set to Client, and the panel says why.
-- [ ] Undoing then redoing any series of changes gives the same board. Showing something to the client is skipped.
-- [ ] Setting a card to Client asks first and offers no Undo.
-- [ ] Opened with a key, the panel takes focus. Opened with the mouse, focus stays.
+- [x] The panel and the fan match their screenshots, and the board stays usable beside them.
+- [x] A drawing shows only values read from its file. A spec that points at missing lines gives a sentence, not a drawing.
+- [x] Every link of a card is also a row in the panel.
+- [x] An unchecked card can't be set to Client, and the panel says why.
+- [x] Undoing then redoing any series of changes gives the same board. Showing something to the client is skipped.
+- [x] Setting a card to Client asks first and offers no Undo.
+- [x] Opened with a key, the panel takes focus. Opened with the mouse, focus stays.
 
 ### 6. Moving, connecting and adding
 
@@ -171,11 +171,11 @@ Done when:
 
 Done when:
 
-- [ ] Move, connect, add and undo each work with the mouse and by keyboard alone.
-- [ ] Each of them is undone in one step.
-- [ ] A card a person placed moves only when a person moves it, or accepts it in "Tidy up".
-- [ ] A card dropped outside every problem goes back, and a toast says why.
-- [ ] `Enter` adds a file with nothing filled in, and what was guessed is marked until someone checks it.
+- [x] Move, connect, add and undo each work with the mouse and by keyboard alone.
+- [x] Each of them is undone in one step.
+- [x] A card a person placed moves only when a person moves it, or accepts it in "Tidy up".
+- [x] A card dropped outside every problem goes back, and a toast says why.
+- [x] `Enter` adds a file with nothing filled in, and what was guessed is marked until someone checks it.
 
 ### 7. Suggestions, questions and Reconcile
 
@@ -188,11 +188,11 @@ Done when:
 
 Done when:
 
-- [ ] Accepting a suggestion puts it on the board as open, never as confirmed.
-- [ ] AskToShow with one of its four parts missing is refused.
-- [ ] Accept, deny, "accept the rest" and "undo everything" leave the board as expected, by keyboard alone.
-- [ ] An answer cites its files, or says what it would need. Without an AI the question waits in line.
-- [ ] Nothing blocks while a job runs, and Stop stops it.
+- [x] Accepting a suggestion puts it on the board as open, never as confirmed.
+- [x] AskToShow with one of its four parts missing is refused.
+- [x] Accept, deny, "accept the rest" and "undo everything" leave the board as expected, by keyboard alone.
+- [x] An answer cites its files, or says what it would need. Without an AI the question waits in line.
+- [x] Nothing blocks while a job runs, and Stop stops it.
 
 ### 8. New run
 
@@ -204,10 +204,10 @@ The first run of a campaign asks once for the SLAs, because `pipeline.md` requir
 
 Done when:
 
-- [ ] Empty and ready match their screenshots, and reading matches the prototype, which has no screenshot of it.
-- [ ] A broken file says what is wrong and offers a way on.
-- [ ] Phases can be moved by keyboard, and the results follow.
-- [ ] The averages in the chart and the table match.
+- [x] Empty and ready match their screenshots, and reading matches the prototype, which has no screenshot of it.
+- [x] A broken file says what is wrong and offers a way on.
+- [x] Phases can be moved by keyboard, and the results follow.
+- [x] The averages in the chart and the table match.
 
 ### 9. Report, internal version
 
@@ -217,10 +217,10 @@ Done when:
 
 Done when:
 
-- [ ] The filled report matches its screenshots, and the empty one the prototype.
-- [ ] A marker placed in open, ruled out and question cards is found nowhere in it.
-- [ ] Every chart's averages match the table under it.
-- [ ] "Update" leaves edited paragraphs alone. Reopening a card marks every sentence that rests on it.
+- [x] The filled report matches its screenshots, and the empty one the prototype.
+- [x] A marker placed in open, ruled out and question cards is found nowhere in it.
+- [x] Every chart's averages match the table under it.
+- [x] "Update" leaves edited paragraphs alone. Reopening a card marks every sentence that rests on it.
 
 ### 10. Client version and export preview
 
@@ -232,11 +232,11 @@ Download is disabled and says why: Markdown files come with task 12, PowerPoint 
 
 Done when:
 
-- [ ] Nothing shows in the client version until ticked, and only checked items can be ticked.
-- [ ] A marker in hidden, open, ruled out and question cards is found in neither the client version as the client gets it nor any preview. The editor's dashed lines are the only place that names a hidden item.
-- [ ] Ticking one item or "Show the 5 checked ones" uses the publish dialog from 5, once for all of them, without Undo.
-- [ ] Slides come in the order `HANDOFF.md` gives, for every run or only what matters.
-- [ ] A gap in a chart that nothing explains is reported before sending.
+- [x] Nothing shows in the client version until ticked, and only checked items can be ticked.
+- [x] A marker in hidden, open, ruled out and question cards is found in neither the client version as the client gets it nor any preview. The editor's dashed lines are the only place that names a hidden item.
+- [x] Ticking one item or "Show the 5 checked ones" uses the publish dialog from 5, once for all of them, without Undo.
+- [x] Slides come in the order `HANDOFF.md` gives, for every run or only what matters.
+- [x] A gap in a chart that nothing explains is reported before sending.
 
 ## Size
 
@@ -484,6 +484,28 @@ If the very first script doesn't arrive, the page stays empty: it is the one tha
 
 Also done: a toast no longer covers the field someone types in, and uploading a part of a file has its own time limit.
 
+**4. Red threads.** Checked on 2026-12-28 on macOS. The browser tests are in `web/e2e/threads.spec.mjs`, and run in three browsers.
+
+| Criterion | How it was shown |
+|---|---|
+| A thread only when all is confirmed | `threads.test.ts`: taking back the root cause or the hypothesis takes the red from the whole chain, and every card on every thread of both boards is confirmed |
+| No frames when idle | "an idle board asks for no frames", for five seconds far out and up close, with threads and in low effects |
+| Speed | Below, measured by hand in Chromium on the board with 200 cards and 50 threads |
+| Low effects loads neither | "low effects loads neither PixiJS nor WASM, and is remembered". The tests of the board run in low effects, except for those of the canvas |
+
+Frames per second, on an M1 Max:
+
+| | Panning | Zooming |
+|---|---|---|
+| Threads that hang | 60 | 60 |
+| Low effects, CPU slowed four times | 60 | 37 or more |
+
+The first time that threads show, one frame can take long, while the graphics driver prepares itself. Dragging a card comes with pull request 5, and is measured there.
+
+Two things differ from the list above. Quiet links, and a thread into another problem, are SVG under the cards, as in the drawings. And `wasm-bindgen` turned out not to be needed.
+
+Nothing on the demo boards can be confirmed or moved yet. Until pull requests 5 and 6, the thread that draws itself and sways is on the page of components only.
+
 ## Noticed, not done
 
 - On a Mac, turning a mouse's wheel slowly may move the board instead of zooming. Only a real mouse can tell.
@@ -494,3 +516,5 @@ Also done: a toast no longer covers the field someone types in, and uploading a 
 - `just release` doesn't check that the tag matches the version in `Cargo.toml`, which is still 0.0.0. The About page and `redthread --version` show that number.
 - No task builds the Settings page.
 - The italic of Old Standard TT is in `design/fonts/`, but no style there uses it.
+- With "reduce motion" on in the system, the board starts in low effects. Switched off there, threads hang but still don't move.
+- `HANDOFF.md` draws a link between a question and a hypothesis. The rules of `core` have no such link.

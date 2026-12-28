@@ -4,6 +4,9 @@ import { type ReactNode, useState } from "react";
 import { Card } from "../src/board/Card";
 import type { CardLook } from "../src/board/look";
 import { Problem } from "../src/board/Problem";
+import { useWires } from "../src/board/useWires";
+import type { Links } from "../src/board/threads";
+import { useEffects } from "../src/state/effects";
 import { Button } from "../src/ui/Button";
 import { Choice } from "../src/ui/Choice";
 import { KeyHint } from "../src/ui/KeyHint";
@@ -12,6 +15,7 @@ import { Menu } from "../src/ui/Menu";
 import { Search } from "../src/ui/Search";
 import { Tag } from "../src/ui/Tag";
 import { toast } from "../src/ui/toast";
+import { Toggle } from "../src/ui/Toggle";
 import { TopBar } from "../src/ui/TopBar";
 
 const RUNS = [
@@ -195,6 +199,92 @@ export function Problems() {
   return (
     <div className="board relative h-60">
       <Problem name="Checkout is slow" line="1 for you. Explained: Missing index" />
+    </div>
+  );
+}
+
+const CHAIN: Links = {
+  threads: [
+    { id: "last", cause: "cause", effect: "idea", step: 1 },
+    { id: "first", cause: "idea", effect: "symptom", step: 0 },
+  ],
+  quiet: [
+    { id: "fix", from: "fix", to: "cause", tone: "good", line: "solid" },
+    { id: "guess", from: "other", to: "symptom", tone: "plain", line: "suggested" },
+    { id: "wrong", from: "wrong", to: "symptom", tone: "muted", line: "ruled_out" },
+  ],
+};
+const CHAINED = [
+  { id: "symptom", kind: "symptom", state: "open", x: 20, y: 120 },
+  { id: "idea", kind: "hypothesis", state: "confirmed", x: 376, y: 20 },
+  { id: "other", kind: "hypothesis", state: "suggested", x: 376, y: 220 },
+  { id: "wrong", kind: "hypothesis", state: "ruled_out", x: 376, y: 364 },
+  { id: "cause", kind: "root_cause", state: "confirmed", x: 732, y: 80 },
+  { id: "fix", kind: "recommendation", state: "open", x: 732, y: 260 },
+] as const;
+const CARD_HEIGHT = 124;
+
+/** A thread that is confirmed here, and a card that moves. */
+export function Threads() {
+  const [confirmed, setConfirmed] = useState(true);
+  const [moved, setMoved] = useState(false);
+  const [current, setCurrent] = useState<string | null>(null);
+  const choose = useEffects((state) => state.choose);
+  const around = { x: 0, y: 0, width: 1032, height: 500 };
+  const topOf = ({ id, y }: (typeof CHAINED)[number]) => (moved && id === "idea" ? y + 60 : y);
+  const { wires, host, low } = useWires({
+    stands: new Map(
+      CHAINED.map((card) => {
+        const place = { x: card.x, y: topOf(card) };
+        return [card.id, { box: place, inProblem: place, height: CARD_HEIGHT, problem: around }];
+      }),
+    ),
+    problemOf: () => "problem",
+    threads: confirmed ? CHAIN.threads : [],
+    quiet: CHAIN.quiet,
+    current,
+  });
+  return (
+    <div className="grid gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          onClick={() => {
+            setConfirmed(!confirmed);
+          }}
+        >
+          {confirmed ? "Take back" : "Confirm"}
+        </Button>
+        <Button
+          onClick={() => {
+            setMoved(!moved);
+          }}
+        >
+          Move the idea
+        </Button>
+        <Button
+          onClick={() => {
+            setCurrent(current === "symptom" ? "cause" : "symptom");
+          }}
+        >
+          Next card
+        </Button>
+        <Toggle label="Low effects" hint="Plain curves" on={low} onChange={choose} />
+        <Toggle label="Always on" hint="It can't be turned off" on disabled onChange={choose} />
+      </div>
+      <div className="board relative h-125 w-258" data-level="near" data-low={low || undefined}>
+        <svg ref={wires.under} aria-hidden="true" className="wires wires-under" />
+        {CHAINED.map((card) => (
+          <div key={card.id} className="absolute" style={{ left: card.x, top: topOf(card) }}>
+            <Card
+              card={{ ...plain, id: card.id, kind: card.kind, state: card.state, status: null }}
+              height={CARD_HEIGHT}
+              current={current === card.id}
+            />
+          </div>
+        ))}
+        <svg ref={wires.over} aria-hidden="true" className="wires wires-over" />
+        <div ref={host} className="pointer-events-none absolute inset-0" />
+      </div>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import "@xyflow/react/dist/base.css";
 import "../theme/board.css";
 
-import { ReactFlow } from "@xyflow/react";
+import { ReactFlow, ViewportPortal } from "@xyflow/react";
 import {
   type KeyboardEvent,
   type MouseEvent,
@@ -24,12 +24,14 @@ import { around } from "./camera";
 import { CornerTools } from "./CornerTools";
 import { ForYou } from "./ForYou";
 import { KeysDialog } from "./KeysDialog";
-import type { Placed } from "./layout";
+import { type Placed, sceneOf } from "./layout";
 import { fadedBy, type ProblemLook, runName } from "./look";
 import { type Direction, nearest, nextProblem } from "./move";
 import { type BoardNode, FadedCards, nodesOf, nodeTypes } from "./nodes";
+import { connectedTo, linksOf } from "./threads";
 import { useCamera } from "./useCamera";
 import { useMouseWheel } from "./useWheel";
+import { useWires } from "./useWires";
 
 const words = text.board;
 
@@ -62,18 +64,27 @@ const typing = (target: EventTarget | null) =>
   target instanceof Element && target.matches("input, textarea, select, [contenteditable]");
 
 export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }: Props) {
-  const { current, search, goTo, find } = useBoardState();
+  const { current, picked, search, goTo, pick, find } = useBoardState();
   const [keysOpen, setKeysOpen] = useState(false);
   const searchField = useRef<HTMLInputElement>(null);
   const all = around(placed.problems.map(({ box }) => box));
-  const camera = useCamera(all);
+  const links = linksOf(campaign);
+  const { wires, host, low } = useWires(sceneOf(placed, links, current));
+  const camera = useCamera(all, (view) => {
+    wires.look(view);
+  });
   // Taken apart, or the React Compiler skips this component and every key draws every card again.
   const { frame, canvas, percent, seen, place, ready, start, level, show } = camera;
   useMouseWheel(frame, camera.zoomAt);
 
   const run = campaign.runs.find(({ number }) => number === shown.run);
-  const faded = fadedBy(problems, { run: run?.id ?? null, forYou: shown.forYou, search });
-  const reachable = placed.cards.filter(({ id }) => !faded.has(id));
+  const left = fadedBy(problems, { run: run?.id ?? null, forYou: shown.forYou, search });
+  const reachable = placed.cards.filter(({ id }) => !left.has(id));
+  // The keys still reach what only fades beside the picked card.
+  const beside = picked && current ? connectedTo(current, links) : null;
+  const faded = beside
+    ? new Set([...left, ...placed.cards.flatMap(({ id }) => (beside.has(id) ? [] : [id]))])
+    : left;
   const here = placed.cards.find(({ id }) => id === current);
   const waiting = placed.cards.filter(({ card }) => card.forYou).length;
 
@@ -87,10 +98,11 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
     goTo(card.id);
     camera.follow(card.box);
   };
-  const read = (id: string | undefined) => {
+  const read = (id: string | undefined, byHand = false) => {
     const card = cardWith(id);
     if (!card) return;
-    goTo(card.id);
+    if (byHand) pick(card.id);
+    else goTo(card.id);
     camera.read(card.box);
     focusBoard();
   };
@@ -101,7 +113,12 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
   /** The keys that work while the board has the focus. */
   const onBoardKey = (event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.key === "Escape") find("");
+    // One thing at a time.
+    if (event.key === "Escape") {
+      if (search) find("");
+      else pick(null);
+    }
+    if (event.key === "Enter" && here) pick(here.id);
     const direction = ARROWS[event.key];
     const page = event.key === "PageDown" ? 1 : event.key === "PageUp" ? -1 : null;
     if (!direction && !page) return;
@@ -158,9 +175,14 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
   const onNodeClick = (event: MouseEvent, node: BoardNode) => {
     if (event.detail > 1) camera.goOn();
     else if (node.type === "problem") {
-      if (level !== "near") camera.showBox(node.data.box);
-    } else if (level === "near") goTo(node.id);
-    else read(node.id);
+      if (level === "near") goTo(null);
+      else camera.showBox(node.data.box);
+    } else if (level === "near") pick(node.id);
+    else read(node.id, true);
+  };
+
+  const onPaneClick = () => {
+    goTo(null);
   };
 
   const { name } = campaign.project;
@@ -206,7 +228,12 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
         />
       </TopBar>
       <main className="relative min-h-0 flex-1">
-        <div ref={place} data-level={level} className="board on-board absolute inset-0">
+        <div
+          ref={place}
+          data-level={level}
+          data-low={low || undefined}
+          className="board on-board absolute inset-0"
+        >
           {start ? (
             <FadedCards value={faded}>
               <ReactFlow<BoardNode>
@@ -236,6 +263,7 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
                   show(view, event !== null);
                 }}
                 onNodeClick={onNodeClick}
+                onPaneClick={onPaneClick}
                 // Far out nearly all of them can be seen, and they stand a little beside their place.
                 onlyRenderVisibleElements={level !== "far"}
                 nodesDraggable={false}
@@ -252,9 +280,15 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
                 panOnScroll
                 panOnScrollSpeed={1}
                 proOptions={{ hideAttribution: true }}
-              />
+              >
+                <ViewportPortal>
+                  <svg ref={wires.under} aria-hidden="true" className="wires wires-under" />
+                  <svg ref={wires.over} aria-hidden="true" className="wires wires-over" />
+                </ViewportPortal>
+              </ReactFlow>
             </FadedCards>
           ) : null}
+          <div ref={host} aria-hidden="true" className="pointer-events-none absolute inset-0" />
         </div>
         <CornerTools
           percent={percent}

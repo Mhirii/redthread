@@ -73,6 +73,9 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | The binary serves the front end; no Nginx or Caddy in production | One thing to deploy |
 | React Flow with PixiJS threads on top, not tldraw | No licence to buy and no logo |
 | Our own `physics` crate, not a physics engine | Small, and shared by later effects |
+| `physics` exports plain functions, without `wasm-bindgen` | Only numbers cross over, and there is one tool less to install |
+| The switch for low effects belongs to the browser, not to the person | It depends on the computer |
+| Quiet links are SVG under the cards, not on the PixiJS canvas | They never cross a text, and work without WebGL |
 | React Flow's name isn't shown on the board | Its licence allows hiding it. Its makers ask for a subscription in return, which is still to be decided. |
 | The board is arranged in the browser, not by the server | Only the browser knows how tall a card is |
 | The fake backend repeats `core`'s rules in TypeScript, not in WASM | The page also needs the link rules while someone drags. The same cases run against both. |

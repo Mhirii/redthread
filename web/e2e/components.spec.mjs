@@ -19,7 +19,10 @@ test("no state has an accessibility problem", async ({ page }) => {
 });
 
 test("a control that has the focus shows it", async ({ page }) => {
-  const controls = page.locator("button:not(:disabled), input:not(:disabled), textarea, a");
+  // A switch has an input of its own that nobody reaches.
+  const controls = page.locator(
+    "button:not(:disabled), input:not(:disabled):not([aria-hidden]), textarea, a, [role=switch]:not([data-disabled])",
+  );
   const count = await controls.count();
   expect(count).toBeGreaterThan(20);
   // Focus that a script gives counts as the keyboard's once a key was pressed.
