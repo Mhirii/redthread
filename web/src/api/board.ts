@@ -91,7 +91,9 @@ export type Question = Pick<AgentRequest, "kind" | "prompt"> & {
 export type Parts = {
   /** Everything that changes the board, with undo. */
   change: boolean;
-  /** Adding files, and showing what is in them. */
+  /** Showing what is in the files. */
+  read: boolean;
+  /** Adding files. */
   files: boolean;
   /** Asking the AI. */
   ai: boolean;

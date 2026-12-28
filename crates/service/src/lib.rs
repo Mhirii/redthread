@@ -9,6 +9,8 @@ mod banishing;
 mod board;
 mod campaigns;
 mod corrections;
+mod drawings;
+mod evidence;
 mod files;
 mod findings;
 mod incidents;
@@ -20,6 +22,7 @@ mod operator;
 mod password;
 mod phases;
 mod projects;
+mod questions;
 mod reading;
 mod reports;
 mod requests;
@@ -39,13 +42,18 @@ pub use auth::{AuthContext, LOGIN_WINDOW, Login, Tokens};
 pub use banishing::{BanishedProject, Obliteration, ObliterationState, ProjectContents};
 pub use board::Step;
 pub use campaigns::{Campaign, CampaignSla, Run};
+pub use drawings::{DRAWING_COLUMNS, Drawing, Evidence};
 pub use files::{Download, File, Files, RunAnalysis, RunScript};
 pub use live::{BoardChange, BoardEvent, BoardPage, OpenPage};
 pub use operator::{Operator, OperatorError, WorkerJobs};
 pub use password::{MIN_PASSWORD_LENGTH, WeakPassword};
 pub use projects::Project;
+pub use questions::QUERY_TIME;
 pub use reading::Reading;
-pub use redthread_analysis::SlaError;
+pub use redthread_analysis::{
+    Answer, Cell, Cut, MAX_BYTES as MAX_ANSWER_BYTES, MAX_ROWS as MAX_ANSWER_ROWS, QueryError,
+    Sentence, SlaError,
+};
 pub use redthread_ingest::Limits;
 pub use redthread_report::Words as ReportWords;
 pub use redthread_storage::{Left, ObjectError, RequestRow as Request};
@@ -120,6 +128,13 @@ pub enum ServiceError {
     #[error("the phases were guessed again since, or are about to be")]
     PhasesChanged,
     #[error(transparent)]
+    Query(#[from] QueryError),
+    /// As many run as may at once, and none ended in time.
+    #[error("too many queries run at once")]
+    QueriesBusy,
+    #[error("what was read doesn't fit the drawing")]
+    NoDrawing(Sentence),
+    #[error(transparent)]
     Files(#[from] ObjectError),
     #[error(transparent)]
     Storage(#[from] StorageError),
@@ -135,6 +150,7 @@ pub struct Service {
     key: JwtKey,
     hasher: password::Hasher,
     files: Files,
+    questions: questions::Places,
     news: live::Channel,
     /// How long a banished project can be brought back.
     banished_retention: SignedDuration,
@@ -152,6 +168,7 @@ impl Service {
             key,
             hasher: password::Hasher::default(),
             files,
+            questions: questions::Places::default(),
             news: live::Channel::default(),
             banished_retention,
         }

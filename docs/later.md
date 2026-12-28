@@ -65,6 +65,11 @@ Known gaps left for later, one line each.
 - **The obliterate dialog** (`web/src/ui/ObliterateDialog.tsx`): when the answer to its request gets lost, or the page is loaded again, it no longer says how far it is.
 - **Days left of a banished project** (`web/src/ui/DeleteProject.tsx`): the dialog says 30 days, whatever `BANISHED_RETENTION_DAYS` says.
 
+## Queries
+
+- **Lines far down a big JTL** (`crates/service/src/evidence.rs`): the file is read from its start, so lines behind the first few GB take longer than 30 s, and the card says that it takes too long.
+- **Window functions over many rows** (`crates/analysis/src/query.rs`): one with a wide frame can compute for long without a pause. The caller gets the answer after 30 s, but the query keeps its place until that step is done.
+
 ## Security
 
 ## Installation

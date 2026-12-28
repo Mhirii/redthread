@@ -36,7 +36,9 @@ import type { Stepped } from "../generated/Stepped";
 import type { TokenSettings } from "../generated/TokenSettings";
 import type { Unexplained } from "../generated/Unexplained";
 import type { Workspace } from "../generated/Workspace";
+import { READING_WAITS } from "../theme/times";
 import { type Client, read } from "./client";
+import type { Reading } from "./evidence";
 import type { BanishedProject } from "../generated/BanishedProject";
 import type { Obliteration } from "../generated/Obliteration";
 import type { ProjectContents } from "../generated/ProjectContents";
@@ -44,7 +46,7 @@ import type { ProjectContents } from "../generated/ProjectContents";
 /** IDs come from the address too, where anyone can write anything. */
 const of = encodeURIComponent;
 
-const ofCard = (campaign: string, card: string, what: "messages" | "history") =>
+const ofCard = (campaign: string, card: string, what: "messages" | "history" | "reading") =>
   `/api/campaigns/${of(campaign)}/board/cards/${of(card)}/${what}`;
 
 const ofAi = (campaign: string) => `/api/campaigns/${of(campaign)}/board/requests`;
@@ -171,6 +173,11 @@ export function createApi(client: Client) {
       read<AgentWork>(await client("POST", `${ofAi(campaign)}/${of(request)}/stop`)),
     cardHistory: async (campaign: string, card: string) =>
       read<HistoryEntry[]>(await client("GET", ofCard(campaign, card, "history"))),
+    /** What a piece of evidence shows. */
+    reading: async (campaign: string, card: string) =>
+      read<Reading>(
+        await client("GET", ofCard(campaign, card, "reading"), undefined, READING_WAITS),
+      ),
     changePassword: (body: ChangePassword) => client("PUT", "/api/me/password", body),
   };
 }

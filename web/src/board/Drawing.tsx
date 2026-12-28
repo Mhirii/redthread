@@ -18,6 +18,14 @@ const withUnit = (value: number, unit: string) =>
 const cut = (line: string, most: number) =>
   line.length > most ? `${line.slice(0, most - 1).trimEnd()}…` : line;
 
+/** The name of a request differs at its end, so what goes is in the middle. */
+const cutName = (name: string, most: number) =>
+  name.length > most ? `${name.slice(0, 5)}…${name.slice(name.length - most + 6)}` : name;
+
+/** Whether a name is too long for the usual column. */
+const isLong = (rows: readonly { name: string }[], most: number) =>
+  rows.some(({ name }) => name.length > most);
+
 /** How many lines, bars or steps fit. */
 const MOST = { curve: Infinity, log: 6, code: 6, trace: 4, values: 4, bars: 4, heat: 6, plan: 5 };
 
@@ -203,23 +211,24 @@ function BarRows({ bars, unit }: Of<"bars">) {
   const most = Math.max(...bars.map(({ value }) => value), Number.EPSILON);
   const shown = fitting(bars, MOST.bars);
   const each = Math.min(42, (HEIGHT - 10) / shown.length);
+  const [left, room, letters] = isLong(shown, 11) ? [126, 88, 16] : [82, 136, 11];
   return shown.map(({ name, value, red }, index) => {
     const y = 14 + index * each;
-    const width = Math.max(2, (value / most) * 136);
+    const width = Math.max(2, (value / most) * room);
     return (
       <g key={name}>
         <text x="12" y={y + 17}>
-          {cut(name, 11)}
+          {cutName(name, letters)}
         </text>
         <rect
-          x="82"
+          x={left}
           y={y}
           width={width}
           height="26"
           rx="3"
           className={red ? "bar-symptom" : "bar-plain"}
         />
-        <text x={88 + width} y={y + 18} className="bold">
+        <text x={left + 6 + width} y={y + 18} className="bold">
           {withUnit(value, unit)}
         </text>
       </g>
@@ -228,8 +237,8 @@ function BarRows({ bars, unit }: Of<"bars">) {
 }
 
 function Heat({ columns, rows }: Of<"heat">) {
-  const [left, right] = [64, 280];
   const shown = rows.slice(0, MOST.heat);
+  const [left, right, letters] = isLong(shown, 10) ? [104, 280, 15] : [64, 280, 10];
   const width = (right - left) / Math.max(1, columns.length);
   const height = 116 / Math.max(1, shown.length);
   return (
@@ -242,14 +251,14 @@ function Heat({ columns, rows }: Of<"heat">) {
             textAnchor="end"
             className="small quiet"
           >
-            {cut(name, 10)}
+            {cutName(name, letters)}
           </text>
           {shares.map((share, column) => (
             <rect
               key={columns[column]}
               x={left + column * width}
               y={10 + row * height}
-              width={width - 1.6}
+              width={width - Math.min(1.6, width * 0.2)}
               height={height - 2}
               rx="2"
               opacity={Math.max(0.07, share).toFixed(2)}

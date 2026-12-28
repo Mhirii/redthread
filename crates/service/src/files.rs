@@ -1,4 +1,5 @@
 use std::fmt;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -13,7 +14,7 @@ use serde_json::Value;
 use tracing::Instrument;
 use uuid::Uuid;
 
-use crate::{AuthContext, Result, Run, Service, ServiceError};
+use crate::{AuthContext, Queries, Result, Run, Service, ServiceError};
 
 /// The biggest JMX. A real one is a few MB at most.
 const JMX_LIMIT: u64 = 50 * 1024 * 1024;
@@ -30,6 +31,10 @@ const CLAIM_TIME: SignedDuration = SignedDuration::from_secs(120);
 pub struct Files {
     pub objects: Arc<dyn Objects>,
     pub jtl_limit: u64,
+    /// For each question about a run, of which two run at once.
+    pub queries: Queries,
+    /// Holds what the memory of a question can't.
+    pub temporary: PathBuf,
 }
 
 /// Whether the script results of a run are there.

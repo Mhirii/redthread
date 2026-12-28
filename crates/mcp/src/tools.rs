@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use tracing::field::Empty;
 use tracing::{Instrument, Span};
 
-use crate::{Caller, board, requests, results, setup, suggest};
+use crate::{Caller, board, queries, requests, results, setup, suggest};
 
 #[derive(Clone, Copy)]
 pub(crate) enum What {
@@ -27,6 +27,7 @@ pub(crate) enum What {
     Suggest(suggest::What),
     Setup(setup::What),
     Requests(requests::What),
+    Queries(queries::What),
 }
 
 /// What a tool wants to know.
@@ -53,6 +54,8 @@ pub(crate) enum Expects {
     Known(&'static [Argument]),
     /// The JSON Schema of one that changes something.
     Schema(fn() -> JsonObject),
+    /// The JSON Schema of one that only reads.
+    Reading(fn() -> JsonObject),
 }
 
 /// Stands behind each description.
@@ -119,7 +122,7 @@ const TOOLS: [Named; 7] = [
 
 fn all() -> impl Iterator<Item = &'static Named> {
     let more = suggest::TOOLS.iter().chain(setup::TOOLS);
-    let more = more.chain(requests::TOOLS);
+    let more = more.chain(requests::TOOLS).chain(queries::TOOLS);
     TOOLS.iter().chain(more)
 }
 
@@ -168,6 +171,11 @@ impl Named {
                 let writes = ToolAnnotations::new().read_only(false).open_world(false);
                 return Tool::new(self.name, description, Arc::new(schema()))
                     .with_annotations(writes);
+            }
+            Expects::Reading(schema) => {
+                let reads = ToolAnnotations::new().read_only(true).open_world(false);
+                return Tool::new(self.name, description, Arc::new(schema()))
+                    .with_annotations(reads);
             }
         };
         let named = |it: &Argument| (it.name().to_owned(), it.schema());
@@ -344,5 +352,6 @@ async fn run(
         What::Suggest(what) => suggest::run(service, context, what, arguments).await,
         What::Setup(what) => setup::run(service, context, what, arguments, &caller.address).await,
         What::Requests(what) => requests::run(service, context, what, arguments).await,
+        What::Queries(what) => queries::run(service, context, what, arguments).await,
     }
 }

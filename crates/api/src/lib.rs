@@ -6,6 +6,7 @@ mod campaigns;
 mod cookies;
 mod corrections;
 mod error;
+mod evidence;
 mod files;
 mod frontend;
 #[cfg(test)]

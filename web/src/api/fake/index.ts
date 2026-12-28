@@ -10,6 +10,7 @@ export type Demo = (typeof DEMOS)[number];
 /** The demo has all of it. */
 export const DEMO_PARTS: Parts = {
   change: true,
+  read: true,
   files: true,
   ai: true,
   reconcile: true,

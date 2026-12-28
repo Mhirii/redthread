@@ -10,6 +10,10 @@ autotests = false
 name = "all"
 path = "main.rs"
 
+[[test]]
+name = "queries"
+path = "queries.rs"
+
 [[example]]
 name = "open_board"
 path = "examples/open_board.rs"

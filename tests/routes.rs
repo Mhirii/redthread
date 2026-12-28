@@ -206,7 +206,8 @@ async fn closed_routes_show_nothing_of_another_workspace(
             (
                 "GET",
                 "/api/campaigns/{id}/board/cards/{card}/messages"
-                | "/api/campaigns/{id}/board/cards/{card}/history",
+                | "/api/campaigns/{id}/board/cards/{card}/history"
+                | "/api/campaigns/{id}/board/cards/{card}/reading",
             ) => {
                 let path = path.replace("{card}", &session);
                 same_as_unknown(&mut intruder, &method, &path, &campaign, None).await;

@@ -1,6 +1,6 @@
 //! The three long-running modes.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -47,7 +47,7 @@ async fn run(common: Common, web: Option<Web>, work: Option<Work>) -> Result<()>
     let web = web.map(read_web).transpose()?;
     let objects = read_storage(&common.storage)?;
     let work = match work {
-        Some(work) => Some((read_limits(&work)?, work)),
+        Some(work) => Some((read_limits(&common, &work)?, work)),
         None => None,
     };
     let telemetry = Telemetry::start(common.otlp_endpoint.as_deref())?;
@@ -131,6 +131,8 @@ async fn serve(
             let files = Files {
                 objects: Arc::clone(&objects),
                 jtl_limit: web.jtl_limit,
+                queries: queries(common),
+                temporary: temp_folder(common),
             };
             let service = Service::new(store.clone(), web.key, files, banished_retention);
             service.warm_up().await?;
@@ -153,6 +155,7 @@ async fn serve(
                 &objects,
                 &work,
                 &reading,
+                queries(common),
                 banished_retention,
                 stop.clone(),
             )
@@ -182,14 +185,14 @@ async fn serve(
     Ok(())
 }
 
-fn read_limits(work: &Work) -> Result<Reading> {
+fn read_limits(common: &Common, work: &Work) -> Result<Reading> {
     const MB: u64 = 1_000_000;
     let limits = |bytes| Limits {
         bytes,
         depth: work.nesting_limit.into(),
         value_bytes: usize::from(work.value_limit_mb) * 1_000_000,
     };
-    let folder = work.temp_folder.clone().unwrap_or_else(std::env::temp_dir);
+    let folder = temp_folder(common);
     // Or every upload would end as failed.
     tempfile::tempfile_in(&folder)
         .map_err(|error| format!("TEMP_FOLDER can't be written to: {error}"))?;
@@ -200,6 +203,20 @@ fn read_limits(work: &Work) -> Result<Reading> {
     })
 }
 
+fn temp_folder(common: &Common) -> PathBuf {
+    let folder = common.temp_folder.clone();
+    folder.unwrap_or_else(std::env::temp_dir)
+}
+
+fn queries(common: &Common) -> Queries {
+    Queries {
+        memory: usize::try_from(common.query_memory_mb)
+            .unwrap_or(usize::MAX)
+            .saturating_mul(1 << 20),
+        disk: u64::from(common.query_disk_gb) * GB,
+    }
+}
+
 /// Runs until `stop` turns true. The queue gives up when it loses Postgres, and that must neither
 /// end the process nor the requests it is answering.
 async fn run_jobs(
@@ -207,6 +224,7 @@ async fn run_jobs(
     objects: &Arc<dyn Objects>,
     work: &Work,
     reading: &Reading,
+    queries: Queries,
     banished_retention: SignedDuration,
     stop: watch::Receiver<bool>,
 ) {
@@ -217,12 +235,6 @@ async fn run_jobs(
     };
     let session_retention = SignedDuration::from_hours(24 * i64::from(work.session_retention_days));
     let upload_retention = SignedDuration::from_hours(24 * i64::from(work.upload_retention_days));
-    let queries = Queries {
-        memory: usize::try_from(work.query_memory_mb)
-            .unwrap_or(usize::MAX)
-            .saturating_mul(1 << 20),
-        disk: u64::from(work.query_disk_gb) * GB,
-    };
     while !*stop.borrow() {
         let jobs = WorkerJobs {
             store: store.clone(),

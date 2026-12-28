@@ -190,7 +190,8 @@ impl Hidden {
                 | "/api/campaigns/{id}/board/requests"
                 | "/api/campaigns/{id}/board/requests/{request}/stop"
                 | "/api/campaigns/{id}/board/cards/{card}/messages"
-                | "/api/campaigns/{id}/board/cards/{card}/history" => vec![campaign],
+                | "/api/campaigns/{id}/board/cards/{card}/history"
+                | "/api/campaigns/{id}/board/cards/{card}/reading" => vec![campaign],
                 "/api/runs/{id}"
                 | "/api/runs/{id}/board"
                 | "/api/runs/{id}/files"
@@ -540,6 +541,9 @@ async fn every_tool(hidden: &Hidden, agent: &mut Client) -> Vec<(String, Result<
             "describe_run" | "list_incidents" | "compare_runs" => [hidden.run.as_str(), shown]
                 .map(|run| json!({ "run": run, "full": true }))
                 .to_vec(),
+            "query_run" => [hidden.run.as_str(), shown]
+                .map(|run| json!({ "run": run, "sql": "SELECT label FROM counts" }))
+                .to_vec(),
             "get_job_status" => vec![json!({ "run": hidden.run }), json!({ "run": shown })],
             // Nothing here may change, so they get something that is refused after the IDs.
             _ if SETS_UP.contains(&name) => vec![setting_up(&json!({
@@ -639,7 +643,12 @@ async fn every_tool_keeps_what_is_hidden(_: PgPoolOptions, database: PgConnectOp
         without(&answers, OWN);
         without(&answers, "discussion");
         for (name, answer) in &walk(token).await {
-            let of_run = ["describe_run", "list_incidents", "compare_runs"];
+            let of_run = [
+                "describe_run",
+                "list_incidents",
+                "compare_runs",
+                "query_run",
+            ];
             if of_run.iter().any(|tool| name.starts_with(tool)) {
                 assert!(answer.is_err(), "{name}: {answer:?}");
             }
