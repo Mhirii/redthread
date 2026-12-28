@@ -25,7 +25,7 @@ export function span({ secs, nanos }: Span): string {
 
 /** A value, and how it is written when that isn't the same. */
 function setting<T>({ value, written }: Setting<T>, say: (value: T) => string): string {
-  if (value === null) return written;
+  if (value === null) return written || words.load.notSet;
   return written.includes("$")
     ? fill(words.load.written, { value: say(value), written })
     : say(value);

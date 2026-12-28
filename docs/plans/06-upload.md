@@ -606,7 +606,7 @@ Seventeen faults were planted by hand, one at a time, and the tests caught thirt
 
 The code review found four places where the page could say something wrong, all fixed and tested: **correcting one guess moved every row of that label,** also in other thread groups and without saying so; results stored before this pull request broke the page; "Every row fits" showed when there were no rows; and "There is no script here yet" showed for a script that was refused or still being read. Fixed too: the button of a correction looked unused until the new results came, the focus jumped to the top of the page, the number of guessed rows was too low with many labels, and an answered dependency hid what the results say.
 
-QA compared every number, the nesting and the dependencies of both scenarios with the files, and placed renamed labels by mouse and by keyboard. The numbers were right everywhere. Fixed, with tests: a file that ends in the middle of a line had one broken line too many, the names in a small window had almost no room, and Firefox lost sight of the chosen step at the end of a long tree.
+QA compared every number, the nesting and the dependencies of both scenarios with the files, and placed renamed labels by mouse and by keyboard. The numbers were right everywhere. Fixed, with tests: a file that ends in the middle of a line had one broken line too many, the names in a small window had almost no room and the missing columns stuck out of it, a file that is only half here was not mentioned, a load the script leaves empty showed nothing, and Firefox lost sight of the chosen step at the end of a long tree.
 
 **Decided for Ahmed** while building:
 

@@ -12,11 +12,13 @@ import { asItComes } from "../api/forms";
 import type { ReadOutcome } from "../generated/reading/ReadOutcome";
 import type { Refusal } from "../generated/reading/Refusal";
 import type { RunFile } from "../generated/RunFile";
-import { text } from "../text/en";
+import { fill, text } from "../text/en";
 import { whyRefused } from "../text/refusal";
+import { aboutLoad } from "../text/script";
 import { size } from "../text/size";
 import { guessRun } from "./guessRun";
 import { RunFileRow } from "./RunFileRow";
+import { ScriptFindings } from "./ScriptFindings";
 
 const file = (more: Partial<RunFile>): RunFile => ({
   id: "f",
@@ -151,4 +153,30 @@ test("a size is written in the unit that keeps it short", () => {
     "612 MB",
     "1.9 GB",
   ]);
+});
+
+test("what was read says which files aren't all here, and counts a cut-off line once", () => {
+  const files = [
+    file({ id: "s", name: "script.jmx", kind: "jmx", state: "uploading", missing: [1] }),
+    file({ outcome: read }),
+  ];
+  const markup = renderToStaticMarkup(<ScriptFindings files={files} found={undefined} />);
+  const words = text.parsed.findings;
+  expect(markup).toContain(fill(words.half, { name: "script.jmx" }));
+  expect(markup).toContain(fill(words.broken.many, { name: "stress-2.jtl", count: "2" }));
+  expect(markup).toContain(fill(words.lines, { lines: "4, 9" }));
+  expect(markup).toContain(fill(words.cutOff, { name: "stress-2.jtl" }));
+});
+
+test("a load the script leaves empty is said to be not set", () => {
+  const none = { value: null, written: "" };
+  const rows = aboutLoad({
+    element: "e",
+    stage: "main",
+    on_error: "continue",
+    shape: { threads: none, ramp_up: none, loops: none, delay: null, duration: null },
+  });
+  expect(rows.map(({ value }) => value).slice(0, 3)).toEqual(
+    Array.from({ length: 3 }, () => text.parsed.load.notSet),
+  );
 });

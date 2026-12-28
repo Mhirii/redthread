@@ -300,6 +300,8 @@
       "gone": "That step is no longer in the script.",
       "noResults": "No results were read yet, so nothing could be compared with the script.",
       "refused": "{name} couldn't be used",
+      "half": "Not all of {name} is here yet",
+      "halfWhy": "If nobody is sending it any more, choose or drop it again on the page of the run.",
       "failed": "{name} couldn't be read",
       "failedWhy": "Reading it failed for a reason that has nothing to do with the file. Try again on the page of the run.",
       "broken": {
@@ -495,6 +497,7 @@
         "stop_test": "The test stops",
         "stop_test_now": "The test stops at once"
       },
+      "notSet": "Not set",
       "ownShape": "Set by a plugin, so it can't be read here",
       "written": "{value}, written as {written}",
       "forever": "Until the time is over",

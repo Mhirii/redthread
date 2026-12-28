@@ -171,6 +171,8 @@ test("a label is given to a step by hand, and taken back", async ({ page, email 
   await page.setViewportSize({ width: 390, height: 844 });
   // On one line, since the button isn't beside it.
   expect((await where.boundingBox()).height).toBeLessThan(30);
+  // Nor do JMeter's settings, which are open further up and have no spaces, stick out of it.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.setViewportSize(wide);
   await expect(tree(page).getByRole("treeitem", { name: "Twin" }).first()).toContainText(
     "1 row, guessed",

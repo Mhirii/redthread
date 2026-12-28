@@ -24,6 +24,8 @@ const sum = (rows: readonly { rows: number }[]) => rows.reduce((all, one) => all
 function aboutFile(file: RunFile, files: readonly RunFile[]) {
   const { id, name, outcome, left_out } = file;
   if (left_out) return [];
+  if (file.state === "uploading")
+    return [<Finding key={id} title={fill(words.half, { name })} why={words.halfWhy} />];
   if (file.state === "failed")
     return [<Finding key={id} title={fill(words.failed, { name })} why={words.failedWhy} />];
   if (outcome?.kind === "refused")
