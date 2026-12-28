@@ -116,6 +116,7 @@ fn it_prints_nothing_from_the_files() {
         "7 JTL and 3 JMX, some of them in ZIP files: 1 ZIP read, 3 skipped. 1 other files not opened.",
         "matched 2, guessed 1, unmatched 3.",
         "Unmatched rows: {UnknownGroup: 1, Disabled: 1, UnknownName: 1}.",
+        "What unknown names look like: NameAndMore 1 in 1 rows",
         "Fits JMX 1 best.",
     ] {
         assert!(one.contains(line), "{line}\n{one}");

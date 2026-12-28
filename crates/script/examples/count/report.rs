@@ -10,7 +10,7 @@ use redthread_core::{ElementKind, GroupLoad, Loops, Setting};
 use redthread_ingest::jmx::{self, Element, Jmx};
 use redthread_ingest::jtl::{self, Column, RowKind, Settings, Summary};
 use redthread_ingest::{Error, Limits};
-use redthread_script::{Labels, Match, Matcher, Reason, Script};
+use redthread_script::{Labels, Match, Matcher, Reason, Script, UnmatchedLabel};
 
 /// Types that are JMeter's own or a well-known plugin's. Others can carry a client's name.
 const KNOWN: [&str; 81] = [
@@ -325,6 +325,8 @@ struct Attempt<'a> {
     matcher: Matcher,
     script: &'a Script,
     reasons: BTreeMap<Reason, u64>,
+    /// Unmatched rows that are transactions.
+    transactions: u64,
 }
 
 fn results(
@@ -381,6 +383,7 @@ fn results(
             matcher,
             script,
             mut reasons,
+            transactions,
         } = attempt;
         // Rows held until now have an element, so no reason is added here.
         let labels = matcher.finish(&mut |_, answer| count_reason(answer, &mut reasons));
@@ -389,6 +392,9 @@ fn results(
             best = Some(score);
         }
         matched(number, script, &labels, &reasons, out)?;
+        if labels.unmatched > 0 {
+            writeln!(out, "    Unmatched transactions: {transactions}")?;
+        }
     }
     match best {
         _ if summary.rows == 0 => Ok(()),
@@ -426,8 +432,93 @@ fn matched(
             "    Unmatched rows: {reasons:?}. Different labels: {different:?}, and {} rows whose label isn't listed",
             labels.unlisted
         )?;
+        let mut looks: BTreeMap<Look, (u64, u64)> = BTreeMap::new();
+        let names = Names::of(script);
+        let unknown = |one: &&UnmatchedLabel| one.reason == Reason::UnknownName;
+        for one in labels.unmatched_labels.iter().filter(unknown) {
+            let (different, rows) = looks.entry(names.look(&one.label)).or_default();
+            *different += 1;
+            *rows += one.rows;
+        }
+        let looks: Vec<String> = looks
+            .iter()
+            .map(|(look, (different, rows))| format!("{look:?} {different} in {rows} rows"))
+            .collect();
+        writeln!(
+            out,
+            "    What unknown names look like: {}",
+            looks.join(", ")
+        )?;
     }
     Ok(())
+}
+
+/// What an unmatched label looks like, to tell a gap in our parser from another script.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Look {
+    /// A name of the script and a number, as JMeter names redirects and resources.
+    NameAndNumber,
+    Address,
+    /// A name of the script, but for case, spaces and punctuation.
+    NameWrittenOtherwise,
+    /// A name of the script with something before or after it.
+    NameAndMore,
+    /// It only starts like a name of the script, up to its first space.
+    SameFirstWord,
+    NothingAlike,
+}
+
+struct Names<'a> {
+    exact: HashSet<&'a str>,
+    plain: HashSet<String>,
+    first_words: HashSet<&'a str>,
+}
+
+impl<'a> Names<'a> {
+    fn of(script: &'a Script) -> Self {
+        let names = || script.elements.iter().map(|one| one.name.as_str());
+        Self {
+            exact: names().collect(),
+            plain: names().map(plain).collect(),
+            first_words: names().filter_map(first_word).collect(),
+        }
+    }
+
+    fn look(&self, label: &str) -> Look {
+        let number = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
+        let mut name = label;
+        while let Some((before, after)) = name.rsplit_once('-')
+            && number(after)
+        {
+            name = before;
+            if self.exact.contains(name) {
+                return Look::NameAndNumber;
+            }
+        }
+        let plain = plain(label);
+        // A very short name is in every label.
+        let more = |one: &String| one.len() > 3 && plain.contains(one.as_str());
+        if label.contains("://") {
+            Look::Address
+        } else if self.plain.contains(&plain) {
+            Look::NameWrittenOtherwise
+        } else if self.plain.iter().any(more) {
+            Look::NameAndMore
+        } else if first_word(label).is_some_and(|word| self.first_words.contains(word)) {
+            Look::SameFirstWord
+        } else {
+            Look::NothingAlike
+        }
+    }
+}
+
+fn plain(name: &str) -> String {
+    let letters = name.chars().filter(|one| one.is_alphanumeric());
+    letters.flat_map(char::to_lowercase).collect()
+}
+
+fn first_word(name: &str) -> Option<&str> {
+    name.split_whitespace().next()
 }
 
 /// What the rows of a file hold.
@@ -456,6 +547,7 @@ fn read<'a>(
             matcher: Matcher::new(script),
             script,
             reasons: BTreeMap::new(),
+            transactions: 0,
         })
         .collect();
     let mut rows = Rows::default();
@@ -471,10 +563,19 @@ fn read<'a>(
             remember(&mut rows.threads, thread);
         }
         for Attempt {
-            matcher, reasons, ..
+            matcher,
+            reasons,
+            transactions,
+            ..
         } in &mut attempts
         {
-            matcher.row(number, row, &mut |_, answer| count_reason(answer, reasons));
+            matcher.row(number, row, &mut |_, answer| {
+                // An unmatched row is never held, so this one is meant.
+                if matches!(answer, Match::Unmatched(_)) && row.kind == RowKind::Transaction {
+                    *transactions += 1;
+                }
+                count_reason(answer, reasons);
+            });
         }
         number += 1;
     })?;
