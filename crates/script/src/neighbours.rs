@@ -87,6 +87,7 @@ pub(crate) fn decide(
         let mut votes = vec![0_usize; found.candidates.len()];
         for &request in &requests {
             if covers(held, at, request) {
+                work.spend(1 + nodes[chosen[request] as usize].depth);
                 for transaction in transactions_around(nodes, chosen[request]) {
                     let position = found
                         .candidates
@@ -234,7 +235,7 @@ fn mismatches(nodes: &[Node], node: u32, covering: &[Covering]) -> u64 {
         .filter(|one| !transactions_around(nodes, node).any(|around| one.can_be(nodes, around)))
         .count();
     let known = |around: &u32| covering.iter().any(|one| one.can_be(nodes, *around));
-    // In a parent sample, JMeter writes the row of one without it as no thread's.
+    // Inside a parent sample, JMeter writes the row of a normal transaction without a thread name.
     let shown = |around: &u32| {
         let around = &nodes[*around as usize];
         around.parent_sample || !around.in_parent

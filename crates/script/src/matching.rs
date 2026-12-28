@@ -17,9 +17,12 @@ use crate::structure::Script;
 /// Rows of one thread that wait for the transaction around them to end, and of all threads.
 const HELD: usize = 256;
 const HELD_TOTAL: usize = 1_000_000;
-/// Threads remembered, and different sets of thread groups that their names can mean.
+/// Threads remembered.
 const THREADS: usize = 100_000;
-const SCOPES: usize = 1_000;
+/// Room for the different sets of thread groups that their names can mean: one for each group in a
+/// set, and as much as `SCOPE` for the set itself, because a new one is compared with them all.
+const SCOPES: usize = 10_000_000;
+const SCOPE: usize = 10_000;
 /// Labels remembered with their elements, counted with the elements.
 const KNOWN: usize = 1_000_000;
 /// Labels and thread names above this many bytes would fill the memory. No real one gets there.
@@ -219,6 +222,7 @@ pub struct Matcher {
     disabled: Names,
     /// The groups that a thread name can mean, each set once. The first one is all of them.
     scopes: Vec<Vec<u32>>,
+    scopes_size: usize,
     known: HashMap<(usize, Kind), HashMap<String, Lookup>>,
     known_size: usize,
     /// Names with references, in every group and among what is switched off.
@@ -240,6 +244,7 @@ impl Matcher {
             groups: Vec::new(),
             disabled: Names::default(),
             scopes: Vec::new(),
+            scopes_size: 0,
             known: HashMap::new(),
             known_size: 0,
             patterns: 0,
@@ -345,6 +350,11 @@ impl Matcher {
             return self.unmatched(number, row.label, Reason::TooMuchWork, each);
         }
         self.work.left = self.work.left.saturating_add(WORK_PER_ROW);
+        if self.known_size >= KNOWN {
+            // Rows that wait keep the elements of their label.
+            self.settle_all(each);
+            self.forget();
+        }
         let Some(name) = row.thread.filter(|name| name.len() <= LONGEST) else {
             // Nothing tells which rows are its neighbours, so the first element has to do.
             match self.look_up(0, row, None) {
@@ -354,10 +364,11 @@ impl Matcher {
             return;
         };
         if !self.threads.contains_key(name) {
-            if self.threads.len() >= THREADS || self.scopes.len() > SCOPES {
+            if self.threads.len() >= THREADS || self.scopes_size > SCOPES {
                 self.settle_all(each);
                 self.threads.clear();
                 self.scopes.truncate(1);
+                self.scopes_size = 0;
                 self.forget();
             }
             let thread = Thread {
@@ -380,11 +391,6 @@ impl Matcher {
         }
         if self.held > HELD_TOTAL {
             self.settle_all(each);
-        }
-        if self.known_size >= KNOWN {
-            // Rows that wait keep the elements of their label.
-            self.settle_all(each);
-            self.forget();
         }
     }
 
@@ -464,6 +470,8 @@ impl Matcher {
 
     /// The groups that a thread name can mean.
     fn scope(&mut self, thread: &str) -> usize {
+        // Up to three patterns for each group.
+        self.work.spend(30 * self.groups.len());
         // `<injector>-<group name> <group number>-<thread number>`
         let digits = |text: &str| text.parse::<u32>().ok();
         let split = thread.rsplit_once(' ').and_then(|(name, numbers)| {
@@ -492,6 +500,7 @@ impl Matcher {
         }
         let known = self.scopes.iter().position(|scope| *scope == groups);
         known.unwrap_or_else(|| {
+            self.scopes_size += SCOPE + groups.len();
             self.scopes.push(groups);
             self.scopes.len() - 1
         })
@@ -532,16 +541,17 @@ impl Matcher {
         if let Some(found) = known.get(label) {
             return found.clone();
         }
-        // Comparing a pattern takes about as long as ten numbers.
+        // Comparing a pattern takes about as long as ten numbers, and longer with a long label.
+        let pattern = 10 * (1 + label.len() / LONGEST);
         let patterns = self.scopes[scope].iter().map(|&group| {
             let names = self.groups[group as usize].names(kind);
-            1 + 10 * names.patterns.len()
+            1 + pattern * names.patterns.len()
         });
         self.work.spend(patterns.sum());
         let found = self.search(scope, kind, label);
         if found.is_err() {
-            // The reason took a look at every name.
-            self.work.spend(10 * self.patterns);
+            // To give the reason, the other groups were searched too.
+            self.work.spend(self.groups.len() + pattern * self.patterns);
         }
         // The label itself takes about as much room as ten elements.
         self.known_size += 10 + found.as_ref().map_or(0, |found| found.candidates.len());
@@ -734,16 +744,38 @@ mod tests {
 
     use super::*;
 
+    /// For a script with one thread group that holds these.
+    fn matcher(elements: &str) -> Matcher {
+        let plan = format!(
+            "<jmeterTestPlan><hashTree><TestPlan/><hashTree><ThreadGroup testname=\"G\"/><hashTree>{elements}</hashTree></hashTree></hashTree></jmeterTestPlan>"
+        );
+        let plan = jmx::read(Cursor::new(plan), &Limits::JMX).expect("the script is sound");
+        Matcher::new(&Script::new(&plan, &[]).expect("the script is sound"))
+    }
+
+    #[test]
+    fn labels_without_a_thread_are_forgotten_too() {
+        let request = "<HTTPSamplerProxy testname=\"a${x}\"/><hashTree/>";
+        let mut matcher = matcher(&request.repeat(1_000));
+        let mut results = "timeStamp,elapsed,label,success\n".to_owned();
+        for number in 0..1_500 {
+            results.push_str(&format!("1770000000000,5,a{number},true\n"));
+        }
+        let mut most = 0;
+        jtl::read(Cursor::new(results), &jtl::Settings::default(), |row| {
+            matcher.row(0, row, &mut |_, _| ());
+            most = most.max(matcher.known_size);
+        })
+        .unwrap();
+        assert!((KNOWN..KNOWN + 2_000).contains(&most), "{most}");
+        assert_eq!(matcher.finish(&mut |_, _| ()).guessed, 1_500);
+    }
+
     #[test]
     fn matching_is_given_up_when_it_never_ends() {
         // Comparing one label with these costs more than a row is allowed.
         let request = "<HTTPSamplerProxy testname=\"a${x}b\"/><hashTree/>";
-        let plan = format!(
-            "<jmeterTestPlan><hashTree><TestPlan/><hashTree><ThreadGroup testname=\"G\"/><hashTree>{}</hashTree></hashTree></hashTree></jmeterTestPlan>",
-            request.repeat(3_000)
-        );
-        let plan = jmx::read(Cursor::new(plan), &Limits::JMX).unwrap();
-        let mut matcher = Matcher::new(&Script::new(&plan, &[]).unwrap());
+        let mut matcher = matcher(&request.repeat(3_000));
         matcher.work.left = 1;
         let results = "timeStamp,elapsed,label,threadName,success\n\
                        1770000000000,5,a1b,G 1-1,true\n\
