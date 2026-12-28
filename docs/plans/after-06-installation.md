@@ -34,10 +34,10 @@ Touches `deploy/Dockerfile`, `.dockerignore`.
 
 Done when:
 
-- [ ] `docker build` works from a clean checkout, and the container's `--version` answers.
-- [ ] The process in the container isn't root.
-- [ ] A marker file in `local-data/` is in no stage of the image.
-- [ ] With an empty `web/dist` the build fails, and says why.
+- [x] `docker build` works from a clean checkout, and the container's `--version` answers.
+- [x] The process in the container isn't root.
+- [x] A marker file in `local-data/` is in no stage of the image.
+- [x] With an empty `web/dist` the build fails, and says why.
 
 ### 2. Compose and README
 
@@ -57,11 +57,11 @@ Touches `deploy/compose.yaml`, `deploy/.env.example`, `README.md`.
 
 Done when:
 
-- [ ] Following only the README, on a machine with only Docker, ends at the first login on `http://localhost:8080`.
-- [ ] Each required line left out stops the start, and the message names it.
-- [ ] From outside Compose, neither RustFS nor Postgres answers on any port.
-- [ ] Behind a proxy on the host, Redthread sees the address of the person, not of the gateway.
-- [ ] Stopping and starting again keeps the login and the files.
+- [x] Following only the README, on a machine with only Docker, ends at the first login on `http://localhost:8080`.
+- [x] Each required line left out stops the start, and the message names it.
+- [x] From outside Compose, neither RustFS nor Postgres answers on any port.
+- [x] Behind a proxy on the host, Redthread sees the address of the person, not of the gateway.
+- [x] Stopping and starting again keeps the login and the files.
 
 ### 3. Licences file
 
@@ -92,8 +92,8 @@ Touches `scripts/smoke.mjs`, `scripts/client.mjs` (new, taken out of `scripts/re
 
 Done when:
 
-- [ ] The smoke test passes here from a clean checkout, also while another Redthread runs, and leaves no container, volume or network.
-- [ ] It fails when Redthread can't reach S3, and says at which step.
+- [x] The smoke test passes here from a clean checkout, also while another Redthread runs, and leaves no container, volume or network.
+- [x] It fails when Redthread can't reach S3, and says at which step.
 - [x] The workflow runs the same script, before the push. The first real tag proves the workflow itself.
 - [ ] `node scripts/replicas.mjs` still passes.
 
@@ -179,14 +179,14 @@ Each pull request changes only its own section of a file.
 
 ## Evidence
 
-Written on 28 December 2026 without starting a container or building an image, because the computer was busy. A box without a tick still has to be shown.
+Run on 28 December 2026 in Docker on an ARM Mac, from a clean copy with a new builder and empty volumes. A box without a tick still has to be shown.
 
 | Part | Shown | Still to run |
 |---|---|---|
-| 1 | Docker's own check of the Dockerfile finds nothing | `docker build --file deploy/Dockerfile --tag redthread:try .`, then `docker run --rm redthread:try --version`. The user of the image, the marker file and the empty `web/dist`. |
-| 2 | `docker compose config` accepts the file. With each of the five required lines empty, it stops and names the line. | The README from start to login, the ports from outside, a proxy on the host, stopping and starting again |
+| 1 | `docker build --file deploy/Dockerfile --tag redthread:try .`, then `docker run --rm redthread:try --version` answers. The user is 65532. A marker file in `local-data/` is in neither stage. With an empty `web/dist` the build stops and says so. | - |
+| 2 | The commands of the README in their order, with nothing but Docker: Compose, workspace, person, role. The page opens and the login works, both asked for with `curl`. Each of the five required lines left out stops the start and is named. Postgres and RustFS publish no port. Behind a proxy on the host, one person who fails too often is refused, and another one isn't. After `docker compose down` and `up`, the old login still sees its file. | - |
 | 3 | `node --test scripts/licences.test.mjs`: 434 packages, none missing, each with a text. A small build with only this plugin gives a file with a hash in its name. | `node scripts/e2e.mjs text.spec.mjs` |
-| 4 | Lint and syntax. `tag.yml` runs the script before the push. | `node scripts/smoke.mjs`, the same with `S3_ENDPOINT=http://rustfs:1`, which has to fail at the upload, and `node scripts/replicas.mjs` |
+| 4 | `node scripts/smoke.mjs` passes while another Redthread runs, and leaves nothing. With `S3_ENDPOINT=http://rustfs:1` it fails at "upload the results and the script". `tag.yml` runs the script before the push. | `node scripts/replicas.mjs` |
 | 5 | `cargo test -p redthread --bin redthread a_short_and_a_long_request` passes: 20 ms and 2 s fall into different steps, and so do 60,000 and 600,000 lines per second | - |
 | 6 | A unit test: the settings name Grafana and the worktree only while it runs. `docker compose config` only lists Grafana with its profile. | `just grafana`, `just dev-stop`, `just dev`, an upload, and a look at each panel. A second worktree. A log line to its trace. |
 
