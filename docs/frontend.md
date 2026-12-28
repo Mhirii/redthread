@@ -197,6 +197,7 @@ Locked. This exact set was built together and run in Chromium, with 200 cards on
 
 - **Data from the server:** TanStack Query only. Never copied into Zustand. A request without an answer after 30 seconds counts as "can't be reached". Uploading a part of a file gets 10 minutes.
 - **What the user is looking at** (run filter, selected card, history mode): the URL when it makes sense to share or reload it, otherwise Zustand.
+- **Files on their way:** Zustand, because an upload goes on while its person looks at other pages. The server knows which parts it has, so a reload only loses the file itself, which has to be chosen again.
 - **Anything that changes every frame** (threads, camera, dragging): plain memory outside React. Neither Zustand nor React state.
 
 **Rules**

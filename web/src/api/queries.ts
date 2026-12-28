@@ -3,6 +3,8 @@ import { queryOptions, type UseQueryResult } from "@tanstack/react-query";
 import { type Demo, fakeApi } from "./fake";
 import { ApiFailure } from "./client";
 import { api } from "./index";
+import type { RunWithFiles } from "../generated/RunWithFiles";
+import { PROGRESS_ASKS } from "../theme/times";
 
 export const sessionsQuery = queryOptions({ queryKey: ["sessions"], queryFn: api.sessions });
 
@@ -41,8 +43,19 @@ export const runsQuery = (campaign: string) =>
     queryFn: async () => api.runs(campaign),
   });
 
+/** Whether a worker still has something to do with a run. */
+function isMoving(found: RunWithFiles | undefined): boolean {
+  if (!found) return false;
+  const states = found.files.map((file) => (file.left_out ? null : file.state));
+  return [...states, found.script?.state].some((one) => one === "waiting" || one === "reading");
+}
+
 export const runQuery = (id: string) =>
-  queryOptions({ queryKey: ["runs", id], queryFn: async () => api.run(id) });
+  queryOptions({
+    queryKey: ["runs", id],
+    queryFn: async () => api.run(id),
+    refetchInterval: ({ state }) => (isMoving(state.data) ? PROGRESS_ASKS : false),
+  });
 
 type Asked = Pick<UseQueryResult, "data" | "error" | "isFetching" | "refetch">;
 

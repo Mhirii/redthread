@@ -1,5 +1,5 @@
 // The browser tests, against the real binary with the built front end inside it: a release build
-// run from a folder of its own, on a free port, with a throwaway database on the shared Postgres.
+// run from a folder of its own, on a free port, with a throwaway database and bucket on the shared Postgres and S3.
 // Arguments go to Playwright. Install its browsers once with:
 // `pnpm --dir web exec playwright install chromium firefox webkit`
 import { spawn } from "node:child_process";
@@ -11,10 +11,11 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { postgres, s3 } from "./dev/config.mjs";
-import { ensurePostgres } from "./dev/docker.mjs";
+import { ensureContainers } from "./dev/docker.mjs";
 import { exec, lastLines, logTail } from "./dev/exec.mjs";
 import { withLock } from "./dev/lock.mjs";
 import { createDatabase, dropDatabase } from "./dev/postgres.mjs";
+import { createBucket, deleteBucket } from "./dev/s3.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const web = path.join(root, "web");
@@ -90,7 +91,7 @@ async function untilReady(url, server) {
 }
 
 async function main() {
-  await ensurePostgres(root);
+  await ensureContainers(root);
   console.log("Building the front end and the server.");
   await must("pnpm", ["--dir", "web", "run", "build"]);
   await must("pnpm", ["--dir", "web", "exec", "vite", "build", "gallery"]);
@@ -98,7 +99,9 @@ async function main() {
   const folder = mkdtempSync(path.join(tmpdir(), "redthread-e2e-"));
   const binary = path.join(folder, "redthread");
   const log = path.join(folder, "server.log");
-  const database = `redthread_e2e_${randomBytes(6).toString("hex")}`;
+  const name = randomBytes(6).toString("hex");
+  const database = `redthread_e2e_${name}`;
+  const bucket = `redthread-e2e-${name}`;
   const children = [];
   let interrupted = false;
   // Ends the children, so that the cleaning below still runs.
@@ -112,6 +115,7 @@ async function main() {
     await withLock("build", () => buildServer(binary), { timeout: 1_200_000 });
     if (interrupted) return 1;
     await createDatabase(database);
+    await createBucket(bucket);
     if (interrupted) return 1;
 
     const port = await freePort();
@@ -131,7 +135,7 @@ async function main() {
         // Lets each test have an address of its own, and so its own limit of failed logins.
         TRUSTED_PROXIES: "127.0.0.1",
         S3_ENDPOINT: s3.endpoint,
-        S3_BUCKET: "not-used-yet",
+        S3_BUCKET: bucket,
         S3_ACCESS_KEY_ID: s3.accessKey,
         S3_SECRET_ACCESS_KEY: s3.secretKey,
       },
@@ -171,6 +175,7 @@ async function main() {
   } finally {
     rmSync(folder, { recursive: true, force: true });
     await dropDatabase(database);
+    await deleteBucket(bucket);
   }
 }
 

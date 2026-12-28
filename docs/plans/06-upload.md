@@ -1,6 +1,6 @@
 # 6. Projects, campaigns, runs, upload and parse results
 
-Status: approved. Pull requests 1, 2 and 3 are merged, 5 and 6 are ready.
+Status: approved. Pull requests 1, 2, 3 and 5 are merged, 6 and 7 are ready.
 
 ## Goal
 
@@ -243,17 +243,17 @@ Done when:
 
 ### 7. New run on the real upload
 
-- The page from task 8 stays as it is. Its fake upload is replaced by the real one: choosing files, progress, results per file, leave out, use anyway, timezone.
+- **Built here:** the empty and the reading page. The ready one is in task 8. It is drawn: files on the left with their progress and what was read from them, and what was guessed on the right. The run's name and type are on top of the right side.
 - **Hidden until they are real:** the four big numbers, phases, SLAs, "Different from Stress" and "Put it on the board". They need detection and the board, in tasks 5, 9 and 10. `product.md` forbids showing made-up results next to real ones.
-- If task 8 runs out of time, it moves the whole page here. This pull request then also builds it.
+- Logs, metrics and heap dumps aren't asked for, because only JTL and JMX can be read so far.
 
 Done when:
 
-- [ ] A synthetic JTL and JMX dropped on the page are uploaded, read and shown, in three browsers.
-- [ ] Reloading the page during the reading shows where it is. Reloading during the upload asks for the file again and sends only what is missing.
-- [ ] A login that expires during a long upload doesn't stop it.
-- [ ] Each refused file of `testgen` shows a sentence that says what is wrong, where, and what to do.
-- [ ] The page loads nothing from the fake backend, and the hidden parts aren't in it.
+- [x] A synthetic JTL and JMX dropped on the page are uploaded, read and shown, in three browsers.
+- [x] Reloading the page during the reading shows where it is. Reloading during the upload asks for the file again and sends only what is missing.
+- [x] A login that expires during a long upload doesn't stop it.
+- [x] Each refused file of `testgen` shows a sentence that says what is wrong, where, and what to do.
+- [x] The page loads nothing from the fake backend, and the hidden parts aren't in it.
 
 ### 8. Parse results page
 
@@ -565,8 +565,35 @@ The code review and QA, on their own, found the same serious mistake: **saving t
 - **A run without a name is called "Run 1"** everywhere, and its name can be emptied again.
 - **Runs are listed in the order of their number,** as on the board.
 
+**Pull request 7**
+
+| Done when | Proven by |
+|---|---|
+| Dropped, uploaded, read and shown, in three browsers | `new-run.spec.mjs`: `a script and its results are dropped, uploaded, read and shown` |
+| Reload during the reading, and during the upload | `new-run.spec.mjs`: `a reload during the reading shows how far it is` and `an upload that stopped goes on with what is missing`, which sends only the second of three parts |
+| A login that expires during the upload | `new-run.spec.mjs`: `a login that expires during the upload doesn't stop it`, with three parts of up to 8 MiB, ten times in each browser |
+| Each refused file says what is wrong, where, and what to do | `run.test.tsx` checks the sentence of every refusal code, and the server tests of pull request 3 give each file of `testgen` its code. Three of them go through the browser. |
+| Nothing from the fake backend, and no hidden part on the page | The page's queries only use the real API. The parts aren't built. |
+
+Fourteen faults were planted by hand, one at a time. The tests caught eight at first. Tests now catch the other six too: a different file with the same name, the browser's question before closing, the moment a file counts as sent, asking until the script is put together, dropping in a real browser, and the timezone of whoever looks.
+
+The code review found two serious mistakes, both fixed and tested: **"Send the rest" sent parts again that the server already had,** and **what someone typed about a run was gone when the first file arrived.** It also doubted the login test, which only used a tiny file. With whole parts it did fail in Safari's engine: the server refuses a part before it has read all of it, and Safari then waited ten minutes for the rest of that refusal. Fixed too: a small file waited behind all of a big one, a half-sent file couldn't be left out, someone else's upload was called stopped, and nothing showed which script is the main one. Four faults planted in these fixes were all caught.
+
+QA in a browser sent all 37 refused files of `testgen`, a file of 900 MB, uploads with a break in the connection, and the page at 390 px. It found nothing that loses results. Fixed: a file with an unclear date couldn't be left out, an empty ZIP got the wrong advice, a file that wasn't taken stayed listed after it was chosen again, and a run with files didn't show that more can be dropped on it.
+
+**Decided for Ahmed** while building:
+
+- **The form about the run shows before the first file too,** so a run can be named early. The drawing only has the drop area there.
+- **"Drop the results and the script here"** instead of the drawn "Drop everything from the test here", until logs and metrics can be read.
+- **After a choice between several scripts,** the chosen one says so, and the others keep a button to change it.
+- **The main script is asked for with name and size,** since two versions often have the same name.
+
 ## Noticed, not done
 
+- **The bar of an upload** only moves when a part of 8 MiB has arrived, so on a slow line it stands still for a while. The bar of the reading mostly jumps from 0 to the end, because a worker rarely says how far it is.
+- **The campaign page doesn't follow** files that are being uploaded or read until its tab is looked at again, and calls a half-sent file "on its way".
+- **Someone else's page doesn't follow an upload** either. It says that not all of the file is here yet.
+- **A JTL with a header and no requests** counts as read, with 0 requests and no warning.
 - **A server that dies, or a browser that hangs up, between starting an upload in S3 and saving its row** leaves an empty upload in S3 that the cleanup can't see. A rule in the storage itself can delete those.
 - **Two names can still look the same**, with "é" typed in two ways or a zero-width character in the middle. Catching that needs a Unicode library.
 - **An address with broken text instead of an ID**, such as `/api/workspaces/%FF`, gets a plain 400 in English and not our 404. Older routes do it too. It reveals nothing.

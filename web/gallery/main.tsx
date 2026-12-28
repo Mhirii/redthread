@@ -13,6 +13,7 @@ import { createRoot } from "react-dom/client";
 import { ApiFailure } from "../src/api/client";
 import { BoardLink } from "../src/ui/BoardLink";
 import { Button } from "../src/ui/Button";
+import { ChooseFiles, DropArea } from "../src/ui/DropArea";
 import { useConfirm } from "../src/ui/Confirm";
 import { Icon } from "../src/ui/Icon";
 import { IconButton } from "../src/ui/IconButton";
@@ -29,6 +30,7 @@ import { toast } from "../src/ui/toast";
 import { Toaster } from "../src/ui/Toaster";
 import { Drawings, Fanned, Files, PanelParts } from "./panel";
 import { Adding, Bar, Cards, Problems, SmallParts, Threads } from "./board";
+import { FileRows, Guesses, Scripts } from "./run";
 
 const queries = new QueryClient();
 
@@ -110,7 +112,7 @@ function Dialogs() {
 function Names() {
   const [name, setName] = useState("Checkout Q3");
   return (
-    <QueryClientProvider client={queries}>
+    <>
       <RouterContextProvider router={router}>
         <List label="Campaigns">
           <NamedRow
@@ -140,7 +142,7 @@ function Names() {
         error={new ApiFailure("name_taken")}
         onName={() => {}}
       />
-    </QueryClientProvider>
+    </>
   );
 }
 
@@ -306,6 +308,20 @@ function Gallery() {
       <section aria-label="Fan">
         <Fanned />
       </section>
+      <Part name="DropArea">
+        <DropArea onFiles={() => {}} className="rounded-l p-4">
+          <ChooseFiles onFiles={() => {}}>Choose files</ChooseFiles>
+        </DropArea>
+      </Part>
+      <Part name="RunFileRow">
+        <FileRows />
+      </Part>
+      <Part name="GuessedForYou">
+        <Guesses />
+      </Part>
+      <Part name="ScriptState">
+        <Scripts />
+      </Part>
       <section aria-label="TopBar" className="min-w-0">
         <Bar />
       </section>

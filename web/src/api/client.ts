@@ -70,6 +70,10 @@ export function createClient(send: Send, onLoggedOut: () => void): Client {
     }
     try {
       const response = await send(path, init);
+      // The server refuses a part before it has read all of it, and then closes the connection.
+      // Safari can wait for the rest of that answer for minutes, and the status says enough.
+      if (body instanceof Blob && response.status === 401)
+        return { response, failure: "not_logged_in" as const };
       return { response, failure: await failureOf(response) };
     } catch {
       throw new ApiFailure("unreachable");

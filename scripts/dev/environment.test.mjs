@@ -58,7 +58,7 @@ const writeCacheBack = (name) => {
   for (const place of [["node_modules", ".vite"], [".vite"], [".tanstack"]]) {
     const cache = join(folderOf(name), "web", ...place);
     mkdirSync(cache, { recursive: true });
-    writeFileSync(join(cache, "lock"), "");
+    writeFileSync(join(cache, "written-by-the-test"), "");
   }
 };
 
