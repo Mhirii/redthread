@@ -37,7 +37,7 @@ impl<'a> Variables<'a> {
     }
 
     pub(crate) fn names(&self) -> impl Iterator<Item = &'a str> {
-        self.0.keys().copied()
+        self.values.keys().copied()
     }
 
     /// The text without its references. `None` when only the test knew one of them.

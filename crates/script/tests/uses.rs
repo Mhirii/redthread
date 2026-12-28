@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use common::{controller, element, group, jmx, module, paths, read, script};
 use redthread_core::{ElementId, ScriptGap};
-use redthread_script::{Script, Set};
+use redthread_script::{ProblemKind, Script, Set};
 use redthread_testgen::{Scenario, generate, samples, secrets};
 
 fn escaped(text: &str) -> String {
@@ -339,6 +339,7 @@ fn names_that_come_with_an_extractor() {
     let one = ["ids", "ids_matchNr", "ids_g", "ids_g0", "ids_g12"];
     assert_eq!(regex("1"), one);
     assert_eq!(regex("0"), one);
+    assert_eq!(regex(""), one);
     let every = [&one[..], &["ids_1", "ids_12", "ids_1_g", "ids_1_g1"]].concat();
     assert_eq!(regex("-1"), every);
     // Only the test knew which.
@@ -438,6 +439,39 @@ fn scripts_around_a_request() {
         &[("Script", "| ~a, x? | ~+b < a x"), ("Bean", "|  | ~+c")],
     );
     check(
+        "timers run after the ones before the request, wherever they are",
+        &[
+            code("JSR223Timer", "vars.put('late', '1')"),
+            get(
+                "A",
+                "/",
+                &[code("JSR223PreProcessor", "vars.put('early', '1')")],
+            ),
+        ],
+        &[("A", "~early, ~late |  |")],
+    );
+    check(
+        "a query is only code in BeanShell and BSF, and plugins have scripts too",
+        &[
+            element(
+                "JDBCSampler",
+                "SQL",
+                &text("query", "where id = ${id}"),
+                &[],
+            ),
+            element(
+                "WebDriverSampler",
+                "Browser",
+                &text(
+                    "WebDriverSampler.script",
+                    "WDS.vars.put('a', WDS.vars.get('b'))",
+                ),
+                &[],
+            ),
+        ],
+        &[("SQL", "| id |"), ("Browser", "| ~b | ~+a < b")],
+    );
+    check(
         "Groovy's own names in a text",
         &[code("JSR223Sampler", "log.info(\"${a.b(1)} ${c}\")")],
         &[("Script", "| c? |")],
@@ -456,6 +490,15 @@ fn values_that_come_without_a_request() {
             &[],
         )],
         &[("A", "a, b, c, d < x, ~e < y, ~f | x, ~y |")],
+    );
+    check(
+        "the code of a function goes on after its braces",
+        &[get(
+            "A",
+            "${__groovy([1].each { it }; vars.put('b'\\,'1'),kept)}",
+            &[],
+        )],
+        &[("A", "~b, ~kept |  |")],
     );
     let parameters = |once: &str| {
         let names = list("UserParameters.names", &[text("", "a"), text("", "b")]);
@@ -565,6 +608,19 @@ fn a_gap_says_where_it_is() {
     ];
     let expected = expected.map(|(on, code)| (on.to_owned(), code.to_owned()));
     assert_eq!(found, expected);
+}
+
+#[test]
+fn a_name_that_only_the_test_knew_is_reported() {
+    let script = script(&[group("G", &[get("A", "/", &[regex("${prefix}_id", &[])])])]);
+    assert!(script.uses.is_empty());
+    let paths = paths(&script);
+    let found: Vec<_> = script
+        .problems
+        .iter()
+        .map(|one| (paths[&one.element].as_str(), one.kind))
+        .collect();
+    assert_eq!(found, [("G > A", ProblemKind::UnknownVariable)]);
 }
 
 #[test]

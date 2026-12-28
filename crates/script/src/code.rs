@@ -5,6 +5,8 @@
 
 use std::cell::Cell;
 
+use redthread_ingest::jmx::REMOVED;
+
 /// Code inside a text inside code, and so on.
 const DEPTH: usize = 20;
 /// Letters looked at for each letter of the code. Quotes that never close are read again and
@@ -28,8 +30,28 @@ pub(crate) struct Put {
     pub constant: bool,
 }
 
-pub(crate) fn read(code: &str) -> Code {
+/// `language` is what JMeter calls it. Without one, it is Groovy.
+pub(crate) fn read(code: &str, language: &str) -> Code {
     let mut found = Code::default();
+    let language = language.trim().to_ascii_lowercase();
+    let known = [
+        "",
+        "groovy",
+        "java",
+        "beanshell",
+        "bsh",
+        "javascript",
+        "js",
+        "ecmascript",
+        "nashorn",
+        "rhino",
+        "jexl",
+    ];
+    if !known.contains(&language.trim_end_matches(|last: char| last.is_ascii_digit())) {
+        // Its texts and comments can look different.
+        found.gap = code.contains("vars") || code.contains("ariables");
+        return found;
+    }
     let looks = Cell::new(code.len().saturating_mul(LOOKS));
     follow(&mut found, Scanner::new(code, 0, &looks), true);
     found.gap |= looks.get() == 0 && !code.is_empty();
@@ -55,13 +77,16 @@ fn follow(found: &mut Code, scanner: Scanner<'_>, always: bool) {
             Token::Sign('}') => braces = braces.saturating_sub(1),
             // What follows one of these may not run.
             Token::Word("if" | "else" | "for" | "while" | "switch" | "return" | "throw")
-            | Token::Sign('?') => always = false,
+            | Token::Sign('?' | '&' | '|') => always = false,
             Token::Word("vars") => usage(found, &tokens[at + 1..], always && braces == 0),
-            Token::Word("getVariables") => found.gap = true,
-            Token::Word("variables")
-                if at >= 2
-                    && tokens[at - 1] == Token::Sign('.')
-                    && matches!(tokens[at - 2], Token::Word("ctx" | "context")) =>
+            // `ctx.variables`, whatever `ctx` is called here.
+            Token::Word("getVariables" | "variables") => found.gap = true,
+            // `binding["vars"]` and `binding.getVariable("vars")`.
+            Token::Text("vars", _)
+                if matches!(
+                    tokens[..at],
+                    [.., Token::Sign('[')] | [.., Token::Word("getVariable"), Token::Sign('(')]
+                ) =>
             {
                 found.gap = true;
             }
@@ -114,7 +139,10 @@ fn usage(found: &mut Code, rest: &[Token<'_>], always: bool) {
 
 /// The name in a text, when it is always the same.
 fn plain(name: &str, filled: bool) -> Option<String> {
-    let fixed = !name.contains('\\') && !name.contains("${") && !(filled && name.contains('$'));
+    let fixed = !name.contains('\\')
+        && !name.contains("${")
+        && !name.contains(REMOVED)
+        && !(filled && name.contains('$'));
     (fixed && !name.is_empty()).then(|| name.to_owned())
 }
 
@@ -331,7 +359,7 @@ mod tests {
 
     /// Written as `put name`, `maybe name`, `get name` and `gap`. A constant value has an `=`.
     fn shown(code: &str) -> String {
-        let found = read(code);
+        let found = read(code, "groovy");
         let mut shown = Vec::new();
         for put in &found.puts {
             let kind = if put.always { "put" } else { "maybe" };
@@ -390,6 +418,7 @@ mod tests {
             // May not run.
             (r#"if (x) vars.put("a", y)"#, "maybe a"),
             (r#"if (x) { return }; vars.put("a", y)"#, "maybe a"),
+            (r#"ok && vars.put("a", y)"#, "maybe a"),
             (r#"list.each { vars.put("a", it) }"#, "maybe a"),
             (r#"try { vars.put("a", y) } catch (e) { }"#, "maybe a"),
             (
@@ -415,6 +444,12 @@ mod tests {
             ("helper.fill(vars)", "gap"),
             (r#"ctx.getVariables().put("a", x)"#, "gap"),
             (r#"ctx.variables.put("a", x)"#, "gap"),
+            (r#"ctx?.variables.put("a", x)"#, "gap"),
+            (r#"def c = ctx; c.variables.put("a", x)"#, "gap"),
+            (r#"ctx.with { variables.put("a", x) }"#, "gap"),
+            (r#"binding["vars"].put("a", x)"#, "gap"),
+            (r#"binding.getVariable("vars").put("a", x)"#, "gap"),
+            (r#"vars.get("«removed»")"#, "gap"),
             (r#"evaluate("vars.put('a', x)")"#, "gap"),
             (r#"log.info("$vars")"#, "gap"),
             (r#"vars.put("a", x); helper.fill(vars)"#, "put a, gap"),
@@ -426,6 +461,14 @@ mod tests {
         for (code, expected) in cases {
             assert_eq!(shown(code), expected, "{code}");
         }
+    }
+
+    #[test]
+    fn a_language_we_do_not_read_is_a_gap() {
+        assert!(read("a // 2; vars.put('a', x)", "jython").gap);
+        assert!(!read("a // 2", "jython").gap);
+        assert!(!read("vars.put('a', x)", "JavaScript").gap);
+        assert!(!read("vars.put('a', x)", "jexl3").gap);
     }
 
     #[test]
@@ -443,7 +486,7 @@ mod tests {
         ];
         for code in codes {
             let start = std::time::Instant::now();
-            assert!(read(&code).gap, "{}", &code[..20]);
+            assert!(read(&code, "").gap, "{}", &code[..20]);
             assert!(start.elapsed().as_secs() < 5, "{}", &code[..20]);
         }
     }

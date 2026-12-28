@@ -56,6 +56,8 @@ pub enum ProblemKind {
     /// A Module Controller points to something that isn't there, or is in an included file,
     /// where JMeter doesn't follow it.
     MissingModule,
+    /// Something in or around it sets a variable whose name only the test knew.
+    UnknownVariable,
 }
 
 impl Script {
@@ -188,7 +190,13 @@ impl<'a> Builder<'a> {
             &self.attached,
             &self.variables,
         )?;
-        let Found { uses, given, gaps } = found;
+        let Found {
+            uses,
+            given,
+            gaps,
+            problems,
+        } = found;
+        script.problems.extend(problems);
         Ok(Script {
             uses,
             given,

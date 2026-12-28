@@ -8,6 +8,7 @@ use redthread_core::{ElementId, ElementKind, ScriptElement, ScriptGap};
 use redthread_ingest::jmx::{Element, Property, Value};
 
 use crate::Error;
+use crate::structure::{Problem, ProblemKind};
 use crate::text::{Gap, Parts, hash};
 use crate::variables::Variables;
 
@@ -112,6 +113,7 @@ pub(crate) struct Found {
     pub uses: Vec<Use>,
     pub given: Vec<Given>,
     pub gaps: Vec<ScriptGap>,
+    pub problems: Vec<Problem>,
 }
 
 /// `nodes` are the elements themselves, in the same order as `elements`.
@@ -184,8 +186,7 @@ pub(crate) fn uses<'a>(
 
 /// What an attached element does to the requests around it.
 enum Part<'a> {
-    Before(Parts),
-    /// Extractors and scripts first, then assertions, then listeners.
+    Before(Order, Parts),
     After(Order, Parts),
     Headers(Vec<(&'a str, Parts)>, Parts),
     Cookies(Parts),
@@ -197,7 +198,8 @@ enum Part<'a> {
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Order {
-    PostProcessor,
+    Processor,
+    Timer,
     Assertion,
     Listener,
 }
@@ -206,7 +208,7 @@ impl Part<'_> {
     /// Everything in it.
     fn parts(&self) -> &Parts {
         match self {
-            Self::Before(parts)
+            Self::Before(_, parts)
             | Self::After(_, parts)
             | Self::Headers(_, parts)
             | Self::Cookies(parts)
@@ -263,6 +265,14 @@ impl<'a> Reader<'a, '_> {
             Gap::Code { hash, excerpt } => (hash.clone(), excerpt.clone()),
             // Two files can share a name, so an answer about one is never used for another.
             Gap::File(name) => (hash(&format!("{:x} {name}", element.0)), String::new()),
+            Gap::Name => {
+                self.room(1, 0)?;
+                self.found.problems.push(Problem {
+                    element,
+                    kind: ProblemKind::UnknownVariable,
+                });
+                return Ok(());
+            }
         };
         self.room(1, content_hash.len() + excerpt.len())?;
         self.found.gaps.push(ScriptGap {
@@ -326,12 +336,15 @@ impl<'a> Reader<'a, '_> {
         if element.short_class() == "ModuleController" {
             return Ok(());
         }
-        let mut parts = texts(&element.properties);
+        let mut parts = texts(element);
+        if element.short_class() == "ForeachController" {
+            match for_each(element, self.variables) {
+                Some(set) => parts.sets.push(set),
+                None => parts.gaps.push(Gap::Name),
+            }
+        }
         for gap in &parts.gaps {
             self.gap(id, gap)?;
-        }
-        if element.short_class() == "ForeachController" {
-            parts.sets.extend(for_each(element, self.variables));
         }
         self.keep(Use {
             element: id,
@@ -354,7 +367,7 @@ impl<'a> Reader<'a, '_> {
             self.look(elements.len())?;
             around.push(elements.into_iter().map(|one| self.part(one)).collect());
         }
-        let own = texts(&element.properties);
+        let own = texts(element);
         for gap in &own.gaps {
             self.gap(id, gap)?;
         }
@@ -367,8 +380,8 @@ impl<'a> Reader<'a, '_> {
         let mut after = Vec::new();
         for part in around.iter().rev().flatten() {
             match &**part {
-                Part::Before(parts) => {
-                    before.extend_from_slice(&parts.sets);
+                Part::Before(order, parts) => {
+                    before.extend(parts.sets.iter().map(|set| (*order, set.clone())));
                     sent.add_reads(parts);
                 }
                 Part::After(order, parts) => {
@@ -377,17 +390,19 @@ impl<'a> Reader<'a, '_> {
                 _ => {}
             }
         }
-        after.sort_by_key(|(order, _)| *order);
-        let mut after: Vec<Set> = after.into_iter().map(|(_, set)| set).collect();
+        let in_order = |mut sets: Vec<(Order, Set)>| -> Vec<Set> {
+            sets.sort_by_key(|(order, _)| *order);
+            sets.into_iter().map(|(_, set)| set).collect()
+        };
+        let mut before = in_order(before);
+        let mut after = in_order(after);
         before.append(&mut sent.sets);
-        if is_script(element.short_class()) {
-            let code = script(element);
-            for gap in &code.gaps {
-                self.gap(id, gap)?;
-            }
-            sent.add_reads(&code);
-            after.splice(0..0, code.sets);
+        let code = script(element);
+        for gap in &code.gaps {
+            self.gap(id, gap)?;
         }
+        sent.add_reads(&code);
+        after.splice(0..0, code.sets);
         self.keep(Use {
             element: id,
             before,
@@ -445,12 +460,12 @@ fn settings(element: &Element, around: &[Vec<Rc<Part<'_>>>], sent: &mut Parts) {
 
 fn part<'a>(element: &'a Element, variables: &Variables<'a>) -> Part<'a> {
     let class = element.short_class();
-    let mut parts = texts(&element.properties);
+    let mut parts = texts(element);
     match class {
         "HeaderManager" => {
             let one = |header: &'a Property| {
                 let name = header.value.text("Header.name").unwrap_or_default();
-                (name, texts(std::slice::from_ref(header)))
+                (name, texts_in(class, std::slice::from_ref(header)))
             };
             let list = list(element, "HeaderManager.headers");
             return Part::Headers(list.iter().map(one).collect(), parts);
@@ -462,28 +477,36 @@ fn part<'a>(element: &'a Element, variables: &Variables<'a>) -> Part<'a> {
     }
     if let Some(sets) = extractor(element, variables) {
         parts.forget_reads();
-        parts.sets.extend(sets);
-        return Part::After(Order::PostProcessor, parts);
+        for set in sets {
+            match set {
+                Some(set) => parts.sets.push(set),
+                None => parts.gaps.push(Gap::Name),
+            }
+        }
+        return Part::After(Order::Processor, parts);
     }
     if class == "UserParameters" {
         parts.sets.extend(user_parameters(element));
         parts.forget_reads();
-        return Part::Before(parts);
+        return Part::Before(Order::Processor, parts);
     }
-    if is_script(class) {
-        let code = script(element);
-        parts.add(&code);
-    } else {
+    if !is_script(class) {
         // What a timer or an assertion reads isn't sent.
         parts.forget_reads();
     }
+    parts.add(&script(element));
     if class.contains("PreProcessor") || class.contains("Timer") {
         for set in &mut parts.sets {
             set.own = false;
         }
-        Part::Before(parts)
+        let order = if class.contains("Timer") {
+            Order::Timer
+        } else {
+            Order::Processor
+        };
+        Part::Before(order, parts)
     } else if class.contains("PostProcessor") {
-        Part::After(Order::PostProcessor, parts)
+        Part::After(Order::Processor, parts)
     } else if class.contains("Assertion") {
         Part::After(Order::Assertion, parts)
     } else if class.contains("Listener") {
@@ -494,21 +517,25 @@ fn part<'a>(element: &'a Element, variables: &Variables<'a>) -> Part<'a> {
 }
 
 /// Everything except the names and comments, and the code of scripts, which isn't only a text.
-fn texts(properties: &[Property]) -> Parts {
-    fn follow(properties: &[Property], parts: &mut Parts) {
+fn texts(element: &Element) -> Parts {
+    texts_in(element.short_class(), &element.properties)
+}
+
+fn texts_in(class: &str, properties: &[Property]) -> Parts {
+    fn follow(class: &str, properties: &[Property], parts: &mut Parts) {
         for property in properties {
             let last = property.name.rsplit('.').next().unwrap_or_default();
-            if last == "comments" || property.name == "TestElement.name" || is_code(last) {
+            if last == "comments" || property.name == "TestElement.name" || is_code(class, last) {
                 continue;
             }
             match &property.value {
                 Value::Text(text) => parts.text(text),
-                value => follow(value.properties(), parts),
+                value => follow(class, value.properties(), parts),
             }
         }
     }
     let mut parts = Parts::default();
-    follow(properties, &mut parts);
+    follow(class, properties, &mut parts);
     parts
 }
 
@@ -518,25 +545,33 @@ fn is_script(class: &str) -> bool {
         .any(|kind| class.starts_with(kind))
 }
 
-/// `BeanShell` and BSF call their script `query`.
-fn is_code(last: &str) -> bool {
-    matches!(last, "script" | "query")
+/// `BeanShell` and BSF call their script `query`. Elsewhere that is SQL or the like. Plugins such
+/// as `WebDriver` have a `script` too.
+fn is_code(class: &str, last: &str) -> bool {
+    let old = || class.starts_with("BeanShell") || class.starts_with("BSF");
+    last == "script" || (last == "query" && old())
 }
 
 fn script(element: &Element) -> Parts {
-    let named = |wanted: fn(&str) -> bool| {
+    let class = element.short_class();
+    let named = |wanted: &dyn Fn(&str) -> bool| {
         let fits =
             |property: &&Property| wanted(property.name.rsplit('.').next().unwrap_or_default());
         let text = element.properties.iter().find(fits)?.value.as_text()?;
         (!text.trim().is_empty()).then_some(text)
     };
     // With both, JMeter runs the file.
-    if let Some(file) = named(|last| last == "filename") {
+    if is_script(class)
+        && let Some(file) = named(&|last| last == "filename")
+    {
         let mut parts = Parts::default();
         parts.gaps.push(Gap::File(file.to_owned()));
         return parts;
     }
-    named(is_code).map(Parts::of_code).unwrap_or_default()
+    let language = named(&|last| matches!(last, "scriptLanguage" | "language")).unwrap_or_default();
+    named(&|last| is_code(class, last))
+        .map(|code| Parts::of_code(code, language))
+        .unwrap_or_default()
 }
 
 fn list<'a>(element: &'a Element, name: &str) -> &'a [Property] {
@@ -554,7 +589,7 @@ fn defaults<'a>(element: &'a Element) -> Vec<(&'a str, Parts)> {
             Value::Text(_) => property.name.as_str(),
             _ => "",
         };
-        (name, texts(std::slice::from_ref(property)))
+        (name, texts_in("", std::slice::from_ref(property)))
     };
     let filled = |property: &&Property| property.value.as_text() != Some("");
     element
@@ -577,8 +612,9 @@ fn set(variable: String, gives: Gives, own: bool, from: Vec<String>, keeps: bool
     }
 }
 
-/// The variables an extractor fills, or `None` when it isn't one.
-fn extractor(element: &Element, variables: &Variables<'_>) -> Option<Vec<Set>> {
+/// The variables an extractor fills, or `None` when it isn't one. A name that only the test knew
+/// is `None` too.
+fn extractor(element: &Element, variables: &Variables<'_>) -> Option<Vec<Option<Set>>> {
     let (prefix, name, number) = match element.short_class() {
         "RegexExtractor" => ("RegexExtractor", "refname", "match_number"),
         "BoundaryExtractor" => ("BoundaryExtractor", "refname", "match_number"),
@@ -621,16 +657,21 @@ fn extractor(element: &Element, variables: &Variables<'_>) -> Option<Vec<Set>> {
         let number = numbers.get(at).map(String::as_str).unwrap_or_default();
         let gives = Gives::Found {
             groups: prefix == "RegexExtractor",
-            // Written as a variable, it could be anything.
-            numbered: !number.parse::<i64>().is_ok_and(|number| number >= 0),
+            // Written as a variable, it could be anything. Without one, only XPath takes all.
+            numbered: if number.is_empty() {
+                prefix.starts_with("XPath")
+            } else {
+                !number.parse::<i64>().is_ok_and(|number| number >= 0)
+            },
         };
-        // A name that only the test knew can't be followed.
-        let name = variables.resolve(&name).filter(|name| !name.is_empty())?;
         let from: Vec<String> = from.iter().cloned().collect();
+        let name = variables.resolve(&name)?;
         Some(set(name, gives, from.is_empty(), from, keeps))
     };
     let names = several(text(name));
-    Some(names.into_iter().enumerate().filter_map(one).collect())
+    let named = names.into_iter().enumerate();
+    let named = named.filter(|(_, name)| !name.is_empty());
+    Some(named.map(one).collect())
 }
 
 /// One column of values for each name, one row for each thread.

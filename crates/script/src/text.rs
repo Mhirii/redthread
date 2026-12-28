@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use redthread_ingest::jmx::REMOVED;
 use sha2::{Digest, Sha256};
 
 use crate::code;
@@ -38,13 +39,15 @@ pub(crate) enum Gap {
     },
     /// A script in a file of its own, which nobody gave us.
     File(String),
+    /// A variable is set, but only the test knew its name.
+    Name,
 }
 
 impl Parts {
     /// The code of a whole script.
-    pub(crate) fn of_code(code: &str) -> Self {
+    pub(crate) fn of_code(code: &str, language: &str) -> Self {
         let mut parts = Self::default();
-        parts.code(code, DEPTH);
+        parts.code(code, language, DEPTH);
         parts
     }
 
@@ -84,7 +87,10 @@ impl Parts {
     fn read(&mut self, name: &str, kind: Kind) {
         // JMeter sets these itself.
         let own = ["JMeterThread.", "START.", "TESTSTART."];
-        if name.is_empty() || own.iter().any(|start| name.starts_with(start)) {
+        if name.is_empty()
+            || name.contains(REMOVED)
+            || own.iter().any(|start| name.starts_with(start))
+        {
             return;
         }
         if let Some(known) = self.reads.get_mut(name) {
@@ -133,7 +139,7 @@ impl Parts {
             "groovy" | "BeanShell" | "javaScript" | "jexl2" | "jexl3"
         );
         match function {
-            _ if is_code => own.code(&without_escapes(first), depth),
+            _ if is_code => own.code(&without_escapes(first), function, depth),
             "V" => own.read(&any_number(first), kind),
             "evalVar" => own.read(first, kind),
             "RandomFromMultipleVars" => {
@@ -167,8 +173,8 @@ impl Parts {
         self.add(&own);
     }
 
-    fn code(&mut self, code: &str, depth: usize) {
-        let found = code::read(code);
+    fn code(&mut self, code: &str, language: &str, depth: usize) {
+        let found = code::read(code, language);
         let mut own = Self::default();
         // JMeter fills in the code too, before it runs. What it doesn't know, it leaves to the
         // script, where `${name}` can be a variable of its own.

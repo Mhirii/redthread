@@ -297,52 +297,19 @@ Filled in at the end.
 - **Requests that don't depend on the failed one** also never run when the next loop starts. The docs only ask to count the dependent ones.
 - **The Result Status Action Handler** can change the action after an error for part of a script. The docs only name the thread group's setting.
 - **JMeter 5.6.3 loses the arguments of inner HTTP Request Defaults** after a few iterations when outer ones exist too. We count them as sent, as the script says.
+- **Scripts made to use up time or memory**: a small file can still take gigabytes or hours while its variables are read. Ahmed's rule: no work on hostile files yet.
+- **AJP requests** get no headers, cookies or defaults from around them.
 - **Other ways to set a variable from a request**, such as a JDBC Request, `${__regexFunction}` and plugins. Their variables are listed as without a source.
 - **Assertions that read a variable** make a request fail when it is missing. The docs only name URL, headers and body.
 
 ## Review of steps 1 to 5
 
-By a fresh Opus on `1499712..6ced773`, 2026-12-28. Everything below was measured or run, except where it says so. **Nothing is fixed yet**, and I haven't checked the findings myself.
+By a fresh Opus, 2026-12-28. It found 18 problems and one suspicion.
 
-Findings 1 to 3 and 13 need changes in `crates/ingest`, which this plan doesn't list.
+**Fixed,** each with a test that fails without it:
 
-**Secrets that reach a gap or a variable name**
+- **Credentials that reached a script gap or a variable name:** default values such as `${DB_PASSWORD:-...}`, code inside a text's `${...}`, functions with a lone brace, `$/.../$`, backquotes, long numbers and Python comments. `ingest` and `script` now use one rule for where a `${...}` ends.
+- **Uses of variables that were lost without a gap:** any `variables`, `binding["vars"]`, languages we don't read, names removed as credentials, the SQL of a JDBC Request and the scripts of plugins. An extractor whose name only the test knew is now a `Problem`.
+- **Wrong answers:** `ok && vars.put(...)` may not run, timers run after pre-processors, and an empty match number takes one match.
 
-| # | What | Fix |
-|---|---|---|
-| 1 | `ingest` leaves a `${...}` that isn't a function call untouched. In `${DB_PASSWORD:-value}` the value becomes a variable name. In code, `"${vars.get('pwd') ?: 'value'}"` puts it in a gap. (`secrets/text.rs:629`, `script/src/text.rs:113`) | Keep only a plain name as it is, and clean the rest as code. In `script`, refuse names with quotes, `:`, `=` or spaces. |
-| 2 | `ingest` and `script` disagree on where `${__groovy(...)}` ends: a lone `"{"`, `"\}"`, or a call that doesn't end in `)}` (`secrets/text.rs:596`, `names.rs:54`) | One shared function with JMeter's rule, see 9. Clean the unescaped code again before it is kept. |
-| 3 | The code cleaner misses `$/value/$`, a slashy text returned by `password()`, JavaScript's backquotes, a number after a secret name, and `#` comments (`secrets/code.rs:80`) | Add them |
-| 4 | `query` on a JSR223 element is cleaned as text and read as code (`uses.rs:522`) | `query` only for BeanShell and BSF |
-
-**Scripts made to use up memory or time**
-
-| # | What | Fix |
-|---|---|---|
-| 5 | Copies that no limit counts: `Scope.variable` for each JSON name (1 MB file, over 3 GB), CSV names under modules (128 kB file, 2.4 GB), and `from` (`uses.rs:253`, `:300`, `:628`) | Share one `Arc`, and count before building |
-| 6 | The text of a request, script or controller is read again for each place a module runs it: 1 MB × 1,000 took 6.4 s. The hash of a file name too. (`uses.rs:265`, `:329`, `:357`, `:384`) | Cache by element, as `part()` does |
-| 7 | `/*` inside `${...}` is quadratic: 500 kB took 18.6 s (`code.rs:258`) | `look` for comments, and add the case to the test |
-| 8 | Loops that `MOST_LOOKS` doesn't see: headers (282 kB, 6.2 s), reads, User Parameters, defaults (`uses.rs:411`, `:421`, `:644`) | Lowercase once, count list items, stop at each row's length |
-
-**Uses of variables that are lost or wrong**
-
-| # | What | Fix |
-|---|---|---|
-| 9 | Everything after the first `}` in a function's code is ignored, without a gap (`names.rs:54`). JMeter runs it. | Only `${` opens and its `}` closes, `\` escapes, and the call ends at its own `)` |
-| 10 | No gap for `ctx?.variables`, `getContext().variables`, `ctx.with { variables... }`, an alias of `ctx`, or `binding['vars']`. JMeter sets the variable each time. Python's `//` is read as a comment (not run in JMeter). (`code.rs:60`) | Any word `variables` and any text that is exactly `vars` is a gap. In a language we don't read, any `vars` is one. |
-| 11 | `query` and `script` are skipped on every element, so a JDBC Request's SQL and a WebDriver script are never read (`uses.rs:501`) | Skip them only on script elements, and read an unknown `script` as code |
-| 12 | An extractor whose name can't be worked out disappears silently (`uses.rs:628`) | Report it |
-| 13 | A name removed as a credential is kept as a variable called `«removed»` (`code.rs:116`) | A gap. In `ingest`, look past a line break. |
-| 14 | `ok && vars.put(...)` counts as always running (`code.rs:57`) | Treat `&&` and `\|\|` like `if` |
-| 15 | Timers are ordered with pre-processors. In JMeter they run after them. (`uses.rs:480`) | An order of their own |
-| 16 | An empty match number counts as "all". JMeter takes one. (`uses.rs:625`) | Treat it as 0 |
-| 17 | An AJP request gets no headers, cookies or defaults (`uses.rs:363`). JMeter's side is from memory. | Check in JMeter, then add it |
-
-**Tests and limits**
-
-| # | What | Fix |
-|---|---|---|
-| 18 | `no_twist_changes_nothing` compares the new code with itself. The planted secrets test has no function, no `${...}` in a text and no default value. | Compare with a fixed hash, and plant 1 to 4 |
-| 19 | Suspected: above 1,000,000 uses the whole script is refused, with a message about modules. No realistic script reaches it. | Decide with the limit on dependencies in step 8 |
-
-**Found sound:** no panic in 66,055 random scripts, stack use, errors without content, the existing scenarios byte for byte the same as before, no expected result weakened, and no personal data in the samples.
+**Not done:** see [Noticed](#noticed-not-done).

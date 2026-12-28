@@ -4,7 +4,7 @@
 use std::borrow::Cow;
 
 use memchr::memmem;
-use redthread_ingest::jmx::REMOVED;
+use redthread_ingest::jmx::{REMOVED, end_of_reference};
 
 use crate::work::Work;
 
@@ -29,7 +29,7 @@ pub(crate) fn pieces(text: &str) -> Vec<Piece<'_>> {
             rest = &rest[at + 1..];
             continue;
         }
-        let Some(length) = closing(&rest[at + 2..]) else {
+        let Some(length) = end_of_reference(&rest[at + 2..]) else {
             break;
         };
         join(&mut plain, &rest[..at]);
@@ -61,32 +61,6 @@ fn join<'a>(plain: &mut Cow<'a, str>, more: &'a str) {
     } else if !more.is_empty() {
         plain.to_mut().push_str(more);
     }
-}
-
-/// Where the `}` of a reference is, given what follows its `${`. In the arguments of a function,
-/// other braces are text, and only the `)` after them ends it.
-fn closing(text: &str) -> Option<usize> {
-    let bytes = text.as_bytes();
-    let function = text.starts_with("__");
-    let mut inside = 0_usize;
-    let mut parentheses = 0_usize;
-    let mut at = 0;
-    while let Some(&byte) = bytes.get(at) {
-        match byte {
-            b'\\' => at += 1,
-            b'$' if bytes.get(at + 1) == Some(&b'{') => {
-                inside += 1;
-                at += 1;
-            }
-            b'}' if inside > 0 => inside -= 1,
-            b'}' if parentheses == 0 => return Some(at),
-            b'(' if function && inside == 0 => parentheses += 1,
-            b')' if inside == 0 => parentheses = parentheses.saturating_sub(1),
-            _ => {}
-        }
-        at += 1;
-    }
-    None
 }
 
 /// What the labels of an element look like.
