@@ -171,49 +171,62 @@ async fn a_viewer_never_learns_about_runs(_: PgPoolOptions, database: PgConnectO
     let server = TestServer::start(&database).await;
     let workspace = server.add_person("owner").await;
     let mut editor = member(&server, "editor", Some(Role::Edit)).await;
-    let mut viewer = member(&server, "viewer", Some(Role::View)).await;
     let projects = format!("/api/workspaces/{workspace}/projects");
     let project = create(&mut editor, &projects, json!({ "name": "Checkout" })).await;
     let campaigns = format!("/api/projects/{project}/campaigns");
-    let campaign = create(&mut editor, &campaigns, json!({ "name": "Spring" })).await;
-    let runs = format!("/api/campaigns/{campaign}/runs");
-    let body = json!({ "name": "MARKER", "kind": "load" });
 
-    let mut seen = async || {
-        let mut answers = Vec::new();
-        for path in [
-            "/api/projects".to_owned(),
-            "/api/workspaces".to_owned(),
-            format!("/api/workspaces/{workspace}"),
-            format!("/api/projects/{project}"),
-            campaigns.clone(),
-            format!("/api/campaigns/{campaign}"),
-            runs.clone(),
-        ] {
-            let reply = viewer.get(&path).await;
-            assert_eq!(reply.status, if path == runs { 403 } else { 200 }, "{path}");
+    let colleague = member(&server, "viewer", Some(Role::View)).await;
+    // What a client has: a role on the project and none on the workspace.
+    let client = member(&server, "client", None).await;
+    set_project_role(&server, "client", "Checkout", Role::View).await;
+    for (mut viewer, sees_workspace) in [(colleague, true), (client, false)] {
+        let campaign = create(&mut editor, &campaigns, json!({ "name": "Spring" })).await;
+        let runs = format!("/api/campaigns/{campaign}/runs");
+        let body = json!({ "name": "MARKER", "kind": "load" });
+
+        let mut seen = async || {
+            let mut answers = Vec::new();
+            for path in [
+                "/api/projects".to_owned(),
+                "/api/workspaces".to_owned(),
+                format!("/api/workspaces/{workspace}"),
+                format!("/api/projects/{project}"),
+                campaigns.clone(),
+                format!("/api/campaigns/{campaign}"),
+                runs.clone(),
+            ] {
+                let reply = viewer.get(&path).await;
+                let expected = if path == runs {
+                    403
+                } else if path.starts_with("/api/workspaces/") && !sees_workspace {
+                    404
+                } else {
+                    200
+                };
+                assert_eq!(reply.status, expected, "{path}");
+                answers.push(reply.body);
+            }
+            let reply = viewer.send("POST", &runs, Some(body.clone())).await;
+            assert_eq!(reply.status, 403);
             answers.push(reply.body);
-        }
-        let reply = viewer.send("POST", &runs, Some(body.clone())).await;
-        assert_eq!(reply.status, 403);
-        answers.push(reply.body);
-        answers
-    };
-    let without = seen().await;
-    let run = create(&mut editor, &runs, body.clone()).await;
-    create(&mut editor, &runs, body.clone()).await;
-    // Byte for byte the same, so neither a name, a number nor a count can hide in them.
-    assert_eq!(seen().await, without);
-
-    for wrong in [body.clone(), json!({ "name": "", "kind": null }), json!({})] {
-        let mut ask = async |id: &str| {
-            let path = format!("/api/runs/{id}");
-            let reply = viewer.send("PUT", &path, Some(wrong.clone())).await;
-            (reply.status, reply.body)
+            answers
         };
-        let real = ask(&run).await;
-        assert_eq!(real, ask(&Uuid::new_v4().to_string()).await, "{wrong}");
-        assert!(real.0 == 404 || wrong == json!({}));
+        let without = seen().await;
+        let run = create(&mut editor, &runs, body.clone()).await;
+        create(&mut editor, &runs, body.clone()).await;
+        // Byte for byte the same, so neither a name, a number nor a count can hide in them.
+        assert_eq!(seen().await, without);
+
+        for wrong in [body.clone(), json!({ "name": "", "kind": null }), json!({})] {
+            let mut ask = async |id: &str| {
+                let path = format!("/api/runs/{id}");
+                let reply = viewer.send("PUT", &path, Some(wrong.clone())).await;
+                (reply.status, reply.body)
+            };
+            let real = ask(&run).await;
+            assert_eq!(real, ask(&Uuid::new_v4().to_string()).await, "{wrong}");
+            assert!(real.0 == 404 || wrong == json!({}));
+        }
     }
 }
 

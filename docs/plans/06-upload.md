@@ -95,22 +95,22 @@ The pages use addresses of the front end, which the server already answers. The 
 
 ### 1. Projects, campaigns, runs
 
-- **Tables:** projects, project roles, campaigns, runs. Each row carries `workspace_id`, and who created it and when.
+- **Tables:** projects, project roles, campaigns, runs. Each row carries `workspace_id`, and who created it and when. A role given by command has no creator, only a time.
 - **Names:** 1 to 200 characters. A project's name is unique in its workspace, because the command below and "type the name to confirm" in task 9 need that.
 - **A run** has a number in its campaign, an optional name, and an optional type: baseline, load, stress, scalability or other. Two people creating one at once get different numbers.
 - **Roles on a project:** `redthread user set-role <email> <workspace> <role> --project <name>`. By command, like all roles in v0.
-- **IDs:** `ProjectId`, `CampaignId`, `RunId`. `FileId` comes with the files, in pull request 2. Task 7 already has the last three on its branch. Whichever merges second drops its copy.
-- **Migrations:** a test compares the migrations with those on `origin/main` and checks that this branch changed none of them. Another applies them one by one, fills every new table after each, and finds every row again after the next.
+- **IDs:** `ProjectId`, `CampaignId`, `RunId`, `FileId`. Task 7 already has the last three on its branch. Whichever merges second drops its copy.
+- **Migrations:** a test takes the migrations on `origin/main`, checks that this branch changed none of them, fills every table, then applies the new ones and finds every row again.
 
 Done when:
 
-- [ ] A person with edit creates a project, a campaign and a run. One with view gets 403 for each.
-- [ ] A role on one project shows that project only: no other project, and no workspace name or ID.
-- [ ] The higher of the two roles counts, in both directions.
-- [ ] A viewer gets the same 404 for a real run as for an unknown one, and no answer to a viewer holds a run's name or number, or how many runs there are.
-- [ ] Every new route is in the every-route test, called without a login and from another workspace.
-- [ ] Twenty runs created at the same time get the numbers 1 to 20.
-- [ ] Changing an old migration, or adding one that fails on filled tables, fails `just check`.
+- [x] A person with edit creates a project, a campaign and a run. One with view gets 403 for each.
+- [x] A role on one project shows that project only: no other project, and no workspace name or ID.
+- [x] The higher of the two roles counts, in both directions.
+- [x] A viewer gets the same 404 for a real run as for an unknown one, and no answer to a viewer holds a run's name or number, or how many runs there are.
+- [x] Every new route is in the every-route test, called without a login and from another workspace.
+- [x] Twenty runs created at the same time get the numbers 1 to 20.
+- [x] Changing an old migration, or adding one that fails on filled tables, fails `just check`.
 
 ### 2. Upload and storage
 
@@ -414,6 +414,20 @@ In the pull request that settles each one.
 ## Evidence
 
 Filled in per pull request.
+
+**Pull request 1**
+
+| Done when | Proven by |
+|---|---|
+| Edit creates, view gets 403 | `projects.rs`: `edit_creates_and_view_does_not` |
+| A role on one project shows only that one | `projects.rs`: `a_role_on_one_project_shows_only_that_project`. `binary.rs` does it with the real command. |
+| The higher role counts | `projects.rs`: all nine pairs of roles |
+| A viewer learns nothing about runs | `projects.rs`: every answer is the same, byte for byte, before and after two runs exist |
+| Every new route is in the every-route test | `routes.rs`: nine new cases |
+| Twenty runs at once get 1 to 20 | `projects.rs`: `runs_created_together_get_different_numbers` |
+| A bad migration fails `just check` | `migrations.rs` |
+
+Nine faults were planted by hand, one at a time, and the tests caught each: an old migration edited, a new column without a value, a migration that deletes rows, a table without sample rows, a viewer told 403 for a run, the lower role counting, the workspace shown to a guest, run numbers counted without a lock, and runs listed for a viewer.
 
 ## Noticed, not done
 

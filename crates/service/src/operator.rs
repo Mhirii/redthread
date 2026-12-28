@@ -2,7 +2,7 @@
 //! ever holds a [`Service`](crate::Service), so no route can reach these.
 
 use jiff::SignedDuration;
-use redthread_core::{Role, UserId, WorkspaceId};
+use redthread_core::{Role, UserId, WorkspaceId, clean_name};
 use redthread_storage::queue::Jobs;
 use redthread_storage::{NewAccountError, StorageError, Store, WorkspaceError};
 
@@ -86,9 +86,10 @@ impl Operator {
     ) -> Result<()> {
         let user = self.user(email).await?;
         let workspace = self.workspace(workspace).await?;
+        let project = clean_name(project).map_err(|_| OperatorError::UnknownProject)?;
         if self
             .store
-            .set_project_role(workspace, project.trim(), user, role)
+            .set_project_role(workspace, project, user, role)
             .await?
         {
             Ok(())

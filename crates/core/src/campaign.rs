@@ -9,11 +9,18 @@ pub const MAX_NAME_LENGTH: usize = 200;
 #[error("a name needs 1 to {MAX_NAME_LENGTH} characters on one line")]
 pub struct BadName;
 
+/// Zero-width characters. Inside a name they have a use, in emoji for example. Around it, or
+/// alone, they only make two names look the same.
+fn is_invisible(c: char) -> bool {
+    matches!(c, '\u{200b}'..='\u{200d}' | '\u{2060}' | '\u{feff}')
+}
+
 /// The name of a project, campaign or run as it is stored: without spaces around it.
 pub fn clean_name(text: &str) -> Result<&str, BadName> {
-    let name = text.trim();
+    let name = text.trim_matches(|c: char| c.is_whitespace() || is_invisible(c));
     let fits = (1..=MAX_NAME_LENGTH).contains(&name.chars().count());
-    if fits && !name.chars().any(char::is_control) {
+    let breaks = |c: char| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}');
+    if fits && !name.chars().any(breaks) {
         Ok(name)
     } else {
         Err(BadName)
@@ -75,7 +82,18 @@ mod tests {
         assert_eq!(clean_name("  Checkout Q3 \n"), Ok("Checkout Q3"));
         let longest = "é".repeat(MAX_NAME_LENGTH);
         assert_eq!(clean_name(&longest), Ok(longest.as_str()));
-        for wrong in ["", " \t ", "two\nlines", "a\0b", &"x".repeat(201)] {
+        assert_eq!(clean_name("\u{200b}Checkout\u{a0}"), Ok("Checkout"));
+        let family = "\u{1f468}\u{200d}\u{1f469}";
+        assert_eq!(clean_name(family), Ok(family));
+        for wrong in [
+            "",
+            " \t ",
+            "\u{200b} \u{feff}",
+            "two\nlines",
+            "two\u{2028}lines",
+            "a\0b",
+            &"x".repeat(201),
+        ] {
             assert_eq!(clean_name(wrong), Err(BadName), "{wrong:?}");
         }
     }

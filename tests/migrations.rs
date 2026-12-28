@@ -13,6 +13,7 @@ const FOLDER: &str = "crates/storage/migrations";
 
 /// File names and what is in them.
 type Files = BTreeMap<String, String>;
+type Row = serde_json::Map<String, serde_json::Value>;
 
 /// Read when the test runs, not when it is built: worktrees can share a build folder.
 fn root() -> PathBuf {
@@ -46,10 +47,11 @@ fn files_at(commit: &str) -> Files {
 fn files_here(folder: &Path) -> Files {
     std::fs::read_dir(folder)
         .unwrap()
-        .map(|entry| {
-            let entry = entry.unwrap();
-            let name = entry.file_name().into_string().unwrap();
-            (name, std::fs::read_to_string(entry.path()).unwrap())
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|kind| kind == "sql"))
+        .map(|path| {
+            let name = path.file_name().unwrap().to_str().unwrap().to_owned();
+            (name, std::fs::read_to_string(path).unwrap())
         })
         .collect()
 }
@@ -61,8 +63,10 @@ fn version(name: &str) -> i64 {
 /// `shared` is where this branch left `main`, `main` is where `main` is now.
 fn problems(shared: &Files, main: &Files, here: &Files) -> Vec<String> {
     let mut found = Vec::new();
-    for (name, text) in shared {
-        if here.get(name) != Some(text) {
+    for (name, text) in main {
+        // One that arrived on `main` after this branch left it may be missing here, not different.
+        let missing_is_fine = !shared.contains_key(name);
+        if here.get(name).map_or(!missing_is_fine, |now| now != text) {
             found.push(format!("{name} is on main, so it can't change any more"));
         }
     }
@@ -116,11 +120,20 @@ fn each_kind_of_change_is_noticed() {
         count(&ahead, &[("0001_a.sql", "a"), ("0002_c.sql", "c")]),
         1
     );
+    // The same name with something else in it, or a branch built on one merged since.
+    assert_eq!(
+        count(&ahead, &[("0001_a.sql", "a"), ("0002_b.sql", "changed")]),
+        1
+    );
+    assert_eq!(
+        count(&ahead, &[("0001_a.sql", "a"), ("0002_b.sql", "b")]),
+        0
+    );
     let both = [("0002_c.sql", "c"), ("0002_d.sql", "d")];
     assert_eq!(count(&old, &[("0001_a.sql", "a"), both[0], both[1]]), 1);
 }
 
-async fn rows_per_table(pool: &PgPool) -> BTreeMap<String, i64> {
+async fn rows_per_table(pool: &PgPool) -> BTreeMap<String, Vec<Row>> {
     let tables: Vec<String> = sqlx::query_scalar(
         "SELECT tablename::text FROM pg_tables
          WHERE schemaname = 'public' AND tablename <> '_sqlx_migrations'",
@@ -128,16 +141,24 @@ async fn rows_per_table(pool: &PgPool) -> BTreeMap<String, i64> {
     .fetch_all(pool)
     .await
     .unwrap();
-    let mut counts = BTreeMap::new();
+    let mut all = BTreeMap::new();
     for table in tables {
-        let count = format!("SELECT count(*) FROM \"{table}\"");
-        let rows = sqlx::query_scalar(AssertSqlSafe(count))
-            .fetch_one(pool)
+        let query = format!("SELECT to_jsonb(t)::text FROM \"{table}\" t");
+        let rows: Vec<String> = sqlx::query_scalar(AssertSqlSafe(query))
+            .fetch_all(pool)
             .await
             .unwrap();
-        counts.insert(table, rows);
+        let rows = rows.iter().map(|row| serde_json::from_str(row).unwrap());
+        all.insert(table, rows.collect());
     }
-    counts
+    all
+}
+
+/// Whether `now` has the same values, apart from columns that were added or dropped.
+fn is_same_row(before: &Row, now: &Row) -> bool {
+    before
+        .iter()
+        .all(|(column, value)| now.get(column).is_none_or(|other| other == value))
 }
 
 /// Runs the migrations one by one, and fills the new tables of each before the next.
@@ -153,8 +174,15 @@ async fn migrations_keep_every_row(options: PgPoolOptions, database: PgConnectOp
         }
         let after = rows_per_table(&pool).await;
         for (table, rows) in before {
-            let now = after.get(&table);
-            assert_eq!(now, Some(&rows), "migration {version} lost rows of {table}");
+            let Some(now) = after.get(&table) else {
+                panic!("migration {version} removed {table}");
+            };
+            for row in &rows {
+                assert!(
+                    now.len() >= rows.len() && now.iter().any(|other| is_same_row(row, other)),
+                    "migration {version} lost or changed rows of {table}"
+                );
+            }
         }
 
         // A migration without new tables or columns to fill needs no file.
@@ -168,7 +196,7 @@ async fn migrations_keep_every_row(options: PgPoolOptions, database: PgConnectOp
         }
         for (table, rows) in rows_per_table(&pool).await {
             assert!(
-                rows > 0,
+                !rows.is_empty(),
                 "{table} is empty: add rows in tests/filled/{version:04}.sql"
             );
         }

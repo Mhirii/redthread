@@ -69,7 +69,7 @@ GitHub runs a short, cheap check. The slow work runs locally, so CI fits in half
 - The auth test and the leak test
 - `tsc` strict and Vitest. The size of the front end is printed, and never fails
 - Generated TypeScript types match the Rust ones
-- Migrations never lose data. One test compares them with `origin/main`: those already there can't change, and new ones need a higher number. Another runs them one by one on tables with rows, and every row must still be there after each. A new table needs sample rows in `tests/filled/`, or the test fails.
+- Migrations never lose data. One test compares them with `origin/main`: those already there can't change, and new ones need a higher number. Another runs them one by one on tables with rows, and every row must still be there after each, with the same values. Only a column that the migration drops may be missing. A new table needs sample rows in `tests/filled/`, or the test fails.
 
 **PR set, GitHub**
 

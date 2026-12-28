@@ -9,12 +9,14 @@ CREATE TABLE projects (
     UNIQUE (id, workspace_id)
 );
 
--- Next to the role on the workspace. The higher one counts.
+-- Next to the role on the workspace. The higher one counts. Given by a command, so nobody in
+-- `users` gave it.
 CREATE TABLE project_roles (
     project_id uuid NOT NULL,
     workspace_id uuid NOT NULL,
     user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
     role text NOT NULL CHECK (role IN ('view', 'edit', 'admin')),
+    created_at timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (project_id, user_id),
     FOREIGN KEY (project_id, workspace_id) REFERENCES projects (id, workspace_id) ON DELETE CASCADE
 );
