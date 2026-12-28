@@ -622,15 +622,29 @@ fn nested_rows() {
         (0, 5, "a-0-0", "t1", "OK"),
         // Named by its address.
         (10, 10, "http://h.test/x", "t1", "OK"),
-        // Ends after the request does.
+        // Ends after the request does, and the next one still follows it.
         (15, 10, "a-1", "t1", "OK"),
+        (16, 2, "a-2", "t1", "OK"),
         // Starts when the request before it ends.
         (25, 0, "b", "t1", "OK"),
         // A transaction over one request, written after it.
         (25, 0, "T", "t1", "Number of samples in transaction : 1"),
     ]);
-    assert_eq!(labels(&rows), ["a", "a-0", "a-1", "b", "T"]);
-    assert_eq!(summary.nested, 3);
+    assert_eq!(labels(&rows), ["a", "a-0", "b", "T"]);
+    assert_eq!(summary.nested, 5);
+}
+
+#[test]
+fn numbered_rows_that_are_requests_of_their_own() {
+    for (second, why) in [
+        ((20, 5, "a-0", "t", "OK"), "starts when the request ends"),
+        ((21, 5, "a-0", "t", "OK"), "starts later"),
+        ((5, 30, "a-1", "t", "OK"), "wrong number"),
+        ((5, 30, "a-0", "u", "OK"), "another thread"),
+    ] {
+        let (summary, _) = threaded(&[(0, 20, "a", "t", "OK"), second]);
+        assert_eq!((summary.rows, summary.nested), (2, 0), "{why}");
+    }
 }
 
 #[test]
@@ -656,6 +670,13 @@ fn two_injectors_with_the_same_thread_names() {
     ]);
     assert_eq!(labels(&rows), ["Search", "Login", "Search", "Basket"]);
     assert_eq!(summary.nested, 0);
+    // And each can end after it. `Login-0` isn't the last request's.
+    let (summary, _) = threaded(&[
+        (0, 100, "Login", "TG 1-1", "OK"),
+        (10, 120, "Search", "TG 1-1", "OK"),
+        (20, 130, "Login-0", "TG 1-1", "OK"),
+    ]);
+    assert_eq!((summary.rows, summary.nested), (3, 0));
 }
 
 #[test]
@@ -971,9 +992,10 @@ fn rows_named_by_address_follow_their_request() {
 
 #[test]
 fn whole_seconds() {
+    let header = "timeStamp;elapsed;label;success;threadName;responseMessage";
     let file = |at: &str| {
         format!(
-            "timeStamp;elapsed;label;success;threadName;responseMessage\n\
+            "{header}\n\
              {at};1500;a;true;t;OK\n{at};1600;a-0;true;t;OK\n{at};100;http://h.test/;true;t;OK\n"
         )
     };
@@ -982,6 +1004,17 @@ fn whole_seconds() {
     assert_eq!(labels(&rows), ["a", "http://h.test/"]);
     assert_eq!(summary.nested, 1);
     let (_, rows) = parse(file("2026-03-04 05:00:00.000"));
+    assert_eq!(labels(&rows), ["a"]);
+    // It may seem to start late too.
+    let late = |fraction: &str| {
+        format!(
+            "{header}\n2026-03-04 05:00:00{fraction};900;a;true;t;OK\n\
+             2026-03-04 05:00:01{fraction};200;a-0;true;t;OK\n"
+        )
+    };
+    let (_, rows) = parse(late(""));
+    assert_eq!(labels(&rows), ["a"]);
+    let (_, rows) = parse(late(".000"));
     assert_eq!(labels(&rows), ["a", "a-0"]);
 }
 
