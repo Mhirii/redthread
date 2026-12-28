@@ -5,6 +5,7 @@ use std::time::Duration;
 use jiff::SignedDuration;
 use redthread_core::{FileId, FileKind, FileState, RunId, clean_name, part_count, part_length};
 use redthread_storage::{Bytes, FileRow, NewFile, ObjectError, Objects};
+use tracing::Instrument;
 use uuid::Uuid;
 
 use crate::{AuthContext, Result, Run, Service, ServiceError};
@@ -186,13 +187,15 @@ impl Service {
         part_length(row.size, number.into()).ok_or(ServiceError::BadPart)
     }
 
-    /// Sending a part again changes nothing: the first one stays.
+    /// Sending a part again changes nothing: the first one stays. `turn` is dropped once the part
+    /// has left the memory, which can be after the sender hung up.
     pub async fn send_part(
         &self,
         context: &AuthContext,
         file: FileId,
         number: u32,
         data: Bytes,
+        turn: impl Send + 'static,
     ) -> Result<()> {
         let row = self.require_file(context, file).await?;
         if part_length(row.size, number.into()) != Some(data.len() as u64) {
@@ -212,7 +215,11 @@ impl Service {
         }
         // On its own, so that the claim is settled even when the sender hangs up now.
         let service = self.clone();
-        tokio::spawn(async move { service.store_claimed_part(row, number, data).await })
+        let work = async move {
+            let _turn = turn;
+            service.store_claimed_part(row, number, data).await
+        };
+        tokio::spawn(work.instrument(tracing::Span::current()))
             .await
             .map_err(|_| ServiceError::Internal("storing a part panicked"))?
     }

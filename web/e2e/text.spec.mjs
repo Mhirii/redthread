@@ -28,6 +28,10 @@ async function serverWith(lines, file) {
       API_PORT: "0",
       PUBLIC_URL: "http://localhost:4000",
       TEXT_FILE: file,
+      // Nothing here needs a file, so nobody contacts it.
+      S3_BUCKET: "not-used",
+      S3_ACCESS_KEY_ID: "not-used",
+      S3_SECRET_ACCESS_KEY: "not-used",
     },
   });
   for await (const line of createInterface({ input: server.stdout })) {

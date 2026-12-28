@@ -1,5 +1,6 @@
 //! Files of a run: uploading them in parts, and downloading them.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::body::{Body as Stream, Bytes};
@@ -140,11 +141,14 @@ pub(crate) async fn send_part(
     let number = id(&number)?;
     let length = state.service.part_length(&context, file, number).await?;
     // Waiting costs nothing: nobody has read the part yet.
-    let _turn = state.parts.acquire().await.map_err(|_| ApiError::TooSlow)?;
+    let turn = Arc::clone(&state.parts)
+        .acquire_owned()
+        .await
+        .map_err(|_| ApiError::TooSlow)?;
     let data = collect(body, length, SILENCE).await?;
     state
         .service
-        .send_part(&context, file, number, data)
+        .send_part(&context, file, number, data, turn)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }

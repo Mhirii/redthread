@@ -451,7 +451,9 @@ A code review and QA on the real program found no wrong access and no lost data.
 | An abandoned upload leaves nothing | `files.rs` |
 | No name, key or credential in a log, metric, trace or error | `binary.rs`, same test |
 
-PLANTED
+Twelve faults were planted by hand, one at a time, and the tests caught each: a part sent without a claim, a failed part that keeps its claim, a claim that never ends, missing parts ignored, an earlier try forgotten, a short part accepted, abandoned files still visible, a cleanup that leaves the file, a cleanup that is too eager, a download with its own type, a viewer told 403, and a limit off by one.
+
+The code review found no lost or mixed-up data and no wrong access. Fixed: a browser test that couldn't start its server any more, the limit of 8 parts in memory when senders hang up, and the span of a part cut off from its request.
 
 **Decided for Ahmed** while building:
 
@@ -463,7 +465,7 @@ PLANTED
 
 ## Noticed, not done
 
-- **A server that dies between starting an upload in S3 and saving its row** leaves an empty upload in S3 that the cleanup can't see. A rule in the storage itself can delete those.
+- **A server that dies, or a browser that hangs up, between starting an upload in S3 and saving its row** leaves an empty upload in S3 that the cleanup can't see. A rule in the storage itself can delete those.
 - **Two names can still look the same**, with "é" typed in two ways or a zero-width character in the middle. Catching that needs a Unicode library.
 - **An address with broken text instead of an ID**, such as `/api/workspaces/%FF`, gets a plain 400 in English and not our 404. Older routes do it too. It reveals nothing.
 - **A role can't be taken away.** There is no command for it, only for changing it. This matters more once clients have a role on a project.
