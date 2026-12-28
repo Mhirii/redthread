@@ -38,9 +38,9 @@ Reading follows `crates/script/examples/check.rs`: `jmx::read`, `Script::new`, t
 
 Done when:
 
-- [ ] For the two existing scenarios, `rows` holds every row of the JTL once, with the element that `testgen` says.
-- [ ] A planted token in a label is in no Parquet file.
-- [ ] `cargo deny` passes without a new exception.
+- [x] For the two existing scenarios, `rows` holds every row of the JTL once, with the element that `testgen` says.
+- [x] A planted token in a label is in no Parquet file.
+- [x] `cargo deny` passes without a new exception.
 
 ### 2. Scenarios with failures
 
@@ -246,8 +246,22 @@ The fast set, the PR set and `just merge-check` from [quality.md](../quality.md#
 - **The burst** is from 09:08 to 09:11 with code 500, **the outage** from 09:12 to 09:14 with code 503. The script that runs inside JMeter goes on during the outage.
 - **After the outage,** shoppers whose login failed in it get 401 until their iteration ends, at most a minute later. This belongs to the outage.
 - **The regression is the checkout,** with its three requests. It takes other random numbers than the clean run of the same seed by itself. Its incident starts with the steady load, because the ramp-up has fewer than the 200 samples a comparison needs.
+- **`rows` also holds the number of each row,** because `needs` names failed rows by file and row.
+- **A row without an element or a thread is in `rows` only,** also when it failed. Nobody can say what it needed.
 
 ## Evidence
+
+**Pull request 1**
+
+| Point | Shown by |
+|---|---|
+| Every row once, with its element | `every_row_of_the_clean_run_is_written_once`, `every_row_of_the_login_cascade_is_written_once` |
+| Failed rows and those that needed one | `needs_hold_the_failed_rows_and_those_that_needed_one`, against the rows and the iterations `testgen` knows |
+| No token from a label | `a_token_in_a_label_is_in_no_file` |
+| Licences | `cargo deny check`, with `deny.toml` unchanged |
+| Memory stays bounded | QA: 58 MB for a JTL of 50 MB, 92 MB for 250 MB, 101 MB for 500 MB |
+
+The review found that after a failed write, the rest of the rows piled up in memory. It also showed three faults that no test caught. All are fixed. QA read the files back with SQL, for all five scenarios as CSV and XML, with missing columns and with three files in one run. Every row and every need was right. An empty response code was stored as a text, and is now left out like an empty thread. The tests caught all faults planted by hand, except those that change nothing in the files.
 
 **Pull request 2**
 
@@ -265,3 +279,5 @@ The review found that the incident of the regression began in the ramp-up, again
 
 - **For pull request 8:** a user action that the end of the test cuts off counts its pauses as response time, as in JMeter itself, when it has "Generate parent sample". In 2 of 20 seeds this alone breaks the p90 limit in the last minute of the clean run. The SLA windows have to leave such rows out.
 - **For pull request 8:** a fixed window can begin just before a fault or end just after it, so an incident can be exactly 60 s off.
+- **Labels with a credential in free text,** such as `Authorization: Bearer …` or JSON, keep it. `clean_label` only knows forms like `token=…`.
+- **An environment that is interrupted** while another session copies the database template can leave its database behind (`scripts/dev/postgres.mjs`).
