@@ -19,6 +19,7 @@ import story from "./checkout.json";
 import { type Curve, curveFile } from "./files";
 import { idOf } from "./ids";
 import type { Guess, Start } from "./memory";
+import { stress2 } from "./stress2";
 
 type StoryFile = {
   kind: DrawingKind;
@@ -345,6 +346,24 @@ export function checkoutStart(): Start {
       change(linkOp(kind, idFor(from), idFor(to)), person);
     }
   }
+  const cause = all.find(({ id }) => id === "a10");
+  if (cause) {
+    const item = { type: "node" as const, id: idFor(cause) };
+    const reason =
+      "It explains why checkout is slow, and it is proven. Without it, the client only sees the symptom.";
+    const publish_case = {
+      impact:
+        "Our side will look responsible. The index was dropped in July, and nobody noticed for two months.",
+      if_hidden:
+        "The report says that checkout is slow, but not why. The client may look for the reason in their own network.",
+    };
+    // Whoever confirmed it has read it.
+    change({ type: "verify", item }, person);
+    const { seq: base_seq } = board;
+    const ops: Op[] = [{ type: "publish", item }];
+    change({ type: "propose", id: newId(), base_seq, ops, reason, publish_case }, assistant);
+  }
+  const looseIds = new Map<string, string>();
   const guesses: Record<string, Guess> = {};
   for (const file of loose) {
     const card = byName.get(file.card);
@@ -355,6 +374,7 @@ export function checkoutStart(): Start {
       ? ({ window: { start, end: start + MINUTE }, source: "ai" } as const)
       : null;
     const id = put(file, start, person, time);
+    looseIds.set(file.title, id);
     guesses[id] = { card: idFor(card), side: file.side, body: file.body };
   }
   return {
@@ -380,6 +400,11 @@ export function checkoutStart(): Start {
     talk,
     log,
     guesses,
+    next: stress2({
+      campaign: CAMPAIGN,
+      runs: runs.length,
+      idFor: (name) => ids.get(name) ?? looseIds.get(name) ?? "",
+    }),
   };
 }
 

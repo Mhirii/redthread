@@ -188,11 +188,11 @@ Done when:
 
 Done when:
 
-- [ ] Accepting a suggestion puts it on the board as open, never as confirmed.
-- [ ] AskToShow with one of its four parts missing is refused.
-- [ ] Accept, deny, "accept the rest" and "undo everything" leave the board as expected, by keyboard alone.
-- [ ] An answer cites its files, or says what it would need. Without an AI the question waits in line.
-- [ ] Nothing blocks while a job runs, and Stop stops it.
+- [x] Accepting a suggestion puts it on the board as open, never as confirmed.
+- [x] AskToShow with one of its four parts missing is refused.
+- [x] Accept, deny, "accept the rest" and "undo everything" leave the board as expected, by keyboard alone.
+- [x] An answer cites its files, or says what it would need. Without an AI the question waits in line.
+- [x] Nothing blocks while a job runs, and Stop stops it.
 
 ### 8. New run
 
@@ -538,12 +538,39 @@ The AI of the demo is made up. It fills in what is left open after a moment, and
 
 The backend in the browser now refuses links that `core` refuses, and a hypothesis without a run.
 
+**7. Suggestions, questions and Reconcile.** Checked on 2026-12-28 on macOS. The browser tests are in `web/e2e/suggestions.spec.mjs`, and run in three browsers. The others are in `web/src/api/fake/suggestions.test.ts`.
+
+| Criterion | How it was shown |
+|---|---|
+| Accepted as open, never confirmed | "suggestions are reviewed by keys, and one undo brings one back", and "an accepted idea is on the board as open, by the person, and one undo takes it back" |
+| All four parts of AskToShow | "a request to show something is refused without its …", for the three that are written. The fourth is the card itself |
+| Accept, deny, the rest and everything back | "Reconcile runs, is decided on by keys, and is taken back as a whole", and "accepting the rest settles all of it, and taking it all back restores the board" |
+| Answers, and waiting in line | "the AI answers with its files, while the board can be used", "an answer cites files of the card, or says what it would need", and "without an AI a question waits in line, and Stop takes it out" |
+| Nothing blocks, and Stop | "the board can be changed while a job runs, and Stop ends it without a trace", and "a stopped Reconcile leaves the board alone" |
+| Looks like `casebook-ai.png` and `casebook-reconcile.png` | Compared by eye, screenshots with the pull request |
+
+**Decided for Ahmed** while building:
+
+- The first line of an AI's reason is its headline, if more lines follow. A suggestion has no field for one.
+- No single key shows something to the client. `A` only goes to the button, and "Accept the rest" never includes it.
+- Answering a question starts no recheck. The prototype does, but `core` has no link from a question to what depends on it.
+- A decision in Reconcile is taken back with Undo or with "Take it all back". Rows have no undo of their own.
+- "N for you" counts suggested cards and open questions, as in the drawing. What Reconcile asks is counted on its own button.
+- The switch that takes the AI away exists only in the demo.
+- "Gone" stays on a symptom that the new run no longer has. The card still shows how bad it was.
+- In the review, `A`, `D` and `S` first come back to the suggestion if someone went to another card.
+- Undo gives back the title, the text and the measurement of a card separately, and refuses what was changed again since.
+
 ## Noticed, not done
 
+- New measurements make older suggestions about the same cards out of date. In the demo the AI reads them again during Reconcile. The server needs a way to do that.
+- "Take it all back" takes back the measurements and every decision on them. The server has no such action yet.
+- A new problem from Reconcile comes first and moves all the others.
+- A problem that Reconcile connects to a known cause gets its thread, but its line under the name doesn't say what explains it.
+- With several runs and the longest words on the AI and Reconcile buttons, the project's name is cut.
 - On a Mac, turning a mouse's wheel slowly may move the board instead of zooming. Only a real mouse can tell.
 - A search that finds nothing fades every card and says nothing more. The drawings have no words for it.
 - The React Compiler skips `Card`, `Button`, `Icon`, `List`, `Password` and `TextField`, because it can't read a default value inside braces. It does no harm so far, and the build doesn't say it.
-- A question can't be answered in the panel yet. That is pull request 7.
 - When an answer takes longer than 30 seconds, the change may have worked although the page says otherwise. If it was a refresh, the person has to log in again. Losing the connection did the same before.
 - `just release` doesn't check that the tag matches the version in `Cargo.toml`, which is still 0.0.0. The About page and `redthread --version` show that number.
 - No task builds the Settings page.

@@ -15,10 +15,13 @@ import { Select } from "../ui/Select";
 import { SidePanel } from "../ui/SidePanel";
 import { Tabs } from "../ui/Tabs";
 import { TextField } from "../ui/TextField";
-import { useActions, useTalk } from "./backend";
+import { useActions, useTalk, type useWork } from "./backend";
 import { type Detail, shownWith } from "./detail";
-import { Facts, type FileEdit, PanelEvidence } from "./PanelEvidence";
+import { isWaiting, isWorking } from "./jobs";
+import { Answer, AskTheAi, Suggested } from "./PanelAsks";
+import { type FileEdit, PanelEvidence } from "./PanelEvidence";
 import { PanelHistory, PanelTalk } from "./PanelTalk";
+import { Shown } from "./Shown";
 
 const words = text.board.panel;
 
@@ -169,31 +172,6 @@ function Unseen({
   );
 }
 
-function Shown({ detail, links }: { detail: Detail; links: ReturnType<typeof shownWith> }) {
-  const { publish } = words;
-  const { amount, title, body } = detail;
-  return (
-    <>
-      <div className="mt-4 rounded-m border border-border-control bg-surface-card px-4 py-3 wrap-anywhere">
-        <p className="text-lg font-semibold">{[amount, title].filter(Boolean).join(" ")}</p>
-        {body ? <p className="mt-1 mb-3 text-ink-muted">{body}</p> : null}
-        <Facts detail={detail} />
-      </div>
-      {links.length > 0 ? (
-        <>
-          <p className="mt-4">{publish.links}</p>
-          <ul className="mt-1 list-disc pl-5">
-            {links.map(({ link, card, thread }) => (
-              <li key={link}>{fill(thread ? publish.thread : publish.link, { card })}</li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-      {detail.files.length > 0 ? <p className="mt-4 text-ink-muted">{publish.files}</p> : null}
-    </>
-  );
-}
-
 type PartOfProps = {
   campaign: CampaignBoard;
   problem: string;
@@ -235,11 +213,15 @@ type Props = {
   campaign: CampaignBoard;
   detail: Detail;
   opened: Opened;
+  /** What the AI does, and how to ask it. */
+  ai: ReturnType<typeof useWork>;
   onOpen: (card: string) => void;
   onConnect: () => void;
   onFiles: (files: File[]) => void;
   edit: FileEdit;
   onEditProblem: (problem: string) => void;
+  /** On the suggestion that this card is. */
+  onDecide: (proposal: string, accepted: boolean) => void;
   onClose: () => void;
 };
 
@@ -252,17 +234,18 @@ export function CardPanel({
   onClose,
   ...props
 }: Props) {
-  const { onFiles, edit: editFile, onEditProblem } = props;
+  const { ai, onFiles, edit: editFile, onEditProblem, onDecide } = props;
   const { showTab, showFile } = useBoardState();
   const { change } = useActions();
   const { talk } = useTalk(detail.id);
+  const { work, ask: askAi, stop } = ai;
   const { ask, dialog } = useConfirm();
   const [draft, setDraft] = useState("");
   const [askedForClient, setAskedForClient] = useState(false);
   const panel = useRef<HTMLElement>(null);
   /** What was pressed goes away once it is done. */
   const pressed = useRef(false);
-  const { id, kind, level, title, body, suggested } = detail;
+  const { id, kind, level, title, body, suggested, proposal } = detail;
   const { saved } = words;
   const home = campaign.board.nodes[id]?.home;
 
@@ -285,6 +268,19 @@ export function CardPanel({
   });
 
   const item = nodeItem(id);
+  const jobs = work?.jobs.filter((job) => job.request.target?.id === id && isWaiting(job)) ?? [];
+  const recheck = jobs.find(({ request }) => request.kind === "reverify") ?? null;
+  const questions = jobs.filter(({ request }) => request.kind === "ask");
+  const reading = questions.find(isWorking);
+  const connected = work?.connected ?? false;
+  const { ai: aiWords } = text.board;
+  const startTalk = () => {
+    showTab("discussion");
+    // Once its tab is there.
+    requestAnimationFrame(() => {
+      panel.current?.querySelector<HTMLElement>("[data-talk] textarea")?.focus();
+    });
+  };
   const act = (ops: Op[], message: string, canUndo = true) => {
     pressed.current = true;
     setAskedForClient(false);
@@ -452,7 +448,40 @@ export function CardPanel({
               </Notice>
             </div>
           )}
+          {proposal ? (
+            <Suggested
+              stale={detail.stale}
+              onDecide={(accepted) => {
+                pressed.current = true;
+                onDecide(proposal, accepted);
+              }}
+            />
+          ) : null}
           <Decisions detail={detail} onDecide={decide} />
+          {kind === "open_question" && !suggested ? (
+            <Answer
+              key={detail.answer}
+              answer={detail.answer}
+              onSave={(answer) => {
+                act([{ type: "answer_question", id, text: answer }], words.question.saved);
+              }}
+            />
+          ) : null}
+          {suggested || kind === "note" ? null : (
+            <AskTheAi
+              job={recheck}
+              onRecheck={() => {
+                void askAi(
+                  { kind: "reverify", prompt: "", card: id },
+                  connected ? aiWords.rechecking : aiWords.waits,
+                );
+              }}
+              onAsk={startTalk}
+              onStop={(job) => {
+                void stop(job.request.id, aiWords.stopped);
+              }}
+            />
+          )}
         </div>
       }
     >
@@ -513,6 +542,17 @@ export function CardPanel({
                 onShow={showFile}
                 typed={draft}
                 onType={setDraft}
+                reading={reading?.steps.at(-1) ?? null}
+                waits={!reading && questions.length > 0}
+                onAsk={
+                  suggested
+                    ? null
+                    : (prompt) =>
+                        askAi(
+                          { kind: "ask", prompt, card: id },
+                          connected ? aiWords.asked : aiWords.waits,
+                        )
+                }
               />
             ),
           },

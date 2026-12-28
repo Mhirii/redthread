@@ -33,6 +33,14 @@
 @utility below-bar {
   max-height: calc(100dvh - 6rem);
 }
+/* Above the tools of the board, or below the bar at the top while something is asked down there. */
+@utility toast-spot {
+  bottom: 72px;
+  body:has(.review-bar) & {
+    top: 66px;
+    bottom: auto;
+  }
+}
 @utility title {
   font-family: var(--font-title);
   font-weight: var(--weight-title);

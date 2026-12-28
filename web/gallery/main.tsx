@@ -29,6 +29,7 @@ import { TextField } from "../src/ui/TextField";
 import { toast } from "../src/ui/toast";
 import { Toaster } from "../src/ui/Toaster";
 import { Drawings, Fanned, Files, PanelParts } from "./panel";
+import { Asking, Reconciling, Reviewing, Suggested } from "./suggestions";
 import { Adding, Bar, Cards, Problems, SmallParts, Threads } from "./board";
 import { FileRows, Guesses, Scripts } from "./run";
 
@@ -304,6 +305,18 @@ function Gallery() {
       </Part>
       <Part name="EvidenceFile">
         <Files />
+      </Part>
+      <Part name="Suggestions">
+        <Suggested />
+      </Part>
+      <Part name="Asking">
+        <Asking />
+      </Part>
+      <Part name="Reviewing">
+        <Reviewing />
+      </Part>
+      <Part name="Reconcile">
+        <Reconciling />
       </Part>
       <section aria-label="Fan">
         <Fanned />

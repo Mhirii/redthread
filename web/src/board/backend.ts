@@ -1,13 +1,15 @@
 /* How the board's parts reach the server, and what they say when something changed. */
 import { type QueryKey, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createContext, use } from "react";
+import { createContext, use, useEffect, useEffectEvent, useRef } from "react";
 
-import type { BoardApi, CampaignBoard, Undone } from "../api/board";
+import type { BoardApi, CampaignBoard, Question, Undone, Work } from "../api/board";
 import type { Op } from "../generated/board/Op";
 import { fill, text } from "../text/en";
+import { WORK_LOOKS } from "../theme/times";
 import { whatWentWrong } from "../ui/Notice";
 import { toast } from "../ui/toast";
 import type { FileLook } from "./detail";
+import { isWorking } from "./jobs";
 
 const { undo: UNDO, redo: REDO } = text.board;
 const { saved } = text.board.panel;
@@ -47,6 +49,15 @@ async function attempt(work: () => Promise<void>): Promise<boolean> {
 export type Actions = {
   /** One action, taken back in one step. Says whether it worked. */
   change: (ops: readonly Op[], message: string, canUndo?: boolean) => Promise<boolean>;
+  /** A yes to suggestions makes their changes. */
+  decide: (
+    proposals: readonly string[],
+    accepted: boolean,
+    message: string,
+    canUndo?: boolean,
+  ) => Promise<boolean>;
+  /** Says whether all of a Reconcile could be taken back. */
+  takeBackReconcile: (message: string) => Promise<boolean>;
   undo: () => void;
   redo: () => void;
   /** Their IDs, or null when one couldn't be kept. */
@@ -65,10 +76,14 @@ export function useActions(): Actions {
   const take = (way: "undo" | "redo") => {
     const back = way === "undo";
     void attempt(async () => {
+      const before = client.getQueryData<CampaignBoard>(key)?.board.nodes;
       const done: Undone = await (await api())[way]();
       if ("campaign" in done) {
         show(done.campaign);
-        const cards = done.changed.flatMap((id) => done.campaign.board.nodes[id] ?? []);
+        // One that was added is only on the board before.
+        const cards = done.changed.flatMap(
+          (id) => done.campaign.board.nodes[id] ?? before?.[id] ?? [],
+        );
         // One of several would say too little.
         const [card] = cards.length === 1 ? cards : [];
         const name = card?.content.title || card?.content.body;
@@ -81,22 +96,50 @@ export function useActions(): Actions {
           },
         });
       } else if (done.refused === "public") say(saved.isPublic);
+      else if (done.refused === "changed") say(saved.changedSince);
       else say(back ? saved.nothingToUndo : saved.nothingToRedo);
     });
+  };
+  const sayDone = (message: string, canUndo: boolean) => {
+    const undo = {
+      label: UNDO,
+      run: () => {
+        take("undo");
+      },
+    };
+    say(message, canUndo ? undo : undefined);
   };
   return {
     change: (ops, message, canUndo = true) =>
       attempt(async () => {
         const backend = await api();
         show(await backend.change(ops));
-        const undo = {
-          label: UNDO,
-          run: () => {
-            take("undo");
-          },
-        };
-        say(message, canUndo ? undo : undefined);
+        sayDone(message, canUndo);
       }),
+    decide: (proposals, accepted, message, canUndo = true) =>
+      attempt(async () => {
+        const backend = await api();
+        const denials = proposals.map((id): Op => ({
+          type: "decide_proposal",
+          id,
+          accepted: false,
+        }));
+        show(await (accepted ? backend.accept(proposals) : backend.change(denials)));
+        sayDone(message, canUndo);
+      }),
+    takeBackReconcile: async (message) => {
+      let taken = false;
+      await attempt(async () => {
+        const done = await (await api()).takeBackReconcile();
+        if ("campaign" in done) {
+          show(done.campaign);
+          void client.invalidateQueries({ queryKey: [...key, "work"] });
+          say(message);
+          taken = true;
+        } else say(done.refused === "public" ? saved.isPublic : saved.nothingToUndo);
+      });
+      return taken;
+    },
     undo: () => {
       take("undo");
     },
@@ -153,8 +196,66 @@ export function useTalk(card: string) {
     talk,
     say: async (body: string) => {
       client.setQueryData(queryKey, await (await api()).say(card, body));
+      return true;
     },
   };
+}
+
+export function useWork() {
+  const { api, key } = useBackend();
+  const client = useQueryClient();
+  const queryKey = [...key, "work"];
+  const { data } = useQuery({
+    queryKey,
+    queryFn: async () => (await api()).work(),
+    staleTime: Infinity,
+    refetchInterval: ({ state }) => (state.data?.jobs.some(isWorking) ? WORK_LOOKS : false),
+  });
+  const take = (next: (backend: BoardApi) => Promise<Work>, message: string | null) =>
+    attempt(async () => {
+      client.setQueryData(queryKey, await next(await api()));
+      if (message) say(message);
+    });
+  return {
+    work: data,
+    ask: async (question: Question, message: string | null) => {
+      const asked = await take((backend) => backend.ask(question), message);
+      void client.invalidateQueries({ queryKey: [...key, "talk"] });
+      return asked;
+    },
+    stop: (request: string, message: string) => take((backend) => backend.stop(request), message),
+    connect: (connected: boolean) => take((backend) => backend.connect(connected), null),
+  };
+}
+
+/** Fetches what the work changed, and says what was found. */
+export function useFinished(
+  work: Work | undefined,
+  seq: number,
+  found: (job: Work["jobs"][number]) => string | null,
+) {
+  const { key } = useBackend();
+  const client = useQueryClient();
+  const isNewer = work !== undefined && work.seq > seq;
+  useEffect(() => {
+    if (isNewer) void client.invalidateQueries({ queryKey: key, exact: true });
+  }, [isNewer, client, key]);
+  const finished = work?.jobs.filter(({ result }) => result !== null);
+  const ids = finished?.map(({ request }) => request.id).join(" ");
+  const known = useRef<Set<string> | null>(null);
+  const onFinished = useEffectEvent(() => {
+    const before = known.current;
+    known.current = finished ? new Set(finished.map(({ request }) => request.id)) : null;
+    // Not what was done before the board was opened.
+    const news = before ? finished?.filter(({ request }) => !before.has(request.id)) : null;
+    if (!news?.length) return;
+    void client.invalidateQueries({ queryKey: [...key, "talk"] });
+    for (const line of news.flatMap((job) => found(job) ?? [])) say(line);
+  });
+  useEffect(() => {
+    onFinished();
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- once more is finished
+  }, [ids]);
 }
 
 export { useBackend };

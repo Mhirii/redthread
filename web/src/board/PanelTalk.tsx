@@ -1,10 +1,11 @@
 /* The discussion of a card, and what happened to it. */
-import { type FormEvent, Fragment, useState } from "react";
+import { type FormEvent, Fragment, useRef, useState } from "react";
 
 import type { CampaignBoard } from "../api/board";
 import type { Message as Said } from "../generated/board/Message";
 import { fill, LOCALE, text } from "../text/en";
 import { Button } from "../ui/Button";
+import { Icon } from "../ui/Icon";
 import { Message } from "../ui/Message";
 import { ErrorNotice } from "../ui/Notice";
 import { Busy } from "../ui/Progress";
@@ -61,19 +62,35 @@ type TalkProps = {
   /** Kept by the panel, so that another tab doesn't lose it. */
   typed: string;
   onType: (typed: string) => void;
+  /** Null for a suggestion, which has to be decided on first. */
+  onAsk: ((question: string) => Promise<boolean>) | null;
+  /** What the AI reads for an answer right now. */
+  reading: string | null;
+  /** A question is in line until an AI connects. */
+  waits: boolean;
 };
 
-export function PanelTalk({ campaign, card, files, onShow, typed, onType }: TalkProps) {
+export function PanelTalk({ campaign, card, files, onShow, typed, onType, ...props }: TalkProps) {
+  const { onAsk, reading, waits } = props;
   const { talk, say } = useTalk(card);
   const [sending, setSending] = useState(false);
+  const [missing, setMissing] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
   const [failed, setFailed] = useState<Error | null>(null);
-  const send = async () => {
+  const send = async (toAi: boolean) => {
     const body = typed.trim();
-    if (!body || sending) return;
+    if (sending) return;
+    setMissing(!body && toAi);
+    if (!body) {
+      if (toAi) form.current?.querySelector("textarea")?.focus();
+      return;
+    }
+    // It says itself what went wrong.
+    const post = toAi && onAsk ? onAsk : say;
     setSending(true);
     try {
-      await say(body);
-      onType("");
+      const kept = await post(body);
+      if (kept) onType("");
       setFailed(null);
     } catch (error) {
       setFailed(error instanceof Error ? error : new Error(String(error)));
@@ -82,7 +99,7 @@ export function PanelTalk({ campaign, card, files, onShow, typed, onType }: Talk
   };
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    void send();
+    void send(false);
   };
   const author = ({ actor }: Said) =>
     actor.type === "person" ? nameOf(campaign, actor.user) : words.history.ai;
@@ -105,26 +122,45 @@ export function PanelTalk({ campaign, card, files, onShow, typed, onType }: Talk
           );
         })}
       </ul>
-      <form onSubmit={onSubmit} className="grid gap-2">
+      {reading ? (
+        <div className="mb-4">
+          <Busy>{reading}</Busy>
+        </div>
+      ) : null}
+      {waits ? <p className="mb-4 text-ink-muted">{text.board.ai.waits}</p> : null}
+      <form ref={form} data-talk="" onSubmit={onSubmit} className="grid gap-2">
         <TextField
           label={words.discussion.write}
           lines={3}
           value={typed}
+          error={missing ? words.discussion.missing : null}
           onChange={(event) => {
+            setMissing(false);
             onType(event.target.value);
           }}
           onKeyDown={(event) => {
             if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
               event.preventDefault();
-              void send();
+              void send(false);
             }
           }}
         />
         <ErrorNotice error={failed ?? talk.error} />
-        <div>
+        <div className="flex gap-2">
           <Button type="submit" working={sending}>
             {words.discussion.send}
           </Button>
+          {onAsk ? (
+            <Button
+              working={sending}
+              onClick={() => {
+                void send(true);
+              }}
+            >
+              <Icon name="robot" />
+              {words.discussion.askAi}
+            </Button>
+          ) : null}
         </div>
       </form>
     </>

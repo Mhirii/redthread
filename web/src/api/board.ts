@@ -1,4 +1,6 @@
 /* What a board page needs from the server. Until the server has it, only `fake/` gives it. */
+import type { AgentRequest } from "../generated/board/AgentRequest";
+import type { Amount } from "../generated/board/Amount";
 import type { Board } from "../generated/board/Board";
 import type { ElementId } from "../generated/board/ElementId";
 import type { FileId } from "../generated/board/FileId";
@@ -6,6 +8,9 @@ import type { Message } from "../generated/board/Message";
 import type { NodeId } from "../generated/board/NodeId";
 import type { Op } from "../generated/board/Op";
 import type { OpRecord } from "../generated/board/OpRecord";
+import type { ProposalId } from "../generated/board/ProposalId";
+import type { RequestId } from "../generated/board/RequestId";
+import type { Timestamp } from "../generated/board/Timestamp";
 import type { UserId } from "../generated/board/UserId";
 import type { Project } from "../generated/Project";
 import type { Run } from "../generated/Run";
@@ -29,9 +34,52 @@ export type CampaignBoard = {
 };
 
 /** Why something can't be taken back. */
-export type UndoRefusal = "nothing" | "public";
+export type UndoRefusal = "nothing" | "public" | "changed";
 /** `changed` holds what is different now, a card first. */
 export type Undone = { campaign: CampaignBoard; changed: string[] } | { refused: UndoRefusal };
+
+/** Something the AI was asked to do. */
+export type Job = {
+  request: AgentRequest;
+  /** Null while it waits in line. */
+  started: Timestamp | null;
+  /** What it did, and last what it does now. */
+  steps: string[];
+  /** How many steps there will be. */
+  all: number;
+  /** What it found, once it is done. */
+  result: string | null;
+};
+
+/** What a new run showed. It is on the board without asking, because it was measured. */
+export type Fact =
+  | { type: "run"; name: string; number: number }
+  /** Inside the limit now. The amounts are those of the first card. */
+  | { type: "gone"; cards: NodeId[]; before: Amount; after: Amount }
+  | { type: "again"; card: NodeId; at: Timestamp }
+  | { type: "new"; card: NodeId; amount: Amount };
+
+/** What the last Reconcile came to. */
+export type Reconciled = { facts: Fact[]; proposals: ProposalId[] };
+
+/** What the AI and Reconcile are doing. */
+export type Work = {
+  connected: boolean;
+  /** The newest first. */
+  jobs: Job[];
+  /** When this was so. */
+  at: Timestamp;
+  /** How far the board has come. */
+  seq: number;
+  /** What came in since the last Reconcile. */
+  news: { run: string; files: string[] } | null;
+  reconciled: Reconciled | null;
+};
+
+export type Question = Pick<AgentRequest, "kind" | "prompt"> & {
+  /** Null for the whole board. */
+  card: NodeId | null;
+};
 
 export type BoardApi = {
   load: () => Promise<CampaignBoard>;
@@ -39,6 +87,16 @@ export type BoardApi = {
   change: (ops: readonly Op[]) => Promise<CampaignBoard>;
   /** What the AI filled in since goes with the person's change that it belongs to. */
   undo: () => Promise<Undone>;
+  /** Whoever accepts a suggestion makes its changes. All of them happen, or none. */
+  accept: (proposals: readonly ProposalId[]) => Promise<CampaignBoard>;
+  work: () => Promise<Work>;
+  /** Waits in line while no AI is connected. */
+  ask: (question: Question) => Promise<Work>;
+  stop: (request: RequestId) => Promise<Work>;
+  /** Takes back a Reconcile and every decision on it. Its files wait again. */
+  takeBackReconcile: () => Promise<Undone>;
+  /** Only the demo can switch its AI off. */
+  connect: (connected: boolean) => Promise<Work>;
   redo: () => Promise<Undone>;
   /** What a piece of evidence shows, read from its file. */
   read: (evidence: NodeId) => Promise<Reading>;

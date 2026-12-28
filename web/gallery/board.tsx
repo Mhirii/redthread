@@ -1,7 +1,7 @@
 /* The parts of the board, each on its own. */
 import { type ReactNode, useState } from "react";
 
-import { Card } from "../src/board/Card";
+import { Card, type CardTag } from "../src/board/Card";
 import type { CardLook } from "../src/board/look";
 import { Problem } from "../src/board/Problem";
 import { useWires } from "../src/board/useWires";
@@ -18,7 +18,6 @@ import { Menu } from "../src/ui/Menu";
 import { Pick } from "../src/ui/Pick";
 import { Search } from "../src/ui/Search";
 import { Select } from "../src/ui/Select";
-import { Tag } from "../src/ui/Tag";
 import { TextField } from "../src/ui/TextField";
 import { toast } from "../src/ui/toast";
 import { Toggle } from "../src/ui/Toggle";
@@ -258,6 +257,14 @@ const Shelf = ({ children }: { children: ReactNode }) => (
   <div className="flex flex-wrap items-start gap-x-6 gap-y-14 pb-10">{children}</div>
 );
 
+const TAGS: CardTag[] = [
+  { text: "Worked?", tone: "good" },
+  { text: "Again", tone: "look" },
+  { text: "Stronger", tone: "news" },
+  { text: "New idea", tone: "plain" },
+  { text: "Reading the CPU of the busiest node", tone: "news", reading: true },
+];
+
 export function Cards() {
   return (
     <>
@@ -267,10 +274,9 @@ export function Cards() {
             <Card key={card.id} card={card} />
           ))}
           <Card card={plain} current />
-          <div className="relative">
-            <Card card={plain} />
-            <Tag tone="news">New</Tag>
-          </div>
+          {TAGS.map((tag) => (
+            <Card key={tag.text} card={plain} tag={tag} />
+          ))}
         </Shelf>
       </div>
       <div className="board" data-level="mid">

@@ -248,7 +248,8 @@ export function PanelEvidence({ detail, shown, onShow, onOpen, onConnect, ...pro
           <p className="wrap-anywhere">{ruledOut}</p>
         </PanelPart>
       ) : null}
-      <Facts detail={detail} />
+      {/* A question is answered above. */}
+      <Facts detail={kind === "open_question" ? { ...detail, answer: "" } : detail} />
       {files.length > 0 ? <Files files={files} shown={shown} onShow={onShow} edit={edit} /> : null}
       {!detail.suggested && takesFiles(kind) ? (
         <div className="mb-6">

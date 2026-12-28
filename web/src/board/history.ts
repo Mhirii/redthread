@@ -16,6 +16,8 @@ function wordsFor(op: Op): string {
       return words.added;
     case "propose":
       return words.suggested;
+    case "decide_proposal":
+      return words.denied;
     case "edit_node":
       return words.edited;
     case "set_hypothesis":

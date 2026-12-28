@@ -21,6 +21,7 @@ const KEYS = [
   { does: words.connect, keys: ["C"] },
   { does: words.nudge, keys: [words.alt, words.arrows] },
   { does: words.new, keys: ["N"] },
+  { does: words.review, keys: ["A", "D", "S"] },
   { does: words.paste, keys: [COMMAND, "V"] },
   { does: words.undo, keys: [COMMAND, "Z"] },
   { does: words.redo, keys: [COMMAND, words.shift, "Z"] },

@@ -18,6 +18,7 @@ import type { Bar } from "../ui/Bars";
 import { againstLimit, amountNumber, amountText } from "./amounts";
 import { seesLink } from "./links";
 import { type CardKind, newlyAgainst, runName } from "./look";
+import { isStale } from "./proposals";
 import { linksOf } from "./threads";
 
 const words = text.board.panel;
@@ -55,6 +56,10 @@ export type Detail = {
   id: string;
   kind: CardKind;
   suggested: boolean;
+  /** The suggestion that puts it on the board. */
+  proposal: string | null;
+  /** That can only be denied. */
+  stale: boolean;
   makers: string;
   byAi: boolean;
   amount: string | null;
@@ -106,6 +111,12 @@ const sideOf = (kind: LinkKind) =>
   kind === "supports" ? "for" : kind === "contradicts" ? "against" : null;
 
 const isGuess = ({ type }: Filled) => type === "ai" || type === "algorithm";
+
+/** What a card is called, also one that is only suggested. */
+export function titleOf(campaign: CampaignBoard, id: string): string {
+  const content = findCard(campaign, id)?.content;
+  return content?.title || content?.body || "";
+}
 
 /** The files on a card, in the order of the stack under it. */
 export function filesOf({ board, me }: CampaignBoard, card: string): FileLook[] {
@@ -299,6 +310,8 @@ export function detailOf(campaign: CampaignBoard, id: string): Detail | null {
     id,
     kind,
     suggested: !node,
+    proposal: node ? null : (proposal?.id ?? null),
+    stale: !node && proposal !== null && isStale(campaign.board, proposal),
     ...makersOf(campaign, found, files),
     amount: measured ? amountText(measured.value) : null,
     title: content.title,

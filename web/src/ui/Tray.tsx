@@ -12,17 +12,20 @@ type Props = {
   /** The button that opens it. */
   children: ReactElement;
   content: ReactNode;
-  /** Where it stands, at the top left of this. */
+  /** Where it stands, at the top of this. */
   within: () => Element | null;
+  /** At its left, or a wider one at its right. */
+  side?: "left" | "right";
 };
 
 /** A list over the board that stays usable beside it. */
-export function Tray({ title, hint, close, open, onOpen, children, content, within }: Props) {
+export function Tray({ title, hint, close, open, onOpen, children, content, within, side }: Props) {
+  const right = side === "right";
   const list = useRef<HTMLDivElement>(null);
   const corner = {
     getBoundingClientRect: () => {
       const box = within()?.getBoundingClientRect();
-      return new DOMRect(box?.left, box?.top, 0, 0);
+      return new DOMRect(right ? box?.right : box?.left, box?.top, 0, 0);
     },
   };
   return (
@@ -32,7 +35,7 @@ export function Tray({ title, hint, close, open, onOpen, children, content, with
         <Popover.Positioner
           anchor={corner}
           side="bottom"
-          align="start"
+          align={right ? "end" : "start"}
           sideOffset={12}
           alignOffset={12}
           collisionAvoidance={{ side: "none", align: "none" }}
@@ -42,7 +45,7 @@ export function Tray({ title, hint, close, open, onOpen, children, content, with
             ref={list}
             // On its close button, Esc would only close the button's tooltip.
             initialFocus={list}
-            className="flex below-bar w-75 flex-col rounded-l border border-border-control bg-surface-panel p-4 text-ink shadow-float outline-none transition-opacity duration-(--speed-fast) data-ending-style:opacity-0 data-starting-style:opacity-0"
+            className={`flex below-bar flex-col ${right ? "w-93" : "w-75"} rounded-l border border-border-control bg-surface-panel p-4 text-ink shadow-float outline-none transition-opacity duration-(--speed-fast) data-ending-style:opacity-0 data-starting-style:opacity-0`}
           >
             <div className="flex items-center justify-between gap-2">
               <Popover.Title className="title text-xl">{title}</Popover.Title>

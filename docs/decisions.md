@@ -57,6 +57,7 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | Nothing unproven goes into any report or export | A consultant should never appear unsure | "Ruled out" and "Open questions" sections |
 | Every run and every scenario gets a chart, then a table | That is how the team reports | Tables only |
 | The report view follows the theme, the export always uses the team's style | - | "Exported reports always use the light version" |
+| No single key shows something to the client, and "accept the rest" leaves it out | It can't be taken back | - |
 | Confirming a card also counts as checking it | Whoever confirms has read it, and a second button would only be pressed without looking | - |
 | Showing a card to the client also shows its links to cards that they already see, and says so | Two cards without what connects them explain nothing | - |
 | "On the same clock": up to three measurements of one card on one time axis | It shows what came first, which is what a cause depends on | - |

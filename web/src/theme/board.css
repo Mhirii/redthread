@@ -285,6 +285,85 @@
     opacity: 0.5;
   }
 
+  /* What waits for a decision, or is being read. It lies over the top edge, so it takes no room. */
+  .card-tag {
+    --tag: var(--ink-muted);
+    position: absolute;
+    top: -11px;
+    right: 14px;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    max-width: calc(100% - 28px);
+    padding: 1px 8px;
+    overflow: hidden;
+    border-radius: 11px;
+    background-color: var(--tag);
+    color: var(--on-tag);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    line-height: 20px;
+    white-space: nowrap;
+  }
+  .card-tag > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .card-tag[data-tone="good"] {
+    --tag: var(--good);
+  }
+  .card-tag[data-tone="look"] {
+    --tag: var(--symptom);
+  }
+  .card-tag[data-tone="news"] {
+    --tag: var(--info);
+  }
+  .board[data-level="far"] .card-tag {
+    display: none;
+  }
+  /* A light runs along the top of a card while the AI reads it. */
+  .card-reading {
+    position: absolute;
+    top: -1px;
+    right: 0;
+    left: 0;
+    height: calc(max(1, var(--pixel, 1)) * 3px);
+    overflow: hidden;
+    border-radius: var(--radius-m) var(--radius-m) 0 0;
+    background-color: color-mix(in srgb, var(--info) 35%, transparent);
+  }
+  .card-reading::after {
+    display: block;
+    width: 40%;
+    height: 100%;
+    background-image: linear-gradient(to right, transparent, var(--info), transparent);
+    animation: card-reading var(--speed-loop) linear infinite;
+    content: "";
+  }
+  .board[data-low] .card-reading::after {
+    width: 100%;
+    background-image: none;
+    background-color: var(--info);
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .card-reading::after {
+      width: 100%;
+      background-image: none;
+      background-color: var(--info);
+      animation: none;
+    }
+  }
+  @keyframes card-reading {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(250%);
+    }
+  }
+
   .card-top,
   .card-foot {
     display: flex;

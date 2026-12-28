@@ -13,11 +13,12 @@ import {
   useState,
 } from "react";
 
-import type { CampaignBoard } from "../api/board";
+import type { CampaignBoard, Job } from "../api/board";
 import type { Op } from "../generated/board/Op";
 import { type Opened, useBoardState } from "../state/board";
 import { fill, text } from "../text/en";
 import { DRAG, ZOOM_LEAST, ZOOM_MOST, ZOOM_STEP } from "../theme/sizes";
+import { Button } from "../ui/Button";
 import { Choice } from "../ui/Choice";
 import { Legend } from "../ui/Legend";
 import { Search } from "../ui/Search";
@@ -25,25 +26,30 @@ import { Select } from "../ui/Select";
 import { toast } from "../ui/toast";
 import { TopBar } from "../ui/TopBar";
 import { isFile, looseFiles, takesFiles } from "./adding";
+import { AiTray } from "./AiTray";
 import type { Box, Point } from "./arrange";
 import { BoardMap } from "./BoardMap";
-import { useActions } from "./backend";
+import { useActions, useFinished, useWork } from "./backend";
 import { around } from "./camera";
 import { CardPanel } from "./CardPanel";
 import { linkOp, type Way, waysBetween } from "./connect";
 import { CornerTools } from "./CornerTools";
-import { detailOf } from "./detail";
+import { detailOf, titleOf } from "./detail";
 import { Fan, useStackHover } from "./Fan";
 import { ForYou } from "./ForYou";
 import { KeysDialog } from "./KeysDialog";
 import { newId } from "./ids";
+import { decisionsOf, isWaiting, isWorking, tagsOf, withoutFiles } from "./jobs";
 import { withCardAt, withProblemAt } from "./landing";
 import { type Heights, layOut, sceneOf } from "./layout";
 import { LinkingBar, WhichWay } from "./Linking";
 import { fadedBy, type ProblemLook, runName } from "./look";
 import { type Direction, nearest, nextProblem } from "./move";
 import { LOOSE_TYPE, LooseFiles } from "./LooseFiles";
-import { type BoardNode, EditProblem, FadedCards, nodesOf, nodeTypes } from "./nodes";
+import { type BoardNode, CardTags, EditProblem, FadedCards, nodesOf, nodeTypes } from "./nodes";
+import { type Asked, waitingOf } from "./proposals";
+import { ReconcilePanel } from "./ReconcilePanel";
+import { ReviewBar, saidOf } from "./ReviewBar";
 import { connectedTo, linksOf } from "./threads";
 import { Lands } from "./Lands";
 import { useAdding, usePaste } from "./useAdding";
@@ -70,7 +76,7 @@ const STEPS: Record<string, Point> = {
 };
 const NO_EDGES: never[] = [];
 const ALL_RUNS = "all";
-const MOST_IN_A_ROW = 7;
+const MOST_IN_A_ROW = 8;
 const LEGEND = (["symptom", "hypothesis", "root_cause", "recommendation", "change"] as const).map(
   (colour) => ({ colour, name: words.kinds[colour] }),
 );
@@ -100,7 +106,31 @@ const typing = (target: EventTarget | null) =>
 export function BoardScreen({ campaign, problems, heights, mark, shown, onShow }: Props) {
   const { current, opened, fan, search, goTo, open, close, spread, find, linking, link } =
     useBoardState();
-  const { change, undo, redo } = useActions();
+  const { review, startReview, putOff, stopReview, reconciling, reconcile } = useBoardState();
+  const { change, decide, takeBackReconcile, undo, redo } = useActions();
+  const ai = useWork();
+  const { work, ask, stop, connect } = ai;
+  useFinished(work, campaign.board.seq, ({ request, result }) => {
+    if (request.kind === "reconcile") {
+      const count = String(work?.reconciled?.proposals.length ?? 0);
+      return reconciling ? null : fill(words.reconcile.finished, { count });
+    }
+    return request.target && result
+      ? fill(words.ai.found, {
+          card: titleOf(campaign, request.target.id),
+          // The files it points at are in the discussion.
+          result: withoutFiles(result),
+        })
+      : null;
+  });
+  /** Which decision of Reconcile is open. */
+  const [chosen, setChosen] = useState<string | null>(null);
+  /** What was decided since, from the oldest. An undo comes back to it. */
+  const [decided, setDecided] = useState<string[]>([]);
+  const [reconcileByKey, setReconcileByKey] = useState(false);
+  /** One answer at a time. */
+  const deciding = useRef(false);
+  const showButton = useRef<HTMLDivElement>(null);
   const [keysOpen, setKeysOpen] = useState(false);
   /** Files are held over the board. */
   const [hasFile, setHasFile] = useState(false);
@@ -173,8 +203,25 @@ export function BoardScreen({ campaign, problems, heights, mark, shown, onShow }
     fits?.filter(({ id }) => !missed.has(id)) ?? placed.cards.filter(({ id }) => !left.has(id));
   const openedDetail = opened ? detailOf(campaign, opened.card) : null;
   const fanned = fan ? detailOf(campaign, fan.card) : null;
-  // The keys still reach what only fades beside the opened card.
-  const beside = openedDetail ? connectedTo(openedDetail.id, links) : null;
+  const decisions = decisionsOf(campaign, work);
+  const inReconcile = new Set(decisions.all.map(({ id }) => id));
+  const suggestions = waitingOf(
+    campaign,
+    placed.cards.map(({ id }) => id),
+  ).filter(({ id }) => !inReconcile.has(id));
+  const toReview =
+    review && suggestions.filter(({ id }) => review.all.includes(id) && !review.later.includes(id));
+  const reviewed = toReview?.[0] ?? null;
+  const decision =
+    decided.flatMap((id) => decisions.waiting.find((one) => one.id === id) ?? [])[0] ??
+    decisions.waiting.find(({ id }) => id === chosen) ??
+    decisions.waiting[0] ??
+    null;
+  /** What A and D answer. */
+  const asked = reviewed ?? (reconciling && !openedDetail ? decision : null);
+  // The keys still reach what only fades beside the card that this is about.
+  const subject = openedDetail?.id ?? asked?.card;
+  const beside = subject ? connectedTo(subject, links) : null;
   const lit = fits && new Set([linking, ...reachable.map(({ id }) => id)]);
   const faded = lit
     ? new Set(placed.cards.flatMap(({ id }) => (lit.has(id) ? [] : [id])))
@@ -326,15 +373,86 @@ export function BoardScreen({ campaign, problems, heights, mark, shown, onShow }
   const hover = useStackHover((id) => {
     if (!fan && !linking) spreadOut(id, false);
   });
+  const flyTo = ({ card }: Asked) => {
+    goTo(card);
+    const box = cardWith(card)?.box;
+    const bar = area.current?.querySelector(".review-bar")?.getBoundingClientRect();
+    const bottom = area.current?.getBoundingClientRect().bottom ?? 0;
+    if (box) camera.read(box, bar ? bottom - bar.top : 0);
+  };
   // The panel takes its room first, and then the card is moved to where it can be seen.
   const reveal = useEffectEvent((card: Opened["card"]) => {
     const box = cardWith(card)?.box;
-    if (box) camera.reveal(box);
+    if (reviewed?.card === card) flyTo(reviewed);
+    else if (box) camera.reveal(box);
   });
   const openedCard = opened?.card;
   useEffect(() => {
     if (openedCard) reveal(openedCard);
   }, [openedCard]);
+  // An opened card comes back to the same one.
+  const askedAt = asked ? cardWith(asked.card)?.box : null;
+  // Also when new cards push it away.
+  const flown = asked && askedAt ? `${asked.id} ${askedAt.x} ${askedAt.y}` : null;
+  const onAsked = useEffectEvent(() => {
+    if (!asked) return;
+    if (!openedDetail || openedDetail.id === asked.card) flyTo(asked);
+    // Its buttons were those of the one before.
+    if (reviewed && document.activeElement === document.body) focusBoard();
+  });
+  useEffect(() => {
+    if (flown) onAsked();
+  }, [flown]);
+  const decideOn = async (one: Asked, accepted: boolean) => {
+    if (deciding.current || (accepted && one.stale)) return;
+    deciding.current = true;
+    const order = decisions.waiting;
+    const at = order.findIndex(({ id }) => id === one.id);
+    const next = order[at + 1] ?? order[at - 1];
+    const shows = accepted && one.what === "publish";
+    // It was opened to decide on this one, or goes away with it.
+    const closes = opened !== null && (reviewed !== null || !accepted);
+    const inside = document.activeElement?.closest(".side-panel");
+    const kept = await decide([one.id], accepted, saidOf(one, accepted), !shows);
+    deciding.current = false;
+    if (!kept) return;
+    if (closes) {
+      close();
+      if (inside) focusBoard();
+    } else if (!reviewed) {
+      setDecided((some) => [...some.filter((id) => id !== one.id), one.id]);
+      if (next) setChosen(next.id);
+    }
+  };
+  const later = ({ id }: Asked) => {
+    closePanel();
+    putOff(id);
+  };
+  const decideOnRest = () => {
+    const rest = decisions.waiting.filter(({ stale }) => !stale).map(({ id }) => id);
+    void decide(rest, true, fill(words.reconcile.allAccepted, { count: String(rest.length) }));
+  };
+  const beginReview = () => {
+    startReview(suggestions.map(({ id }) => id));
+    focusBoard();
+  };
+  const isReviewed = toReview?.length === 0;
+  const onReviewed = useEffectEvent(() => {
+    const { length } = suggestions.filter(({ id }) => review?.all.includes(id));
+    stopReview();
+    camera.showAll();
+    focusBoard();
+    const { left: some, done } = words.review;
+    toast({ message: length > 0 ? fill(some, { count: String(length) }) : done });
+  });
+  useEffect(() => {
+    if (isReviewed) onReviewed();
+  }, [isReviewed]);
+  const stopJob = (job: Job) => {
+    const { stopped, stoppedReconcile } = words.ai;
+    const measured = job.request.kind === "reconcile" && work?.reconciled;
+    void stop(job.request.id, measured ? stoppedReconcile : stopped);
+  };
   /** What a person placed. The rest is always in rows. */
   const byHand: Op[] = problems.flatMap(({ id, place: own, cards }) => [
     ...(own ? [{ type: "place_problem", id, place: null } as const] : []),
@@ -361,6 +479,18 @@ export function BoardScreen({ campaign, problems, heights, mark, shown, onShow }
     camera.zoom(closer ? ZOOM_STEP : 1 / ZOOM_STEP, here?.box);
   };
 
+  /** One thing at a time, the topmost first. */
+  const leave = () => {
+    if (opened) closePanel();
+    else if (review) {
+      stopReview();
+      focusBoard();
+    } else if (reconciling) {
+      reconcile(false);
+      focusBoard();
+    }
+  };
+
   /** The keys that work while the board has the focus. */
   const onBoardKey = (event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey) return;
@@ -375,7 +505,7 @@ export function BoardScreen({ campaign, problems, heights, mark, shown, onShow }
     if (event.key === "Escape") {
       if (linking) link(null);
       else if (search) find("");
-      else close();
+      else leave();
     }
     if (event.key === "Enter" && here) {
       // Or it would also press the button that takes the focus.
@@ -408,8 +538,8 @@ export function BoardScreen({ campaign, problems, heights, mark, shown, onShow }
     if (event.altKey || keysOpen || asking || fan || typing(event.target)) return;
     if (event.ctrlKey || event.metaKey) {
       // A dialog that asks something comes first.
-      const asked = document.querySelector('[role="alertdialog"]');
-      if (event.key.toLowerCase() !== "z" || asked) return;
+      const question = document.querySelector('[role="alertdialog"]');
+      if (event.key.toLowerCase() !== "z" || question) return;
       event.preventDefault();
       if (event.shiftKey) redo();
       else undo();
@@ -439,8 +569,35 @@ export function BoardScreen({ campaign, problems, heights, mark, shown, onShow }
         addAt(camera.middle());
       },
     };
+    const { activeElement } = document;
     // Nothing has the focus, so nothing else hears it.
-    if (document.activeElement === document.body) actions["escape"] = closePanel;
+    if (activeElement === document.body || activeElement?.closest(".review-bar")) {
+      actions["escape"] = leave;
+    }
+    const elsewhere =
+      activeElement?.closest("[role=listbox], [role=menu], [role=dialog]") ??
+      document.querySelector("[role=alertdialog]");
+    // Not for one that another card covers, and not again while a key is held down.
+    const isSeen = !openedDetail || openedDetail.id === asked?.card;
+    if (asked && isSeen && !elsewhere && !linking && !event.repeat) {
+      // Someone looked at another card meanwhile, so it first comes back.
+      const isAway = reviewed !== null && current !== reviewed.card;
+      const comeBack = () => {
+        flyTo(asked);
+      };
+      actions["a"] = () => {
+        // Nobody can take that back, so the key only leads to its button.
+        if (asked.what === "publish") showButton.current?.querySelector("button")?.focus();
+        else void decideOn(asked, true);
+      };
+      actions["d"] = () => void decideOn(asked, false);
+      if (reviewed) {
+        actions["s"] = () => {
+          later(reviewed);
+        };
+      }
+      if (isAway) for (const key of ["a", "d", "s"]) if (actions[key]) actions[key] = comeBack;
+    }
     const action = actions[event.key.toLowerCase()];
     if (!action) return;
     event.preventDefault();
@@ -480,6 +637,21 @@ export function BoardScreen({ campaign, problems, heights, mark, shown, onShow }
   };
 
   const { name } = campaign.project;
+  const { reconcile: lines } = words;
+  const reconcileJob = work?.jobs.find((job) => job.request.kind === "reconcile" && isWaiting(job));
+  const isReconciling = reconcileJob !== undefined && isWorking(reconcileJob);
+  const openDecisions = decisions.waiting.length;
+  const reconcileName = isReconciling
+    ? lines.running
+    : reconcileJob
+      ? lines.waits
+      : openDecisions > 0
+        ? fill(lines.left, { count: String(openDecisions) })
+        : work?.reconciled && decisions.all.length === 0
+          ? lines.title
+          : work?.news
+            ? fill(lines.count, { count: String(work.news.files.length) })
+            : lines.upToDate;
   const runs = [
     { value: ALL_RUNS, name: words.allRuns },
     ...campaign.runs.map((one) => ({ value: String(one.number), name: runName(one) })),
@@ -549,6 +721,37 @@ export function BoardScreen({ campaign, problems, heights, mark, shown, onShow }
                 if (forYou) camera.showAll();
               }}
             />
+            {work ? (
+              <>
+                <AiTray
+                  campaign={campaign}
+                  work={work}
+                  suggestions={suggestions.length}
+                  within={() => area.current}
+                  onOpen={(card) => {
+                    if (card) open(card, { byKey: true });
+                    else {
+                      setReconcileByKey(true);
+                      reconcile(true);
+                    }
+                  }}
+                  onStop={stopJob}
+                  onReview={beginReview}
+                  onConnect={(connected) => void connect(connected)}
+                />
+                <Button
+                  aria-expanded={reconciling}
+                  onClick={({ detail }) => {
+                    setReconcileByKey(detail === 0);
+                    if (work.news || work.reconciled) reconcile(!reconciling || opened !== null);
+                    else toast({ message: lines.nothing });
+                  }}
+                >
+                  {isReconciling ? <span className="size-2 pulsing rounded-full bg-info" /> : null}
+                  {reconcileName}
+                </Button>
+              </>
+            ) : null}
           </>
         }
       >
@@ -579,57 +782,59 @@ export function BoardScreen({ campaign, problems, heights, mark, shown, onShow }
             {start ? (
               <EditProblem value={adding.editProblem}>
                 <FadedCards value={faded}>
-                  <ReactFlow<BoardNode>
-                    ref={canvas}
-                    // React Flow gives it the role: arrow keys belong to the board, also when a screen
-                    // reader is on. It is one Tab stop.
-                    tabIndex={0}
-                    aria-label={words.keys}
-                    onKeyDown={onBoardKey}
-                    onFocus={(event) => {
-                      // With the mouse, nobody asked for a card yet.
-                      const byKey = event.currentTarget.matches(":focus-visible");
-                      if (byKey && !here) moveTo(reachable[0]?.id);
-                    }}
-                    nodes={nodes}
-                    edges={NO_EDGES}
-                    nodeTypes={nodeTypes}
-                    defaultViewport={start}
-                    minZoom={ZOOM_LEAST}
-                    maxZoom={ZOOM_MOST}
-                    onInit={ready}
-                    // The first step of a wheel only starts a movement.
-                    onMoveStart={(event, view) => {
-                      show(view, event?.type === "wheel");
-                    }}
-                    onMove={(event, view) => {
-                      show(view, event !== null);
-                    }}
-                    onNodeClick={onNodeClick}
-                    onPaneClick={onPaneClick}
-                    // Far out nearly all of them can be seen, and they stand a little beside their place.
-                    onlyRenderVisibleElements={level !== "far"}
-                    nodesDraggable={false}
-                    nodesConnectable={false}
-                    nodesFocusable={false}
-                    elementsSelectable={false}
-                    disableKeyboardA11y
-                    deleteKeyCode={null}
-                    selectionKeyCode={null}
-                    multiSelectionKeyCode={null}
-                    panActivationKeyCode={null}
-                    zoomActivationKeyCode={null}
-                    zoomOnDoubleClick={false}
-                    panOnScroll
-                    panOnScrollSpeed={1}
-                    proOptions={{ hideAttribution: true }}
-                  >
-                    <ViewportPortal>
-                      {held && follows ? <Lands held={held} placed={placed} /> : null}
-                      <svg ref={under} aria-hidden="true" className="wires wires-under" />
-                      <svg ref={above} aria-hidden="true" className="wires wires-over" />
-                    </ViewportPortal>
-                  </ReactFlow>
+                  <CardTags value={tagsOf(campaign, work)}>
+                    <ReactFlow<BoardNode>
+                      ref={canvas}
+                      // React Flow gives it the role: arrow keys belong to the board, also when a screen
+                      // reader is on. It is one Tab stop.
+                      tabIndex={0}
+                      aria-label={words.keys}
+                      onKeyDown={onBoardKey}
+                      onFocus={(event) => {
+                        // With the mouse, nobody asked for a card yet.
+                        const byKey = event.currentTarget.matches(":focus-visible");
+                        if (byKey && !here) moveTo(reachable[0]?.id);
+                      }}
+                      nodes={nodes}
+                      edges={NO_EDGES}
+                      nodeTypes={nodeTypes}
+                      defaultViewport={start}
+                      minZoom={ZOOM_LEAST}
+                      maxZoom={ZOOM_MOST}
+                      onInit={ready}
+                      // The first step of a wheel only starts a movement.
+                      onMoveStart={(event, view) => {
+                        show(view, event?.type === "wheel");
+                      }}
+                      onMove={(event, view) => {
+                        show(view, event !== null);
+                      }}
+                      onNodeClick={onNodeClick}
+                      onPaneClick={onPaneClick}
+                      // Far out nearly all of them can be seen, and they stand a little beside their place.
+                      onlyRenderVisibleElements={level !== "far"}
+                      nodesDraggable={false}
+                      nodesConnectable={false}
+                      nodesFocusable={false}
+                      elementsSelectable={false}
+                      disableKeyboardA11y
+                      deleteKeyCode={null}
+                      selectionKeyCode={null}
+                      multiSelectionKeyCode={null}
+                      panActivationKeyCode={null}
+                      zoomActivationKeyCode={null}
+                      zoomOnDoubleClick={false}
+                      panOnScroll
+                      panOnScrollSpeed={1}
+                      proOptions={{ hideAttribution: true }}
+                    >
+                      <ViewportPortal>
+                        {held && follows ? <Lands held={held} placed={placed} /> : null}
+                        <svg ref={under} aria-hidden="true" className="wires wires-under" />
+                        <svg ref={above} aria-hidden="true" className="wires wires-over" />
+                      </ViewportPortal>
+                    </ReactFlow>
+                  </CardTags>
                 </FadedCards>
               </EditProblem>
             ) : null}
@@ -704,6 +909,26 @@ export function BoardScreen({ campaign, problems, heights, mark, shown, onShow }
             onFit={camera.showAll}
             onClicked={focusBoard}
           />
+          {reviewed && review && toReview ? (
+            <ReviewBar
+              campaign={campaign}
+              asked={reviewed}
+              at={review.all.length - toReview.length + 1}
+              all={review.all.length}
+              showButton={showButton}
+              onDecide={(accepted) => void decideOn(reviewed, accepted)}
+              onLater={() => {
+                later(reviewed);
+              }}
+              onOpen={() => {
+                open(reviewed.card, { byKey: true });
+              }}
+              onStop={() => {
+                stopReview();
+                focusBoard();
+              }}
+            />
+          ) : null}
           {level === "far" ? (
             <div className="pointer-events-none absolute inset-x-0 bottom-0 z-(--layer-tools) @container">
               <div className="pointer-events-auto absolute right-3 bottom-15 rounded-l border border-border-control bg-surface-panel px-3 py-2 shadow-float @tools:bottom-3">
@@ -718,6 +943,7 @@ export function BoardScreen({ campaign, problems, heights, mark, shown, onShow }
             campaign={campaign}
             detail={openedDetail}
             opened={opened}
+            ai={ai}
             onOpen={(card) => {
               open(card, { byKey: true });
             }}
@@ -735,7 +961,48 @@ export function BoardScreen({ campaign, problems, heights, mark, shown, onShow }
               },
             }}
             onEditProblem={adding.editProblem}
+            onDecide={(proposal, accepted) => {
+              const one = suggestions.find(({ id }) => id === proposal);
+              if (one) void decideOn(one, accepted);
+            }}
             onClose={closePanel}
+          />
+        ) : reconciling && work ? (
+          <ReconcilePanel
+            campaign={campaign}
+            work={work}
+            chosen={decision?.id ?? null}
+            byKey={reconcileByKey}
+            onChoose={(one) => {
+              // One that was decided on only shows its card.
+              if (decisions.waiting.some(({ id }) => id === one.id)) {
+                setChosen(one.id);
+                setDecided([]);
+              }
+              flyTo(one);
+            }}
+            onDecide={(one, accepted) => void decideOn(one, accepted)}
+            onRest={decideOnRest}
+            onStart={() => void ask({ kind: "reconcile", prompt: "", card: null }, null)}
+            onStop={stopJob}
+            onTakeBack={() => {
+              void takeBackReconcile(lines.takenBack).then((taken) => {
+                if (taken) camera.showAll();
+              });
+            }}
+            onOpen={(card) => {
+              open(card, { byKey: true });
+            }}
+            onGoTo={(card) => {
+              const box = cardWith(card ?? undefined)?.box;
+              goTo(card);
+              if (box) camera.read(box);
+              else camera.showAll();
+            }}
+            onClose={() => {
+              reconcile(false);
+              focusBoard();
+            }}
           />
         ) : null}
       </main>

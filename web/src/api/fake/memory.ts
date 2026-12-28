@@ -1,6 +1,7 @@
 /* A board in memory that takes changes, and takes them back. */
 import { apply } from "../../board/apply";
 import { refuseLink } from "../../board/links";
+import { asksInFull, isStale } from "../../board/proposals";
 import type { Actor } from "../../generated/board/Actor";
 import type { BatchKind } from "../../generated/board/BatchKind";
 import type { Board } from "../../generated/board/Board";
@@ -10,9 +11,12 @@ import type { Op } from "../../generated/board/Op";
 import type { OpRecord } from "../../generated/board/OpRecord";
 import type { Side } from "../../generated/board/Side";
 import type { Visibility } from "../../generated/board/Visibility";
-import type { BoardApi, CampaignBoard, Undone } from "../board";
+import type { BoardApi, CampaignBoard, Question, Reconciled, Undone, Work } from "../board";
+import { makeAgent, type Plan } from "./agent";
+import { planToRead } from "./answers";
 import { readDrawing, sampleFile } from "./files";
 import { idOf } from "./ids";
+import type { NewRun, Suggested } from "./stress2";
 
 export type Guess = { card: string; side: Side; body: string };
 
@@ -24,6 +28,8 @@ export type Start = {
   /** What the AI makes of a file. */
   guesses?: Record<string, Guess>;
   log?: OpRecord[];
+  /** A run whose files are there, and that nobody has reconciled yet. */
+  next?: NewRun;
 };
 
 /** Reading takes a moment, and pretends to. */
@@ -36,8 +42,12 @@ const assistant = (user: string): Actor => ({
 /** This backend has no AI, so it says so. */
 const NOT_READ = "The demo doesn't read your own files. The AI would describe it here.";
 
-/** What a batch turned into what. */
-type Done = { batch: string; was: Board; now: Board };
+const DETECTOR: Actor = { type: "algorithm", name: "sla", version: "1", started_by: null };
+
+/** What a batch turned into what. `decided` holds the suggestions it said yes or no to. */
+type Done = { batch: string; was: Board; now: Board; decided: string[] };
+/** An op, and the suggestion it comes from. */
+type Entry = { op: Op; from: string | null };
 
 const isPublic = (visibility: Visibility<unknown> | undefined) => visibility?.level === "public";
 
@@ -67,6 +77,35 @@ function giveBackCheck<T, I extends Item<T>>(
   else if (JSON.stringify(visibility.shown) !== JSON.stringify(before[text])) back.verified = null;
 }
 
+const isSame = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+const isGroup = (value: unknown): value is object => typeof value === "object" && value !== null;
+
+/** A text and a measurement of one card are taken back apart. What changed again since stays. */
+function backOf<V>(before: V, after: V, current: V): V {
+  if (isSame(before, after)) return current;
+  if (isSame(after, current)) return before;
+  if (!isGroup(before) || !isGroup(after) || !isGroup(current)) return current;
+  const [then, now] = [new Map(Object.entries(after)), new Map(Object.entries(current))];
+  const own = Object.entries(before).filter(
+    ([key, value]) => !isSame(value, then.get(key)) && isSame(then.get(key), now.get(key)),
+  );
+  return { ...current, ...Object.fromEntries(own) };
+}
+
+/** Someone changed the same thing since, so taking it back would overwrite that. */
+function isOvertaken({ was, now }: Done, today: Board): boolean {
+  return (["nodes", "links"] as const).some((kind) =>
+    Object.keys(was[kind]).some((id) => {
+      const [before, after, current] = [was[kind][id], now[kind][id], today[kind][id]];
+      if (!before || !after || before === after) return false;
+      if (!current) return true;
+      const { content } = current;
+      const back: unknown = backOf<unknown>(before.content, after.content, content);
+      return !isSame(before.content, after.content) && isSame(back, content);
+    }),
+  );
+}
+
 /** Takes back the parts that a batch changed, and leaves the others as they are now. */
 function giveBack<T, I extends Item<T>>(
   items: { was: Items<I>; now: Items<I>; today: Items<I> },
@@ -78,13 +117,20 @@ function giveBack<T, I extends Item<T>>(
     const [before, after, current] = [was[id], now[id], today[id]];
     if (before === after) continue;
     if (!before) result.delete(id);
+    else if (after && !current) continue;
     else if (!after || !current) {
       // Undo never makes anything public.
       const hidden = isPublic(before.visibility);
       result.set(id, hidden ? { ...before, visibility: { level: "internal" } } : before);
     } else {
       const back = { ...current };
-      for (const part of parts) if (before[part] !== after[part]) back[part] = before[part];
+      const [content] = parts;
+      const isLast = !content || isSame(after[content], current[content]);
+      for (const part of parts) {
+        const checks = part === "verified" || part === "content_seq";
+        if (!checks) back[part] = backOf(before[part], after[part], current[part]);
+        else if (isLast && before[part] !== after[part]) back[part] = before[part];
+      }
       giveBackCheck(back, { before, after, current }, parts[0]);
       const levels = [before.visibility, after.visibility, current.visibility];
       // Nor does it show anything to the client again.
@@ -95,6 +141,18 @@ function giveBack<T, I extends Item<T>>(
     }
   }
   return Object.fromEntries(result);
+}
+
+/** What was decided waits again. What came in since stays. */
+function giveBackProposals({ was, now }: Done, today: Board): Board["proposals"] {
+  const result = { ...today.proposals };
+  for (const [id, before] of Object.entries(was.proposals)) {
+    const current = result[id];
+    if (before && current && before.status !== now.proposals[id]?.status) {
+      result[id] = { ...current, status: before.status };
+    }
+  }
+  return result;
 }
 
 const changedIds = (was: Board, now: Board) =>
@@ -130,6 +188,12 @@ function refuse(board: Board, me: string, op: Op) {
     const refusal = refuseLink(board, me, { kind: content.kind, from, to });
     if (refusal) throw new Error(refusal);
   }
+  if (op.type === "propose") {
+    // A request to show something to the client needs all four parts.
+    if (!asksInFull(op)) {
+      throw new Error("incomplete_publish_request");
+    }
+  }
   if (op.type !== "add_node") return;
   const { kind } = op.content;
   const seen = kind.type === "hypothesis" || kind.type === "root_cause";
@@ -139,8 +203,14 @@ function refuse(board: Board, me: string, op: Op) {
 const later = <T>(work: () => T): Promise<T> => Promise.resolve().then(work);
 
 export function inMemory(given: Start): BoardApi {
-  const { campaign, talk = [], log = [], guesses = {} } = given;
-  const files = { ...given.files };
+  const { campaign, talk = [], log = [], guesses = {}, next } = given;
+  const files = { ...given.files, ...next?.contents };
+  let { runs } = campaign;
+  let reconciled: Reconciled | null = null;
+  /** Every suggestion of the last Reconcile, also those that aren't decided there. */
+  let brought: string[] = [];
+  /** The measurements of the last Reconcile. */
+  let measured: Done | null = null;
   const pictures = new Map<string, File>();
   const { me } = campaign;
   const actor: Actor = { type: "person", user: me };
@@ -160,11 +230,18 @@ export function inMemory(given: Start): BoardApi {
 
   const look = (): CampaignBoard => ({
     ...campaign,
+    runs,
     board,
     canUndo: undos.length > 0,
     canRedo: redos.length > 0,
   });
-  const record = (op: Op, batch: string, batch_kind: BatchKind, by: Actor = actor): OpRecord => ({
+  const record = (
+    op: Op,
+    batch: string,
+    batch_kind: BatchKind,
+    by: Actor = actor,
+    from_proposal: string | null = null,
+  ): OpRecord => ({
     format: 1,
     campaign: campaignId,
     seq: board.seq + 1,
@@ -172,8 +249,115 @@ export function inMemory(given: Start): BoardApi {
     actor: by,
     batch,
     batch_kind,
-    from_proposal: null,
+    from_proposal,
     op,
+  });
+
+  /** All of it, or nothing. */
+  function run(entries: readonly Entry[], by: Actor): { done: Done; kept: boolean } {
+    const was = board;
+    const batch = newId();
+    let kept = false;
+    const added: OpRecord[] = [];
+    try {
+      for (const { op, from } of entries) {
+        refuse(board, me, op);
+        kept ||= op.type !== "decide_proposal" && !leavesNothing(board, op);
+        const entry = record(op, batch, { type: "change" }, by, from);
+        board = apply(board, entry) ?? board;
+        added.push(entry);
+      }
+    } catch (error) {
+      board = was;
+      throw error;
+    }
+    records.push(...added);
+    const decided = entries.flatMap(({ op }) => (op.type === "decide_proposal" ? [op.id] : []));
+    return { done: { batch, was, now: board, decided }, kept };
+  }
+  function keep(done: Done) {
+    undos.push(done);
+    redos.length = 0;
+  }
+
+  function propose({ reason, ops }: Suggested): string {
+    const id = newId();
+    const { seq: base_seq } = board;
+    const op: Op = { type: "propose", id, base_seq, ops, reason, publish_case: null };
+    run([{ op, from: null }], assistant(me));
+    return id;
+  }
+  /** It reads what changed since, and stands by what it suggested. */
+  function readAgain() {
+    const proposals = { ...board.proposals };
+    for (const [id, proposal] of Object.entries(proposals)) {
+      if (proposal?.status !== "pending" || proposal.actor.type !== "agent") continue;
+      const now = { ...proposal, base_seq: board.seq };
+      if (!isStale(board, now)) proposals[id] = now;
+    }
+    board = { ...board, proposals };
+  }
+  function planToReconcile({ files: names, run: added, ...found }: NewRun): Plan {
+    const check = {
+      says: "Checking every card against the new data",
+      onDone: () => {
+        readAgain();
+        const { decisions, ideas } = found.suggest(board);
+        const proposals = decisions.map(propose);
+        brought = [...proposals, ...ideas.map(propose)];
+        if (reconciled) reconciled = { ...reconciled, proposals };
+      },
+    };
+    // It was stopped before it looked at the cards.
+    if (reconciled) return { steps: [check], end: () => "" };
+    return {
+      steps: [
+        { says: `Reading ${names.length} files`, alone: true },
+        { says: `Looking for problems in ${added.name}`, alone: true },
+        {
+          says: `Comparing with the other ${campaign.runs.length} runs`,
+          alone: true,
+          onDone: () => {
+            const { ops, facts } = found.measure(board);
+            runs = [...campaign.runs, added];
+            measured = run(
+              ops.map((op) => ({ op, from: null })),
+              DETECTOR,
+            ).done;
+            reconciled = { facts, proposals: [] };
+          },
+        },
+        check,
+      ],
+      end: () => "",
+    };
+  }
+  const agent = makeAgent(me, newId, (question) =>
+    question.kind === "reconcile" && next ? planToReconcile(next) : planToReadAndSay(question),
+  );
+  /** What it found is also said where the card is discussed. */
+  function planToReadAndSay(question: Question): Plan {
+    const plan = planToRead(look, question);
+    return {
+      ...plan,
+      end: () => {
+        const body = plan.end();
+        if (question.card) sayOn(question.card, body, assistant(me));
+        return body;
+      },
+    };
+  }
+  function sayOn(card: string, body: string, by: Actor) {
+    const target = { type: "node" as const, id: card };
+    said.push({ id: newId(), target, actor: by, at: Date.now(), body });
+  }
+  const work = (): Work => ({
+    connected: agent.connected(),
+    jobs: agent.jobs(),
+    at: Date.now(),
+    seq: board.seq,
+    news: next && !reconciled ? { run: next.run.name ?? "", files: next.files } : null,
+    reconciled,
   });
 
   /** Only what is still open, and nothing that a person said. */
@@ -199,6 +383,14 @@ export function inMemory(given: Start): BoardApi {
     if (!done) return { refused: "nothing" };
     if (hidesPublic(done, board)) return { refused: "public" };
     from.pop();
+    // The one before it can still be taken back.
+    if (isOvertaken(done, board)) return { refused: "changed" };
+    const { was, now, changed } = giveAllBack(done, type);
+    to.push({ batch: now.batch, was, now: board, decided: done.decided });
+    return { campaign: look(), changed };
+  }
+
+  function giveAllBack(done: Done, type: "undo" | "redo") {
     const was = board;
     const { nodes, links, problems } = {
       nodes: { was: done.was.nodes, now: done.now.nodes, today: board.nodes },
@@ -213,42 +405,84 @@ export function inMemory(given: Start): BoardApi {
       nodes: giveBack(nodes, ["content", "verified", "content_seq", "home"]),
       links: giveBack(links, ["content", "verified", "content_seq"]),
       problems: giveBack(problems, ["name", "verified", "content_seq", "place"]),
-      proposals: done.was.proposals === done.now.proposals ? board.proposals : done.was.proposals,
+      proposals: giveBackProposals(done, board),
     };
     records.push(entry);
     const changed = changedIds(was, board);
     restored.set(entry.seq, changed);
-    to.push({ batch, was, now: board });
-    return { campaign: look(), changed };
+    return { was, now: { batch }, changed };
   }
 
   return {
     load: () => later(look),
     change: (ops) =>
       later(() => {
-        const was = board;
-        const batch = newId();
-        let kept = false;
-        const entries: OpRecord[] = [];
-        try {
-          for (const op of ops) {
-            refuse(board, me, op);
-            kept ||= !leavesNothing(board, op);
-            const entry = record(op, batch, { type: "change" });
-            board = apply(board, entry) ?? board;
-            entries.push(entry);
-          }
-        } catch (error) {
-          // All of it, or nothing.
-          board = was;
-          throw error;
+        // A yes has its own action, which also makes the changes.
+        if (ops.some((op) => op.type === "decide_proposal" && op.accepted)) {
+          throw new Error("not_allowed");
         }
-        records.push(...entries);
-        if (kept) {
-          undos.push({ batch, was, now: board });
-          redos.length = 0;
-        }
+        const { done, kept } = run(
+          ops.map((op) => ({ op, from: null })),
+          actor,
+        );
+        if (kept || done.decided.length > 0) keep(done);
         return look();
+      }),
+    accept: (ids) =>
+      later(() => {
+        const entries = ids.flatMap((id): Entry[] => {
+          const proposal = board.proposals[id];
+          if (proposal?.status !== "pending") throw new Error("already_decided_proposal");
+          if (!asksInFull(proposal)) throw new Error("incomplete_publish_request");
+          if (isStale(board, proposal)) throw new Error("stale");
+          const decision: Op = { type: "decide_proposal", id, accepted: true };
+          return [...proposal.ops, decision].map((op) => ({ op, from: id }));
+        });
+        const { done, kept } = run(entries, actor);
+        if (kept) keep(done);
+        return look();
+      }),
+    work: () => later(work),
+    ask: (question) =>
+      later(() => {
+        const { card, kind, prompt } = question;
+        if (kind === "reconcile" && (!next || brought.length > 0)) return work();
+        if (kind === "ask" && card) sayOn(card, prompt, actor);
+        agent.ask(question);
+        return work();
+      }),
+    stop: (request) =>
+      later(() => {
+        agent.stop(request);
+        return work();
+      }),
+    connect: (connected) =>
+      later(() => {
+        agent.connect(connected);
+        return work();
+      }),
+    takeBackReconcile: () =>
+      later((): Undone => {
+        const old = new Set(brought);
+        const about = ({ decided }: Done) => decided.some((id) => old.has(id));
+        const all = [...(measured ? [measured] : []), ...undos.filter(about)];
+        if (all.length === 0) return { refused: "nothing" };
+        if (all.some((done) => hidesPublic(done, board))) return { refused: "public" };
+        for (const { request } of agent.jobs()) {
+          if (request.kind === "reconcile") agent.stop(request.id);
+        }
+        const was = board;
+        for (const done of all.toReversed()) giveAllBack(done, "undo");
+        const left = undos.filter((done) => !about(done));
+        undos.splice(0, undos.length, ...left);
+        redos.length = 0;
+        const kept = Object.entries(board.proposals).filter(([id]) => !old.has(id));
+        board = { ...board, proposals: Object.fromEntries(kept) };
+        runs = campaign.runs;
+        measured = null;
+        reconciled = null;
+        brought = [];
+        return { campaign: look(), changed: changedIds(was, board) };
       }),
     undo: () => later(() => takeBack(undos, redos, "undo")),
     redo: () => later(() => takeBack(redos, undos, "redo")),
@@ -294,13 +528,17 @@ export function inMemory(given: Start): BoardApi {
     talk: (card) => later(() => said.filter(({ target }) => target.id === card)),
     say: (card, body) =>
       later(() => {
-        const target = { type: "node" as const, id: card };
-        said.push({ id: newId(), target, actor, at: Date.now(), body });
+        sayOn(card, body, actor);
         return said.filter((message) => message.target.id === card);
       }),
     history: (card) =>
       later(() =>
-        records.filter(({ op, seq }) => touches(op, card) || restored.get(seq)?.includes(card)),
+        records.filter(({ op, seq }) => {
+          // A yes is seen in what it changed.
+          const denied = op.type === "decide_proposal" && !op.accepted && board.proposals[op.id];
+          if (denied) return denied.ops.some((one) => touches(one, card));
+          return touches(op, card) || restored.get(seq)?.includes(card);
+        }),
       ),
   };
 }
