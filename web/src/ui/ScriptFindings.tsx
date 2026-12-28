@@ -31,22 +31,23 @@ function aboutFile(file: RunFile, files: readonly RunFile[]) {
       <Finding key={id} title={fill(words.refused, { name })} why={whyRefused(outcome, files)} />,
     ];
   if (outcome?.kind !== "jtl") return [];
-  const { broken, broken_lines, cut_off, missing } = outcome;
-  const lines = broken_lines.map(amount).join(", ");
-  const others = broken - broken_lines.length;
-  const where = [
-    lines
-      ? fill(others > 0 ? words.linesAndMore : words.lines, { lines, others: amount(others) })
-      : "",
-    cut_off ? words.cutOff : "",
-  ];
+  const { cut_off, missing } = outcome;
+  // A line that the end of the file cuts off is among the broken ones, and always the last.
+  const isListed = outcome.broken_lines.length === outcome.broken;
+  const broken = outcome.broken - (cut_off ? 1 : 0);
+  const listed = outcome.broken_lines.slice(0, isListed ? broken : undefined);
+  const lines = listed.map(amount).join(", ");
+  const others = broken - listed.length;
   return [
     broken > 0 ? (
       <Finding
         key={`${id} broken`}
         title={fill(counted(words.broken, broken), { name })}
-        why={where.filter(Boolean).join(" ")}
+        why={fill(others > 0 ? words.linesAndMore : words.lines, { lines, others: amount(others) })}
       />
+    ) : null,
+    cut_off ? (
+      <Finding key={`${id} end`} title={fill(words.cutOff, { name })} why={words.cutOffWhy} />
     ) : null,
     missing.length > 0 ? (
       <Finding

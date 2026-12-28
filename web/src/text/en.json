@@ -308,7 +308,8 @@
       },
       "lines": "Lines: {lines}.",
       "linesAndMore": "Lines: {lines}, and {others} more.",
-      "cutOff": "The file ends in the middle of a line.",
+      "cutOff": "{name} ends in the middle of a line",
+      "cutOffWhy": "That line was skipped. The test or the copy may have stopped too early.",
       "missing": {
         "one": "{name}: 1 optional column is missing",
         "many": "{name}: {count} optional columns are missing"
@@ -360,7 +361,7 @@
           "one": "1 dependency is a guess",
           "many": "{count} dependencies are guesses"
         },
-        "guessedWhy": "The results couldn't confirm them.",
+        "guessedWhy": "Nothing in the results confirms that.",
         "answered": {
           "one": "1 dependency was answered by hand",
           "many": "{count} dependencies were answered by hand"

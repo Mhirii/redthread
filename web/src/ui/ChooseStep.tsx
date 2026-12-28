@@ -44,7 +44,7 @@ export function ChooseStep({
         }
       />
       <Combobox.Portal>
-        <Combobox.Positioner sideOffset={6} align="end" className="z-(--layer-menu)">
+        <Combobox.Positioner sideOffset={6} align="start" className="z-(--layer-menu)">
           <Combobox.Popup
             aria-label={fill(words.about, { label })}
             className="flex w-100 max-w-(--available-width) flex-col gap-2 rounded-l border border-border-control bg-surface-panel p-3 text-ink shadow-float outline-none transition-opacity duration-(--speed-fast) data-ending-style:opacity-0 data-starting-style:opacity-0"

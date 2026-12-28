@@ -602,9 +602,11 @@ QA in a browser sent all 37 refused files of `testgen`, a file of 900 MB, upload
 | Corrections, and taking them back | `script_results.rs`: `a_person_says_where_a_label_belongs`, `a_person_says_whether_a_dependency_is_real`, `a_choice_stays_in_its_thread_group`, `a_choice_belongs_to_one_version_of_the_script`, and two tests in the browser |
 | A real pair | Only Ahmed can do this, by uploading one himself. |
 
-Fourteen faults were planted by hand, one at a time, and the tests caught ten. Tests now catch the other four too: credentials in a corrected label, guesses in several files, the focus after "Show more", and closing what is around the chosen step.
+Seventeen faults were planted by hand, one at a time, and the tests caught thirteen. Tests now catch the other four too: credentials in a corrected label, guesses in several files, the focus after "Show more", and closing what is around the chosen step.
 
 The code review found four places where the page could say something wrong, all fixed and tested: **correcting one guess moved every row of that label,** also in other thread groups and without saying so; results stored before this pull request broke the page; "Every row fits" showed when there were no rows; and "There is no script here yet" showed for a script that was refused or still being read. Fixed too: the button of a correction looked unused until the new results came, the focus jumped to the top of the page, the number of guessed rows was too low with many labels, and an answered dependency hid what the results say.
+
+QA compared every number, the nesting and the dependencies of both scenarios with the files, and placed renamed labels by mouse and by keyboard. The numbers were right everywhere. Fixed, with tests: a file that ends in the middle of a line had one broken line too many, the names in a small window had almost no room, and Firefox lost sight of the chosen step at the end of a long tree.
 
 **Decided for Ahmed** while building:
 
@@ -617,6 +619,8 @@ The code review found four places where the page could say something wrong, all 
 
 ## Noticed, not done
 
+- **Each correction reads all results of the run again,** although a changed dependency moves no row. On big files the page takes a while to follow.
+- **Labels that come from a name with a variable** have to be placed one by one.
 - **The bar of an upload** only moves when a part of 8 MiB has arrived, so on a slow line it stands still for a while. The bar of the reading mostly jumps from 0 to the end, because a worker rarely says how far it is.
 - **The campaign page doesn't follow** files that are being uploaded or read until its tab is looked at again, and calls a half-sent file "on its way".
 - **Someone else's page doesn't follow an upload** either. It says that not all of the file is here yet.

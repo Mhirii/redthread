@@ -145,24 +145,33 @@ const request = (name) => `<HTTPSamplerProxy testname="${name}"/><hashTree/>`;
 const row = (label) => `1772528400000,12,${label},Group 1-1,true`;
 
 test("a label is given to a step by hand, and taken back", async ({ page, email }) => {
+  const lines = [
+    ...["Twin", ...Array.from({ length: 200 }, () => "Alone"), "Old name", "Old name"].map(row),
+    "nonsense",
+  ];
   await open(
     page,
     email,
     file("script.jmx", PLAN(["Twin", "Twin", "Alone"].map(request).join(""))),
-    jtl("results.jtl", [
-      ...["Twin", ...Array.from({ length: 200 }, () => "Alone"), "Old name", "Old name"].map(row),
-      "nonsense",
-    ]),
+    // The last line stops halfway.
+    file("results.jtl", `${jtl("", lines).buffer.toString()}17725284`),
   );
   const { findings } = words;
   await expect(finding(page, "results.jtl: 1 broken line")).toContainText("Lines: 205.");
+  await expect(finding(page, "results.jtl ends in the middle of a line")).toBeVisible();
   const missing = finding(page, "optional columns are missing");
   await missing.getByRole("button").click();
   await expect(missing).toContainText("jmeter.save.saveservice.latency=true");
   const guess = finding(page, findings.guesses.one);
   await expect(guess).toContainText(findings.guessesWhy);
   await guess.getByRole("button").click();
-  await expect(guess).toContainText("1 row counted for Twin, step 2.");
+  const where = guess.getByText("1 row counted for Twin, step 2.");
+  await expect(where).toBeVisible();
+  const wide = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  // On one line, since the button isn't beside it.
+  expect((await where.boundingBox()).height).toBeLessThan(30);
+  await page.setViewportSize(wide);
   await expect(tree(page).getByRole("treeitem", { name: "Twin" }).first()).toContainText(
     "1 row, guessed",
   );

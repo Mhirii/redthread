@@ -32,11 +32,10 @@ export function LabelRow({
     <ListRow
       title={label || text.parsed.noLabel}
       detail={detail}
-      end={
-        <>
-          {rows === undefined ? null : (
-            <span className="text-sm text-ink-muted">{counted(text.parsed.rows, rows)}</span>
-          )}
+      end={rows === undefined ? null : counted(text.parsed.rows, rows)}
+      below={
+        // Not beside the names, which need the room in a small window.
+        <div className="flex flex-col items-start gap-2">
           {chosen ? (
             <Button
               size="s"
@@ -56,9 +55,9 @@ export function LabelRow({
               }}
             />
           )}
-        </>
+          <ErrorNotice error={correct.error} />
+        </div>
       }
-      below={correct.error ? <ErrorNotice error={correct.error} /> : null}
     />
   );
 }
