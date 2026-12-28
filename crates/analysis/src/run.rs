@@ -7,7 +7,7 @@ use std::sync::Arc;
 use datafusion::arrow::array::{ArrayRef, StringBuilder};
 use datafusion::arrow::record_batch::RecordBatch;
 use datafusion::common::ScalarValue;
-use datafusion::common::cast::{as_timestamp_millisecond_array, as_uint32_array};
+use datafusion::common::cast::{as_string_array, as_timestamp_millisecond_array, as_uint32_array};
 use datafusion::dataframe::DataFrameWriteOptions;
 use datafusion::execution::memory_pool::FairSpillPool;
 use datafusion::execution::runtime_env::RuntimeEnvBuilder;
@@ -19,6 +19,15 @@ use crate::Error;
 
 /// In milliseconds. All that is counted over time is counted in whole ones.
 pub(crate) const BUCKET: i64 = 10_000;
+
+/// The start of the bucket that this time is in.
+pub(crate) fn down_to_bucket(millis: i64) -> i64 {
+    millis.div_euclid(BUCKET) * BUCKET
+}
+
+pub(crate) fn up_to_bucket(millis: i64) -> i64 {
+    -down_to_bucket(-millis)
+}
 
 /// What all questions about a run may use together. What needs more goes into temporary files.
 #[derive(Debug, Clone)]
@@ -73,7 +82,7 @@ impl Run {
                 .await?;
             register(&context, name, &path).await?;
         }
-        let span = span(&context).await?;
+        let span = span(&context, SPAN).await?;
         Ok(Self { context, span })
     }
 
@@ -82,8 +91,18 @@ impl Run {
         self.span
     }
 
+    /// From the first start to the last end in this thread group.
+    pub(crate) async fn span_of(&self, group: ElementId) -> Result<Option<TimeWindow>, Error> {
+        // An `ElementId` is a UUID, so it can't break out of the quotes.
+        let query = format!(
+            "{SPAN} JOIN elements ON elements.element = timed.element WHERE elements.thread_group = '{group}'"
+        );
+        span(&self.context, &query).await
+    }
+
     /// The most active threads in each bucket of 10 s, of one thread group or of the whole test.
-    /// Only the end of a sample says how many there are, so in between it stays the same.
+    /// Only the end of a sample says how many there are, so in between it stays the same. JMeter
+    /// counts those of one injector, so all injectors are added up.
     pub async fn threads(
         &self,
         group: Option<ElementId>,
@@ -91,23 +110,28 @@ impl Run {
         let table = self.context.sql(THREADS_OF).await?;
         let group = ScalarValue::Utf8(group.map(|group| group.to_string()));
         let table = table.with_param_values(vec![("group", group)])?;
-        let mut files: BTreeMap<u32, BTreeMap<i64, u64>> = BTreeMap::new();
+        let mut injectors: BTreeMap<(u32, String), BTreeMap<i64, (u64, u64)>> = BTreeMap::new();
         for batch in table.collect().await? {
             let file = as_uint32_array(batch.column(0))?;
-            let at = as_timestamp_millisecond_array(batch.column(1))?;
-            let count = as_uint32_array(batch.column(2))?;
+            let injector = as_string_array(batch.column(1))?;
+            let at = as_timestamp_millisecond_array(batch.column(2))?;
+            let most = as_uint32_array(batch.column(3))?;
+            let last = as_uint32_array(batch.column(4))?;
             for row in 0..batch.num_rows() {
-                let counts = files.entry(file.value(row)).or_default();
-                counts.insert(at.value(row), count.value(row).into());
+                let injector = (file.value(row), injector.value(row).to_owned());
+                let counts = injectors.entry(injector).or_default();
+                let count = (most.value(row).into(), last.value(row).into());
+                counts.insert(at.value(row), count);
             }
         }
         let mut threads: BTreeMap<Timestamp, u64> = BTreeMap::new();
-        for counts in files.into_values() {
+        for counts in injectors.into_values() {
             let mut following = counts.keys().copied().skip(1);
-            for (&at, count) in &counts {
+            for (&at, &(most, last)) in &counts {
+                *threads.entry(Timestamp::from_millis(at)).or_default() += most;
                 let until = following.next().unwrap_or(at + BUCKET);
-                for at in (at..until).step_by(BUCKET as usize) {
-                    *threads.entry(Timestamp::from_millis(at)).or_default() += count;
+                for at in (at + BUCKET..until).step_by(BUCKET as usize) {
+                    *threads.entry(Timestamp::from_millis(at)).or_default() += last;
                 }
             }
         }
@@ -142,21 +166,25 @@ const COUNTS: &str = "
 
 /// JMeter counts the threads when a sample ends. Without a thread group, it is the whole test.
 const THREADS: &str = "
-    SELECT file, bucket, thread_group, threads
+    SELECT file, injector, bucket, thread_group, threads, last
     FROM (
-        SELECT timed.file, timed.ended_in AS bucket, elements.thread_group,
-               max(timed.group_threads) AS threads
+        SELECT timed.file, coalesce(timed.injector, '') AS injector, timed.ended_in AS bucket, elements.thread_group,
+               max(timed.group_threads) AS threads,
+               last_value(timed.group_threads ORDER BY timed.ended) AS last
         FROM timed JOIN elements ON elements.element = timed.element
-        GROUP BY 1, 2, 3
+        GROUP BY 1, 2, 3, 4
         UNION ALL
-        SELECT file, ended_in AS bucket, NULL AS thread_group, max(all_threads) AS threads
+        SELECT file, coalesce(injector, '') AS injector, ended_in AS bucket, NULL AS thread_group, max(all_threads) AS threads,
+               last_value(all_threads ORDER BY ended) AS last
         FROM timed
-        GROUP BY 1, 2
+        GROUP BY 1, 2, 3
     )
-    WHERE threads IS NOT NULL";
+    WHERE last IS NOT NULL";
 
 const THREADS_OF: &str = "
-    SELECT file, bucket, threads FROM threads WHERE thread_group IS NOT DISTINCT FROM $group";
+    SELECT file, arrow_cast(injector, 'Utf8'), bucket, threads, last
+    FROM threads
+    WHERE thread_group IS NOT DISTINCT FROM $group";
 
 /// The kind and the thread group of each element that has rows. The kind is in the words of `rows`.
 fn elements(script: &Script) -> Result<RecordBatch, Error> {
@@ -192,11 +220,10 @@ async fn register(context: &SessionContext, name: &str, path: &Path) -> Result<(
     Ok(context.register_parquet(name, path, options).await?)
 }
 
-async fn span(context: &SessionContext) -> Result<Option<TimeWindow>, Error> {
-    let table = context
-        .sql("SELECT min(start), max(ended) FROM timed")
-        .await?;
-    let answer = table.collect().await?;
+const SPAN: &str = "SELECT min(start), max(ended) FROM timed";
+
+async fn span(context: &SessionContext, query: &str) -> Result<Option<TimeWindow>, Error> {
+    let answer = context.sql(query).await?.collect().await?;
     let Some(first) = answer.first() else {
         return Ok(None);
     };

@@ -99,6 +99,13 @@ impl DependencyCheck {
         }
     }
 
+    /// Its reader has enough runs after a failure to tell, but fails nearly as often without one.
+    pub fn fails_anyway(&self) -> bool {
+        self.after_failure.runs >= FEWEST_CASES
+            && self.after_success.runs > 0
+            && self.result() == JtlCheck::NotTested
+    }
+
     pub fn result(&self) -> JtlCheck {
         let (after, otherwise) = (self.after_failure, self.after_success);
         if after.runs < FEWEST_CASES || otherwise.runs == 0 {

@@ -33,7 +33,7 @@ New dependencies: `datafusion` 56.1.0 (Apache-2.0, fits our `object_store` and R
 
 Reading follows `crates/script/examples/check.rs`: `jmx::read`, `Script::new`, then per JTL a `Matcher` and a `Checker`, fed by `jtl::read`. Two Parquet files come out:
 
-- **`rows`:** file, line, `RowKind`, start, elapsed, pauses, element, matched, guessed or unmatched, label, code, success, thread, active threads of the test and of the group, bytes, latency, connect. Labels go through `jmx::clean_label`. A row is written when its `Match` arrives. The matcher holds at most a million rows, so memory stays bounded.
+- **`rows`:** file, line, `RowKind`, start, elapsed, pauses, element, matched, guessed or unmatched, label, code, success, thread, injector, active threads of the test and of the group, bytes, latency, connect. Labels go through `jmx::clean_label`. A row is written when its `Match` arrives. The matcher holds at most a million rows, so memory stays bounded.
 - **`needs`:** every `Placed` that failed, or that needed a value from a failed one: file, row, start, success, thread, iteration, element, and those failed ones.
 
 Done when:
@@ -59,7 +59,7 @@ Done when:
 
 ### 3. Figures
 
-- **`counts`**, a third Parquet file: per element and 10 s, the samples and failures for each millisecond. **`threads`**, a fourth: per file, thread group and 10 s, the active threads. Everything after this reads these two, except cascades.
+- **`counts`**, a third Parquet file: per element and 10 s, the samples and failures for each millisecond. **`threads`**, a fourth: per file, injector, thread group and 10 s, the active threads. Everything after this reads these two, except cascades.
 - **Two kinds of rows never add up:** user actions and requests are kept apart by the kind of their element, and by `RowKind` when a row is unmatched.
 - **Methods:** a trait `Method` gives the figures of a part of a run: count, errors, throughput, average, percentiles. Only `Default` exists: exact, nearest rank. Detection always takes `Default`.
 - **DataFusion's memory** is limited to 512 MB and 4 partitions, and spills to the temporary folder. Both are settings, which task 10 fills from the server's config.
@@ -88,14 +88,14 @@ Done when:
 
 They come from the `LoadShape` of the main thread groups added up, and are then checked against the active threads. If those reach a level more than 30 s off plan, they win and the output says so. Without a usable shape they decide alone.
 
-- **A level** is 60 s or more in which the users change by at most 1% of the peak.
+- **A level** is 60 s or more in which the users change by at most 1% of the peak. It goes on while no more than 5% of its users are lost. A slow climb is no staircase: when three or more in a row each rise by less than 5% of the peak, only the last counts.
 - **Phases:** the ramp-up before the first level, each level, each climb between two, and the ramp-down after the last. One level is called steady load, several are steps. Without a level, ramp-up ends at 95% of the peak.
-- **A step**, below, is a level with the climb or ramp-up before it. A run without a level is one step.
+- **A step**, below, is a level with the climb or ramp-up before it. A climb after the last level belongs to the last step. A run without a level is one step.
 - They start and end on whole buckets, and are an input of all that follows, because task 10 lets people move them.
 
 Done when:
 
-- [ ] For every scenario, the phases match the expected file to one bucket, also with the shape taken out of the JMX.
+- [x] For every scenario, the phases match the expected file to one bucket, also with the shape taken out of the JMX.
 
 ### 6. Cascades and outages
 
@@ -103,16 +103,16 @@ By the rules of [script-model.md](../script-model.md#cascade-failures). One pass
 
 - **A dependency counts** when its `JtlCheck` is consistent, or when there were too few cases to tell, then marked as guessed. Contradicted ones don't count, nor those where the request fails anyway.
 - **Per row, not per request:** a 401 in a thread whose login worked is a failure of its own.
-- **Outage:** in 30 s, at least 3 requests, and half of all with 3 or more samples, fail at 20% or more. The totals come from `rows`. Samples that needed a failed one count neither as failed nor as run. No request is attributed inside an outage, and what fails later for a value lost in it goes under it.
+- **Outage:** in 30 s, at least 3 requests, and half of all with 3 or more samples, fail at 20% or more. The totals come from `counts`. Samples that needed a failed one count neither as failed nor as run. No request is attributed inside an outage, and what fails later for a value lost in it goes under it.
 - **A failed user action** goes under the first failed request inside it, and whatever that one goes back to.
 - **Skipped** requests come from `Checked.skipped` and are listed with their cause.
 
 Done when:
 
-- [ ] Login cascade: every failed row of the elements in `consequences` and `failed_containers` of the expected file is under the login, and no row of those in `must_stay_healthy` is.
-- [ ] General outage: no failed request of the window is attributed to another one.
-- [ ] A request that fails in the same minutes, in threads whose login worked, is not under the login.
-- [ ] With `Twist::next_loop`, exactly the five requests that need the token and their two user actions are listed as skipped, each with its count from `Truth::skipped`.
+- [x] Login cascade: every failed row of the elements in `consequences` and `failed_containers` of the expected file is under the login, and no row of those in `must_stay_healthy` is.
+- [x] General outage: no failed request of the window is attributed to another one.
+- [x] A request that fails in the same minutes, in threads whose login worked, is not under the login.
+- [x] With `Twist::next_loop`, exactly the five requests that need the token and their two user actions are listed as skipped, each with its count from `Truth::skipped`.
 
 ### 7. The command and SLAs
 
@@ -221,7 +221,8 @@ The fast set, the PR set and `just merge-check` from [quality.md](../quality.md#
 - **The numbers in `limits.rs` were tried on simulated data only.** Real tests are wider.
 - **A request that is bad from start to end** looks normal to the detector. Only an SLA or the baseline finds it.
 - **An outage of a script where nearly everything needs the login** still looks like a cascade.
-- **Several JTLs of a run:** their active threads are added up, and the output says so. One JTL that JMeter wrote for several injectors shows those of the largest, because each row counts only its own injector's.
+- **Scripts that run inside JMeter** count as requests that stay healthy. When they are more than half of all, an outage isn't found.
+- **Several JTLs of a run:** their active threads are added up, and the output says so. Those of several injectors in one JTL too, by the name that JMeter puts before each thread. When the name of the thread group begins with a variable, the two can't be told apart, so such a file shows the threads of the largest injector.
 
 ### Docs to fix
 
@@ -248,11 +249,21 @@ The fast set, the PR set and `just merge-check` from [quality.md](../quality.md#
 - **The regression is the checkout,** with its three requests. It takes other random numbers than the clean run of the same seed by itself. Its incident starts with the steady load, because the ramp-up has fewer than the 200 samples a comparison needs.
 - **`rows` also holds the number of each row,** because `needs` names failed rows by file and row.
 - **A row without an element or a thread is in `rows` only,** also when it failed. Nobody can say what it needed.
-- **The active threads have a file of their own,** `threads`, per thread group and for the whole test. JMeter counts them when a sample ends, while samples belong to where they start. Until the next sample of a file ends, its last number holds.
+- **The active threads have a file of their own,** `threads`, per thread group and for the whole test. JMeter counts them when a sample ends, while samples belong to where they start. Until the next sample of an injector ends, its last number holds.
 - **Throughput is per second in which the test ran.** A part that reaches past the first start or the last end counts only up to there.
 - **A row that doesn't say its kind** and has no element is listed on its own, and never added to requests or user actions.
 - **Load only** is three groups of 20 shoppers, each there within 2 minutes. Response times are 1, 1.25 and 1.5 times the usual ones. That breaks no limit, and stays clear of the 1.5 times between two steps that would be a note.
 - **The full pool** breaks SLAs, so its incident is an SLA incident. It slows down from 09:07 until the end, because it doesn't empty under the same load. Everything that needs the database gets slower. The login page and the stock feed don't need it.
+- **A ramp-up or ramp-down of a single 10 s** joins the level next to it. It is the first requests of the test or the last ones on their way.
+- **A test stopped by hand** is on plan until then.
+- **Threads that die don't make a step,** up to 5% of a level. Otherwise a single one of 50 would, and the steady load would have nothing to be compared with in the baseline.
+- **A slow ramp-up is one ramp-up.** By the 1% alone, 200 users in 80 minutes would be 67 phases.
+- **The script can't plan** a load that is the default of a property, a test that loops end, or groups that run one after the other. The active threads decide there, and the output doesn't call it off plan.
+- **The users are those of the whole test,** between the first start and the last end of the main groups. Added up per group, one that waits would be missing.
+- **Without a plan and without active threads,** the whole run is one steady phase, and the output says so.
+- **Two passes over `needs`,** because the outages have to be known before anything is attributed. Memory holds the last failure of each request per thread, and one number per cause, element and pair of 10 s, not every row.
+- **The 30 s of an outage** can begin in any 10 s, and the 10 s at both ends in which all is well are cut off. By whole half minutes, the edges of an outage looked like a cascade, and a short one was missed.
+- **An outage goes on** when errors start the next loop, so that only the first requests run, and while everyone waits for a server that hangs. Otherwise one outage would be several.
 
 ## Evidence
 
@@ -300,8 +311,38 @@ The review found that the figures of a whole run lost the samples before its fir
 
 The review and QA found that the metrics of load only showed a full pool too, and that its response times sat on the limit between two steps. It has fewer users now and rises less. The incident of the full pool was called latency, although it breaks SLAs. JMeter 5.6.3 starts and stops the groups at the same times. The tests caught all faults planted by hand.
 
+**Pull request 5**
+
+| Point | Shown by |
+|---|---|
+| Phases match every expected file, with and without the shape | `phases_are_those_of_the_expected_files`, for all seven scenarios |
+| 30 s off plan, 60 s, 1%, 95% | `threads_win_when_they_are_more_than_30_s_off_plan`, `a_level_is_60_s_within_1_percent_of_the_peak` |
+| Threads that die, slow ramp-ups, late answers, short spikes | `threads_that_die_do_not_end_a_level`, `a_slow_climb_is_no_staircase`, `an_answer_that_comes_late_is_on_plan`, `a_spike_of_a_minute_is_on_plan` |
+| A JTL without active threads | `the_script_alone_gives_the_phases` |
+| Several injectors in one JTL | `one_file_of_two_injectors_gives_the_threads_of_two_files` |
+
+The review and QA found that ordinary tests came out as off plan or as many steps: a dead thread, a group with rare requests, a late last answer, a spike of a minute, loops, a ramp-up of an hour. All are fixed and tested.
+
+**Pull request 6**
+
+| Point | Shown by |
+|---|---|
+| Everything that needs the login is under it, and nothing else | `every_failure_of_the_cascade_is_under_the_login` |
+| Nothing is attributed to a request in an outage | `nothing_in_an_outage_goes_back_to_a_request` |
+| A failure of its own in the same seconds | `a_failure_of_its_own_stays_one` |
+| Skipped requests | `what_never_ran_is_listed_with_its_cause`, with two JTLs |
+| The limits of an outage | `an_outage_is_three_requests_and_half_of_all_at_20_percent`, `two_requests_are_no_outage` |
+| Any start and end, a server that hangs, errors that start the next loop | `an_outage_begins_and_ends_in_any_10_seconds`, `an_outage_goes_on_when_errors_start_the_next_loop` |
+| One login per thread, two files, user actions in user actions | `a_login_at_the_start_counts_for_the_whole_thread`, `threads_of_two_files_are_not_the_same`, `every_user_action_around_a_failure_goes_under_its_cause` |
+
+The review and QA each compared it with a program of their own: 60 scenario runs, 24 simulated runs and 250 random ones gave the same causes. They found the outages that were cut in pieces or missed at the edges.
+
 ## Noticed, not done
 
+- **A failed user action with "Generate parent sample"** stays without a cause when the results don't hold its requests. JMeter seems to leave them out of CSV files. The check on real tests will show whether that matters.
+- **A JTL without thread names** shows a login cascade as an outage, because nothing says which rows needed the login.
+- **A ramp-up of a few users with a minute or more between them** looks like one step per user, by the definition of a level.
+- **Two JTLs of which only one has the active threads** show only the users of that one.
 - **For pull request 8:** a user action that the end of the test cuts off counts its pauses as response time, as in JMeter itself, when it has "Generate parent sample". In 2 of 20 seeds this alone breaks the p90 limit in the last minute of the clean run. The SLA windows have to leave such rows out.
 - **For pull request 8:** a fixed window can begin just before a fault or end just after it, so an incident can be exactly 60 s off.
 - **Two JTLs with the rows of one thread scattered over both** can swap requests of the same name, because each file is matched on its own. Injectors don't write such files.

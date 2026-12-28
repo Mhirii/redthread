@@ -64,6 +64,7 @@ impl<'a, W: Write + Send> RunWriter<'a, W> {
             needs: &mut self.needs,
             labels: HashMap::new(),
             texts: HashSet::new(),
+            injectors: HashMap::new(),
             held: HashMap::new(),
             matched: HashMap::new(),
             result: Ok(()),
@@ -73,7 +74,7 @@ impl<'a, W: Write + Send> RunWriter<'a, W> {
             if file.result.is_err() {
                 return;
             }
-            file.row(number, row);
+            file.row(number, row, &matcher);
             matcher.row(number, row, &mut |row, answer| file.answer(row, answer));
             number += 1;
         })?;
@@ -101,6 +102,8 @@ struct File<'a, 'w, W: Write + Send> {
     /// Labels as the file has them, with what is written.
     labels: HashMap<String, Rc<str>>,
     texts: HashSet<Rc<str>>,
+    /// By thread.
+    injectors: HashMap<Rc<str>, Option<Rc<str>>>,
     /// Rows without an answer from the matcher.
     held: HashMap<u64, Held>,
     /// Rows with an answer that the checker hasn't placed yet.
@@ -110,8 +113,11 @@ struct File<'a, 'w, W: Write + Send> {
 }
 
 impl<W: Write + Send> File<'_, '_, W> {
-    fn row(&mut self, number: u64, row: &Row) {
+    fn row(&mut self, number: u64, row: &Row, matcher: &Matcher) {
         self.checker.row(number, row);
+        let thread = row.thread.map(|thread| self.text(thread));
+        let injector = thread.as_ref();
+        let injector = injector.and_then(|thread| self.injector(thread, matcher));
         let held = Held {
             line: row.line,
             kind: row.kind,
@@ -121,7 +127,8 @@ impl<W: Write + Send> File<'_, '_, W> {
             label: self.label(row.label),
             code: (row.code.filter(|code| !code.is_empty())).map(|code| self.text(code)),
             success: row.success,
-            thread: row.thread.map(|thread| self.text(thread)),
+            thread,
+            injector,
             all_threads: row.all_threads,
             group_threads: row.group_threads,
             bytes: row.bytes,
@@ -153,6 +160,18 @@ impl<W: Write + Send> File<'_, '_, W> {
         let text: Rc<str> = text.into();
         self.texts.insert(text.clone());
         text
+    }
+
+    fn injector(&mut self, thread: &Rc<str>, matcher: &Matcher) -> Option<Rc<str>> {
+        if let Some(known) = self.injectors.get(thread) {
+            return known.clone();
+        }
+        if self.injectors.len() >= KNOWN {
+            self.injectors.clear();
+        }
+        let injector = matcher.injector(thread).map(|one| self.text(one));
+        self.injectors.insert(thread.clone(), injector.clone());
+        injector
     }
 
     fn answer(&mut self, number: u64, answer: Match) {

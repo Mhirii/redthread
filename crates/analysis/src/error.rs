@@ -12,6 +12,8 @@ pub enum Error {
     Columns(#[from] ArrowError),
     #[error("can't work out the figures: {0}")]
     Query(#[from] DataFusionError),
+    #[error("can't read the file {0}: {1}")]
+    Unreadable(&'static str, ParquetError),
     #[error("the file {0} isn't one of ours")]
     NotOurs(&'static str),
 }

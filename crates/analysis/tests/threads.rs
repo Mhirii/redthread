@@ -93,6 +93,46 @@ async fn threads_are_those_of_the_results_and_add_up_over_files() {
     }
 }
 
+/// JMeter writes the rows of all remote injectors into one file, with their names before those of
+/// the threads.
+#[tokio::test]
+async fn one_file_of_two_injectors_gives_the_threads_of_two_files() {
+    let data = [3, 4].map(|seed| generate(Scenario::CleanRun, seed).expect("a scenario"));
+    let jmx = jmx::read(Cursor::new(&data[0].script), &Limits::JMX).expect("the script is read");
+    let script = Script::new(&jmx, &[]).expect("the script is followed");
+    let files = data.map(|data| String::from_utf8(data.results).expect("testgen writes UTF-8"));
+    let mut together = csv::Writer::from_writer(Vec::new());
+    for (injector, file) in ["load-1", "load-2"].iter().zip(&files) {
+        let mut reader = csv::Reader::from_reader(file.as_bytes());
+        let header = reader.headers().expect("a header").clone();
+        if *injector == "load-1" {
+            together.write_record(&header).expect("a line");
+        }
+        for line in reader.records() {
+            let line = line.expect("testgen writes sound CSV");
+            let fields = line
+                .iter()
+                .zip(&header)
+                .map(|(field, column)| match column {
+                    "threadName" => format!("{injector}-{field}"),
+                    _ => field.to_owned(),
+                });
+            together.write_record(fields).expect("a line");
+        }
+    }
+    let together = String::from_utf8(together.into_inner().expect("all lines")).expect("UTF-8");
+    let one = open(&script, &[together], &Resources::default()).await;
+    let two = open(&script, &files, &Resources::default()).await;
+    let ((one, _first), (two, _second)) = (one.expect("one file"), two.expect("two files"));
+    let is_group = |kind| matches!(kind, ElementKind::ThreadGroup);
+    let groups = script.elements.iter().filter(|one| is_group(one.kind));
+    for group in groups.map(|group| Some(group.id)).chain([None]) {
+        let threads = one.threads(group).await.expect("the threads");
+        assert!(threads.values().any(|&count| count > 1));
+        assert_eq!(threads, two.threads(group).await.expect("the threads"));
+    }
+}
+
 /// The second file has a sample every 20 s only.
 #[tokio::test]
 async fn a_quiet_file_still_counts() {
