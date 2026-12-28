@@ -65,6 +65,10 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | React Flow with PixiJS threads on top, not tldraw | No licence to buy and no logo |
 | Our own `physics` crate, not a physics engine | Small, and shared by later effects |
 | Zustand and TanStack Query, not Redux | Smaller and simpler, with server data kept apart |
+| No limit on the size of a page. The sizes are only printed. | No feature is given up for load time. This replaces the limits of 150 and 350 kB. |
+| A loading screen in a detective's voice | It covers the wait that a big page brings. An exception to one wording, and to humour only when deleting. |
+| The front end's components are tested on a page of their own in real browsers, not in Vitest | Focus, keys and contrast can only be checked in a browser |
+| `@axe-core/playwright` for the accessibility check | MPL-2.0, used as a tool only |
 | Oxlint and Oxfmt, not Biome | Real type-aware checks |
 | `jiff` for time, never `chrono` | Works with sqlx and `ts-rs`, and one time library is enough |
 | Types from `ts-rs`, not OpenAPI | `openapi-typescript` breaks on TypeScript 7 |

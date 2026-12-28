@@ -11,7 +11,7 @@ Desktop only, in current Chrome, Edge, Firefox and Safari. English only, for the
 - All text lives in text files, none in the code: UI, dialogs, notifications, errors, emails later, and the report's fixed sentences.
 - An operator can change any of it with their own file, which holds only the lines they want to replace. No rebuild, no editor in the UI.
 - One wording for everyone, in plain words that a tester, a developer and a manager all understand. A file is a "file" in every theme. The rules are under "Words" in [STYLE.md](../design/STYLE.md).
-- Humour only in the messages about [deleting a project](domain.md#deleting-a-project).
+- Humour only in the messages about [deleting a project](domain.md#deleting-a-project) and on the [loading screen](#performance), never when something fails.
 - A replaced line must keep its placeholders, such as the project name or the number of runs. The server checks the file at start, reports bad lines and uses the original for those.
 - Some lines can be reworded but not emptied: what a deletion removes, what a publish shows to the client, and errors.
 - MCP tool names, statuses and op names are not text and never change.
@@ -29,7 +29,7 @@ Each person picks one of three themes. It is saved per user, and Casebook is the
 - Casebook is built first. Clean and Detective come once most of the project works ([tasks.md](tasks.md)). A light version comes later still.
 - **The detective idea lives on the board.** Other pages only take its typefaces and colours.
 - **One set of components, with tokens per theme.** A component never asks which theme is on. Only cards, evidence files and the thread have rules per theme. The PixiJS canvas and the charts read the same tokens.
-- No colour, size, corner, shadow, duration or typeface is written directly in a component. [theme.css](../design/theme.css) holds all tokens and their values, until task 8 moves it to `web/src/theme/`.
+- No colour, size, corner, shadow, duration or typeface is written directly in a component. [theme.css](../web/src/theme/theme.css) holds the tokens and Casebook's values. Those of Clean and Detective wait in [design/theme.css](../design/theme.css) until they are built.
 - Spacing keeps Tailwind's scale, where 1 is 4 px. `STYLE.md` names the same steps in pixels.
 - Tables, forms, numbers and errors stay in a plain readable font, buttons look like buttons, and contrast meets WCAG AA. Handwriting fonts are for titles and short labels only.
 - The report on screen follows the theme. [Exports](report.md#export) always use the team's style.
@@ -45,6 +45,9 @@ Motion shows what changed or where something went. The more often something happ
 | `speed-slow` | Things that move on the board |
 | `speed-thread` | The thread being drawn |
 | `speed-loop` | Signs of waiting, such as the moving line on a card that an AI is reading |
+| `speed-wait` | How long something takes before it shows that it is waiting |
+| `speed-spin` | One turn of the spinner in a button |
+| `speed-sweep` | One turn of the stopwatch on the loading screen |
 
 - Animations never block input. The action happens at once and the animation follows it.
 - The only milestone animation is the red thread drawing itself. Any click or key skips it, and it never replays by itself.
@@ -177,5 +180,6 @@ Locked. This exact set was built together and run in Chromium, with 200 cards on
 - No tool that needs TypeScript's old programmatic API. TypeScript 7 broke `openapi-typescript` in the test build, which is why types come from `ts-rs`.
 - Oxfmt is still before 1.0. Pin it exactly and update it alone, so formatting changes don't mix with real ones.
 - Each route loads its own code. PixiJS, React Flow and the WASM file load only on the board.
-- Budget: at most 150 kB gzipped for the first load, and 350 kB more for the board. The test build used about 130 kB and 300 kB. `just check` fails above it.
+- Page size limits no feature. `just check` prints the size of the first load and of the typefaces, and each pull request that changes the front end gives them, so that a jump is noticed. Each page loads only its own code.
+- A loading screen covers what takes longer than a moment. It says what is really being loaded, in a detective's voice, and goes as soon as the page is ready. If loading fails, it says so plainly and offers a retry.
 - Versions are pinned with a lockfile. Update them on purpose, together, once a month.

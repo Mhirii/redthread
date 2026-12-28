@@ -8,7 +8,7 @@ import { loginRequest, passwordChange } from "../api/forms";
 import { sessionsQuery } from "../api/queries";
 import type { Session } from "../generated/Session";
 import { LoginPage } from "./LoginPage";
-import { ErrorMessage } from "./Message";
+import { ErrorNotice } from "./Notice";
 import { SessionsPage } from "./SessionsPage";
 
 const session = (id: string, more: Partial<Session>): Session => ({
@@ -42,14 +42,14 @@ const form = (values: Record<string, string>) => {
 test("the login page asks for an email and a password", () => {
   const markup = render(<LoginPage onLoggedIn={() => {}} />);
   expect(inputs(markup)).toEqual(["email", "password"]);
-  expect(markup.match(/<label for=/g)).toHaveLength(2);
+  expect(markup.match(/<label[^>]* for=/g)).toHaveLength(2);
   expect(loginRequest(form({ email: "a@b.c", password: "p" }))).toEqual({
     email: "a@b.c",
     password: "p",
   });
 });
 
-const message = (error: Error) => renderToStaticMarkup(<ErrorMessage error={error} />);
+const message = (error: Error) => renderToStaticMarkup(<ErrorNotice error={error} />);
 
 test("each login error has its own message", () => {
   expect(message(new ApiFailure("wrong_credentials"))).toContain("Wrong email or password.");
@@ -65,18 +65,14 @@ test("the sessions page marks the current and ended sessions", () => {
     session("old", { state: "expired" }),
     session("gone", { state: "revoked" }),
   ]);
-  // The first one holds the headings.
-  const rows = [...markup.matchAll(/<tr.*?<\/tr>/g)].slice(1).map((found) => found[0]);
+  const rows = [...markup.matchAll(/<li.*?<\/li>/g)].map((found) => found[0]);
   expect(rows).toHaveLength(4);
   const [here, there, old, gone] = rows;
   expect(here).toContain("This session");
-  expect(here).not.toContain(">Revoke<");
+  expect(here).not.toContain("<button");
   expect(there).toContain(">Revoke<");
   expect(there).toContain("Browser there");
-  // Its type.
-  expect(there).toContain(">Browser<");
-  expect(there).toContain("Mar 1, 2026");
-  expect(there).toContain("Mar 2, 2026");
+  expect(there).toMatch(/Browser\. Last used Mar 2, 2026.*, logged in Mar 1, 2026/);
   expect(old).toContain(">Expired<");
   expect(gone).toContain(">Revoked<");
   expect(`${old}${gone}`).not.toContain("<button");

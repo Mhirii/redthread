@@ -9,6 +9,7 @@ const bin = "web/node_modules/.bin";
 const scripts = "scripts .claude/hooks";
 
 // `after` waits for one or more other checks, either for its result or because both need the same lock.
+// The lines that match `shows` are printed even when the check passes.
 const CHECKS = {
   rustfmt: { run: "cargo fmt --all --check" },
   clippy: { run: "cargo clippy --workspace --all-targets --locked -- -D warnings" },
@@ -31,6 +32,7 @@ const CHECKS = {
   vitest: { run: "pnpm --dir web run test", after: "packages" },
   "bundle budget": {
     run: "pnpm --dir web run build && pnpm --dir web run budget",
+    shows: /^Size/,
     after: "packages",
   },
   "npm licences": { run: "pnpm --dir web run licences", after: "packages" },
@@ -62,7 +64,7 @@ const names =
 const results = new Map();
 function start(name) {
   if (results.has(name)) return results.get(name);
-  const { run, after } = CHECKS[name];
+  const { run, after, shows } = CHECKS[name];
   const result = (async () => {
     const first = [after ?? []].flat().filter((other) => names.includes(other));
     const passed = await Promise.all(first.map((other) => start(other)));
@@ -77,8 +79,11 @@ function start(name) {
     child.stderr.on("data", (chunk) => chunks.push(chunk));
     const code = await new Promise((resolve) => child.on("close", resolve));
     const seconds = ((Date.now() - began) / 1000).toFixed(1);
-    if (code === 0) console.log(`  ok       ${name} (${seconds} s)`);
-    else console.log(`  FAILED   ${name} (${seconds} s)\n\n${Buffer.concat(chunks)}`);
+    const output = Buffer.concat(chunks).toString();
+    if (code === 0) {
+      const shown = output.split("\n").filter((line) => shows?.test(line));
+      console.log([`  ok       ${name} (${seconds} s)`, ...shown].join("\n           "));
+    } else console.log(`  FAILED   ${name} (${seconds} s)\n\n${output}`);
     return code === 0;
   })();
   results.set(name, result);

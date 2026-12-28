@@ -1,0 +1,98 @@
+/* What every page and control starts from, and the few looks that utilities can't say. */
+@layer base {
+  body {
+    background-color: var(--surface-board);
+    color: var(--ink);
+    font-family: var(--font-ui);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+  }
+
+  :where(button, input, select, textarea, a, [tabindex], [contenteditable]):focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  /* Edge draws an eye of its own. */
+  input::-ms-reveal {
+    display: none;
+  }
+
+  /* Keeps dialogs and toasts, which are added to the body, above the page. */
+  #root {
+    isolation: isolate;
+  }
+}
+
+@utility title {
+  font-family: var(--font-title);
+  font-weight: var(--weight-title);
+}
+
+/* For what stands directly on the page's background. */
+@utility on-board {
+  --focus: var(--focus-on-board);
+  color: var(--on-board);
+}
+
+/* A lighter or darker version of whatever a control stands on. */
+@utility tint-hover {
+  background-color: color-mix(in srgb, currentColor 9%, transparent);
+}
+@utility tint-press {
+  background-color: color-mix(in srgb, currentColor 16%, transparent);
+}
+@utility action-hover {
+  background-color: color-mix(in srgb, var(--action) 86%, black);
+}
+@utility action-press {
+  background-color: color-mix(in srgb, var(--action) 74%, black);
+}
+@utility danger-hover {
+  background-color: color-mix(in srgb, var(--danger) 86%, black);
+}
+@utility danger-press {
+  background-color: color-mix(in srgb, var(--danger) 74%, black);
+}
+
+/* The frame of a notice, a little stronger than other lines. */
+@utility border-notice {
+  border-width: 1.5px;
+}
+
+/* A control that is off. */
+@utility faded {
+  opacity: 0.45;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+@utility spinning {
+  animation: spin var(--speed-spin) linear infinite;
+}
+/* The hand of a stopwatch, around the middle of its drawing. */
+@utility sweeping {
+  animation: spin var(--speed-sweep) linear infinite;
+  transform-box: view-box;
+  transform-origin: center;
+}
+@utility pulsing {
+  animation: pulse var(--speed-loop) infinite;
+}
+
+/* One endless turn in no time would flicker. */
+@media (prefers-reduced-motion: reduce) {
+  .spinning,
+  .sweeping,
+  .pulsing {
+    animation: none;
+  }
+}

@@ -5,7 +5,10 @@ import path from "node:path";
 import { brotliCompressSync, gzipSync } from "node:zlib";
 
 const dist = path.resolve(import.meta.dirname, "../dist");
-const assets = readdirSync(path.join(dist, "assets")).map((name) => path.join("assets", name));
+// Typefaces are compressed already.
+const assets = readdirSync(path.join(dist, "assets"))
+  .filter((name) => !name.endsWith(".woff2"))
+  .map((name) => path.join("assets", name));
 
 for (const name of ["index.html", ...assets]) {
   const file = path.join(dist, name);

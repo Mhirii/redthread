@@ -1,0 +1,264 @@
+/* The only place for colours, sizes, corners, shadows, typefaces and durations. Components use the
+   names. `data-theme` on <html> picks the values, and no component asks which theme is on. */
+
+@font-face {
+  font-family: "Geist";
+  font-weight: 400;
+  font-style: normal;
+  src: url("./fonts/Geist-400.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist";
+  font-weight: 500;
+  font-style: normal;
+  src: url("./fonts/Geist-500.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist";
+  font-weight: 600;
+  font-style: normal;
+  src: url("./fonts/Geist-600.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Bodoni Moda";
+  font-weight: 500;
+  font-style: normal;
+  src: url("./fonts/BodoniModa-500.woff2") format("woff2");
+  font-display: swap;
+}
+
+/* Values that are the same in every theme. The defaults of Tailwind are switched off, so nothing off the scale compiles. */
+@theme static {
+  --color-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --font-*: initial;
+  --ease-*: initial;
+  --spacing: 4px;
+  --text-sm: 13px;
+  --text-sm--line-height: 18px;
+  --text-base: 14px;
+  --text-base--line-height: 20px;
+  --text-lg: 16px;
+  --text-lg--line-height: 22px;
+  --text-xl: 20px;
+  --text-xl--line-height: 26px;
+  --text-2xl: 26px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 32px;
+  --text-3xl--line-height: 38px;
+  --text-4xl: 44px;
+  --text-4xl--line-height: 50px;
+  --radius-s: 4px;
+  --radius-m: 8px;
+  --radius-l: 12px;
+  --radius-full: 999px;
+  --font-title: "Bodoni Moda", Georgia, serif;
+  --font-ui: Geist, system-ui, sans-serif;
+  --font-card: Geist, system-ui, sans-serif;
+  --font-typed: Geist, system-ui, sans-serif;
+  --font-hand: Geist, system-ui, sans-serif;
+  --ease-out: cubic-bezier(0.2, 0.9, 0.3, 1);
+  --ease-spring: cubic-bezier(0.2, 1.2, 0.3, 1);
+}
+
+:root {
+  --lead-read: 26px;
+  --control-s: 32px;
+  --control-m: 36px;
+  --control-l: 44px;
+  --speed-fast: 0.12s;
+  --speed-base: 0.22s;
+  --speed-slow: 0.42s;
+  --speed-thread: 1.3s;
+  --speed-loop: 1.6s;
+  --speed-spin: 0.8s;
+  --speed-sweep: 4s;
+  /* Work that takes less than this shows nothing. */
+  --speed-wait: 0.3s;
+  --layer-tools: 4;
+  --layer-panel: 6;
+  --layer-tray: 7;
+  --layer-review: 8;
+  --layer-rope: 30;
+  --layer-fan: 40;
+  --layer-scrim: 41;
+  --layer-dialog: 42;
+  --layer-drag: 44;
+  --layer-menu: 45;
+  --layer-toast: 50;
+}
+@media (hover: none) {
+  :root {
+    --control-s: 40px;
+    --control-m: 44px;
+    --control-l: 48px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --speed-fast: 0.01ms;
+    --speed-base: 0.01ms;
+    --speed-slow: 0.01ms;
+    --speed-thread: 0.01ms;
+    --speed-loop: 0.01ms;
+  }
+}
+
+:root,
+[data-theme="casebook"] {
+  color-scheme: dark;
+  --surface-board: #191c27;
+  --board-dot: #2b3040;
+  --board-light: #191c27;
+  --surface-bar: #12141c;
+  --surface-panel: #1f2331;
+  --surface-field: #151823;
+  --surface-selected: #2b3145;
+  --surface-card: #242938;
+  --surface-quiet: #191c27;
+  --surface-symptom: #242938;
+  --surface-hypothesis: #242938;
+  --surface-cause: #3a2230;
+  --surface-recommendation: #242938;
+  --surface-change: #242938;
+  --surface-question: #191c27;
+  --surface-note: #191c27;
+  --surface-stack: #151823;
+  --surface-stack-under: #242938;
+  --surface-file: #151823;
+  --surface-picture: #151823;
+  --surface-inverse: #eff1f7;
+  --ink: #eff1f7;
+  --ink-muted: #a7aec2;
+  --ink-hand: #eff1f7;
+  --on-bar: #eff1f7;
+  --on-bar-muted: #a7aec2;
+  --on-board: #dfe3ee;
+  --on-board-muted: #8f97ae;
+  --on-selected: #ffffff;
+  --on-inverse: #191c27;
+  --action: #eff1f7;
+  --on-action: #191c27;
+  --action-on-board: #eff1f7;
+  --on-action-on-board: #191c27;
+  --danger: #c8202b;
+  --on-danger: #ffffff;
+  --symptom: #f7a94b;
+  --hypothesis: #b9a0ff;
+  --cause: #ff6163;
+  --good: #7fd992;
+  --change: #4fd0c6;
+  --question: #f0d264;
+  --note: #c3c9d8;
+  --info: #73b4ff;
+  --on-board-good: #7fd992;
+  --on-board-warning: #f7a94b;
+  --on-board-info: #8fc3ff;
+  --on-tag: #15181f;
+  --thread: #ff4d4f;
+  --thread-pin: #ff4d4f;
+  --thread-shadow: #000000;
+  --thread-shine: #ffffff;
+  --stamp: #a7aec2;
+  --focus: #73b4ff;
+  --focus-on-board: #73b4ff;
+  --border-card: #2c3142;
+  --border-soft: #333a4d;
+  --border-control: #525a72;
+  --border-field: #737c98;
+  --border-group: #dfe3ee0d;
+  --scrim: #000000b8;
+  --radius-s: 4px;
+  --radius-m: 8px;
+  --radius-l: 12px;
+  --shadow-card: 0 1px 0 #ffffff0f inset, 0 8px 20px #0000004d;
+  --shadow-float: 0 14px 40px #00000073;
+  --shadow-lift: 0 26px 50px #000000a6;
+  --font-title: "Bodoni Moda", Georgia, serif;
+  --font-ui: Geist, system-ui, sans-serif;
+  --font-card: Geist, system-ui, sans-serif;
+  --font-typed: Geist, system-ui, sans-serif;
+  --font-hand: Geist, system-ui, sans-serif;
+  --weight-title: 500;
+}
+
+/* Colour names for utilities: bg-surface-panel, text-ink, border-border-field */
+@theme inline {
+  --color-surface-board: var(--surface-board);
+  --color-board-dot: var(--board-dot);
+  --color-board-light: var(--board-light);
+  --color-surface-bar: var(--surface-bar);
+  --color-surface-panel: var(--surface-panel);
+  --color-surface-field: var(--surface-field);
+  --color-surface-selected: var(--surface-selected);
+  --color-surface-card: var(--surface-card);
+  --color-surface-quiet: var(--surface-quiet);
+  --color-surface-symptom: var(--surface-symptom);
+  --color-surface-hypothesis: var(--surface-hypothesis);
+  --color-surface-cause: var(--surface-cause);
+  --color-surface-recommendation: var(--surface-recommendation);
+  --color-surface-change: var(--surface-change);
+  --color-surface-question: var(--surface-question);
+  --color-surface-note: var(--surface-note);
+  --color-surface-stack: var(--surface-stack);
+  --color-surface-stack-under: var(--surface-stack-under);
+  --color-surface-file: var(--surface-file);
+  --color-surface-picture: var(--surface-picture);
+  --color-surface-inverse: var(--surface-inverse);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-hand: var(--ink-hand);
+  --color-on-bar: var(--on-bar);
+  --color-on-bar-muted: var(--on-bar-muted);
+  --color-on-board: var(--on-board);
+  --color-on-board-muted: var(--on-board-muted);
+  --color-on-selected: var(--on-selected);
+  --color-on-inverse: var(--on-inverse);
+  --color-action: var(--action);
+  --color-on-action: var(--on-action);
+  --color-action-on-board: var(--action-on-board);
+  --color-on-action-on-board: var(--on-action-on-board);
+  --color-danger: var(--danger);
+  --color-on-danger: var(--on-danger);
+  --color-symptom: var(--symptom);
+  --color-hypothesis: var(--hypothesis);
+  --color-cause: var(--cause);
+  --color-good: var(--good);
+  --color-change: var(--change);
+  --color-question: var(--question);
+  --color-note: var(--note);
+  --color-info: var(--info);
+  --color-on-board-good: var(--on-board-good);
+  --color-on-board-warning: var(--on-board-warning);
+  --color-on-board-info: var(--on-board-info);
+  --color-on-tag: var(--on-tag);
+  --color-thread: var(--thread);
+  --color-thread-pin: var(--thread-pin);
+  --color-thread-shadow: var(--thread-shadow);
+  --color-thread-shine: var(--thread-shine);
+  --color-stamp: var(--stamp);
+  --color-focus: var(--focus);
+  --color-focus-on-board: var(--focus-on-board);
+  --color-border-card: var(--border-card);
+  --color-border-soft: var(--border-soft);
+  --color-border-control: var(--border-control);
+  --color-border-field: var(--border-field);
+  --color-border-group: var(--border-group);
+  --color-scrim: var(--scrim);
+}
+
+/* Tailwind would copy the value of a shadow into the class, so these read it at run time */
+@utility shadow-card {
+  box-shadow: var(--shadow-card);
+}
+@utility shadow-float {
+  box-shadow: var(--shadow-float);
+}
+@utility shadow-lift {
+  box-shadow: var(--shadow-lift);
+}

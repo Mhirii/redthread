@@ -1,0 +1,237 @@
+import "./gallery.css";
+
+import { type ReactNode, StrictMode, useState } from "react";
+import { createRoot } from "react-dom/client";
+
+import { Button } from "../src/ui/Button";
+import { useConfirm } from "../src/ui/Confirm";
+import { Icon } from "../src/ui/Icon";
+import { IconButton } from "../src/ui/IconButton";
+import { List, ListRow } from "../src/ui/List";
+import { Loading } from "../src/ui/Loading";
+import { Notice } from "../src/ui/Notice";
+import { Password } from "../src/ui/Password";
+import { Busy, ProgressBar } from "../src/ui/Progress";
+import { TextField } from "../src/ui/TextField";
+import { toast } from "../src/ui/toast";
+import { Toaster } from "../src/ui/Toaster";
+
+function Part({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <section
+      aria-label={name}
+      className="grid gap-4 rounded-l border border-border-soft bg-surface-panel p-6"
+    >
+      <h2 className="title text-xl">{name}</h2>
+      {children}
+    </section>
+  );
+}
+
+const Row = ({ children }: { children: ReactNode }) => (
+  <div className="flex flex-wrap items-center gap-3">{children}</div>
+);
+
+/** Works for as long as nobody presses "Done", and counts how often it started. */
+function Saving() {
+  const [starts, setStarts] = useState(0);
+  const [working, setWorking] = useState(false);
+  return (
+    <Row>
+      <Button
+        working={working}
+        onClick={() => {
+          setStarts(starts + 1);
+          setWorking(true);
+        }}
+      >
+        Save it
+      </Button>
+      <Button
+        look="quiet"
+        onClick={() => {
+          setWorking(false);
+        }}
+      >
+        Done
+      </Button>
+      <output>Started {starts} times</output>
+    </Row>
+  );
+}
+
+function Dialogs() {
+  const { ask, dialog } = useConfirm();
+  return (
+    <Row>
+      <Button
+        onClick={(event) => {
+          ask(
+            event.currentTarget,
+            {
+              title: "Revoke this session?",
+              consequence: "Firefox on Windows is logged out at once. Unsaved text there is lost.",
+              keep: "Keep it",
+              confirm: "Revoke",
+            },
+            () => {
+              toast({ message: "Session revoked" });
+            },
+          );
+        }}
+      >
+        Ask
+      </Button>
+      {dialog}
+    </Row>
+  );
+}
+
+function Gallery() {
+  return (
+    <main className="mx-auto grid max-w-200 gap-6 p-6">
+      <h1 className="title text-2xl">Components</h1>
+      <Part name="Button">
+        <Row>
+          <Button look="main">Write report</Button>
+          <Button>Recheck</Button>
+          <Button look="quiet">Cancel</Button>
+          <Button look="danger">Confirm root cause</Button>
+          <Button>
+            <Icon name="check" />
+            With an icon
+          </Button>
+        </Row>
+        <Row>
+          <Button look="main" disabled>
+            Off
+          </Button>
+          <Button look="main" working>
+            Working
+          </Button>
+          <Button size="s">Small</Button>
+          <Button look="main" size="l">
+            Large
+          </Button>
+        </Row>
+      </Part>
+      <Part name="Working">
+        <Saving />
+      </Part>
+      <Part name="IconButton">
+        <Row>
+          <IconButton icon="close" label="Close" />
+          <IconButton icon="close" label="Close, off" disabled />
+        </Row>
+      </Part>
+      <Part name="TextField">
+        <TextField label="Empty" placeholder="Checkout Q3" />
+        <TextField label="Filled" defaultValue="Checkout Q3" hint="The name on the report." />
+        <TextField
+          label="P90 limit"
+          defaultValue="2s"
+          error="Only a number, in seconds. For example 2"
+        />
+        <TextField label="Time" guess="read from the clock in the picture" defaultValue="14:38" />
+        <TextField label="Goes on" defaultValue="Search nodes short on CPU" disabled />
+        <TextField label="What it shows" lines={2} placeholder="Leave empty and the AI writes it" />
+      </Part>
+      <Part name="Password">
+        <form
+          className="grid gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+          }}
+        >
+          <Password label="Password" name="current" autoComplete="current-password" />
+          <Password
+            label="New password"
+            name="new"
+            autoComplete="new-password"
+            error="The new password needs at least 12 characters."
+          />
+          <Row>
+            <Button type="submit">Send</Button>
+          </Row>
+        </form>
+      </Part>
+      <Part name="Notice">
+        <Notice
+          tone="look"
+          title="The Stress chart shows 14:50 to 15:02 as left out, and nothing explains it."
+          actions={<Button size="s">Add one neutral sentence</Button>}
+        >
+          The client will ask.
+        </Notice>
+        <Notice
+          tone="stopped"
+          title="stress-2.jtl can't be read"
+          actions={
+            <>
+              <Button size="s">Try again</Button>
+              <Button size="s">Skip it</Button>
+            </>
+          }
+        >
+          Line 48,112 has 9 columns, the others have 17. Export it again from JMeter, or skip the
+          file.
+        </Notice>
+        <Notice tone="news" title="The board moved on">
+          3 cards changed since this was written.
+        </Notice>
+      </Part>
+      <Part name="Progress">
+        <ProgressBar label="stress-2.jtl" percent={62} />
+        <Busy>Reading CPU, busiest node</Busy>
+        <Loading words="Loading sessions" />
+      </Part>
+      <Part name="List">
+        <List label="Files">
+          <ListRow title="stress-2.jtl" detail="3.2 million rows" end="Read" />
+          <ListRow title="old.jtl" detail="Replaced" end="Left out" past />
+          <ListRow title="checkout.jmx" end={<Button size="s">Open</Button>} />
+        </List>
+      </Part>
+      <Part name="Dialog">
+        <Dialogs />
+      </Part>
+      <Part name="Toast">
+        <Row>
+          <Button
+            onClick={() => {
+              toast({ message: "Answer saved" });
+            }}
+          >
+            It happened
+          </Button>
+          <Button
+            onClick={() => {
+              toast({
+                message: "Ruled out",
+                actions: [
+                  {
+                    label: "Undo",
+                    run: () => {
+                      toast({ message: "Undone" });
+                    },
+                  },
+                ],
+              });
+            }}
+          >
+            It can be taken back
+          </Button>
+        </Row>
+      </Part>
+      <Toaster />
+    </main>
+  );
+}
+
+const root = document.getElementById("root");
+if (!root) throw new Error("index.html has no #root element");
+createRoot(root).render(
+  <StrictMode>
+    <Gallery />
+  </StrictMode>,
+);

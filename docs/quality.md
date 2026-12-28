@@ -66,7 +66,7 @@ GitHub runs a short, cheap check. The slow work runs locally, so CI fits in half
 - clippy on the whole workspace, all targets, warnings denied, `unwrap` denied outside tests
 - All Rust tests with nextest: units, proptest, insta snapshots, and every synthetic scenario
 - The auth test and the leak test
-- `tsc` strict, Vitest and the bundle size budget
+- `tsc` strict and Vitest. The size of the front end is printed, and never fails
 - Generated TypeScript types match the Rust ones
 - Migrations apply to an empty database and to the previous version's schema
 
