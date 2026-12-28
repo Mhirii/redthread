@@ -19,6 +19,7 @@ mod reading;
 mod s3;
 mod scripts;
 mod sessions;
+mod tokens;
 mod workspaces;
 
 use std::time::Duration;
@@ -48,6 +49,7 @@ pub use reading::{FinishedReading, ReadingId, ReadingRow};
 pub use s3::{BadS3Settings, S3, S3Settings};
 pub use scripts::{Matching, MatchingFile, MatchingId, ScriptState};
 pub use sessions::{NewSession, Rotation, SessionRow};
+pub use tokens::{NewToken, TokenRow, UsedToken};
 pub use workspaces::{WorkspaceError, WorkspaceRow};
 
 /// What went wrong in Postgres. Its text never holds values from the data.

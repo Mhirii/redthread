@@ -11,6 +11,7 @@ import { type ReactNode, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 
 import { ApiFailure } from "../src/api/client";
+import type { Session } from "../src/generated/Session";
 import { BoardLink } from "../src/ui/BoardLink";
 import { Button } from "../src/ui/Button";
 import { ChooseFiles, DropArea } from "../src/ui/DropArea";
@@ -28,6 +29,7 @@ import { RowLink } from "../src/ui/RowLink";
 import { TextField } from "../src/ui/TextField";
 import { toast } from "../src/ui/toast";
 import { Toaster } from "../src/ui/Toaster";
+import { NewToken, TokensBox } from "../src/ui/TokensBox";
 import { Drawings, Fanned, Files, PanelParts } from "./panel";
 import { Asking, Reconciling, Reviewing, Suggested } from "./suggestions";
 import { Adding, Bar, Cards, Problems, Said, SmallParts, Threads } from "./board";
@@ -153,6 +155,36 @@ function Names() {
   );
 }
 
+const token = (id: string, label: string, more: Partial<Session> = {}): Session => ({
+  id,
+  label,
+  kind: "token",
+  state: "active",
+  current: false,
+  created_at: "2026-03-01T10:00:00Z",
+  last_used_at: "2026-03-02T10:00:00Z",
+  approve: false,
+  public_only: false,
+  ...more,
+});
+
+function Tokens() {
+  return (
+    <>
+      <TokensBox
+        tokens={[
+          token("1", "Laptop", { last_used_at: null }),
+          token("2", "Night shift", { approve: true }),
+          token("3", "Report writer", { public_only: true }),
+          token("4", `The agent on the ${"very ".repeat(12)}old laptop in the meeting room`),
+          token("5", "Lost laptop", { state: "revoked" }),
+        ]}
+      />
+      <NewToken token={`redthread_${"0123456789abcdef".repeat(4)}`} onDone={() => {}} />
+    </>
+  );
+}
+
 function Gallery() {
   return (
     <main className="mx-auto grid max-w-200 gap-6 p-6">
@@ -265,6 +297,9 @@ function Gallery() {
       </Part>
       <Part name="Names">
         <Names />
+      </Part>
+      <Part name="Tokens">
+        <Tokens />
       </Part>
       <Part name="Dialog">
         <Dialogs />

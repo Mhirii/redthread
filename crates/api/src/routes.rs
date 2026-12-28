@@ -1,17 +1,17 @@
 //! The only list of routes. It builds the router, and the tests walk through it.
 
 use axum::extract::{DefaultBodyLimit, FromRef, Request, State};
-use axum::http::Method;
+use axum::http::{HeaderMap, Method, header};
 use axum::middleware::Next;
 use axum::response::Response;
-use axum::routing::{MethodRouter, delete, get, post, put};
+use axum::routing::{MethodRouter, any, delete, get, post, put};
 use axum_extra::extract::CookieJar;
-use redthread_service::Health;
+use redthread_service::{Health, ServiceError};
 
 use crate::error::ApiError;
 use crate::{
-    AppState, banishing, board, campaigns, cookies, corrections, files, frontend, handlers, phases,
-    reports,
+    AppState, banishing, board, campaigns, cookies, corrections, files, frontend, handlers, mcp,
+    phases, reports, tokens,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,12 +19,16 @@ pub enum Access {
     /// Anyone. Adding one needs approval, see docs/plans/02-login.md.
     Public,
     LoggedIn,
+    /// AI agents only, each with the token of a person.
+    Token,
 }
 
 pub(crate) struct Route<S> {
     pub method: Method,
     pub path: &'static str,
     pub access: Access,
+    /// Whether an AI agent may call it with its token. Everything else refuses one.
+    pub takes_tokens: bool,
     pub handler: MethodRouter<S>,
 }
 
@@ -33,6 +37,7 @@ fn public<S>(method: Method, path: &'static str, handler: MethodRouter<S>) -> Ro
         method,
         path,
         access: Access::Public,
+        takes_tokens: false,
         handler,
     }
 }
@@ -42,13 +47,30 @@ fn closed<S>(method: Method, path: &'static str, handler: MethodRouter<S>) -> Ro
         method,
         path,
         access: Access::LoggedIn,
+        takes_tokens: false,
         handler,
+    }
+}
+
+/// Like [`closed`], for people and for the tokens of their AI agents.
+fn closed_or_token<S>(method: Method, path: &'static str, handler: MethodRouter<S>) -> Route<S> {
+    Route {
+        takes_tokens: true,
+        ..closed(method, path, handler)
     }
 }
 
 pub(crate) fn routes() -> Vec<Route<AppState>> {
     let mut routes = health_routes();
     routes.extend([
+        // Every method goes there, and all but POST are refused.
+        Route {
+            method: Method::POST,
+            path: "/mcp",
+            access: Access::Token,
+            takes_tokens: true,
+            handler: any(mcp::call),
+        },
         // The front end's own files. Unknown paths get the page too, see `frontend::other_path`.
         public(Method::GET, "/", get(frontend::index)),
         public(Method::GET, "/assets/{*path}", get(frontend::asset)),
@@ -72,6 +94,13 @@ pub(crate) fn routes() -> Vec<Route<AppState>> {
             "/api/sessions/revoke-others",
             post(handlers::revoke_other_sessions),
         ),
+        closed(Method::POST, "/api/tokens", post(tokens::create)),
+        closed(Method::PUT, "/api/tokens/{id}", put(tokens::let_approve)),
+        closed(
+            Method::POST,
+            "/api/tokens/{id}/revoke",
+            post(tokens::revoke),
+        ),
         closed(Method::GET, "/api/workspaces", get(handlers::workspaces)),
         closed(
             Method::GET,
@@ -83,7 +112,7 @@ pub(crate) fn routes() -> Vec<Route<AppState>> {
             "/api/workspaces/{id}/projects",
             post(campaigns::create_project),
         ),
-        closed(Method::GET, "/api/projects", get(campaigns::projects)),
+        closed_or_token(Method::GET, "/api/projects", get(campaigns::projects)),
         closed(Method::GET, "/api/projects/{id}", get(campaigns::project)),
         closed(
             Method::PUT,
@@ -271,13 +300,19 @@ pub fn route_list() -> Vec<(Method, &'static str, Access)> {
         .collect()
 }
 
+/// Method and path of every route that takes the token of an AI agent, for the tests.
+pub fn token_routes() -> Vec<(Method, &'static str)> {
+    let marked = routes().into_iter().filter(|route| route.takes_tokens);
+    marked.map(|route| (route.method, route.path)).collect()
+}
+
 impl FromRef<AppState> for Health {
     fn from_ref(state: &AppState) -> Self {
         state.health.clone()
     }
 }
 
-/// Stands in front of every closed route and hands the `AuthContext` to its handler.
+/// Stands in front of the closed routes and hands the `AuthContext` to its handler.
 pub(crate) async fn require_login(
     State(state): State<AppState>,
     jar: CookieJar,
@@ -288,4 +323,54 @@ pub(crate) async fn require_login(
     let context = state.service.authenticate(token)?;
     request.extensions_mut().insert(context);
     Ok(next.run(request).await)
+}
+
+/// The same for a route that takes tokens. With an `Authorization` header the cookie never counts,
+/// also when the token is wrong.
+pub(crate) async fn require_login_or_token(
+    state: State<AppState>,
+    jar: CookieJar,
+    request: Request,
+    next: Next,
+) -> Result<Response, ApiError> {
+    if !request.headers().contains_key(header::AUTHORIZATION) {
+        return require_login(state, jar, request, next).await;
+    }
+    require_token(state, request, next).await
+}
+
+/// Stands in front of what only takes tokens. The cookie never counts. Whoever just looks for a
+/// page there finds none.
+pub(crate) async fn require_token(
+    State(state): State<AppState>,
+    mut request: Request,
+    next: Next,
+) -> Result<Response, ApiError> {
+    let has_token = request.headers().contains_key(header::AUTHORIZATION);
+    if !has_token && request.method() == Method::GET {
+        return Err(ApiError::UnknownPath);
+    }
+    let token = bearer(request.headers()).ok_or(ServiceError::NotLoggedIn)?;
+    let context = state.service.authenticate_token(token).await?;
+    request.extensions_mut().insert(context);
+    Ok(next.run(request).await)
+}
+
+/// Stands in front of the routes that are for people only.
+pub(crate) async fn refuse_tokens(request: Request, next: Next) -> Result<Response, ApiError> {
+    if request.headers().contains_key(header::AUTHORIZATION) {
+        return Err(ServiceError::Forbidden.into());
+    }
+    Ok(next.run(request).await)
+}
+
+fn bearer(headers: &HeaderMap) -> Option<&str> {
+    let (scheme, token) = headers
+        .get(header::AUTHORIZATION)?
+        .to_str()
+        .ok()?
+        .split_once(' ')?;
+    scheme
+        .eq_ignore_ascii_case("bearer")
+        .then_some(token.trim())
 }

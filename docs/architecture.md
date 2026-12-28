@@ -99,7 +99,7 @@ Redthread runs with one replica or many, without sticky sessions. One binary has
   - Each server holds at most 8 parts in memory.
   - Keys in S3 start with the project's ID and never hold a name. Obliterating a project deletes everything in that folder.
   - When S3 is down, only what needs a file fails. `/readyz` checks Postgres alone.
-- **MCP:** run `rmcp` in stateless mode, for older clients too. Long jobs, such as parsing and reconcile, use the Tasks extension when the client supports it, and `get_job_status` otherwise.
+- **MCP:** `rmcp` runs in stateless mode, for older clients too, so each call can go to another server. No tool waits for a long job such as parsing: it answers at once, and `get_job_status` tells the rest.
 - **Login rate limits** are counted in Postgres, and all replicas share the same JWT keys from config.
 - **Migrations** run behind a Postgres advisory lock. They stay compatible with the previous version, so old and new replicas can run side by side during an update.
 - **Health and shutdown:** separate liveness and readiness endpoints. On shutdown, stop taking work, finish requests and hand running jobs back to the queue.
@@ -142,16 +142,19 @@ Built first, so no feature is written without it and patched later.
 - A CI test calls every route without a token and with a user from another workspace, and expects a refusal.
 - Passwords are hashed with Argon2id, and login attempts are rate limited.
 - A JWT can't easily be revoked, so access tokens are short-lived and a refresh token is stored in Postgres. In the browser, both go in `HttpOnly` cookies, with CSRF protection.
-- MCP clients use separate per-user tokens that can be revoked one by one.
-- **Sessions page:** each user sees everything logged in as them, browsers and MCP clients alike, and can revoke any of it.
-  - Each entry shows a label ("Chrome on Windows", "Claude Code"), the type, when it was created and when it was last used. The current session is marked.
-  - Browser labels come from the user agent. MCP tokens are created and named on this page, and shown only once.
-  - Revoking a browser blocks its refresh token, so it is logged out when its short access token expires. MCP tokens are checked on every call, so revoking one works at once.
-  - "Log out everywhere else" button. Changing or resetting a password revokes all other sessions.
+- AI agents use tokens of their own, each made by one person. A token doesn't expire. It ends when that person revokes it, logs out everywhere else, or gets a new password.
+- **A request with an `Authorization` header counts as one with a token.** It never falls back to the cookie, and isn't asked for its `Origin`. It works only on routes marked for tokens in `routes.rs`: `GET /api/projects`, and `/mcp`, which takes nothing else. Every other route refuses it, except the public ones that only read.
+- `AuthContext` says whether a person or an agent is asking, and its `actor()` is the only place that builds one of the two. Sessions, passwords, tokens, corrections of the script, undo and renaming a project refuse a token in the service too, so no tool leads around it.
+- A token for public things only makes its person a viewer, for every project and in every list.
+- **Sessions page:** each user sees everything logged in as them, browsers and the tokens of AI agents, and can revoke any of it.
+  - Each entry shows a label ("Chrome on Windows", or the name of the token), when it was created and when it was last used. The current session is marked.
+  - Browser labels come from the user agent. Tokens are created and named on this page, and shown only once. Whether one sees only public things is chosen then. Whether it may accept suggestions is a switch, off at first.
+  - Revoking a browser blocks its refresh token, so it is logged out when its short access token expires. Tokens are checked on every call, so revoking one works at once.
+  - "Log out everywhere else" button. Changing or resetting a password revokes all other sessions. Each of these also revokes all tokens.
   - Revoked entries are marked, not deleted right away, and tokens are stored hashed.
   - **One row per session, not per token.** Refreshing swaps the token hash in the same row, so the table grows with logins and not with every refresh.
   - If an already replaced refresh token is used again, treat it as stolen and revoke that session. The previous token keeps working for 10 seconds, so two browser tabs refreshing at once don't trigger it. The row only knows the last two tokens, so any other secret counts as an old one: knowing a session ID is enough to end that session, but never to get in.
-  - **Cleanup:** an hourly worker job deletes sessions that expired or were revoked longer ago than the retention period. The default is 90 days, set in config. Index the columns it filters on.
+  - **Cleanup:** an hourly worker job deletes sessions that expired, and sessions and tokens that were revoked, longer ago than the retention period. The default is 90 days, set in config. Index the columns it filters on.
   - Users only see their own sessions. When someone leaves, resetting their password revokes all their sessions and keeps them out.
 - No open sign-up. In v0, people are managed with commands on the server: `workspace create`, `user add`, `user set-role` and `user reset-password`. `user set-role --project` gives a role on one project only. A page comes with role management.
 - **HTTPS** is handled by the operator's own proxy, whose address goes in config so that rate limits see the real client. In Compose, the network has a fixed gateway, because that is what Redthread sees of a proxy on the same machine. Plain HTTP only works on `localhost`, unless a setting allows it. Cookies are `Secure` when the public address is HTTPS.

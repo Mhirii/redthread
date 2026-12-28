@@ -37,7 +37,7 @@ impl Service {
         if let Some(seq) = done {
             return Ok(seq);
         }
-        let batch = by_person(batch, campaign, user);
+        let batch = by(context, batch, campaign);
         let (board, records) = change(&open.board, &batch, action)?;
         open.save(&board, &records).await?;
         count_decisions(&board, &records);
@@ -48,7 +48,7 @@ impl Service {
 
     /// Takes back this person's newest change, or does the last one taken back again. Answers with
     /// the board's new position and what this person sees that is different. The same batch a second
-    /// time does nothing more, and its answer has no differences.
+    /// time does nothing more, and its answer has no differences. A token is refused.
     pub async fn step_on_board(
         &self,
         context: &AuthContext,
@@ -56,6 +56,7 @@ impl Service {
         batch: BatchId,
         step: Step,
     ) -> Result<(u64, Changes)> {
+        context.session()?;
         self.require_campaign_role(context, campaign, Role::Edit)
             .await?;
         let user = context.user();
@@ -72,7 +73,7 @@ impl Service {
         let records = open.records_from(next).await?;
         let later = records.iter().position(|record| record.batch != next);
         let (undone, later) = records.split_at(later.unwrap_or(records.len()));
-        let batch = by_person(batch, campaign, user);
+        let batch = by(context, batch, campaign);
         let (board, records) = undo(&open.board, &batch, undone, later)?;
         let [before, after] = [&open.board, &board].map(|it| visible_to(it, Viewer::Team(user)));
         open.save(&board, &records).await?;
@@ -113,11 +114,11 @@ impl Service {
     }
 }
 
-fn by_person(id: BatchId, campaign: CampaignId, user: UserId) -> Batch {
+fn by(context: &AuthContext, id: BatchId, campaign: CampaignId) -> Batch {
     Batch {
         id,
         campaign,
-        actor: Actor::Person { user },
+        actor: context.actor(),
         at: now(),
     }
 }

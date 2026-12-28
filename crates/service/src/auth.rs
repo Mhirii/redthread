@@ -1,13 +1,14 @@
-//! Login, refresh, and the only place that creates an [`AuthContext`].
+//! Login, refresh, tokens of AI agents, and the only place that creates an [`AuthContext`].
 
 use std::net::IpAddr;
+use std::sync::Arc;
 
 use jiff::{SignedDuration, Timestamp};
-use redthread_core::{SessionId, UserId};
+use redthread_core::{Actor, Role, SessionId, TokenId, UserId};
 use redthread_storage::{AttemptLimits, NewSession, Rotation};
 use uuid::Uuid;
 
-use crate::token::{REFRESH_LIFETIME, RefreshToken, sha256};
+use crate::token::{ACCESS_LIFETIME, REFRESH_LIFETIME, RefreshToken, sha256};
 use crate::{Result, Service, ServiceError, label};
 
 /// Failed logins count for this long.
@@ -24,11 +25,25 @@ const OVERLAP: SignedDuration = SignedDuration::from_secs(10);
 
 /// Who is asking. Its fields are private and nothing outside this file builds one, so a function
 /// that takes it can't be called without a login.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct AuthContext {
     user: UserId,
-    session: SessionId,
+    way: Way,
     ends: Timestamp,
+}
+
+/// How someone came in.
+#[derive(Clone, Debug)]
+enum Way {
+    /// A person, in the app.
+    Browser(SessionId),
+    /// An AI agent, for the person who made its token.
+    Token {
+        id: TokenId,
+        name: Arc<str>,
+        approve: bool,
+        public_only: bool,
+    },
 }
 
 impl AuthContext {
@@ -36,8 +51,50 @@ impl AuthContext {
         self.user
     }
 
-    pub fn session(&self) -> SessionId {
-        self.session
+    /// Refuses a token, so whatever only a person may do starts with this.
+    pub fn session(&self) -> Result<SessionId> {
+        match self.way {
+            Way::Browser(session) => Ok(session),
+            Way::Token { .. } => Err(ServiceError::Forbidden),
+        }
+    }
+
+    /// The token someone came in with, if it was one.
+    pub fn token(&self) -> Option<TokenId> {
+        match self.way {
+            Way::Browser(_) => None,
+            Way::Token { id, .. } => Some(id),
+        }
+    }
+
+    /// Whether this may decide about suggestions. A person always may.
+    pub fn may_approve(&self) -> bool {
+        match self.way {
+            Way::Browser(_) => true,
+            Way::Token { approve, .. } => approve,
+        }
+    }
+
+    /// Who does what this person or their agent does. Nothing else builds a person or an agent.
+    pub fn actor(&self) -> Actor {
+        match &self.way {
+            Way::Browser(_) => Actor::Person { user: self.user },
+            Way::Token { name, .. } => Actor::Agent {
+                name: name.to_string(),
+                on_behalf_of: self.user,
+            },
+        }
+    }
+
+    /// What someone with this role may do here. A token for public things only makes everyone a
+    /// viewer. Every role that is read from storage goes through this.
+    pub(crate) fn limit(&self, role: Role) -> Role {
+        match self.way {
+            Way::Token {
+                public_only: true, ..
+            } => role.min(Role::View),
+            Way::Browser(_) | Way::Token { .. } => role,
+        }
     }
 
     /// When the access token runs out. What stays open longer than one answer ends with it.
@@ -137,8 +194,25 @@ impl Service {
             .ok_or(ServiceError::NotLoggedIn)?;
         Ok(AuthContext {
             user,
-            session,
+            way: Way::Browser(session),
             ends,
+        })
+    }
+
+    /// The same for the token of an AI agent. Asks Postgres each time, so that a revoked one is
+    /// refused at once.
+    pub async fn authenticate_token(&self, token: &str) -> Result<AuthContext> {
+        let found = self.store.use_token(&sha256(token)).await?;
+        let found = found.ok_or(ServiceError::NotLoggedIn)?;
+        Ok(AuthContext {
+            user: found.user,
+            way: Way::Token {
+                id: found.id,
+                name: found.name.into(),
+                approve: found.approve,
+                public_only: found.public_only,
+            },
+            ends: Timestamp::now() + ACCESS_LIFETIME,
         })
     }
 }

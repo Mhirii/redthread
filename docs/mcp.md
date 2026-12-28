@@ -4,6 +4,8 @@ Tools, permissions, and the skills shipped with the product.
 
 Served by the binary in `server` or `all` mode, and authenticated with a token per user, so each action is recorded as "agent X, for user Y".
 
+**To connect,** an agent sends its messages to `/mcp` at the public address, with the header `Authorization: Bearer <token>`. The server speaks MCP 2026-07-28, and older clients too. It answers only for the host in `PUBLIC_URL`, takes up to 256 KiB per call, and keeps nothing between two calls.
+
 | Group | Tools |
 |---|---|
 | Setup | `list_projects`, `create_campaign`, `create_run`, `upload_file`, `get_job_status`, `set_sla` |
@@ -13,6 +15,9 @@ Served by the binary in `server` or `all` mode, and authenticated with a token p
 | Conversation | `list_requests`, `claim_request`, `complete_request`, `post_message` |
 | Output | `reconcile`, `get_report_context`, `save_report` |
 
+- `list_projects` also gives campaigns and runs, because the other tools need their IDs. A client's answer has no runs, and nothing says that there are any.
+- `get_board` is an overview. `get_node` gives one card with its links, suggestions, discussion and history.
+- `describe_run`, `list_incidents` and `compare_runs` give the stored numbers of the app, short first. With `full`, they give everything.
 - `query_run` is read-only, limited to the caller's runs, and has a row limit and a timeout. It must not be able to read arbitrary file paths.
 - `upload_file` should return an upload URL or accept a path through a small CLI. A multi-GB JTL cannot go through a tool call.
 - `resolve_proposal` exists because everything must be possible through MCP, but it needs an `approve` permission on the token. It is off by default, and a user can switch it on for a specific token on the sessions page.

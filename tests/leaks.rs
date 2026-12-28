@@ -3,6 +3,8 @@
 
 use redthread_api::{Access, route_list};
 use redthread_core::{Action, Actor, Batch, BatchId, CampaignId, Role, Timestamp, UserId, change};
+use redthread_mcp::tool_names;
+use redthread_service::ServiceError;
 use redthread_tests::desk::Desk;
 use redthread_tests::{Client, PASSWORD};
 use serde_json::{Value, json};
@@ -157,13 +159,17 @@ impl Hidden {
         let mut answers = Vec::new();
         for (method, path, access) in route_list() {
             let ids: Vec<&str> = match path {
-                _ if access == Access::Public => continue,
+                // The tools have a test of their own below.
+                _ if access != Access::LoggedIn => continue,
                 // These only ever end something, or are about the person asking.
                 "/api/auth/logout"
                 | "/api/me/password"
                 | "/api/sessions/{id}/revoke"
                 | "/api/sessions/revoke-others"
-                | "/api/projects/{id}/banished" => continue,
+                | "/api/projects/{id}/banished"
+                | "/api/tokens"
+                | "/api/tokens/{id}"
+                | "/api/tokens/{id}/revoke" => continue,
                 "/api/me" | "/api/sessions" | "/api/workspaces" | "/api/projects"
                 | "/api/banished" => vec![""],
                 "/api/workspaces/{id}" | "/api/workspaces/{id}/projects" => vec![&workspace],
@@ -448,6 +454,165 @@ async fn nothing_unchecked_gets_public(_: PgPoolOptions, database: PgConnectOpti
     let mut page = client.follow(&format!("{campaign}/board")).await;
     let (_, first) = page.soon().await;
     assert_eq!(first["board"]["nodes"].as_object().unwrap().len(), 1);
+}
+
+/// Every tool with everything it can be asked for. A new tool fails here until it is in this list.
+async fn every_tool(hidden: &Hidden, agent: &mut Client) -> Vec<(String, Result<String, String>)> {
+    let campaign = hidden.desk.campaign.rsplit('/').next().unwrap();
+    let shown = hidden.desk.run.rsplit('/').next().unwrap();
+    let mut answers = Vec::new();
+    for name in tool_names() {
+        let asked = match name {
+            "list_projects" => vec![json!({})],
+            "get_board" | "list_proposals" => vec![json!({ "campaign": campaign })],
+            "get_node" => [&hidden.public, &hidden.internal, &hidden.private]
+                .map(|card| json!({ "campaign": campaign, "card": card }))
+                .to_vec(),
+            "describe_run" | "list_incidents" | "compare_runs" => [hidden.run.as_str(), shown]
+                .map(|run| json!({ "run": run, "full": true }))
+                .to_vec(),
+            _ => panic!("the tool {name} isn't looked at for leaks"),
+        };
+        for arguments in asked {
+            let answer = agent.tool(name, arguments.clone()).await;
+            let answer = answer.map(|value| value.to_string());
+            answers.push((format!("{name} {arguments}"), answer));
+        }
+    }
+    answers
+}
+
+#[sqlx::test(migrations = false)]
+async fn every_tool_keeps_what_is_hidden(_: PgPoolOptions, database: PgConnectOptions) {
+    let mut hidden = Hidden::new(&database).await;
+    let server = hidden.desk.server.address;
+    let campaign = hidden.desk.campaign.clone();
+    let mut admin = hidden.colleague("admin", Role::Admin).await;
+    let mut client = hidden.colleague("client", Role::View).await;
+    let mut stranger = hidden.desk.server.person("stranger").await;
+    let mut owner = hidden.desk.editor.clone();
+    let before = owner
+        .follow(&format!("{campaign}/board"))
+        .await
+        .soon()
+        .await;
+
+    let (_, normal) = admin.create_token("Normal", false).await;
+    let (id, approving) = admin.create_token("Approving", false).await;
+    let body = json!({ "approve": true });
+    let path = format!("/api/tokens/{id}");
+    assert_eq!(admin.send("PUT", &path, Some(body)).await.status, 204);
+    let (_, public) = admin.create_token("Public", true).await;
+    let (_, elsewhere) = stranger.create_token("Elsewhere", false).await;
+    let (_, own) = owner.create_token("Own", false).await;
+    let (_, own_public) = owner.create_token("Own, public", true).await;
+    let (_, viewing) = client.create_token("Viewing", false).await;
+    let walk = async |token: &str| every_tool(&hidden, &mut Client::agent(server, token)).await;
+    let text = |answers: &[(String, Result<String, String>)]| -> Vec<(String, String)> {
+        let text = answers.iter().cloned();
+        text.map(|(name, answer)| (name, answer.unwrap_or_else(|refused| refused)))
+            .collect()
+    };
+
+    // The team's things, but nothing private of someone else, whether it may approve or not.
+    for token in [&normal, &approving] {
+        let answers = walk(token).await;
+        for (name, answer) in &answers {
+            let own_card = name.contains(&hidden.private);
+            assert_eq!(answer.is_err(), own_card, "{name}: {answer:?}");
+        }
+        let answers = text(&answers);
+        without(&answers, OWN);
+        for tool in [
+            "list_projects",
+            "get_board",
+            "get_node",
+            "list_proposals",
+            "describe_run",
+        ] {
+            let mut of_tool = answers.iter().filter(|(name, _)| name.starts_with(tool));
+            assert!(of_tool.any(|(_, answer)| answer.contains(TEAM)), "{tool}");
+        }
+    }
+    // The owner gets it, or the test above would show nothing.
+    let answers = text(&walk(&own).await);
+    for tool in ["get_board", "get_node", "list_proposals"] {
+        let mut of_tool = answers.iter().filter(|(name, _)| name.starts_with(tool));
+        assert!(of_tool.any(|(_, answer)| answer.contains(OWN)), "{tool}");
+    }
+
+    // Exactly what a client gets, also for the admin and for the owner.
+    let seen = walk(&viewing).await;
+    assert!(
+        text(&seen)
+            .iter()
+            .any(|(_, it)| it.contains("The pool is too small"))
+    );
+    for token in [&public, &own_public] {
+        let answers = walk(token).await;
+        assert_eq!(answers, seen);
+        let answers = text(&answers);
+        without(&answers, TEAM);
+        without(&answers, OWN);
+        without(&answers, "discussion");
+        for (name, answer) in &walk(token).await {
+            let of_run = ["describe_run", "list_incidents", "compare_runs"];
+            if of_run.iter().any(|tool| name.starts_with(tool)) {
+                assert!(answer.is_err(), "{name}: {answer:?}");
+            }
+        }
+    }
+
+    // Someone from elsewhere gets what they would for an ID that nothing has.
+    let mut agent = Client::agent(server, &elsewhere);
+    let never = json!({ "campaign": new_id(), "card": new_id(), "run": new_id() });
+    for (name, answer) in walk(&elsewhere).await {
+        if name.starts_with("list_projects") {
+            let answer = answer.unwrap();
+            assert!(
+                !answer.contains(campaign.rsplit('/').next().unwrap()),
+                "{answer}"
+            );
+            continue;
+        }
+        let tool = name.split(' ').next().unwrap();
+        let unknown = agent.tool(tool, never.clone()).await.unwrap_err();
+        assert_eq!(answer, Err(unknown), "{name}");
+    }
+
+    // Nothing above changed anything, and nothing is public that wasn't.
+    let after = owner
+        .follow(&format!("{campaign}/board"))
+        .await
+        .soon()
+        .await;
+    assert_eq!(before, after);
+    // Neither can a token do it in the service, which later tools will use.
+    let id: CampaignId = serde_json::from_value(json!(campaign.rsplit('/').next())).unwrap();
+    let service = hidden.desk.server.service.clone();
+    for token in [&normal, &approving, &public, &own] {
+        let context = service.authenticate_token(token).await.unwrap();
+        for op in [
+            verify(&hidden.internal),
+            json!({ "type": "publish", "item": node(&hidden.public) }),
+            json!({ "type": "publish", "item": node(&hidden.internal) }),
+        ] {
+            let ops = serde_json::from_value(json!([op])).unwrap();
+            let batch = BatchId(Uuid::new_v4().as_u128());
+            let done = service
+                .change_board(&context, id, batch, Action::Do(ops))
+                .await;
+            let refused = matches!(done, Err(ServiceError::Board(_) | ServiceError::Forbidden));
+            assert!(refused, "{op}: {done:?}");
+        }
+    }
+    let editor = &mut hidden.desk.editor;
+    let same = editor
+        .follow(&format!("{campaign}/board"))
+        .await
+        .soon()
+        .await;
+    assert_eq!(before, same);
 }
 
 /// What an open page gets while something is done that its reader may not notice.

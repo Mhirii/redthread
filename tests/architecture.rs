@@ -200,6 +200,36 @@ fn core_names_no_io_module() {
     }
 }
 
+/// Whether a person or their agent did something is said in one place, `AuthContext::actor`.
+#[test]
+fn only_the_login_says_who_acts() {
+    let mut folders: Vec<_> = ["service", "api", "mcp"]
+        .iter()
+        .map(|name| root().join(format!("crates/{name}/src")))
+        .collect();
+    let mut found = Vec::new();
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+                continue;
+            }
+            let source = std::fs::read_to_string(&path).unwrap();
+            let compact: String = source.split_whitespace().collect();
+            let builds = ["Actor::Person{", "Actor::Agent{"].iter().any(|actor| {
+                let mut uses = compact.split(actor).skip(1);
+                // With dots it only looks at one.
+                uses.any(|rest| !rest.starts_with(".."))
+            });
+            if builds {
+                found.push(path.strip_prefix(root()).unwrap().display().to_string());
+            }
+        }
+    }
+    assert_eq!(found, ["crates/service/src/auth.rs"]);
+}
+
 #[test]
 fn storage_behind_service_is_allowed() {
     let graph = graph(&[

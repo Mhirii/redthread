@@ -96,7 +96,8 @@
     "retry": "Try again",
     "detail": "{kind}. Last used {lastUsed}, logged in {created}.",
     "kinds": {
-      "browser": "Browser"
+      "browser": "Browser",
+      "token": "AI agent"
     },
     "states": {
       "active": "Active",
@@ -113,10 +114,36 @@
     "logOut": "Log out",
     "logOutOthers": "Log out everywhere else",
     "othersTitle": "Log out everywhere else?",
-    "othersConsequence": "All your other sessions end within 10 minutes, and unsaved text there is lost. This one stays logged in.",
+    "othersConsequence": "All your other sessions end within 10 minutes, and unsaved text there is lost. The tokens of your AI agents stop working at once. This session stays logged in.",
     "othersKeep": "Keep them",
     "othersConfirm": "Log them out",
     "othersDone": "Logged out everywhere else"
+  },
+  "tokens": {
+    "title": "AI agents",
+    "intro": "With a token, an AI agent works on your boards for you. It works until you revoke it, change your password or log out everywhere else.",
+    "used": "Last used {lastUsed}, created {created}.",
+    "neverUsed": "Never used, created {created}.",
+    "publicOnly": "Sees only what clients see.",
+    "approve": "May accept suggestions",
+    "approveHint": "It can say yes or no to suggestions for you. It can never make anything public.",
+    "revoke": "Revoke",
+    "revokeName": "Revoke {name}",
+    "revokeTitle": "Revoke this token?",
+    "revokeConsequence": "{name} can't do anything any more, starting now. A token can't be brought back.",
+    "revokeKeep": "Keep it",
+    "revokeDone": "Token revoked",
+    "new": "New token",
+    "name": "Name of the agent",
+    "onlyPublic": "Only what clients see",
+    "onlyPublicHint": "For writing text that goes to a client. It can't change anything.",
+    "create": "Create the token",
+    "cancel": "Cancel",
+    "token": "Your new token",
+    "once": "You see it only now. Copy it into the settings of your agent, and nowhere else.",
+    "copy": "Copy",
+    "copied": "Token copied",
+    "done": "Done"
   },
   "more": {
     "label": "More pages",

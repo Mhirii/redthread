@@ -15,6 +15,7 @@ futures-util.workspace = true
 jiff.workspace = true
 opentelemetry.workspace = true
 redthread-core.workspace = true
+redthread-mcp.workspace = true
 redthread-service.workspace = true
 rust-embed.workspace = true
 serde.workspace = true

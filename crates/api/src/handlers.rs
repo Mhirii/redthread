@@ -6,7 +6,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::{Extension, Json};
 use axum_extra::extract::CookieJar;
 use jiff::Timestamp;
-use redthread_core::{Role, SessionId, UserId, WorkspaceId};
+use redthread_core::{Role, UserId, WorkspaceId};
 use redthread_service::{AuthContext, Health, Login, ServiceError};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -133,11 +133,13 @@ pub(crate) async fn change_password(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// What a session belongs to. Task 11 adds MCP clients.
+/// What a session belongs to.
 #[derive(Serialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum SessionKind {
     Browser,
+    /// The token of an AI agent.
+    Token,
 }
 
 #[derive(Serialize, TS)]
@@ -150,16 +152,21 @@ pub(crate) enum SessionState {
 
 #[derive(Serialize, TS)]
 pub(crate) struct Session {
-    #[ts(type = "string")]
-    id: SessionId,
+    id: String,
+    /// The browser, or the name of the token.
     label: String,
     kind: SessionKind,
     state: SessionState,
     current: bool,
     #[ts(type = "string")]
     created_at: Timestamp,
-    #[ts(type = "string")]
-    last_used_at: Timestamp,
+    /// Null for a token that was never used.
+    #[ts(type = "string | null")]
+    last_used_at: Option<Timestamp>,
+    /// Whether this token may accept suggestions. False for a browser.
+    approve: bool,
+    /// Whether this token sees only what a client sees. False for a browser.
+    public_only: bool,
 }
 
 pub(crate) async fn sessions(
@@ -167,8 +174,9 @@ pub(crate) async fn sessions(
     Extension(context): Extension<AuthContext>,
 ) -> Result<Json<Vec<Session>>> {
     let sessions = state.service.sessions(&context).await?;
+    let tokens = state.service.tokens(&context).await?;
     let sessions = sessions.into_iter().map(|session| Session {
-        id: session.id,
+        id: session.id.to_string(),
         label: session.label,
         kind: SessionKind::Browser,
         state: if session.revoked_at.is_some() {
@@ -180,9 +188,26 @@ pub(crate) async fn sessions(
         },
         current: session.current,
         created_at: session.created_at,
-        last_used_at: session.last_used_at,
+        last_used_at: Some(session.last_used_at),
+        approve: false,
+        public_only: false,
     });
-    Ok(Json(sessions.collect()))
+    let tokens = tokens.into_iter().map(|token| Session {
+        id: token.id.to_string(),
+        label: token.name,
+        kind: SessionKind::Token,
+        state: if token.revoked_at.is_some() {
+            SessionState::Revoked
+        } else {
+            SessionState::Active
+        },
+        current: false,
+        created_at: token.created_at,
+        last_used_at: token.last_used_at,
+        approve: token.approve,
+        public_only: token.public_only,
+    });
+    Ok(Json(sessions.chain(tokens).collect()))
 }
 
 pub(crate) async fn revoke_session(

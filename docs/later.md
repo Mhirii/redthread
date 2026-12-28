@@ -65,6 +65,11 @@ Found while checking how far the work is. None of this is planned or has to be d
 - **Reconcile** (`tests/`): no test runs it against a real server. Two of its rules have no test: it asks again only after a stop, and a request waits while no AI is connected.
 - **A shorter heavy set** (`scripts/check.mjs`, `scripts/e2e.mjs`, `scripts/storage.mjs`): one server build for all checks, the storage tests, the two servers and the browser tests side by side, SeaweedFS only for a release, and the environments of several worktrees only when their files change.
 
+## AI agents
+
+- **Numbers of the MCP server** (`grafana/mcp.json`): nothing loads this dashboard before the local Grafana is there, so its metric names were never tried.
+- **MCP inspector** (`crates/mcp/`): the server was never tried with it, only with our own tests.
+
 ## Before the first client gets a login
 
 - **The report page for a client** (plan 12, part 9): the page only has the version for us. A client gets the report as a file from an editor.

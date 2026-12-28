@@ -138,6 +138,11 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | The self-check needs 5 runs after a failure, half of them failing, and twice as often as otherwise | Fewer could be chance, and a request that fails anyway shows nothing |
 | `vars.get` is recognised like `vars.put`, as a guess | A script that builds a header from the token would break the chain from the login |
 | A page that lost its connection gets the whole board again, not everything since its last position | One path instead of two, and a client has no position to ask from |
+| Tokens of AI agents don't expire | An agent would stop in the middle of its work. The sessions page shows when each was last used, and revoking works at once. |
+| A request with an `Authorization` header never uses the cookie | It skips the check of `Origin`, so it must not act as whoever is logged in |
+| A token can't undo or rename a project | Both stay with a person, and undo takes back that person's own changes |
+| No Tasks extension for MCP | No tool has to wait. Uploads and requests answer at once, and `get_job_status` tells the rest. |
+| The list of MCP tools is a plain table in the code, without the macros of `rmcp` | The test that walks over all tools reads the same table, so a new tool can't be missed |
 
 ## Process
 

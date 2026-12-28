@@ -108,7 +108,7 @@ impl Operator {
         }
     }
 
-    /// Also revokes every session of this user.
+    /// Also revokes every session and token of this user.
     pub async fn reset_password(&self, email: &str, password: &str) -> Result<()> {
         check_strength(password)?;
         let user = self.user(email).await?;
@@ -134,7 +134,7 @@ impl Operator {
 #[derive(Clone)]
 pub struct WorkerJobs {
     pub store: Store,
-    /// How long an ended session stays visible.
+    /// How long an ended session or token stays visible.
     pub session_retention: SignedDuration,
     pub objects: Arc<dyn Objects>,
     /// How long an upload can wait for its next part.
@@ -153,6 +153,10 @@ impl Jobs for WorkerJobs {
             .store
             .delete_sessions_ended_before(self.session_retention)
             .await?;
+        let tokens = self
+            .store
+            .delete_tokens_revoked_before(self.session_retention)
+            .await?;
         let attempts = self
             .store
             .delete_attempts_older_than(ATTEMPT_LIMITS.window)
@@ -165,6 +169,7 @@ impl Jobs for WorkerJobs {
             .await?;
         tracing::info!(
             sessions,
+            tokens,
             attempts,
             uploads,
             analyses,

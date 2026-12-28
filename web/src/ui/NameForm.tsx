@@ -17,6 +17,7 @@ type Props = {
   onName: (name: string) => void;
   /** For a form that was opened. It then takes the focus. */
   onCancel?: () => void;
+  cancel?: string;
   /** More to choose, between the name and the button. */
   children?: ReactNode;
 };
@@ -33,6 +34,7 @@ export function NameForm({
   error,
   onName,
   onCancel,
+  cancel = text.names.keep,
   children,
 }: Props) {
   const form = useRef<HTMLFormElement>(null);
@@ -71,7 +73,7 @@ export function NameForm({
         </Button>
         {onCancel ? (
           <Button look="quiet" disabled={working} onClick={onCancel}>
-            {text.names.keep}
+            {cancel}
           </Button>
         ) : null}
       </div>

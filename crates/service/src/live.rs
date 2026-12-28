@@ -151,7 +151,7 @@ impl Service {
         let left = context.ends().duration_since(Timestamp::now());
         Ok(OpenPage {
             service: self.clone(),
-            context: *context,
+            context: context.clone(),
             campaign,
             news,
             ends: Instant::now() + left.try_into().unwrap_or_default(),
@@ -159,6 +159,15 @@ impl Service {
             new: true,
             _counted: Counted::new(),
         })
+    }
+
+    /// Once, for whoever doesn't stay to hear of changes.
+    pub async fn read_board(
+        &self,
+        context: &AuthContext,
+        campaign: CampaignId,
+    ) -> Result<BoardPage> {
+        Ok(self.board_page(context, campaign).await?.0)
     }
 
     /// The page as this person sees it, and the position of their own newest change in it.

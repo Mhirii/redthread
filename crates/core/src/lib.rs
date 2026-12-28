@@ -14,7 +14,7 @@ mod time;
 #[path = "../typescript.rs"]
 mod typescript;
 
-pub use access::{NotAnId, ProjectId, Role, SessionId, UnknownRole, UserId, WorkspaceId};
+pub use access::{NotAnId, ProjectId, Role, SessionId, TokenId, UnknownRole, UserId, WorkspaceId};
 pub use analysis::{
     AgainstBaseline, AnalysisResult, Attributed, BadEdges, Breaks, Cascades, Cause, Compared,
     Course, Detected, Difference, Edges, Figures, GroupedBy, Incident, Judged, Limit, LimitCheck,

@@ -19,6 +19,8 @@ const session = (id: string, more: Partial<Session>): Session => ({
   current: false,
   created_at: "2026-03-01T10:00:00Z",
   last_used_at: "2026-03-02T10:00:00Z",
+  approve: false,
+  public_only: false,
   ...more,
 });
 
@@ -76,6 +78,32 @@ test("the sessions page marks the current and ended sessions", () => {
   expect(old).toContain(">Expired<");
   expect(gone).toContain(">Revoked<");
   expect(`${old}${gone}`).not.toContain("<button");
+});
+
+test("the sessions page shows the tokens of AI agents apart", () => {
+  const token = (id: string, more: Partial<Session>) =>
+    session(id, { kind: "token", label: `Agent ${id}`, ...more });
+  const markup = render(<SessionsPage onLoggedOut={() => {}} />, [
+    session("here", { current: true }),
+    token("new", { last_used_at: null }),
+    token("trusted", { approve: true }),
+    token("writer", { public_only: true }),
+    token("gone", { state: "revoked", approve: true }),
+  ]);
+  const [browsers, agents] = [...markup.matchAll(/<ul.*?<\/ul>/g)].map((found) => found[0]);
+  expect(browsers).not.toContain("Agent");
+  const rows = [...(agents ?? "").matchAll(/<li.*?<\/li>/g)].map((found) => found[0]);
+  expect(rows).toHaveLength(4);
+  const [fresh, trusted, writer, gone] = rows;
+  expect(fresh).toMatch(/Never used, created Mar 1, 2026/);
+  expect(fresh).toContain('aria-checked="false"');
+  expect(trusted).toMatch(/Last used Mar 2, 2026.*, created Mar 1, 2026/);
+  expect(trusted).toContain('aria-checked="true"');
+  expect(writer).toContain("Sees only what clients see.");
+  expect(writer).not.toContain("aria-checked");
+  expect(writer).toContain(">Revoke<");
+  expect(gone).toContain(">Revoked<");
+  expect(gone).not.toMatch(/<button|aria-checked/);
 });
 
 test("the sessions page offers to log out and to change the password", () => {

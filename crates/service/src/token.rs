@@ -83,11 +83,10 @@ pub(crate) struct RefreshToken {
 
 impl RefreshToken {
     pub fn new(session: SessionId) -> Self {
-        let secret = rand::random::<[u8; 32]>()
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect();
-        Self { session, secret }
+        Self {
+            session,
+            secret: secret(),
+        }
     }
 
     pub fn read(text: &str) -> Option<Self> {
@@ -105,6 +104,20 @@ impl RefreshToken {
     pub fn into_text(self) -> String {
         format!("{}.{}", self.session, self.secret)
     }
+}
+
+fn secret() -> String {
+    rand::random::<[u8; 32]>()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+/// A new token for an AI agent, and its hash. The beginning says what it is to whoever finds one.
+pub(crate) fn new_agent_token() -> (String, Vec<u8>) {
+    let token = format!("redthread_{}", secret());
+    let hash = sha256(&token);
+    (token, hash)
 }
 
 pub(crate) fn sha256(text: &str) -> Vec<u8> {

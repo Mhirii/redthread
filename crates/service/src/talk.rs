@@ -2,7 +2,7 @@
 
 use jiff::Timestamp;
 use redthread_core::{
-    Actor, CampaignId, HistoryEntry, Message, MessageId, NodeId, OpError, Role, Target, Viewer,
+    CampaignId, HistoryEntry, Message, MessageId, NodeId, OpError, Role, Target, Viewer,
     check_message, has_card, history, visible_to,
 };
 use redthread_storage::StorageError;
@@ -37,7 +37,7 @@ impl Service {
         let message = Message {
             id,
             target: Target::Node(card),
-            actor: Actor::Person { user },
+            actor: context.actor(),
             at: redthread_core::Timestamp::from_millis(Timestamp::now().as_millisecond()),
             body,
         };

@@ -31,6 +31,8 @@ pub use objects::MemoryObjects;
 
 /// The address the servers under test believe they have.
 pub const PUBLIC_URL: &str = "http://test.localhost:4000";
+/// The version of MCP that the server is made for.
+pub const NEWEST_MCP: &str = "2026-07-28";
 pub const JWT_KEY: &str = "a key for tests only, nothing to protect";
 pub const PASSWORD: &str = "correct horse battery";
 /// How long the servers under test keep a banished project.
@@ -250,6 +252,11 @@ pub struct Client {
     pub user_agent: String,
     pub accept_encoding: Option<String>,
     pub cookies: BTreeMap<String, String>,
+    /// The token of an AI agent.
+    pub token: Option<String>,
+    pub host: String,
+    /// Sent as they are.
+    pub headers: Vec<(String, String)>,
 }
 
 impl Client {
@@ -261,7 +268,78 @@ impl Client {
             user_agent: CHROME.to_owned(),
             accept_encoding: None,
             cookies: BTreeMap::new(),
+            token: None,
+            host: "test.localhost:4000".to_owned(),
+            headers: Vec::new(),
         }
+    }
+
+    /// An AI agent, which is no browser: it has no cookies and sends no `Origin`.
+    pub fn agent(server: SocketAddr, token: &str) -> Self {
+        Self {
+            origin: None,
+            token: Some(token.to_owned()),
+            ..Self::new(server)
+        }
+    }
+
+    /// Creates a token as a person does on the sessions page. Gives its ID and the token.
+    pub async fn create_token(&mut self, name: &str, public_only: bool) -> (String, String) {
+        let body = serde_json::json!({ "name": name, "public_only": public_only });
+        let reply = self.send("POST", "/api/tokens", Some(body)).await;
+        assert_eq!(reply.status, 201, "{}", reply.body);
+        let created = reply.json();
+        let [id, token] = ["id", "token"].map(|key| created[key].as_str().unwrap().to_owned());
+        (id, token)
+    }
+
+    /// One message to `/mcp`, as a client of the newest spec sends it.
+    pub async fn mcp(&mut self, method: &str, mut params: Value) -> Reply {
+        let meta = "io.modelcontextprotocol";
+        params["_meta"] = serde_json::json!({
+            format!("{meta}/protocolVersion"): NEWEST_MCP,
+            format!("{meta}/clientInfo"): { "name": "test", "version": "1" },
+            format!("{meta}/clientCapabilities"): {},
+        });
+        let mut headers = vec![("Mcp-Method".to_owned(), method.to_owned())];
+        if let Some(name) = params["name"].as_str() {
+            headers.push(("Mcp-Name".to_owned(), name.to_owned()));
+        }
+        self.mcp_as(NEWEST_MCP, method, params, headers).await
+    }
+
+    /// The same for a client that speaks this version, with what it sends beside the message.
+    pub async fn mcp_as(
+        &mut self,
+        version: &str,
+        method: &str,
+        params: Value,
+        mut headers: Vec<(String, String)>,
+    ) -> Reply {
+        for (name, value) in [
+            ("Accept", "application/json, text/event-stream"),
+            ("MCP-Protocol-Version", version),
+        ] {
+            headers.push((name.to_owned(), value.to_owned()));
+        }
+        self.headers = headers;
+        let body =
+            serde_json::json!({ "jsonrpc": "2.0", "id": 1, "method": method, "params": params });
+        let reply = self.send("POST", "/mcp", Some(body)).await;
+        self.headers.clear();
+        reply
+    }
+
+    /// Calls a tool. Gives its answer, or the sentence that says why there is none.
+    pub async fn tool(&mut self, name: &str, arguments: Value) -> Result<Value, String> {
+        let params = serde_json::json!({ "name": name, "arguments": arguments });
+        let reply = self.mcp("tools/call", params).await;
+        assert_eq!(reply.status, 200, "{name}: {}", reply.body);
+        let result = reply.json()["result"].clone();
+        if result["isError"] == true {
+            return Err(result["content"][0]["text"].as_str().unwrap().to_owned());
+        }
+        Ok(result["structuredContent"].clone())
     }
 
     pub async fn get(&mut self, path: &str) -> Reply {
@@ -322,8 +400,9 @@ impl Client {
 
     async fn exchange(&mut self, method: &str, path: &str, body: &[u8]) -> (Reply, Vec<u8>) {
         let mut head = format!(
-            "{method} {path} HTTP/1.1\r\nHost: test.localhost:4000\r\nConnection: close\r\n\
+            "{method} {path} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n\
              User-Agent: {}\r\nX-Forwarded-For: {}\r\nContent-Length: {}\r\n",
+            self.host,
             self.user_agent,
             self.address,
             body.len()
@@ -333,6 +412,12 @@ impl Client {
         }
         if let Some(encodings) = &self.accept_encoding {
             head += &format!("Accept-Encoding: {encodings}\r\n");
+        }
+        if let Some(token) = &self.token {
+            head += &format!("Authorization: Bearer {token}\r\n");
+        }
+        for (name, value) in &self.headers {
+            head += &format!("{name}: {value}\r\n");
         }
         if let Some(origin) = &self.origin {
             head += &format!("Origin: {origin}\r\n");

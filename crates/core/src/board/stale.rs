@@ -58,6 +58,12 @@ impl Proposal {
         }
         found
     }
+
+    /// Everything it works on, also what it adds.
+    pub fn subjects(&self) -> Vec<Subject> {
+        let named = self.touches().into_iter().map(|(subject, _)| subject);
+        named.chain(self.ops.iter().filter_map(Op::adds)).collect()
+    }
 }
 
 impl Board {

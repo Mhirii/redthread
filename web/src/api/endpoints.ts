@@ -8,6 +8,7 @@ import type { ChangeBoard } from "../generated/ChangeBoard";
 import type { Changed } from "../generated/Changed";
 import type { ChangePassword } from "../generated/ChangePassword";
 import type { ChooseLabel } from "../generated/ChooseLabel";
+import type { CreatedToken } from "../generated/CreatedToken";
 import type { DescribeRun } from "../generated/DescribeRun";
 import type { FileSettings } from "../generated/FileSettings";
 import type { ListedRun } from "../generated/ListedRun";
@@ -15,6 +16,7 @@ import type { LoginRequest } from "../generated/LoginRequest";
 import type { Me } from "../generated/Me";
 import type { MovedEdges } from "../generated/analysis/MovedEdges";
 import type { NewName } from "../generated/NewName";
+import type { NewToken } from "../generated/NewToken";
 import type { NewUpload } from "../generated/NewUpload";
 import type { Project } from "../generated/Project";
 import type { ReadSla } from "../generated/ReadSla";
@@ -29,6 +31,7 @@ import type { SlaFile } from "../generated/SlaFile";
 import type { Slas } from "../generated/analysis/Slas";
 import type { StepOnBoard } from "../generated/StepOnBoard";
 import type { Stepped } from "../generated/Stepped";
+import type { TokenSettings } from "../generated/TokenSettings";
 import type { Unexplained } from "../generated/Unexplained";
 import type { Workspace } from "../generated/Workspace";
 import { type Client, read } from "./client";
@@ -71,6 +74,14 @@ export function createApi(client: Client) {
     sessions: async () => read<Session[]>(await client("GET", "/api/sessions")),
     revokeSession: (id: string) => client("POST", `/api/sessions/${of(id)}/revoke`),
     revokeOtherSessions: () => client("POST", "/api/sessions/revoke-others"),
+    /** The only answer that holds the token. */
+    createToken: async (name: string, publicOnly: boolean) =>
+      read<CreatedToken>(
+        await client("POST", "/api/tokens", { name, public_only: publicOnly } satisfies NewToken),
+      ),
+    letTokenApprove: (id: string, approve: boolean) =>
+      client("PUT", `/api/tokens/${of(id)}`, { approve } satisfies TokenSettings),
+    revokeToken: (id: string) => client("POST", `/api/tokens/${of(id)}/revoke`),
     workspaces: async () => read<Workspace[]>(await client("GET", "/api/workspaces")),
     projects: async () => read<Project[]>(await client("GET", "/api/projects")),
     project: async (id: string) => read<Project>(await client("GET", `/api/projects/${of(id)}`)),

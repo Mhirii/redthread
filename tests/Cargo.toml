@@ -51,6 +51,10 @@ name = "login"
 path = "login.rs"
 
 [[test]]
+name = "mcp"
+path = "mcp.rs"
+
+[[test]]
 name = "migrations"
 path = "migrations.rs"
 
@@ -99,6 +103,10 @@ name = "talk"
 path = "talk.rs"
 
 [[test]]
+name = "tokens"
+path = "tokens.rs"
+
+[[test]]
 name = "undo"
 path = "undo.rs"
 
@@ -110,6 +118,7 @@ path = "examples/open_board.rs"
 jiff.workspace = true
 redthread-api.workspace = true
 redthread-core.workspace = true
+redthread-mcp.workspace = true
 redthread-service.workspace = true
 redthread-storage.workspace = true
 serde_json.workspace = true

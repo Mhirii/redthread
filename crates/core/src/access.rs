@@ -87,6 +87,7 @@ pub(crate) use id;
 
 id!(UserId);
 id!(SessionId);
+id!(TokenId);
 id!(WorkspaceId);
 id!(ProjectId);
 
