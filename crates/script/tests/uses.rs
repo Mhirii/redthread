@@ -1,10 +1,8 @@
 //! What each request reads and sets, on small scripts and on the one that JMeter ran.
 
-mod common;
-
 use std::collections::BTreeMap;
 
-use common::{
+use crate::common::{
     arguments, code, controller, element, get, group, jmx, list, module, object, paths, read,
     regex, script, sent, text, texts,
 };

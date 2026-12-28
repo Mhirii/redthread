@@ -66,6 +66,7 @@ GitHub runs a short, cheap check. The slow work runs locally, so CI fits in half
 - A lint rule that refuses hex colours and arbitrary sizes in components
 - clippy on the whole workspace, all targets, warnings denied, `unwrap` denied outside tests
 - All Rust tests with nextest: units, proptest, insta snapshots, and every synthetic scenario
+- Each crate has one test program for the tests inside its code, and one for those in its `tests/` folder. A new file there needs a line in the `main.rs` beside it, or its tests never run. nextest starts a process for every test, so none sees what another leaves behind.
 - Uploads use an S3 in memory. The storage tests in the heavy set use real ones.
 - The auth test and the leak test
 - `tsc` strict and Vitest. The size of the front end is printed, and never fails

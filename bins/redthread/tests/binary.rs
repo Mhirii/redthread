@@ -1,12 +1,10 @@
 //! The real binary, as separate processes on a real Postgres.
 #![allow(clippy::unwrap_used, reason = "test helpers")]
 
-mod collector;
-
 use std::process::Stdio;
 use std::time::Duration;
 
-use collector::Collector;
+use crate::collector::Collector;
 use redthread_tests::{Client, JWT_KEY, PASSWORD, PUBLIC_URL, desk};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::{ConnectOptions, PgPool};

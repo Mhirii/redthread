@@ -1,5 +1,6 @@
 //! Just enough of an OTLP collector: it accepts every export and keeps the raw bytes.
 //! Protobuf writes text as it is, so the tests can search them.
+#![allow(clippy::unwrap_used, reason = "test helpers")]
 
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};

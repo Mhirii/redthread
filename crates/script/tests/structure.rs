@@ -1,10 +1,8 @@
 //! What a script runs, its load and its checks. Expected values are written by hand.
 
-mod common;
-
 use std::time::Duration;
 
-use common::*;
+use crate::common::*;
 use redthread_core::{
     Check, CheckedResults, Comparison, ElementKind, Expected, GroupLoad, LoadShape, Loops, OnError,
     Order, QueryLanguage, ResponsePart, Setting, Stage,

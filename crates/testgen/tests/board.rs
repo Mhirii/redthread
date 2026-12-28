@@ -1,5 +1,5 @@
 //! The board of the front end's demo is committed. To write it again:
-//! `REGENERATE_TYPES=1 cargo test -p redthread-testgen --test board`
+//! `REGENERATE_TYPES=1 cargo test -p redthread-testgen board::`
 #![allow(clippy::unwrap_used, reason = "test helpers")]
 
 use std::path::PathBuf;
@@ -20,7 +20,7 @@ fn the_committed_board_is_up_to_date() {
     assert!(
         std::fs::read_to_string(path).unwrap_or_default() == text,
         "web/src/generated/forty-incidents.json differs from what this crate writes.\n\
-         Run: REGENERATE_TYPES=1 cargo test -p redthread-testgen --test board"
+         Run: REGENERATE_TYPES=1 cargo test -p redthread-testgen board::"
     );
 }
 
