@@ -28,6 +28,10 @@ bytes_read: number, settings: import("./reading/ReadSettings").ReadSettings,
  */
 left_out: boolean, 
 /**
+ * Chosen by a person, when no script includes all the others.
+ */
+main_script: boolean, 
+/**
  * Once it is read or refused.
  */
 outcome: import("./reading/ReadOutcome").ReadOutcome | null, };

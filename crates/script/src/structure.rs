@@ -453,6 +453,20 @@ impl<'a> Builder<'a> {
     }
 }
 
+/// The names of the files that the Include Controllers of a script ask for, without their folders.
+pub fn included_files(jmx: &Jmx) -> Vec<String> {
+    let mut names = Vec::new();
+    let mut open: Vec<&Element> = jmx.elements.iter().collect();
+    while let Some(element) = open.pop() {
+        if class(element) == Class::Include && element.enabled {
+            let path = element.text("IncludeController.includepath");
+            names.extend(path.map(|path| file_name(path).to_owned()));
+        }
+        open.extend(&element.children);
+    }
+    names
+}
+
 /// The first test fragment, which is all that JMeter runs of an included file.
 fn fragment(elements: &[Element]) -> Option<&Element> {
     for element in elements {

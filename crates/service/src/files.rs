@@ -5,8 +5,8 @@ use std::time::Duration;
 use jiff::SignedDuration;
 use jiff::tz::TimeZone;
 use redthread_core::{
-    FileId, FileKind, FileState, ReadOutcome, ReadSettings, ReadingState, RunId, clean_name,
-    part_count, part_length,
+    FileId, FileKind, FileState, ReadOutcome, ReadSettings, ReadingState, RunId, ScriptRefusal,
+    clean_name, part_count, part_length,
 };
 use redthread_storage::{Bytes, FileRow, NewFile, ObjectError, Objects};
 use tracing::Instrument;
@@ -31,6 +31,14 @@ pub struct Files {
     pub jtl_limit: u64,
 }
 
+/// Whether the script results of a run are there.
+#[derive(Debug, PartialEq, Eq)]
+pub struct RunScript {
+    pub state: ReadingState,
+    /// Why there are none.
+    pub refusal: Option<ScriptRefusal>,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct File {
     pub id: FileId,
@@ -49,6 +57,8 @@ pub struct File {
     pub settings: ReadSettings,
     /// It stays stored, and counts for nothing.
     pub left_out: bool,
+    /// Chosen by a person, when no script includes all the others.
+    pub main_script: bool,
     pub outcome: Option<ReadOutcome>,
 }
 
@@ -74,6 +84,7 @@ impl From<FileRow> for File {
             bytes_read: row.bytes_read,
             settings: row.settings,
             left_out: row.left_out,
+            main_script: row.main_script,
             outcome: row.outcome,
         }
     }
@@ -83,7 +94,8 @@ impl From<FileRow> for File {
 pub struct Download {
     pub name: String,
     pub size: u64,
-    file: FileId,
+    /// Of the file or the run, for the log.
+    id: String,
     objects: Arc<dyn Objects>,
     key: String,
     first: Option<Bytes>,
@@ -120,7 +132,7 @@ impl Download {
         let data = match self.first.take() {
             Some(first) => first,
             None => self.read().await.inspect_err(|error| {
-                tracing::warn!(file = %self.file, %error, "a download broke off");
+                tracing::warn!(id = self.id, %error, "a download broke off");
             })?,
         };
         self.sent += data.len() as u64;
@@ -144,11 +156,21 @@ impl Service {
     }
 
     /// A run with its files, and what is still missing of each.
-    pub async fn run(&self, context: &AuthContext, run: RunId) -> Result<(Run, Vec<File>)> {
+    /// The script is `None` when the run has none.
+    pub async fn run(
+        &self,
+        context: &AuthContext,
+        run: RunId,
+    ) -> Result<(Run, Vec<File>, Option<RunScript>)> {
         self.require_run_role(context, run).await?;
         let found = self.store.run(run).await?.ok_or(ServiceError::NotFound)?;
         let files = self.store.files(run).await?;
-        Ok((found.into(), files.into_iter().map(File::from).collect()))
+        let script = self.store.script_state(run).await?.map(|found| RunScript {
+            state: found.state,
+            refusal: found.refusal,
+        });
+        let files = files.into_iter().map(File::from).collect();
+        Ok((found.into(), files, script))
     }
 
     pub async fn start_upload(
@@ -304,12 +326,13 @@ impl Service {
         file: FileId,
         settings: &ReadSettings,
         left_out: bool,
+        main_script: bool,
     ) -> Result<File> {
         self.require_file(context, file).await?;
         check_settings(settings)?;
         if !self
             .store
-            .set_read_settings(file, settings, left_out)
+            .set_read_settings(file, settings, left_out, main_script)
             .await?
         {
             return Err(ServiceError::NotFound);
@@ -317,6 +340,32 @@ impl Service {
         tracing::info!(user = %context.user(), %file, "read settings changed");
         let row = self.store.file(file).await?;
         Ok(row.ok_or(ServiceError::NotFound)?.into())
+    }
+
+    /// The script results of a run, as JSON. The last ones, also while newer ones are worked out.
+    pub async fn script_results(&self, context: &AuthContext, run: RunId) -> Result<Download> {
+        self.require_run_role(context, run).await?;
+        let objects = &self.files.objects;
+        // A newer answer can replace the object between the two questions.
+        for _ in 0..2 {
+            let found = self.store.script_state(run).await?;
+            let key = found.and_then(|found| found.object_key);
+            let key = key.ok_or(ServiceError::NotFound)?;
+            if let Some(size) = objects.size(&key).await? {
+                let mut download = Download {
+                    name: "script.json".to_owned(),
+                    size,
+                    id: run.to_string(),
+                    objects: Arc::clone(objects),
+                    key,
+                    first: None,
+                    sent: 0,
+                };
+                download.first = Some(download.read().await?);
+                return Ok(download);
+            }
+        }
+        Err(ServiceError::NotFound)
     }
 
     pub async fn download(&self, context: &AuthContext, file: FileId) -> Result<Download> {
@@ -327,7 +376,7 @@ impl Service {
         let mut download = Download {
             name: row.name,
             size: row.size,
-            file,
+            id: file.to_string(),
             objects: Arc::clone(&self.files.objects),
             key: row.object_key,
             first: None,

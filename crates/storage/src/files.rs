@@ -5,7 +5,7 @@ use redthread_core::{
 use sqlx::types::Json;
 use uuid::Uuid;
 
-use crate::{ReadingId, Result, StorageError, Store, queue};
+use crate::{ReadingId, Result, StorageError, Store, queue, scripts};
 
 #[derive(Debug)]
 pub struct NewFile<'a> {
@@ -39,6 +39,8 @@ pub struct FileRow {
     pub bytes_read: u64,
     pub settings: ReadSettings,
     pub left_out: bool,
+    /// Chosen by a person.
+    pub main_script: bool,
     pub outcome: Option<ReadOutcome>,
 }
 
@@ -67,6 +69,7 @@ struct Row {
     bytes_read: i64,
     read_settings: Json<ReadSettings>,
     left_out: bool,
+    main_script: bool,
     outcome: Option<Json<ReadOutcome>>,
 }
 
@@ -95,6 +98,7 @@ fn read(row: Row) -> Result<FileRow> {
         bytes_read: row.bytes_read.try_into().map_err(|_| broken())?,
         settings: row.read_settings.0,
         left_out: row.left_out,
+        main_script: row.main_script,
         outcome: row.outcome.map(|outcome| outcome.0),
     })
 }
@@ -102,7 +106,7 @@ fn read(row: Row) -> Result<FileRow> {
 /// One file (`$1`) or all those of a run (`$2`).
 const FILES: &str = "SELECT f.id, f.run_id, c.project_id, f.name, f.kind, f.size, f.injector,
             f.state, f.object_key, f.upload_id, f.reading, f.bytes_read, f.read_settings,
-            f.left_out, f.outcome,
+            f.left_out, f.main_script, f.outcome,
             ARRAY(SELECT number FROM file_parts
                   WHERE file_id = f.id AND tag IS NOT NULL ORDER BY number) AS parts
      FROM files f JOIN runs r ON r.id = f.run_id JOIN campaigns c ON c.id = r.campaign_id
@@ -239,6 +243,8 @@ impl Store {
                 SignedDuration::ZERO,
             )
             .await?;
+            // The script results are out of date until it is read.
+            scripts::file_changed(&mut transaction, id).await?;
             sqlx::query("DELETE FROM file_parts WHERE file_id = $1")
                 .bind(id)
                 .execute(&mut *transaction)

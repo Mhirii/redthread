@@ -1,6 +1,6 @@
 # 6. Projects, campaigns, runs, upload and parse results
 
-Status: approved. Pull request 1 is merged, pull request 2 is ready.
+Status: approved. Pull requests 1 and 2 are merged, 3 is ready.
 
 ## Goal
 
@@ -202,7 +202,7 @@ Done when:
 
 ### 5. Script results
 
-- A JTL is matched with the script of its run. When the script changes, its JTLs are read again.
+- A JTL is matched with the script of its run, by one job per run. When a file of the run changes, its JTLs are read again.
 - **Which script is the main one:** the one no other script includes. If several are left, the run says so and a person chooses, in the settings of a file.
 - **Included JMX files** are taken only from the files of the run, by file name. A missing one is listed with the element that asks for it.
 - **Stored per run:** the tree with matched and guessed rows per element, unmatched labels with their count and reason, load model, assertions, and from task 4 the variables, dependencies with their check, and script gaps. In S3 as one file, because its size goes from a few kB to many MB.
@@ -211,11 +211,11 @@ Done when:
 
 Done when:
 
-- [ ] For both scenarios, the answer of the route equals the truth `testgen` wrote: tree, counts per element, unmatched labels, dependencies.
-- [ ] The JTL first and the JMX second gives the same result as the other way round.
-- [ ] Two JTLs of two injectors give the sum of both.
-- [ ] A script with an included file gives the full tree with that file, and names the missing one without it.
-- [ ] A label such as `/x?token=abc` is stored without its token.
+- [x] For both scenarios, the answer of the route equals the truth `testgen` wrote: tree, counts per element, unmatched labels, dependencies.
+- [x] The JTL first and the JMX second gives the same result as the other way round.
+- [x] Two JTLs of two injectors give the sum of both.
+- [x] A script with an included file gives the full tree with that file, and names the missing one without it.
+- [x] A label such as `/x?token=abc` is stored without its token.
 
 ### 6. Pages for projects, campaigns and runs
 
@@ -496,6 +496,25 @@ QA on the real program found no failure in twenty kinds of files, killed and sto
 - **A copy of a refused file is read.** A copy of a file that was left out is still refused, because that one can count again at any time.
 - **Saving the settings of a failed file tries again,** also when nothing changed. A separate button needs no route of its own.
 - **The server also creates the queue's tables,** because it adds jobs before any worker has run.
+
+**Pull request 5**
+
+| Done when | Proven by |
+|---|---|
+| Both scenarios give the truth of `testgen` | `script_results.rs`: `both_scenarios_give_what_happened`. The dependencies are compared with the list written by hand in task 4. |
+| The order of the uploads changes nothing | `script_results.rs` |
+| Two JTLs give the sum of both | `script_results.rs`: `several_results_add_up` |
+| An included file completes the tree, and is named when missing | `script_results.rs`: `included_files_come_from_the_run` |
+| A label is stored without its token | `script_results.rs` |
+
+PLANTED5
+
+**Decided for Ahmed** while building:
+
+- **The results are read a second time** for the script, by a job of its own. Doing both at once would only work when the script comes first, and would read everything again whenever a script changes.
+- **While a new answer is worked out, the old one stays,** marked as waiting.
+- **At most 1,000 different unmatched labels** are listed, those with the most rows first. The rest is counted.
+- **A file that fails for good doesn't stop the others.** The answer then comes from the files that could be read.
 
 ## Noticed, not done
 

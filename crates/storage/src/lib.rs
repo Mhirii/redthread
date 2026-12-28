@@ -9,6 +9,7 @@ mod projects;
 pub mod queue;
 mod reading;
 mod s3;
+mod scripts;
 mod sessions;
 mod workspaces;
 
@@ -26,6 +27,7 @@ pub use objects::{ObjectError, ObjectWork, Objects};
 pub use projects::{NewProjectError, ProjectRow};
 pub use reading::{FinishedReading, ReadingId, ReadingRow};
 pub use s3::{BadS3Settings, S3, S3Settings};
+pub use scripts::{Matching, MatchingFile, MatchingId, ScriptState};
 pub use sessions::{NewSession, Rotation, SessionRow};
 pub use workspaces::{WorkspaceError, WorkspaceRow};
 

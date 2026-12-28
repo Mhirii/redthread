@@ -35,6 +35,10 @@ name = "reading"
 path = "reading.rs"
 
 [[test]]
+name = "script_results"
+path = "script_results.rs"
+
+[[test]]
 name = "roles"
 path = "roles.rs"
 

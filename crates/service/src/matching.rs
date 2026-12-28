@@ -1,0 +1,457 @@
+//! Works out what the script of a run and its results say together.
+
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::io::{Read, Seek};
+use std::sync::Arc;
+
+use redthread_core::{
+    CheckedDependency, DependencyCheck, ElementId, ElementRows, ElementVariables, FileId, FileKind,
+    PART_SIZE, ScriptProblem, ScriptProblemKind, ScriptRefusal, ScriptResults, Skipped,
+    UnmatchedLabel, UnmatchedReason, WithoutSource,
+};
+use redthread_ingest::jmx::{self, Jmx, clean_label};
+use redthread_ingest::{Error, jtl};
+use redthread_script::{
+    Checked, Checker, Dependencies, Labels, Match, Matcher, ProblemKind, Reason, Script,
+};
+use redthread_storage::{Bytes, Matching, MatchingFile, MatchingId, StorageError};
+use tracing::Instrument;
+use uuid::Uuid;
+
+use crate::operator::WorkerJobs;
+use crate::reading::{End, MOST_STARTS, Signals, Trouble, jtl_settings, wait_after};
+
+/// Different unmatched labels that are kept, as for one file.
+const MOST_LABELS: usize = 1_000;
+
+/// What a run gives, or why it gives nothing.
+type Answer = Result<ScriptResults, ScriptRefusal>;
+
+impl WorkerJobs {
+    pub(crate) async fn match_run(&self, id: MatchingId) -> Result<(), StorageError> {
+        let Some(matching) = self.store.begin_matching(id, MOST_STARTS).await? else {
+            return Ok(());
+        };
+        if matching.starts > MOST_STARTS {
+            tracing::error!(run = %id.run, "gave up a run that never came to an end");
+            return Ok(());
+        }
+        let unused = if matching.files.iter().any(|file| file.kind == FileKind::Jmx) {
+            tracing::info!(run = %id.run, files = matching.files.len(), "matching started");
+            let signals = Signals::default();
+            let work = self.match_and_keep(&matching, &signals);
+            let wanted = || self.store.matching_is_wanted(id);
+            match self.until_stopped(work, wanted, &signals).await? {
+                End::Outdated => return Ok(()),
+                End::Stopped => {
+                    tracing::info!(run = %id.run, "matching handed back");
+                    return self.store.hand_back_matching(id).await;
+                }
+                End::Done(Ok(kept)) => {
+                    let answer = kept.as_deref();
+                    let unused = self.store.finish_matching(id, answer).await?;
+                    let found = if kept.is_ok() {
+                        "results"
+                    } else {
+                        "no results"
+                    };
+                    tracing::info!(run = %id.run, found, "matching done");
+                    unused
+                }
+                End::Done(Err(trouble)) => {
+                    let wait = wait_after(matching.starts);
+                    if let Some(wait) = wait {
+                        let seconds = wait.as_secs();
+                        tracing::warn!(run = %id.run, error = %trouble, seconds, "a run is matched again later");
+                    } else {
+                        tracing::error!(run = %id.run, error = %trouble, "gave up matching a run");
+                    }
+                    return self.store.fail_matching(id, wait).await;
+                }
+            }
+        } else {
+            self.store.drop_matching(id).await?
+        };
+        if let Some(unused) = unused
+            && let Err(error) = self.objects.delete(&unused).await
+        {
+            tracing::warn!(run = %id.run, %error, "old script results are left in S3");
+        }
+        Ok(())
+    }
+
+    /// The key of the answer in S3.
+    async fn match_and_keep(
+        &self,
+        matching: &Matching,
+        signals: &Signals,
+    ) -> Result<Result<String, ScriptRefusal>, Trouble> {
+        let answer = match self.match_files(&matching.files, signals).await? {
+            Err(refusal) => return Ok(Err(refusal)),
+            Ok(answer) => answer,
+        };
+        let text = tokio::task::spawn_blocking(move || serde_json::to_vec(&answer)).await?;
+        // Only fails for types that JSON can't hold.
+        let text = Bytes::from(text.map_err(|_| Trouble::Panicked)?);
+        let run = matching.id.run;
+        let key = format!("{}/scripts/{run}/{}", matching.project, Uuid::new_v4());
+        let keeping = self.keep(&key, text);
+        keeping
+            .instrument(tracing::info_span!("store result"))
+            .await?;
+        Ok(Ok(key))
+    }
+
+    async fn keep(&self, key: &str, text: Bytes) -> Result<(), Trouble> {
+        let upload = self.objects.start(key).await?;
+        let size = usize::try_from(PART_SIZE).unwrap_or(usize::MAX);
+        let mut tags = Vec::new();
+        for (number, start) in (1..).zip((0..text.len()).step_by(size)) {
+            let part = text.slice(start..text.len().min(start + size));
+            let tag = self.objects.send_part(key, &upload, number, part).await?;
+            tags.push((number, tag));
+        }
+        self.objects.finish(key, &upload, &tags).await?;
+        Ok(())
+    }
+
+    async fn match_files(
+        &self,
+        files: &[MatchingFile],
+        signals: &Signals,
+    ) -> Result<Answer, Trouble> {
+        let mut scripts = Vec::new();
+        for file in files.iter().filter(|file| file.kind == FileKind::Jmx) {
+            let limits = self.reading.jmx;
+            let read = self.open(file, signals, move |input| jmx::read(input, &limits));
+            let jmx = read.await?;
+            scripts.push(ScriptFile {
+                id: file.id,
+                name: file.name.clone(),
+                chosen: file.main_script,
+                jmx,
+            });
+        }
+        let made = tokio::task::spawn_blocking(move || Model::new(scripts)).await?;
+        let model = match made {
+            Ok(model) => Arc::new(model),
+            Err(refusal) => return Ok(Err(refusal)),
+        };
+        let mut totals = Totals::default();
+        for file in files.iter().filter(|file| file.kind == FileKind::Jtl) {
+            let settings = jtl_settings(&file.settings, self.reading.jtl);
+            let model = Arc::clone(&model);
+            let read = self.open(file, signals, move |input| {
+                model.match_results(input, &settings)
+            });
+            totals.add(read.await?);
+        }
+        let answer = tokio::task::spawn_blocking(move || model.answer(totals)).await?;
+        Ok(Ok(answer))
+    }
+}
+
+struct ScriptFile {
+    id: FileId,
+    name: String,
+    chosen: bool,
+    jmx: Jmx,
+}
+
+/// The script of a run with everything it includes.
+struct Model {
+    main: FileId,
+    script: Script,
+    dependencies: Dependencies,
+}
+
+/// What the results of a run add up to.
+#[derive(Default)]
+struct Totals {
+    /// Matched and guessed rows.
+    rows: HashMap<ElementId, (u64, u64)>,
+    unmatched: BTreeMap<(String, UnmatchedReason), u64>,
+    unlisted: u64,
+    hidden: HashSet<ElementId>,
+    checks: Vec<DependencyCheck>,
+    skipped: BTreeMap<(ElementId, ElementId), u64>,
+    without_thread: u64,
+}
+
+impl Model {
+    fn new(mut scripts: Vec<ScriptFile>) -> Result<Self, ScriptRefusal> {
+        let at = main_script(&scripts)?;
+        let main = scripts.remove(at);
+        let included: Vec<(String, Jmx)> = scripts
+            .into_iter()
+            .map(|file| (unpacked(&file.name).to_owned(), file.jmx))
+            .collect();
+        let script = Script::new(&main.jmx, &included).map_err(|error| {
+            let script = main.id;
+            match error {
+                redthread_script::Error::RunsItself { line } => {
+                    ScriptRefusal::RunsItself { script, line }
+                }
+                redthread_script::Error::TooDeep { line, limit } => ScriptRefusal::TooDeep {
+                    script,
+                    line,
+                    limit: limit as u64,
+                },
+                redthread_script::Error::TooLarge => ScriptRefusal::TooLarge { script },
+            }
+        })?;
+        let dependencies = Dependencies::new(&script);
+        Ok(Self {
+            main: main.id,
+            script,
+            dependencies,
+        })
+    }
+
+    fn match_results(
+        &self,
+        input: impl Read + Seek,
+        settings: &jtl::Settings,
+    ) -> Result<Totals, Error> {
+        let mut matcher = Matcher::new(&self.script);
+        let mut checker = Checker::new(&self.script, &self.dependencies);
+        let mut totals = Totals::default();
+        let mut number = 0;
+        let mut count = |row, answer, checker: &mut Checker| {
+            match answer {
+                Match::Matched(element) => totals.rows.entry(element).or_default().0 += 1,
+                Match::Guessed(element) => totals.rows.entry(element).or_default().1 += 1,
+                Match::Unmatched(_) => {}
+            }
+            checker.answer(row, answer, &mut |_| {});
+        };
+        jtl::read(input, settings, |row| {
+            checker.row(number, row);
+            matcher.row(number, row, &mut |row, answer| {
+                count(row, answer, &mut checker)
+            });
+            number += 1;
+        })?;
+        let labels = matcher.finish(&mut |row, answer| count(row, answer, &mut checker));
+        let checked = checker.finish(&labels.hidden);
+        totals.add_file(labels, checked);
+        Ok(totals)
+    }
+
+    fn answer(&self, totals: Totals) -> ScriptResults {
+        let script = &self.script;
+        let mut hidden = totals.hidden;
+        hidden.retain(|element| !totals.rows.contains_key(element));
+        let mut unmatched: Vec<UnmatchedLabel> = totals
+            .unmatched
+            .into_iter()
+            .map(|((label, reason), rows)| UnmatchedLabel {
+                label,
+                reason,
+                rows,
+            })
+            .collect();
+        unmatched.sort_by_key(|label| Reverse(label.rows));
+        let cut = unmatched.split_off(unmatched.len().min(MOST_LABELS));
+        ScriptResults {
+            script: self.main,
+            elements: script
+                .elements
+                .iter()
+                .map(|element| {
+                    let (matched, guessed) =
+                        totals.rows.get(&element.id).copied().unwrap_or_default();
+                    ElementRows {
+                        element: element.clone(),
+                        matched,
+                        guessed,
+                    }
+                })
+                .collect(),
+            load: script.load.clone(),
+            assertions: script.assertions.clone(),
+            variables: variables(script),
+            dependencies: self
+                .dependencies
+                .list
+                .iter()
+                .enumerate()
+                .map(|(at, dependency)| {
+                    let counts = totals.checks.get(at).copied();
+                    let counts = counts.unwrap_or_else(|| DependencyCheck::new(dependency.id));
+                    let check = counts.result();
+                    CheckedDependency {
+                        dependency: dependency.clone(),
+                        counts,
+                        check,
+                        guess: dependency.is_guess(check),
+                    }
+                })
+                .collect(),
+            without_source: self
+                .dependencies
+                .without_source
+                .iter()
+                .map(|one| WithoutSource {
+                    element: one.element,
+                    variable: one.variable.clone(),
+                })
+                .collect(),
+            unfollowed: self.dependencies.left_out,
+            skipped: totals
+                .skipped
+                .into_iter()
+                .map(|((element, because_of), times)| Skipped {
+                    element,
+                    because_of,
+                    times,
+                })
+                .collect(),
+            unlisted: totals.unlisted + cut.iter().map(|label| label.rows).sum::<u64>(),
+            unmatched,
+            hidden: script
+                .elements
+                .iter()
+                .map(|element| element.id)
+                .filter(|id| hidden.contains(id))
+                .collect(),
+            without_thread: totals.without_thread,
+            gaps: script.gaps.clone(),
+            problems: script
+                .problems
+                .iter()
+                .map(|problem| ScriptProblem {
+                    element: problem.element,
+                    kind: match problem.kind {
+                        ProblemKind::MissingFile => ScriptProblemKind::MissingFile,
+                        ProblemKind::NoFragment => ScriptProblemKind::NoFragment,
+                        ProblemKind::MissingModule => ScriptProblemKind::MissingModule,
+                        ProblemKind::UnknownVariable => ScriptProblemKind::UnknownVariable,
+                    },
+                })
+                .collect(),
+        }
+    }
+}
+
+impl Totals {
+    fn add_file(&mut self, labels: Labels, checked: Checked) {
+        for one in labels.unmatched_labels {
+            let reason = match one.reason {
+                Reason::UnknownGroup => UnmatchedReason::UnknownGroup,
+                Reason::OtherGroup => UnmatchedReason::OtherGroup,
+                Reason::Disabled => UnmatchedReason::Disabled,
+                Reason::OtherKind => UnmatchedReason::OtherKind,
+                Reason::UnknownName => UnmatchedReason::UnknownName,
+                Reason::TooMuchWork => UnmatchedReason::TooMuchWork,
+            };
+            // Two labels can be the same without their credentials.
+            let label = (clean_label(&one.label), reason);
+            *self.unmatched.entry(label).or_default() += one.rows;
+        }
+        self.unlisted += labels.unlisted;
+        self.hidden.extend(labels.hidden);
+        self.checks = checked.checks;
+        for one in checked.skipped {
+            *self
+                .skipped
+                .entry((one.element, one.because_of))
+                .or_default() += one.times;
+        }
+        self.without_thread += checked.without_thread;
+    }
+
+    /// Adds the results of another file.
+    fn add(&mut self, other: Self) {
+        for (element, (matched, guessed)) in other.rows {
+            let own = self.rows.entry(element).or_default();
+            own.0 += matched;
+            own.1 += guessed;
+        }
+        for (label, rows) in other.unmatched {
+            *self.unmatched.entry(label).or_default() += rows;
+        }
+        for (pair, times) in other.skipped {
+            *self.skipped.entry(pair).or_default() += times;
+        }
+        if self.checks.is_empty() {
+            self.checks = other.checks;
+        } else {
+            for (own, other) in self.checks.iter_mut().zip(&other.checks) {
+                own.add(other);
+            }
+        }
+        self.unlisted += other.unlisted;
+        self.hidden.extend(other.hidden);
+        self.without_thread += other.without_thread;
+    }
+}
+
+/// The chosen one, or else the only one that no other script includes.
+fn main_script(scripts: &[ScriptFile]) -> Result<usize, ScriptRefusal> {
+    if let Some(at) = scripts.iter().position(|file| file.chosen) {
+        return Ok(at);
+    }
+    let included: Vec<HashSet<String>> = scripts
+        .iter()
+        .map(|file| {
+            let names = redthread_script::included_files(&file.jmx);
+            names.iter().map(|name| name.to_lowercase()).collect()
+        })
+        .collect();
+    let free: Vec<usize> = (0..scripts.len())
+        .filter(|at| {
+            let name = unpacked(&scripts[*at].name).to_lowercase();
+            let by_other =
+                |(other, names): (usize, &HashSet<String>)| other != *at && names.contains(&name);
+            !included.iter().enumerate().any(by_other)
+        })
+        .collect();
+    match *free {
+        [only] => Ok(only),
+        // In a circle, nobody is free.
+        [] => Err(ScriptRefusal::ChooseMain {
+            scripts: scripts.iter().map(|file| file.id).collect(),
+        }),
+        _ => Err(ScriptRefusal::ChooseMain {
+            scripts: free.iter().map(|at| scripts[*at].id).collect(),
+        }),
+    }
+}
+
+/// A script calls the file by the name it has without its packing.
+fn unpacked(name: &str) -> &str {
+    let end = name.len().saturating_sub(4);
+    match name.get(end..) {
+        Some(ending) if ending.eq_ignore_ascii_case(".zip") => &name[..end],
+        _ if name.to_ascii_lowercase().ends_with(".gz") => &name[..name.len() - 3],
+        _ => name,
+    }
+}
+
+fn variables(script: &Script) -> Vec<ElementVariables> {
+    script
+        .uses
+        .iter()
+        .map(|one| {
+            let mut reads: Vec<String> =
+                one.reads.iter().map(|read| read.variable.clone()).collect();
+            let mut sets: Vec<String> = one
+                .before
+                .iter()
+                .chain(&one.after)
+                .map(|set| set.variable.clone())
+                .collect();
+            for names in [&mut reads, &mut sets] {
+                names.sort_unstable();
+                names.dedup();
+            }
+            ElementVariables {
+                element: one.element,
+                reads,
+                sets,
+            }
+        })
+        .collect()
+}

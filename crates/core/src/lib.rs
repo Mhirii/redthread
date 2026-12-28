@@ -7,6 +7,7 @@ mod dependency;
 mod file;
 mod reading;
 mod script;
+mod script_results;
 mod time;
 #[cfg(test)]
 #[path = "../typescript.rs"]
@@ -28,5 +29,9 @@ pub use reading::{
 pub use script::{
     Assertion, Check, CheckedResults, Comparison, ElementKind, Expected, GroupLoad, LoadShape,
     Loops, OnError, Order, QueryLanguage, ResponsePart, ScriptElement, Setting, Stage,
+};
+pub use script_results::{
+    CheckedDependency, ElementRows, ElementVariables, ScriptProblem, ScriptProblemKind,
+    ScriptRefusal, ScriptResults, UnmatchedLabel, UnmatchedReason, WithoutSource,
 };
 pub use time::{EndBeforeStart, Millis, TimeWindow, Timestamp};

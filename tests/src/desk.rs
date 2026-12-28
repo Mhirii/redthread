@@ -93,11 +93,19 @@ impl Desk {
     }
 
     pub async fn set(&mut self, file: &str, settings: Value, left_out: bool) -> Value {
-        let body = json!({ "settings": settings, "left_out": left_out });
+        let body = json!({ "settings": settings, "left_out": left_out, "main_script": false });
         let path = format!("{file}/settings");
         let reply = self.editor.send("PUT", &path, Some(body)).await;
         assert_eq!(reply.status, 200, "{}", reply.body);
         reply.json()
+    }
+
+    /// Makes a script the main one.
+    pub async fn choose(&mut self, file: &str) {
+        let body = json!({ "settings": as_it_comes(), "left_out": false, "main_script": true });
+        let path = format!("{file}/settings");
+        let reply = self.editor.send("PUT", &path, Some(body)).await;
+        assert_eq!(reply.status, 200, "{}", reply.body);
     }
 
     pub async fn files(&mut self) -> Value {

@@ -128,8 +128,12 @@ async fn closed_routes_show_nothing_of_another_workspace(
                 let path = path.replace("{number}", "1");
                 same_as_unknown(&mut intruder, &method, &path, &file, None).await;
             }
+            ("GET", "/api/runs/{id}/script") => {
+                same_as_unknown(&mut intruder, &method, path, &run, None).await;
+            }
             ("PUT", "/api/files/{id}/settings") => {
-                let body = json!({ "settings": as_it_comes(), "left_out": true });
+                let body =
+                    json!({ "settings": as_it_comes(), "left_out": true, "main_script": false });
                 same_as_unknown(&mut intruder, &method, path, &file, Some(&body)).await;
             }
             ("PUT", "/api/runs/{id}") => {
