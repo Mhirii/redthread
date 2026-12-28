@@ -29,6 +29,9 @@ pub struct Link {
     pub visibility: Visibility<LinkContent>,
     /// Of the content below.
     pub verified: Option<Verification>,
+    /// Whether a person ever checked it, as they do before publishing. An edit or an undo doesn't
+    /// clear this, and an AI or algorithm can't remove the item any more.
+    pub was_checked: bool,
     pub content: LinkContent,
     /// When the content last changed.
     pub content_seq: Seq,
@@ -70,6 +73,7 @@ mod tests {
                 "verified": {"by": "00000000-0000-0000-0000-000000000002", "at": 2000}
             },
             "verified": null,
+            "was_checked": true,
             "content": {
                 "kind": "causes",
                 "rationale": "The pool ran out",
@@ -104,6 +108,7 @@ mod tests {
                 },
             },
             verified: None,
+            was_checked: true,
             content: LinkContent {
                 kind: LinkKind::Causes,
                 rationale: "The pool ran out".to_owned(),

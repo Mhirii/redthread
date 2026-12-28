@@ -481,14 +481,14 @@ Records are JSON. Op names and field names are fixed text and are never renamed 
 - Every record carries `format`, starting at 1. Any change to the format raises it, even a new optional field.
 - `read_record` upgrades older records as it reads them. Stored ones are never rewritten.
 - A record newer than the server knows is refused with a clear error. During an update, an old server would otherwise drop the new field in silence. So a release first learns to read a new format, and the next one writes it.
-- `crates/core/tests/format/v1.jsonl` holds one record per op and the board they give. It is never edited after the merge. A new format adds a file.
+- `crates/core/tests/format/v1.jsonl` holds one record per op and the board they give. It is never edited after the merge. A new format adds a file. It changed once after the merge, for `was_checked`, while nothing stored boards yet.
 - The stored board is only a copy. When its shape changes, it is rebuilt from the log.
 
 ## Acceptance criteria
 
 - [x] Replaying any valid log gives the same board as making the changes, also after a round trip through JSON.
 - [x] Undoing then redoing any sequence gives back the same board, apart from positions in the log.
-- [x] Undoing a batch gives back the board before it, when nothing in it was public.
+- [x] Undoing a batch gives back the board before it, when nothing in it was public, except that the board remembers a check.
 - [x] No undo or redo makes anything public.
 - [x] A refused batch changes nothing.
 - [x] After any sequence, every link has both its cards, every card its problem, everything public a verified version, and no public idea was published unconfirmed. Links only join allowed pairs, without circles among those everyone on the team sees.
@@ -597,6 +597,7 @@ Checked on 2026-12-28, on macOS. The tests are in `crates/core/tests/board/`, un
 | A proposal about something that is gone can only be decided by its author | Nobody can tell any more whether that was private |
 | An AI never replaces what a person entered, in any field, also by accepting. The card, the link's reason and the problem's name got marks for it. | Decided while building: the plan only named a time and a paragraph. One check on what an op replaced covers every op, in `entered.rs`. |
 | It can't change or remove a card or problem a person checked, remove anything public or added by a person, or move a card that was placed, either | `product.md` says so: never overwrites, moves or deletes what a person confirmed or entered |
+| `was_checked` on cards, links and problems, added after the merge | An AI could hide its own published link and then remove it. The board has to remember a check after an edit, a new measurement or an undo cleared it. |
 | An AI with `approve` can't accept time left out, nor confirm, reopen or remove a card when that changes which results count | The addition says a person sets it, because a client reads those numbers |
 | `Filled` has a value for algorithms | Otherwise a problem named by detection says an AI named it |
 | A proposal can't change something and then publish it | Nobody can have checked it, so it could never be accepted |
@@ -617,7 +618,6 @@ Checked on 2026-12-28, on macOS. The tests are in `crates/core/tests/board/`, un
 
 ## Noticed, not done
 
-- An AI with `approve` can still make its own published link internal and then remove it, or its own published card once new measurements or an accepted edit cleared the check. Undo brings either back as internal. Nothing a person wrote is lost.
 - An AI can add a note that the whole team sees, without asking. The plan only says that notes start private.
 - An algorithm may give a new problem a place. It then counts as placed by a person. Detection in task 10 should leave it empty.
 - `pipeline.md` says "internal by default, like everything else". Notes are the exception.

@@ -374,7 +374,7 @@ fn ai_keeps_the_reason_and_the_side_of_a_link() {
     }
     let suggestion = propose(1, campaign.board.seq(), vec![arrow]);
     campaign.try_do(&agent(ANA), vec![suggestion]).unwrap();
-    campaign.accept(&person(ANA), &[1]).unwrap();
+    campaign.accept(&agent(ANA), &[1]).unwrap();
     let id = LinkId(1);
     let reason = |text: &str| Op::EditLink {
         id,
@@ -900,4 +900,143 @@ fn the_same_value_twice_from_an_ai_is_not_a_persons() {
         unreachable!()
     };
     assert_eq!(time.unwrap().source, TimeSource::Data);
+}
+
+/// An AI may hide what a person published, and then still not remove it.
+#[test]
+fn ai_hides_but_never_removes_what_a_person_published() {
+    let arrow = ItemId::Link(LinkId(1));
+    let problem = ItemId::Problem(ProblemId(1));
+    let mut published = suggested();
+    by_ai_for_good(&mut published, link(1, 10, 11, LinkKind::Recurs));
+    let removals = [
+        (arrow, Op::RemoveLink { id: LinkId(1) }),
+        (node(10), Op::RemoveNode { id: NodeId(10) }),
+        (
+            problem,
+            Op::MergeProblems {
+                from: ProblemId(1),
+                into: ProblemId(2),
+            },
+        ),
+    ];
+    for (_, remove) in &removals {
+        by_ai(&published, remove.clone()).unwrap();
+    }
+    for item in [problem, node(10), node(11), arrow] {
+        let ops = vec![verify(item), publish(item)];
+        published.try_do(&person(ANA), ops).unwrap();
+    }
+    let refused = Err(OpError::EnteredByAPerson);
+    for (item, remove) in removals {
+        let mut campaign = published.clone();
+        assert_eq!(by_ai(&campaign, remove.clone()), refused, "{remove:?}");
+        for actor in [agent(ANA), person(ANA)] {
+            let mut campaign = campaign.clone();
+            let hide = level(item, Level::Internal);
+            campaign.try_do(&actor, vec![hide]).unwrap();
+            assert_eq!(by_ai(&campaign, remove.clone()), refused, "{remove:?}");
+        }
+        // In one suggestion.
+        let ops = vec![level(item, Level::Internal), remove.clone()];
+        let both = propose(1, campaign.board.seq(), ops);
+        campaign.try_do(&agent(ANA), vec![both]).unwrap();
+        assert_eq!(campaign.clone().accept(&agent(ANA), &[1]), refused);
+        campaign.accept(&person(ANA), &[1]).unwrap();
+    }
+}
+
+/// Accepting a link is its check, and that isn't lost when an AI changes its content.
+#[test]
+fn ai_removes_no_link_a_person_accepted_or_checked() {
+    let id = LinkId(1);
+    let arrow = link(1, 20, 30, LinkKind::About);
+    let side = Op::SetSide {
+        id,
+        side: Side::For,
+    };
+    let reason = Op::EditLink {
+        id,
+        rationale: "Same minute".to_owned(),
+    };
+    let remove = Op::RemoveLink { id };
+    // The link would go with its card.
+    let with_its_card = Op::RemoveNode { id: NodeId(20) };
+
+    let mut accepted_by_her = suggested();
+    let suggestion = propose(1, accepted_by_her.board.seq(), vec![arrow.clone()]);
+    accepted_by_her
+        .try_do(&agent(ANA), vec![suggestion])
+        .unwrap();
+    accepted_by_her.accept(&person(ANA), &[1]).unwrap();
+    let mut checked = suggested();
+    by_ai_for_good(&mut checked, arrow);
+    for op in [&remove, &with_its_card] {
+        by_ai(&checked, op.clone()).unwrap();
+    }
+    let check = vec![verify(ItemId::Link(id))];
+    checked.try_do(&person(ANA), check).unwrap();
+
+    for mut campaign in [accepted_by_her, checked] {
+        campaign.try_do(&agent(ANA), vec![side.clone()]).unwrap();
+        by_ai_for_good(&mut campaign, reason.clone());
+        assert_eq!(campaign.board.links()[&id].verified, None);
+        for op in [&remove, &with_its_card] {
+            let refused = Err(OpError::EnteredByAPerson);
+            assert_eq!(by_ai(&campaign, op.clone()), refused, "{op:?}");
+        }
+    }
+}
+
+/// Whatever happens to it later.
+#[test]
+fn what_was_checked_once_is_never_an_ais_to_remove() {
+    let card = Op::RemoveNode { id: NodeId(10) };
+    let merge = Op::MergeProblems {
+        from: ProblemId(1),
+        into: ProblemId(2),
+    };
+    let problem = ItemId::Problem(ProblemId(1));
+    let rename = Op::RenameProblem {
+        id: ProblemId(1),
+        name: "New".to_owned(),
+    };
+    let title = edit(Some("New"), None, 10);
+    for (item, change, remove) in [(node(10), title, card), (problem, rename, merge)] {
+        let mut checked = suggested();
+        // An AI's own card or problem, until a person checks it.
+        by_ai_for_good(&mut checked, change.clone());
+        by_ai(&checked, remove.clone()).unwrap();
+        let check = checked.try_do(&person(ANA), vec![verify(item)]).unwrap();
+
+        let mut undone = checked.clone();
+        undone.undo(ANA, check).unwrap();
+        let mut hidden = checked.clone();
+        hidden.try_do(&person(ANA), vec![publish(item)]).unwrap();
+        for campaign in [&mut checked, &mut hidden] {
+            // A person accepts an AI's text, which clears the check.
+            let suggestion = propose(1, campaign.board.seq(), vec![change.clone()]);
+            campaign.try_do(&agent(ANA), vec![suggestion]).unwrap();
+            campaign.accept(&person(ANA), &[1]).unwrap();
+        }
+        let hide = vec![level(item, Level::Internal)];
+        hidden.try_do(&agent(ANA), hide).unwrap();
+        for campaign in [undone, checked, hidden] {
+            assert_eq!(campaign.replayed(), campaign.board);
+            let refused = Err(OpError::EnteredByAPerson);
+            assert_eq!(by_ai(&campaign, remove.clone()), refused, "{remove:?}");
+            accepted(&campaign, &agent(ANA), &person(ANA), remove.clone()).unwrap();
+        }
+    }
+
+    // New measurements clear the check too.
+    let mut campaign = suggested();
+    campaign
+        .try_do(&person(ANA), vec![verify(node(10))])
+        .unwrap();
+    let measured = vec![findings(Some("p95"), None)];
+    campaign.try_do(&algorithm(None), measured).unwrap();
+    assert_eq!(campaign.board.nodes()[&NodeId(10)].verified, None);
+    let remove = Op::RemoveNode { id: NodeId(10) };
+    assert_eq!(by_ai(&campaign, remove), Err(OpError::EnteredByAPerson));
 }

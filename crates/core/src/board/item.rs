@@ -89,6 +89,9 @@ pub struct Problem {
     pub place: Option<Place>,
     pub visibility: Visibility<ProblemName>,
     pub verified: Option<Verification>,
+    /// Whether a person ever checked it, as they do before publishing. An edit or an undo doesn't
+    /// clear this, and an AI or algorithm can't remove the item any more.
+    pub was_checked: bool,
     /// When the name last changed.
     pub content_seq: Seq,
 }
@@ -122,6 +125,7 @@ pub(super) struct ItemState<'a, C> {
     pub content: &'a mut C,
     pub visibility: &'a mut Visibility<C>,
     pub verified: &'a mut Option<Verification>,
+    pub was_checked: &'a mut bool,
     pub content_seq: &'a mut Seq,
 }
 
@@ -163,6 +167,7 @@ impl BoardItem for Problem {
             content: &mut self.name,
             visibility: &mut self.visibility,
             verified: &mut self.verified,
+            was_checked: &mut self.was_checked,
             content_seq: &mut self.content_seq,
         }
     }
@@ -185,6 +190,7 @@ impl BoardItem for Node {
             content: &mut self.content,
             visibility: &mut self.visibility,
             verified: &mut self.verified,
+            was_checked: &mut self.was_checked,
             content_seq: &mut self.content_seq,
         }
     }
@@ -207,6 +213,7 @@ impl BoardItem for Link {
             content: &mut self.content,
             visibility: &mut self.visibility,
             verified: &mut self.verified,
+            was_checked: &mut self.was_checked,
             content_seq: &mut self.content_seq,
         }
     }

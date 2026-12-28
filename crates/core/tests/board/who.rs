@@ -97,7 +97,7 @@ fn ready() -> Campaign {
     let arrow = vec![link(1, 20, 30, LinkKind::About)];
     let suggestion = propose(101, campaign.board.seq(), arrow);
     campaign.try_do(&agent(ANA), vec![suggestion]).unwrap();
-    campaign.accept(&person(ANA), &[101]).unwrap();
+    campaign.accept(&agent(ANA), &[101]).unwrap();
     let ops = vec![
         Op::Verify { item: node(80) },
         propose(1, campaign.board.seq(), vec![retitle(11, "New")]),

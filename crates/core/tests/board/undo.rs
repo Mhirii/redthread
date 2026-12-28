@@ -3,7 +3,7 @@
 use redthread_core::*;
 
 use crate::help::*;
-use crate::rules::full;
+use crate::rules::{full, suggested};
 
 fn remove(id: u128) -> Op {
     Op::RemoveNode { id: NodeId(id) }
@@ -536,4 +536,22 @@ fn undoing_a_check_can_be_redone() {
     campaign.undo(ANA, undone).unwrap();
     assert!(before.is_some());
     assert_eq!(checked(&campaign), before);
+}
+
+/// What the first batch replaced doesn't say that it was checked since.
+#[test]
+fn after_a_redo_only_the_redo_can_be_undone() {
+    let mut campaign = suggested();
+    let removed = campaign.try_do(&person(ANA), vec![remove(10)]).unwrap();
+    let back = campaign.undo(ANA, removed).unwrap();
+    let check = campaign
+        .try_do(&person(BEN), vec![verify(node(10))])
+        .unwrap();
+    campaign.undo(BEN, check).unwrap();
+    let again = campaign.undo(ANA, back).unwrap();
+    let old = campaign.clone().undo(ANA, removed);
+    assert_eq!(old, Err(UndoError::AlreadyUndone));
+    assert_eq!(next_undo(&campaign.log, ANA), Some(again));
+    campaign.undo(ANA, again).unwrap();
+    assert!(campaign.board.nodes()[&NodeId(10)].was_checked);
 }

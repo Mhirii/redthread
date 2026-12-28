@@ -108,6 +108,7 @@ impl Entry<'_> {
                     place: *place,
                     visibility: Visibility::Internal,
                     verified: None,
+                    was_checked: false,
                     content_seq: self.seq,
                 };
                 vec![self.put_problem(board, *id, Some(problem))]
@@ -153,6 +154,7 @@ impl Entry<'_> {
                     home: *home,
                     visibility: self.visibility(level.unwrap_or(Level::Internal), self.actor)?,
                     verified: None,
+                    was_checked: false,
                     content: content.clone(),
                     content_seq: self.seq,
                 };
@@ -211,6 +213,7 @@ impl Entry<'_> {
                     to: *to,
                     visibility: self.visibility(*level, self.actor)?,
                     verified: self.verification(),
+                    was_checked: self.verification().is_some(),
                     content: content.clone(),
                     content_seq: self.seq,
                 };
@@ -489,6 +492,7 @@ impl Entry<'_> {
         let new = self.verification().ok_or(self.damaged())?;
         let state = items.get_mut(&id).ok_or(self.damaged())?.state();
         let was = state.verified.replace(new);
+        *state.was_checked = true;
         if let Visibility::Public { shown, verified } = state.visibility {
             shown.clone_from(state.content);
             *verified = new;
