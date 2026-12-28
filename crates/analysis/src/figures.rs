@@ -14,11 +14,13 @@ use crate::{Error, Run};
 /// How numbers are worked out. Tools disagree on percentiles, so a campaign chooses one.
 pub trait Method {
     /// The figures of everything that has samples in this part of the run, which grows to whole
-    /// buckets of 10 s. A sample belongs to where it starts.
+    /// buckets of 10 s. A sample belongs to where it starts. What starts in `left_out` doesn't
+    /// count, nor does that time. It is on whole buckets, and none of it is there twice.
     fn figures(
         &self,
         run: &Run,
         part: TimeWindow,
+        left_out: &[TimeWindow],
         percentiles: &[Percentile],
     ) -> impl Future<Output = Result<Vec<Figures>, Error>> + Send;
 }
@@ -28,26 +30,42 @@ pub trait Method {
 #[derive(Debug, Clone, Copy)]
 pub struct DefaultMethod;
 
-const QUERY: &str = "
-    SELECT kind, element, label, elapsed, sum(samples) AS samples, sum(failures) AS failures
-    FROM counts
-    WHERE bucket >= $start AND bucket < $end
-    GROUP BY kind, element, label, elapsed
-    ORDER BY kind, element, label, elapsed";
+/// `left_out` is how many times are left out, from `$from0` to `$until0` and so on.
+fn query(left_out: usize) -> String {
+    let but = (0..left_out).map(|at| format!(" AND (bucket < $from{at} OR bucket >= $until{at})"));
+    let but: String = but.collect();
+    format!(
+        "SELECT kind, element, label, elapsed, sum(samples) AS samples, sum(failures) AS failures
+         FROM counts
+         WHERE bucket >= $start AND bucket < $end{but}
+         GROUP BY kind, element, label, elapsed
+         ORDER BY kind, element, label, elapsed"
+    )
+}
 
 impl Method for DefaultMethod {
     async fn figures(
         &self,
         run: &Run,
         part: TimeWindow,
+        left_out: &[TimeWindow],
         percentiles: &[Percentile],
     ) -> Result<Vec<Figures>, Error> {
         let start = down_to_bucket(part.start().as_millis());
         let end = up_to_bucket(part.end().as_millis());
         let at = |time| ScalarValue::TimestampMillisecond(Some(time), Some("UTC".into()));
-        let values = vec![("start", at(start)), ("end", at(end))];
-        let table = run.context.sql(QUERY).await?.with_param_values(values)?;
-        let length = length(run, start, end);
+        let mut values = vec![("start".to_owned(), at(start)), ("end".to_owned(), at(end))];
+        for (nth, one) in left_out.iter().enumerate() {
+            values.push((format!("from{nth}"), at(one.start().as_millis())));
+            values.push((format!("until{nth}"), at(one.end().as_millis())));
+        }
+        let table = run.context.sql(&query(left_out.len())).await?;
+        let table = table.with_param_values(values)?;
+        let without = left_out.iter().map(|one| {
+            let (from, until) = (one.start().as_millis(), one.end().as_millis());
+            length(run, start.max(from), end.min(until)).0
+        });
+        let length = Millis(length(run, start, end).0.saturating_sub(without.sum()));
         let mut figures = Vec::new();
         let mut open: Option<Counted> = None;
         for batch in table.collect().await? {
@@ -117,7 +135,7 @@ fn count(column: &Int64Array, row: usize) -> u64 {
     u64::try_from(column.value(row)).unwrap_or(0)
 }
 
-/// The time between the two in which the test ran.
+/// The time between the two in which the test ran. 0 when the end comes first.
 fn length(run: &Run, start: i64, end: i64) -> Millis {
     let Some(span) = run.span() else {
         return Millis(0);

@@ -10,20 +10,22 @@ use redthread_core::{
 };
 use redthread_script::Script;
 
+use crate::left_out::{is_left_out, left_out};
 use crate::run::{BUCKET, down_to_bucket, up_to_bucket};
 use crate::slas::inside_actions;
 use crate::{DefaultMethod, Error, Method, Run};
 
 /// The version of our calculation. It grows with every change that can give other rows or another
 /// result for the same files.
-pub const CALCULATION: i32 = 5;
+pub const CALCULATION: i32 = 6;
 
 const PERCENTILES: [Percentile; 2] = [Percentile::P90, Percentile::P95];
 
 impl Run {
     /// `grouped_by` says whether `script` is the one of the run, or an empty one. Without limits,
     /// it stops after the figures. Everything goes by the edges that a person moved, when they fit
-    /// the guess. The comparison with the baseline is left to the caller.
+    /// the guess. The comparison with the baseline is left to the caller. Only the figures and the
+    /// verdicts go without the time in `windows`.
     pub async fn result(
         &self,
         script: &Script,
@@ -31,6 +33,7 @@ impl Run {
         cascades: &Cascades,
         slas: Option<&Slas>,
         edges: Option<&MovedEdges>,
+        windows: &[TimeWindow],
     ) -> Result<AnalysisResult, Error> {
         let (guess, moved) = self.phases_with(script, edges).await?;
         let edges = if moved.is_some() {
@@ -39,20 +42,38 @@ impl Run {
             Edges::Guessed
         };
         let phases = moved.unwrap_or_else(|| guess.phases.clone());
+        let left_out = left_out(windows, &phases);
         let from_outside = from_outside(script, cascades);
         let mut measured = Vec::new();
         for &phase in &phases {
-            let figures = self.all_figures(phase.window, &from_outside).await?;
+            let figures = self.all_figures(phase.window, &left_out, &from_outside);
+            let figures = figures.await?;
             measured.push(MeasuredPhase { phase, figures });
         }
         let figures = match self.span() {
-            Some(span) => self.all_figures(span, &from_outside).await?,
+            Some(span) => self.all_figures(span, &left_out, &from_outside).await?,
             None => Vec::new(),
         };
+        // What only ran in the time that is left out still needs its name.
+        let everything = match self.span() {
+            Some(span) if !left_out.is_empty() => {
+                Some(self.all_figures(span, &[], &from_outside).await?)
+            }
+            _ => None,
+        };
+        let everything = everything.as_ref().unwrap_or(&figures);
         let judged = match slas {
             Some(slas) => {
-                let verdicts = self.verdicts(script, slas, &DefaultMethod, &phases).await?;
-                let detected = self.incidents(script, slas, &phases, cascades, &verdicts);
+                let method = &DefaultMethod;
+                let verdicts = self.verdicts(script, slas, method, &phases, &left_out);
+                let verdicts = verdicts.await?;
+                let of_everything = if left_out.is_empty() {
+                    None
+                } else {
+                    Some(self.verdicts(script, slas, method, &phases, &[]).await?)
+                };
+                let of_everything = of_everything.as_ref().unwrap_or(&verdicts);
+                let detected = self.incidents(script, slas, &phases, cascades, of_everything);
                 Some(Judged {
                     detected: detected.await?,
                     verdicts,
@@ -64,17 +85,19 @@ impl Run {
         let worst = judged.as_ref().and_then(|one| worst(&one.verdicts));
         let worst = worst.map(SampleOf::Element);
         let worst = figures.iter().find(|one| Some(&one.of) == worst.as_ref());
-        let main = match worst.or_else(|| main_action(&figures)) {
+        let main = match worst.or_else(|| main_action(&figures).or_else(|| main_action(everything)))
+        {
             Some(main) => Some(self.main(main).await?),
             None => None,
         };
         Ok(AnalysisResult {
             grouped_by,
             source: guess.source,
-            elements: elements(script, &figures, judged.as_ref()),
+            elements: elements(script, everything, judged.as_ref()),
             phases: measured,
             edges,
             guess: guess.phases,
+            left_out,
             figures,
             main,
             judged,
@@ -85,15 +108,19 @@ impl Run {
     async fn all_figures(
         &self,
         part: TimeWindow,
+        left_out: &[TimeWindow],
         from_outside: &[Attributed],
     ) -> Result<Vec<Figures>, Error> {
-        let mut figures = DefaultMethod.figures(self, part, &PERCENTILES).await?;
+        let mut figures = DefaultMethod
+            .figures(self, part, left_out, &PERCENTILES)
+            .await?;
         // The same buckets as those of the figures.
         let start = down_to_bucket(part.start().as_millis());
         let end = up_to_bucket(part.end().as_millis());
         let mut consequences: HashMap<ElementId, u64> = HashMap::new();
         for one in from_outside {
-            if (start..end).contains(&one.at.as_millis()) {
+            let is_inside = (start..end).contains(&one.at.as_millis());
+            if is_inside && !is_left_out(left_out, one.at) {
                 *consequences.entry(one.element).or_default() += one.failures;
             }
         }

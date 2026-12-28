@@ -18,6 +18,8 @@ Known gaps left for later, one line each.
 
 ## Detection
 
+- **An action that only ran in time that is left out** (`crates/analysis/src/slas.rs`): the page says that the results have nothing about it.
+
 ## Upload and storage
 
 ## Security

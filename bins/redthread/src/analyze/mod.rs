@@ -190,7 +190,7 @@ async fn findings<'a>(
     let run = run.map_err(failed)?;
     let apart = run.has_a_gap_between_files().await.map_err(failed)?;
     let phases = run.phases(script).await.map_err(failed)?;
-    let verdicts = run.verdicts(script, slas, &DefaultMethod, &phases.phases);
+    let verdicts = run.verdicts(script, slas, &DefaultMethod, &phases.phases, &[]);
     let verdicts = verdicts.await.map_err(failed)?;
     let needs = path("needs");
     let cascades = run.cascades(script, &dependencies, &needs, &read).await;
@@ -198,7 +198,7 @@ async fn findings<'a>(
     let detected = run.incidents(script, slas, &phases.phases, &cascades, &verdicts);
     let detected = detected.await.map_err(failed)?;
     let summary = if is_compared {
-        let summary = run.summary(script, &phases.phases, &cascades).await;
+        let summary = run.summary(script, &phases.phases, &cascades, &[]).await;
         Some(summary.map_err(failed)?)
     } else {
         None

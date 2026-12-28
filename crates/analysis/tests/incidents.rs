@@ -54,11 +54,11 @@ async fn found(script: &[u8], results: &[u8], slas: &str) -> Found {
     let cascades = run.cascades(&script, &dependencies, &needs, &files).await;
     let cascades = cascades.expect("the cascades");
     let slas = read_slas(slas).expect("the limits are read");
-    let verdicts = run.verdicts(&script, &slas, &DefaultMethod, &phases);
+    let verdicts = run.verdicts(&script, &slas, &DefaultMethod, &phases, &[]);
     let verdicts = verdicts.await.expect("the verdicts");
     let detected = run.incidents(&script, &slas, &phases, &cascades, &verdicts);
     let detected = detected.await.expect("the incidents");
-    let summary = run.summary(&script, &phases, &cascades).await;
+    let summary = run.summary(&script, &phases, &cascades, &[]).await;
     let mut paths: HashMap<ElementId, String> = HashMap::new();
     for one in &script.elements {
         let around = one.parent.map(|parent| format!("{} > ", paths[&parent]));

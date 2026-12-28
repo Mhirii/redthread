@@ -40,6 +40,10 @@ impl<T> Visibility<T> {
         }
     }
 
+    pub(super) fn is_private(&self) -> bool {
+        matches!(self, Self::Private { .. })
+    }
+
     pub(super) fn is_public(&self) -> bool {
         matches!(self, Self::Public { .. })
     }

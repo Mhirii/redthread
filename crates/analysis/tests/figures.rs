@@ -136,7 +136,7 @@ async fn figures(
     .await
     .expect("the run should be opened");
     let figures = DefaultMethod
-        .figures(&run, part.or(run.span()).expect("a run"), percentiles)
+        .figures(&run, part.or(run.span()).expect("a run"), &[], percentiles)
         .await
         .expect("the figures should be worked out");
     let number = figures.len();

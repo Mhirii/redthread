@@ -8,6 +8,7 @@ import type { MeasuredPhase } from "./MeasuredPhase";
 import type { NamedElement } from "./NamedElement";
 import type { Phase } from "./Phase";
 import type { PhaseSource } from "./PhaseSource";
+import type { TimeWindow } from "./TimeWindow";
 
 /**
  * What the analysis of a run shows. It is stored, so a new field needs a default for older ones.
@@ -25,6 +26,12 @@ phases: Array<MeasuredPhase>, edges: Edges,
  * The phases as they were guessed. The same ones, unless a person moved their edges.
  */
 guess: Array<Phase>, 
+/**
+ * The time that doesn't count in the figures, the verdicts and what differs from the baseline,
+ * because the board says so. In the order of time, on whole buckets of 10 s, and never in the
+ * ramp-up. What is detected still goes by all of the run.
+ */
+left_out: Array<TimeWindow>, 
 /**
  * Of the whole run.
  */

@@ -340,6 +340,16 @@ One session: 1 to 10. Two sessions: the second takes 5 while the first builds 1 
 | Where the page puts the edges | `web/src/ui/movedEdges.test.ts` |
 | The demo | `web/e2e/ready-run.spec.mjs`, as before |
 
+**Section 10, time left out.** The tests are written but have not run yet, so nothing is ticked.
+
+| Done when | Tests |
+|---|---|
+| A confirmed card changes the verdict, and undoing brings the old one back. The incidents stay, and a result with the other time comes too late. | `a_confirmed_card_leaves_time_out_until_it_is_undone` in `tests/analyses.rs` |
+| A private card changes nothing. Time left out of the baseline compares the others again, with the same incidents. | `time_left_out_of_the_baseline_changes_no_incident` in `tests/analyses.rs` |
+| A window over the ramp-up | The same test, and `whole_buckets_after_the_ramp_up_are_left_out` in `crates/analysis/src/left_out.rs` |
+| An AI can't make such a card private | `ai_never_makes_time_left_out_private` in `crates/core/tests/board/entered.rs` |
+| The shading and the sentence | "time that is left out is shaded, and the page says how much" in `web/src/ui/readResult.test.tsx` |
+
 ## Noticed, not done
 
 - **A killed worker leaves its folder** `redthread-analysis-…` in `TEMP_FOLDER`. In a container it goes away with the container.

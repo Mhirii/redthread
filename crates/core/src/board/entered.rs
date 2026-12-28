@@ -1,13 +1,13 @@
 //! What a person wrote or filled in, field by field. An AI can't replace any of it.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
     Actor, Answer, BeforeAfter, Board, CardRole, Consequence, EvidenceContent, Field, Filled,
-    FixStatus, HypothesisStatus, LeftOut, Link, Measured, Node, NodeContent, NodeKind, Op, Part,
-    Problem, ProblemName, RunId, Stamp, Stroke, TimeSource,
+    FixStatus, HypothesisStatus, LeftOut, Level, Link, Measured, Node, NodeContent, NodeKind, Op,
+    Part, Problem, ProblemName, RunId, Stamp, Stroke, TimeSource,
 };
-use crate::UserId;
+use crate::{TimeWindow, UserId};
 
 /// What is in a field.
 #[derive(PartialEq)]
@@ -307,17 +307,39 @@ pub(super) fn changes_what_was_checked(part: &Part) -> bool {
     )
 }
 
-/// Whether an op changed which results count: a card with time left out was confirmed, reopened or
-/// removed.
+impl Node {
+    /// The results that don't count because of this card. A private one leaves nothing out, or
+    /// nobody else could see why the numbers changed.
+    fn left_out(&self) -> Option<LeftOut> {
+        let left_out = self.content.kind.left_out();
+        left_out.filter(|_| !self.visibility.is_private())
+    }
+}
+
+impl Board {
+    /// The time that doesn't count in each run, as the cards say it.
+    pub fn left_out(&self) -> BTreeMap<RunId, BTreeSet<TimeWindow>> {
+        let mut runs: BTreeMap<RunId, BTreeSet<TimeWindow>> = BTreeMap::new();
+        for one in self.nodes.values().filter_map(Node::left_out) {
+            runs.entry(one.run).or_default().insert(one.window);
+        }
+        runs
+    }
+}
+
+/// Whether an op changed which results count: a card with time left out was confirmed, reopened,
+/// removed, made private or shown to the team.
 pub(super) fn changes_left_out(now: &Board, part: &Part) -> bool {
+    let left_out = |id| now.nodes.get(id).and_then(Node::left_out);
     match part {
-        Part::Node { was, .. } => {
-            (was.as_ref()).is_some_and(|node| node.content.kind.left_out().is_some())
-        }
-        Part::NodeContent { id, was, .. } => {
-            let node = now.nodes.get(id);
-            node.and_then(|node| node.content.kind.left_out()) != was.kind.left_out()
-        }
+        Part::Node { id, was } => was.as_ref().and_then(|node| node.left_out()) != left_out(id),
+        Part::NodeContent { id, was, .. } => now.nodes.get(id).is_some_and(|node| {
+            !node.visibility.is_private() && node.content.kind.left_out() != was.kind.left_out()
+        }),
+        Part::NodeLevel { id, was } => now.nodes.get(id).is_some_and(|node| {
+            let was_private = *was == Level::Private;
+            was_private != node.visibility.is_private() && node.content.kind.left_out().is_some()
+        }),
         _ => false,
     }
 }

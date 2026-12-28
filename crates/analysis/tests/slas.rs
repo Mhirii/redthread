@@ -48,7 +48,7 @@ async fn found(script: &[u8], results: &[u8], slas: &str) -> Found {
     let run = run.expect("the run is opened");
     let phases = run.phases(&script).await.expect("the phases");
     let slas = read_slas(slas).expect("the limits are read");
-    let slas = run.verdicts(&script, &slas, &DefaultMethod, &phases.phases);
+    let slas = run.verdicts(&script, &slas, &DefaultMethod, &phases.phases, &[]);
     let slas = slas.await.expect("the verdicts");
     let mut paths: HashMap<ElementId, String> = HashMap::new();
     for one in &script.elements {

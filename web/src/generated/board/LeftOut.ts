@@ -3,6 +3,6 @@ import type { RunId } from "./RunId";
 import type { TimeWindow } from "./TimeWindow";
 
 /**
- * Results that can't be trusted. Counts only while the card is confirmed.
+ * Results that can't be trusted. Counts only while the card is confirmed and not private.
  */
 export type LeftOut = { run: RunId, window: TimeWindow, };

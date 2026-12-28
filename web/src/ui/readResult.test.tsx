@@ -97,6 +97,22 @@ test("the numbers of a phase are those of the server", () => {
   expect(shown).toContain("1 of 1");
 });
 
+test("time that is left out is shaded, and the page says how much", () => {
+  const start = stressResult.guess[0]?.window.start ?? 0;
+  const minute = 60_000;
+  const leftOut = [{ start: start + 4 * minute, end: start + 5 * minute + 30_000 }];
+  const page = <RunResults result={{ ...stressResult, left_out: leftOut }} limits={null} />;
+  const said = lines(page).find((line) => line.includes("count in these numbers"));
+  expect(said).toContain("1:30 of 20:00");
+  expect(said).toContain("14:04:00 to 14:05:30");
+  // 4 of 20 minutes in.
+  const shade = /bg-ink-muted[^>]*left:20.00%;width:7.50%/u;
+  expect(renderToStaticMarkup(page)).toMatch(shade);
+  const whole = <RunResults result={stressResult} limits={null} />;
+  expect(renderToStaticMarkup(whole)).not.toMatch(shade);
+  expect(lines(whole).join(" ")).not.toContain("count in these numbers");
+});
+
 test("every broken limit is said, and what couldn't be checked", () => {
   const shown = lines(<SlaBars result={stressResult} />);
   expect(shown).toContain(

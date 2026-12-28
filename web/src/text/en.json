@@ -367,6 +367,8 @@
         "many": "{count} users"
       },
       "tooFew": "too few to say",
+      "leftOut": "{time} of {all} minutes don't count in these numbers, because a confirmed card on the board says so: {when}. Problems are still looked for in all of the run.",
+      "span": "{start} to {end}",
       "notes": {
         "label": "Slower, but no problem",
         "kinds": {

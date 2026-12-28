@@ -44,13 +44,14 @@ const whole = ({ guesses, chosen, dependencies, ...others }: ScriptResults): Scr
   dependencies: dependencies.map((one) => ({ ...one, said: one.said ?? null })),
 });
 
-/** The same for results from before the edges of the phases could be moved. */
-const withGuess = ({ result, ...others }: RunAnalysis): RunAnalysis => ({
+/** The same for results from before the edges of the phases could be moved, or time left out. */
+const withAll = ({ result, ...others }: RunAnalysis): RunAnalysis => ({
   ...others,
   result: result && {
     ...result,
     edges: result.edges ?? "guessed",
     guess: result.guess ?? result.phases.map(({ phase }) => phase),
+    left_out: result.left_out ?? [],
   },
 });
 
@@ -89,7 +90,7 @@ export function createApi(client: Client) {
     createRun: async (campaign: string, body: DescribeRun) =>
       read<Run>(await client("POST", `/api/campaigns/${of(campaign)}/runs`, body)),
     analysis: async (run: string) =>
-      withGuess(await read<RunAnalysis>(await client("GET", `/api/runs/${of(run)}/analysis`))),
+      withAll(await read<RunAnalysis>(await client("GET", `/api/runs/${of(run)}/analysis`))),
     movePhases: (run: string, body: MovedEdges) =>
       client("PUT", `/api/runs/${of(run)}/phases`, body),
     /** Goes back to the guess. */

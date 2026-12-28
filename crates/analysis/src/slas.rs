@@ -119,13 +119,14 @@ fn share(value: f64) -> Option<Ratio> {
 }
 
 impl Run {
-    /// Compares the run and each of its phases with the limits.
+    /// Compares the run and each of its phases with the limits, without the time that is left out.
     pub async fn verdicts(
         &self,
         script: &Script,
         slas: &Slas,
         method: &impl Method,
         phases: &[Phase],
+        left_out: &[TimeWindow],
     ) -> Result<SlaVerdicts, Error> {
         let all = slas.overrides.values().chain([&slas.default]);
         let percentiles: BTreeSet<Percentile> = all
@@ -134,7 +135,7 @@ impl Run {
         let percentiles: Vec<Percentile> = percentiles.into_iter().collect();
         let figures = async |part: Option<TimeWindow>| -> Result<_, Error> {
             let figures = match part {
-                Some(part) => method.figures(self, part, &percentiles).await?,
+                Some(part) => method.figures(self, part, left_out, &percentiles).await?,
                 None => Vec::new(),
             };
             let of_elements = figures.into_iter().filter_map(|one| match one.of {

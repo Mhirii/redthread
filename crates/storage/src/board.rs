@@ -1,6 +1,6 @@
 //! The board of a campaign and the log of its changes.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use redthread_core::{
     BatchId, Board, CampaignId, FORMAT, FileId, OpRecord, RunId, UserId, apply, read_record,
@@ -9,6 +9,7 @@ use redthread_core::{
 use sqlx::{PgConnection, Postgres, Transaction};
 use uuid::Uuid;
 
+use crate::analyses::ask_from_rows;
 use crate::live::tell;
 use crate::{Result, StorageError, Store};
 
@@ -70,7 +71,8 @@ async fn records_of(
     read_records(&records)
 }
 
-async fn stored(connection: &mut PgConnection, campaign: Uuid) -> Result<Board> {
+/// As it is now. Empty for a campaign that nobody put anything on.
+pub(crate) async fn stored(connection: &mut PgConnection, campaign: Uuid) -> Result<Board> {
     let row: Option<(i32, String)> =
         sqlx::query_as("SELECT format, board::text FROM boards WHERE campaign_id = $1")
             .bind(campaign)
@@ -226,7 +228,8 @@ impl OpenBoard {
         read_records(&records)
     }
 
-    /// Stores the board and the records that led to it, and lets the next change in.
+    /// Stores the board and the records that led to it, and lets the next change in. It asks for
+    /// the analysis of each run in which other time is left out now.
     pub async fn save(mut self, board: &Board, records: &[OpRecord]) -> Result<()> {
         let mut positions = Vec::new();
         let mut batches = Vec::new();
@@ -264,6 +267,14 @@ impl OpenBoard {
         .bind(serde_json::to_string(board).map_err(|_| damaged("board"))?)
         .execute(&mut *self.transaction)
         .await?;
+        let (before, now) = (self.board.left_out(), board.left_out());
+        let runs: BTreeSet<RunId> = before.keys().chain(now.keys()).copied().collect();
+        let runs = runs.into_iter();
+        let changed = runs.filter(|run| before.get(run) != now.get(run));
+        let changed: Vec<Uuid> = changed.map(|run| Uuid::from_u128(run.0)).collect();
+        if !changed.is_empty() {
+            ask_from_rows(&mut self.transaction, &changed).await?;
+        }
         let seq = position(board.seq().0)?;
         tell(&mut self.transaction, self.campaign, Some(seq)).await?;
         self.transaction.commit().await?;

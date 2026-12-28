@@ -4,12 +4,13 @@ use std::collections::{BTreeMap, HashMap};
 
 use redthread_core::{
     AgainstBaseline, Amount, Breaks, Cascades, Course, Difference, ElementId, Incident, Measure,
-    Percentile, Phase, PhaseKind, SampleKind, SampleOf, Sign,
+    Percentile, Phase, PhaseKind, SampleKind, SampleOf, Sign, TimeWindow,
 };
 use redthread_script::Script;
 use serde::{Deserialize, Serialize};
 
 use crate::incidents::{attributed, share, time};
+use crate::left_out::is_left_out;
 use crate::limits::{COMPARED_SAMPLES, MEDIAN, MORE_ERRORS, WORSE, WORSE_TIMES};
 use crate::series::{Bucket, Grid, Series, Times};
 use crate::{Error, Run};
@@ -30,8 +31,10 @@ pub struct Summary {
 struct Element {
     id: ElementId,
     kind: SampleKind,
-    /// One for each phase.
+    /// One for each phase, without the time that is left out.
     parts: Vec<Part>,
+    /// The same with all of the run, which incidents go by.
+    everything: Vec<Part>,
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
@@ -45,11 +48,13 @@ struct Part {
 }
 
 impl Run {
+    /// `left_out` is on whole buckets, as the result says it.
     pub async fn summary(
         &self,
         script: &Script,
         phases: &[Phase],
         cascades: &Cascades,
+        left_out: &[TimeWindow],
     ) -> Result<Summary, Error> {
         let mut found: HashMap<ElementId, Element> = HashMap::new();
         let median = Percentile::new(MEDIAN).ok();
@@ -60,9 +65,11 @@ impl Run {
                 let SampleOf::Element(id) = series.of else {
                     return;
                 };
-                let part = |phase| {
+                let part = |phase, left_out: &[TimeWindow]| {
+                    let counts =
+                        |at| grid.phases[at] == Some(phase) && !is_left_out(left_out, grid.at(at));
                     let buckets = series.buckets.iter().enumerate();
-                    let buckets = buckets.filter(|(at, _)| grid.phases[*at] == Some(phase));
+                    let buckets = buckets.filter(|(at, _)| counts(*at));
                     let elsewhere = |at| attributed.get(&(id, at)).copied().unwrap_or(0);
                     let own =
                         |(at, one): (usize, &Bucket)| one.failures.saturating_sub(elsewhere(at));
@@ -74,10 +81,19 @@ impl Run {
                         median: worked.percentile(median),
                     }
                 };
+                let parts = |left_out: &[TimeWindow]| -> Vec<Part> {
+                    (0..phases.len()).map(|at| part(at, left_out)).collect()
+                };
+                let everything = parts(&[]);
                 let element = Element {
                     id,
                     kind: series.kind,
-                    parts: (0..phases.len()).map(part).collect(),
+                    parts: if left_out.is_empty() {
+                        everything.clone()
+                    } else {
+                        parts(left_out)
+                    },
+                    everything,
                 };
                 found.insert(id, element);
             };
@@ -106,7 +122,8 @@ impl Run {
 }
 
 impl Summary {
-    /// Every phase against the same one of the baseline.
+    /// Every phase against the same one of the baseline. Only incidents also go by the time that is
+    /// left out, in both runs.
     pub fn against(&self, baseline: &Self) -> AgainstBaseline {
         let users = |phases: &[Phase]| phases.iter().map(|one| one.users).max().unwrap_or(0);
         let others: BTreeMap<&Path, &Element> = (baseline.elements.iter())
@@ -120,11 +137,13 @@ impl Summary {
             let mut found = Vec::new();
             for (path, element) in &self.elements {
                 if let Some(before) = others.get(path) {
-                    found.extend(element.differences(at, before.parts[other]));
+                    let shown = element.differences(at, element.parts[at], before.parts[other]);
+                    differences.extend(shown.into_iter().map(|(difference, _)| difference));
+                    let (now, before) = (element.everything[at], before.everything[other]);
+                    found.extend(element.differences(at, now, before));
                 }
             }
             incidents.extend(incident(at, phase, &found));
-            differences.extend(found.into_iter().map(|(difference, _)| difference));
         }
         let is_compared = |(path, element): &(Path, Element), at: usize| {
             let same = same_phase(&baseline.phases, &self.phases, at);
@@ -148,8 +167,7 @@ impl Summary {
 
 impl Element {
     /// What is clearly better or worse in a phase, with its samples there.
-    fn differences(&self, phase: usize, before: Part) -> Vec<(Difference, Part)> {
-        let part = self.parts[phase];
+    fn differences(&self, phase: usize, part: Part, before: Part) -> Vec<(Difference, Part)> {
         let difference = |measure, before, now, is_better| {
             let difference = Difference {
                 of: SampleOf::Element(self.id),

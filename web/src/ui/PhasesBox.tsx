@@ -4,7 +4,7 @@ import type { AnalysisResult } from "../generated/analysis/AnalysisResult";
 import type { LimitCheck } from "../generated/analysis/LimitCheck";
 import type { MainAction } from "../generated/analysis/MainAction";
 import { fill, text } from "../text/en";
-import { hour } from "../text/when";
+import { hour, moment } from "../text/when";
 import { measuredText, shareInTable, timeText } from "./against";
 import { boxLook } from "./box";
 import { Button } from "./Button";
@@ -38,6 +38,15 @@ const TINTS = {
 function since(millis: number) {
   const seconds = Math.floor((millis % MINUTE) / 1000);
   return `${Math.floor(millis / MINUTE)}:${String(seconds).padStart(2, "0")}`;
+}
+
+/** How much of the run doesn't count, and when. */
+function leftOutOf({ left_out: leftOut }: AnalysisResult, lasts: number) {
+  const time = leftOut.reduce((all, { start, end }) => all + end - start, 0);
+  const spans = leftOut.map(({ start, end }) =>
+    fill(words.span, { start: moment(start), end: moment(end) }),
+  );
+  return fill(words.leftOut, { time: since(time), all: since(lasts), when: spans.join(", ") });
 }
 
 const isBroken = (check: LimitCheck | null | undefined) => check?.outcome === "broken";
@@ -80,7 +89,7 @@ type Props = {
 
 /** The run over its time, and what its main action did in each phase. */
 export function PhasesBox({ result, main, edges }: Props) {
-  const { phases, judged } = result;
+  const { phases, judged, left_out: leftOut } = result;
   const title = useRef<HTMLHeadingElement>(null);
   const start = phases[0]?.phase.window.start ?? 0;
   const end = phases.at(-1)?.phase.window.end ?? start;
@@ -182,12 +191,21 @@ export function PhasesBox({ result, main, edges }: Props) {
             values: main.points.map((point) => point.p90),
           },
         ]}
-        parts={phases.map(({ phase: { kind, window } }, place) => ({
-          from: window.start - start,
-          to: window.end - start,
-          name: names[place]?.short ?? "",
-          tint: TINTS[kind],
-        }))}
+        parts={[
+          ...phases.map(({ phase: { kind, window } }, place) => ({
+            from: window.start - start,
+            to: window.end - start,
+            name: names[place]?.short ?? "",
+            tint: TINTS[kind],
+          })),
+          // Over the phases. The line below says what it means.
+          ...leftOut.map((window) => ({
+            from: window.start - start,
+            to: window.end - start,
+            name: "",
+            tint: "muted" as const,
+          })),
+        ]}
       >
         {edges && phases.length > 1 ? (
           <PhaseEdges
@@ -202,6 +220,7 @@ export function PhasesBox({ result, main, edges }: Props) {
           />
         ) : null}
       </RunChart>
+      {leftOut.length > 0 ? <p className="text-sm">{leftOutOf(result, lasts)}</p> : null}
       <Table
         label={words.title}
         columns={[words.columns.phase, words.columns.from, p90, words.columns.failed]}

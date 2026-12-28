@@ -288,6 +288,11 @@ pub struct AnalysisResult {
     /// The phases as they were guessed. The same ones, unless a person moved their edges.
     #[serde(default)]
     pub guess: Vec<Phase>,
+    /// The time that doesn't count in the figures, the verdicts and what differs from the baseline,
+    /// because the board says so. In the order of time, on whole buckets of 10 s, and never in the
+    /// ramp-up. What is detected still goes by all of the run.
+    #[serde(default)]
+    pub left_out: Vec<TimeWindow>,
     /// Of the whole run.
     pub figures: Vec<Figures>,
     /// `None` without rows.

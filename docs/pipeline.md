@@ -64,11 +64,12 @@ Try hard first, then fail clearly.
   | The SLAs | All of the campaign that have results | No, unless they are just being written |
   | Another run is the baseline, or none | All of the campaign that have results | No |
   | An edge between two phases, moved by a person or put back | This one | No |
-  | New figures, moved phases or another script of the baseline, once its own analysis is done | All others of the campaign that have results | No |
+  | The time that confirmed cards leave out, also by an undo | The one the time is in | No |
+  | New figures, moved phases, other time left out or another script of the baseline, once its own analysis is done | All others of the campaign that have results | No |
   | Our calculation, after an update. An hourly job looks for results of an older version, and for runs with results that were read and never analyzed. It leaves alone what failed. | Those | Yes |
 
 - New SLAs analyze each run once. The baseline then gives the same figures as before, so it asks for no other run.
-- New SLAs, another baseline and moved phases only need the stored rows, and the cascades stored next to them. If these are gone or were written by an older calculation, the results are read again.
+- New SLAs, another baseline, moved phases and time that is left out only need the stored rows, and the cascades stored next to them. If these are gone or were written by an older calculation, the results are read again.
 - Without a script, or with one that can't be used, rows are grouped by label, and the result says so. SLAs name what is in the script, so without one they aren't checked. With two possible main scripts, it waits for the choice.
 - A late result is dropped, and rows and results that nothing needs are deleted. Tries and waits are those of a file.
 
@@ -154,7 +155,7 @@ The numbers above are only examples.
 
 **Phases of a run**
 
-Nothing is excluded. Some problems only show during ramp-up: cold caches, slow autoscaling, connection storms.
+Nothing is excluded, except time that a person leaves out. Some problems only show during ramp-up: cold caches, slow autoscaling, connection storms.
 
 - A **level** is 60 s or more in which the users change by at most 1% of the peak. It goes on while no more than 5% of its users are lost, because threads die. Three or more in a row that each rise by less than 5% of the peak are a slow climb, and only the last counts.
 - The phases of a run are the ramp-up before the first level, each level, each climb between two, and the ramp-down after the last. If the users still rise after it, that is a climb too. One level is called steady load, several are steps. Without a level, the time from the first to the last 95% of the peak counts as one.
@@ -163,6 +164,8 @@ Nothing is excluded. Some problems only show during ramp-up: cold caches, slow a
 - **A person can move the edges between them,** in steps of 10 s. Every phase keeps 10 s or more, and their kinds, their number and the ends of the run stay. Users, figures, verdicts, detection and the comparison then go by the moved edges. The result also keeps the guess, for the way back.
 - Moved edges belong to the files that count, with their settings and the main script. When these change, the guess counts again and the result says so. When they are the same again, the edges count again. They are also set aside when a corrected label or dependency gives other kinds of phases.
 - Edges are only taken for the guess of the last result, and not while a newer guess is on its way.
+- **Time left out of the numbers** comes from confirmed cards that aren't private ([domain.md](domain.md)). Figures, verdicts and what differs from the baseline go without each bucket of 10 s that it touches, and so does the time they are divided by. The ramp-up always counts, so a window that reaches into it is cut there.
+- **Detection still sees everything,** also of the baseline, and whether an incident breaks a limit goes by all of the run too. Otherwise the symptom that explains the window would vanish. The chart keeps its lines too. The result says which time was really left out.
 - Detection runs on every phase. Symptoms say which phase they belong to.
 - The SLA verdict covers the whole run, with the result per phase next to it. If steady load passes and ramp-up fails, the report says exactly that.
 - Never compare phases as if they were the same. Ramp-up is compared with the baseline's ramp-up.

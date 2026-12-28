@@ -30,7 +30,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     writer.finish()?;
     let run = Run::new(&script, &path("rows"), folder.path(), &Resources::default()).await?;
     let phases = run.phases(&script).await?.phases;
-    let verdicts = run.verdicts(&script, &slas, &DefaultMethod, &phases);
+    let verdicts = run.verdicts(&script, &slas, &DefaultMethod, &phases, &[]);
     let verdicts = verdicts.await?;
     let needs = path("needs");
     let cascades = run.cascades(&script, &dependencies, &needs, &files).await?;

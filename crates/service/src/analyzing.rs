@@ -1,6 +1,6 @@
 //! Works out what the results of a run show. First the rows go to S3 as Parquet, then the result.
-//! New limits, another baseline and moved phases change nothing in the rows, so then they come from
-//! S3.
+//! New limits, another baseline, moved phases and time that the board leaves out change nothing in
+//! the rows, so then they come from S3.
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom, Write};
@@ -471,13 +471,16 @@ impl WorkerJobs {
                 let edges = analysis.edges.as_ref();
                 let fitting = edges.filter(|edges| edges.same_files);
                 let fitting = fitting.map(|edges| &edges.moved);
-                let result = run.result(script, known.by, &cascades, slas, fitting);
+                let left_out = &analysis.left_out;
+                let result = run.result(script, known.by, &cascades, slas, fitting, left_out);
                 let mut result = result.await?;
                 if edges.is_some() && result.edges == Edges::Guessed {
                     result.edges = Edges::SetAside;
                 }
                 let phases: Vec<Phase> = result.phases.iter().map(|one| one.phase).collect();
-                let summary = run.summary(script, &phases, &cascades).await?;
+                let summary = run
+                    .summary(script, &phases, &cascades, &result.left_out)
+                    .await?;
                 let reference = Reference::new(analysis, summary);
                 if let Some(judged) = &mut result.judged {
                     judged.against = reference.against_baseline(analysis);

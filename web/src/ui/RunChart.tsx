@@ -24,7 +24,7 @@ export type ChartLine = {
   values: readonly (number | null)[];
 };
 
-/** A phase, or a time that is left out of the numbers. */
+/** A phase, or a time that is left out of the numbers. Without a name, it is only shaded. */
 export type ChartPart = { from: number; to: number; name: string; tint: keyof typeof TINTS };
 
 type Props = {
@@ -147,7 +147,7 @@ export function RunChart({ label, start, lasts, at, lines, parts, still, childre
             <div aria-hidden="true" className="relative h-8 text-sm font-semibold">
               {parts?.map(({ from, to, name }) => (
                 <span
-                  key={from}
+                  key={`${from} ${name}`}
                   // A name without enough room goes to the second line, which is cut off.
                   className="absolute flex h-5 flex-wrap justify-center overflow-hidden"
                   style={{ left: share(from, lasts), width: share(to - from, lasts) }}
@@ -166,9 +166,9 @@ export function RunChart({ label, start, lasts, at, lines, parts, still, childre
                 look(null);
               }}
             >
-              {parts?.map(({ from, to, tint }) => (
+              {parts?.map(({ from, to, name, tint }) => (
                 <div
-                  key={from}
+                  key={`${from} ${name}`}
                   className={`absolute inset-y-0 opacity-15 ${TINTS[tint]}`}
                   style={{ left: share(from, lasts), width: share(to - from, lasts) }}
                 />

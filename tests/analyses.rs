@@ -1825,3 +1825,157 @@ async fn moved_edges_of_the_baseline_compare_the_others_again(
     assert!(!comparison.phases.contains(&1));
     assert!(comparison.differences.iter().all(|one| one.phase == 0));
 }
+
+/// Changes the board of the desk's campaign.
+async fn on_board(desk: &mut Desk, what: &str, mut body: Value) {
+    body["batch"] = json!(Uuid::new_v4());
+    let path = format!("{}/board/{what}", desk.campaign);
+    let reply = desk.editor.send("POST", &path, Some(body)).await;
+    assert_eq!(reply.status, 200, "{}", reply.body);
+}
+
+/// Puts an open card on the board that leaves this time out of the desk's run, in minutes since the
+/// test began. Returns the change that confirms it.
+async fn card_without(desk: &mut Desk, level: &str, minutes: [i64; 2]) -> Value {
+    let start = result(desk).await.guess[0].window.start().as_millis();
+    let [start, end] = minutes.map(|minutes| start + minutes * 60_000);
+    let (problem, card) = (Uuid::new_v4(), Uuid::new_v4());
+    let run = desk.run.rsplit('/').next().unwrap().to_owned();
+    let ops = json!([
+        { "type": "add_problem", "id": problem, "name": "The network", "place": null },
+        {
+            "type": "add_node", "id": card, "home": { "problem": problem, "place": null },
+            "level": level,
+            "content": { "title": "Our own proxy", "body": "", "by_person": [], "kind": {
+                "type": "hypothesis", "runs": [run], "status": { "type": "open" },
+                "would_settle": "",
+                "left_out": { "run": run, "window": { "start": start, "end": end } },
+            } },
+        },
+    ]);
+    on_board(desk, "changes", json!({ "ops": ops })).await;
+    let verdict = json!({ "type": "confirmed" });
+    json!({ "ops": [{ "type": "set_hypothesis", "id": card, "verdict": verdict }] })
+}
+
+fn broken(result: &AnalysisResult) -> usize {
+    let verdicts = result.judged.as_ref().unwrap().verdicts.verdicts.iter();
+    verdicts
+        .filter(|one| one.run.outcome == Outcome::Broken)
+        .count()
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_confirmed_card_leaves_time_out_until_it_is_undone(
+    options: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut desk = Desk::new(&database).await;
+    let pool: PgPool = options.connect_with(database).await.unwrap();
+    let data = generate(Scenario::ErrorBurst, 1).unwrap();
+    confirm_yaml(&mut desk, data.slas).await;
+    desk.upload("results.jtl", &data.results).await;
+    desk.upload("script.jmx", &data.script).await;
+    desk.server.work().await;
+    let whole = result(&mut desk).await;
+    assert_eq!((broken(&whole), &whole.left_out[..]), (1, &[][..]));
+
+    // Products fail from the 8th to the 11th minute.
+    let before = versions(&pool).await;
+    let confirm = card_without(&mut desk, "internal", [7, 12]).await;
+    assert_eq!(versions(&pool).await, before, "it isn't confirmed yet");
+    on_board(&mut desk, "changes", confirm).await;
+    let store = desk.server.store.clone();
+    let late = asked(&desk, &pool).await;
+    let begun = store.begin_analysis(late, 5).await.unwrap().unwrap();
+    assert_eq!(begun.left_out.len(), 1);
+    // It is undone before that one ends, which then comes too late.
+    on_board(&mut desk, "undo", json!({})).await;
+    let keys = begun.stored.unwrap().keys;
+    let unused = store.finish_analysis(late, finished(&keys)).await.unwrap();
+    assert_eq!(unused, [keys.result]);
+    on_board(&mut desk, "redo", json!({})).await;
+    desk.server.work().await;
+    analyzed_from_the_rows(&pool, &before, 3).await;
+
+    let without = result(&mut desk).await;
+    assert_eq!(broken(&without), 0);
+    let start = whole.guess[0].window.start().as_millis();
+    let [window] = without.left_out[..] else {
+        panic!("{:?}", without.left_out);
+    };
+    let window = window.start().as_millis()..window.end().as_millis();
+    assert_eq!(window, start + 7 * 60_000..start + 12 * 60_000);
+    let paths = paths(&mut desk).await;
+    let name = |one: &Figures| match &one.of {
+        SampleOf::Element(id) => paths[id].clone(),
+        SampleOf::Label(label) => panic!("{label} is in the script"),
+    };
+    let elements = elements(Scenario::ErrorBurst, 1).unwrap();
+    let mut rows = rows(&data.results, Some(elements));
+    rows.retain(|row| !window.contains(&row.start));
+    check_figures(&without.figures, name, rows.iter());
+    check_phases(&without.phases, name, &rows);
+    let length = |result: &AnalysisResult| result.figures[0].length.0;
+    assert_eq!(length(&without) + 5 * 60_000, length(&whole));
+    // What is detected and what the chart shows stay.
+    let detected = |result: &AnalysisResult| result.judged.clone().unwrap().detected;
+    assert_eq!(detected(&whole).incidents.len(), 1);
+    assert_eq!(detected(&without), detected(&whole));
+    assert_eq!(without.elements, whole.elements);
+
+    on_board(&mut desk, "undo", json!({})).await;
+    desk.server.work().await;
+    assert_eq!(result(&mut desk).await, whole);
+}
+
+#[sqlx::test(migrations = false)]
+async fn time_left_out_of_the_baseline_changes_no_incident(
+    options: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut desk = Desk::new(&database).await;
+    let pool: PgPool = options.connect_with(database).await.unwrap();
+    let baseline = desk.run.clone();
+    set_kind(&mut desk, Some("baseline")).await;
+    for scenario in [Scenario::CleanRun, Scenario::Regression] {
+        if scenario != Scenario::CleanRun {
+            desk.next_run().await;
+        }
+        let data = generate(scenario, 1).unwrap();
+        desk.upload("results.jtl", &data.results).await;
+        desk.upload("script.jmx", &data.script).await;
+    }
+    let other = desk.run.clone();
+    confirm_yaml(&mut desk, generate(Scenario::CleanRun, 1).unwrap().slas).await;
+    desk.server.work().await;
+    let whole = against(&mut desk, &other).await.unwrap().comparison;
+    assert!(whole.incidents.len() == 1 && whole.phases.contains(&1));
+
+    desk.run.clone_from(&baseline);
+    let before = versions(&pool).await;
+    let confirm = card_without(&mut desk, "private", [0, 30]).await;
+    on_board(&mut desk, "changes", confirm).await;
+    assert_eq!(versions(&pool).await, before, "nobody else could see why");
+
+    let of_baseline = result(&mut desk).await;
+    let confirm = card_without(&mut desk, "internal", [0, 30]).await;
+    on_board(&mut desk, "changes", confirm).await;
+    let own = BTreeSet::from([id_of(&baseline)]);
+    assert_eq!(asked_since(&pool, &before).await, own, "it comes first");
+    desk.server.work().await;
+    analyzed_from_the_rows(&pool, &before, 1).await;
+    // Only what comes after the ramp-up, which still counts as before.
+    let found = result(&mut desk).await;
+    let [ramp_up, steady] = &found.phases[..] else {
+        panic!("{:?}", found.guess);
+    };
+    assert_eq!(found.left_out, [steady.phase.window]);
+    assert_eq!(steady.figures, []);
+    assert_eq!(*ramp_up, of_baseline.phases[0]);
+
+    let compared = against(&mut desk, &other).await.unwrap().comparison;
+    assert!(!compared.phases.contains(&1));
+    assert!(compared.differences.iter().all(|one| one.phase != 1));
+    assert_eq!(compared.incidents, whole.incidents);
+}

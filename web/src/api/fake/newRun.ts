@@ -228,6 +228,7 @@ function analyze(points: Points, sla: Slas | null, edges: readonly number[]): An
     // The page of the demo knows by itself what was moved.
     edges: "guessed",
     guess: phases.map(({ phase }) => phase),
+    left_out: [],
     figures: [
       ...ACTIONS.map((action) => figuresOf(action, MILLION)),
       { ...figuresOf(all, REQUESTS), kind: "request" },

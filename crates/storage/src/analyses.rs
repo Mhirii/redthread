@@ -1,11 +1,14 @@
 //! The analysis of a run: whether it is up to date, and where its rows and its result are.
 
 use jiff::SignedDuration;
-use redthread_core::{MovedEdges, Phase, ProjectId, ReadingState, RunId, Slas, Timestamp};
+use redthread_core::{
+    MovedEdges, Phase, ProjectId, ReadingState, RunId, Slas, TimeWindow, Timestamp,
+};
 use sqlx::PgConnection;
 use sqlx::types::{Json, JsonValue};
 use uuid::Uuid;
 
+use crate::board;
 use crate::corrections::{Corrections, corrections};
 use crate::files::broken;
 use crate::phases::{StoredEdges, edges_of, files_of_run};
@@ -42,6 +45,9 @@ pub struct Analysis {
     pub baseline: Option<Baseline>,
     /// `None` when nobody moved any.
     pub edges: Option<StoredEdges>,
+    /// The time that the board of this version leaves out, as the cards say it. A change of it is a
+    /// new version, so a result that was made with another one comes too late.
+    pub left_out: Vec<TimeWindow>,
 }
 
 /// The run that the others of its campaign are compared with.
@@ -280,8 +286,8 @@ impl Store {
     pub async fn begin_analysis(&self, id: AnalysisId, most: i32) -> Result<Option<Analysis>> {
         let run = Uuid::from_u128(id.run.0);
         let mut transaction = self.pool.begin().await?;
-        // Before the version, and locked until the end, so that these are the limits and the
-        // baseline of that version. Whoever changes them also takes the campaign first.
+        // Before the version, and locked until the end, so that these are the limits, the baseline
+        // and the board of that version. Whoever changes them also takes the campaign first.
         let campaign: Option<(Uuid, Option<Json<Slas>>)> = sqlx::query_as(
             "SELECT id, CASE WHEN slas_confirmed THEN slas END FROM campaigns
              WHERE id = (SELECT campaign_id FROM runs WHERE id = $1) FOR SHARE",
@@ -359,6 +365,8 @@ impl Store {
                 }
                 _ => None,
             };
+        let board = board::stored(&mut transaction, campaign).await?;
+        let left_out = board.left_out().remove(&id.run).unwrap_or_default();
         transaction.commit().await?;
         Ok(Some(Analysis {
             id,
@@ -375,6 +383,7 @@ impl Store {
                 summary: summary.0,
             }),
             edges,
+            left_out: left_out.into_iter().collect(),
         }))
     }
 
