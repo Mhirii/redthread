@@ -1,5 +1,5 @@
-// Times the parser and the self-check on `main` and on this branch, on the same JTL and one after
-// the other.
+// Times the parser, the self-check and the analysis on `main` and on this branch, on the same JTL
+// and one after the other.
 // Slower is a warning, never a failure. `node scripts/benchmark.mjs` prints the table.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, renameSync } from "node:fs";
@@ -13,6 +13,7 @@ const RUNS = 5;
 const PROGRAMS = [
   { name: "parse", crate: "ingest", title: "Parse a 200 MB CSV JTL" },
   { name: "check", crate: "script", title: "Match it, and check its dependencies" },
+  { name: "analyze", crate: "analysis", title: "Analyse it" },
 ];
 /** Smaller differences are noise. */
 const SLOWER = 1.1;

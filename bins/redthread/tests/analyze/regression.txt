@@ -8,6 +8,9 @@ Phases
   09:00:00 to 09:02:00  ramp-up, up to 35 users
   09:02:00 to 09:20:00  steady load, 35 users
 
+Incidents
+  None.
+
 Limits that hold
   TG_01 - Shoppers > Set cart reference: average 2 ms of 500 ms, p90 3 ms of 800 ms, errors 0% of 1%
   TG_01 - Shoppers > T01_Login: average 227 ms of 500 ms, p90 294 ms of 800 ms, errors 0% of 1%

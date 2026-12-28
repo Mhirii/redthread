@@ -160,3 +160,19 @@ pub fn script(run: &RunFiles) -> Result<(Script, PathBuf), Error> {
 pub fn open(path: &Path) -> Result<File, Error> {
     File::open(path).map_err(|error| Error::Open(path.to_owned(), error))
 }
+
+/// Whether two runs used the same scripts, whatever the files are called.
+pub fn same_scripts(one: &RunFiles, other: &RunFiles) -> Result<bool, Error> {
+    let content = |run: &RunFiles| {
+        let read =
+            |path: &PathBuf| fs::read(path).map_err(|error| Error::Open(path.clone(), error));
+        let mut content = run
+            .scripts
+            .iter()
+            .map(read)
+            .collect::<Result<Vec<_>, _>>()?;
+        content.sort_unstable();
+        Ok::<_, Error>(content)
+    };
+    Ok(content(one)? == content(other)?)
+}

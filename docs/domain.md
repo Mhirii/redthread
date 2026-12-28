@@ -441,4 +441,57 @@ pub struct SlaVerdicts {
     pub without_samples: Vec<ElementId>,
     pub unknown: Vec<String>, // overrides whose name nothing has that runs
 }
+
+pub enum Measure { Errors, Limit(Limit), Percentile(Percentile), Throughput }
+pub enum Signal { Errors, Sla, Latency, Throughput } // the worst first
+
+/// A time in which one number of one element is out of line.
+pub struct Sign {
+    pub of: SampleOf,
+    pub measure: Measure,
+    pub window: TimeWindow,
+    pub normal: Amount, // or the limit
+    pub worst: Amount,
+}
+
+pub enum Course { Spike, Burst, Shift }
+pub enum Breaks { Run, Window, Nothing }
+
+pub struct Incident {
+    pub signal: Signal,
+    pub course: Course,
+    pub breaks: Breaks,
+    pub window: TimeWindow,
+    pub ramp: Option<Ramp>, // when it begins while users are added
+    pub phases: Vec<usize>,
+    pub signs: Vec<Sign>,
+    pub consequences: BTreeMap<ElementId, u64>, // failures that go back to it
+    pub samples: u64, // affected
+}
+
+pub enum Ramp { WarmUp, Break { users: u64, recovers: bool } }
+pub enum NoteKind { WarmUp, RisesWithUsers, SlowerStep }
+
+/// Slowness that is no incident.
+pub struct Note {
+    pub kind: NoteKind,
+    pub window: TimeWindow,
+    pub users: u64, // when it began, 0 when nobody knows
+    pub signs: Vec<Sign>,
+}
+
+pub struct Detected {
+    pub incidents: Vec<Incident>, // the most important first
+    pub notes: Vec<Note>,
+}
+
+/// A run against the baseline. In its signs, normal is what the baseline has.
+pub struct AgainstBaseline {
+    pub users: u64,
+    pub baseline_users: u64,
+    pub compared: usize, // requests and user actions with enough samples in both runs
+    pub elements: usize, // of how many
+    pub phases: Vec<usize>, // those in which any has enough
+    pub incidents: Vec<Incident>, // one for each phase that is worse
+}
 ```

@@ -8,6 +8,13 @@ Phases
   09:00:00 to 09:02:00  ramp-up, up to 35 users
   09:02:00 to 09:20:00  steady load, 35 users
 
+Incidents
+  1. Errors, 09:08:00 to 09:11:00, a burst, breaks a limit of the run
+    During: steady load with 35 users
+    TG_01 - Shoppers > T02_Browse catalogue > Get product ${productId}: errors 64.285%, 0% at best
+    Failed because of it:
+      TG_01 - Shoppers > T02_Browse catalogue: 96
+
 Broken limits
   TG_01 - Shoppers > T02_Browse catalogue
     errors, limit 1%: fails with 8.664%

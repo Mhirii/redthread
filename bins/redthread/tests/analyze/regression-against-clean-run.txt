@@ -1,0 +1,8 @@
+  Compared with the run clean-run.
+  15 of 15 requests and user actions have enough samples in both runs.
+  Not compared, because it has too few samples or no counterpart: ramp-up with up to 35 users
+  1. Slower during: steady load with 35 users
+    TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm: median 750 ms, 470 ms in the baseline
+    TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > GET /api/items: median 96 ms, 59 ms in the baseline
+    TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > POST /api/cart/items: median 241 ms, 150 ms in the baseline
+    TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > POST /api/orders/${orderId}/confirm: median 402 ms, 251 ms in the baseline

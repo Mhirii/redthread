@@ -8,23 +8,47 @@ Phases
   09:00:00 to 09:02:00  ramp-up, up to 35 users
   09:02:00 to 09:20:00  steady load, 35 users
 
+Incidents
+  1. Errors, 09:12:00 to 09:14:00, a spike, breaks a limit of the run
+    During: steady load with 35 users
+    TG_01 - Shoppers > T01_Login > GET /login: errors 100%, 0% at best
+    TG_01 - Shoppers > T01_Login > POST /api/session: errors 100%, 0% at best
+    TG_01 - Shoppers > T02_Browse catalogue > GET /api/items: errors 100%, 0% at best
+    TG_01 - Shoppers > T02_Browse catalogue > Get product ${productId}: errors 100%, 0% at best
+    TG_01 - Shoppers > T03_My account > GET /api/me: errors 100%, 0% at best
+    TG_01 - Shoppers > T03_My account > GET /api/orders?status=open&page=1: errors 100%, 0% at best
+    TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > GET /api/items: errors 100%, 0% at best
+    TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > POST /api/cart/items: errors 100%, 0% at best
+    TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > POST /api/orders/${orderId}/confirm: errors 100%, 0% at best
+    TG_02 - Stock feed > GET /api/stock/${warehouse}: errors 100%, 0% at best; errors 100% in a minute, limit 1%
+    Failed because of it:
+      TG_01 - Shoppers > T01_Login: 121
+      TG_01 - Shoppers > T02_Browse catalogue: 118
+      TG_01 - Shoppers > T03_My account: 124
+      TG_01 - Shoppers > T03_My account > GET /api/me: 5
+      TG_01 - Shoppers > T03_My account > GET /api/orders?status=open&page=1: 8
+      TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm: 132
+      TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > GET /api/items: 11
+      TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > POST /api/cart/items: 16
+      TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > POST /api/orders/${orderId}/confirm: 21
+
 Broken limits
   TG_01 - Shoppers > T01_Login
-    errors, limit 1%: fails with 10.852%
+    errors, limit 1%: fails with 10.852%, 0% without consequences
       ramp-up, up to 35 users: passes with 0%
-      steady load, 35 users: fails with 11.612%
+      steady load, 35 users: fails with 11.612%, 0% without consequences
   TG_01 - Shoppers > T02_Browse catalogue
-    errors, limit 1%: fails with 10.601%
+    errors, limit 1%: fails with 10.601%, 0% without consequences
       ramp-up, up to 35 users: passes with 0%
-      steady load, 35 users: fails with 11.27%
+      steady load, 35 users: fails with 11.27%, 0% without consequences
   TG_01 - Shoppers > T03_My account
-    errors, limit 1%: fails with 11.161%
+    errors, limit 1%: fails with 11.161%, 0% without consequences
       ramp-up, up to 35 users: passes with 0%
-      steady load, 35 users: fails with 11.798%
+      steady load, 35 users: fails with 11.798%, 0% without consequences
   TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm
-    errors, limit 1%: fails with 12.01%
+    errors, limit 1%: fails with 12.01%, 0% without consequences
       ramp-up, up to 35 users: passes with 0%
-      steady load, 35 users: fails with 12.643%
+      steady load, 35 users: fails with 12.643%, 0% without consequences
   TG_02 - Stock feed > GET /api/stock/${warehouse}
     errors, limit 1%: fails with 9.984%
       ramp-up, up to 35 users: passes with 0%

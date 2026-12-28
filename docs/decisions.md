@@ -102,6 +102,10 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | Types from `ts-rs`, not OpenAPI | `openapi-typescript` breaks on TypeScript 7 |
 | proptest, not Hegel | Hegel is still in beta |
 | Parquet and aggregates come with detection, not with the parser | Detection reads them first, and DataFusion decides which Parquet version fits |
+| One detector for spikes, bursts and change points | They differ only in how long they last |
+| What is normal comes from the best 5 minutes of the same step | An average of the whole step would hide a problem that lasts for half of it |
+| Two stretches are one incident when they share half of the shorter one | With any overlap, a chain of short ones would turn a whole run into one incident |
+| The numbers of the detector are in one file, each with a test on both sides | They come from simulated runs, so the check on real tests may change them |
 | Credentials are removed inside the parser | No later code can store, log or show them |
 | Default linker, not Wild or mold | The gain is milliseconds |
 | What the JTL says about a dependency is kept per run, not on the dependency | Two runs can share a JMX, and each has its own results |

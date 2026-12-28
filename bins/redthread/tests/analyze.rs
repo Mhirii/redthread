@@ -95,6 +95,43 @@ fn the_scenarios_print_what_they_show() {
     }
 }
 
+#[test]
+fn a_run_is_compared_with_the_baseline() {
+    let folder = tempfile::tempdir().unwrap();
+    for (scenario, name) in [
+        (Scenario::CleanRun, "clean-run"),
+        (Scenario::Regression, "regression"),
+    ] {
+        let data = generate(scenario, 1).unwrap();
+        data.write_to(&folder.path().join(name)).unwrap();
+    }
+    let slas = folder.path().join("clean-run/slas.yaml");
+    let analyze = |baseline: &str| {
+        let slas = slas.to_str().unwrap();
+        analyze(folder.path(), &["--slas", slas, "--baseline", baseline])
+    };
+    let (worked, text) = analyze("clean-run");
+    assert!(worked, "{text}");
+    let expected = include_str!("analyze/regression-against-clean-run.txt");
+    let (_, regression) = text.split_once("Run regression").unwrap();
+    let (_, against) = regression.split_once("Against the baseline\n").unwrap();
+    let (against, _) = against.split_once("\n\n").unwrap();
+    assert_eq!(against.to_owned() + "\n", expected);
+    assert_eq!(text.matches("Against the baseline").count(), 1);
+    assert!(!text.contains("The scripts differ"), "{text}");
+
+    let (worked, text) = analyze("monday");
+    assert!(!worked);
+    let message = "no run monday to compare with. The runs are: clean-run, regression";
+    assert!(text.contains(message), "{text}");
+
+    let script = folder.path().join("clean-run/script.jmx");
+    let changed = fs::read_to_string(&script).unwrap() + "\n";
+    fs::write(script, changed).unwrap();
+    let (worked, text) = analyze("clean-run");
+    assert!(worked && text.contains("The scripts differ"), "{text}");
+}
+
 const SCRIPT: &str = r#"<jmeterTestPlan><hashTree>
   <TestPlan testname="Plan" enabled="true"/><hashTree>
     <ThreadGroup testname="Users" enabled="true">
