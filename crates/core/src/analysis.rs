@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{ElementId, Millis, Ratio, Skipped, TimeWindow, Timestamp};
+use crate::{Amount, ElementId, Millis, Ratio, Skipped, TimeWindow, Timestamp};
 
 /// Whether a row stands for one request or for a whole user action. They never add up, because
 /// the row of a user action holds the time of its requests.
@@ -177,4 +177,87 @@ pub struct Cascades {
     pub attributed: Vec<Attributed>,
     /// What never ran because of a failure.
     pub skipped: Vec<Skipped>,
+}
+
+/// A limit of an SLA. What is measured may reach it, but not go over it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Limit {
+    Average(Millis),
+    Percentile(Percentile, Millis),
+    ErrorRate(Ratio),
+}
+
+/// The limits of a user action or a request. What isn't there isn't checked.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Limits {
+    pub average: Option<Millis>,
+    pub percentiles: BTreeMap<Percentile, Millis>,
+    pub error_rate: Option<Ratio>,
+}
+
+impl Limits {
+    pub fn list(&self) -> Vec<Limit> {
+        let percentiles = self.percentiles.iter();
+        let percentiles = percentiles.map(|(&one, &time)| Limit::Percentile(one, time));
+        let average = self.average.map(Limit::Average).into_iter();
+        let error_rate = self.error_rate.map(Limit::ErrorRate);
+        average.chain(percentiles).chain(error_rate).collect()
+    }
+
+    /// These limits, and those of `other` for everything that isn't here.
+    pub fn or(&self, other: &Self) -> Self {
+        let mut percentiles = other.percentiles.clone();
+        percentiles.extend(&self.percentiles);
+        Self {
+            average: self.average.or(other.average),
+            percentiles,
+            error_rate: self.error_rate.or(other.error_rate),
+        }
+    }
+}
+
+/// What a client agrees on for a test.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Slas {
+    /// For every transaction: a user action that is in no other one, or a request in none.
+    pub default: Limits,
+    /// By the name of a user action or a request.
+    pub overrides: BTreeMap<String, Limits>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Outcome {
+    Kept,
+    Broken,
+    /// Too few samples to say.
+    TooFew,
+}
+
+/// One limit against a part of a run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LimitCheck {
+    pub samples: u64,
+    pub measured: Amount,
+    pub outcome: Outcome,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SlaVerdict {
+    pub element: ElementId,
+    pub limit: Limit,
+    pub run: LimitCheck,
+    /// One for each phase. `None` without samples in it.
+    pub phases: Vec<Option<LimitCheck>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SlaVerdicts {
+    /// In the order of the script.
+    pub verdicts: Vec<SlaVerdict>,
+    /// They have limits, but the results have nothing about them.
+    pub without_samples: Vec<ElementId>,
+    /// Overrides whose name nothing has that runs and writes results.
+    pub unknown: Vec<String>,
 }

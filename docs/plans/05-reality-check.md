@@ -118,7 +118,7 @@ Done when:
 
 `redthread analyze <folder> --slas <file>` in `bins/redthread`, without server, database or network.
 
-- **Runs:** each folder directly inside that holds a JTL, or the folder itself. `--run <name>=<file>,<file>` names the files instead. `--baseline <name>` picks the baseline; without it nothing is compared.
+- **Runs:** each folder directly inside that holds a JTL, and the folder itself if it does. `--run <name>=<file>,<file>` names the files instead. `--baseline <name>` picks the baseline; without it nothing is compared.
 - **The main script and its included files** are found as in `main_script` of `crates/service/src/matching.rs`. That logic moves to `crates/script`, takes names and `Jmx`, and returns positions. `service` maps them to its IDs.
 - **Import settings** (timezone, day order, start or end, broken lines) are flags that apply to every JTL. An error names the flag that solves it.
 - **It never writes into the folder.** Its Parquet files are temporary.
@@ -129,11 +129,11 @@ Done when:
 
 Done when:
 
-- [ ] For every scenario, the broken limits match the expected file. The printed text is kept as a snapshot.
-- [ ] A user action that passes in steady load and fails in ramp-up is printed exactly like that.
-- [ ] No SLA file, a folder without a JTL, and an unclear date order each stop with a sentence that says what to do.
-- [ ] The folder has the same files with the same content afterwards.
-- [ ] The tests of `crates/service` pass unchanged.
+- [x] For every scenario, the broken limits match the expected file. The printed text is kept as a snapshot.
+- [x] A user action that passes in steady load and fails in ramp-up is printed exactly like that.
+- [x] No SLA file, a folder without a JTL, and an unclear date order each stop with a sentence that says what to do.
+- [x] The folder has the same files with the same content afterwards.
+- [x] The tests of `crates/service` pass unchanged.
 
 ### 8. Incidents
 
@@ -264,6 +264,14 @@ The fast set, the PR set and `just merge-check` from [quality.md](../quality.md#
 - **Two passes over `needs`,** because the outages have to be known before anything is attributed. Memory holds the last failure of each request per thread, and one number per cause, element and pair of 10 s, not every row.
 - **The 30 s of an outage** can begin in any 10 s, and the 10 s at both ends in which all is well are cut off. By whole half minutes, the edges of an outage looked like a cascade, and a short one was missed.
 - **An outage goes on** when errors start the next loop, so that only the first requests run, and while everyone waits for a server that hangs. Otherwise one outage would be several.
+- **`--baseline` comes with pull request 9,** which is the first to compare anything.
+- **The folder itself is a run too** when it holds a JTL, next to the folders in it. With one or the other, its results were left out without a word.
+- **A script next to the folders of the runs** counts for each run that has none of its own.
+- **The same results twice in one run** stop the command, also when one of them is packed. Every request would count twice.
+- **Files of one run that don't overlap in time** get a line that points to `--run`.
+- **A number that looks like its limit** but is over it is printed as "just over 1 s".
+- **Limits that hold** are one line per transaction. Broken ones get a line for each phase.
+- **At most 10 labels** that fit nothing are listed by name, the most frequent first. The rest is one number.
 
 ## Evidence
 
@@ -336,6 +344,16 @@ The review and QA found that ordinary tests came out as off plan or as many step
 | One login per thread, two files, user actions in user actions | `a_login_at_the_start_counts_for_the_whole_thread`, `threads_of_two_files_are_not_the_same`, `every_user_action_around_a_failure_goes_under_its_cause` |
 
 The review and QA each compared it with a program of their own: 60 scenario runs, 24 simulated runs and 250 random ones gave the same causes. They found the outages that were cut in pieces or missed at the edges.
+
+**Pull request 7**
+
+| Point | Shown by |
+|---|---|
+| Broken limits match every expected file, for the run and each phase | `broken_limits_are_those_of_the_expected_files` |
+| The printed text of every scenario, and the folder stays as it is | `the_scenarios_print_what_they_show` |
+| Fails in the ramp-up only | `a_limit_that_only_the_ramp_up_breaks_is_printed_like_that` |
+| What stops it says what to do | `what_stops_it_says_what_to_do`, `a_file_that_makes_no_sense_says_why` |
+| Runs from folders and by name | `each_folder_is_a_run_and_named_files_are_one` |
 
 ## Noticed, not done
 

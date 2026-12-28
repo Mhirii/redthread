@@ -7,9 +7,11 @@ mod phases;
 mod read;
 mod rows;
 mod run;
+mod slas;
 mod tables;
 
 pub use error::Error;
 pub use figures::{DefaultMethod, Method};
 pub use rows::{FileRead, RunWriter};
 pub use run::{Resources, Run};
+pub use slas::{SlaError, read_slas};

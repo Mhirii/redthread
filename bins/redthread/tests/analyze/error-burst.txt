@@ -1,0 +1,28 @@
+Run error-burst
+  Script: script.jmx
+  Results: results.jtl, 17,448 rows
+  Time: 3 Mar 2026, 09:00:02 to 09:19:59 UTC, 19 min 58 s
+
+Phases
+  From the load in the script.
+  09:00:00 to 09:02:00  ramp-up, up to 35 users
+  09:02:00 to 09:20:00  steady load, 35 users
+
+Broken limits
+  TG_01 - Shoppers > T02_Browse catalogue
+    errors, limit 1%: fails with 8.664%
+      ramp-up, up to 35 users: passes with 0%
+      steady load, 35 users: fails with 9.213%
+
+Limits that hold
+  TG_01 - Shoppers > Set cart reference: average 2 ms of 500 ms, p90 3 ms of 800 ms, errors 0% of 1%
+  TG_01 - Shoppers > T01_Login: average 225 ms of 500 ms, p90 285 ms of 800 ms, errors 0% of 1%
+  TG_01 - Shoppers > T02_Browse catalogue: average 109 ms of 500 ms, p90 134 ms of 800 ms
+  TG_01 - Shoppers > T03_My account: average 165 ms of 500 ms, p90 198 ms of 800 ms, errors 0% of 1%
+  TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm: average 477 ms of 1 s, p90 580 ms of 1.5 s, errors 0% of 1%
+  TG_02 - Stock feed > GET /api/stock/${warehouse}: average 21 ms of 500 ms, p90 28 ms of 800 ms, errors 0% of 1%
+
+Guessed
+  1,108 rows of "GET /api/items" are taken for TG_01 - Shoppers > T02_Browse catalogue > GET /api/items
+  1,098 rows of "GET /api/items" are taken for TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > GET /api/items
+

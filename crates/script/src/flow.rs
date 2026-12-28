@@ -63,6 +63,12 @@ pub(crate) fn flow(element: &Element, variables: &Variables<'_>) -> Flow {
     }
 }
 
+impl Flow {
+    pub(crate) fn is_silent(&self) -> bool {
+        self.silent
+    }
+}
+
 /// The elements by their position in the script.
 pub(crate) struct Tree {
     positions: HashMap<ElementId, usize>,
@@ -106,7 +112,7 @@ impl Tree {
     }
 
     pub(crate) fn is_silent(&self, at: usize) -> bool {
-        self.flows[at].silent
+        self.flows[at].is_silent()
     }
 
     /// Its thread group.

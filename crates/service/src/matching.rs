@@ -13,7 +13,7 @@ use redthread_core::{
 use redthread_ingest::jmx::{self, Jmx};
 use redthread_ingest::{Error, jtl};
 use redthread_script::{
-    Checked, Checker, Dependencies, Labels, Match, Matcher, ProblemKind, Reason, Script,
+    Checked, Checker, Dependencies, Labels, Match, Matcher, ProblemKind, Reason, Script, unpacked,
 };
 use redthread_storage::{Bytes, Corrections, Matching, MatchingId, ObjectError, StorageError};
 use tracing::Instrument;
@@ -429,46 +429,18 @@ impl Totals {
     }
 }
 
-/// The chosen one, or else the only one that no other script includes.
+/// The chosen one, or else the one that JMeter must have started.
 fn main_script(scripts: &[ScriptFile]) -> Result<usize, ScriptRefusal> {
     if let Some(at) = scripts.iter().position(|file| file.chosen) {
         return Ok(at);
     }
-    let included: Vec<HashSet<String>> = scripts
+    let names: Vec<(&str, &Jmx)> = scripts
         .iter()
-        .map(|file| {
-            let names = redthread_script::included_files(&file.jmx);
-            names.iter().map(|name| name.to_lowercase()).collect()
-        })
+        .map(|file| (file.name.as_str(), &file.jmx))
         .collect();
-    let free: Vec<usize> = (0..scripts.len())
-        .filter(|at| {
-            let name = unpacked(&scripts[*at].name).to_lowercase();
-            let by_other =
-                |(other, names): (usize, &HashSet<String>)| other != *at && names.contains(&name);
-            !included.iter().enumerate().any(by_other)
-        })
-        .collect();
-    match *free {
-        [only] => Ok(only),
-        // In a circle, nobody is free.
-        [] => Err(ScriptRefusal::ChooseMain {
-            scripts: scripts.iter().map(|file| file.id).collect(),
-        }),
-        _ => Err(ScriptRefusal::ChooseMain {
-            scripts: free.iter().map(|at| scripts[*at].id).collect(),
-        }),
-    }
-}
-
-/// A script calls the file by the name it has without its packing.
-fn unpacked(name: &str) -> &str {
-    let end = name.len().saturating_sub(4);
-    match name.get(end..) {
-        Some(ending) if ending.eq_ignore_ascii_case(".zip") => &name[..end],
-        _ if name.to_ascii_lowercase().ends_with(".gz") => &name[..name.len() - 3],
-        _ => name,
-    }
+    redthread_script::main_script(&names).map_err(|possible| ScriptRefusal::ChooseMain {
+        scripts: possible.iter().map(|&at| scripts[at].id).collect(),
+    })
 }
 
 fn variables(script: &Script) -> Vec<ElementVariables> {

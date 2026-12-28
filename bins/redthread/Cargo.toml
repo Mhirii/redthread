@@ -9,6 +9,7 @@ publish.workspace = true
 workspace = true
 
 [dev-dependencies]
+redthread-testgen.workspace = true
 redthread-tests.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
@@ -21,8 +22,11 @@ opentelemetry.workspace = true
 opentelemetry-appender-tracing.workspace = true
 opentelemetry-otlp.workspace = true
 opentelemetry_sdk.workspace = true
+redthread-analysis.workspace = true
 redthread-api.workspace = true
 redthread-core.workspace = true
+redthread-ingest.workspace = true
+redthread-script.workspace = true
 redthread-service.workspace = true
 redthread-storage.workspace = true
 tempfile.workspace = true

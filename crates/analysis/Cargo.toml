@@ -11,6 +11,8 @@ jiff.workspace = true
 redthread-core.workspace = true
 redthread-ingest.workspace = true
 redthread-script.workspace = true
+serde-saphyr.workspace = true
+serde.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]

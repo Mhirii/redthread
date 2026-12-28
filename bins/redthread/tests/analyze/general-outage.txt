@@ -1,0 +1,44 @@
+Run general-outage
+  Script: script.jmx
+  Results: results.jtl, 17,482 rows
+  Time: 3 Mar 2026, 09:00:02 to 09:19:59 UTC, 19 min 58 s
+
+Phases
+  From the load in the script.
+  09:00:00 to 09:02:00  ramp-up, up to 35 users
+  09:02:00 to 09:20:00  steady load, 35 users
+
+Broken limits
+  TG_01 - Shoppers > T01_Login
+    errors, limit 1%: fails with 10.852%
+      ramp-up, up to 35 users: passes with 0%
+      steady load, 35 users: fails with 11.612%
+  TG_01 - Shoppers > T02_Browse catalogue
+    errors, limit 1%: fails with 10.601%
+      ramp-up, up to 35 users: passes with 0%
+      steady load, 35 users: fails with 11.27%
+  TG_01 - Shoppers > T03_My account
+    errors, limit 1%: fails with 11.161%
+      ramp-up, up to 35 users: passes with 0%
+      steady load, 35 users: fails with 11.798%
+  TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm
+    errors, limit 1%: fails with 12.01%
+      ramp-up, up to 35 users: passes with 0%
+      steady load, 35 users: fails with 12.643%
+  TG_02 - Stock feed > GET /api/stock/${warehouse}
+    errors, limit 1%: fails with 9.984%
+      ramp-up, up to 35 users: passes with 0%
+      steady load, 35 users: fails with 11.024%
+
+Limits that hold
+  TG_01 - Shoppers > Set cart reference: average 2 ms of 500 ms, p90 3 ms of 800 ms, errors 0% of 1%
+  TG_01 - Shoppers > T01_Login: average 227 ms of 500 ms, p90 287 ms of 800 ms
+  TG_01 - Shoppers > T02_Browse catalogue: average 108 ms of 500 ms, p90 134 ms of 800 ms
+  TG_01 - Shoppers > T03_My account: average 165 ms of 500 ms, p90 199 ms of 800 ms
+  TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm: average 469 ms of 1 s, p90 580 ms of 1.5 s
+  TG_02 - Stock feed > GET /api/stock/${warehouse}: average 21 ms of 500 ms, p90 28 ms of 800 ms
+
+Guessed
+  1,113 rows of "GET /api/items" are taken for TG_01 - Shoppers > T02_Browse catalogue > GET /api/items
+  1,099 rows of "GET /api/items" are taken for TG_01 - Shoppers > T04_Checkout - Kasse (NEU) - v2 FINAL / do not use the old one - add to cart, address, payment & confirm > GET /api/items
+

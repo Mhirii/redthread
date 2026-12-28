@@ -405,4 +405,35 @@ pub struct Cascades {
     pub attributed: Vec<Attributed>,
     pub skipped: Vec<Skipped>, // what never ran because of a failure
 }
+
+pub enum Limit { Average(Millis), Percentile(Percentile, Millis), ErrorRate(Ratio) }
+
+/// What isn't there isn't checked.
+pub struct Limits {
+    pub average: Option<Millis>,
+    pub percentiles: BTreeMap<Percentile, Millis>,
+    pub error_rate: Option<Ratio>,
+}
+
+pub struct Slas {
+    pub default: Limits,
+    pub overrides: BTreeMap<String, Limits>, // by name
+}
+
+pub enum Outcome { Kept, Broken, TooFew }
+
+pub struct LimitCheck { pub samples: u64, pub measured: Amount, pub outcome: Outcome }
+
+pub struct SlaVerdict {
+    pub element: ElementId,
+    pub limit: Limit,
+    pub run: LimitCheck,
+    pub phases: Vec<Option<LimitCheck>>, // `None` without samples in it
+}
+
+pub struct SlaVerdicts {
+    pub verdicts: Vec<SlaVerdict>,
+    pub without_samples: Vec<ElementId>,
+    pub unknown: Vec<String>, // overrides whose name nothing has that runs
+}
 ```
