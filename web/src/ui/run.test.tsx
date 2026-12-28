@@ -112,6 +112,26 @@ test("a refused file says what is wrong and offers what helps", () => {
 
 const named = (...names: string[]) => guessRun(names.map((name) => ({ name, kind: "jtl" })));
 
+test("a file of metrics says what is in it, and leads to no script", () => {
+  const outcome: ReadOutcome = {
+    kind: "metrics",
+    columns: ["cpu", "db_pool"],
+    rows: 121,
+    broken: 0,
+    without_zone: true,
+    first: 0,
+    last: 1,
+  };
+  const said = row(file({ name: "metrics.csv", kind: "metrics", outcome })).join(" ");
+  expect(said).toContain("2 curves. 121 rows.");
+  expect(said).not.toContain(text.parsed.link);
+  // It says nothing about which kind of run it was.
+  expect(guessRun([file({ name: "stress.csv", kind: "metrics" })])).toEqual({
+    name: null,
+    kind: null,
+  });
+});
+
 test("the names of the files say what kind of run it was", () => {
   expect(named("stress_2-b.jtl.gz")).toEqual({ name: "Stress 2 b", kind: "stress" });
   expect(named("results.jtl", "Baseline.jmx")).toEqual({ name: "Results", kind: "baseline" });
@@ -138,6 +158,9 @@ test("every reason for a refusal is a whole sentence", () => {
     { code: "ambiguous_date", line: 1 },
     { code: "averages", line: 1 },
     { code: "too_many_broken", broken: 1, total: 2, first: 1 },
+    { code: "no_times" },
+    { code: "no_numbers" },
+    { code: "jmeter_results" },
     { code: "duplicate", of: "gone" },
   ];
   expect(new Set(refusals.map(({ code }) => code))).toEqual(new Set(Object.keys(text.refusals)));

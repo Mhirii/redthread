@@ -83,8 +83,8 @@ export function NoFiles({ run }: { run: string }) {
           {words.choose}
         </ChooseFiles>
       </div>
-      <dl className="grid gap-6 on-board sm:grid-cols-2">
-        {[words.needs.results, words.needs.script].map(({ name, why }) => (
+      <dl className="grid gap-6 on-board sm:grid-cols-3">
+        {[words.needs.results, words.needs.script, words.needs.metrics].map(({ name, why }) => (
           <div key={name}>
             <dt className="font-semibold">{name}</dt>
             <dd className="text-on-board-muted">{why}</dd>

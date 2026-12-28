@@ -12,6 +12,8 @@ const LOOKS = {
   users: { ink: "text-hypothesis", stroke: "stroke-hypothesis", mark: "bg-hypothesis" },
   time: { ink: "text-change", stroke: "stroke-change", mark: "bg-change" },
   hits: { ink: "text-info", stroke: "stroke-info", mark: "bg-info" },
+  /** Of another tool. */
+  metric: { ink: "text-info", stroke: "stroke-info", mark: "bg-info" },
   errors: { ink: "text-cause", stroke: "stroke-cause", mark: "bg-cause" },
 } as const;
 const TINTS = { change: "bg-change", good: "bg-good", muted: "bg-ink-muted" } as const;
@@ -38,6 +40,8 @@ type Props = {
   parts?: readonly ChartPart[];
   /** A picture, such as on a slide. Nothing in it can be pressed. */
   still?: boolean;
+  /** One of several under each other. Its name is above it. */
+  low?: boolean;
   /** Lies over the lines, such as the edges of the phases. */
   children?: ReactNode;
 };
@@ -75,7 +79,7 @@ function pathOf({ values }: ChartLine, at: readonly number[], lasts: number, mos
   return { line, area: `${line}V${HEIGHT}H${first.x}Z` };
 }
 
-function Axis({ line }: { line: ChartLine }) {
+function Axis({ line, low }: { line: ChartLine; low: boolean }) {
   const most = mostOf(line);
   const left = line.side === "left";
   return (
@@ -83,8 +87,12 @@ function Axis({ line }: { line: ChartLine }) {
       aria-hidden="true"
       className={`w-15 flex-none text-sm ${LOOKS[line.what].ink} ${left ? "pr-1.5 text-right" : "pl-1.5"}`}
     >
-      <div className="h-8 font-semibold whitespace-nowrap">{words.axes[line.what]}</div>
-      <div className="relative h-40">
+      {line.what === "metric" ? (
+        <div className="h-6" />
+      ) : (
+        <div className="h-8 font-semibold whitespace-nowrap">{words.axes[line.what]}</div>
+      )}
+      <div className={`relative ${low ? "h-20" : "h-40"}`}>
         {HALVES.map((part) => (
           <span
             key={part}
@@ -100,7 +108,17 @@ function Axis({ line }: { line: ChartLine }) {
 }
 
 /** Users, response time, hits and errors over the time of a run. */
-export function RunChart({ label, start, lasts, at, lines, parts, still, children }: Props) {
+export function RunChart({
+  label,
+  start,
+  lasts,
+  at,
+  lines,
+  parts,
+  still,
+  low = false,
+  children,
+}: Props) {
   const chart = useRef<HTMLElement>(null);
   const last = Math.max(0, at.length - 1);
   const says = (place: number) => [
@@ -137,14 +155,19 @@ export function RunChart({ label, start, lasts, at, lines, parts, still, childre
   const left = lines.filter(({ side }) => side === "left");
   const right = lines.filter(({ side }) => side === "right");
   return (
-    <figure ref={chart} className="flex flex-col gap-2">
+    <figure ref={chart} className={`flex flex-col ${low ? "gap-1" : "gap-2"}`}>
       <div className="overflow-x-auto">
-        <div className={`flex ${lines.length > 2 ? "min-w-140" : "min-w-70"}`}>
+        <div
+          className={`flex ${low ? "pr-15" : ""} ${lines.length > 2 ? "min-w-140" : "min-w-70"}`}
+        >
           {left.map((line) => (
-            <Axis key={line.what} line={line} />
+            <Axis key={line.what} line={line} low={low} />
           ))}
           <div className="min-w-0 flex-1">
-            <div aria-hidden="true" className="relative h-8 text-sm font-semibold">
+            <div
+              aria-hidden="true"
+              className={`relative text-sm font-semibold ${low ? "h-6" : "h-8"}`}
+            >
               {parts?.map(({ from, to, name }) => (
                 <span
                   key={`${from} ${name}`}
@@ -159,7 +182,7 @@ export function RunChart({ label, start, lasts, at, lines, parts, still, childre
             </div>
             <div
               // Around the edges of the phases too, which lie on top.
-              className="relative h-40 rounded-s has-[>input:focus-visible]:outline-3 has-[>input:focus-visible]:outline-offset-2 has-[>input:focus-visible]:outline-focus"
+              className={`relative rounded-s has-[>input:focus-visible]:outline-3 has-[>input:focus-visible]:outline-offset-2 has-[>input:focus-visible]:outline-focus ${low ? "h-20" : "h-40"}`}
               onPointerDown={follow}
               onPointerMove={follow}
               onPointerLeave={() => {
@@ -249,13 +272,13 @@ export function RunChart({ label, start, lasts, at, lines, parts, still, childre
             </div>
           </div>
           {right.map((line) => (
-            <Axis key={line.what} line={line} />
+            <Axis key={line.what} line={line} low={low} />
           ))}
         </div>
       </div>
       <figcaption
         aria-hidden="true"
-        className="flex min-h-5 flex-wrap gap-x-5 gap-y-1 text-sm text-ink-muted"
+        className={`flex min-h-5 flex-wrap gap-x-5 gap-y-1 text-sm text-ink-muted ${low ? "-order-1" : ""}`}
       >
         <span data-value className="order-last font-semibold text-ink tabular-nums" />
         {lines.map(({ what, name }) => (

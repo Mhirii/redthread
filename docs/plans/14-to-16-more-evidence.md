@@ -36,20 +36,20 @@ Each is one pull request.
 
 **In:** a `.csv`, plain or as `.gz` or `.zip`, is a file of metrics. The first column whose values are times is its time, and each column of numbers is a curve. The browser sends its timezone with the file. It counts when the times have none, and the box "Guessed for you" says so and offers UTC. The file is read when the page asks for it, down to at most 500 values for each curve, with the highest value of each stretch kept. The run page has a box "Metrics" under the phases: a low chart for each curve, with the same start, end and phases as the run's chart. The first eight show, and a line says how many more there are. **Out:** choosing which curves show, queries on metrics, other layouts such as one row for each metric, units, a shared cursor, curves on top of the run's chart, and correlation. **Files:** `crates/ingest/src/metrics.rs` (new), `crates/core/src/` (`file.rs`, `reading.rs`), a migration, `crates/storage/src/` (`files.rs`, `reading.rs`, `scripts.rs`, `analyses.rs`), `crates/service/src/` (`files.rs`, `reading.rs`, `metrics.rs` new), `crates/api/src/` (`files.rs`, `routes.rs`), `web/src/state/uploads.ts`, `web/src/ui/` (`MetricsBox.tsx` new, `RunPage.tsx`, `RunChart.tsx`, `RunFileRow.tsx`, `GuessedForYou.tsx`, `guessRun.ts`), `web/src/api/`, `en.json`, `tests/`, `scripts/e2e.mjs` (the scenario with the full connection pool), `web/e2e/metrics.spec.mjs` (new). **Done when:**
 
-- [ ] The `metrics.csv` of `testgen` gives its three curves with the right first, last and highest values (`crates/ingest/tests/metrics.rs`).
-- [ ] After uploading the one with the full connection pool, the run page shows three charts with the start and end of the run's chart, and the connections stay at their highest value to the end (`metrics.spec.mjs`).
-- [ ] The version of the run's analysis is the same after the CSV as before (`tests/`).
-- [ ] With the browser one hour ahead of UTC, the curves lie on the run, and choosing UTC in "Guessed for you" moves them by an hour (`metrics.spec.mjs`).
-- [ ] A CSV without a time column is refused with a sentence that says so, and one that holds JMeter results says to name it `.jtl` (`crates/ingest/tests/metrics.rs`).
+- [x] The `metrics.csv` of `testgen` gives its three curves with the right first, last and highest values (`crates/ingest/tests/metrics.rs`).
+- [x] After uploading the one with the full connection pool, the run page shows three charts with the start and end of the run's chart, and the connections stay at their highest value to the end (`metrics.spec.mjs`).
+- [x] The version of the run's analysis is the same after the CSV as before (`tests/`).
+- [x] With the browser one hour ahead of UTC, the curves lie on the run, and choosing UTC in "Guessed for you" moves them by an hour (`metrics.spec.mjs`).
+- [x] A CSV without a time column is refused with a sentence that says so, and one that holds JMeter results says to name it `.jtl` (`crates/ingest/tests/metrics.rs`).
 
 ### 2. A curve on a card
 
-**In:** in an opened card with a run, "Add a curve" lists the curves of the run's metrics. The one that is chosen shows in the form for files that exists, with the time of the card and five minutes before and after it, or the whole run when the card has no time. Saving hangs it on the card with its side and sentence. Before that, the form draws it from the answer that the run page uses too. The evidence names the file, the column and the time, and the server reads the values. An AI agent can suggest the same, and finds the names of the columns with the files of a run. **Out:** two curves in one drawing, a limit line, choosing the time by hand, and starting from the run page. **Files:** `crates/service/src/evidence.rs`, `crates/mcp/src/` (`setup.rs`, `suggest.rs`), `web/src/api/`, `web/src/board/` (`CardPanel.tsx`, `adding.ts`, `useAdding.tsx`, `FileDialog.tsx`), `en.json`, `tests/`, `web/e2e/evidence.spec.mjs` (new). **Done when:**
+**In:** in an opened card with a run, "Add a curve" lists the curves of the run's metrics. The one that is chosen shows in the form for files that exists, with the time of the card and five minutes before and after it, or the whole run when the card has no time. Saving hangs it on the card with its side and sentence. Before that, the form draws it from the answer that the run page uses too. The evidence names the file, the column and the time, and the server reads the values. An AI agent can suggest the same, and finds the names of the columns with the files of a run. **Out:** two curves in one drawing, a limit line, choosing the time by hand, and starting from the run page. **Files:** `crates/service/src/evidence.rs`, `crates/mcp/src/` (`setup.rs`, `suggest.rs`), `web/src/api/`, `web/src/board/` (`CardPanel.tsx`, `adding.ts`, `useAdding.tsx`, `FileDialog.tsx`), `en.json`, `tests/`, `web/e2e/metrics.spec.mjs`. **Done when:**
 
-- [ ] On a real board, "Add a curve" with the connections hangs a file on the card, and it still shows the curve after a reload (`evidence.spec.mjs`).
-- [ ] The server's curve holds only values inside the time that the evidence names (`tests/`).
-- [ ] The report page shows the curve beside that card (`evidence.spec.mjs`).
-- [ ] An agent's suggestion with a file and a column draws the same curve, and one with an unknown column is refused with the names there are (`tests/`).
+- [x] On a real board, "Add a curve" with the connections hangs a file on the card, and it still shows the curve after a reload (`metrics.spec.mjs`).
+- [x] The server's curve holds only values inside the time that the evidence names (`tests/`).
+- [x] The report page shows the curve beside that card (`metrics.spec.mjs`).
+- [x] An agent's suggestion with a file and a column draws the same curve, and one with an unknown column is refused with the names there are (`tests/`).
 
 ### 3. Screenshots on a card
 

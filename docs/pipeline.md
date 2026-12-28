@@ -30,9 +30,10 @@ Try hard first, then fail clearly.
 
 **Uploads**
 
-- JTL and JMX only, plain, as `.gz`, or as `.zip` with one file. The name decides at the start: `results.jtl.zip` is taken, `results.zip` and `.csv` are not.
+- JTL, JMX, and metrics as `.csv`, each plain, as `.gz`, or as `.zip` with one file. The name decides at the start: `results.jtl.zip` is taken, `results.zip` is not.
+- **Metrics:** the first column whose values are times is the time, and each column of numbers is a curve. The browser sends its timezone, which counts when the times have none, and the run page offers UTC instead. JMeter results named `.csv` are refused with the advice to name them `.jtl`. Metrics never start the matching or the analysis of the run again, and neither waits for them. They are read from the file each time, down to 500 values for each curve, with the highest of each stretch kept.
 - **Pictures:** a person adds a PNG, JPEG or WebP to a card, with 10 MB at most. It belongs to the run of the card, or to the newest one when the card has none. It counts as read at once: no job starts, the results of the run stay as they are, and the run doesn't list it.
-- A JTL can have 5 GB (`UPLOAD_LIMIT_GB`), a JMX 50 MB. Both the announced size and what arrives are checked.
+- A JTL can have 5 GB (`UPLOAD_LIMIT_GB`), a JMX or a CSV 50 MB. Both the announced size and what arrives are checked.
 - An upload without a new part for 7 days (`UPLOAD_RETENTION_DAYS`) is deleted by the hourly cleanup.
 
 **Reading a file**

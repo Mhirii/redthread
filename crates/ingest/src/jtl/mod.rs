@@ -9,10 +9,10 @@ use jiff::{SignedDuration, Timestamp};
 use crate::Error;
 use crate::input::{Compression, Encoding, Limits, open};
 
-mod columns;
-mod csv;
-mod nested;
-mod time;
+pub(crate) mod columns;
+pub(crate) mod csv;
+pub(crate) mod nested;
+pub(crate) mod time;
 mod xml;
 
 pub use time::{DateOrder, TimeFormat};

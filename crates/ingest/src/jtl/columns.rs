@@ -6,7 +6,7 @@ use super::{Column, Settings, TimeFormat};
 use crate::Error;
 
 /// In order of preference when two split a file equally well.
-const DELIMITERS: [u8; 8] = *b",;\t|:^~#";
+pub(crate) const DELIMITERS: [u8; 8] = *b",;\t|:^~#";
 
 pub(super) struct Columns {
     pub(super) delimiter: u8,
@@ -84,7 +84,7 @@ fn records(lines: &[Line], delimiter: u8) -> Vec<Record> {
     records
 }
 
-fn known(name: &str) -> Option<Column> {
+pub(crate) fn known(name: &str) -> Option<Column> {
     let name = name.trim().trim_matches('"').trim();
     Column::ALL
         .into_iter()

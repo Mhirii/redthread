@@ -200,6 +200,7 @@ impl Hidden {
                 | "/api/runs/{id}/board"
                 | "/api/runs/{id}/files"
                 | "/api/runs/{id}/analysis"
+                | "/api/runs/{id}/metrics"
                 | "/api/runs/{id}/phases"
                 | "/api/runs/{id}/script"
                 | "/api/runs/{id}/script/labels"
@@ -222,6 +223,12 @@ impl Hidden {
                         continue;
                     }
                     let path = path.replace("{sentence}", card);
+                    // Without a time it is refused before anyone looks at who asks.
+                    let path = if path.ends_with("/metrics") {
+                        format!("{path}?start=0&end=1")
+                    } else {
+                        path
+                    };
                     let answer = if method.as_str() == "GET" && path.ends_with("/report") {
                         let mut all = String::new();
                         for version in ["internal", "client"] {

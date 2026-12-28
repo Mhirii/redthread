@@ -297,6 +297,7 @@ pub(crate) fn routes() -> Vec<Route<AppState>> {
         ),
         closed(Method::GET, "/api/runs/{id}/script", get(files::script)),
         closed(Method::GET, "/api/runs/{id}/analysis", get(files::analysis)),
+        closed(Method::GET, "/api/runs/{id}/metrics", get(files::metrics)),
         closed(
             Method::PUT,
             "/api/runs/{id}/phases",

@@ -7,6 +7,7 @@ import type { Limit } from "../generated/analysis/Limit";
 import type { MeasuredPhase } from "../generated/analysis/MeasuredPhase";
 import type { SampleOf } from "../generated/analysis/SampleOf";
 import type { SlaVerdict } from "../generated/analysis/SlaVerdict";
+import type { ChartPart } from "./RunChart";
 import { fill, text } from "../text/en";
 import { counted } from "../text/when";
 
@@ -127,4 +128,38 @@ export function phaseNames(phases: readonly MeasuredPhase[]): { short: string; l
 export function sourceOf({ grouped_by: groupedBy, source }: AnalysisResult): string {
   if (groupedBy === "script") return words.sources[source];
   return source === "unknown" ? words.noScript.unknown : words.noScript.threads;
+}
+
+const TINTS = {
+  ramp_up: "change",
+  steady: "good",
+  step: "good",
+  climb: "change",
+  ramp_down: "muted",
+} as const;
+
+/** When the first phase starts and the last one ends. Both are 0 without any. */
+export function timeOf({ phases }: AnalysisResult) {
+  const start = phases[0]?.phase.window.start ?? 0;
+  return { start, end: phases.at(-1)?.phase.window.end ?? start };
+}
+
+/** What lies behind a chart of the run: its phases, and over them what is left out. */
+export function partsOf(result: AnalysisResult): ChartPart[] {
+  const { start } = timeOf(result);
+  const names = phaseNames(result.phases);
+  return [
+    ...result.phases.map(({ phase: { kind, window } }, place) => ({
+      from: window.start - start,
+      to: window.end - start,
+      name: names[place]?.short ?? "",
+      tint: TINTS[kind],
+    })),
+    ...result.left_out.map((window) => ({
+      from: window.start - start,
+      to: window.end - start,
+      name: "",
+      tint: "muted" as const,
+    })),
+  ];
 }

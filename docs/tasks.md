@@ -28,7 +28,7 @@ Login first, so nothing is ever built without it. Then the parser, then a check 
 | After 12 | Clean and Detective, and the theme picker ([plan](plans/after-12-themes.md)) | P1 | 8, 12 | done |
 | 13 | Full run on real data | P1 | 1 to 12, and the rows named "After" | to do |
 | 14 | JMeter logs and injector problems ([plan](plans/14-to-16-more-evidence.md), parts 4 and 5) | P2 | 10 | to do |
-| 15 | Metrics CSV upload ([plan](plans/14-to-16-more-evidence.md), parts 1 and 2) | P2 | 10 | to do |
+| 15 | Metrics CSV upload ([plan](plans/14-to-16-more-evidence.md), parts 1 and 2) | P2 | 10 | done |
 | 16 | Screenshots as evidence ([plan](plans/14-to-16-more-evidence.md), part 3) | P2 | 9 | done |
 | 17 | Zip export and history mode | P2 | 9, 12 | to do |
 | 18 | JMeter and OctoPerf calculation methods | P3 | 10 | to do |

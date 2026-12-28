@@ -310,6 +310,10 @@
       "script": {
         "name": "Script, .jmx",
         "why": "Shows which step depends on which."
+      },
+      "metrics": {
+        "name": "Metrics, .csv",
+        "why": "CPU, memory or connections over time, such as from your monitoring. Shown under the phases."
       }
     },
     "sending": "Sending",
@@ -352,6 +356,14 @@
     "missing": {
       "one": "1 optional column is missing.",
       "many": "{count} optional columns are missing."
+    },
+    "curves": {
+      "one": "1 curve.",
+      "many": "{count} curves."
+    },
+    "rows": {
+      "one": "1 row.",
+      "many": "{count} rows."
     }
   },
   "refusals": {
@@ -373,6 +385,9 @@
     "ambiguous_date": "The date on line {line} could start with the day or with the month. Say which.",
     "averages": "Line {line} holds averages, not single requests. Upload the raw results instead.",
     "too_many_broken": "{broken} of {total} lines are broken, the first on line {first}. Results from it would mislead.",
+    "no_times": "No column holds times, so there is nothing to draw. Export the metrics with a date and time in each row.",
+    "no_numbers": "No column holds numbers, so there is nothing to draw. Export the metrics with one column for each.",
+    "jmeter_results": "These are JMeter results. Name the file .jtl and add it again.",
     "duplicate": "This is the same file as {of}. Each request would count twice."
   },
   "guessed": {
@@ -387,7 +402,8 @@
     "dayFirst": "The dates in {name} start with the day",
     "monthFirst": "The dates in {name} start with the month",
     "useDayFirst": "The day comes first",
-    "useMonthFirst": "The month comes first"
+    "useMonthFirst": "The month comes first",
+    "useUtcInstead": "Use UTC instead"
   },
   "results": {
     "tab": "{name} – Redthread",
@@ -609,6 +625,13 @@
       "noLimitsWhy": "Say it under SLA, and the run is judged.",
       "done": "The numbers of the run are here.",
       "noResults": "No results are in use, so there are no numbers."
+    },
+    "metrics": {
+      "title": "Metrics",
+      "chart": "{name} from {start} to {end}, with the phases of the run",
+      "from": "{name}, {file}",
+      "more": "{count} more: {names}",
+      "outside": "Nothing in {name} was measured during the run. If its times look right, check their timezone."
     }
   },
   "report": {
@@ -1909,7 +1932,9 @@
         "right": "That's right",
         "changeIt": "Change",
         "checked": "Checked",
-        "attach": "Add a file"
+        "attach": "Add a file",
+        "curve": "Add a curve",
+        "curveOf": "{column}, {name}"
       },
       "loose": {
         "none": "Add files",

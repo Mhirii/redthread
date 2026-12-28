@@ -143,7 +143,7 @@ macro_rules! nothing_before {
             "NOT EXISTS (SELECT FROM files WHERE files.run_id = ",
             $run,
             " AND files.state = 'uploaded' AND NOT files.left_out
-                 AND files.reading IN ('waiting', 'reading'))
+                 AND files.kind IN ('jtl', 'jmx') AND files.reading IN ('waiting', 'reading'))
              AND NOT EXISTS (SELECT FROM script_results WHERE script_results.run_id = ",
             $run,
             " AND (script_results.state IN ('waiting', 'reading')

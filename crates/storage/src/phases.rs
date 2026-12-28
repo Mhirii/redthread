@@ -22,7 +22,7 @@ macro_rules! files_of_run {
                  'settings', files.read_settings, 'main_script', files.main_script)
              ORDER BY files.id), '[]')
          FROM files WHERE files.run_id = $1 AND files.reading = 'read'
-             AND files.state = 'uploaded' AND NOT files.left_out AND files.kind <> 'picture')"
+             AND files.state = 'uploaded' AND NOT files.left_out AND files.kind IN ('jtl', 'jmx'))"
     };
 }
 pub(crate) use files_of_run;

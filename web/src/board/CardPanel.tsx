@@ -1,7 +1,7 @@
 /* The opened card, beside the board. */
 import { type FormEvent, useEffect, useEffectEvent, useRef, useState } from "react";
 
-import type { CampaignBoard } from "../api/board";
+import type { CampaignBoard, CurveChoice } from "../api/board";
 import type { Op } from "../generated/board/Op";
 import type { Verdict } from "../generated/board/Verdict";
 import { type Opened, useBoardState } from "../state/board";
@@ -16,7 +16,8 @@ import { SidePanel } from "../ui/SidePanel";
 import { Tabs } from "../ui/Tabs";
 import { TextField } from "../ui/TextField";
 import { toast } from "../ui/toast";
-import { useActions, useBackend, useTalk, type useWork } from "./backend";
+import { runOf, timeAround } from "./adding";
+import { useActions, useBackend, useCurves, useTalk, type useWork } from "./backend";
 import { type Detail, shownWith, titleOf } from "./detail";
 import { doing, isWaiting, isWorking } from "./jobs";
 import { notForACause } from "./links";
@@ -232,6 +233,7 @@ type Props = {
   onOpen: (card: string) => void;
   onConnect: () => void;
   onFiles: (files: File[]) => void;
+  onCurve: (curve: CurveChoice, run: string) => void;
   edit: FileEdit;
   onEditProblem: (problem: string) => void;
   /** On the suggestion that this card is. */
@@ -248,11 +250,13 @@ export function CardPanel({
   onClose,
   ...props
 }: Props) {
-  const { ai, onFiles, edit: editFile, onEditProblem, onDecide } = props;
+  const { ai, onFiles, onCurve, edit: editFile, onEditProblem, onDecide } = props;
   const { showTab, showFile } = useBoardState();
   const { change } = useActions();
   const { parts } = useBackend();
   const { talk } = useTalk(detail.id);
+  const run = runOf(campaign, detail.id);
+  const { data: curves } = useCurves(run, timeAround(campaign, detail.id, detail.moment));
   const { work, ask: askAi, stop } = ai;
   const { ask, dialog } = useConfirm();
   const [draft, setDraft] = useState("");
@@ -543,6 +547,10 @@ export function CardPanel({
                   onOpen={onOpen}
                   onConnect={parts.change ? onConnect : null}
                   onFiles={parts.files ? onFiles : null}
+                  curves={curves ?? []}
+                  onCurve={(curve) => {
+                    if (run) onCurve(curve, run);
+                  }}
                   edit={
                     parts.change && parts.files
                       ? {

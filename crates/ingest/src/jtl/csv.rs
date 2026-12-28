@@ -27,7 +27,7 @@ const RECORD_BYTES_AFTER_FAILURES: usize = 64 * 1024;
 const FAILURES: u32 = 100;
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
-pub(super) enum Ending {
+pub(crate) enum Ending {
     /// The file stops here.
     #[default]
     None,
@@ -47,23 +47,32 @@ impl Ending {
 
 /// One physical line, without its ending.
 #[derive(Default)]
-pub(super) struct Line {
-    pub(super) number: u64,
-    pub(super) bytes: Vec<u8>,
-    pub(super) ending: Ending,
+pub(crate) struct Line {
+    pub(crate) number: u64,
+    pub(crate) bytes: Vec<u8>,
+    pub(crate) ending: Ending,
 }
 
 /// Lines of the file, with those to be read again in front.
-struct Source<'a> {
+pub(crate) struct Source<'a> {
     reader: Box<dyn BufRead + 'a>,
     again: VecDeque<Line>,
     number: u64,
     limit: usize,
 }
 
-impl Source<'_> {
+impl<'a> Source<'a> {
+    pub(crate) fn new(reader: Box<dyn BufRead + 'a>, limit: usize) -> Self {
+        Self {
+            reader,
+            again: VecDeque::new(),
+            number: 0,
+            limit,
+        }
+    }
+
     /// Fills `line` with the next one. False at the end of the file.
-    fn next(&mut self, line: &mut Line) -> Result<bool, Error> {
+    pub(crate) fn next(&mut self, line: &mut Line) -> Result<bool, Error> {
         if let Some(again) = self.again.pop_front() {
             *line = again;
             return Ok(true);
@@ -95,7 +104,7 @@ impl Source<'_> {
         Ok(true)
     }
 
-    fn put_back(&mut self, lines: Vec<Line>) {
+    pub(crate) fn put_back(&mut self, lines: Vec<Line>) {
         for line in lines.into_iter().rev() {
             self.again.push_front(line);
         }
@@ -103,7 +112,7 @@ impl Source<'_> {
 }
 
 /// The line as text. A line that isn't UTF-8 is Windows-1252.
-pub(super) fn decode<'a>(bytes: &'a [u8], scratch: &'a mut String) -> &'a str {
+pub(crate) fn decode<'a>(bytes: &'a [u8], scratch: &'a mut String) -> &'a str {
     match std::str::from_utf8(bytes) {
         Ok(text) => text,
         Err(_) => {
@@ -116,24 +125,24 @@ pub(super) fn decode<'a>(bytes: &'a [u8], scratch: &'a mut String) -> &'a str {
 
 /// The fields of one row, without their quotes.
 #[derive(Default)]
-pub(super) struct Fields {
+pub(crate) struct Fields {
     text: String,
     ends: Vec<usize>,
 }
 
 impl Fields {
-    pub(super) fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.ends.len()
     }
 
-    pub(super) fn get(&self, index: usize) -> &str {
+    pub(crate) fn get(&self, index: usize) -> &str {
         let start = if index == 0 { 0 } else { self.ends[index - 1] };
         &self.text[start..self.ends[index]]
     }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Split {
+pub(crate) enum Split {
     Done,
     /// Something follows a closing quote.
     Malformed,
@@ -146,7 +155,7 @@ fn find(text: &str, from: usize, byte: u8) -> Option<usize> {
     rest.iter().position(|&b| b == byte).map(|at| from + at)
 }
 
-pub(super) fn split(line: &str, delimiter: u8, out: &mut Fields) -> Split {
+pub(crate) fn split(line: &str, delimiter: u8, out: &mut Fields) -> Split {
     out.text.clear();
     out.ends.clear();
     let bytes = line.as_bytes();
@@ -422,12 +431,7 @@ pub(super) fn read(
     settings: &Settings,
     each: impl FnMut(&Row),
 ) -> Result<Summary, Error> {
-    let mut source = Source {
-        reader: text.reader,
-        again: VecDeque::new(),
-        number: 0,
-        limit: settings.limits.value_bytes,
-    };
+    let mut source = Source::new(text.reader, settings.limits.value_bytes);
     let mut sample = Vec::new();
     let mut bytes = 0;
     while source.number < SAMPLE_LINES && bytes < SAMPLE_BYTES {

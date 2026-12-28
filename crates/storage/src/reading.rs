@@ -142,14 +142,14 @@ impl Store {
     ) -> Result<Option<FinishedReading>> {
         let file = Uuid::from_u128(id.file.0);
         let mut transaction = self.pool.begin().await?;
-        let place: Option<(Uuid, Uuid)> = sqlx::query_as(
-            "SELECT c.project_id, r.id FROM files f JOIN runs r ON r.id = f.run_id
+        let place: Option<Uuid> = sqlx::query_scalar(
+            "SELECT c.project_id FROM files f JOIN runs r ON r.id = f.run_id
              JOIN campaigns c ON c.id = r.campaign_id WHERE f.id = $1",
         )
         .bind(file)
         .fetch_optional(&mut *transaction)
         .await?;
-        let Some((project, run)) = place else {
+        let Some(project) = place else {
             return Ok(None);
         };
         // One at a time per project, or two copies could each wait for the other.
@@ -197,7 +197,9 @@ impl Store {
         .await?;
         let state = match outcome {
             ReadOutcome::Refused(_) => ReadingState::Refused,
-            ReadOutcome::Jtl(_) | ReadOutcome::Jmx(_) => ReadingState::Read,
+            ReadOutcome::Jtl(_) | ReadOutcome::Jmx(_) | ReadOutcome::Metrics(_) => {
+                ReadingState::Read
+            }
         };
         sqlx::query(
             "UPDATE files SET reading = $2, outcome = $3, hash = $4, duplicate = $5,
@@ -212,7 +214,7 @@ impl Store {
         .bind(shared.as_ref().unwrap_or(&own))
         .execute(&mut *transaction)
         .await?;
-        scripts::files_changed(&mut transaction, run).await?;
+        scripts::file_changed(&mut transaction, file).await?;
         transaction.commit().await?;
         Ok(Some(FinishedReading {
             outcome,
@@ -285,7 +287,7 @@ impl Store {
         // Saving also tries again what failed on our side.
         let changed = again || was_left_out != left_out || was_main != main_script;
         if changed || scripts::failed(&mut transaction, run).await? {
-            scripts::files_changed(&mut transaction, run).await?;
+            scripts::file_changed(&mut transaction, id).await?;
         }
         transaction.commit().await?;
         Ok(true)

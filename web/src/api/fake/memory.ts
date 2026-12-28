@@ -571,6 +571,9 @@ export function inMemory(given: Start): BoardApi {
         const whole = { ...source, lines: [] };
         return readDrawing(content.kind, whole, sampleFile(content.kind, id, start));
       }),
+    // No made-up run has metrics.
+    curves: async () => Promise.resolve([]),
+    curve: async () => Promise.resolve({ type: "missing" }),
     upload: async (file) => {
       const id = newId();
       if (file.type.startsWith("image/")) pictures.set(id, file);

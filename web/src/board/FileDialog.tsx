@@ -1,7 +1,7 @@
 /* What does this file show? Nothing in here has to be answered. */
 import { useState } from "react";
 
-import type { CampaignBoard } from "../api/board";
+import type { CampaignBoard, CurveChoice } from "../api/board";
 import type { Reading } from "../api/evidence";
 import type { ObservedTime } from "../generated/board/ObservedTime";
 import type { Stroke } from "../generated/board/Stroke";
@@ -12,7 +12,7 @@ import { Pick } from "../ui/Pick";
 import { Select } from "../ui/Select";
 import { TextField } from "../ui/TextField";
 import { type FileForm, takesFiles, takesSide, typedTime } from "./adding";
-import { useBackend, useReading } from "./backend";
+import { useBackend, useCurve, useReading } from "./backend";
 import { ShowReading } from "./EvidenceFile";
 import { clockText, type ProblemLook } from "./look";
 import { Sketch } from "./Sketch";
@@ -172,6 +172,16 @@ export function FileDialog({ campaign, problems, start, old, reading, onSave, ..
 /** Where a time comes from, if no person said it. */
 export const guessOf = ({ source }: ObservedTime) =>
   source === "human" ? null : words.from[source];
+
+/** For a curve that isn't on the board yet. */
+export function CurveDialog({
+  run,
+  curve,
+  ...props
+}: Omit<Props, "reading"> & { run: string; curve: CurveChoice }) {
+  const { data } = useCurve(run, curve);
+  return <FileDialog {...props} reading={data ?? null} />;
+}
 
 /** For a file that is on the board. */
 export function KnownFileDialog({ id, ...props }: Omit<Props, "reading"> & { id: string }) {

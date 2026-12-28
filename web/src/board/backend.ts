@@ -1,10 +1,19 @@
 /* How the board's parts reach the server, and what they say when something changed. */
-import { type QueryKey, useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryKey, skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, use, useEffect, useEffectEvent, useRef } from "react";
 
-import type { BoardApi, CampaignBoard, Parts, Question, Undone, Work } from "../api/board";
+import type {
+  BoardApi,
+  CampaignBoard,
+  CurveChoice,
+  Parts,
+  Question,
+  Undone,
+  Work,
+} from "../api/board";
 import type { Board } from "../generated/board/Board";
 import type { Op } from "../generated/board/Op";
+import type { TimeWindow } from "../generated/board/TimeWindow";
 import type { InTheWay } from "../generated/InTheWay";
 import { fill, text } from "../text/en";
 import { CONNECTED_ASKS, WORK_LOOKS } from "../theme/times";
@@ -211,6 +220,23 @@ export const readingQuery = (
 
 export const useReading = (file: Pick<FileLook, "id" | "version">) =>
   useQuery(readingQuery(useBackend(), file));
+
+/** Those of the run that a card is about. */
+export function useCurves(run: string | null, time: TimeWindow | null) {
+  const { api, key, parts } = useBackend();
+  return useQuery({
+    queryKey: [...key, "curves", run, time],
+    queryFn: run && parts.files ? async () => (await api()).curves(run, time) : skipToken,
+  });
+}
+
+export function useCurve(run: string, choice: CurveChoice) {
+  const { api, key } = useBackend();
+  return useQuery({
+    queryKey: [...key, "curve", run, choice],
+    queryFn: async () => (await api()).curve(run, choice),
+  });
+}
 
 export function useHistory(card: string) {
   const { api, key } = useBackend();

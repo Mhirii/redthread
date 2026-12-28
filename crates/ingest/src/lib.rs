@@ -4,6 +4,7 @@ mod error;
 mod input;
 pub mod jmx;
 pub mod jtl;
+pub mod metrics;
 
 pub use error::Error;
 pub use input::{Compression, Encoding, Limits};

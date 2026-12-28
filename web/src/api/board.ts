@@ -1,5 +1,6 @@
 /* What a board page needs from the server. `boardApi.ts` has it for a campaign, as far as `Parts`
    says, and `fake/` for the demo. */
+import type { TimeWindow } from "../generated/board/TimeWindow";
 import type { AgentRequest } from "../generated/board/AgentRequest";
 import type { Amount } from "../generated/board/Amount";
 import type { Board } from "../generated/board/Board";
@@ -116,6 +117,15 @@ export type Parts = {
   history: boolean;
 };
 
+/** One column of a file with metrics, and the part of it to show. */
+export type CurveChoice = {
+  file: FileId;
+  /** The name of the file. */
+  from: string;
+  column: string;
+  window: TimeWindow;
+};
+
 export type BoardApi = {
   load: () => Promise<CampaignBoard>;
   /** One action of a person, taken back in one step. */
@@ -137,6 +147,10 @@ export type BoardApi = {
   read: (evidence: NodeId) => Promise<Reading>;
   /** Keeps a file, so that evidence can point at it. Without a run, it goes to the newest one. */
   upload: (file: File, run: string | null) => Promise<FileId>;
+  /** The curves in the metrics of a run, for a card that has this time. */
+  curves: (run: string, time: TimeWindow | null) => Promise<CurveChoice[]>;
+  /** What evidence with this curve would show. */
+  curve: (run: string, choice: CurveChoice) => Promise<Reading>;
   /** Lets the AI read a file and fill in what was left open. `better` is a card that it fits
    *  better than where it is. Only a person moves it there. */
   fillIn: (evidence: NodeId) => Promise<{ campaign: CampaignBoard; better: NodeId | null }>;

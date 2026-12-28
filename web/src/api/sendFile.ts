@@ -7,6 +7,7 @@ type Api = Pick<ReturnType<typeof createApi>, "checkLogin" | "sendPart" | "finis
 
 /** What the server takes as a picture. */
 export const PICTURE_NAME = /\.(png|jpe?g|webp)$/i;
+export const METRICS_NAME = /\.csv(\.(gz|zip))?$/iu;
 
 /** Parts sent at once. The server holds a few in memory, for everyone together. */
 export const AT_ONCE = 3;

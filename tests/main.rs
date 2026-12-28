@@ -12,6 +12,7 @@ mod leaks;
 mod live;
 mod login;
 mod mcp;
+mod metrics;
 mod migrations;
 mod obliterating;
 mod projects;

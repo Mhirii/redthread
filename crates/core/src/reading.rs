@@ -86,6 +86,7 @@ impl FromStr for ReadingState {
 pub enum ReadOutcome {
     Jtl(JtlReport),
     Jmx(JmxReport),
+    Metrics(MetricsReport),
     Refused(Refusal),
 }
 
@@ -120,6 +121,19 @@ pub struct JtlReport {
 pub struct JmxReport {
     /// All elements of the script, those inside others included.
     pub elements: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct MetricsReport {
+    /// The names of its curves. Each comes once.
+    pub columns: Vec<String>,
+    pub rows: u64,
+    pub broken: u64,
+    /// Its times are written without a timezone, whether the settings give one or not.
+    pub without_zone: bool,
+    pub first: Option<Timestamp>,
+    pub last: Option<Timestamp>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -215,6 +229,12 @@ pub enum Refusal {
         total: u64,
         first: u64,
     },
+    /// Metrics need a column of times,
+    NoTimes,
+    /// and one of numbers.
+    NoNumbers,
+    /// Named as metrics, but it holds the results of JMeter.
+    JmeterResults,
     /// The run has this file already, so every request would count twice.
     Duplicate {
         of: FileId,
@@ -243,6 +263,9 @@ impl Refusal {
             Self::AmbiguousDate { .. } => "ambiguous_date",
             Self::Averages { .. } => "averages",
             Self::TooManyBroken { .. } => "too_many_broken",
+            Self::NoTimes => "no_times",
+            Self::NoNumbers => "no_numbers",
+            Self::JmeterResults => "jmeter_results",
             Self::Duplicate { .. } => "duplicate",
         }
     }

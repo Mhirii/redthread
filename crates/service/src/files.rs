@@ -9,6 +9,7 @@ use redthread_core::{
     FileId, FileKind, FileState, ReadOutcome, ReadSettings, ReadingState, RunId, ScriptRefusal,
     Timestamp, clean_name, part_count, part_length,
 };
+use redthread_ingest::Limits;
 use redthread_storage::{Bytes, FileRow, NewFile, ObjectError, Objects};
 use serde_json::Value;
 use tracing::Instrument;
@@ -169,7 +170,11 @@ fn check_settings(settings: &ReadSettings) -> Result<()> {
 
 impl Service {
     /// Like a run, a file doesn't exist for a viewer.
-    async fn require_file(&self, context: &AuthContext, file: FileId) -> Result<FileRow> {
+    pub(crate) async fn require_file(
+        &self,
+        context: &AuthContext,
+        file: FileId,
+    ) -> Result<FileRow> {
         let row = self.store.file(file).await?.ok_or(ServiceError::NotFound)?;
         self.hide_unless_editor(context, row.project).await?;
         Ok(row)
@@ -219,6 +224,7 @@ impl Service {
         let limit = match kind {
             FileKind::Jtl => self.files.jtl_limit,
             FileKind::Jmx => JMX_LIMIT,
+            FileKind::Metrics => Limits::METRICS.bytes,
             FileKind::Picture => PICTURE_LIMIT,
         };
         if size == 0 {

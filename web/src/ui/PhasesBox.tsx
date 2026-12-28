@@ -14,9 +14,11 @@ import {
   isOf,
   isP90,
   namesIn,
+  partsOf,
   phaseNames,
   shareOf,
   sourceOf,
+  timeOf,
   verdictsOf,
   withoutConsequences,
 } from "./readResult";
@@ -26,13 +28,6 @@ import { type Cell, Table } from "./Table";
 
 const words = text.results.phases;
 const MINUTE = 60_000;
-const TINTS = {
-  ramp_up: "change",
-  steady: "good",
-  step: "good",
-  climb: "change",
-  ramp_down: "muted",
-} as const;
 
 /** How far into the run, such as 7:12. */
 function since(millis: number) {
@@ -91,8 +86,7 @@ type Props = {
 export function PhasesBox({ result, main, edges }: Props) {
   const { phases, judged, left_out: leftOut } = result;
   const title = useRef<HTMLHeadingElement>(null);
-  const start = phases[0]?.phase.window.start ?? 0;
-  const end = phases.at(-1)?.phase.window.end ?? start;
+  const { start, end } = timeOf(result);
   if (end <= start) return null;
   const lasts = end - start;
   const names = phaseNames(phases);
@@ -197,21 +191,8 @@ export function PhasesBox({ result, main, edges }: Props) {
             values: main.points.map((point) => point.p90),
           },
         ]}
-        parts={[
-          ...phases.map(({ phase: { kind, window } }, place) => ({
-            from: window.start - start,
-            to: window.end - start,
-            name: names[place]?.short ?? "",
-            tint: TINTS[kind],
-          })),
-          // Over the phases. The line below says what it means.
-          ...leftOut.map((window) => ({
-            from: window.start - start,
-            to: window.end - start,
-            name: "",
-            tint: "muted" as const,
-          })),
-        ]}
+        // What is left out has no name here. The line below says what it means.
+        parts={partsOf(result)}
       >
         {edges && phases.length > 1 ? (
           <PhaseEdges

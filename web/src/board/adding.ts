@@ -7,6 +7,7 @@ import type { ObservedTime } from "../generated/board/ObservedTime";
 import type { Board } from "../generated/board/Board";
 import type { Op } from "../generated/board/Op";
 import type { Side } from "../generated/board/Side";
+import type { TimeWindow } from "../generated/board/TimeWindow";
 import type { Stroke } from "../generated/board/Stroke";
 import type { FileLook } from "./detail";
 import { equal } from "./equal";
@@ -77,10 +78,30 @@ export function runOf({ board }: CampaignBoard, card: string | null): string | n
   return null;
 }
 
-type New = { id: string; name: string; content: EvidenceContent };
+const AROUND = 5 * MINUTE;
+
+/** The time that a new curve under a card shows. Null: the whole run. `moment` is when the first
+ *  symptom around the card started. */
+export function timeAround(
+  { board }: CampaignBoard,
+  card: string,
+  moment: number | null,
+): TimeWindow | null {
+  const kind = board.nodes[card]?.content.kind;
+  const own = kind?.type === "symptom" ? kind.time?.window : null;
+  const time = own ?? (moment === null ? null : { start: moment, end: moment });
+  return time && { start: time.start - AROUND, end: time.end + AROUND };
+}
+
+/** `run` is only given when it isn't the one of the card. */
+type New = { id: string; name: string; content: EvidenceContent; run?: string };
 
 /** A file that isn't on the board yet. */
-export function addOps(campaign: CampaignBoard, { id, name, content }: New, form: FileForm): Op[] {
+export function addOps(
+  campaign: CampaignBoard,
+  { id, name, content, run }: New,
+  form: FileForm,
+): Op[] {
   const { body, time, strokes, card } = form;
   const add: Op = {
     type: "add_node",
@@ -92,7 +113,7 @@ export function addOps(campaign: CampaignBoard, { id, name, content }: New, form
       body,
       kind: {
         type: "evidence",
-        run: runOf(campaign, card),
+        run: run ?? runOf(campaign, card),
         time,
         content,
         strokes,

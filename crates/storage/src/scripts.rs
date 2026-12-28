@@ -53,7 +53,7 @@ type FileRow = (Uuid, String, String, i64, String, Json<ReadSettings>, bool);
 
 const FILES: &str = "SELECT id, name, kind, size, object_key, read_settings, main_script
     FROM files WHERE run_id = $1 AND reading = 'read' AND state = 'uploaded' AND NOT left_out
-        AND kind <> 'picture'
+        AND kind IN ('jtl', 'jmx')
     ORDER BY created_at, id";
 
 /// The files of a run that were read and count.
@@ -118,13 +118,17 @@ pub(crate) async fn files_changed(connection: &mut PgConnection, run: Uuid) -> R
     ask_analysis(connection, run).await
 }
 
-/// The same for the run a file is in.
+/// The same for the run a file is in. Metrics and pictures change nothing about its results.
 pub(crate) async fn file_changed(connection: &mut PgConnection, file: Uuid) -> Result<()> {
-    let run: Uuid = sqlx::query_scalar("SELECT run_id FROM files WHERE id = $1")
-        .bind(file)
-        .fetch_one(&mut *connection)
-        .await?;
-    files_changed(connection, run).await
+    let run: Option<Uuid> =
+        sqlx::query_scalar("SELECT run_id FROM files WHERE id = $1 AND kind IN ('jtl', 'jmx')")
+            .bind(file)
+            .fetch_optional(&mut *connection)
+            .await?;
+    match run {
+        Some(run) => files_changed(connection, run).await,
+        None => Ok(()),
+    }
 }
 
 /// Whether matching or analyzing a run was given up.
@@ -151,7 +155,8 @@ impl Store {
                  starts = starts + 1
              WHERE run_id = $1 AND version = $2 AND state IN ('waiting', 'reading')
                  AND NOT EXISTS (SELECT FROM files WHERE run_id = $1 AND state = 'uploaded'
-                     AND NOT left_out AND reading IN ('waiting', 'reading'))
+                     AND NOT left_out AND kind IN ('jtl', 'jmx')
+                     AND reading IN ('waiting', 'reading'))
              RETURNING starts",
         )
         .bind(run)

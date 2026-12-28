@@ -34,8 +34,8 @@ async function namesIn(data: Blob): Promise<string[]> {
 /** The name that says what a file holds: `results.zip` with a JTL in it is `results.jtl.zip`. */
 export async function nameWithKind(file: File): Promise<string> {
   const [, plain] = /^(.*)\.zip$/iu.exec(file.name) ?? [];
-  if (plain === undefined || /\.(jtl|jmx)$/iu.test(plain)) return file.name;
+  if (plain === undefined || /\.(jtl|jmx|csv)$/iu.test(plain)) return file.name;
   const names = await namesIn(file).catch(() => []);
-  const kind = names.length === 1 ? /\.(jtl|jmx)$/iu.exec(names[0] ?? "")?.[0] : undefined;
+  const kind = names.length === 1 ? /\.(jtl|jmx|csv)$/iu.exec(names[0] ?? "")?.[0] : undefined;
   return kind ? `${plain}${kind.toLowerCase()}.zip` : file.name;
 }

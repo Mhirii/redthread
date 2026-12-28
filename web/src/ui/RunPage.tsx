@@ -3,7 +3,13 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
 
 import { api } from "../api";
-import { analysisQuery, campaignQuery, runQuery, whatIsMissing } from "../api/queries";
+import {
+  analysisQuery,
+  campaignQuery,
+  metricsQuery,
+  runQuery,
+  whatIsMissing,
+} from "../api/queries";
 import type { AnalysisResult } from "../generated/analysis/AnalysisResult";
 import type { RunAnalysis } from "../generated/RunAnalysis";
 import { fill, text } from "../text/en";
@@ -18,9 +24,12 @@ import { CantShow } from "./CantShow";
 import { DropArea } from "./DropArea";
 import { GuessedForYou } from "./GuessedForYou";
 import { LoadingScreen } from "./LoadingScreen";
+import { MetricsBox } from "./MetricsBox";
+import { ErrorNotice } from "./Notice";
 import { PageTitle } from "./PageTitle";
 import { PutOnBoard } from "./PutOnBoard";
 import { NoFiles, RunFiles, useAddFiles, useNotTaken } from "./RunFiles";
+import { timeOf } from "./readResult";
 import { aboutRun, runName } from "./runName";
 import { RunResults } from "./RunResults";
 import { ScriptState } from "./ScriptState";
@@ -83,6 +92,9 @@ export function RunPage({ run: id }: { run: string }) {
   });
   const { result, edges } = useMovedEdges(id, analysis.data);
   const files = found.data?.files ?? [];
+  // Only a finished analysis knows the time of the run.
+  const time = result ? timeOf(result) : null;
+  const metrics = useQuery(metricsQuery(id, files, time));
   const add = useAddFiles(id, files);
   const notTaken = useNotTaken(id);
   const broken = whatIsMissing(found, campaign, analysis);
@@ -93,7 +105,11 @@ export function RunPage({ run: id }: { run: string }) {
   const name = runName(run);
   const isJudged = (result?.judged?.verdicts.verdicts.length ?? 0) > 0;
   const undecided = files.find(
-    (file) => !file.left_out && (file.state === "refused" || file.state === "failed"),
+    // Its results don't wait for metrics.
+    (file) =>
+      file.kind !== "metrics" &&
+      !file.left_out &&
+      (file.state === "refused" || file.state === "failed"),
   );
   const empty = files.length === 0 && notTaken.length === 0;
   return (
@@ -128,6 +144,10 @@ export function RunPage({ run: id }: { run: string }) {
                 </CampaignSla>
               }
             >
+              {result && metrics.data ? (
+                <MetricsBox result={result} curves={metrics.data} files={files} />
+              ) : null}
+              <ErrorNotice error={metrics.error} />
               {result && compared ? (
                 <AgainstBaseline
                   result={result}

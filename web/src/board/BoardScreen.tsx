@@ -1024,6 +1024,9 @@ export function BoardScreen({
             onFiles={(files) => {
               addFiles(files, opened.card);
             }}
+            onCurve={(curve, from) => {
+              adding.addCurve(curve, from, opened.card);
+            }}
             edit={{
               onRight: adding.checked,
               onChange: (file) => {

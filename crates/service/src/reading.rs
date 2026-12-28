@@ -12,10 +12,10 @@ use jiff::SignedDuration;
 use jiff::tz::TimeZone;
 use opentelemetry::{KeyValue, global};
 use redthread_core::{
-    DateOrder, FileId, FileKind, JmxReport, JtlReport, Layout, MissingColumn, Packing, ReadOutcome,
-    ReadSettings, Refusal, RowTime, TimeFormat, Timestamp,
+    DateOrder, FileId, FileKind, JmxReport, JtlReport, Layout, MetricsReport, MissingColumn,
+    Packing, ReadOutcome, ReadSettings, Refusal, RowTime, TimeFormat, Timestamp,
 };
-use redthread_ingest::{Compression, Encoding, Error, Limits, jmx, jtl};
+use redthread_ingest::{Compression, Encoding, Error, Limits, jmx, jtl, metrics};
 use redthread_storage::{MatchingFile, ObjectError, ReadingId, ReadingRow, StorageError};
 use sha2::{Digest, Sha256};
 use tokio::sync::watch;
@@ -232,6 +232,7 @@ impl WorkerJobs {
             // Nobody asks to read a picture.
             FileKind::Jtl | FileKind::Picture => self.reading.jtl,
             FileKind::Jmx => self.reading.jmx,
+            FileKind::Metrics => Limits::METRICS,
         };
         let watched = Watched::new(file, signals);
         let span = tracing::info_span!("read file");
@@ -333,7 +334,7 @@ impl WorkerJobs {
                 count_file(row.kind, "refused");
                 tracing::info!(%file, reason = refusal.code(), "file refused");
             }
-            ReadOutcome::Jmx(_) => {
+            ReadOutcome::Jmx(_) | ReadOutcome::Metrics(_) => {
                 count_file(row.kind, "read");
                 tracing::info!(%file, "file read");
             }
@@ -410,6 +411,18 @@ fn parse(
         }));
     }
     let settings = jtl_settings(settings, limits);
+    if kind == FileKind::Metrics {
+        let summary = metrics::read(input, &settings, |_, _| {})?;
+        let time = |at: jiff::Timestamp| Timestamp::from_millis(at.as_millisecond());
+        return Ok(ReadOutcome::Metrics(MetricsReport {
+            columns: summary.columns.into_iter().map(|(_, name)| name).collect(),
+            rows: summary.rows,
+            broken: summary.broken,
+            without_zone: summary.without_zone,
+            first: summary.first.map(time),
+            last: summary.last.map(time),
+        }));
+    }
     let mut first = None;
     let mut last = None;
     let summary = jtl::read(input, &settings, |row| {
@@ -524,6 +537,9 @@ fn refusal(error: Error) -> Result<Refusal, Trouble> {
         Error::UnknownTime { line } => Refusal::UnknownTime { line },
         Error::AmbiguousDate { line } => Refusal::AmbiguousDate { line },
         Error::Averages { line } => Refusal::Averages { line },
+        Error::NoTimes => Refusal::NoTimes,
+        Error::NoNumbers => Refusal::NoNumbers,
+        Error::JmeterResults => Refusal::JmeterResults,
         Error::TooManyBroken {
             broken,
             total,

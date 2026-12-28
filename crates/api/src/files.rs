@@ -4,7 +4,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::body::{Body as Stream, Bytes};
-use axum::extract::{Path, State};
+use axum::extract::rejection::QueryRejection;
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
@@ -12,7 +13,7 @@ use futures_util::StreamExt;
 use futures_util::stream::try_unfold;
 use redthread_core::{
     FileId, FileKind, PART_SIZE, ReadOutcome, ReadSettings, ReadingState, RunId, ScriptRefusal,
-    Timestamp,
+    TimeWindow, Timestamp,
 };
 use redthread_service::{AuthContext, Download, ServiceError};
 use serde::{Deserialize, Serialize};
@@ -34,6 +35,7 @@ const SILENCE: Duration = Duration::from_secs(60);
 pub(crate) enum RunFileKind {
     Jtl,
     Jmx,
+    Metrics,
     Picture,
 }
 
@@ -106,6 +108,7 @@ impl From<redthread_service::File> for RunFile {
             kind: match found.kind {
                 FileKind::Jtl => RunFileKind::Jtl,
                 FileKind::Jmx => RunFileKind::Jmx,
+                FileKind::Metrics => RunFileKind::Metrics,
                 FileKind::Picture => RunFileKind::Picture,
             },
             size: found.size,
@@ -313,6 +316,49 @@ pub(crate) async fn download(
         (header::CONTENT_LENGTH, HeaderValue::from(download.size)),
     ];
     Ok((headers, content(download)).into_response())
+}
+
+/// The time that a chart shows.
+#[derive(Deserialize)]
+pub(crate) struct ShownTime {
+    start: i64,
+    end: i64,
+}
+
+/// One curve of the metrics of a run.
+#[derive(Serialize, TS)]
+pub(crate) struct MetricCurve {
+    #[ts(type = "string")]
+    file: FileId,
+    /// Its column in the file.
+    name: String,
+    /// When, and how much.
+    #[ts(type = "Array<[import(\"./board/Timestamp\").Timestamp, number]>")]
+    points: Vec<(Timestamp, f64)>,
+}
+
+pub(crate) async fn metrics(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+    Path(run): Path<String>,
+    time: std::result::Result<Query<ShownTime>, QueryRejection>,
+) -> Result<Json<Vec<MetricCurve>>> {
+    let run = id(&run)?;
+    let window = time.ok().and_then(|Query(ShownTime { start, end })| {
+        TimeWindow::new(Timestamp::from_millis(start), Timestamp::from_millis(end)).ok()
+    });
+    let Some(window) = window else {
+        // A run that isn't there for them comes first.
+        state.service.run(&context, run).await?;
+        return Err(ApiError::BadRequest);
+    };
+    let curves = state.service.metrics(&context, run, window).await?;
+    let curves = curves.into_iter().map(|curve| MetricCurve {
+        file: curve.file,
+        name: curve.name,
+        points: curve.points,
+    });
+    Ok(Json(curves.collect()))
 }
 
 /// What the script of a run and its results say together. The type is `script/ScriptResults`.

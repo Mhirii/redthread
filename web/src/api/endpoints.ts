@@ -19,6 +19,7 @@ import type { FileSettings } from "../generated/FileSettings";
 import type { ListedRun } from "../generated/ListedRun";
 import type { LoginRequest } from "../generated/LoginRequest";
 import type { Me } from "../generated/Me";
+import type { MetricCurve } from "../generated/MetricCurve";
 import type { MovedEdges } from "../generated/analysis/MovedEdges";
 import type { NewName } from "../generated/NewName";
 import type { NewToken } from "../generated/NewToken";
@@ -156,6 +157,11 @@ export function createApi(client: Client) {
       read<Run>(await client("POST", `/api/campaigns/${of(campaign)}/runs`, body)),
     analysis: async (run: string) =>
       withAll(await read<RunAnalysis>(await client("GET", `/api/runs/${of(run)}/analysis`))),
+    /** Between two moments, in milliseconds since 1970. */
+    metrics: async (run: string, { start, end }: { start: number; end: number }) =>
+      read<MetricCurve[]>(
+        await client("GET", `/api/runs/${of(run)}/metrics?start=${start}&end=${end}`),
+      ),
     movePhases: (run: string, body: MovedEdges) =>
       client("PUT", `/api/runs/${of(run)}/phases`, body),
     /** Goes back to the guess. */

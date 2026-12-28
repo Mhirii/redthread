@@ -20,8 +20,8 @@ use crate::campaigns::{
 use crate::corrections::{AnswerDependency, ChooseLabel};
 use crate::error::{ErrorBody, ErrorCode, InTheWay, UnfinishedRun};
 use crate::files::{
-    FileSettings, NewUpload, RunAnalysis, RunFile, RunFileKind, RunFileState, RunScript,
-    RunWithFiles,
+    FileSettings, MetricCurve, NewUpload, RunAnalysis, RunFile, RunFileKind, RunFileState,
+    RunScript, RunWithFiles,
 };
 use crate::handlers::{
     ChangePassword, ChooseTheme, LoginRequest, Me, Session, SessionKind, SessionState, Workspace,
@@ -75,6 +75,7 @@ fn files() -> Vec<(String, String)> {
         file::<Me>(),
         file::<FileSettings>(),
         file::<NewName>(),
+        file::<MetricCurve>(),
         file::<NewUpload>(),
         file::<Obliterate>(),
         file::<Obliteration>(),
