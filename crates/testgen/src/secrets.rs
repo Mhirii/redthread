@@ -1,7 +1,7 @@
 //! A test plan with a made-up credential in every place one can hide.
 
 /// Each planted credential, with where it is. None of them may leave the parser.
-pub const PLANTED: [(&str, &str); 36] = [
+pub const PLANTED: [(&str, &str); 41] = [
     ("Authorization Manager", "planted-01"),
     ("JDBC connection", "planted-02"),
     ("database address", "planted-03"),
@@ -38,6 +38,11 @@ pub const PLANTED: [(&str, &str); 36] = [
     ("short name", "planted-34"),
     ("private key in a JSON body", "planted-35"),
     ("Oracle address", "planted-36"),
+    ("default value in a Groovy string", "planted-37"),
+    ("Groovy text between dollars", "planted-38"),
+    ("default of a variable", "planted-39"),
+    ("function with a brace in a text", "planted-40"),
+    ("function that ends in its own way", "planted-41"),
 ];
 
 /// References next to the credentials. All of them have to survive.
@@ -203,7 +208,9 @@ request.setPassword("planted-30")
 def login = new UsernamePasswordCredentials("ann", "planted-31")
 def token = vars.get("t") ?: 'planted-32'
 send("/x?password=" + "planted-33")
-send("/x?token=" + vars.get("token"))</stringProp>
+send("/x?token=" + vars.get("token"))
+def pwd = "${vars.get('pwd') ?: 'planted-37'}"
+def dbPassword = $/planted-38/$</stringProp>
         </JSR223Sampler>
         <hashTree/>
         <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Old" enabled="false">
@@ -226,7 +233,8 @@ send("/x?token=" + vars.get("token"))</stringProp>
           <hashTree/>
         </hashTree>
         <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Defaults" enabled="true">
-          <stringProp name="HTTPSampler.path">/x?p=${__P(password,planted-28)}&amp;q=${__setProperty(token,planted-29)}</stringProp>
+          <stringProp name="HTTPSampler.path">/x?p=${__P(password,planted-28)}&amp;q=${__setProperty(token,planted-29)}&amp;r=${DB_PASSWORD:-planted-39}</stringProp>
+          <stringProp name="HTTPSampler.implementation">${__groovy(def s = "{"; vars.put("password"\,"planted-40"); fill(vars))}${__groovy(vars.put("password"\,"planted-41"); fill(vars);)}</stringProp>
         </HTTPSamplerProxy>
         <hashTree/>
         <JDBCDataSource guiclass="TestBeanGUI" testclass="JDBCDataSource" testname="Old database" enabled="true">

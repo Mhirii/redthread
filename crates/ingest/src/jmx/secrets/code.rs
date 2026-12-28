@@ -1,4 +1,4 @@
-//! Finds credentials in a script. Only what is in quotes can be one.
+//! Finds credentials in a script. Only what is in quotes can be one, or a long number.
 //!
 //! Once a statement names a credential, the texts after it are taken for its value, except
 //! those that name what to read: `password = vars.get("x")`.
@@ -26,10 +26,10 @@ impl Cleaner {
             } else if let Some(length) = self.reference(rest) {
                 clean.push_str(&self.in_reference(&rest[..length], named, depth));
                 at += length;
-            } else if let Some(quote) = quote(rest).or_else(|| slashes(&clean, rest)) {
+            } else if let Some((quote, close)) = quote(rest).or_else(|| slashes(&clean, rest)) {
                 let inside = &rest[quote.len()..];
                 let end = self
-                    .closing_quote(inside, quote)
+                    .closing_quote(inside, close)
                     .or_else(|| inside.find('\n'))
                     .unwrap_or(inside.len());
                 self.pay(end);
@@ -44,9 +44,9 @@ impl Cleaner {
                 }
                 named |= is_name || ends_with_name(text);
                 at += quote.len() + end;
-                if code[at..].starts_with(quote) {
-                    clean.push_str(quote);
-                    at += quote.len();
+                if code[at..].starts_with(close) {
+                    clean.push_str(close);
+                    at += close.len();
                 }
             } else if letter.is_ascii() && !in_name(letter as u8) {
                 match letter {
@@ -64,7 +64,10 @@ impl Cleaner {
             } else {
                 let length = rest.bytes().take_while(|byte| in_name(*byte)).count();
                 let (word, after) = rest.split_at(length);
-                if bare_credential(word, after, false) == Some(0) {
+                let number = named && is_value(&clean) && word.len() >= 4;
+                if bare_credential(word, after, false) == Some(0)
+                    || number && word.bytes().all(|byte| byte.is_ascii_digit())
+                {
                     clean.push_str(REMOVED);
                 } else {
                     clean.push_str(word);
@@ -78,28 +81,40 @@ impl Cleaner {
 }
 
 fn comment(code: &str) -> Option<usize> {
-    if code.starts_with("//") {
+    // Python's start with `#`, which stands nowhere else in the other languages.
+    if code.starts_with("//") || code.starts_with('#') {
         return Some(code.find('\n').unwrap_or(code.len()));
     }
     let inside = code.strip_prefix("/*")?;
     Some(inside.find("*/").map_or(code.len(), |end| end + 4))
 }
 
-fn quote(code: &str) -> Option<&'static str> {
-    ["\"\"\"", "'''", "\"", "'"]
+/// How a text starts and ends here.
+type Quotes = (&'static str, &'static str);
+
+fn quote(code: &str) -> Option<Quotes> {
+    // The last two are Groovy's and JavaScript's.
+    ["\"\"\"", "'''", "\"", "'", "`"]
         .into_iter()
-        .find(|quote| code.starts_with(quote))
+        .map(|quote| (quote, quote))
+        .chain([("$/", "/$")])
+        .find(|(open, _)| code.starts_with(open))
+}
+
+/// Whether a value can stand after this.
+fn is_value(before: &str) -> bool {
+    let before = before.trim_end();
+    before.ends_with(['=', '(', ',', ':'])
 }
 
 /// Groovy's `/text/`, where a value can stand. Elsewhere a slash divides.
-fn slashes(before: &str, code: &str) -> Option<&'static str> {
+fn slashes(before: &str, code: &str) -> Option<Quotes> {
     let inside = code.strip_prefix('/')?;
-    let starts = before
-        .trim_end_matches([' ', '\t'])
-        .ends_with(['=', '(', ',', ':', '+']);
+    let before = before.trim_end_matches([' ', '\t']);
+    let starts = before.ends_with(['=', '(', ',', ':', '+']) || before.ends_with("return");
     // The next slash is where the following look starts, so together they read the script once.
     let end = inside.find(['/', '\n']).filter(|_| starts)?;
-    inside[end..].starts_with('/').then_some("/")
+    inside[end..].starts_with('/').then_some(("/", "/"))
 }
 
 /// Whether a line break after `before` ends the statement.
@@ -111,7 +126,7 @@ fn ends_statement(before: &str) -> bool {
 
 /// Whether the text that comes next is a key or a variable name: `vars.get(`, `json[`.
 fn names_what_to_read(before: &str) -> bool {
-    let before = before.trim_end_matches([' ', '\t']);
+    let before = before.trim_end();
     if before.ends_with('[') {
         return true;
     }
@@ -232,6 +247,26 @@ mod tests {
             (
                 "// password: hunter2\ndef a = 'b'",
                 "// password: «removed»\ndef a = 'b'",
+            ),
+            ("def password = $/hunter2/$", "def password = $/«removed»/$"),
+            ("const password = `hunter2`", "const password = `«removed»`"),
+            (
+                r#"vars.put("password", 123456)"#,
+                r#"vars.put("password", «removed»)"#,
+            ),
+            ("if (password[0] == 1) {}", "if (password[0] == 1) {}"),
+            ("# password: hunter2\na = 1", "# password: «removed»\na = 1"),
+            (
+                "def token = vars.get(\n  \"access\")",
+                "def token = vars.get(\n  \"access\")",
+            ),
+            (
+                r#"def password = "${vars.get('pwd') ?: 'hunter2'}""#,
+                r#"def password = "${vars.get('pwd') ?: '«removed»'}""#,
+            ),
+            (
+                r#"send("${JsonOutput.toJson([user: 'ann', password: 'hunter2'])}")"#,
+                r#"send("${JsonOutput.toJson([user: 'ann', password: '«removed»'])}")"#,
             ),
             (
                 r#"if (token == "abc") {}"#,

@@ -1,0 +1,619 @@
+timeStamp,elapsed,label,responseCode,responseMessage,threadName,dataType,success,failureMessage,bytes,sentBytes,grpThreads,allThreads,URL,Latency,IdleTime,Connect
+1798419365073,49,Get JSON #1,200,OK,TG_01 - Extractors 1-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/1,47,0,25
+1798419365250,4,Get page #1,200,OK,TG_01 - Extractors 1-1,text,true,,176,193,1,1,http://shop.example.test/source/html/odd/1,4,0,0
+1798419365847,3,Read regex #1,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-1&v=val-1,3,0,0
+1798419365856,7,Read regex keeps #1,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,7,0,0
+1798419365874,1,Read json #1,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-1&v=val-1,1,0,0
+1798419365890,2,Read json none #1,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,2,0,0
+1798419365903,1,Read boundary #1,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-1&v=val-1,1,0,0
+1798419365909,2,Read boundary keeps #1,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,2,0,0
+1798419365918,2,Read jmes #1,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-1&v=val-1,2,0,0
+1798419365929,1,Read css #1,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-1&v=val-1,1,0,0
+1798419365940,2,Read css keeps #1,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,2,0,0
+1798419365948,0,Read xpath #1,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-1&v=val-1,0,0,0
+1798419365953,1,Read xpath2 #1,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-1&v=val-1,1,0,0
+1798419365955,2,Get JSON #2,500,Internal Server Error,TG_01 - Extractors 1-1,text,false,,156,194,1,1,http://shop.example.test/source/json/even/2,2,0,0
+1798419365958,1,Get page #2,200,OK,TG_01 - Extractors 1-1,text,true,,176,193,1,1,http://shop.example.test/source/html/odd/2,1,0,0
+1798419365962,1,Read regex #2,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,1,0,0
+1798419365963,2,Read regex keeps #2,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,2,0,0
+1798419365966,1,Read json #2,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,204,1,1,http://shop.example.test/read?v=NOT_FOUND&v=NOT_FOUND,1,0,0
+1798419365968,1,Read json none #2,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,183,1,1,http://shop.example.test/read?v=,1,0,0
+1798419365969,1,Read boundary #2,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,1,0,0
+1798419365970,1,Read boundary keeps #2,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,1,0,0
+1798419365971,1,Read jmes #2,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,1,0,0
+1798419365973,0,Read css #2,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-2&v=val-2,0,0,0
+1798419365974,1,Read css keeps #2,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-2,1,0,0
+1798419365975,1,Read xpath #2,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-2&v=val-2,1,0,0
+1798419365976,1,Read xpath2 #2,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-2&v=val-2,1,0,0
+1798419365977,1,Get JSON #3,200,OK,TG_01 - Extractors 1-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/3,1,0,0
+1798419365979,2,Get page #3,500,Internal Server Error,TG_01 - Extractors 1-1,text,false,"org.xml.sax.SAXParseException; Premature end of file.
+See log file for further details.",156,193,1,1,http://shop.example.test/source/html/odd/3,2,0,0
+1798419365988,1,Read regex #3,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-3&v=val-3,1,0,0
+1798419365990,2,Read regex keeps #3,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-3,2,0,0
+1798419365992,1,Read json #3,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-3&v=val-3,1,0,0
+1798419365994,1,Read json none #3,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-3,1,0,0
+1798419365995,1,Read boundary #3,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-3&v=val-3,1,0,0
+1798419365997,2,Read boundary keeps #3,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-3,2,0,0
+1798419365999,0,Read jmes #3,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-3&v=val-3,0,0,0
+1798419366000,1,Read css #3,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,1,0,0
+1798419366002,1,Read css keeps #3,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-2,1,0,0
+1798419366004,0,Read xpath #3,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,0,0,0
+1798419366005,0,Read xpath2 #3,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,0,0,0
+1798419366006,0,Get JSON #4,500,Internal Server Error,TG_01 - Extractors 1-1,text,false,,156,194,1,1,http://shop.example.test/source/json/even/4,0,0,0
+1798419366007,1,Get page #4,200,OK,TG_01 - Extractors 1-1,text,true,,176,193,1,1,http://shop.example.test/source/html/odd/4,1,0,0
+1798419366012,2,Read regex #4,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,2,0,0
+1798419366015,1,Read regex keeps #4,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-3,1,0,0
+1798419366017,0,Read json #4,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,204,1,1,http://shop.example.test/read?v=NOT_FOUND&v=NOT_FOUND,0,0,0
+1798419366017,1,Read json none #4,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,183,1,1,http://shop.example.test/read?v=,1,0,0
+1798419366019,1,Read boundary #4,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,1,0,0
+1798419366020,0,Read boundary keeps #4,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-3,0,0,0
+1798419366021,1,Read jmes #4,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,1,0,0
+1798419366022,1,Read css #4,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-4&v=val-4,1,0,0
+1798419366023,5,Read css keeps #4,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-4,5,0,0
+1798419366028,1,Read xpath #4,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-4&v=val-4,1,0,0
+1798419366036,2,Read xpath2 #4,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-4&v=val-4,2,0,0
+1798419366038,3,Get JSON #5,200,OK,TG_01 - Extractors 1-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/5,3,0,0
+1798419366041,5,Get page #5,500,Internal Server Error,TG_01 - Extractors 1-1,text,false,"org.xml.sax.SAXParseException; Premature end of file.
+See log file for further details.",156,193,1,1,http://shop.example.test/source/html/odd/5,5,0,0
+1798419366049,11,Read regex #5,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-5&v=val-5,11,0,0
+1798419366060,11,Read regex keeps #5,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-5,11,0,0
+1798419366072,5,Read json #5,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-5&v=val-5,5,0,0
+1798419366077,6,Read json none #5,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-5,6,0,0
+1798419366083,19,Read boundary #5,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-5&v=val-5,19,0,0
+1798419366102,1,Read boundary keeps #5,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-5,1,0,0
+1798419366103,1,Read jmes #5,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-5&v=val-5,1,0,0
+1798419366104,1,Read css #5,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,1,0,0
+1798419366105,1,Read css keeps #5,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-4,1,0,0
+1798419366106,1,Read xpath #5,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,1,0,0
+1798419366107,1,Read xpath2 #5,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,1,0,0
+1798419366108,1,Get JSON #6,500,Internal Server Error,TG_01 - Extractors 1-1,text,false,,156,194,1,1,http://shop.example.test/source/json/even/6,1,0,0
+1798419366109,1,Get page #6,200,OK,TG_01 - Extractors 1-1,text,true,,176,193,1,1,http://shop.example.test/source/html/odd/6,1,0,0
+1798419366113,1,Read regex #6,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,1,0,0
+1798419366114,0,Read regex keeps #6,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-5,0,0,0
+1798419366115,0,Read json #6,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,204,1,1,http://shop.example.test/read?v=NOT_FOUND&v=NOT_FOUND,0,0,0
+1798419366115,0,Read json none #6,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,183,1,1,http://shop.example.test/read?v=,0,0,0
+1798419366116,0,Read boundary #6,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,0,0,0
+1798419366116,1,Read boundary keeps #6,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-5,1,0,0
+1798419366117,0,Read jmes #6,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,0,0,0
+1798419366118,0,Read css #6,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-6&v=val-6,0,0,0
+1798419366119,0,Read css keeps #6,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-6,0,0,0
+1798419366120,0,Read xpath #6,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-6&v=val-6,0,0,0
+1798419366121,0,Read xpath2 #6,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-6&v=val-6,0,0,0
+1798419366122,1,Get JSON #7,200,OK,TG_01 - Extractors 1-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/7,1,0,0
+1798419366124,0,Get page #7,500,Internal Server Error,TG_01 - Extractors 1-1,text,false,"org.xml.sax.SAXParseException; Premature end of file.
+See log file for further details.",156,193,1,1,http://shop.example.test/source/html/odd/7,0,0,0
+1798419366135,1,Read regex #7,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-7&v=val-7,1,0,0
+1798419366138,0,Read regex keeps #7,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-7,0,0,0
+1798419366138,1,Read json #7,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-7&v=val-7,1,0,0
+1798419366139,1,Read json none #7,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-7,1,0,0
+1798419366140,1,Read boundary #7,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-7&v=val-7,1,0,0
+1798419366141,1,Read boundary keeps #7,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-7,1,0,0
+1798419366142,0,Read jmes #7,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-7&v=val-7,0,0,0
+1798419366143,0,Read css #7,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,0,0,0
+1798419366143,1,Read css keeps #7,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-6,1,0,0
+1798419366144,1,Read xpath #7,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,1,0,0
+1798419366145,1,Read xpath2 #7,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,1,0,0
+1798419366146,1,Get JSON #8,500,Internal Server Error,TG_01 - Extractors 1-1,text,false,,156,194,1,1,http://shop.example.test/source/json/even/8,1,0,0
+1798419366147,1,Get page #8,200,OK,TG_01 - Extractors 1-1,text,true,,176,193,1,1,http://shop.example.test/source/html/odd/8,1,0,0
+1798419366150,1,Read regex #8,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,1,0,0
+1798419366151,1,Read regex keeps #8,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-7,1,0,0
+1798419366153,0,Read json #8,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,204,1,1,http://shop.example.test/read?v=NOT_FOUND&v=NOT_FOUND,0,0,0
+1798419366153,1,Read json none #8,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,183,1,1,http://shop.example.test/read?v=,1,0,0
+1798419366154,1,Read boundary #8,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,1,0,0
+1798419366155,1,Read boundary keeps #8,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-7,1,0,0
+1798419366156,1,Read jmes #8,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,1,0,0
+1798419366157,1,Read css #8,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-8&v=val-8,1,0,0
+1798419366158,0,Read css keeps #8,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-8,0,0,0
+1798419366158,1,Read xpath #8,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-8&v=val-8,1,0,0
+1798419366159,1,Read xpath2 #8,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-8&v=val-8,1,0,0
+1798419366161,1,Get JSON #9,200,OK,TG_01 - Extractors 1-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/9,1,0,0
+1798419366162,1,Get page #9,500,Internal Server Error,TG_01 - Extractors 1-1,text,false,"org.xml.sax.SAXParseException; Premature end of file.
+See log file for further details.",156,193,1,1,http://shop.example.test/source/html/odd/9,1,0,0
+1798419366165,1,Read regex #9,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-9&v=val-9,1,0,0
+1798419366166,1,Read regex keeps #9,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-9,1,0,0
+1798419366167,1,Read json #9,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-9&v=val-9,1,0,0
+1798419366168,0,Read json none #9,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-9,0,0,0
+1798419366168,1,Read boundary #9,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-9&v=val-9,1,0,0
+1798419366169,1,Read boundary keeps #9,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-9,1,0,0
+1798419366170,1,Read jmes #9,200,OK,TG_01 - Extractors 1-1,text,true,,139,196,1,1,http://shop.example.test/read?v=val-9&v=val-9,1,0,0
+1798419366171,1,Read css #9,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,1,0,0
+1798419366174,1,Read css keeps #9,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-8,1,0,0
+1798419366175,1,Read xpath #9,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,1,0,0
+1798419366176,1,Read xpath2 #9,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,1,0,0
+1798419366177,1,Get JSON #10,500,Internal Server Error,TG_01 - Extractors 1-1,text,false,,156,195,1,1,http://shop.example.test/source/json/even/10,1,0,0
+1798419366180,2,Get page #10,200,OK,TG_01 - Extractors 1-1,text,true,,177,194,1,1,http://shop.example.test/source/html/odd/10,2,0,0
+1798419366185,1,Read regex #10,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,1,0,0
+1798419366186,1,Read regex keeps #10,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-9,1,0,0
+1798419366187,1,Read json #10,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,204,1,1,http://shop.example.test/read?v=NOT_FOUND&v=NOT_FOUND,1,0,0
+1798419366188,1,Read json none #10,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,183,1,1,http://shop.example.test/read?v=,1,0,0
+1798419366189,1,Read boundary #10,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,1,0,0
+1798419366191,1,Read boundary keeps #10,200,OK,TG_01 - Extractors 1-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-9,0,0,0
+1798419366192,1,Read jmes #10,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,1,0,0
+1798419366193,1,Read css #10,200,OK,TG_01 - Extractors 1-1,text,true,,139,198,1,1,http://shop.example.test/read?v=val-10&v=val-10,1,0,0
+1798419366195,2,Read css keeps #10,200,OK,TG_01 - Extractors 1-1,text,true,,139,189,1,1,http://shop.example.test/read?v=val-10,1,0,0
+1798419366198,1,Read xpath #10,200,OK,TG_01 - Extractors 1-1,text,true,,139,198,1,1,http://shop.example.test/read?v=val-10&v=val-10,1,0,0
+1798419366200,1,Read xpath2 #10,200,OK,TG_01 - Extractors 1-1,text,true,,139,198,1,1,http://shop.example.test/read?v=val-10&v=val-10,1,0,0
+1798419366201,1,Get JSON #11,200,OK,TG_01 - Extractors 1-1,text,true,,165,195,1,1,http://shop.example.test/source/json/even/11,1,0,0
+1798419366202,2,Get page #11,500,Internal Server Error,TG_01 - Extractors 1-1,text,false,"org.xml.sax.SAXParseException; Premature end of file.
+See log file for further details.",156,194,1,1,http://shop.example.test/source/html/odd/11,2,0,0
+1798419366207,1,Read regex #11,200,OK,TG_01 - Extractors 1-1,text,true,,139,198,1,1,http://shop.example.test/read?v=val-11&v=val-11,1,0,0
+1798419366208,1,Read regex keeps #11,200,OK,TG_01 - Extractors 1-1,text,true,,139,189,1,1,http://shop.example.test/read?v=val-11,1,0,0
+1798419366210,1,Read json #11,200,OK,TG_01 - Extractors 1-1,text,true,,139,198,1,1,http://shop.example.test/read?v=val-11&v=val-11,1,0,0
+1798419366211,1,Read json none #11,200,OK,TG_01 - Extractors 1-1,text,true,,139,189,1,1,http://shop.example.test/read?v=val-11,1,0,0
+1798419366212,1,Read boundary #11,200,OK,TG_01 - Extractors 1-1,text,true,,139,198,1,1,http://shop.example.test/read?v=val-11&v=val-11,1,0,0
+1798419366213,1,Read boundary keeps #11,200,OK,TG_01 - Extractors 1-1,text,true,,139,189,1,1,http://shop.example.test/read?v=val-11,1,0,0
+1798419366214,1,Read jmes #11,200,OK,TG_01 - Extractors 1-1,text,true,,139,198,1,1,http://shop.example.test/read?v=val-11&v=val-11,1,0,0
+1798419366215,1,Read css #11,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,1,0,0
+1798419366216,1,Read css keeps #11,200,OK,TG_01 - Extractors 1-1,text,true,,139,189,1,1,http://shop.example.test/read?v=val-10,1,0,0
+1798419366217,0,Read xpath #11,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,0,0,0
+1798419366218,0,Read xpath2 #11,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,0,0,0
+1798419366218,1,Get JSON #12,500,Internal Server Error,TG_01 - Extractors 1-1,text,false,,156,195,1,1,http://shop.example.test/source/json/even/12,1,0,0
+1798419366219,1,Get page #12,200,OK,TG_01 - Extractors 1-1,text,true,,177,194,1,1,http://shop.example.test/source/html/odd/12,1,0,0
+1798419366222,1,Read regex #12,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,1,0,0
+1798419366223,1,Read regex keeps #12,200,OK,TG_01 - Extractors 1-1,text,true,,139,189,1,1,http://shop.example.test/read?v=val-11,1,0,0
+1798419366224,1,Read json #12,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,204,1,1,http://shop.example.test/read?v=NOT_FOUND&v=NOT_FOUND,0,0,0
+1798419366225,1,Read json none #12,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,183,1,1,http://shop.example.test/read?v=,1,0,0
+1798419366227,0,Read boundary #12,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,0,0,0
+1798419366228,0,Read boundary keeps #12,200,OK,TG_01 - Extractors 1-1,text,true,,139,189,1,1,http://shop.example.test/read?v=val-11,0,0,0
+1798419366229,1,Read jmes #12,401,Unauthorized,TG_01 - Extractors 1-1,text,false,,154,195,1,1,http://shop.example.test/read?v=NOT_FOUND&v=,1,0,0
+1798419366230,1,Read css #12,200,OK,TG_01 - Extractors 1-1,text,true,,139,198,1,1,http://shop.example.test/read?v=val-12&v=val-12,1,0,0
+1798419366231,0,Read css keeps #12,200,OK,TG_01 - Extractors 1-1,text,true,,139,189,1,1,http://shop.example.test/read?v=val-12,0,0,0
+1798419366232,0,Read xpath #12,200,OK,TG_01 - Extractors 1-1,text,true,,139,198,1,1,http://shop.example.test/read?v=val-12&v=val-12,0,0,0
+1798419366233,0,Read xpath2 #12,200,OK,TG_01 - Extractors 1-1,text,true,,139,198,1,1,http://shop.example.test/read?v=val-12&v=val-12,0,0,0
+1798419366249,2,Log in #1,200,OK,TG_02 - Scope 2-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/1,2,0,1
+1798419366256,1,Read header #1,200,OK,TG_02 - Scope 2-1,text,true,,139,192,1,1,http://shop.example.test/read,1,0,0
+1798419366262,1,Read own header #1,200,OK,TG_02 - Scope 2-1,text,true,,139,196,1,1,http://shop.example.test/read,1,0,0
+1798419366272,1,Read body #1,200,OK,TG_02 - Scope 2-1,text,true,,139,264,1,1,http://shop.example.test/read,1,0,0
+1798419366278,1,Read cookie #1,200,OK,TG_02 - Scope 2-1,text,true,,139,197,1,1,http://shop.example.test/read,1,0,0
+1798419366283,1,Read defaults #1,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,1,0,0
+1798419366294,2,Shared first #1,200,OK,TG_02 - Scope 2-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/1,2,0,0
+1798419366318,1,Shared second #1,200,OK,TG_02 - Scope 2-1,text,true,,163,193,1,1,http://shop.example.test/source/json/odd/1,1,0,0
+1798419366324,1,Read shared #1,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,1,0,0
+1798419366332,1,Kept first #1,200,OK,TG_02 - Scope 2-1,text,true,,163,193,1,1,http://shop.example.test/source/json/odd/1,1,0,0
+1798419366341,2,Kept nothing #1,200,OK,TG_02 - Scope 2-1,text,true,,150,195,1,1,http://shop.example.test/source/none/never/1,2,0,0
+1798419366355,1,Read kept #1,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,1,0,0
+1798419366394,1,Read pre #1,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,1,0,0
+1798419366398,59,Make fromScript #1,200,OK,TG_02 - Scope 2-1,text,true,,4,0,1,1,null,0,0,0
+1798419366462,1,Read script #1,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,1,0,0
+1798419366467,2,Read later #1,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,197,1,1,http://shop.example.test/read?v=%24%7Blater%7D,2,0,0
+1798419366484,2,Set later #1,200,OK,TG_02 - Scope 2-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/1,2,0,0
+1798419366492,21,Read in loop #1,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,198,1,1,http://shop.example.test/read?v=%24%7BinLoop%7D,21,0,0
+1798419366528,0,Set in loop #1,200,OK,TG_02 - Scope 2-1,text,true,,163,193,1,1,http://shop.example.test/source/json/odd/1,0,0,0
+1798419366529,3,Read in loop #1,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,3,0,0
+1798419366533,1,Set in loop #1,200,OK,TG_02 - Scope 2-1,text,true,,163,193,1,1,http://shop.example.test/source/json/odd/1,1,0,0
+1798419366542,1,Get list #1,200,OK,TG_02 - Scope 2-1,text,true,,165,194,1,1,http://shop.example.test/source/list/even/1,1,0,0
+1798419366548,2,Read each #1,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-a,2,0,0
+1798419366550,1,Read each #1,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-b,1,0,0
+1798419366557,0,Read first id #1,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-a,0,0,0
+1798419366564,4,Set choice #1,200,OK,TG_02 - Scope 2-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/1,2,0,0
+1798419366594,1,Read choice #1,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,1,0,0
+1798419366601,2,Read any 1 #1,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,2,0,0
+1798419366609,2,Read any 3 #1,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,2,0,0
+1798419366615,1,Read any 2 #1,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,1,0,0
+1798419366617,1,Log in #2,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,194,1,1,http://shop.example.test/source/json/even/2,1,0,0
+1798419366618,0,Read header #2,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,196,1,1,http://shop.example.test/read,0,0,0
+1798419366619,0,Read own header #2,200,OK,TG_02 - Scope 2-1,text,true,,139,196,1,1,http://shop.example.test/read,0,0,0
+1798419366620,1,Read body #2,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,269,1,1,http://shop.example.test/read,1,0,0
+1798419366621,1,Read cookie #2,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,201,1,1,http://shop.example.test/read,1,0,0
+1798419366623,1,Read defaults #2,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419366626,2,Shared first #2,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,194,1,1,http://shop.example.test/source/json/even/2,2,0,0
+1798419366629,1,Shared second #2,200,OK,TG_02 - Scope 2-1,text,true,,163,193,1,1,http://shop.example.test/source/json/odd/2,1,0,0
+1798419366630,1,Read shared #2,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-2,1,0,0
+1798419366631,1,Kept first #2,200,OK,TG_02 - Scope 2-1,text,true,,163,193,1,1,http://shop.example.test/source/json/odd/2,1,0,0
+1798419366632,1,Kept nothing #2,200,OK,TG_02 - Scope 2-1,text,true,,150,195,1,1,http://shop.example.test/source/none/never/2,1,0,0
+1798419366633,1,Read kept #2,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-2,1,0,0
+1798419366634,2,Read pre #2,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,2,0,0
+1798419366636,0,Make fromScript #2,200,OK,TG_02 - Scope 2-1,text,true,,4,0,1,1,null,0,0,0
+1798419366636,1,Read script #2,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419366637,0,Read later #2,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,0,0,0
+1798419366637,3,Set later #2,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,194,1,1,http://shop.example.test/source/json/even/2,3,0,0
+1798419366640,0,Read in loop #2,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,0,0,0
+1798419366641,0,Set in loop #2,200,OK,TG_02 - Scope 2-1,text,true,,163,193,1,1,http://shop.example.test/source/json/odd/2,0,0,0
+1798419366642,1,Read in loop #2,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-2,1,0,0
+1798419366643,0,Set in loop #2,200,OK,TG_02 - Scope 2-1,text,true,,163,193,1,1,http://shop.example.test/source/json/odd/2,0,0,0
+1798419366644,0,Get list #2,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,194,1,1,http://shop.example.test/source/list/even/2,0,0,0
+1798419366645,1,Read first id #2,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,197,1,1,http://shop.example.test/read?v=%24%7Bids_1%7D,0,0,0
+1798419366646,1,Set choice #2,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,194,1,1,http://shop.example.test/source/json/even/2,1,0,0
+1798419366647,1,Read choice #2,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419366648,0,Read any 3 #2,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366648,1,Read any 2 #2,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419366649,0,Read any 1 #2,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366650,0,Log in #3,200,OK,TG_02 - Scope 2-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/3,0,0,0
+1798419366650,1,Read header #3,200,OK,TG_02 - Scope 2-1,text,true,,139,192,1,1,http://shop.example.test/read,1,0,0
+1798419366651,1,Read own header #3,200,OK,TG_02 - Scope 2-1,text,true,,139,196,1,1,http://shop.example.test/read,1,0,0
+1798419366652,1,Read body #3,200,OK,TG_02 - Scope 2-1,text,true,,139,264,1,1,http://shop.example.test/read,0,0,0
+1798419366653,1,Read cookie #3,200,OK,TG_02 - Scope 2-1,text,true,,139,197,1,1,http://shop.example.test/read,1,0,0
+1798419366654,1,Read defaults #3,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-3,1,0,0
+1798419366656,0,Shared first #3,200,OK,TG_02 - Scope 2-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/3,0,0,0
+1798419366657,0,Shared second #3,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,193,1,1,http://shop.example.test/source/json/odd/3,0,0,0
+1798419366658,0,Read shared #3,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366658,0,Kept first #3,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,193,1,1,http://shop.example.test/source/json/odd/3,0,0,0
+1798419366658,1,Kept nothing #3,200,OK,TG_02 - Scope 2-1,text,true,,150,195,1,1,http://shop.example.test/source/none/never/3,1,0,0
+1798419366659,0,Read kept #3,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-2,0,0,0
+1798419366660,0,Read pre #3,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-3,0,0,0
+1798419366660,0,Make fromScript #3,200,OK,TG_02 - Scope 2-1,text,true,,4,0,1,1,null,0,0,0
+1798419366661,0,Read script #3,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-3,0,0,0
+1798419366661,0,Read later #3,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366662,0,Set later #3,200,OK,TG_02 - Scope 2-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/3,0,0,0
+1798419366662,0,Read in loop #3,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-2,0,0,0
+1798419366662,1,Set in loop #3,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,193,1,1,http://shop.example.test/source/json/odd/3,1,0,0
+1798419366663,0,Read in loop #3,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366664,0,Set in loop #3,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,193,1,1,http://shop.example.test/source/json/odd/3,0,0,0
+1798419366664,1,Get list #3,200,OK,TG_02 - Scope 2-1,text,true,,165,194,1,1,http://shop.example.test/source/list/even/3,1,0,0
+1798419366665,1,Read each #3,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-a,1,0,0
+1798419366667,0,Read each #3,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-b,0,0,0
+1798419366668,1,Read first id #3,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-a,1,0,0
+1798419366669,1,Set choice #3,200,OK,TG_02 - Scope 2-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/3,1,0,0
+1798419366679,1,Set choice again #3,200,OK,TG_02 - Scope 2-1,text,true,,163,195,1,1,http://shop.example.test/source/json/never/3,1,0,0
+1798419366680,2,Read choice #3,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-3,2,0,0
+1798419366682,0,Read any 1 #3,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-3,0,0,0
+1798419366683,0,Read any 2 #3,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-3,0,0,0
+1798419366683,0,Read any 3 #3,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-3,0,0,0
+1798419366684,0,Log in #4,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,194,1,1,http://shop.example.test/source/json/even/4,0,0,0
+1798419366685,0,Read header #4,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,196,1,1,http://shop.example.test/read,0,0,0
+1798419366686,0,Read own header #4,200,OK,TG_02 - Scope 2-1,text,true,,139,196,1,1,http://shop.example.test/read,0,0,0
+1798419366686,0,Read body #4,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,269,1,1,http://shop.example.test/read,0,0,0
+1798419366686,3,Read cookie #4,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,201,1,1,http://shop.example.test/read,3,0,0
+1798419366689,1,Read defaults #4,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419366690,1,Shared first #4,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,194,1,1,http://shop.example.test/source/json/even/4,1,0,0
+1798419366691,1,Shared second #4,200,OK,TG_02 - Scope 2-1,text,true,,163,193,1,1,http://shop.example.test/source/json/odd/4,1,0,0
+1798419366692,1,Read shared #4,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-4,1,0,0
+1798419366693,1,Kept first #4,200,OK,TG_02 - Scope 2-1,text,true,,163,193,1,1,http://shop.example.test/source/json/odd/4,1,0,0
+1798419366694,1,Kept nothing #4,200,OK,TG_02 - Scope 2-1,text,true,,150,195,1,1,http://shop.example.test/source/none/never/4,1,0,0
+1798419366695,1,Read kept #4,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-4,1,0,0
+1798419366696,1,Read pre #4,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419366697,0,Make fromScript #4,200,OK,TG_02 - Scope 2-1,text,true,,4,0,1,1,null,0,0,0
+1798419366697,2,Read script #4,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,2,0,0
+1798419366700,0,Read later #4,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-3,0,0,0
+1798419366700,1,Set later #4,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,194,1,1,http://shop.example.test/source/json/even/4,1,0,0
+1798419366701,0,Read in loop #4,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366702,0,Set in loop #4,200,OK,TG_02 - Scope 2-1,text,true,,163,193,1,1,http://shop.example.test/source/json/odd/4,0,0,0
+1798419366702,0,Read in loop #4,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-4,0,0,0
+1798419366703,0,Set in loop #4,200,OK,TG_02 - Scope 2-1,text,true,,163,193,1,1,http://shop.example.test/source/json/odd/4,0,0,0
+1798419366703,0,Get list #4,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,194,1,1,http://shop.example.test/source/list/even/4,0,0,0
+1798419366704,1,Read first id #4,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,197,1,1,http://shop.example.test/read?v=%24%7Bids_1%7D,1,0,0
+1798419366705,0,Set choice #4,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,194,1,1,http://shop.example.test/source/json/even/4,0,0,0
+1798419366705,1,Read choice #4,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419366706,0,Read any 1 #4,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366706,1,Read any 3 #4,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419366707,0,Read any 2 #4,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366707,1,Log in #5,200,OK,TG_02 - Scope 2-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/5,1,0,0
+1798419366708,0,Read header #5,200,OK,TG_02 - Scope 2-1,text,true,,139,192,1,1,http://shop.example.test/read,0,0,0
+1798419366708,1,Read own header #5,200,OK,TG_02 - Scope 2-1,text,true,,139,196,1,1,http://shop.example.test/read,1,0,0
+1798419366709,0,Read body #5,200,OK,TG_02 - Scope 2-1,text,true,,139,264,1,1,http://shop.example.test/read,0,0,0
+1798419366709,1,Read cookie #5,200,OK,TG_02 - Scope 2-1,text,true,,139,197,1,1,http://shop.example.test/read,1,0,0
+1798419366710,0,Read defaults #5,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-5,0,0,0
+1798419366711,0,Shared first #5,200,OK,TG_02 - Scope 2-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/5,0,0,0
+1798419366711,1,Shared second #5,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,193,1,1,http://shop.example.test/source/json/odd/5,1,0,0
+1798419366712,0,Read shared #5,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366712,1,Kept first #5,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,193,1,1,http://shop.example.test/source/json/odd/5,1,0,0
+1798419366713,0,Kept nothing #5,200,OK,TG_02 - Scope 2-1,text,true,,150,195,1,1,http://shop.example.test/source/none/never/5,0,0,0
+1798419366714,0,Read kept #5,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-4,0,0,0
+1798419366714,1,Read pre #5,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-5,1,0,0
+1798419366715,0,Make fromScript #5,200,OK,TG_02 - Scope 2-1,text,true,,4,0,1,1,null,0,0,0
+1798419366715,1,Read script #5,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-5,1,0,0
+1798419366716,0,Read later #5,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366716,1,Set later #5,200,OK,TG_02 - Scope 2-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/5,1,0,0
+1798419366717,0,Read in loop #5,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-4,0,0,0
+1798419366717,1,Set in loop #5,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,193,1,1,http://shop.example.test/source/json/odd/5,1,0,0
+1798419366718,0,Read in loop #5,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366718,1,Set in loop #5,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,193,1,1,http://shop.example.test/source/json/odd/5,1,0,0
+1798419366719,0,Get list #5,200,OK,TG_02 - Scope 2-1,text,true,,165,194,1,1,http://shop.example.test/source/list/even/5,0,0,0
+1798419366720,0,Read each #5,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-a,0,0,0
+1798419366720,1,Read each #5,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-b,1,0,0
+1798419366721,1,Read first id #5,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-a,1,0,0
+1798419366722,0,Set choice #5,200,OK,TG_02 - Scope 2-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/5,0,0,0
+1798419366723,0,Read choice #5,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-5,0,0,0
+1798419366723,0,Read any 2 #5,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-5,0,0,0
+1798419366724,0,Read any 1 #5,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-5,0,0,0
+1798419366725,0,Read any 3 #5,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-5,0,0,0
+1798419366725,1,Log in #6,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,194,1,1,http://shop.example.test/source/json/even/6,1,0,0
+1798419366726,0,Read header #6,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,196,1,1,http://shop.example.test/read,0,0,0
+1798419366727,0,Read own header #6,200,OK,TG_02 - Scope 2-1,text,true,,139,196,1,1,http://shop.example.test/read,0,0,0
+1798419366728,1,Read body #6,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,269,1,1,http://shop.example.test/read,1,0,0
+1798419366729,0,Read cookie #6,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,201,1,1,http://shop.example.test/read,0,0,0
+1798419366730,0,Read defaults #6,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366731,0,Shared first #6,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,194,1,1,http://shop.example.test/source/json/even/6,0,0,0
+1798419366732,0,Shared second #6,200,OK,TG_02 - Scope 2-1,text,true,,163,193,1,1,http://shop.example.test/source/json/odd/6,0,0,0
+1798419366733,0,Read shared #6,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-6,0,0,0
+1798419366733,0,Kept first #6,200,OK,TG_02 - Scope 2-1,text,true,,163,193,1,1,http://shop.example.test/source/json/odd/6,0,0,0
+1798419366733,1,Kept nothing #6,200,OK,TG_02 - Scope 2-1,text,true,,150,195,1,1,http://shop.example.test/source/none/never/6,1,0,0
+1798419366735,0,Read kept #6,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-6,0,0,0
+1798419366736,1,Read pre #6,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419366737,0,Make fromScript #6,200,OK,TG_02 - Scope 2-1,text,true,,4,0,1,1,null,0,0,0
+1798419366737,1,Read script #6,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419366738,2,Read later #6,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-5,2,0,0
+1798419366740,0,Set later #6,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,194,1,1,http://shop.example.test/source/json/even/6,0,0,0
+1798419366741,0,Read in loop #6,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366741,1,Set in loop #6,200,OK,TG_02 - Scope 2-1,text,true,,163,193,1,1,http://shop.example.test/source/json/odd/6,1,0,0
+1798419366742,0,Read in loop #6,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-6,0,0,0
+1798419366742,1,Set in loop #6,200,OK,TG_02 - Scope 2-1,text,true,,163,193,1,1,http://shop.example.test/source/json/odd/6,1,0,0
+1798419366744,1,Get list #6,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,194,1,1,http://shop.example.test/source/list/even/6,1,0,0
+1798419366745,1,Read first id #6,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,197,1,1,http://shop.example.test/read?v=%24%7Bids_1%7D,0,0,0
+1798419366746,0,Set choice #6,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,194,1,1,http://shop.example.test/source/json/even/6,0,0,0
+1798419366746,1,Set choice again #6,200,OK,TG_02 - Scope 2-1,text,true,,163,195,1,1,http://shop.example.test/source/json/never/6,1,0,0
+1798419366747,0,Read choice #6,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-6,0,0,0
+1798419366747,1,Read any 1 #6,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419366748,0,Read any 3 #6,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366748,1,Read any 2 #6,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419366749,0,Log in #7,200,OK,TG_02 - Scope 2-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/7,0,0,0
+1798419366750,0,Read header #7,200,OK,TG_02 - Scope 2-1,text,true,,139,192,1,1,http://shop.example.test/read,0,0,0
+1798419366750,0,Read own header #7,200,OK,TG_02 - Scope 2-1,text,true,,139,196,1,1,http://shop.example.test/read,0,0,0
+1798419366751,0,Read body #7,200,OK,TG_02 - Scope 2-1,text,true,,139,264,1,1,http://shop.example.test/read,0,0,0
+1798419366751,0,Read cookie #7,200,OK,TG_02 - Scope 2-1,text,true,,139,197,1,1,http://shop.example.test/read,0,0,0
+1798419366752,0,Read defaults #7,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-7,0,0,0
+1798419366752,0,Shared first #7,200,OK,TG_02 - Scope 2-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/7,0,0,0
+1798419366753,0,Shared second #7,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,193,1,1,http://shop.example.test/source/json/odd/7,0,0,0
+1798419366753,1,Read shared #7,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419366754,0,Kept first #7,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,193,1,1,http://shop.example.test/source/json/odd/7,0,0,0
+1798419366755,0,Kept nothing #7,200,OK,TG_02 - Scope 2-1,text,true,,150,195,1,1,http://shop.example.test/source/none/never/7,0,0,0
+1798419366755,1,Read kept #7,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-6,1,0,0
+1798419366756,0,Read pre #7,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-7,0,0,0
+1798419366756,1,Make fromScript #7,200,OK,TG_02 - Scope 2-1,text,true,,4,0,1,1,null,0,0,0
+1798419366757,0,Read script #7,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-7,0,0,0
+1798419366757,1,Read later #7,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419366758,1,Set later #7,200,OK,TG_02 - Scope 2-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/7,1,0,0
+1798419366759,0,Read in loop #7,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-6,0,0,0
+1798419366759,1,Set in loop #7,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,193,1,1,http://shop.example.test/source/json/odd/7,1,0,0
+1798419366760,0,Read in loop #7,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366760,0,Set in loop #7,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,193,1,1,http://shop.example.test/source/json/odd/7,0,0,0
+1798419366761,0,Get list #7,200,OK,TG_02 - Scope 2-1,text,true,,165,194,1,1,http://shop.example.test/source/list/even/7,0,0,0
+1798419366761,0,Read each #7,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-a,0,0,0
+1798419366762,0,Read each #7,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-b,0,0,0
+1798419366762,0,Read first id #7,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-a,0,0,0
+1798419366762,1,Set choice #7,200,OK,TG_02 - Scope 2-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/7,1,0,0
+1798419366763,0,Read choice #7,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-7,0,0,0
+1798419366763,1,Read any 2 #7,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-7,1,0,0
+1798419366764,0,Read any 3 #7,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-7,0,0,0
+1798419366764,1,Read any 1 #7,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-7,1,0,0
+1798419366765,0,Log in #8,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,194,1,1,http://shop.example.test/source/json/even/8,0,0,0
+1798419366766,0,Read header #8,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,196,1,1,http://shop.example.test/read,0,0,0
+1798419366766,1,Read own header #8,200,OK,TG_02 - Scope 2-1,text,true,,139,196,1,1,http://shop.example.test/read,1,0,0
+1798419366767,0,Read body #8,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,269,1,1,http://shop.example.test/read,0,0,0
+1798419366768,0,Read cookie #8,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,201,1,1,http://shop.example.test/read,0,0,0
+1798419366768,0,Read defaults #8,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366768,1,Shared first #8,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,194,1,1,http://shop.example.test/source/json/even/8,1,0,0
+1798419366769,0,Shared second #8,200,OK,TG_02 - Scope 2-1,text,true,,163,193,1,1,http://shop.example.test/source/json/odd/8,0,0,0
+1798419366770,0,Read shared #8,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-8,0,0,0
+1798419366770,1,Kept first #8,200,OK,TG_02 - Scope 2-1,text,true,,163,193,1,1,http://shop.example.test/source/json/odd/8,1,0,0
+1798419366771,0,Kept nothing #8,200,OK,TG_02 - Scope 2-1,text,true,,150,195,1,1,http://shop.example.test/source/none/never/8,0,0,0
+1798419366774,1,Read kept #8,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-8,1,0,0
+1798419366775,1,Read pre #8,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419366776,0,Make fromScript #8,200,OK,TG_02 - Scope 2-1,text,true,,4,0,1,1,null,0,0,0
+1798419366776,1,Read script #8,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419366777,0,Read later #8,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-7,0,0,0
+1798419366777,1,Set later #8,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,194,1,1,http://shop.example.test/source/json/even/8,1,0,0
+1798419366778,0,Read in loop #8,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366778,1,Set in loop #8,200,OK,TG_02 - Scope 2-1,text,true,,163,193,1,1,http://shop.example.test/source/json/odd/8,1,0,0
+1798419366779,0,Read in loop #8,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-8,0,0,0
+1798419366780,0,Set in loop #8,200,OK,TG_02 - Scope 2-1,text,true,,163,193,1,1,http://shop.example.test/source/json/odd/8,0,0,0
+1798419366780,1,Get list #8,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,194,1,1,http://shop.example.test/source/list/even/8,1,0,0
+1798419366781,1,Read first id #8,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,197,1,1,http://shop.example.test/read?v=%24%7Bids_1%7D,1,0,0
+1798419366782,0,Set choice #8,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,194,1,1,http://shop.example.test/source/json/even/8,0,0,0
+1798419366782,1,Read choice #8,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419366783,0,Read any 1 #8,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366784,0,Read any 3 #8,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366785,0,Read any 2 #8,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366785,1,Log in #9,200,OK,TG_02 - Scope 2-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/9,1,0,0
+1798419366786,0,Read header #9,200,OK,TG_02 - Scope 2-1,text,true,,139,192,1,1,http://shop.example.test/read,0,0,0
+1798419366787,0,Read own header #9,200,OK,TG_02 - Scope 2-1,text,true,,139,196,1,1,http://shop.example.test/read,0,0,0
+1798419366788,1,Read body #9,200,OK,TG_02 - Scope 2-1,text,true,,139,264,1,1,http://shop.example.test/read,1,0,0
+1798419366789,0,Read cookie #9,200,OK,TG_02 - Scope 2-1,text,true,,139,197,1,1,http://shop.example.test/read,0,0,0
+1798419366790,0,Read defaults #9,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-9,0,0,0
+1798419366790,0,Shared first #9,200,OK,TG_02 - Scope 2-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/9,0,0,0
+1798419366791,0,Shared second #9,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,193,1,1,http://shop.example.test/source/json/odd/9,0,0,0
+1798419366791,0,Read shared #9,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366792,0,Kept first #9,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,193,1,1,http://shop.example.test/source/json/odd/9,0,0,0
+1798419366792,1,Kept nothing #9,200,OK,TG_02 - Scope 2-1,text,true,,150,195,1,1,http://shop.example.test/source/none/never/9,1,0,0
+1798419366793,0,Read kept #9,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-8,0,0,0
+1798419366794,0,Read pre #9,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-9,0,0,0
+1798419366794,0,Make fromScript #9,200,OK,TG_02 - Scope 2-1,text,true,,4,0,1,1,null,0,0,0
+1798419366794,1,Read script #9,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-9,1,0,0
+1798419366795,0,Read later #9,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366795,0,Set later #9,200,OK,TG_02 - Scope 2-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/9,0,0,0
+1798419366796,0,Read in loop #9,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-8,0,0,0
+1798419366796,1,Set in loop #9,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,193,1,1,http://shop.example.test/source/json/odd/9,1,0,0
+1798419366797,1,Read in loop #9,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419366798,1,Set in loop #9,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,193,1,1,http://shop.example.test/source/json/odd/9,1,0,0
+1798419366800,0,Get list #9,200,OK,TG_02 - Scope 2-1,text,true,,165,194,1,1,http://shop.example.test/source/list/even/9,0,0,0
+1798419366800,2,Read each #9,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-a,2,0,0
+1798419366802,0,Read each #9,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-b,0,0,0
+1798419366802,1,Read first id #9,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-a,1,0,0
+1798419366803,0,Set choice #9,200,OK,TG_02 - Scope 2-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/9,0,0,0
+1798419366803,1,Set choice again #9,200,OK,TG_02 - Scope 2-1,text,true,,163,195,1,1,http://shop.example.test/source/json/never/9,1,0,0
+1798419366804,0,Read choice #9,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-9,0,0,0
+1798419366804,1,Read any 1 #9,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-9,1,0,0
+1798419366805,0,Read any 3 #9,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-9,0,0,0
+1798419366807,1,Read any 2 #9,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-9,1,0,0
+1798419366809,0,Log in #10,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,195,1,1,http://shop.example.test/source/json/even/10,0,0,0
+1798419366809,1,Read header #10,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,196,1,1,http://shop.example.test/read,0,0,0
+1798419366810,0,Read own header #10,200,OK,TG_02 - Scope 2-1,text,true,,139,196,1,1,http://shop.example.test/read,0,0,0
+1798419366810,1,Read body #10,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,269,1,1,http://shop.example.test/read,1,0,0
+1798419366811,0,Read cookie #10,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,201,1,1,http://shop.example.test/read,0,0,0
+1798419366811,0,Read defaults #10,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366811,1,Shared first #10,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,195,1,1,http://shop.example.test/source/json/even/10,1,0,0
+1798419366812,0,Shared second #10,200,OK,TG_02 - Scope 2-1,text,true,,165,194,1,1,http://shop.example.test/source/json/odd/10,0,0,0
+1798419366812,1,Read shared #10,200,OK,TG_02 - Scope 2-1,text,true,,139,189,1,1,http://shop.example.test/read?v=val-10,1,0,0
+1798419366813,0,Kept first #10,200,OK,TG_02 - Scope 2-1,text,true,,165,194,1,1,http://shop.example.test/source/json/odd/10,0,0,0
+1798419366813,1,Kept nothing #10,200,OK,TG_02 - Scope 2-1,text,true,,150,196,1,1,http://shop.example.test/source/none/never/10,1,0,0
+1798419366814,0,Read kept #10,200,OK,TG_02 - Scope 2-1,text,true,,139,189,1,1,http://shop.example.test/read?v=val-10,0,0,0
+1798419366815,0,Read pre #10,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366815,1,Make fromScript #10,200,OK,TG_02 - Scope 2-1,text,true,,4,0,1,1,null,0,0,0
+1798419366816,0,Read script #10,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366816,1,Read later #10,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-9,1,0,0
+1798419366817,0,Set later #10,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,195,1,1,http://shop.example.test/source/json/even/10,0,0,0
+1798419366817,1,Read in loop #10,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419366818,0,Set in loop #10,200,OK,TG_02 - Scope 2-1,text,true,,165,194,1,1,http://shop.example.test/source/json/odd/10,0,0,0
+1798419366818,1,Read in loop #10,200,OK,TG_02 - Scope 2-1,text,true,,139,189,1,1,http://shop.example.test/read?v=val-10,1,0,0
+1798419366819,0,Set in loop #10,200,OK,TG_02 - Scope 2-1,text,true,,165,194,1,1,http://shop.example.test/source/json/odd/10,0,0,0
+1798419366819,1,Get list #10,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,195,1,1,http://shop.example.test/source/list/even/10,1,0,0
+1798419366820,0,Read first id #10,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,197,1,1,http://shop.example.test/read?v=%24%7Bids_1%7D,0,0,0
+1798419366821,0,Set choice #10,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,195,1,1,http://shop.example.test/source/json/even/10,0,0,0
+1798419366821,0,Read choice #10,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366821,1,Read any 1 #10,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419366822,1,Read any 3 #10,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419366823,0,Read any 2 #10,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366823,1,Log in #11,200,OK,TG_02 - Scope 2-1,text,true,,165,195,1,1,http://shop.example.test/source/json/even/11,1,0,0
+1798419366824,0,Read header #11,200,OK,TG_02 - Scope 2-1,text,true,,139,193,1,1,http://shop.example.test/read,0,0,0
+1798419366824,1,Read own header #11,200,OK,TG_02 - Scope 2-1,text,true,,139,196,1,1,http://shop.example.test/read,1,0,0
+1798419366825,0,Read body #11,200,OK,TG_02 - Scope 2-1,text,true,,139,265,1,1,http://shop.example.test/read,0,0,0
+1798419366825,1,Read cookie #11,200,OK,TG_02 - Scope 2-1,text,true,,139,198,1,1,http://shop.example.test/read,1,0,0
+1798419366826,0,Read defaults #11,200,OK,TG_02 - Scope 2-1,text,true,,139,189,1,1,http://shop.example.test/read?v=val-11,0,0,0
+1798419366826,0,Shared first #11,200,OK,TG_02 - Scope 2-1,text,true,,165,195,1,1,http://shop.example.test/source/json/even/11,0,0,0
+1798419366826,1,Shared second #11,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,194,1,1,http://shop.example.test/source/json/odd/11,1,0,0
+1798419366827,0,Read shared #11,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366827,0,Kept first #11,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,194,1,1,http://shop.example.test/source/json/odd/11,0,0,0
+1798419366828,0,Kept nothing #11,200,OK,TG_02 - Scope 2-1,text,true,,150,196,1,1,http://shop.example.test/source/none/never/11,0,0,0
+1798419366828,0,Read kept #11,200,OK,TG_02 - Scope 2-1,text,true,,139,189,1,1,http://shop.example.test/read?v=val-10,0,0,0
+1798419366829,0,Read pre #11,200,OK,TG_02 - Scope 2-1,text,true,,139,189,1,1,http://shop.example.test/read?v=val-11,0,0,0
+1798419366829,1,Make fromScript #11,200,OK,TG_02 - Scope 2-1,text,true,,4,0,1,1,null,0,0,0
+1798419366830,0,Read script #11,200,OK,TG_02 - Scope 2-1,text,true,,139,189,1,1,http://shop.example.test/read?v=val-11,0,0,0
+1798419366830,0,Read later #11,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366830,1,Set later #11,200,OK,TG_02 - Scope 2-1,text,true,,165,195,1,1,http://shop.example.test/source/json/even/11,1,0,0
+1798419366831,0,Read in loop #11,200,OK,TG_02 - Scope 2-1,text,true,,139,189,1,1,http://shop.example.test/read?v=val-10,0,0,0
+1798419366831,0,Set in loop #11,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,194,1,1,http://shop.example.test/source/json/odd/11,0,0,0
+1798419366831,1,Read in loop #11,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419366832,0,Set in loop #11,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,194,1,1,http://shop.example.test/source/json/odd/11,0,0,0
+1798419366832,1,Get list #11,200,OK,TG_02 - Scope 2-1,text,true,,165,195,1,1,http://shop.example.test/source/list/even/11,0,0,0
+1798419366833,0,Read each #11,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-a,0,0,0
+1798419366833,0,Read each #11,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-b,0,0,0
+1798419366833,1,Read first id #11,200,OK,TG_02 - Scope 2-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-a,1,0,0
+1798419366834,0,Set choice #11,200,OK,TG_02 - Scope 2-1,text,true,,165,195,1,1,http://shop.example.test/source/json/even/11,0,0,0
+1798419366834,1,Read choice #11,200,OK,TG_02 - Scope 2-1,text,true,,139,189,1,1,http://shop.example.test/read?v=val-11,1,0,0
+1798419366835,0,Read any 2 #11,200,OK,TG_02 - Scope 2-1,text,true,,139,189,1,1,http://shop.example.test/read?v=val-11,0,0,0
+1798419366835,0,Read any 1 #11,200,OK,TG_02 - Scope 2-1,text,true,,139,189,1,1,http://shop.example.test/read?v=val-11,0,0,0
+1798419366836,0,Read any 3 #11,200,OK,TG_02 - Scope 2-1,text,true,,139,189,1,1,http://shop.example.test/read?v=val-11,0,0,0
+1798419366836,0,Log in #12,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,195,1,1,http://shop.example.test/source/json/even/12,0,0,0
+1798419366837,0,Read header #12,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,196,1,1,http://shop.example.test/read,0,0,0
+1798419366837,1,Read own header #12,200,OK,TG_02 - Scope 2-1,text,true,,139,196,1,1,http://shop.example.test/read,0,0,0
+1798419366838,0,Read body #12,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,269,1,1,http://shop.example.test/read,0,0,0
+1798419366838,0,Read cookie #12,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,201,1,1,http://shop.example.test/read,0,0,0
+1798419366839,0,Read defaults #12,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366839,0,Shared first #12,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,195,1,1,http://shop.example.test/source/json/even/12,0,0,0
+1798419366840,0,Shared second #12,200,OK,TG_02 - Scope 2-1,text,true,,165,194,1,1,http://shop.example.test/source/json/odd/12,0,0,0
+1798419366840,0,Read shared #12,200,OK,TG_02 - Scope 2-1,text,true,,139,189,1,1,http://shop.example.test/read?v=val-12,0,0,0
+1798419366840,1,Kept first #12,200,OK,TG_02 - Scope 2-1,text,true,,165,194,1,1,http://shop.example.test/source/json/odd/12,1,0,0
+1798419366841,0,Kept nothing #12,200,OK,TG_02 - Scope 2-1,text,true,,150,196,1,1,http://shop.example.test/source/none/never/12,0,0,0
+1798419366842,0,Read kept #12,200,OK,TG_02 - Scope 2-1,text,true,,139,189,1,1,http://shop.example.test/read?v=val-12,0,0,0
+1798419366842,1,Read pre #12,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419366843,0,Make fromScript #12,200,OK,TG_02 - Scope 2-1,text,true,,4,0,1,1,null,0,0,0
+1798419366843,1,Read script #12,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419366844,0,Read later #12,200,OK,TG_02 - Scope 2-1,text,true,,139,189,1,1,http://shop.example.test/read?v=val-11,0,0,0
+1798419366844,0,Set later #12,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,195,1,1,http://shop.example.test/source/json/even/12,0,0,0
+1798419366845,0,Read in loop #12,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366845,0,Set in loop #12,200,OK,TG_02 - Scope 2-1,text,true,,165,194,1,1,http://shop.example.test/source/json/odd/12,0,0,0
+1798419366846,0,Read in loop #12,200,OK,TG_02 - Scope 2-1,text,true,,139,189,1,1,http://shop.example.test/read?v=val-12,0,0,0
+1798419366846,0,Set in loop #12,200,OK,TG_02 - Scope 2-1,text,true,,165,194,1,1,http://shop.example.test/source/json/odd/12,0,0,0
+1798419366846,1,Get list #12,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,195,1,1,http://shop.example.test/source/list/even/12,1,0,0
+1798419366847,0,Read first id #12,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,197,1,1,http://shop.example.test/read?v=%24%7Bids_1%7D,0,0,0
+1798419366847,1,Set choice #12,500,Internal Server Error,TG_02 - Scope 2-1,text,false,,156,195,1,1,http://shop.example.test/source/json/even/12,1,0,0
+1798419366848,0,Set choice again #12,200,OK,TG_02 - Scope 2-1,text,true,,165,196,1,1,http://shop.example.test/source/json/never/12,0,0,0
+1798419366848,1,Read choice #12,200,OK,TG_02 - Scope 2-1,text,true,,139,189,1,1,http://shop.example.test/read?v=val-12,1,0,0
+1798419366849,0,Read any 1 #12,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366849,1,Read any 2 #12,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419366850,0,Read any 3 #12,401,Unauthorized,TG_02 - Scope 2-1,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419366856,1,Log in once #1,200,OK,TG_03 - Once 3-1,text,true,,163,196,1,1,http://shop.example.test/source/json/second/1,1,0,1
+1798419366861,0,Read once #1,200,OK,TG_03 - Once 3-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,0,0,0
+1798419366864,1,Read once again #1,200,OK,TG_03 - Once 3-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,1,0,0
+1798419366865,0,Read once #2,200,OK,TG_03 - Once 3-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,0,0,0
+1798419366866,0,Read once again #2,200,OK,TG_03 - Once 3-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,0,0,0
+1798419366867,0,Read once #3,200,OK,TG_03 - Once 3-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,0,0,0
+1798419366868,0,Read once again #3,200,OK,TG_03 - Once 3-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,0,0,0
+1798419366868,1,Read once #4,200,OK,TG_03 - Once 3-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,1,0,0
+1798419366869,0,Read once again #4,200,OK,TG_03 - Once 3-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,0,0,0
+1798419366869,0,Read once #5,200,OK,TG_03 - Once 3-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,0,0,0
+1798419366870,0,Read once again #5,200,OK,TG_03 - Once 3-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,0,0,0
+1798419366870,0,Read once #6,200,OK,TG_03 - Once 3-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,0,0,0
+1798419366871,0,Read once again #6,200,OK,TG_03 - Once 3-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,0,0,0
+1798419366871,0,Read once #7,200,OK,TG_03 - Once 3-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,0,0,0
+1798419366871,1,Read once again #7,200,OK,TG_03 - Once 3-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,1,0,0
+1798419366872,1,Read once #8,200,OK,TG_03 - Once 3-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,1,0,0
+1798419366873,0,Read once again #8,200,OK,TG_03 - Once 3-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,0,0,0
+1798419366874,0,Read once #9,200,OK,TG_03 - Once 3-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,0,0,0
+1798419366874,1,Read once again #9,200,OK,TG_03 - Once 3-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,1,0,0
+1798419366875,0,Read once #10,200,OK,TG_03 - Once 3-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,0,0,0
+1798419366875,1,Read once again #10,200,OK,TG_03 - Once 3-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,1,0,0
+1798419366876,0,Read once #11,200,OK,TG_03 - Once 3-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,0,0,0
+1798419366876,1,Read once again #11,200,OK,TG_03 - Once 3-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,1,0,0
+1798419366877,0,Read once #12,200,OK,TG_03 - Once 3-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,0,0,0
+1798419366877,1,Read once again #12,200,OK,TG_03 - Once 3-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,1,0,0
+1798419367363,1,Log in once #1,500,Internal Server Error,TG_03 - Once 3-2,text,false,,156,196,1,1,http://shop.example.test/source/json/second/2,1,0,0
+1798419367364,0,Read once #1,401,Unauthorized,TG_03 - Once 3-2,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419367364,1,Read once again #1,401,Unauthorized,TG_03 - Once 3-2,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419367365,0,Read once #2,401,Unauthorized,TG_03 - Once 3-2,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419367365,0,Read once again #2,401,Unauthorized,TG_03 - Once 3-2,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419367365,1,Read once #3,401,Unauthorized,TG_03 - Once 3-2,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419367366,0,Read once again #3,401,Unauthorized,TG_03 - Once 3-2,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419367366,0,Read once #4,401,Unauthorized,TG_03 - Once 3-2,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419367366,0,Read once again #4,401,Unauthorized,TG_03 - Once 3-2,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419367367,0,Read once #5,401,Unauthorized,TG_03 - Once 3-2,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419367367,0,Read once again #5,401,Unauthorized,TG_03 - Once 3-2,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419367367,0,Read once #6,401,Unauthorized,TG_03 - Once 3-2,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419367367,1,Read once again #6,401,Unauthorized,TG_03 - Once 3-2,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419367368,0,Read once #7,401,Unauthorized,TG_03 - Once 3-2,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419367368,0,Read once again #7,401,Unauthorized,TG_03 - Once 3-2,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419367368,1,Read once #8,401,Unauthorized,TG_03 - Once 3-2,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419367369,0,Read once again #8,401,Unauthorized,TG_03 - Once 3-2,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419367369,0,Read once #9,401,Unauthorized,TG_03 - Once 3-2,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419367369,0,Read once again #9,401,Unauthorized,TG_03 - Once 3-2,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419367370,0,Read once #10,401,Unauthorized,TG_03 - Once 3-2,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419367370,0,Read once again #10,401,Unauthorized,TG_03 - Once 3-2,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419367370,1,Read once #11,401,Unauthorized,TG_03 - Once 3-2,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,1,0,0
+1798419367371,0,Read once again #11,401,Unauthorized,TG_03 - Once 3-2,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419367371,0,Read once #12,401,Unauthorized,TG_03 - Once 3-2,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419367372,0,Read once again #12,401,Unauthorized,TG_03 - Once 3-2,text,false,,154,192,1,1,http://shop.example.test/read?v=NOT_FOUND,0,0,0
+1798419367377,1,Log in once per loop #1,200,OK,TG_04 - Next loop 4-1,text,true,,163,196,1,1,http://shop.example.test/source/json/second/1,1,0,0
+1798419367381,0,Read loop once #1,200,OK,TG_04 - Next loop 4-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,0,0,0
+1798419367387,1,Get ticket #1,200,OK,TG_04 - Next loop 4-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/1,1,0,0
+1798419367397,0,Read ticket #1,200,OK,TG_04 - Next loop 4-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,0,0,0
+1798419367397,1,Read loop once #2,200,OK,TG_04 - Next loop 4-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,1,0,0
+1798419367398,0,Get ticket #2,500,Internal Server Error,TG_04 - Next loop 4-1,text,false,,156,194,1,1,http://shop.example.test/source/json/even/2,0,0,0
+1798419367399,0,Read loop once #3,200,OK,TG_04 - Next loop 4-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,0,0,0
+1798419367400,0,Get ticket #3,200,OK,TG_04 - Next loop 4-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/3,0,0,0
+1798419367400,0,Read ticket #3,200,OK,TG_04 - Next loop 4-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-3,0,0,0
+1798419367401,0,Read loop once #4,200,OK,TG_04 - Next loop 4-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,0,0,0
+1798419367401,0,Get ticket #4,500,Internal Server Error,TG_04 - Next loop 4-1,text,false,,156,194,1,1,http://shop.example.test/source/json/even/4,0,0,0
+1798419367401,1,Read loop once #5,200,OK,TG_04 - Next loop 4-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,1,0,0
+1798419367402,0,Get ticket #5,200,OK,TG_04 - Next loop 4-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/5,0,0,0
+1798419367402,0,Read ticket #5,200,OK,TG_04 - Next loop 4-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-5,0,0,0
+1798419367402,1,Read loop once #6,200,OK,TG_04 - Next loop 4-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,1,0,0
+1798419367403,0,Get ticket #6,500,Internal Server Error,TG_04 - Next loop 4-1,text,false,,156,194,1,1,http://shop.example.test/source/json/even/6,0,0,0
+1798419367403,1,Read loop once #7,200,OK,TG_04 - Next loop 4-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,1,0,0
+1798419367404,0,Get ticket #7,200,OK,TG_04 - Next loop 4-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/7,0,0,0
+1798419367404,0,Read ticket #7,200,OK,TG_04 - Next loop 4-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-7,0,0,0
+1798419367404,1,Read loop once #8,200,OK,TG_04 - Next loop 4-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,1,0,0
+1798419367405,0,Get ticket #8,500,Internal Server Error,TG_04 - Next loop 4-1,text,false,,156,194,1,1,http://shop.example.test/source/json/even/8,0,0,0
+1798419367405,0,Read loop once #9,200,OK,TG_04 - Next loop 4-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,0,0,0
+1798419367405,0,Get ticket #9,200,OK,TG_04 - Next loop 4-1,text,true,,163,194,1,1,http://shop.example.test/source/json/even/9,0,0,0
+1798419367406,0,Read ticket #9,200,OK,TG_04 - Next loop 4-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-9,0,0,0
+1798419367406,0,Read loop once #10,200,OK,TG_04 - Next loop 4-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,0,0,0
+1798419367406,0,Get ticket #10,500,Internal Server Error,TG_04 - Next loop 4-1,text,false,,156,195,1,1,http://shop.example.test/source/json/even/10,0,0,0
+1798419367407,0,Read loop once #11,200,OK,TG_04 - Next loop 4-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,0,0,0
+1798419367407,0,Get ticket #11,200,OK,TG_04 - Next loop 4-1,text,true,,165,195,1,1,http://shop.example.test/source/json/even/11,0,0,0
+1798419367407,0,Read ticket #11,200,OK,TG_04 - Next loop 4-1,text,true,,139,189,1,1,http://shop.example.test/read?v=val-11,0,0,0
+1798419367407,1,Read loop once #12,200,OK,TG_04 - Next loop 4-1,text,true,,139,188,1,1,http://shop.example.test/read?v=val-1,1,0,0
+1798419367408,0,Get ticket #12,500,Internal Server Error,TG_04 - Next loop 4-1,text,false,,156,195,1,1,http://shop.example.test/source/json/even/12,0,0,0
+1798419367883,1,Log in once per loop #1,500,Internal Server Error,TG_04 - Next loop 4-2,text,false,,156,196,1,1,http://shop.example.test/source/json/second/2,1,0,0
+1798419367884,1,Log in once per loop #2,500,Internal Server Error,TG_04 - Next loop 4-2,text,false,,156,196,1,1,http://shop.example.test/source/json/second/2,1,0,0
+1798419367885,0,Log in once per loop #3,500,Internal Server Error,TG_04 - Next loop 4-2,text,false,,156,196,1,1,http://shop.example.test/source/json/second/2,0,0,0
+1798419367885,1,Log in once per loop #4,500,Internal Server Error,TG_04 - Next loop 4-2,text,false,,156,196,1,1,http://shop.example.test/source/json/second/2,1,0,0
+1798419367886,0,Log in once per loop #5,500,Internal Server Error,TG_04 - Next loop 4-2,text,false,,156,196,1,1,http://shop.example.test/source/json/second/2,0,0,0
+1798419367886,0,Log in once per loop #6,500,Internal Server Error,TG_04 - Next loop 4-2,text,false,,156,196,1,1,http://shop.example.test/source/json/second/2,0,0,0
+1798419367887,0,Log in once per loop #7,500,Internal Server Error,TG_04 - Next loop 4-2,text,false,,156,196,1,1,http://shop.example.test/source/json/second/2,0,0,0
+1798419367887,1,Log in once per loop #8,500,Internal Server Error,TG_04 - Next loop 4-2,text,false,,156,196,1,1,http://shop.example.test/source/json/second/2,1,0,0
+1798419367888,0,Log in once per loop #9,500,Internal Server Error,TG_04 - Next loop 4-2,text,false,,156,196,1,1,http://shop.example.test/source/json/second/2,0,0,0
+1798419367888,1,Log in once per loop #10,500,Internal Server Error,TG_04 - Next loop 4-2,text,false,,156,196,1,1,http://shop.example.test/source/json/second/2,1,0,0
+1798419367889,0,Log in once per loop #11,500,Internal Server Error,TG_04 - Next loop 4-2,text,false,,156,196,1,1,http://shop.example.test/source/json/second/2,0,0,0
+1798419367890,0,Log in once per loop #12,500,Internal Server Error,TG_04 - Next loop 4-2,text,false,,156,196,1,1,http://shop.example.test/source/json/second/2,0,0,0
+1798419367901,1,Read elsewhere #1,401,Unauthorized,TG_05 - Another group 5-1,text,false,,154,197,1,1,http://shop.example.test/read?v=%24%7Btoken%7D,1,0,0
+1798419367902,0,Read elsewhere #2,401,Unauthorized,TG_05 - Another group 5-1,text,false,,154,197,1,1,http://shop.example.test/read?v=%24%7Btoken%7D,0,0,0
+1798419367902,1,Read elsewhere #3,401,Unauthorized,TG_05 - Another group 5-1,text,false,,154,197,1,1,http://shop.example.test/read?v=%24%7Btoken%7D,1,0,0
+1798419367903,0,Read elsewhere #4,401,Unauthorized,TG_05 - Another group 5-1,text,false,,154,197,1,1,http://shop.example.test/read?v=%24%7Btoken%7D,0,0,0
+1798419367903,0,Read elsewhere #5,401,Unauthorized,TG_05 - Another group 5-1,text,false,,154,197,1,1,http://shop.example.test/read?v=%24%7Btoken%7D,0,0,0
+1798419367904,0,Read elsewhere #6,401,Unauthorized,TG_05 - Another group 5-1,text,false,,154,197,1,1,http://shop.example.test/read?v=%24%7Btoken%7D,0,0,0
+1798419367904,0,Read elsewhere #7,401,Unauthorized,TG_05 - Another group 5-1,text,false,,154,197,1,1,http://shop.example.test/read?v=%24%7Btoken%7D,0,0,0
+1798419367904,0,Read elsewhere #8,401,Unauthorized,TG_05 - Another group 5-1,text,false,,154,197,1,1,http://shop.example.test/read?v=%24%7Btoken%7D,0,0,0
+1798419367905,0,Read elsewhere #9,401,Unauthorized,TG_05 - Another group 5-1,text,false,,154,197,1,1,http://shop.example.test/read?v=%24%7Btoken%7D,0,0,0
+1798419367905,0,Read elsewhere #10,401,Unauthorized,TG_05 - Another group 5-1,text,false,,154,197,1,1,http://shop.example.test/read?v=%24%7Btoken%7D,0,0,0
+1798419367905,1,Read elsewhere #11,401,Unauthorized,TG_05 - Another group 5-1,text,false,,154,197,1,1,http://shop.example.test/read?v=%24%7Btoken%7D,1,0,0
+1798419367906,0,Read elsewhere #12,401,Unauthorized,TG_05 - Another group 5-1,text,false,,154,197,1,1,http://shop.example.test/read?v=%24%7Btoken%7D,0,0,0

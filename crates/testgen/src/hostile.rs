@@ -284,7 +284,7 @@ fn noise() -> Vec<u8> {
 }
 
 fn archive_cases(files: &mut Vec<Hostile>) -> Result<(), Error> {
-    let plan = jmx::write(&script::thread_groups())?;
+    let plan = jmx::write(&script::thread_groups(crate::Twist::default()))?;
     for (target, content, names) in [
         (
             Target::Jtl,

@@ -2,13 +2,15 @@
 
 use std::collections::HashMap;
 
-use redthread_core::{Assertion, ElementId, ElementKind, GroupLoad, ScriptElement};
+use redthread_core::{Assertion, ElementId, ElementKind, GroupLoad, ScriptElement, ScriptGap};
 use redthread_ingest::jmx::{Element, Jmx, Property, Value};
 use sha2::{Digest, Sha256};
 
 use crate::Error;
 use crate::assertions::{check, is_assertion, results};
+use crate::flow::{Flow, flow};
 use crate::load::load;
+use crate::uses::{Attached, Found, Given, Use, uses};
 use crate::variables::Variables;
 
 /// Modules that run modules can multiply a small file without end.
@@ -31,7 +33,14 @@ pub struct Script {
     pub load: Vec<GroupLoad>,
     /// The enabled ones. What a module or include runs brings its own, once per place.
     pub assertions: Vec<Assertion>,
+    /// What each request does with variables, in the order of the script.
+    pub uses: Vec<Use>,
+    pub given: Vec<Given>,
+    /// The scripts that couldn't be fully understood.
+    pub gaps: Vec<ScriptGap>,
     pub problems: Vec<Problem>,
+    /// How each element runs what is in it, in the order of `elements`.
+    pub(crate) flows: Vec<Flow>,
 }
 
 /// Part of the script that couldn't be followed.
@@ -50,6 +59,8 @@ pub enum ProblemKind {
     /// A Module Controller points to something that isn't there, or is in an included file,
     /// where JMeter doesn't follow it.
     MissingModule,
+    /// Something in or around it sets a variable whose name only the test knew.
+    UnknownVariable,
 }
 
 impl Script {
@@ -67,10 +78,16 @@ impl Script {
             variables: Variables::default(),
             groups: Vec::new(),
             checks: Vec::new(),
+            nodes: Vec::new(),
+            attached: Vec::new(),
             script: Self {
                 elements: Vec::new(),
                 load: Vec::new(),
                 assertions: Vec::new(),
+                uses: Vec::new(),
+                given: Vec::new(),
+                gaps: Vec::new(),
+                flows: Vec::new(),
                 problems: Vec::new(),
             },
         };
@@ -84,7 +101,7 @@ impl Script {
             level: 0,
         };
         builder.children(&jmx.elements, place)?;
-        Ok(builder.finish())
+        builder.finish()
     }
 }
 
@@ -149,12 +166,16 @@ struct Builder<'a> {
     variables: Variables<'a>,
     /// The enabled thread groups and assertions. A variable they use can be defined after them.
     groups: Vec<(ElementId, &'a Element)>,
-    checks: Vec<(Option<ElementId>, &'a Element)>,
+    checks: Vec<Attached<'a>>,
+    /// The element that each of the script's elements comes from.
+    nodes: Vec<&'a Element>,
+    /// The enabled extractors, managers, scripts and the like, with what they are under.
+    attached: Vec<Attached<'a>>,
     script: Script,
 }
 
 impl<'a> Builder<'a> {
-    fn finish(self) -> Script {
+    fn finish(self) -> Result<Script, Error> {
         let mut script = self.script;
         for (id, group) in self.groups {
             script.load.push(load(id, group, &self.variables));
@@ -167,7 +188,27 @@ impl<'a> Builder<'a> {
                 check: check(element, &self.variables),
             });
         }
-        script
+        let flows = self.nodes.iter().map(|node| flow(node, &self.variables));
+        script.flows = flows.collect();
+        let found = uses(
+            &script.elements,
+            &self.nodes,
+            &self.attached,
+            &self.variables,
+        )?;
+        let Found {
+            uses,
+            given,
+            gaps,
+            problems,
+        } = found;
+        script.problems.extend(problems);
+        Ok(Script {
+            uses,
+            given,
+            gaps,
+            ..script
+        })
     }
 
     fn children(&mut self, elements: &'a [Element], place: Place) -> Result<(), Error> {
@@ -214,6 +255,7 @@ impl<'a> Builder<'a> {
             self.groups.push((place.id, element));
         }
         self.room(element.name.len())?;
+        self.nodes.push(element);
         self.script.elements.push(ScriptElement {
             id: place.id,
             parent: place.parent,
@@ -249,6 +291,10 @@ impl<'a> Builder<'a> {
         if element.short_class() == "Arguments" {
             self.define(&element.properties, place)?;
         }
+        if place.enabled && element.enabled {
+            self.room(0)?;
+            self.attached.push((place.parent, element));
+        }
         if place.enabled && element.enabled && is_assertion(element) {
             self.room(element.name.len() + size(&element.properties))?;
             self.checks.push((place.parent, element));
@@ -279,7 +325,7 @@ impl<'a> Builder<'a> {
 
     fn room(&mut self, text: usize) -> Result<(), Error> {
         self.text += text;
-        let elements = self.script.elements.len() + self.checks.len();
+        let elements = self.script.elements.len() + self.checks.len() + self.attached.len();
         if elements < MOST_ELEMENTS && self.text <= MOST_TEXT {
             Ok(())
         } else {

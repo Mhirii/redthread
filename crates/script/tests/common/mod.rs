@@ -159,3 +159,72 @@ pub fn found(script: &Script, results: &[u8]) -> Vec<String> {
     };
     run(script, results).0.into_iter().map(shown).collect()
 }
+
+fn escaped(text: &str) -> String {
+    text.replace('&', "&amp;").replace('<', "&lt;")
+}
+
+pub fn text(name: &str, value: &str) -> String {
+    format!(
+        "<stringProp name=\"{name}\">{}</stringProp>",
+        escaped(value)
+    )
+}
+
+pub fn texts(list: &[(&str, &str)]) -> String {
+    list.iter().map(|(name, value)| text(name, value)).collect()
+}
+
+pub fn list(name: &str, items: &[String]) -> String {
+    format!(
+        "<collectionProp name=\"{name}\">{}</collectionProp>",
+        items.concat()
+    )
+}
+
+pub fn object(class: &str, properties: &[(&str, &str)]) -> String {
+    format!(
+        "<elementProp name=\"\" elementType=\"{class}\">{}</elementProp>",
+        texts(properties)
+    )
+}
+
+pub fn arguments(values: &[(&str, &str)]) -> String {
+    let one = |(name, value): &(&str, &str)| {
+        object(
+            "Argument",
+            &[("Argument.name", name), ("Argument.value", value)],
+        )
+    };
+    let items: Vec<String> = values.iter().map(one).collect();
+    list("Arguments.arguments", &items)
+}
+
+pub fn sent(values: &[(&str, &str)]) -> String {
+    format!(
+        "<elementProp name=\"HTTPsampler.Arguments\" elementType=\"Arguments\">{}</elementProp>",
+        arguments(values)
+    )
+}
+
+/// An HTTP request to this path, with what is attached to it.
+pub fn get(name: &str, path: &str, attached: &[String]) -> String {
+    let path = text("HTTPSampler.path", path);
+    element("HTTPSamplerProxy", name, &path, attached)
+}
+
+pub fn regex(name: &str, more: &[(&str, &str)]) -> String {
+    let mut properties = text("RegexExtractor.refname", name);
+    if !more.iter().any(|(name, _)| name.ends_with(".default")) {
+        properties += &text("RegexExtractor.default", "none");
+    }
+    if !more.iter().any(|(name, _)| name.ends_with("match_number")) {
+        properties += &text("RegexExtractor.match_number", "1");
+    }
+    properties += &texts(more);
+    element("RegexExtractor", "Extract", &properties, &[])
+}
+
+pub fn code(class: &str, script: &str) -> String {
+    element(class, "Script", &text("script", script), &[])
+}
