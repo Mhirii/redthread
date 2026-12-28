@@ -2,8 +2,8 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     Actor, BatchId, CampaignId, Home, ItemId, Level, Link, LinkContent, LinkId, Node, NodeContent,
-    NodeId, Op, Paragraph, ParagraphId, Place, Problem, ProblemId, Proposal, ProposalId, Seq,
-    Verification,
+    NodeId, Op, Paragraph, ParagraphId, Place, Problem, ProblemId, ProblemName, Proposal,
+    ProposalId, Seq, Verification,
 };
 use crate::Timestamp;
 
@@ -48,7 +48,7 @@ pub enum Part {
     },
     ProblemName {
         id: ProblemId,
-        was: String,
+        was: ProblemName,
         verified: Option<Verification>,
     },
     ProblemPlace {

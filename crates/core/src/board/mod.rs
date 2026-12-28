@@ -7,6 +7,7 @@ mod amount;
 mod apply;
 mod change;
 mod conversation;
+mod entered;
 mod error;
 mod format;
 mod ids;

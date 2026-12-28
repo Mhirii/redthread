@@ -8,8 +8,8 @@ use super::item::BoardItem;
 use super::{
     Actor, Answer, Board, CampaignId, CardRole, Filled, Home, HypothesisStatus, ItemId, Level,
     Link, LinkId, LinkKind, Node, NodeContent, NodeId, NodeKind, Op, OpError, OpRecord, Paragraph,
-    Part, Problem, ProblemId, Proposal, ProposalId, ProposalStatus, Seq, Side, Stamp, Verdict,
-    Verification, Visibility,
+    Part, Problem, ProblemId, ProblemName, Proposal, ProposalId, ProposalStatus, Seq, Side, Stamp,
+    Verdict, Verification, Visibility,
 };
 use crate::Timestamp;
 
@@ -101,7 +101,10 @@ impl Entry<'_> {
             Op::AddProblem { id, name, place } => {
                 let problem = Problem {
                     id: *id,
-                    name: name.clone(),
+                    name: ProblemName {
+                        text: name.clone(),
+                        by: author.mark(),
+                    },
                     place: *place,
                     visibility: Visibility::Internal,
                     verified: None,
@@ -111,7 +114,8 @@ impl Entry<'_> {
             }
             Op::RenameProblem { id, name } => {
                 vec![self.edit(&mut board.problems, *id, |old| {
-                    old.clone_from(name);
+                    old.text.clone_from(name);
+                    old.by = author.mark();
                     Ok(())
                 })?]
             }
@@ -164,7 +168,9 @@ impl Entry<'_> {
             Op::SetRole { id, role } => {
                 let mut before = self.drop_links(board, dropped);
                 before.push(self.edit(&mut board.nodes, *id, |content| {
+                    let was = content.clone();
                     content.kind = change_role(&content.kind, *role).ok_or(self.damaged())?;
+                    content.mark_edited(&was, author, op);
                     Ok(())
                 })?);
                 before
@@ -182,7 +188,10 @@ impl Entry<'_> {
             | Op::SetChange { id, .. }
             | Op::AnswerQuestion { id, .. } => {
                 vec![self.edit(&mut board.nodes, *id, |content| {
-                    self.edit_card(content, op, author)
+                    let was = content.clone();
+                    self.edit_card(content, op, author)?;
+                    content.mark_edited(&was, author, op);
+                    Ok(())
                 })?]
             }
 
@@ -209,6 +218,7 @@ impl Entry<'_> {
             Op::EditLink { id, rationale } => {
                 vec![self.edit(&mut board.links, *id, |content| {
                     content.rationale.clone_from(rationale);
+                    content.rationale_by = author.mark_of(rationale);
                     Ok(())
                 })?]
             }

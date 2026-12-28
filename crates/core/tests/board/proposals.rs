@@ -333,7 +333,10 @@ fn a_proposal_works_on_what_it_adds() {
     let mut campaign = proposed(vec![vec![add_problem(3), rename, supports, edit]]);
     assert!(!stale(&campaign, 1));
     campaign.accept(&person(ANA), &[1]).unwrap();
-    assert_eq!(campaign.board.problems()[&ProblemId(3)].name, "Slow search");
+    assert_eq!(
+        campaign.board.problems()[&ProblemId(3)].name.text,
+        "Slow search"
+    );
 }
 
 /// Whoever owns the card decides, also when it was made private after the proposal.

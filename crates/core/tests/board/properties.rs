@@ -190,6 +190,7 @@ impl Dice<'_> {
                         title: self.title(),
                         body: self.text(),
                         kind,
+                        by_person: BTreeSet::new(),
                     },
                 }
             }
@@ -382,6 +383,7 @@ impl Dice<'_> {
             content: LinkContent {
                 kind,
                 rationale: self.text(),
+                rationale_by: Filled::Open,
                 side_by: self.pick(&[Filled::Open, Filled::Person]),
             },
         }

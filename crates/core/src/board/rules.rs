@@ -192,6 +192,7 @@ impl Rules<'_> {
                 self.owned(*level)?;
                 short_enough(&content.rationale, SHORT_TEXT_CHARS)?;
                 self.mark_side(content);
+                content.rationale_by = self.author.mark_of(&content.rationale);
                 self.check_new_link(board, *from, *to, content.kind)?;
             }
             Op::EditLink { id, rationale } => {
@@ -284,6 +285,7 @@ impl Rules<'_> {
     fn new_content(&self, content: &mut NodeContent) -> Result<(), OpError> {
         check_title(&content.title, &content.kind)?;
         short_enough(&content.body, LONG_TEXT_CHARS)?;
+        content.mark_new(self.author);
         match &mut content.kind {
             NodeKind::Symptom { time, measured, .. } => {
                 self.mark_time(time);

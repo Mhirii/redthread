@@ -3,8 +3,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    Link, LinkContent, LinkId, Node, NodeContent, NodeId, Paragraph, ParagraphId, Part, ProblemId,
-    Proposal, ProposalId, Seq, Verification,
+    Filled, Link, LinkContent, LinkId, Node, NodeContent, NodeId, Paragraph, ParagraphId, Part,
+    ProblemId, Proposal, ProposalId, Seq, Verification,
 };
 use crate::UserId;
 
@@ -84,13 +84,20 @@ pub enum ItemId {
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Problem {
     pub id: ProblemId,
-    pub name: String,
+    pub name: ProblemName,
     /// On the board.
     pub place: Option<Place>,
-    pub visibility: Visibility<String>,
+    pub visibility: Visibility<ProblemName>,
     pub verified: Option<Verification>,
     /// When the name last changed.
     pub content_seq: Seq,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct ProblemName {
+    pub text: String,
+    pub by: Filled,
 }
 
 /// In whole board units.
@@ -149,9 +156,9 @@ impl<C: PartialEq> ItemState<'_, C> {
 
 impl BoardItem for Problem {
     type Id = ProblemId;
-    type Content = String;
+    type Content = ProblemName;
 
-    fn state(&mut self) -> ItemState<'_, String> {
+    fn state(&mut self) -> ItemState<'_, ProblemName> {
         ItemState {
             content: &mut self.name,
             visibility: &mut self.visibility,
@@ -164,7 +171,7 @@ impl BoardItem for Problem {
         ItemId::Problem(id)
     }
 
-    fn content_part(id: ProblemId, was: String, verified: Option<Verification>) -> Part {
+    fn content_part(id: ProblemId, was: ProblemName, verified: Option<Verification>) -> Part {
         Part::ProblemName { id, was, verified }
     }
 }

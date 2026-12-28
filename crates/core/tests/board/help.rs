@@ -161,6 +161,7 @@ pub fn content(kind: NodeKind) -> NodeContent {
         title: "A title".to_owned(),
         body: String::new(),
         kind,
+        by_person: BTreeSet::new(),
     }
 }
 
@@ -196,6 +197,7 @@ pub fn link(id: u128, from: u128, to: u128, kind: LinkKind) -> Op {
         content: LinkContent {
             kind,
             rationale: String::new(),
+            rationale_by: Filled::Open,
             side_by: Filled::Open,
         },
     }

@@ -2,4 +2,4 @@
 import type { Filled } from "./Filled";
 import type { LinkKind } from "./LinkKind";
 
-export type LinkContent = { kind: LinkKind, rationale: string, side_by: Filled, };
+export type LinkContent = { kind: LinkKind, rationale: string, rationale_by: Filled, side_by: Filled, };

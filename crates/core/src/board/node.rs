@@ -39,6 +39,36 @@ pub struct NodeContent {
     pub title: String,
     pub body: String,
     pub kind: NodeKind,
+    /// What a person wrote or confirmed, so that an AI doesn't replace it. The fields that say
+    /// themselves where they come from aren't listed: the sentence of evidence, a time, a
+    /// decision and an answer.
+    pub by_person: BTreeSet<Field>,
+}
+
+/// A field of a card.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Field {
+    Title,
+    Body,
+    Runs,
+    WouldSettle,
+    LeftOut,
+    Measured,
+    Consequences,
+    /// Of evidence.
+    Run,
+    /// What evidence shows.
+    Shown,
+    Strokes,
+    /// Of a recommendation.
+    Status,
+    Effort,
+    Values,
+    /// The runs around a change.
+    After,
+    Before,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -120,7 +150,7 @@ pub struct Answer {
     pub by: Stamp,
 }
 
-/// Who filled in a sentence or a side.
+/// Who filled in a sentence, a side, a reason or a name.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -245,6 +275,15 @@ pub struct Point {
     pub y: u16,
 }
 
+impl NodeKind {
+    pub(super) fn time(&self) -> Option<ObservedTime> {
+        match self {
+            Self::Symptom { time, .. } | Self::Evidence { time, .. } => *time,
+            _ => None,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -279,7 +318,8 @@ mod tests {
                         ]
                     },
                     "consequences": []
-                }
+                },
+                "by_person": ["title"]
             },
             "content_seq": 3
         }"#;
@@ -323,6 +363,7 @@ mod tests {
                     }),
                     consequences: Vec::new(),
                 },
+                by_person: [Field::Title].into(),
             },
             content_seq: Seq(3),
         };

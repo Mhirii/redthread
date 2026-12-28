@@ -1,6 +1,7 @@
 //! The rules of a board, its undo and its stored format, through what the crate exposes.
 #![allow(clippy::unwrap_used, reason = "test helpers")]
 
+mod entered;
 mod format;
 mod help;
 mod properties;

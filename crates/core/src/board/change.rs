@@ -110,7 +110,6 @@ impl Work<'_> {
                 return Err(OpError::AlreadyDecidedProposal);
             }
             for op in proposal.ops.clone() {
-                who::keeps_what_a_person_entered(&self.board, actor, &op)?;
                 self.step(op, Some(*id))?;
             }
             let decision = Op::DecideProposal {
@@ -129,6 +128,7 @@ impl Work<'_> {
     fn step(&mut self, op: Op, from_proposal: Option<ProposalId>) -> Result<(), OpError> {
         let entry = self.batch.entry(&self.board, from_proposal);
         let (op, before) = rules::checked(&mut self.board, &entry, op)?;
+        who::keeps_what_a_person_entered(&self.board, &self.batch.actor, &before)?;
         self.records
             .push(self.batch.record(BatchKind::Change, &entry, op, before));
         Ok(())

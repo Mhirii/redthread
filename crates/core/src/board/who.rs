@@ -1,10 +1,11 @@
 //! Who may do what. The choices most likely to change each have one function here:
 //! what an AI or algorithm writes directly (`writes_directly`), whether an AI can accept
-//! (`may_accept`), and that notes start private (`first_level`).
+//! (`may_accept`), and that notes start private (`first_level`). What a person entered is safe from
+//! both (`keeps_what_a_person_entered`).
 
+use super::entered::replaces_a_persons;
 use super::{
-    Actor, Board, Filled, ItemId, Level, Node, NodeId, NodeKind, ObservedTime, Op, OpError,
-    ParagraphId, Proposal, TimeSource, Visibility,
+    Actor, Board, Filled, ItemId, Level, NodeId, NodeKind, Op, OpError, Part, Proposal, Visibility,
 };
 
 /// The level of a new item when nobody chose one.
@@ -18,7 +19,7 @@ pub(super) fn first_level(kind: &NodeKind, actor: &Actor) -> Level {
 /// Whether the actor may do this without a proposal.
 pub(super) fn may_do(board: &Board, actor: &Actor, op: &Op) -> Result<(), OpError> {
     if actor.is_person() || writes_directly(board, actor, op)? {
-        keeps_what_a_person_entered(board, actor, op)
+        Ok(())
     } else {
         Err(OpError::NotAllowed)
     }
@@ -57,7 +58,7 @@ fn writes_directly(board: &Board, actor: &Actor, op: &Op) -> Result<bool, OpErro
             agent && open && title.is_none() && body.is_some()
         }
         Op::SetTime { id, time } => {
-            let open = time_of(node(id)?).is_none();
+            let open = node(id)?.content.kind.time().is_none();
             agent && open && time.is_some()
         }
         Op::SetSide { id, .. } => {
@@ -122,37 +123,16 @@ fn sets_left_out(op: &Op) -> bool {
     }
 }
 
-/// Holds for what an AI does directly and for what it accepts.
+/// Holds for what an AI or an algorithm does directly and for what an AI accepts, whoever wrote the
+/// proposal. `replaced` is what the op just replaced on the board.
 pub(super) fn keeps_what_a_person_entered(
     board: &Board,
     actor: &Actor,
-    op: &Op,
+    replaced: &[Part],
 ) -> Result<(), OpError> {
-    if actor.is_person() {
-        return Ok(());
-    }
-    let entered = match op {
-        Op::SetTime { id, .. } => {
-            let time = time_of(board.node_for(actor.user(), *id)?);
-            time.is_some_and(|time| time.source == TimeSource::Human)
-        }
-        Op::WriteParagraph { id, .. } | Op::RemoveParagraph { id } => edited(board, *id),
-        _ => false,
-    };
-    if entered {
+    let theirs = |part| replaces_a_persons(board, actor.user(), part);
+    if !actor.is_person() && replaced.iter().any(theirs) {
         return Err(OpError::EnteredByAPerson);
     }
     Ok(())
-}
-
-fn time_of(node: &Node) -> Option<ObservedTime> {
-    match node.content.kind {
-        NodeKind::Symptom { time, .. } | NodeKind::Evidence { time, .. } => time,
-        _ => None,
-    }
-}
-
-fn edited(board: &Board, id: ParagraphId) -> bool {
-    let paragraph = board.paragraphs.get(&id);
-    paragraph.is_some_and(|paragraph| paragraph.edited_by.is_some())
 }

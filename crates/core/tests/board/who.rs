@@ -3,7 +3,7 @@
 use redthread_core::*;
 
 use crate::help::*;
-use crate::rules::full;
+use crate::rules::{full, suggested};
 
 /// What each kind of actor may do with an op, at the best moment for it.
 struct Row {
@@ -92,11 +92,14 @@ fn write_paragraph(id: u128) -> Op {
 
 /// A board where each of the ops below can be done.
 fn ready() -> Campaign {
-    let mut campaign = full();
+    let mut campaign = suggested();
+    let arrow = vec![link(1, 20, 30, LinkKind::About)];
+    let suggestion = propose(101, campaign.board.seq(), arrow);
+    campaign.try_do(&agent(ANA), vec![suggestion]).unwrap();
+    campaign.accept(&person(ANA), &[101]).unwrap();
     let ops = vec![
-        link(1, 20, 30, LinkKind::About),
         Op::Verify { item: node(10) },
-        propose(1, Seq(1), vec![retitle(11, "New")]),
+        propose(1, campaign.board.seq(), vec![retitle(11, "New")]),
     ];
     campaign.try_do(&person(ANA), ops).unwrap();
     campaign
@@ -262,6 +265,7 @@ fn every_op_is_allowed_to_the_right_actors() {
         }
         for author in [person(ANA), agent(ANA), algorithm.clone()] {
             let accepted = |by: &Actor| through_a_proposal(&author, by, &op);
+            // What a person entered is tested in `entered.rs`.
             assert_eq!(
                 accepted(&person(ANA)).is_ok(),
                 proposed,

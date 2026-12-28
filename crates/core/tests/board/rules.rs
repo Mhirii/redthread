@@ -1,5 +1,7 @@
 //! One test per refusal, and what the rules let through.
 
+use std::collections::BTreeSet;
+
 use redthread_core::*;
 
 use crate::help::*;
@@ -9,7 +11,21 @@ use crate::help::*;
 /// 50 recommendation, 60 change, 70 question, 80 note.
 pub fn full() -> Campaign {
     let mut campaign = Campaign::default();
-    let ops = vec![
+    campaign.try_do(&person(ANA), items()).unwrap();
+    campaign
+}
+
+/// The same board, suggested by an AI and accepted by Ana. She entered nothing on it herself.
+pub fn suggested() -> Campaign {
+    let mut campaign = Campaign::default();
+    let suggestion = propose(100, Seq(0), items());
+    campaign.try_do(&agent(ANA), vec![suggestion]).unwrap();
+    campaign.accept(&person(ANA), &[100]).unwrap();
+    campaign
+}
+
+fn items() -> Vec<Op> {
+    vec![
         add_problem(1),
         add_problem(2),
         add(10, symptom(1)),
@@ -24,9 +40,7 @@ pub fn full() -> Campaign {
         add(60, a_change()),
         add(70, question()),
         add(80, NodeKind::Note),
-    ];
-    campaign.try_do(&person(ANA), ops).unwrap();
-    campaign
+    ]
 }
 
 fn done(campaign: &mut Campaign, ops: Vec<Op>) {
@@ -82,6 +96,7 @@ fn new_card(kind: NodeKind, title: &str, body: &str) -> Op {
         title: title.to_owned(),
         body: body.to_owned(),
         kind,
+        by_person: BTreeSet::new(),
     };
     Op::AddNode {
         id,
@@ -661,6 +676,7 @@ fn texts_have_limits() {
                 content: LinkContent {
                     kind: LinkKind::Supports,
                     rationale,
+                    rationale_by: Filled::Open,
                     side_by: Filled::Open,
                 },
             }),

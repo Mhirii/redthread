@@ -39,6 +39,7 @@ pub struct Link {
 pub struct LinkContent {
     pub kind: LinkKind,
     pub rationale: String,
+    pub rationale_by: Filled,
     pub side_by: Filled,
 }
 
@@ -65,13 +66,14 @@ mod tests {
             "to": "00000000-0000-0000-0000-000000000004",
             "visibility": {
                 "level": "public",
-                "shown": {"kind": "causes", "rationale": "", "side_by": {"type": "open"}},
+                "shown": {"kind": "causes", "rationale": "", "rationale_by": {"type": "open"}, "side_by": {"type": "open"}},
                 "verified": {"by": "00000000-0000-0000-0000-000000000002", "at": 2000}
             },
             "verified": null,
             "content": {
                 "kind": "causes",
                 "rationale": "The pool ran out",
+                "rationale_by": {"type": "person"},
                 "side_by": {"type": "ai", "agent": "claude"}
             },
             "content_seq": 6
@@ -93,6 +95,7 @@ mod tests {
                 shown: LinkContent {
                     kind: LinkKind::Causes,
                     rationale: String::new(),
+                    rationale_by: Filled::Open,
                     side_by: Filled::Open,
                 },
                 verified: Verification {
@@ -104,6 +107,7 @@ mod tests {
             content: LinkContent {
                 kind: LinkKind::Causes,
                 rationale: "The pool ran out".to_owned(),
+                rationale_by: Filled::Person,
                 side_by: Filled::Ai {
                     agent: "claude".to_owned(),
                 },
