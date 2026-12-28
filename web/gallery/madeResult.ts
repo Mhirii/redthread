@@ -59,6 +59,8 @@ export const stressResult: AnalysisResult = {
   guess: phases.map(({ phase }) => phase),
   left_out: [],
   own_failures: 0,
+  clues: [],
+  time_split: [],
   figures: [
     figures(pay, 1_800, { samples: 2_000, failures: 80, consequences: 60 }),
     figures({ element: "report" }, 7_000, { samples: 12 }),

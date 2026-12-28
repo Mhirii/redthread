@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Amount, ElementId, Millis, Ratio, RunId, Skipped, TimeWindow, Timestamp};
+use crate::{Amount, Confidence, ElementId, Millis, Ratio, RunId, Skipped, TimeWindow, Timestamp};
 
 /// Whether a row stands for one request or for a whole user action. They never add up, because
 /// the row of a user action holds the time of its requests.
@@ -367,6 +367,48 @@ pub struct AnalysisResult {
     /// results, and without rows.
     #[serde(default)]
     pub scenarios: Vec<Scenario>,
+    /// What stands out without anyone asking. Mostly empty.
+    #[serde(default)]
+    pub clues: Vec<Clue>,
+    /// Of the requests that took the most time altogether, the longest first. Empty when the
+    /// results don't say.
+    #[serde(default)]
+    pub time_split: Vec<TimeSplit>,
+}
+
+/// Something in a run that is worth a look.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Clue {
+    pub seen: Seen,
+    pub confidence: Confidence,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Seen {
+    /// More users only waited longer.
+    HiddenLimit {
+        /// Requests per second, in thousandths, with the most users.
+        throughput: u64,
+        /// It already was as high with so many.
+        users: u64,
+        most_users: u64,
+    },
+}
+
+/// Where the average time of a request went. Only those count that worked and say it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct TimeSplit {
+    pub of: SampleOf,
+    pub samples: u64,
+    /// The three parts add up to the average.
+    pub connecting: Millis,
+    /// For the first byte.
+    pub waiting: Millis,
+    pub receiving: Millis,
 }
 
 /// A time in which nearly everything failed, so nothing says that one request took others along.

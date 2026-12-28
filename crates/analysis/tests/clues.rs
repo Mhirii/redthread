@@ -1,0 +1,212 @@
+//! What the analysis notices by itself, and when it stays silent.
+
+use std::collections::BTreeMap;
+use std::fmt::Write;
+use std::fs::File;
+use std::io::Cursor;
+
+use redthread_analysis::{Resources, Run, RunWriter};
+use redthread_core::{
+    AnalysisResult, Cascades, Clue, Confidence, GroupedBy, SampleKind, SampleOf, Seen,
+};
+use redthread_ingest::Limits;
+use redthread_ingest::jmx;
+use redthread_ingest::jtl::Settings;
+use redthread_script::{Dependencies, Script};
+use redthread_testgen::{Scenario, Trouble, generate, troubled};
+
+/// Without limits, and without a script when there is none.
+async fn result(jmx: &[u8], results: &[u8]) -> AnalysisResult {
+    let (jmx, grouped_by) = if jmx.is_empty() {
+        let nothing: &[u8] = b"<jmeterTestPlan><hashTree/></jmeterTestPlan>";
+        (nothing, GroupedBy::Label)
+    } else {
+        (jmx, GroupedBy::Script)
+    };
+    let jmx = jmx::read(Cursor::new(jmx), &Limits::JMX).expect("the script is read");
+    let script = Script::new(&jmx, &[]).expect("the script is followed");
+    let folder = tempfile::tempdir().expect("a folder");
+    let create = |name: &str| File::create(folder.path().join(name)).expect("a file");
+    let dependencies = Dependencies::new(&script);
+    let mut writer = RunWriter::new(&script, &dependencies, create("rows"), create("needs"))
+        .expect("the files are begun");
+    let file = writer.add(Cursor::new(results), &Settings::default());
+    file.expect("the results are read");
+    writer.finish().expect("the files are written");
+    let (rows, resources) = (folder.path().join("rows"), Resources::default());
+    let run = Run::new(&script, &rows, folder.path(), &resources).await;
+    let run = run.expect("the run is opened");
+    let nothing = Cascades {
+        outages: Vec::new(),
+        attributed: Vec::new(),
+        skipped: Vec::new(),
+    };
+    let result = run.result(&script, grouped_by, &nothing, None, None, &[]);
+    result.await.expect("the result")
+}
+
+async fn with(trouble: Trouble) -> (AnalysisResult, Vec<u8>) {
+    let (script, results) = troubled(trouble, 1).expect("a run");
+    (result(&script, &results).await, results)
+}
+
+/// Requests per second in the last 6 minutes, counted here once more.
+fn last_throughput(results: &[u8]) -> f64 {
+    let rows = csv::Reader::from_reader(results).into_deserialize();
+    let rows: Vec<BTreeMap<String, String>> = rows.map(|row| row.expect("sound CSV")).collect();
+    let starts = rows
+        .iter()
+        // A user action that was cut off has no message. Every request has one.
+        .filter(|row| {
+            let message = &row["responseMessage"];
+            !message.is_empty() && !message.starts_with("Number of samples")
+        })
+        .map(|row| row["timeStamp"].parse::<u64>().expect("a time"));
+    let starts: Vec<u64> = starts.collect();
+    let from = starts.iter().max().expect("a request") - 360_000;
+    let last = starts.iter().filter(|start| **start >= from);
+    last.count() as f64 / 360.0
+}
+
+#[tokio::test]
+async fn a_ceiling_is_a_hidden_limit() {
+    let (found, results) = with(Trouble::Ceiling).await;
+    let [
+        Clue {
+            seen:
+                Seen::HiddenLimit {
+                    throughput,
+                    users,
+                    most_users,
+                },
+            confidence: Confidence::Medium,
+        },
+    ] = found.clues[..]
+    else {
+        panic!("not one clue: {:?}", found.clues);
+    };
+    let (seen, simulated) = (throughput as f64 / 1_000.0, last_throughput(&results));
+    assert!(
+        (seen / simulated - 1.0).abs() < 0.1,
+        "{seen} instead of {simulated}"
+    );
+    assert_eq!((users, most_users), (40, 60));
+}
+
+#[tokio::test]
+async fn slower_or_paced_steps_are_no_hidden_limit() {
+    for trouble in [Trouble::Paced, Trouble::LargeAnswers] {
+        assert_eq!(with(trouble).await.0.clues, [], "{trouble:?}");
+    }
+    for scenario in [
+        Scenario::CleanRun,
+        Scenario::LoadOnly,
+        Scenario::ErrorBurst,
+        Scenario::GeneralOutage,
+        Scenario::PoolSaturation,
+    ] {
+        let data = generate(scenario, 1).expect("a scenario");
+        let found = result(&data.script, &data.results).await;
+        assert_eq!(found.clues, [], "{scenario:?}");
+    }
+}
+
+/// One user more every 10 s up to 50, who then stay for 5 minutes. Each second, `answers` says how
+/// many requests end with so many users, and how many milliseconds they take.
+fn ramp_up(answers: impl Fn(u64) -> (u64, u64)) -> Vec<u8> {
+    let mut results =
+        "timeStamp,elapsed,label,responseMessage,threadName,success,allThreads,grpThreads\n"
+            .to_owned();
+    for second in 0..800_u64 {
+        let users = (second / 10 + 1).min(50);
+        let (count, elapsed) = answers(users);
+        for number in 0..count {
+            let start = 1_772_528_400_000 + second * 1_000 + number;
+            let thread = number % users + 1;
+            writeln!(
+                results,
+                "{start},{elapsed},Search,OK,Group 1-{thread},true,{users},{users}"
+            )
+            .expect("a text takes any text");
+        }
+    }
+    results.into_bytes()
+}
+
+#[tokio::test]
+async fn a_ramp_up_shows_a_hidden_limit_too() {
+    // Each user waits a second between requests. The 20 at once are full from about 22 users on.
+    let full = result(
+        &[],
+        &ramp_up(|users| {
+            let count = users.min(20);
+            (
+                count,
+                (users * 1_000 / count).saturating_sub(1_000).max(100),
+            )
+        }),
+    )
+    .await;
+    let [clue] = full.clues[..] else {
+        panic!("not one clue: {:?}", full.clues);
+    };
+    let Seen::HiddenLimit {
+        throughput,
+        most_users,
+        ..
+    } = clue.seen;
+    assert!((19_000..=21_000).contains(&throughput), "{throughput}");
+    assert!(most_users >= 48, "{most_users}");
+    let free = result(&[], &ramp_up(|users| (users, 100))).await;
+    assert_eq!(free.clues, []);
+}
+
+#[tokio::test]
+async fn the_time_of_a_large_answer_is_after_its_first_byte() {
+    let (found, _) = with(Trouble::LargeAnswers).await;
+    let path = |of: &SampleOf| {
+        let named = found.elements.iter();
+        let mut named = named.filter(|one| *of == SampleOf::Element(one.id));
+        named.next().expect("a named element").names.join(" > ")
+    };
+    assert_eq!(found.time_split.len(), 5);
+    let largest = &found.time_split[0];
+    assert!(path(&largest.of).ends_with("T02_Browse catalogue > GET /api/items"));
+    assert!(largest.receiving.0 >= 1_000 && largest.waiting.0 < 100);
+    for one in &found.time_split {
+        assert!(one == largest || one.receiving.0 < 100, "{one:?}");
+        let figures = found
+            .figures
+            .iter()
+            .find(|figures| figures.of == one.of && figures.kind == SampleKind::Request)
+            .expect("its figures");
+        assert_eq!(figures.failures, 0);
+        assert_eq!(figures.samples, one.samples);
+        let average = figures.average().as_secs_f64() * 1_000.0;
+        let parts = one.connecting.0 + one.waiting.0 + one.receiving.0;
+        assert_eq!(parts, average.round() as u64, "{}", path(&one.of));
+    }
+}
+
+#[tokio::test]
+async fn without_its_columns_there_is_no_time_split() {
+    let data = generate(Scenario::CleanRun, 1).expect("a scenario");
+    for missing in ["Latency", "Connect"] {
+        let mut rows = csv::Reader::from_reader(data.results.as_slice());
+        let headers = rows.headers().expect("a header").clone();
+        assert!(headers.iter().any(|name| name == missing));
+        let without = |row: &csv::StringRecord| -> csv::StringRecord {
+            let cells = row.iter().zip(&headers);
+            let cells = cells.filter(|(_, name)| *name != missing);
+            cells.map(|(cell, _)| cell).collect()
+        };
+        let mut file = csv::Writer::from_writer(Vec::new());
+        file.write_record(&without(&headers)).expect("the header");
+        for row in rows.records() {
+            file.write_record(&without(&row.expect("a row")))
+                .expect("a row");
+        }
+        let file = file.into_inner().expect("the file");
+        assert_eq!(result(&data.script, &file).await.time_split, []);
+    }
+}

@@ -2,9 +2,11 @@
 
 mod baseline;
 mod cascades;
+mod clues;
 mod codes;
 mod error;
 mod figures;
+mod hidden_limit;
 mod incidents;
 mod left_out;
 mod limits;
@@ -20,6 +22,7 @@ mod slas;
 mod stored;
 mod stretches;
 mod tables;
+mod time_split;
 
 pub use baseline::Summary;
 pub use error::Error;

@@ -335,6 +335,8 @@ pub fn result(from: i64, failures: u64) -> AnalysisResult {
             named(RARE, &["Shoppers", "Delete the account"]),
         ],
         scenarios: Vec::new(),
+        clues: Vec::new(),
+        time_split: Vec::new(),
     }
 }
 

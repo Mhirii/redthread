@@ -662,6 +662,24 @@
       "done": "The numbers of the run are here.",
       "noResults": "No results are in use, so there are no numbers."
     },
+    "clues": {
+      "title": "Worth a look",
+      "against": "What speaks against it:",
+      "hiddenLimit": {
+        "title": "Stops at about {count} requests per second, from about {users} users",
+        "detail": "With {users} users there were hardly more, and each one only waited longer. Something may be full.",
+        "against": "The load generator can be the limit too. Check its CPU, or repeat with a second one."
+      }
+    },
+    "split": {
+      "title": "Where the time goes",
+      "what": "The requests that took the most time altogether. Only those that worked count.",
+      "average": "{time} on average",
+      "connecting": "{time} connecting",
+      "waiting": "{time} waiting for the first byte",
+      "receiving": "{time} after it",
+      "against": "After the first byte also holds redirects and the files inside a page. Waiting also holds the network."
+    },
     "metrics": {
       "title": "Metrics",
       "chart": "{name} from {start} to {end}, with the phases of the run",

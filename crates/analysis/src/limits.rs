@@ -69,3 +69,20 @@ pub(crate) const COMPARED_SAMPLES: u64 = 200;
 pub(crate) const SHARED: i64 = 2;
 /// A request that has one in so many of the failures of a user action is named with it.
 pub(crate) const NAMED: u64 = 5;
+
+/// A hidden limit: so many times the users, for less than so many times the requests per second.
+pub(crate) const FULL_USERS: f64 = 1.2;
+pub(crate) const FULL_THROUGHPUT: f64 = 1.05;
+/// So much of the longer time per user and request comes from the response time.
+pub(crate) const FULL_WAITING: f64 = 0.7;
+pub(crate) const FULL_ERRORS: f64 = 0.05;
+/// In milliseconds.
+pub(crate) const FULL_LENGTH: u64 = 60_000;
+pub(crate) const FULL_SAMPLES: u64 = 200;
+/// Without two levels, the ramp-up with so many of the users is compared with its end.
+pub(crate) const FULL_BEFORE: (f64, f64) = (0.6, 0.8);
+pub(crate) const FULL_END: f64 = 0.95;
+
+/// Requests whose time is split, and in percent how many of the samples have to say it.
+pub(crate) const SPLIT: usize = 5;
+pub(crate) const SPLIT_SAMPLES: u64 = 95;

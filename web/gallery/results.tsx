@@ -2,12 +2,14 @@ import { useState } from "react";
 
 import { measured, newRun } from "../src/api/fake/newRun";
 import { ApiFailure } from "../src/api/client";
+import type { AnalysisResult } from "../src/generated/analysis/AnalysisResult";
 import type { ReadSla } from "../src/generated/ReadSla";
 import type { Slas as Rules } from "../src/generated/analysis/Slas";
 import { text } from "../src/text/en";
 import { Choice } from "../src/ui/Choice";
 import { AgainstBaseline } from "../src/ui/AgainstBaseline";
 import { AnalysisState } from "../src/ui/AnalysisState";
+import { CluesBox } from "../src/ui/CluesBox";
 import { MetricsBox } from "../src/ui/MetricsBox";
 import type { MovableEdges } from "../src/ui/PhasesBox";
 import { PutOnBoard } from "../src/ui/PutOnBoard";
@@ -17,6 +19,7 @@ import { type PastRun, RunTimeline } from "../src/ui/RunTimeline";
 import { SlaBars } from "../src/ui/SlaBars";
 import { SlaBox } from "../src/ui/SlaBox";
 import { Stats } from "../src/ui/Stats";
+import { TimeSplit } from "../src/ui/TimeSplit";
 import { timeOf } from "../src/ui/readResult";
 import { files } from "./run";
 import { comparedResult, labelResult, stressResult } from "./madeResult";
@@ -63,6 +66,20 @@ export const Charts = () => (
   </>
 );
 
+const NOTICED: AnalysisResult = {
+  ...stressResult,
+  clues: [
+    {
+      seen: { type: "hidden_limit", throughput: 9_620, users: 800, most_users: 1_500 },
+      confidence: "medium",
+    },
+  ],
+  time_split: [
+    { of: { element: "post" }, samples: 5_000, connecting: 0, waiting: 380, receiving: 20 },
+    { of: { element: "pay" }, samples: 1_920, connecting: 60, waiting: 540, receiving: 1_200 },
+  ],
+};
+
 const ANALYSES = [
   { value: "done", name: "Judged", analysis: { state: "read", result: stressResult, edges: null } },
   {
@@ -74,6 +91,11 @@ const ANALYSES = [
     value: "metrics",
     name: "With metrics",
     analysis: { state: "read", result: stressResult, edges: null },
+  },
+  {
+    value: "noticed",
+    name: "Worth a look",
+    analysis: { state: "read", result: NOTICED, edges: null },
   },
   { value: "moved", name: "Moved", analysis: { state: "read", result: stressResult, edges: null } },
   {
@@ -147,6 +169,8 @@ export function Results() {
         limits={result ? <SlaBars result={result} /> : null}
         {...(state === "moved" ? { edges: MOVED } : {})}
       >
+        {result ? <CluesBox clues={result.clues} /> : null}
+        {result ? <TimeSplit result={result} /> : null}
         {result && state === "metrics" ? (
           <MetricsBox result={result} curves={METRICS} files={files} />
         ) : null}
