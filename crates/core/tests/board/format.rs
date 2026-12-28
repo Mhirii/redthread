@@ -51,7 +51,8 @@ fn names_of<T: serde::de::DeserializeOwned>(unknown: &str) -> Vec<String> {
     names
 }
 
-/// A name that isn't in the file could be renamed without the test above noticing.
+/// A name that isn't in the file could be renamed without the test above noticing. It looks for the
+/// word only, so give a new name its own record even when another type uses the same word.
 #[test]
 fn every_stored_name_is_in_the_file() {
     for names in [

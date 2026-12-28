@@ -260,7 +260,8 @@ impl Undo<'_> {
         for part in parts {
             if let Part::ProblemName { id, .. } | Part::ProblemPlace { id, .. } = part {
                 let hidden = |board: &Board| board.problem_for(Some(self.user), *id).is_err();
-                if self.board.has(Subject::Problem(*id)) && hidden(self.board) && hidden(new) {
+                let there = self.board.has(Subject::Problem(*id)) && new.has(Subject::Problem(*id));
+                if there && hidden(self.board) && hidden(new) {
                     return Err(UndoError::Hidden);
                 }
             }

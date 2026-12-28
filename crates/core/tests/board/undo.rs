@@ -492,8 +492,29 @@ fn it_says_nothing_about_a_problem_that_became_hidden() {
     own.undo(ANA, batch).unwrap();
     assert_eq!(own.board.problems()[&id].name, before[&id].name);
     let mut own = campaign.clone();
-    let batch = own.try_do(&person(ANA), vec![rename, here]).unwrap();
+    let batch = own
+        .try_do(&person(ANA), vec![rename, here.clone()])
+        .unwrap();
+    own.try_do(&person(BEN), hide.clone()).unwrap();
+    own.undo(ANA, batch).unwrap();
+
+    // Also when the same batch added it.
+    let mut own = campaign.clone();
+    own.try_do(&person(ANA), vec![here]).unwrap();
     own.try_do(&person(BEN), hide).unwrap();
+    let ops = vec![
+        add_problem(9),
+        Op::PlaceProblem {
+            id: ProblemId(9),
+            place: Some(Place { x: 1, y: 1 }),
+        },
+        Op::MergeProblems {
+            from: id,
+            into: ProblemId(9),
+        },
+        remove(10),
+    ];
+    let batch = own.try_do(&person(ANA), ops).unwrap();
     own.undo(ANA, batch).unwrap();
 
     // A problem that is gone isn't hidden.

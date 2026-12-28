@@ -600,7 +600,7 @@ Checked on 2026-12-28, on macOS. The tests are in `crates/core/tests/board/`, un
 | An AI with `approve` can't accept time left out, nor confirm, reopen or remove a card when that changes which results count | The addition says a person sets it, because a client reads those numbers |
 | `Filled` has a value for algorithms | Otherwise a problem named by detection says an AI named it |
 | A proposal can't change something and then publish it | Nobody can have checked it, so it could never be accepted |
-| Undo stops on a problem you can no longer see | Changing it directly is refused too |
+| Undo stops on a problem that someone hid from you since | Changing it directly is refused too |
 | An AI with `approve` can also say no | `mcp.md` gives `resolve_proposal` both answers |
 | A paragraph can't rest on a private card | Everyone on the team reads it |
 | `Amount` names its fields, `Part` boxes cards and links, `Role` is `CardRole` | JSON, size, and a name already taken |
@@ -613,6 +613,7 @@ Checked on 2026-12-28, on macOS. The tests are in `crates/core/tests/board/`, un
 
 ## Noticed, not done
 
+- An AI with `approve` can still make its own published link internal and then remove it, or its own published card once new measurements or an accepted edit cleared the check. Undo brings either back as internal. Nothing a person wrote is lost.
 - An AI can add a note that the whole team sees, without asking. The plan only says that notes start private.
 - An algorithm may give a new problem a place. It then counts as placed by a person. Detection in task 10 should leave it empty.
 - `pipeline.md` says "internal by default, like everything else". Notes are the exception.
