@@ -7,6 +7,10 @@ publish.workspace = true
 autotests = false
 
 [[test]]
+name = "analyses"
+path = "analyses.rs"
+
+[[test]]
 name = "at_once"
 path = "at_once.rs"
 
@@ -67,6 +71,10 @@ name = "sessions"
 path = "sessions.rs"
 
 [[test]]
+name = "slas"
+path = "slas.rs"
+
+[[test]]
 name = "storage"
 path = "storage.rs"
 
@@ -94,6 +102,7 @@ tokio.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+csv.workspace = true
 flate2.workspace = true
 jsonwebtoken.workspace = true
 opentelemetry.workspace = true

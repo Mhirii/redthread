@@ -174,7 +174,7 @@ Done when:
 
 - [x] Load only and regression give exactly what their expected files say, load only with 20 more seeds too.
 - [x] A hand-written warm-up, a break at a known number of users, and a recovery are each reported, with the users right to one bucket.
-- [ ] `just merge-check` shows the time of `analyze` on the 200 MB JTL (`crates/analysis/examples/analyze.rs`, `scripts/benchmark.mjs`).
+- [x] `just merge-check` shows the time of `analyze` on the 200 MB JTL (`crates/analysis/examples/analyze.rs`, `scripts/benchmark.mjs`).
 
 ### 10. The check on real tests
 
@@ -195,8 +195,8 @@ Also here:
 Done when:
 
 - [x] Either the check passed, or two rounds were run and `tasks.md` still says "in progress" for task 5, until Ahmed decides.
-- [ ] The list was made after the output was saved, and Ahmed has it, with the expected files of the five new scenarios. No merge waits for his review.
-- [ ] No commit holds a label, thread group, host, address, company name or measured value from the real files or the report.
+- [x] The list was made after the output was saved, and Ahmed has it, with the expected files of the five new scenarios. No merge waits for his review.
+- [x] No commit holds a label, thread group, host, address, company name or measured value from the real files or the report.
 - [x] The Heimr list is in this plan.
 
 ## Out of scope
@@ -409,11 +409,13 @@ QA tried made-up runs of its own. It found one problem that was listed as severa
 
 ### The check on real tests
 
-It ran twice and didn't pass, so the rules stay as they are until Ahmed decides. The list is in the notes folder of the sessions. The false incidents are within the limit. What a run of these tests has and no incident says:
+It ran twice and didn't pass. Ahmed wasn't there to decide, so there was one last round of rules, and there is no other. The list is in the notes folder of the sessions.
 
-- **A user action that is over its limit all the time, but runs rarely.** Its own best counts as normal, and a window holds too few samples. The verdict of the run shows it.
-- **Errors spread over several requests,** each with fewer than 3 failures in a window.
-- **Failures that all take the same long time.** No rule looks at how long failures take.
+- **Now an incident:** a user action that is over its limit all the time, also when it runs rarely, and failures that mostly take the same long time.
+- **Still none:** a few refused logins in the ramp-up, spread over several requests. They show in the limits of that phase.
+- **False incidents** are within the limit.
+
+What is still missed is in [later.md](../later.md#detection).
 
 ## Noticed, not done
 

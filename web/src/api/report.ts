@@ -5,7 +5,8 @@ import type { FixStatus } from "../generated/board/FixStatus";
 import type { NodeId } from "../generated/board/NodeId";
 import type { Paragraph } from "../generated/board/Paragraph";
 import type { RunId } from "../generated/board/RunId";
-import type { Sla } from "./results";
+
+export type Sla = { average: number; p90: number; failed: number };
 
 /** A sentence or two. It only says what is measured or proven. */
 export type Sentence = Pick<Paragraph, "id" | "text" | "rests_on"> & {

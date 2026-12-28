@@ -8,6 +8,7 @@ use sqlx::PgConnection;
 use sqlx::types::Json;
 use uuid::Uuid;
 
+use crate::analyses::ask_analysis;
 use crate::corrections::{Corrections, corrections};
 use crate::files::broken;
 use crate::{Result, Store, queue};
@@ -54,8 +55,44 @@ const FILES: &str = "SELECT id, name, kind, size, object_key, read_settings, mai
     FROM files WHERE run_id = $1 AND reading = 'read' AND state = 'uploaded' AND NOT left_out
     ORDER BY created_at, id";
 
-/// Asks for the script results of a run again, once the transaction is committed. Without a script
-/// there is nothing to ask.
+/// The files of a run that were read and count.
+pub(crate) async fn usable_files(
+    connection: &mut PgConnection,
+    run: Uuid,
+) -> Result<Vec<MatchingFile>> {
+    let rows: Vec<FileRow> = sqlx::query_as(FILES)
+        .bind(run)
+        .fetch_all(connection)
+        .await?;
+    rows.into_iter()
+        .map(
+            |(id, name, kind, size, object_key, Json(settings), main_script)| {
+                Ok(MatchingFile {
+                    id: FileId(id.as_u128()),
+                    name,
+                    kind: kind.parse().map_err(|_| broken())?,
+                    size: size.try_into().map_err(|_| broken())?,
+                    object_key,
+                    settings,
+                    main_script,
+                })
+            },
+        )
+        .collect()
+}
+
+pub(crate) async fn project_of(connection: &mut PgConnection, run: Uuid) -> Result<ProjectId> {
+    let project: Uuid = sqlx::query_scalar(
+        "SELECT c.project_id FROM runs r JOIN campaigns c ON c.id = r.campaign_id WHERE r.id = $1",
+    )
+    .bind(run)
+    .fetch_one(connection)
+    .await?;
+    Ok(ProjectId(project.as_u128()))
+}
+
+/// Asks for the script results and the analysis of a run again, once the transaction is committed.
+/// Without a script, there is only the analysis to ask for.
 pub(crate) async fn files_changed(connection: &mut PgConnection, run: Uuid) -> Result<()> {
     let version: Option<i32> = sqlx::query_scalar(
         "INSERT INTO script_results (run_id, workspace_id)
@@ -70,11 +107,14 @@ pub(crate) async fn files_changed(connection: &mut PgConnection, run: Uuid) -> R
     .fetch_optional(&mut *connection)
     .await?;
     if let Some(version) = version {
-        let run = RunId(run.as_u128());
-        let id = MatchingId { run, version };
+        let id = MatchingId {
+            run: RunId(run.as_u128()),
+            version,
+        };
         queue::add_matching(connection, id, SignedDuration::ZERO).await?;
     }
-    Ok(())
+    // Also with a script: until that is matched, the old results aren't up to date.
+    ask_analysis(connection, run).await
 }
 
 /// The same for the run a file is in.
@@ -86,9 +126,11 @@ pub(crate) async fn file_changed(connection: &mut PgConnection, file: Uuid) -> R
     files_changed(connection, run).await
 }
 
+/// Whether matching or analyzing a run was given up.
 pub(crate) async fn failed(connection: &mut PgConnection, run: Uuid) -> Result<bool> {
     Ok(sqlx::query_scalar(
-        "SELECT EXISTS (SELECT FROM script_results WHERE run_id = $1 AND state = 'failed')",
+        "SELECT EXISTS (SELECT FROM script_results WHERE run_id = $1 AND state = 'failed')
+             OR EXISTS (SELECT FROM analyses WHERE run_id = $1 AND state = 'failed')",
     )
     .bind(run)
     .fetch_one(connection)
@@ -119,38 +161,17 @@ impl Store {
         let Some(starts) = starts else {
             return Ok(None);
         };
-        let project: Uuid = sqlx::query_scalar(
-            "SELECT c.project_id FROM runs r JOIN campaigns c ON c.id = r.campaign_id
-             WHERE r.id = $1",
-        )
-        .bind(run)
-        .fetch_one(&mut *transaction)
-        .await?;
-        let rows: Vec<FileRow> = sqlx::query_as(FILES)
-            .bind(run)
-            .fetch_all(&mut *transaction)
-            .await?;
+        if starts > most {
+            // The analysis no longer has to wait for it.
+            ask_analysis(&mut transaction, run).await?;
+        }
+        let project = project_of(&mut transaction, run).await?;
+        let files = usable_files(&mut transaction, run).await?;
         let corrections = corrections(&mut transaction, run).await?;
         transaction.commit().await?;
-        let files = rows
-            .into_iter()
-            .map(
-                |(id, name, kind, size, object_key, Json(settings), main_script)| {
-                    Ok(MatchingFile {
-                        id: FileId(id.as_u128()),
-                        name,
-                        kind: kind.parse().map_err(|_| broken())?,
-                        size: size.try_into().map_err(|_| broken())?,
-                        object_key,
-                        settings,
-                        main_script,
-                    })
-                },
-            )
-            .collect::<Result<_>>()?;
         Ok(Some(Matching {
             id,
-            project: ProjectId(project.as_u128()),
+            project,
             starts,
             files,
             corrections,
@@ -204,10 +225,12 @@ impl Store {
         .bind(state.as_str())
         .execute(&mut *transaction)
         .await?;
-        if let Some(wait) = wait
-            && done.rows_affected() == 1
-        {
-            queue::add_matching(&mut transaction, id, wait).await?;
+        if done.rows_affected() == 1 {
+            match wait {
+                Some(wait) => queue::add_matching(&mut transaction, id, wait).await?,
+                // The rows are then grouped by label.
+                None => ask_analysis(&mut transaction, Uuid::from_u128(id.run.0)).await?,
+            }
         }
         transaction.commit().await?;
         Ok(())
@@ -245,19 +268,26 @@ impl Store {
         .bind(refusal)
         .execute(&mut *transaction)
         .await?;
+        ask_analysis(&mut transaction, Uuid::from_u128(id.run.0)).await?;
         transaction.commit().await?;
         Ok(before)
     }
 
     /// Forgets the results of a run whose last script is gone. Returns their object.
     pub async fn drop_matching(&self, id: MatchingId) -> Result<Option<String>> {
+        let run = Uuid::from_u128(id.run.0);
+        let mut transaction = self.pool.begin().await?;
         let key: Option<Option<String>> = sqlx::query_scalar(
             "DELETE FROM script_results WHERE run_id = $1 AND version = $2 RETURNING object_key",
         )
-        .bind(Uuid::from_u128(id.run.0))
+        .bind(run)
         .bind(id.version)
-        .fetch_optional(&self.pool)
+        .fetch_optional(&mut *transaction)
         .await?;
+        if key.is_some() {
+            ask_analysis(&mut transaction, run).await?;
+        }
+        transaction.commit().await?;
         Ok(key.flatten())
     }
 

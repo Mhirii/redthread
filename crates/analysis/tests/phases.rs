@@ -5,7 +5,7 @@ use std::io::Cursor;
 
 use jiff::Timestamp;
 use redthread_analysis::{Resources, Run, RunWriter};
-use redthread_core::{Phase, PhaseKind, PhaseSource, Phases};
+use redthread_core::{MovedEdges, Phase, PhaseKind, PhaseSource, Phases};
 use redthread_ingest::Limits;
 use redthread_ingest::jmx;
 use redthread_ingest::jtl::Settings;
@@ -24,6 +24,14 @@ const SCENARIOS: [Scenario; 7] = [
 ];
 
 async fn phases(script: &str, results: &str) -> Phases {
+    phases_with(script, results, None).await.0
+}
+
+async fn phases_with(
+    script: &str,
+    results: &str,
+    edges: Option<&MovedEdges>,
+) -> (Phases, Option<Vec<Phase>>) {
     let jmx = jmx::read(Cursor::new(script), &Limits::JMX).expect("the script is read");
     let script = Script::new(&jmx, &[]).expect("the script is followed");
     let folder = tempfile::tempdir().expect("a folder");
@@ -39,7 +47,8 @@ async fn phases(script: &str, results: &str) -> Phases {
     let resources = Resources::default();
     let run = Run::new(&script, &rows, folder.path(), &resources).await;
     let run = run.expect("the run is opened");
-    run.phases(&script).await.expect("the phases")
+    let found = run.phases_with(&script, edges).await;
+    found.expect("the phases")
 }
 
 /// The script without anything that says how many users there are.
@@ -226,6 +235,41 @@ async fn a_level_is_60_s_within_1_percent_of_the_peak() {
     let steps = (vec![Step, Climb, Step], vec![0, 120, 200, 300]);
     let (kinds, starts) = seen(300, down).await;
     assert_eq!((kinds, starts), steps);
+}
+
+#[tokio::test]
+async fn moved_edges_keep_the_kinds_and_count_the_users_again() {
+    use PhaseKind::{RampDown, RampUp, Steady};
+    // Up in 100 s, 200 s at 200 users, down in 100 s.
+    let users = |second: i64| match second {
+        ..100 => 2 * second + 1,
+        100..300 => 200,
+        _ => 200 - 2 * (second - 300),
+    };
+    let script = script(&group("ThreadGroup", "Users", "${__time()}", [0, 0, 100]));
+    let results = HEADER.to_owned() + &samples("Users", 0..400, users);
+    let guess = phases(&script, &results).await;
+    assert_eq!(shape(&guess).1, [0, 90, 310, 400]);
+    let at = |second: i64| redthread_core::Timestamp::from_millis(START + second * 1_000);
+    let mut edges = MovedEdges {
+        edges: vec![at(50), at(350)],
+        guess: guess.phases.clone(),
+    };
+    let (same, moved) = phases_with(&script, &results, Some(&edges)).await;
+    assert_eq!(same, guess, "the guess stays there");
+    let phases = moved.expect("they fit");
+    let users: Vec<u64> = phases.iter().map(|one| one.users).collect();
+    assert_eq!(users, [99, 200, 100]);
+    let moved = Phases {
+        phases,
+        source: guess.source,
+    };
+    let kinds = vec![RampUp, Steady, RampDown];
+    assert_eq!(shape(&moved), (kinds, vec![0, 50, 350, 400]));
+
+    edges.guess.pop();
+    let (same, moved) = phases_with(&script, &results, Some(&edges)).await;
+    assert_eq!((same, moved), (guess, None), "made for other phases");
 }
 
 #[tokio::test]

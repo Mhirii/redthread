@@ -112,7 +112,8 @@ pub struct Work {
     #[arg(long, env = "UPLOAD_RETENTION_DAYS", default_value_t = 7,
           value_parser = clap::value_parser!(u16).range(1..))]
     pub upload_retention_days: u16,
-    /// Holds each file while it is read, up to 4 at once. The system's own folder when unset.
+    /// Holds each file while it is read, up to 4 at once, and what one analysis needs. The system's
+    /// own folder when unset.
     #[arg(long, env = "TEMP_FOLDER")]
     pub temp_folder: Option<PathBuf>,
     /// The biggest JTL once it is unpacked, in GB.
@@ -131,6 +132,14 @@ pub struct Work {
     #[arg(long, env = "VALUE_LIMIT_MB", default_value_t = 10,
           value_parser = clap::value_parser!(u16).range(1..))]
     pub value_limit_mb: u16,
+    /// The memory for the queries of an analysis, in MB. What doesn't fit goes to TEMP_FOLDER.
+    #[arg(long, env = "QUERY_MEMORY_MB", default_value_t = 512,
+          value_parser = clap::value_parser!(u32).range(64..))]
+    pub query_memory_mb: u32,
+    /// How much the queries of an analysis may put in TEMP_FOLDER, in GB.
+    #[arg(long, env = "QUERY_DISK_GB", default_value_t = 20,
+          value_parser = clap::value_parser!(u32).range(1..))]
+    pub query_disk_gb: u32,
     /// How long a worker can stay silent before another one takes its jobs.
     #[arg(long, env = "WORKER_RECOVERY_SECONDS", default_value_t = 300,
           value_parser = clap::value_parser!(u32).range(5..))]

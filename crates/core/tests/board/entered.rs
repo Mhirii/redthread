@@ -1,5 +1,7 @@
 //! An AI never replaces what a person wrote or filled in, not even with the `approve` permission.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use redthread_core::*;
 
 use crate::help::*;
@@ -753,6 +755,37 @@ fn ai_never_changes_which_results_count() {
     for op in [decide(32, Verdict::Open), Op::RemoveNode { id: NodeId(32) }] {
         assert_eq!(by_ai(&campaign, op), Err(OpError::NotAllowed));
     }
+}
+
+/// A private card leaves nothing out, so hiding one would change the numbers too.
+#[test]
+fn ai_never_makes_time_left_out_private() {
+    let left_out = Op::SetLeftOut {
+        id: NodeId(32),
+        left_out: Some(LeftOut {
+            run: RunId(1),
+            window: window(1, 2),
+        }),
+    };
+    let hide = |campaign: &mut Campaign, by: &Actor| {
+        let hide = Op::SetLevel {
+            item: node(32),
+            level: Level::Private,
+        };
+        campaign.try_do(by, vec![hide])
+    };
+    let mut campaign = suggested();
+    campaign.try_do(&person(ANA), vec![left_out]).unwrap();
+    hide(&mut campaign.clone(), &agent(ANA)).unwrap();
+
+    let confirm = decide(32, Verdict::Confirmed);
+    campaign.try_do(&person(ANA), vec![confirm]).unwrap();
+    let counts = BTreeMap::from([(RunId(1), BTreeSet::from([window(1, 2)]))]);
+    assert_eq!(campaign.board.left_out(), counts);
+    let by_ai = hide(&mut campaign, &agent(ANA));
+    assert_eq!(by_ai, Err(OpError::NotAllowed));
+    hide(&mut campaign, &person(ANA)).unwrap();
+    assert_eq!(campaign.board.left_out(), BTreeMap::new());
 }
 
 #[test]

@@ -14,6 +14,7 @@ jiff.workspace = true
 jsonwebtoken.workspace = true
 opentelemetry.workspace = true
 rand.workspace = true
+redthread-analysis.workspace = true
 redthread-core.workspace = true
 redthread-ingest.workspace = true
 redthread-script.workspace = true

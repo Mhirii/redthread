@@ -80,7 +80,7 @@ async fn found(script: &[u8], results: &[&[u8]]) -> Found {
     let needs = path("needs");
     let cascades = run.cascades(&script, &dependencies, &needs, &files).await;
     let whole = run.span().expect("a run with rows");
-    let figures = DefaultMethod.figures(&run, whole, &[]).await;
+    let figures = DefaultMethod.figures(&run, whole, &[], &[]).await;
     let paths = paths(&script);
     let failures = figures.expect("the figures").into_iter();
     let failures = failures.filter_map(|one| match one.of {

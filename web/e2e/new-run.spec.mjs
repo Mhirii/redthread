@@ -199,7 +199,10 @@ test("a login that expires during the upload doesn't stop it", async ({ page, em
     await route.fulfill({ response });
   });
   // The page would ask for the run in between, and renew it then.
-  await page.route("**/api/runs/*", (route) => (renewed > 0 ? route.continue() : route.abort()));
+  for (const asked of ["**/api/runs/*", "**/api/runs/*/analysis"]) {
+    // oxlint-disable-next-line no-await-in-loop -- one after the other is enough
+    await page.route(asked, (route) => (renewed > 0 ? route.continue() : route.abort()));
+  }
   // Two whole parts and a bit. A server refuses a big part before it has read all of it.
   await choose(page, big("long.jtl"));
   await expect(rowOf(page, "long.jtl")).toContainText("480,000 requests.", { timeout: 60_000 });

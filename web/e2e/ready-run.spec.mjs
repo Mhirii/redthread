@@ -114,7 +114,7 @@ test("a broken file has to be decided about, and an unknown one offers a way on"
 test("changing the SLA changes what is over it", async ({ page, email }) => {
   await openReady(page, email);
   await button(page, sla.changeSla).click();
-  const p90 = page.getByLabel(sla.fields.p90);
+  const p90 = page.getByRole("group", { name: sla.all, exact: true }).getByLabel(sla.fields.p90);
   await p90.fill("fast");
   await button(page, sla.save).click();
   await expect(p90).toBeFocused();

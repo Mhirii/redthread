@@ -1,16 +1,24 @@
 import { useState } from "react";
 
-import type { Sla } from "../src/api/results";
-import { newRun } from "../src/api/fake/newRun";
+import { measured, newRun } from "../src/api/fake/newRun";
+import { ApiFailure } from "../src/api/client";
+import type { ReadSla } from "../src/generated/ReadSla";
+import type { Slas as Rules } from "../src/generated/analysis/Slas";
+import { text } from "../src/text/en";
 import { Choice } from "../src/ui/Choice";
-import { PhasesBox } from "../src/ui/PhasesBox";
+import { AgainstBaseline } from "../src/ui/AgainstBaseline";
+import { AnalysisState } from "../src/ui/AnalysisState";
+import type { MovableEdges } from "../src/ui/PhasesBox";
 import { RunChart } from "../src/ui/RunChart";
+import { RunResults } from "../src/ui/RunResults";
 import { type PastRun, RunTimeline } from "../src/ui/RunTimeline";
+import { SlaBars } from "../src/ui/SlaBars";
 import { SlaBox } from "../src/ui/SlaBox";
 import { Stats } from "../src/ui/Stats";
+import { comparedResult, labelResult, stressResult } from "./madeResult";
 
 const run = newRun(false);
-const { at, users, p90, failed } = run.points;
+const { at, users, p90, failed } = measured();
 const start = run.start;
 const DAY = 86_400_000;
 
@@ -47,21 +55,102 @@ export const Charts = () => (
       ]}
       parts={[{ from: 2_400_000, to: 3_000_000, name: "left out", tint: "muted" }]}
     />
-    <PhasesBox run={run} sla={run.sla} />
   </>
 );
+
+const ANALYSES = [
+  { value: "done", name: "Judged", analysis: { state: "read", result: stressResult, edges: null } },
+  {
+    value: "compared",
+    name: "Compared",
+    analysis: { state: "read", result: comparedResult, edges: null },
+  },
+  { value: "moved", name: "Moved", analysis: { state: "read", result: stressResult, edges: null } },
+  {
+    value: "limits",
+    name: "Without limits",
+    analysis: { state: "read", result: { ...stressResult, judged: null }, edges: null },
+  },
+  {
+    value: "labels",
+    name: "Without a script",
+    analysis: { state: "read", result: labelResult, edges: null },
+  },
+  {
+    value: "working",
+    name: "Analyzing",
+    analysis: { state: "reading", result: null, edges: null },
+  },
+  {
+    value: "again",
+    name: "Again",
+    analysis: { state: "waiting", result: stressResult, edges: null },
+  },
+  { value: "refused", name: "Refused", analysis: { state: "refused", result: null, edges: null } },
+  {
+    value: "failed",
+    name: "Failed",
+    analysis: { state: "failed", result: stressResult, edges: null },
+  },
+] as const;
+
+/** They stay where they are here. */
+const MOVED: MovableEdges = {
+  said: [text.results.phases.byHand],
+  canGoBack: true,
+  step: 10_000,
+  apart: 1,
+  error: new ApiFailure("phases_changed"),
+  onMove: () => {},
+  onBack: () => {},
+};
+
+/** The results of a real run in one state at a time, because they have the same headings. */
+export function Results() {
+  const [state, setState] = useState("done");
+  const analysis = ANALYSES.find(({ value }) => value === state)?.analysis ?? ANALYSES[0].analysis;
+  const { result } = analysis;
+  const compared = result?.judged?.against;
+  return (
+    <>
+      <Choice label="State of the analysis" options={ANALYSES} chosen={state} onChoose={setState} />
+      <AnalysisState
+        analysis={analysis}
+        hasLimits={state !== "limits"}
+        waitsForScript={false}
+        hasResults
+      />
+      <RunResults
+        result={result}
+        limits={result ? <SlaBars result={result} /> : null}
+        {...(state === "moved" ? { edges: MOVED } : {})}
+      >
+        {result && compared ? (
+          <AgainstBaseline result={result} compared={compared} baseline="Average 1" />
+        ) : null}
+      </RunResults>
+    </>
+  );
+}
 
 const STATES = [
   { value: "known", name: "Known" },
   { value: "first", name: "First run" },
   { value: "last", name: "From the last campaign" },
 ];
-const LAST = { campaign: "Checkout Q2", sla: { average: 800, p90: 1_500, failed: 0.005 } };
+const LAST: { campaign: string; sla: Rules } = {
+  campaign: "Checkout Q2",
+  sla: {
+    default: { average: 800, percentiles: { 90: 1_500, 99: 4_000 }, error_rate: 5_000 },
+    overrides: { Export: { average: null, percentiles: { 90: 9_000 }, error_rate: null } },
+  },
+};
+const REFUSED: ReadSla = { code: "unknown_limit", line: 3, name: "max_ms" };
 
 /** The SLA in one state at a time, because their fields have the same names. */
 export function Slas() {
   const [state, setState] = useState("known");
-  const [sla, setSla] = useState<Sla | null>(run.sla);
+  const [sla, setSla] = useState<Rules | null>(run.sla);
   return (
     <>
       <Choice
@@ -76,10 +165,12 @@ export function Slas() {
       <SlaBox
         key={state}
         sla={sla}
-        actions={run.actions}
         onChange={setSla}
+        onRead={async () => Promise.resolve(REFUSED)}
         {...(state === "last" ? { last: LAST } : {})}
-      />
+      >
+        {sla ? <SlaBars result={run.analyze(sla, run.edges)} /> : null}
+      </SlaBox>
     </>
   );
 }

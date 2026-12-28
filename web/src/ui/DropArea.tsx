@@ -42,15 +42,16 @@ export function DropArea({ onFiles, className, children }: Props & { className: 
 export function ChooseFiles({
   onFiles,
   children,
+  one = false,
   ...look
-}: Props & { look?: ButtonLook; size?: ButtonSize }) {
+}: Props & { one?: boolean; look?: ButtonLook; size?: ButtonSize }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
       <input
         ref={input}
         type="file"
-        multiple
+        multiple={!one}
         hidden
         // oxlint-disable-next-line jsx-a11y/no-aria-hidden-on-focusable -- nothing can focus a hidden input
         aria-hidden="true"

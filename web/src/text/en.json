@@ -13,6 +13,8 @@
     "part_busy": "This part of the file is already being sent. Try again in a moment.",
     "parts_missing": "The file isn't completely uploaded yet.",
     "unknown_timezone": "That timezone isn't known.",
+    "bad_edges": "The phases can't be split there. Each one needs at least 10 seconds, inside the run.",
+    "phases_changed": "The edge wasn't moved. The phases of this run have changed, or they can't be moved at the moment.",
     "too_slow": "The connection stopped sending. Try again.",
     "files_unavailable": "The file storage can't be reached. Try again in a moment.",
     "not_logged_in": "You are no longer logged in. Log in again.",
@@ -304,9 +306,16 @@
       "failed": "failed",
       "over": "actions over the SLA",
       "overOf": "{over} of {all}",
-      "noSla": "–"
+      "noSla": "–",
+      "unknown": "–",
+      "actions": "user actions",
+      "tooFew": {
+        "one": "1 more has too few samples to say",
+        "many": "{count} more have too few samples to say"
+      }
     },
     "chart": {
+      "none": "–",
       "axes": {
         "users": "Users",
         "time": "Time",
@@ -325,6 +334,9 @@
       "guessed": "Guessed from the script and the users. Drag an edge if it's off.",
       "moved": "You moved them.",
       "back": "Back to the guess",
+      "drag": "Drag an edge if it's off.",
+      "byHand": "The edges were moved by hand.",
+      "setAside": "Someone moved the edges, but for other files or settings. So the guess counts again.",
       "chart": "Users and {action} p90 from {start} to {end}, with the phases of the run",
       "users": "Users",
       "p90": "{action} p90",
@@ -332,6 +344,8 @@
       "kinds": {
         "ramp_up": "Ramp-up",
         "steady": "Steady load",
+        "step": "Step {number}",
+        "climb": "Climb",
         "ramp_down": "Ramp-down"
       },
       "columns": {
@@ -339,39 +353,124 @@
         "from": "From",
         "failed": "Failed"
       },
-      "none": "–"
+      "none": "–",
+      "sources": {
+        "plan": "From the load in the script.",
+        "off_plan": "From the active threads, because the test ran differently than its script says.",
+        "threads": "From the active threads, because the script doesn't say how the load changes.",
+        "unknown": "Neither the script nor the results say how the load changed, so the whole run counts as one phase."
+      },
+      "with": "{phase}, {users}",
+      "upTo": "{phase}, up to {users}",
+      "count": {
+        "one": "1 user",
+        "many": "{count} users"
+      },
+      "tooFew": "too few to say",
+      "leftOut": "{time} of {all} minutes don't count in these numbers, because a confirmed card on the board says so: {when}. Problems are still looked for in all of the run.",
+      "span": "{start} to {end}",
+      "notes": {
+        "label": "Slower, but no problem",
+        "kinds": {
+          "warm_up": "Slow at first",
+          "rises_with_users": "Slower with more users",
+          "slower_step": "Slower than in the step before"
+        },
+        "when": "From {start} to {end}. No problem by itself.",
+        "whenWith": "From {start} to {end}, beginning at {users}. No problem by itself."
+      },
+      "noScript": {
+        "threads": "From the active threads, because there is no script that says how the load changes.",
+        "unknown": "There is no script, and the results don't say how the load changed, so the whole run counts as one phase."
+      }
     },
     "different": {
       "title": "Different from {run}",
       "how": "Found by comparing the two scripts."
+    },
+    "against": {
+      "title": "Against the baseline",
+      "baseline": "{run} is the baseline of this campaign.",
+      "otherScripts": "The two runs have different scripts, so a difference can come from the test itself.",
+      "otherLoad": "This run had {users} users at most, and the baseline {before}. So the comparison is only for information.",
+      "none": "Nothing could be compared. It needs the same names in both scripts, and 200 samples in the same phase of both runs.",
+      "enough": "{compared} of {all} requests and user actions had enough samples in both runs to be compared.",
+      "leftOut": "Not compared, because of too few samples or no counterpart: {phases}.",
+      "same": "Nothing that was compared is clearly better or worse.",
+      "place": "{action}, {phase}",
+      "errors": "{now} errors without consequences, {before} in the baseline",
+      "median": "Median {now}, {before} in the baseline",
+      "slower": "Slower",
+      "faster": "Faster",
+      "moreErrors": "More errors",
+      "fewerErrors": "Fewer errors"
     },
     "sla": {
       "title": "SLA",
       "change": "Change",
       "changeSla": "Change the SLA",
       "fromCampaign": "Taken from this campaign. It counts for all its runs.",
-      "ask": "What is allowed? This is asked once, and counts for every run of this campaign.",
-      "confirm": "Taken from {name}, the last campaign of this project. Change what is different, or save it as it is.",
+      "ask": "What is allowed? This is asked once, and counts for every run of this campaign. An empty field isn't checked.",
+      "confirm": "Taken from {name}. It counts once you save it. Change what is different, or save it as it is.",
       "guess": "from the last campaign",
-      "allowed": "Average {average}, p90 {p90}, errors {failed}.",
-      "own": "{name} may take {limit}.",
+      "earlier": "an earlier campaign of this project",
+      "allowed": {
+        "average": "average {limit}",
+        "percentile": "p{percent} {limit}",
+        "failed": "errors {limit}"
+      },
+      "allowedAll": "All actions: {limits}.",
+      "own": "{name}: {limits}.",
+      "all": "All actions",
       "fields": {
         "average": "Average, ms",
         "p90": "p90, ms",
-        "failed": "Errors, %"
+        "failed": "Errors, %",
+        "others": "Other percentiles, ms"
       },
+      "othersHint": "Such as p95: 4000, p99: 6000.",
+      "action": "Action, as the script calls it",
+      "ownHint": "An empty field takes the limit of all actions.",
+      "newAction": "Another action",
+      "addAction": "Add limits for one action",
+      "remove": "Remove",
+      "file": "Fill in from a YAML file",
+      "filled": "Filled in from the file. Look it over, then save.",
+      "refused": {
+        "not_understood": "Line {line} of the file isn't understood.",
+        "unknown_limit": "Line {line}: {name} isn't a limit. Use avg_ms, p90_ms, another percentile such as p95_ms, or error_rate.",
+        "not_a_time": "Line {line}: {name} needs whole milliseconds, such as 1500.",
+        "not_a_share": "Line {line}: error_rate is a share from 0 to 1, such as 0.01 for 1%.",
+        "no_limit": "There is no limit in this file."
+      },
+      "unchanged": "Nothing was changed.",
       "wrong": {
-        "average": "Write a number above 0, such as 1000.",
-        "p90": "Write a number above 0, such as 2000.",
-        "failed": "Write a number from 0 to 100."
+        "average": "Write a whole number above 0, such as 1000.",
+        "p90": "Write a whole number above 0, such as 2000.",
+        "failed": "Write a number from 0 to 100.",
+        "others": "Write them as p95: 4000, p99: 6000. p90 has a field of its own.",
+        "name": "Write the name of the action. Each one can be here once.",
+        "none": "Set at least one limit."
       },
-      "save": "Save",
+      "save": "Save the SLA",
       "cancel": "Cancel",
       "actions": "p90 of each action",
-      "of": "{value} of {limit} s",
+      "of": "{value} of {limit}",
       "over": "over the SLA",
       "brokenAverage": "average {average}",
-      "brokenFailed": "{failed} errors"
+      "brokenFailed": "{failed} errors",
+      "labels": "p90 of each label",
+      "brokenPercentile": "p{percent} {time}",
+      "left": "{failed} without consequences",
+      "tooFew": {
+        "one": "too few to say, 1 sample",
+        "many": "too few to say, {count} samples"
+      },
+      "neverRan": "{name} has limits, but nothing in the results.",
+      "unknown": "The limits for {name} aren't checked, because no user action or request that runs in the script has this name.",
+      "justOver": "just over {value}",
+      "inPhase": "{measured} is over the SLA in {phase}",
+      "noStep": "Some labels in the results fit no step of the script. They count in the totals, but aren't in this list."
     },
     "files": {
       "usedAnyway": "Used anyway. The report will say so.",
@@ -385,7 +484,21 @@
       "button": "Put it on the board",
       "done": "{name} is ready. Reconcile to bring it onto the board."
     },
-    "numbers": "The run in numbers"
+    "numbers": "The run in numbers",
+    "state": {
+      "working": "The run is being analyzed. Its numbers show up here by themselves.",
+      "again": "Something changed, so the run is being analyzed again. Until then, these are the numbers from before.",
+      "waitsForScript": "The numbers wait until you have said which script the test ran.",
+      "refused": "None of the results can be read, so there are no numbers.",
+      "failed": "The run couldn't be analyzed because of a problem on our side.",
+      "before": "These are the numbers from before.",
+      "noScript": "No limit was checked, because there is no script that can be used.",
+      "noScriptWhy": "The numbers go by the labels in the results. Add the script of the test to get a verdict.",
+      "noLimits": "There is no verdict yet, because nobody has said what is allowed.",
+      "noLimitsWhy": "Say it under SLA, and the run is judged.",
+      "done": "The numbers of the run are here.",
+      "noResults": "No results are in use, so there are no numbers."
+    }
   },
   "report": {
     "title": "Report",

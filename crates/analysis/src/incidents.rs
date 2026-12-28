@@ -1,19 +1,22 @@
 //! What went wrong and when, from signs that come at the same time.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 use std::ops::Range;
 
 use redthread_core::{
     Amount, Attributed, Breaks, Cascades, Cause, Course, Detected, ElementId, ElementKind,
-    Incident, Limit, Limits, Measure, Millis, Note, NoteKind, Outage, Outcome, Percentile, Phase,
-    PhaseKind, Ramp, Ratio, SampleKind, SampleOf, Sign, Signal, SlaVerdicts, Slas, TimeWindow,
+    Incident, Limit, LimitCheck, Limits, Measure, Millis, Note, NoteKind, Outage, Outcome,
+    Percentile, Phase, PhaseKind, Ramp, Ratio, SampleKind, SampleOf, Sign, Signal, SlaVerdicts,
+    Slas, TimeWindow, Timeout,
 };
 use redthread_script::Script;
 
+use crate::figures::nearest_rank;
 use crate::limits::{
-    EDGE, ERROR_POINTS, ERROR_TIMES, ERRORS, FAILING, FAILURES, HIGH, HIGH_SAMPLES, HIGH_TIMES,
-    IN_A_ROW, MEDIAN, MEDIAN_SAMPLES, MEDIAN_TIMES, MORE_USERS, NAMED, SHARED, SLA_SAMPLES,
-    SLA_WINDOW, SLOWER, SPIKE, THROUGHPUT, WIDTHS, WINDOW,
+    EDGE, ERROR_POINTS, ERROR_TIMES, ERRORS, EXPLAINED, FAILING, FAILURES, HIGH, HIGH_SAMPLES,
+    HIGH_TIMES, IN_A_ROW, MEDIAN, MEDIAN_SAMPLES, MEDIAN_TIMES, MORE_USERS, NAMED, SHARED,
+    SLA_SAMPLES, SLA_WINDOW, SLOWER, SPIKE, THROUGHPUT, TIMEOUT, TIMEOUT_FAILURES, TIMEOUT_SHARE,
+    TIMEOUT_SPREAD, WIDTHS, WINDOW,
 };
 use crate::run::BUCKET;
 use crate::series::{Bucket, Grid, Series, Times, is_level};
@@ -35,6 +38,7 @@ impl Run {
             return Ok(Detected::default());
         };
         let grid = Grid::new(span, phases);
+        let (users, begins_with) = self.users(&grid, phases).await?;
         let mut finder = Finder {
             limits: covered(script, slas).into_iter().collect(),
             attributed: attributed(&grid, cascades, |_| true),
@@ -46,8 +50,13 @@ impl Run {
             groups: groups(script),
             requests: HashMap::new(),
             failed: HashMap::new(),
-            users: self.users(&grid, phases).await?,
+            failure_times: HashMap::new(),
+            rates: HashMap::new(),
+            users,
+            begins_with,
             found: Vec::new(),
+            whole_levels: Vec::new(),
+            verdicts,
             phases,
             span,
             grid: &grid,
@@ -65,8 +74,7 @@ impl Run {
         let order: HashMap<ElementId, usize> = (script.elements.iter().enumerate())
             .map(|(at, one)| (one.id, at))
             .collect();
-        let broken = broken(script, verdicts);
-        let mut detected = finder.detected(script, &order, cascades, &broken);
+        let mut detected = finder.detected(script, &order, cascades);
         detected.incidents.sort_by_key(|one| {
             (
                 one.breaks,
@@ -79,14 +87,20 @@ impl Run {
     }
 
     /// The users in each bucket, or what the phase says where the results don't. 0 when nobody
-    /// knows.
-    async fn users(&self, grid: &Grid, phases: &[Phase]) -> Result<Vec<u64>, Error> {
+    /// knows. Then the same without what a ramp-up or climb says, because that is its most.
+    async fn users(&self, grid: &Grid, phases: &[Phase]) -> Result<(Vec<u64>, Vec<u64>), Error> {
         let threads = self.threads(None).await?;
         let users = |bucket: usize| {
-            let phase = grid.phases[bucket].map_or(0, |phase| phases[phase].users);
-            threads.get(&grid.at(bucket)).copied().unwrap_or(phase)
+            let phase = grid.phases[bucket].map(|phase| &phases[phase]);
+            let most = phase.map_or(0, |phase| phase.users);
+            let level = phase.filter(|phase| is_level(phase));
+            let known = threads.get(&grid.at(bucket)).copied();
+            (
+                known.unwrap_or(most),
+                known.unwrap_or(level.map_or(0, |level| level.users)),
+            )
         };
-        Ok((0..grid.buckets).map(users).collect())
+        Ok((0..grid.buckets).map(users).unzip())
     }
 }
 
@@ -128,19 +142,6 @@ fn groups(script: &Script) -> HashMap<ElementId, ElementId> {
     groups
 }
 
-/// The elements with a limit that the whole run breaks, and all that is inside them.
-fn broken(script: &Script, verdicts: &SlaVerdicts) -> HashSet<ElementId> {
-    let broken = verdicts.verdicts.iter();
-    let broken = broken.filter(|one| one.run.outcome == Outcome::Broken);
-    let mut broken: HashSet<ElementId> = broken.map(|one| one.element).collect();
-    for one in &script.elements {
-        if one.parent.is_some_and(|parent| broken.contains(&parent)) {
-            broken.insert(one.id);
-        }
-    }
-    broken
-}
-
 /// The failures of a request that don't go back to another one.
 struct Failed {
     /// With all samples, in each window.
@@ -156,6 +157,43 @@ struct Found {
     kind: SampleKind,
     samples: u64,
     load: Load,
+}
+
+impl Found {
+    /// The same measure, over a later level too.
+    fn go_on(&mut self, later: &Self) {
+        let start = self.sign.window.start();
+        if let Ok(window) = TimeWindow::new(start, later.sign.window.end()) {
+            self.sign.window = window;
+        }
+        if size(later.sign.worst) > size(self.sign.worst) {
+            self.sign.worst = later.sign.worst;
+        }
+        self.buckets.end = later.buckets.end;
+        self.samples += later.samples;
+    }
+}
+
+/// How often a request failed in each window, without what goes back to another one.
+struct Rates {
+    /// In buckets.
+    width: usize,
+    /// Failures and samples.
+    counts: Vec<(u64, u64)>,
+    values: Vec<Option<f64>>,
+    best: Option<Normal>,
+}
+
+impl Rates {
+    fn usual(&self) -> f64 {
+        self.best.map_or(0.0, |best| best.middle)
+    }
+
+    fn has_enough(&self) -> bool {
+        self.counts
+            .iter()
+            .any(|(failures, _)| *failures >= FAILURES)
+    }
 }
 
 /// Whether more users explain it.
@@ -182,9 +220,19 @@ struct Finder<'a> {
     requests: HashMap<ElementId, Vec<(u64, u64)>>,
     /// The requests with failures.
     failed: HashMap<ElementId, Failed>,
+    /// The bucket and the milliseconds of failures, and how many, of each request in which enough
+    /// took long.
+    failure_times: HashMap<SampleOf, Vec<(usize, u64, u64)>>,
+    /// All failures and samples in each bucket, of what has an error limit.
+    rates: HashMap<ElementId, Vec<(u64, u64)>>,
     /// In each bucket.
     users: Vec<u64>,
+    /// The same, or 0 where only the most of a ramp-up is known.
+    begins_with: Vec<u64>,
     found: Vec<Found>,
+    /// Limits that are broken over a level, with its number among the levels.
+    whole_levels: Vec<(usize, Found)>,
+    verdicts: &'a SlaVerdicts,
 }
 
 impl Finder<'_> {
@@ -202,6 +250,21 @@ impl Finder<'_> {
             }
             if let Some(limits) = self.limits.get(&element).cloned() {
                 self.slas(series, &limits);
+                self.over_levels(series, element);
+                if limits.error_rate.is_some() {
+                    let buckets = series.buckets.iter();
+                    let rates = buckets.map(|one| (one.failures, one.samples()));
+                    self.rates.insert(element, rates.collect());
+                }
+            }
+        }
+        if series.kind != SampleKind::UserAction {
+            let failures = failure_times(series);
+            let long = failures
+                .iter()
+                .filter(|(_, elapsed, _)| *elapsed >= TIMEOUT);
+            if long.map(|(.., failures)| failures).sum::<u64>() >= TIMEOUT_FAILURES {
+                self.failure_times.insert(series.of.clone(), failures);
             }
         }
         self.errors(series);
@@ -409,29 +472,32 @@ impl Finder<'_> {
     }
 
     fn errors(&mut self, series: &Series) {
-        let counts: Vec<(u64, u64)> = self
-            .windows(WINDOW)
-            .map(|buckets| self.own(series, buckets))
-            .collect();
-        let rate = |&(failures, samples): &(u64, u64)| {
-            (samples > 0).then_some(failures as f64 / samples as f64)
-        };
-        let mut values: Vec<_> = counts.iter().map(rate).collect();
-        // The best step says what is normal in all of them.
-        let normals = self.normals(&values, WINDOW).into_iter().flatten();
-        let best = normals.min_by(|one, other| one.middle.total_cmp(&other.middle));
-        let usual = best.map_or(0.0, |best| best.middle);
+        let mut rates = self.failing(series, WINDOW);
+        let usual = rates.usual();
         self.in_outages(series, usual);
         if let SampleOf::Element(element) = series.of
             && series.kind == SampleKind::Request
-            && counts.iter().any(|(failures, _)| *failures > 0)
+            && rates.counts.iter().any(|(failures, _)| *failures > 0)
         {
-            let counts = counts.clone();
+            let counts = rates.counts.clone();
             self.failed.insert(element, Failed { counts, usual });
         }
-        if counts.iter().all(|(failures, _)| *failures < FAILURES) {
+        // Only what never has enough failures in a short window gets a longer one.
+        for width in WIDTHS.into_iter().skip(1) {
+            if !rates.has_enough() {
+                rates = self.failing(series, width);
+            }
+        }
+        if !rates.has_enough() {
             return;
         }
+        let usual = rates.usual();
+        let Rates {
+            width,
+            counts,
+            mut values,
+            best,
+        } = rates;
         let normals = vec![best; values.len()];
         // A single failure among many isn't the start of it.
         let is_off = |value, normal: Normal| value >= ERRORS && normal.is_off(value);
@@ -457,12 +523,30 @@ impl Finder<'_> {
             measure: Measure::Errors,
             values,
             normals,
-            width: WINDOW,
+            width,
             amount: share,
         };
         for windows in found {
             let failures = counts[windows.clone()].iter().map(|(failures, _)| failures);
             self.add(series, &measured, windows.clone(), failures.sum(), Load::No);
+        }
+    }
+
+    fn failing(&self, series: &Series, width: usize) -> Rates {
+        let windows = self.windows(width);
+        let counts: Vec<(u64, u64)> = windows.map(|buckets| self.own(series, buckets)).collect();
+        let rate = |&(failures, samples): &(u64, u64)| {
+            (samples > 0).then_some(failures as f64 / samples as f64)
+        };
+        let values: Vec<_> = counts.iter().map(rate).collect();
+        // The best step says what is normal in all of them.
+        let normals = self.normals(&values, width).into_iter().flatten();
+        let best = normals.min_by(|one, other| one.middle.total_cmp(&other.middle));
+        Rates {
+            width,
+            counts,
+            values,
+            best,
         }
     }
 
@@ -605,6 +689,54 @@ impl Finder<'_> {
         }
     }
 
+    /// Remembers the limits that an element breaks over a whole level.
+    fn over_levels(&mut self, series: &Series, element: ElementId) {
+        let verdicts = self.verdicts;
+        let levels = self.phases.iter().enumerate();
+        let levels: Vec<usize> = levels
+            .filter(|(_, phase)| is_level(phase))
+            .map(|(at, _)| at)
+            .collect();
+        for verdict in verdicts
+            .verdicts
+            .iter()
+            .filter(|one| one.element == element)
+        {
+            for (level, &phase) in levels.iter().enumerate() {
+                let check = verdict.phases.get(phase).and_then(Option::as_ref);
+                let Some(check) = check.filter(|check| check.outcome == Outcome::Broken) else {
+                    continue;
+                };
+                let Some(buckets) = self.of_phase(phase) else {
+                    continue;
+                };
+                let (limit, measured, samples) = match verdict.limit {
+                    Limit::Average(limit) | Limit::Percentile(_, limit) => {
+                        let samples = samples(series, buckets.clone());
+                        (Amount::Time { millis: limit }, check.measured, samples)
+                    }
+                    Limit::ErrorRate(limit) => {
+                        let (failures, samples) =
+                            Self::without(&self.from_outside, series, buckets.clone());
+                        let measured = share(failures as f64 / samples.max(1) as f64);
+                        let limit = Amount::Share { ratio: limit };
+                        if failures < FAILURES || size(measured) <= size(limit) {
+                            continue;
+                        }
+                        (limit, measured, failures)
+                    }
+                };
+                let measure = Measure::Limit(verdict.limit);
+                let amounts = (limit, measured);
+                let found = self.found(series, measure, buckets, amounts, samples, Load::No);
+                self.whole_levels.extend(found.map(|mut found| {
+                    found.sign.whole_level = true;
+                    (level, found)
+                }));
+            }
+        }
+    }
+
     fn within(&self, buckets: Range<usize>) -> Range<usize> {
         buckets.start..buckets.end.min(self.grid.buckets)
     }
@@ -658,6 +790,7 @@ impl Finder<'_> {
                 window,
                 normal,
                 worst,
+                whole_level: false,
             },
             buckets,
             kind: series.kind,
@@ -767,10 +900,119 @@ impl Finder<'_> {
                     window: one.window,
                     normal: share(failed.usual),
                     worst: share(failures as f64 / samples.max(1) as f64),
+                    whole_level: false,
                 });
             }
         }
         named
+    }
+
+    /// Limits that are broken over whole levels and that no incident says. Those of an element are
+    /// one incident as long as no level is between them.
+    fn add_whole_levels(
+        &self,
+        mut whole: Vec<(usize, Found)>,
+        incidents: &mut Vec<Incident>,
+        script: &Script,
+        order: &HashMap<ElementId, usize>,
+        cascades: &Cascades,
+    ) {
+        let place = |of: &SampleOf| match of {
+            SampleOf::Element(element) => order.get(element).copied(),
+            SampleOf::Label(_) => None,
+        };
+        // What is inside comes first, because it can explain what is around it.
+        whole.sort_by_cached_key(|(level, one)| (std::cmp::Reverse(place(&one.sign.of)), *level));
+        for of_one in whole.chunk_by(|(_, one), (_, next)| one.sign.of == next.sign.of) {
+            let left = of_one.iter().filter(|(_, one)| {
+                let is_said = incidents
+                    .iter()
+                    .flat_map(|incident| &incident.signs)
+                    .any(|sign| {
+                        sign.of == one.sign.of
+                            && is_about_errors(sign.measure) == is_about_errors(one.sign.measure)
+                            && reaches_into(&sign.window, &one.sign.window)
+                    });
+                !is_said && !self.is_explained(one, incidents, script, cascades)
+            });
+            let left: Vec<&(usize, Found)> = left.collect();
+            for levels in left.chunk_by(|(level, _), (next, _)| next - level <= 1) {
+                let mut signs: Vec<Found> = Vec::new();
+                for (_, one) in levels {
+                    let same = signs
+                        .iter_mut()
+                        .find(|other| other.sign.measure == one.sign.measure);
+                    match same {
+                        Some(same) => same.go_on(one),
+                        None => signs.push(one.clone()),
+                    }
+                }
+                signs.sort_by_key(|one| one.sign.measure);
+                if let Some(mut incident) = self.incident(signs, cascades) {
+                    let named = self.named(&incident.signs, script, cascades);
+                    incident.signs.extend(named);
+                    (incident.signs).sort_by_key(|one| (place(&one.of), one.measure));
+                    incidents.push(incident);
+                }
+            }
+        }
+    }
+
+    /// Whether incidents of what is inside a user action are behind most of what it breaks over a
+    /// level.
+    fn is_explained(
+        &self,
+        one: &Found,
+        incidents: &[Incident],
+        script: &Script,
+        cascades: &Cascades,
+    ) -> bool {
+        let SampleOf::Element(around) = one.sign.of else {
+            return false;
+        };
+        let signs = || incidents.iter().flat_map(|incident| &incident.signs);
+        if is_about_errors(one.sign.measure) {
+            let explained = self
+                .inside(&one.sign.of, &one.buckets, script, cascades)
+                .filter(|(request, at, _)| {
+                    let at = self.grid.at(*at);
+                    signs().any(|sign| {
+                        sign.measure == Measure::Errors
+                            && sign.of == SampleOf::Element(*request)
+                            // The first one begins in the middle of its bucket.
+                            && sign.window.start().as_millis() < at.as_millis() + BUCKET
+                            && at < sign.window.end()
+                    })
+                });
+            let explained: u64 = explained.map(|(.., failures)| failures).sum();
+            return explained * EXPLAINED >= one.samples;
+        }
+        let over = |sign: &Sign| size(sign.worst).saturating_sub(size(sign.normal));
+        signs().any(|sign| {
+            is_about_time(sign.measure)
+                && matches!(sign.of, SampleOf::Element(inside) if script.is_inside(inside, around))
+                && (self.buckets_of(&sign.window))
+                    .is_some_and(|buckets| covers(&buckets, &one.buckets))
+                && over(sign) * EXPLAINED >= over(&one.sign)
+        })
+    }
+
+    /// The requests of an incident whose failures mostly took as long as each other.
+    fn timeouts(&self, incident: &Incident) -> Vec<Timeout> {
+        let Some(buckets) = self.buckets_of(&incident.window) else {
+            return Vec::new();
+        };
+        let of_one = incident.signs.chunk_by(|one, next| one.of == next.of);
+        let timeouts = of_one.filter_map(|signs| {
+            let of = &signs[0].of;
+            let failures = self.failure_times.get(of)?.iter();
+            let failures = failures.filter(|(at, ..)| buckets.contains(at));
+            let failures = failures.map(|&(_, elapsed, failures)| (elapsed, failures));
+            let after = timeout(failures.collect())?;
+            let of = of.clone();
+            Some(Timeout { of, after })
+        });
+        timeouts.collect()
     }
 
     fn buckets_of(&self, window: &TimeWindow) -> Option<Range<usize>> {
@@ -784,7 +1026,6 @@ impl Finder<'_> {
         script: &Script,
         order: &HashMap<ElementId, usize>,
         cascades: &Cascades,
-        broken: &HashSet<ElementId>,
     ) -> Detected {
         let found = std::mem::take(&mut self.found);
         let whole: Vec<bool> = found
@@ -831,13 +1072,18 @@ impl Finder<'_> {
             });
             match self.note(&signs) {
                 Some(note) => detected.notes.push(note),
-                None => (detected.incidents).extend(self.incident(signs, cascades, broken)),
+                None => (detected.incidents).extend(self.incident(signs, cascades)),
             }
         }
         for one in &mut detected.incidents {
             let named = self.named(&one.signs, script, cascades);
             one.signs.extend(named);
             (one.signs).sort_by_cached_key(|one| (place(&one.of), one.measure));
+        }
+        let whole = std::mem::take(&mut self.whole_levels);
+        self.add_whole_levels(whole, &mut detected.incidents, script, order, cascades);
+        for one in &mut detected.incidents {
+            one.timeouts = self.timeouts(one);
         }
         // What an incident says already is no note.
         let incidents = &detected.incidents;
@@ -878,7 +1124,7 @@ impl Finder<'_> {
         Some(Note {
             kind,
             window: window.unwrap_or(first.sign.window),
-            users: self.users.get(start).copied().unwrap_or(0),
+            users: self.begins_with.get(start).copied().unwrap_or(0),
             signs: signs.iter().map(|one| one.sign.clone()).collect(),
         })
     }
@@ -894,17 +1140,48 @@ impl Finder<'_> {
         }
         let level = self.of_phase(at + 1);
         Some(Ramp::Break {
-            users: self.users[buckets.start],
+            users: self.begins_with[buckets.start],
             recovers: level.is_some_and(|level| buckets.end + WINDOW <= level.end),
         })
     }
 
-    fn incident(
+    /// Whether an incident breaks a limit of the run in its own time.
+    fn breaks_the_run(
         &self,
-        mut signs: Vec<Found>,
-        cascades: &Cascades,
-        broken: &HashSet<ElementId>,
-    ) -> Option<Incident> {
+        signs: &[Found],
+        consequences: &BTreeMap<ElementId, u64>,
+        buckets: &Range<usize>,
+    ) -> bool {
+        let verdicts = self.verdicts.verdicts.iter();
+        let mut broken = verdicts.filter(|one| one.run.outcome == Outcome::Broken);
+        broken.any(|verdict| {
+            let of = SampleOf::Element(verdict.element);
+            let own = signs.iter().map(|one| &one.sign).filter(|one| one.of == of);
+            let own: Vec<Measure> = own.map(|one| one.measure).collect();
+            if own.contains(&Measure::Limit(verdict.limit)) {
+                return true;
+            }
+            // What runs rarely has no sign for its limit.
+            if let Limit::ErrorRate(limit) = verdict.limit {
+                let is_failing =
+                    own.contains(&Measure::Errors) || consequences.contains_key(&verdict.element);
+                let rates = self.rates.get(&verdict.element).filter(|_| is_failing);
+                let rates = rates.map_or(&[][..], |rates| &rates[buckets.clone()]);
+                let failures: u64 = rates.iter().map(|(failures, _)| failures).sum();
+                let samples: u64 = rates.iter().map(|(_, samples)| samples).sum();
+                return failures >= FAILURES
+                    && failures as f64 / samples as f64 > f64::from(limit.millionths()) / 1e6;
+            }
+            let is_broken_in = |(at, check): (usize, &Option<LimitCheck>)| {
+                check.is_some_and(|check| check.outcome == Outcome::Broken)
+                    && (self.of_phase(at)).is_some_and(|phase| covers(buckets, &phase))
+            };
+            own.into_iter().any(is_about_time)
+                && verdict.phases.iter().enumerate().any(is_broken_in)
+        })
+    }
+
+    fn incident(&self, mut signs: Vec<Found>, cascades: &Cascades) -> Option<Incident> {
         let signal = signs.iter().map(|one| one.sign.measure.signal()).min()?;
         // The windows of the limits are longer, so the others say better when it was.
         let is_exact = |one: &&Found| one.sign.measure.signal() != Signal::Sla;
@@ -953,12 +1230,7 @@ impl Finder<'_> {
             }
         }
 
-        let elements = signs.iter().filter_map(|one| match one.sign.of {
-            SampleOf::Element(element) => Some(element),
-            SampleOf::Label(_) => None,
-        });
-        let mut elements = elements.chain(consequences.keys().copied());
-        let breaks = if elements.any(|element| broken.contains(&element)) {
+        let breaks = if self.breaks_the_run(&signs, &consequences, &(first..last)) {
             Breaks::Run
         } else if signs.iter().any(|one| !is_exact(&one)) {
             Breaks::Window
@@ -983,6 +1255,7 @@ impl Finder<'_> {
             phases: phases.into_iter().map(|(at, _)| at).collect(),
             samples: affected(&signs, signal),
             signs: once(signs),
+            timeouts: Vec::new(),
             consequences,
         })
     }
@@ -1034,6 +1307,63 @@ fn once(found: Vec<Found>) -> Vec<Sign> {
     signs
 }
 
+fn is_about_errors(measure: Measure) -> bool {
+    matches!(
+        measure,
+        Measure::Errors | Measure::Limit(Limit::ErrorRate(_))
+    )
+}
+
+fn is_about_time(measure: Measure) -> bool {
+    !is_about_errors(measure) && measure != Measure::Throughput
+}
+
+/// The bucket and the milliseconds of failures, and how many.
+fn failure_times(series: &Series) -> Vec<(usize, u64, u64)> {
+    let mut found = Vec::new();
+    for (at, bucket) in series.buckets.iter().enumerate() {
+        if bucket.failures == 0 {
+            continue;
+        }
+        let mut worked = bucket.worked.iter().peekable();
+        for &(elapsed, samples) in &bucket.all {
+            let worked = worked.next_if(|(time, _)| *time == elapsed);
+            let failures = samples - worked.map_or(0, |(_, worked)| *worked);
+            if failures > 0 {
+                found.push((at, elapsed, failures));
+            }
+        }
+    }
+    found
+}
+
+/// The time after which most of these failures were given up. They come as milliseconds, and how
+/// many took that long.
+fn timeout(mut times: Vec<(u64, u64)>) -> Option<Millis> {
+    times.sort_unstable();
+    let all: u64 = times.iter().map(|(_, failures)| failures).sum();
+    times.retain(|(elapsed, _)| *elapsed >= TIMEOUT);
+    let (mut most, mut same) = (0, 0..0);
+    let (mut end, mut failures) = (0, 0);
+    for (start, &(shortest, count)) in times.iter().enumerate() {
+        while let Some((_, more)) =
+            (times.get(end)).filter(|(elapsed, _)| elapsed * 100 <= shortest * TIMEOUT_SPREAD)
+        {
+            failures += more;
+            end += 1;
+        }
+        if failures > most {
+            (most, same) = (failures, start..end);
+        }
+        failures -= count;
+    }
+    if most < TIMEOUT_FAILURES || most * TIMEOUT_SHARE < all {
+        return None;
+    }
+    let median = Percentile::new(MEDIAN).ok()?;
+    Some(Millis(nearest_rank(&times[same], most, median)))
+}
+
 /// To compare two of the same measure.
 fn size(amount: Amount) -> u64 {
     match amount {
@@ -1069,6 +1399,11 @@ fn are_one(one: &Found, other: &Found) -> bool {
 fn is_together(one: &TimeWindow, other: &TimeWindow) -> bool {
     let shared = shared(one, other);
     shared > 0 && shared * SHARED >= length(one).min(length(other))
+}
+
+/// Whether it is in this level too, and not only because its last window is longer than the phase.
+fn reaches_into(one: &TimeWindow, level: &TimeWindow) -> bool {
+    shared(one, level) > (EDGE as i64 * BUCKET).min(length(one) / SHARED)
 }
 
 fn length(window: &TimeWindow) -> i64 {

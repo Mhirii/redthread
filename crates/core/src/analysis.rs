@@ -5,12 +5,13 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Amount, ElementId, Millis, Ratio, Skipped, TimeWindow, Timestamp};
+use crate::{Amount, ElementId, Millis, Ratio, RunId, Skipped, TimeWindow, Timestamp};
 
 /// Whether a row stands for one request or for a whole user action. They never add up, because
 /// the row of a user action holds the time of its requests.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum SampleKind {
     UserAction,
     Request,
@@ -24,6 +25,7 @@ pub struct NotAPercentile;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "u8")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Percentile(u8);
 
 impl Percentile {
@@ -54,6 +56,7 @@ impl TryFrom<u8> for Percentile {
 /// Where samples come from.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum SampleOf {
     Element(ElementId),
     /// A label that no element of the script has.
@@ -62,12 +65,17 @@ pub enum SampleOf {
 
 /// The samples of one element in a part of a run.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Figures {
     pub of: SampleOf,
     pub kind: SampleKind,
     /// Never 0.
     pub samples: u64,
     pub failures: u64,
+    /// The failures that go back to a request outside this element, or to an outage. Only the
+    /// result of a run says it.
+    #[serde(default)]
+    pub consequences: u64,
     /// All response times added up.
     pub total: Millis,
     /// How long the test ran in this part.
@@ -97,6 +105,7 @@ impl Figures {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum PhaseKind {
     /// Before the first level.
     RampUp,
@@ -111,6 +120,7 @@ pub enum PhaseKind {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Phase {
     pub kind: PhaseKind,
     pub window: TimeWindow,
@@ -121,6 +131,7 @@ pub struct Phase {
 /// What the phases of a run go by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum PhaseSource {
     /// The load in the script.
     Plan,
@@ -137,6 +148,160 @@ pub struct Phases {
     /// One after the other, over the whole run.
     pub phases: Vec<Phase>,
     pub source: PhaseSource,
+}
+
+/// Edges are on whole buckets, which everything over time is counted in. In milliseconds.
+const STEP: i64 = 10_000;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("these edges don't fit the phases of the run")]
+pub struct BadEdges;
+
+/// The edges between the phases of a run after a person moved them.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct MovedEdges {
+    /// All of them in the order of time, also those that stayed. One less than there are phases.
+    pub edges: Vec<Timestamp>,
+    /// The guess that they were made for, as the result had it.
+    pub guess: Vec<Phase>,
+}
+
+impl MovedEdges {
+    /// The window that each phase of a guess gets. It needs the same kinds of phases as the one they
+    /// were made for. The run still starts and ends where it did, and every phase keeps 10 s or
+    /// more.
+    pub fn on(&self, guess: &[Phase]) -> Result<Vec<TimeWindow>, BadEdges> {
+        let kinds = |phases: &[Phase]| -> Vec<PhaseKind> {
+            phases.iter().map(|phase| phase.kind).collect()
+        };
+        let (Some(first), Some(last)) = (guess.first(), guess.last()) else {
+            return Err(BadEdges);
+        };
+        let is_other = kinds(guess) != kinds(&self.guess);
+        if is_other || self.edges.is_empty() || self.edges.len() + 1 != guess.len() {
+            return Err(BadEdges);
+        }
+        let edges = self.edges.iter().copied();
+        let starts = [first.window.start()].into_iter().chain(edges.clone());
+        let ends = edges.chain([last.window.end()]);
+        let window = |(start, end): (Timestamp, Timestamp)| {
+            // They come from outside, so they can be any numbers.
+            let length = end.as_millis().checked_sub(start.as_millis());
+            match length {
+                Some(length) if length > 0 && length % STEP == 0 => {
+                    TimeWindow::new(start, end).map_err(|_| BadEdges)
+                }
+                _ => Err(BadEdges),
+            }
+        };
+        starts.zip(ends).map(window).collect()
+    }
+}
+
+/// Where the edges between the phases come from.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Edges {
+    #[default]
+    Guessed,
+    /// A person moved them.
+    Moved,
+    /// The guess counts. A person moved them for other files or settings, or for other phases.
+    SetAside,
+}
+
+/// What the rows of a run are grouped by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum GroupedBy {
+    /// The elements of the script.
+    Script,
+    /// There is no script that can be used.
+    Label,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct MeasuredPhase {
+    pub phase: Phase,
+    pub figures: Vec<Figures>,
+}
+
+/// 10 s of a run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct TimePoint {
+    /// Their start.
+    pub at: Timestamp,
+    /// The most at one time. `None` when the results don't say.
+    pub users: Option<u64>,
+    /// Of the samples that start in them. `None` without any.
+    pub p90: Option<Millis>,
+}
+
+/// The one element that the chart of a run shows.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct MainAction {
+    pub of: SampleOf,
+    /// It can be a request too.
+    pub kind: SampleKind,
+    /// One after the other, over the whole run.
+    pub points: Vec<TimePoint>,
+}
+
+/// A run against the limits of its campaign.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Judged {
+    pub verdicts: SlaVerdicts,
+    pub detected: Detected,
+    /// `None` for the baseline itself, and as long as the campaign has none with figures.
+    pub against: Option<Compared>,
+}
+
+/// An element of the script that a result is about.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct NamedElement {
+    pub id: ElementId,
+    /// From the thread group down to its own.
+    pub names: Vec<String>,
+    /// A user action that is in no other one, or a request in none.
+    pub is_transaction: bool,
+}
+
+/// What the analysis of a run shows. It is stored, so a new field needs a default for older ones.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct AnalysisResult {
+    pub grouped_by: GroupedBy,
+    /// What the phases go by.
+    pub source: PhaseSource,
+    /// One after the other, over the whole run. Everything else goes by these.
+    pub phases: Vec<MeasuredPhase>,
+    #[serde(default)]
+    pub edges: Edges,
+    /// The phases as they were guessed. The same ones, unless a person moved their edges.
+    #[serde(default)]
+    pub guess: Vec<Phase>,
+    /// The time that doesn't count in the figures, the verdicts and what differs from the baseline,
+    /// because the board says so. In the order of time, on whole buckets of 10 s, and never in the
+    /// ramp-up. What is detected still goes by all of the run.
+    #[serde(default)]
+    pub left_out: Vec<TimeWindow>,
+    /// Of the whole run.
+    pub figures: Vec<Figures>,
+    /// `None` without rows.
+    pub main: Option<MainAction>,
+    /// `None` until a person confirmed the limits.
+    pub judged: Option<Judged>,
+    /// What has figures or limits, in the order of the script.
+    #[serde(default)]
+    pub elements: Vec<NamedElement>,
 }
 
 /// A time in which nearly everything failed, so nothing says that one request took others along.
@@ -182,6 +347,7 @@ pub struct Cascades {
 /// A limit of an SLA. What is measured may reach it, but not go over it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Limit {
     Average(Millis),
     Percentile(Percentile, Millis),
@@ -190,6 +356,7 @@ pub enum Limit {
 
 /// The limits of a user action or a request. What isn't there isn't checked.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Limits {
     pub average: Option<Millis>,
     pub percentiles: BTreeMap<Percentile, Millis>,
@@ -219,6 +386,7 @@ impl Limits {
 
 /// What a client agrees on for a test.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Slas {
     /// For every transaction: a user action that is in no other one, or a request in none.
     pub default: Limits,
@@ -226,8 +394,17 @@ pub struct Slas {
     pub overrides: BTreeMap<String, Limits>,
 }
 
+impl Slas {
+    /// Whether nothing at all is limited.
+    pub fn is_empty(&self) -> bool {
+        let mut all = self.overrides.values().chain([&self.default]);
+        all.all(|limits| limits.list().is_empty())
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Outcome {
     Kept,
     Broken,
@@ -237,6 +414,7 @@ pub enum Outcome {
 
 /// One limit against a part of a run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct LimitCheck {
     pub samples: u64,
     pub measured: Amount,
@@ -244,6 +422,7 @@ pub struct LimitCheck {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct SlaVerdict {
     pub element: ElementId,
     pub limit: Limit,
@@ -253,6 +432,7 @@ pub struct SlaVerdict {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct SlaVerdicts {
     /// In the order of the script.
     pub verdicts: Vec<SlaVerdict>,
@@ -265,6 +445,7 @@ pub struct SlaVerdicts {
 /// What is out of line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Measure {
     /// Without the failures that go back to another one.
     Errors,
@@ -278,6 +459,7 @@ pub enum Measure {
 /// The worst comes first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Signal {
     Errors,
     Sla,
@@ -298,6 +480,7 @@ impl Measure {
 
 /// A time in which one number of one element is out of line.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Sign {
     pub of: SampleOf,
     pub measure: Measure,
@@ -305,10 +488,14 @@ pub struct Sign {
     /// What is normal, or the limit.
     pub normal: Amount,
     pub worst: Amount,
+    /// Whether the worst is that of a whole level, and not of a minute in it. Only for limits.
+    #[serde(default)]
+    pub whole_level: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Course {
     /// Up to 2 minutes.
     Spike,
@@ -320,6 +507,7 @@ pub enum Course {
 /// What begins while users are added.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Ramp {
     /// It ends while they are still added.
     WarmUp,
@@ -335,6 +523,7 @@ pub enum Ramp {
 /// Which limits an incident breaks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Breaks {
     /// One of the whole run.
     Run,
@@ -343,8 +532,17 @@ pub enum Breaks {
     Nothing,
 }
 
+/// Most failures of a request took as long as each other, so something gave up then.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Timeout {
+    pub of: SampleOf,
+    pub after: Millis,
+}
+
 /// Signs at the same time, with what they led to.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Incident {
     /// The worst of its signs.
     pub signal: Signal,
@@ -357,6 +555,9 @@ pub struct Incident {
     pub phases: Vec<usize>,
     /// By element, in the order of the script.
     pub signs: Vec<Sign>,
+    /// For the requests in its signs, in the same order.
+    #[serde(default)]
+    pub timeouts: Vec<Timeout>,
     /// Elements with failures that go back to this, and how many.
     pub consequences: BTreeMap<ElementId, u64>,
     /// Failed ones if it is about errors, otherwise all in its time. Those of user actions only
@@ -366,6 +567,7 @@ pub struct Incident {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum NoteKind {
     /// Slow at the beginning, and better while users are still added.
     WarmUp,
@@ -377,6 +579,7 @@ pub enum NoteKind {
 
 /// Slowness that is no incident.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Note {
     pub kind: NoteKind,
     pub window: TimeWindow,
@@ -387,6 +590,7 @@ pub struct Note {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Detected {
     /// The most important first.
     pub incidents: Vec<Incident>,
@@ -394,8 +598,24 @@ pub struct Detected {
     pub notes: Vec<Note>,
 }
 
+/// One number of one element in a phase that is clearly better or worse than in the baseline.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Difference {
+    pub of: SampleOf,
+    pub kind: SampleKind,
+    pub measure: Measure,
+    /// The position in the phases of this run.
+    pub phase: usize,
+    /// What the baseline has.
+    pub before: Amount,
+    pub now: Amount,
+    pub is_better: bool,
+}
+
 /// A run against the baseline.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct AgainstBaseline {
     /// The most at one time. 0 when nobody knows.
     pub users: u64,
@@ -405,6 +625,8 @@ pub struct AgainstBaseline {
     pub elements: usize,
     /// The positions of the phases in which any of them has.
     pub phases: Vec<usize>,
+    /// Phase by phase, each in the order of the script.
+    pub differences: Vec<Difference>,
     /// One for each phase that is worse. In its signs, normal is what the baseline has.
     pub incidents: Vec<Incident>,
 }
@@ -417,5 +639,117 @@ impl AgainstBaseline {
             self.users.max(self.baseline_users),
         );
         fewer == 0 || more * 10 <= fewer * 11
+    }
+}
+
+/// A run against the baseline of its campaign.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Compared {
+    pub baseline: RunId,
+    /// When false, a difference can come from the test itself.
+    pub same_scripts: bool,
+    /// When false, the comparison is only for information.
+    pub same_load: bool,
+    pub comparison: AgainstBaseline,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        BadEdges, Limits, Millis, MovedEdges, Percentile, Phase, PhaseKind, Ratio, Slas,
+        TimeWindow, Timestamp,
+    };
+
+    fn phases(kinds: &[PhaseKind], edges: &[i64]) -> Vec<Phase> {
+        let windows = edges.windows(2).map(|pair| {
+            let at = Timestamp::from_millis;
+            TimeWindow::new(at(pair[0]), at(pair[1])).unwrap()
+        });
+        let phase = |(&kind, window)| Phase {
+            kind,
+            window,
+            users: 5,
+        };
+        kinds.iter().zip(windows).map(phase).collect()
+    }
+
+    #[test]
+    fn edges_only_go_where_every_phase_keeps_10_s() {
+        use PhaseKind::{Climb, RampDown, RampUp, Steady};
+        let guess = phases(
+            &[RampUp, Steady, RampDown],
+            &[20_000, 50_000, 90_000, 120_000],
+        );
+        let on = |edges: &[i64], other: &[Phase]| {
+            let moved = MovedEdges {
+                edges: edges.iter().copied().map(Timestamp::from_millis).collect(),
+                guess: guess.clone(),
+            };
+            let windows = moved.on(other)?;
+            let ends = windows.iter().map(|one| one.end().as_millis());
+            Ok::<_, BadEdges>(ends.collect::<Vec<_>>())
+        };
+        assert_eq!(
+            on(&[30_000, 40_000], &guess),
+            Ok(vec![30_000, 40_000, 120_000])
+        );
+        assert_eq!(
+            on(&[100_000, 110_000], &guess),
+            Ok(vec![100_000, 110_000, 120_000])
+        );
+        for wrong in [
+            &[][..],
+            &[50_000],
+            &[50_000, 60_000, 70_000],
+            &[20_000, 90_000],
+            &[50_000, 120_000],
+            &[50_000, 50_000],
+            &[90_000, 50_000],
+            &[50_001, 90_000],
+            &[50_000, 130_000],
+            &[i64::MIN, 90_000],
+            &[50_000, i64::MAX],
+        ] {
+            assert_eq!(on(wrong, &guess), Err(BadEdges), "{wrong:?}");
+        }
+
+        // Another guess of the same kinds is fine, as long as the run reaches that far.
+        let longer = phases(&[RampUp, Steady, RampDown], &[0, 10_000, 20_000, 200_000]);
+        assert_eq!(
+            on(&[50_000, 90_000], &longer),
+            Ok(vec![50_000, 90_000, 200_000])
+        );
+        let shorter = phases(
+            &[RampUp, Steady, RampDown],
+            &[20_000, 30_000, 40_000, 90_000],
+        );
+        assert_eq!(on(&[50_000, 90_000], &shorter), Err(BadEdges));
+        let other = phases(&[RampUp, Steady, Climb], &[20_000, 50_000, 90_000, 120_000]);
+        assert_eq!(on(&[50_000, 90_000], &other), Err(BadEdges));
+        assert_eq!(on(&[50_000, 90_000], &[]), Err(BadEdges));
+    }
+
+    #[test]
+    fn limits_read_back_as_written() {
+        let limits = Limits {
+            average: None,
+            percentiles: [(Percentile::P90, Millis(2_000))].into(),
+            error_rate: Some(Ratio::new(10_000).unwrap()),
+        };
+        let slas = Slas {
+            default: Limits::default(),
+            overrides: [("Pay".to_owned(), limits)].into(),
+        };
+        let text = serde_json::to_string(&slas).unwrap();
+        let expected = concat!(
+            r#"{"default":{"average":null,"percentiles":{},"error_rate":null},"#,
+            r#""overrides":{"Pay":{"average":null,"percentiles":{"90":2000},"error_rate":10000}}}"#
+        );
+        assert_eq!(text, expected);
+        assert_eq!(serde_json::from_str::<Slas>(&text).unwrap(), slas);
+        assert!(serde_json::from_str::<Slas>(&text.replace("90", "101")).is_err());
+        assert!(!slas.is_empty());
+        assert!(Slas::default().is_empty());
     }
 }

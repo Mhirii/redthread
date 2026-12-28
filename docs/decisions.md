@@ -74,6 +74,17 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | Postgres, not SurrealDB | Mature, and clients' teams know how to run it |
 | No Redis or Memcached | Postgres covers the queue, live updates and sessions. Valkey if that ever changes. |
 | `graphile_worker` for jobs | MIT, retries and scheduling built in. Worker recovery must be turned on. |
+| One analysis at a time in the whole installation | It is long and heavy, and uploads must always find a free worker. If waiting gets too long, there can be one per project. |
+| The analysis reads the results a third time, instead of writing rows while matching | Matching can change with a click, and the rows depend on what it found |
+| Every object and upload of an analysis is noted in Postgres before it is written | Whatever a killed worker left can be found and deleted |
+| Phases and figures show before SLAs are set | They are true without limits, and help to choose them. Only the verdict and the incidents wait |
+| The cascades of a run are stored next to its rows | They need what only the results say, and new limits must not read those again |
+| What runs are compared by is stored in Postgres, for every run | It is small, any run can become the baseline, and one transaction can see that it changed and ask for the other runs |
+| New limits don't make the baseline ask for the other runs | Only a summary that differs does. Otherwise each run would be analyzed twice. |
+| Moved phases are kept when the files of their run change, but don't count | Leaving a file out and taking it back must not lose them |
+| Edges come with the guess they were made for, and another one is refused | Otherwise edges for an older guess would count as if they fitted |
+| Detection goes by the moved phases too | A person who moves an edge says when the level began, and an incident must name a phase that the page shows |
+| With several baselines, the one with the lowest number counts | It is the same one every time, and nobody has to choose |
 | S3 API only, RustFS by default, not MinIO | MinIO is no longer maintained. Azure Blob is out because it doesn't speak S3. |
 | The binary serves the front end; no Nginx or Caddy in production | One thing to deploy |
 | React Flow with PixiJS threads on top, not tldraw | No licence to buy and no logo |
@@ -123,6 +134,7 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | `just check` needs Docker | Login is tested on a real Postgres |
 | A written and approved plan before any code | Keeps scope tight |
 | Heavy checks run locally, GitHub runs a short set | Limited free CI minutes |
+| Before v0, browser tests run only in Chromium, and no speed test runs before a merge | Both cost minutes before every merge, for a tool without users yet |
 | Slower benchmarks warn, they don't fail | A feature may be worth its cost |
 | Only synthetic data in the repo | Potentially sensitive data must never leak |
 | No hook that blocks edits to tests, lint settings or CI files | Such changes are often wanted, and the pull request review catches the bad ones |

@@ -74,7 +74,7 @@ The AI gives this in the chat and files it as a request. The engineer publishes 
 - History and live updates skip hidden changes. Viewers get no position numbers of the board, so there are no gaps to notice.
 - A viewer asking for a hidden item gets the same "not found" as for one that never existed.
 - Red threads are drawn per person from the items they can see. If a step is hidden, the thread runs between the visible ones.
-- Of a campaign, a viewer gets its name and what is public on its board. They learn of a run only through a public card: its name and type, and its number only when it has no name. The number of any other run would tell how many there are.
+- Of a campaign, a viewer gets its name and what is public on its board. They learn of a run only through a public card: its name and type, and its number only when it has no name. The number of any other run would tell how many there are. The limits of a campaign are left out.
 - Whoever stands behind something public, as its author or by checking it, is named to viewers too. So is the day it was added.
 - Viewers get no raw files, SQL or run-wide data, only what is on public cards. Otherwise they could find a hidden problem in the data itself.
 
@@ -147,7 +147,7 @@ If the deletion fails: "Not everything could be deleted. The project stays hidde
 
 Hypothesis status: `open`, `confirmed`, `ruled_out`. Ruling out needs a reason. A root cause is open or confirmed. A card never starts confirmed, and a hypothesis that becomes a root cause, or the other way round, is open again.
 
-**Time left out of the numbers.** A hypothesis or root cause can name a run and a time range whose results can't be trusted. It counts only while the card is confirmed. A person sets it: an AI or algorithm can only suggest it, and no permission lets an AI accept it, because it changes numbers a client reads. For the same reason an AI can't confirm, reopen or remove a card in a way that changes which results count.
+**Time left out of the numbers.** A hypothesis or root cause can name a run and a time range whose results can't be trusted. It counts only while the card is confirmed and not private, because otherwise everyone's numbers would change and nobody else could see why. A person sets it: an AI or algorithm can only suggest it, and no permission lets an AI accept it, because it changes numbers a client reads. For the same reason an AI can't confirm, reopen, remove or make private a card in a way that changes which results count. What it leaves out is in [pipeline.md](pipeline.md).
 
 **Evidence** is a node in the data. On the board it is a file, stacked under each card it is linked to. The app draws it from a short spec, which names the file and the lines, columns or time range to read. The app reads the values itself, so a drawing can't show something the file doesn't say. A screenshot is shown as it is.
 
@@ -195,7 +195,7 @@ Everything they want to change is a suggestion, except this:
 
 | Who | Without asking | Accepts suggestions |
 |---|---|---|
-| AI, for a person | Add a note, private unless it says otherwise. Make something less visible. Fill in a sentence, side or time that is still open. Write report text. Deny a suggestion, with the `approve` permission. | Only with the `approve` permission. It can then confirm a hypothesis or root cause, so that v0 works through MCP alone. Never one that publishes or that changes which results count. |
+| AI, for a person | Add a note, private unless it says otherwise. Make something less visible, unless that changes which results count. Fill in a sentence, side or time that is still open. Write report text. Deny a suggestion, with the `approve` permission. | Only with the `approve` permission. It can then confirm a hypothesis or root cause, so that v0 works through MCP alone. Never one that publishes or that changes which results count. |
 | Algorithm | Add symptoms and the problems they go in. Update a symptom's measurements. Write report text. | Never |
 
 **Neither ever replaces or removes what a person entered,** whatever the permission: not a title, a text, a value, a decision, an answer, a place, a link or a report paragraph. Neither ever removes something a person once checked or published, whatever happened to it since: the board remembers it. Accepting a link counts as checking it. A link that the AI's user can't see still goes with its card, because a refusal would give it away. An AI can't change a checked card or problem either. An algorithm can still update a symptom's measurements, and then a person checks it again. For the rest, an AI suggests it and a person accepts.
@@ -374,6 +374,7 @@ pub struct Figures {
     pub kind: SampleKind,
     pub samples: u64,
     pub failures: u64,
+    pub consequences: u64, // go back to a request outside the element, or to an outage
     pub total: Millis,  // all response times added up
     pub length: Millis, // how long the test ran in this part
     pub percentiles: BTreeMap<Percentile, Millis>,
@@ -393,6 +394,55 @@ pub enum PhaseSource { Plan, OffPlan, Threads, Unknown }
 pub struct Phases {
     pub phases: Vec<Phase>, // one after the other, over the whole run
     pub source: PhaseSource,
+}
+
+/// What a person sends and we store: all edges between the phases, and the guess they are for.
+pub struct MovedEdges { pub edges: Vec<Timestamp>, pub guess: Vec<Phase> }
+
+/// Set aside when they were moved for other files, settings or kinds of phases.
+pub enum Edges { Guessed, Moved, SetAside }
+
+/// By label when there is no script that can be used.
+pub enum GroupedBy { Script, Label }
+
+pub struct MeasuredPhase { pub phase: Phase, pub figures: Vec<Figures> }
+
+/// 10 s of a run.
+pub struct TimePoint {
+    pub at: Timestamp,
+    pub users: Option<u64>,
+    pub p90: Option<Millis>,
+}
+
+/// What breaks its limit most, or else the user action with the most samples.
+pub struct MainAction { pub of: SampleOf, pub kind: SampleKind, pub points: Vec<TimePoint> }
+
+/// A run against the limits of its campaign.
+pub struct Judged {
+    pub verdicts: SlaVerdicts,
+    pub detected: Detected,
+    pub against: Option<Compared>, // `None` for the baseline, and without one that has figures
+}
+
+/// An element that the result is about.
+pub struct NamedElement {
+    pub id: ElementId,
+    pub names: Vec<String>, // from the thread group down
+    pub is_transaction: bool, // a user action in no other one, or a request in none
+}
+
+/// What the analysis of a run stores in S3 and the page shows.
+pub struct AnalysisResult {
+    pub grouped_by: GroupedBy,
+    pub source: PhaseSource,
+    pub phases: Vec<MeasuredPhase>,
+    pub edges: Edges,
+    pub guess: Vec<Phase>, // the phases without what a person moved
+    pub left_out: Vec<TimeWindow>, // whole buckets of 10 s that don't count, never in the ramp-up
+    pub figures: Vec<Figures>, // of the whole run
+    pub main: Option<MainAction>,
+    pub judged: Option<Judged>, // `None` until a person confirmed the limits
+    pub elements: Vec<NamedElement>, // what has figures or limits, in the order of the script
 }
 
 /// A time in which nearly everything failed.
@@ -457,10 +507,14 @@ pub struct Sign {
     pub window: TimeWindow,
     pub normal: Amount, // or the limit
     pub worst: Amount,
+    pub whole_level: bool, // the worst of a limit is that of a level, not of a minute
 }
 
 pub enum Course { Spike, Burst, Shift }
 pub enum Breaks { Run, Window, Nothing }
+
+/// Most failures of a request took as long as each other.
+pub struct Timeout { pub of: SampleOf, pub after: Millis }
 
 pub struct Incident {
     pub signal: Signal,
@@ -470,6 +524,7 @@ pub struct Incident {
     pub ramp: Option<Ramp>, // when it begins while users are added
     pub phases: Vec<usize>,
     pub signs: Vec<Sign>,
+    pub timeouts: Vec<Timeout>, // for the requests in its signs
     pub consequences: BTreeMap<ElementId, u64>, // failures that go back to it
     pub samples: u64, // affected
 }
@@ -490,6 +545,17 @@ pub struct Detected {
     pub notes: Vec<Note>,
 }
 
+/// One number of one element in a phase that is clearly better or worse.
+pub struct Difference {
+    pub of: SampleOf,
+    pub kind: SampleKind,
+    pub measure: Measure,
+    pub phase: usize,
+    pub before: Amount, // what the baseline has
+    pub now: Amount,
+    pub is_better: bool,
+}
+
 /// A run against the baseline. In its signs, normal is what the baseline has.
 pub struct AgainstBaseline {
     pub users: u64,
@@ -497,6 +563,15 @@ pub struct AgainstBaseline {
     pub compared: usize, // requests and user actions with enough samples in both runs
     pub elements: usize, // of how many
     pub phases: Vec<usize>, // those in which any has enough
+    pub differences: Vec<Difference>, // phase by phase
     pub incidents: Vec<Incident>, // one for each phase that is worse
+}
+
+/// The same for the page.
+pub struct Compared {
+    pub baseline: RunId,
+    pub same_scripts: bool,
+    pub same_load: bool, // otherwise the comparison is only for information
+    pub comparison: AgainstBaseline,
 }
 ```

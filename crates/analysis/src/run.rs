@@ -9,7 +9,7 @@ use datafusion::arrow::record_batch::RecordBatch;
 use datafusion::common::ScalarValue;
 use datafusion::common::cast::{as_string_array, as_timestamp_millisecond_array, as_uint32_array};
 use datafusion::dataframe::DataFrameWriteOptions;
-use datafusion::execution::memory_pool::FairSpillPool;
+use datafusion::execution::memory_pool::{FairSpillPool, PeakRecordingPool};
 use datafusion::execution::runtime_env::RuntimeEnvBuilder;
 use datafusion::prelude::{ParquetReadOptions, SessionConfig, SessionContext};
 use redthread_core::{ElementId, ElementKind, TimeWindow, Timestamp};
@@ -33,8 +33,9 @@ pub(crate) fn up_to_bucket(millis: i64) -> i64 {
 /// What all questions about a run may use together. What needs more goes into temporary files.
 #[derive(Debug, Clone)]
 pub struct Resources {
-    /// In bytes.
+    /// In bytes, as is the disk.
     pub memory: usize,
+    pub disk: u64,
     pub partitions: usize,
     pub temporary: PathBuf,
 }
@@ -43,6 +44,7 @@ impl Default for Resources {
     fn default() -> Self {
         Self {
             memory: 512 * 1024 * 1024,
+            disk: 20 * 1024 * 1024 * 1024,
             partitions: 4,
             temporary: std::env::temp_dir(),
         }
@@ -51,6 +53,7 @@ impl Default for Resources {
 
 pub struct Run {
     pub(crate) context: SessionContext,
+    memory: Arc<PeakRecordingPool>,
     span: Option<TimeWindow>,
 }
 
@@ -64,9 +67,12 @@ impl Run {
         folder: &Path,
         resources: &Resources,
     ) -> Result<Self, Error> {
+        let memory = FairSpillPool::new(resources.memory);
+        let memory = Arc::new(PeakRecordingPool::new(Arc::new(memory)));
         let runtime = RuntimeEnvBuilder::new()
-            .with_memory_pool(Arc::new(FairSpillPool::new(resources.memory)))
+            .with_memory_pool(memory.clone())
             .with_temp_file_path(&resources.temporary)
+            .with_max_temp_directory_size(resources.disk)
             .build_arc()?;
         let config = SessionConfig::new().with_target_partitions(resources.partitions);
         let context = SessionContext::new_with_config_rt(config, runtime);
@@ -84,7 +90,16 @@ impl Run {
             register(&context, name, &path).await?;
         }
         let span = span(&context, SPAN).await?;
-        Ok(Self { context, span })
+        Ok(Self {
+            context,
+            memory,
+            span,
+        })
+    }
+
+    /// The most bytes that the queries have used at once so far, as far as DataFusion counts them.
+    pub fn peak_memory(&self) -> u64 {
+        self.memory.max_reserved() as u64
     }
 
     /// Whether some files of the run only begin after the others have ended.

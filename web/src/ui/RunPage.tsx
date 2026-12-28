@@ -1,10 +1,16 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
 
-import { campaignQuery, runQuery, whatIsMissing } from "../api/queries";
+import { analysisQuery, campaignQuery, runQuery, whatIsMissing } from "../api/queries";
+import type { AnalysisResult } from "../generated/analysis/AnalysisResult";
 import { fill, text } from "../text/en";
 import { LOADING_WAITS } from "../theme/times";
 import { AboutRun } from "./AboutRun";
+import { AgainstBaseline } from "./AgainstBaseline";
+import { AnalysisState } from "./AnalysisState";
 import { BoardLink } from "./BoardLink";
+import { boxLook } from "./box";
+import { CampaignSla } from "./CampaignSla";
 import { CantShow } from "./CantShow";
 import { DropArea } from "./DropArea";
 import { GuessedForYou } from "./GuessedForYou";
@@ -12,12 +18,40 @@ import { LoadingScreen } from "./LoadingScreen";
 import { PageTitle } from "./PageTitle";
 import { NoFiles, RunFiles, useAddFiles, useNotTaken } from "./RunFiles";
 import { aboutRun, runName } from "./runName";
+import { RunResults } from "./RunResults";
 import { ScriptState } from "./ScriptState";
+import { SlaBars } from "./SlaBars";
 import { useKeptFocus } from "./useKeptFocus";
+import { useMovedEdges } from "./useMovedEdges";
 
 const words = text.runs;
 
-/** A run with its files: dropping them, watching them being read, and saying what was guessed. */
+/** The numbers of each action while there is no verdict that shows them. */
+function Actions({ result }: { result: AnalysisResult }) {
+  const isByLabel = result.grouped_by === "label";
+  return (
+    <section aria-labelledby="actions" className={`flex flex-col gap-3 ${boxLook}`}>
+      <h2 id="actions" className="title text-xl">
+        {isByLabel ? text.results.sla.labels : text.results.sla.actions}
+      </h2>
+      <SlaBars result={result} />
+    </section>
+  );
+}
+
+/** Someone else's new limits come with a new result, so the campaign is asked for again. */
+function useNewLimits(campaign: string | undefined, result: AnalysisResult | null | undefined) {
+  const queries = useQueryClient();
+  const before = useRef(result);
+  useEffect(() => {
+    const isNew = before.current !== undefined && result !== before.current;
+    before.current = result;
+    if (isNew && campaign) void queries.invalidateQueries(campaignQuery(campaign));
+  }, [queries, campaign, result]);
+}
+
+/** A run with its files and its numbers: dropping files, watching them being read and analyzed, and
+ *  saying what was guessed. */
 export function RunPage({ run: id }: { run: string }) {
   useKeptFocus();
   const found = useQuery(runQuery(id));
@@ -25,15 +59,27 @@ export function RunPage({ run: id }: { run: string }) {
     ...campaignQuery(found.data?.run.campaign ?? ""),
     enabled: found.data !== undefined,
   });
+  const asked = found.data?.script;
+  const waitsForScript = asked?.state === "refused" && asked.refusal?.code === "choose_main";
+  const analysis = useQuery(analysisQuery(id, waitsForScript));
+  useNewLimits(found.data?.run.campaign, analysis.data?.result);
+  const compared = analysis.data?.result?.judged?.against;
+  // The page also works without its name.
+  const baseline = useQuery({
+    ...runQuery(compared?.baseline ?? ""),
+    enabled: Boolean(compared),
+  });
+  const { result, edges } = useMovedEdges(id, analysis.data);
   const files = found.data?.files ?? [];
   const add = useAddFiles(id, files);
   const notTaken = useNotTaken(id);
-  const broken = whatIsMissing(found, campaign);
+  const broken = whatIsMissing(found, campaign, analysis);
   if (broken) return <CantShow title={words.brokenOne} what={broken} />;
-  if (!found.data || !campaign.data)
+  if (!found.data || !campaign.data || !analysis.data)
     return <LoadingScreen now={words.loadingOne} wait={LOADING_WAITS} />;
   const { run, script } = found.data;
   const name = runName(run);
+  const isJudged = (result?.judged?.verdicts.verdicts.length ?? 0) > 0;
   const empty = files.length === 0 && notTaken.length === 0;
   return (
     <DropArea onFiles={add} className="min-h-dvh">
@@ -52,6 +98,30 @@ export function RunPage({ run: id }: { run: string }) {
           </div>
           <div className="flex min-w-0 flex-col gap-6 lg:col-span-3">
             {script ? <ScriptState run={id} script={script} files={files} /> : null}
+            <AnalysisState
+              analysis={analysis.data}
+              hasLimits={campaign.data.sla?.confirmed ?? false}
+              waitsForScript={waitsForScript}
+              hasResults={files.some((file) => file.kind === "jtl" && !file.left_out)}
+            />
+            <RunResults
+              result={result}
+              {...(edges ? { edges } : {})}
+              limits={
+                <CampaignSla campaign={campaign.data}>
+                  {result && isJudged ? <SlaBars result={result} /> : null}
+                </CampaignSla>
+              }
+            >
+              {result && compared ? (
+                <AgainstBaseline
+                  result={result}
+                  compared={compared}
+                  baseline={baseline.data ? runName(baseline.data.run) : null}
+                />
+              ) : null}
+              {result && !isJudged ? <Actions result={result} /> : null}
+            </RunResults>
             <AboutRun run={run} files={files} />
             <GuessedForYou files={files} />
           </div>

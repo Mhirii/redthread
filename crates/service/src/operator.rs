@@ -4,15 +4,18 @@
 use std::sync::Arc;
 
 use jiff::SignedDuration;
+use redthread_analysis::CALCULATION;
 use redthread_core::{Role, UserId, WorkspaceId, clean_name};
 use redthread_storage::queue::Jobs;
 use redthread_storage::{
-    MatchingId, NewAccountError, Objects, ReadingId, StorageError, Store, WorkspaceError,
+    AnalysisId, MatchingId, NewAccountError, Objects, ReadingId, StorageError, Store,
+    WorkspaceError,
 };
 
 use tokio::sync::watch;
 
 use crate::ServiceError;
+use crate::analyzing::Queries;
 use crate::auth::{ATTEMPT_LIMITS, normalise};
 use crate::password::{Hasher, WeakPassword, check_strength};
 use crate::reading::Reading;
@@ -137,6 +140,7 @@ pub struct WorkerJobs {
     /// How long an upload can wait for its next part.
     pub upload_retention: SignedDuration,
     pub reading: Reading,
+    pub queries: Queries,
     /// Turns true when this worker has to stop.
     pub stop: watch::Receiver<bool>,
 }
@@ -152,7 +156,8 @@ impl Jobs for WorkerJobs {
             .delete_attempts_older_than(ATTEMPT_LIMITS.window)
             .await?;
         let uploads = self.delete_abandoned_uploads().await?;
-        tracing::info!(sessions, attempts, uploads, "cleaned up");
+        let analyses = self.store.ask_missing_analyses(CALCULATION).await?;
+        tracing::info!(sessions, attempts, uploads, analyses, "cleaned up");
         Ok(())
     }
 
@@ -162,6 +167,10 @@ impl Jobs for WorkerJobs {
 
     async fn match_script(&self, id: MatchingId) -> Result<(), StorageError> {
         self.match_run(id).await
+    }
+
+    async fn analyze_run(&self, id: AnalysisId) -> Result<(), StorageError> {
+        self.analyze(id).await
     }
 }
 

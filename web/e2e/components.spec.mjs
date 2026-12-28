@@ -19,7 +19,7 @@ test("no state has an accessibility problem", async ({ page }) => {
 });
 
 // One part at a time, because the rest of the page is checked above.
-for (const name of ["Asking", "Reviewing", "Reconcile", "SlaBox"]) {
+for (const name of ["Asking", "Reviewing", "Reconcile", "RunResults", "SlaBox"]) {
   test(`every state of ${name} is accessible`, async ({ page }) => {
     const states = part(page, name).getByRole("group").first().getByRole("button");
     for (const state of await states.all()) {

@@ -43,5 +43,8 @@ export const LIVE_TRIES = 3_000;
 /** How often a page asks how far the reading of its files is. */
 export const PROGRESS_ASKS = 2_000;
 
+/** How often a page asks whether a finished analysis is still the last one. */
+export const RESULT_ASKS = 10_000;
+
 /** How often the board asks how far the AI is, while it works. */
 export const WORK_LOOKS = 1_000;

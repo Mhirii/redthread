@@ -4,8 +4,8 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::{Extension, Json};
 use jiff::Timestamp;
-use redthread_core::{CampaignId, ProjectId, Role, RunId, RunKind, WorkspaceId};
-use redthread_service::AuthContext;
+use redthread_core::{CampaignId, ProjectId, Role, RunId, RunKind, Slas, WorkspaceId};
+use redthread_service::{AuthContext, SlaError};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -58,6 +58,18 @@ pub(crate) struct Campaign {
     #[ts(type = "string")]
     project: ProjectId,
     name: String,
+    /// Null without limits, and for a viewer.
+    sla: Option<CampaignSla>,
+}
+
+#[derive(Serialize, TS)]
+pub(crate) struct CampaignSla {
+    #[ts(type = "import(\"./analysis/Slas\").Slas")]
+    rules: Slas,
+    /// Whether a person said that they fit. Until then they count as not set.
+    confirmed: bool,
+    /// The campaign they were copied from, until a person confirms them.
+    from: Option<String>,
 }
 
 impl From<redthread_service::Campaign> for Campaign {
@@ -66,6 +78,11 @@ impl From<redthread_service::Campaign> for Campaign {
             id: found.id,
             project: found.project,
             name: found.name,
+            sla: found.sla.map(|sla| CampaignSla {
+                rules: sla.rules,
+                confirmed: sla.confirmed,
+                from: sla.from,
+            }),
         }
     }
 }
@@ -131,6 +148,54 @@ pub(crate) struct DescribeRun {
     #[serde(deserialize_with = "Option::deserialize")]
     #[ts(type = r#""baseline" | "load" | "stress" | "scalability" | "other" | null"#)]
     kind: Option<RunKind>,
+}
+
+#[derive(Deserialize, TS)]
+pub(crate) struct SlaFile {
+    text: String,
+}
+
+/// What is in a YAML file with limits, or why it can't be used.
+#[derive(Serialize, TS)]
+#[serde(tag = "code", rename_all = "snake_case")]
+pub(crate) enum ReadSla {
+    Read {
+        #[ts(type = "import(\"./analysis/Slas\").Slas")]
+        rules: Slas,
+    },
+    // It isn't YAML, or has other parts than `default` and `overrides`.
+    NotUnderstood {
+        #[ts(type = "number")]
+        line: u64,
+    },
+    UnknownLimit {
+        #[ts(type = "number")]
+        line: u64,
+        name: String,
+    },
+    NotATime {
+        #[ts(type = "number")]
+        line: u64,
+        name: String,
+    },
+    NotAShare {
+        #[ts(type = "number")]
+        line: u64,
+    },
+    NoLimit,
+}
+
+impl From<std::result::Result<Slas, SlaError>> for ReadSla {
+    fn from(found: std::result::Result<Slas, SlaError>) -> Self {
+        match found {
+            Ok(rules) => Self::Read { rules },
+            Err(SlaError::Yaml { line, .. }) => Self::NotUnderstood { line },
+            Err(SlaError::UnknownMetric { line, name }) => Self::UnknownLimit { line, name },
+            Err(SlaError::NoTime { line, name }) => Self::NotATime { line, name },
+            Err(SlaError::NoShare { line }) => Self::NotAShare { line },
+            Err(SlaError::Empty) => Self::NoLimit,
+        }
+    }
 }
 
 pub(crate) async fn projects(
@@ -229,6 +294,30 @@ pub(crate) async fn rename_campaign(
         .rename_campaign(&context, campaign, &body.name)
         .await?;
     Ok(Json(renamed.into()))
+}
+
+pub(crate) async fn set_sla(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+    Path(campaign): Path<String>,
+    body: Body<Slas>,
+) -> Result<Json<Campaign>> {
+    let campaign = id(&campaign)?;
+    let body = read(body)?;
+    let changed = state.service.set_sla(&context, campaign, &body).await?;
+    Ok(Json(changed.into()))
+}
+
+pub(crate) async fn read_sla(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+    Path(campaign): Path<String>,
+    body: Body<SlaFile>,
+) -> Result<Json<ReadSla>> {
+    let campaign = id(&campaign)?;
+    let body = read(body)?;
+    let found = state.service.read_sla(&context, campaign, &body.text);
+    Ok(Json(found.await?.into()))
 }
 
 pub(crate) async fn runs(

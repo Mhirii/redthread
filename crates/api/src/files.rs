@@ -12,9 +12,11 @@ use futures_util::StreamExt;
 use futures_util::stream::try_unfold;
 use redthread_core::{
     FileId, FileKind, PART_SIZE, ReadOutcome, ReadSettings, ReadingState, RunId, ScriptRefusal,
+    Timestamp,
 };
 use redthread_service::{AuthContext, Download, ServiceError};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use ts_rs::TS;
 
 use crate::AppState;
@@ -135,6 +137,20 @@ pub(crate) struct RunScript {
     /// Why there is no answer.
     #[ts(type = "import(\"./script/ScriptRefusal\").ScriptRefusal | null")]
     refusal: Option<ScriptRefusal>,
+}
+
+/// What `/api/runs/{id}/analysis` says.
+#[derive(Serialize, TS)]
+pub(crate) struct RunAnalysis {
+    /// Null when the run has no results.
+    state: Option<RunFileState>,
+    /// The last one, also while a newer one is worked out.
+    #[ts(type = "import(\"./analysis/AnalysisResult\").AnalysisResult | null")]
+    result: Option<Value>,
+    /// Where a person moved the edges between the phases, for the files and settings there are now.
+    /// While a newer result is worked out, the last one can still be without them.
+    #[ts(type = "Array<import(\"./analysis/Timestamp\").Timestamp> | null")]
+    edges: Option<Vec<Timestamp>>,
 }
 
 #[derive(Deserialize, TS)]
@@ -314,6 +330,20 @@ pub(crate) async fn script(
         (header::CONTENT_LENGTH, HeaderValue::from(results.size)),
     ];
     Ok((headers, content(results)).into_response())
+}
+
+pub(crate) async fn analysis(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+    Path(run): Path<String>,
+) -> Result<Json<RunAnalysis>> {
+    let run = id(&run)?;
+    let found = state.service.analysis(&context, run).await?;
+    Ok(Json(RunAnalysis {
+        state: found.state.map(RunFileState::from),
+        result: found.result,
+        edges: found.edges,
+    }))
 }
 
 fn content(download: Download) -> Stream {

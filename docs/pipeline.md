@@ -51,6 +51,28 @@ Try hard first, then fail clearly.
 - **Several results** are added up. Labels lose their tokens first, so `/x?token=a` and `/x?token=b` become one.
 - The answer is one file in S3. The one before stays available until the next is ready.
 
+**Analysis of a run**
+
+- One job per run, after its files are read and its script is matched, and again whenever one of these changes. It stores the rows as Parquet, then phases, figures, and users and p90 for every 10 s of the main action: the one that breaks its limit most, or else the user action with the most samples.
+- The result also says how each element is called, and how many failures of each go back to a request outside it or to an outage.
+- With confirmed SLAs, the result also has the verdict, the incidents with their consequences, and the comparison with the baseline. Without them, it stops after the figures.
+- What starts it again, in the same transaction as the change:
+
+  | What changed | Which runs | Rows again |
+  |---|---|---|
+  | Files, their settings, the main script, a label or dependency that a person corrected | This one | Yes |
+  | The SLAs | All of the campaign that have results | No, unless they are just being written |
+  | Another run is the baseline, or none | All of the campaign that have results | No |
+  | An edge between two phases, moved by a person or put back | This one | No |
+  | The time that confirmed cards leave out, also by an undo | The one the time is in | No |
+  | New figures, moved phases, other time left out or another script of the baseline, once its own analysis is done | All others of the campaign that have results | No |
+  | Our calculation, after an update. An hourly job looks for results of an older version, and for runs with results that were read and never analyzed. It leaves alone what failed. | Those | Yes |
+
+- New SLAs analyze each run once. The baseline then gives the same figures as before, so it asks for no other run.
+- New SLAs, another baseline, moved phases and time that is left out only need the stored rows, and the cascades stored next to them. If these are gone or were written by an older calculation, the results are read again.
+- Without a script, or with one that can't be used, rows are grouped by label, and the result says so. SLAs name what is in the script, so without one they aren't checked. With two possible main scripts, it waits for the choice.
+- A late result is dropped, and rows and results that nothing needs are deleted. Tries and waits are those of a file.
+
 **Hostile files**
 
 Anything uploaded or typed may be an attack.
@@ -112,10 +134,11 @@ Tools disagree on percentiles, and people will compare. The method is a setting 
 - A limit may be reached, not passed. With fewer than 20 samples, the answer is "too few to say".
 - The verdict is for the whole run, with each phase next to it.
 - Metrics: average, p90 and error rate by default; p95 and other percentiles optional.
-- **Required before analysis.** There are no built-in values. Files are parsed right away, but SLA checks and detection wait until SLAs are set.
-- Ask once, not at every upload: SLAs are set on the campaign and apply to all its runs. A new campaign starts with those of the project's last one, to confirm or change.
+- **Required for a verdict.** There are no built-in values. Files are parsed and phases and figures are shown right away, but SLA checks and detection wait until SLAs are set.
+- Ask once, not at every upload: SLAs are set on the campaign and apply to all its runs. One limit is enough, and what has none isn't checked.
+- A new campaign starts with a copy from the project's newest campaign with confirmed SLAs, and shows its name. **Until a person saves the copy, it counts as not set**, and no other campaign copies it.
 - Through MCP, `set_sla` does the same, and a run without SLAs returns a clear error saying so.
-- Set in the UI, or in a YAML file:
+- Set in the UI. A YAML file can fill in the form, and nothing is saved until a person does. A wrong file changes nothing, and the answer names the line:
 
 ```yaml
 default:
@@ -132,12 +155,17 @@ The numbers above are only examples.
 
 **Phases of a run**
 
-Nothing is excluded. Some problems only show during ramp-up: cold caches, slow autoscaling, connection storms.
+Nothing is excluded, except time that a person leaves out. Some problems only show during ramp-up: cold caches, slow autoscaling, connection storms.
 
 - A **level** is 60 s or more in which the users change by at most 1% of the peak. It goes on while no more than 5% of its users are lost, because threads die. Three or more in a row that each rise by less than 5% of the peak are a slow climb, and only the last counts.
 - The phases of a run are the ramp-up before the first level, each level, each climb between two, and the ramp-down after the last. If the users still rise after it, that is a climb too. One level is called steady load, several are steps. Without a level, the time from the first to the last 95% of the peak counts as one.
 - The load of the main thread groups in the JMX gives them, checked against the active threads in the JTL. If the threads are more than 30 s off plan, they win and the output says so. Without a usable plan, they decide alone. That is so when a property sets the load, when loops end the test, or when the groups run one after the other. Without either, the run is one phase.
-- Phases start and end on whole buckets of 10 s. A ramp-up or ramp-down of a single one joins the level next to it. They don't leave gaps, and the user can drag the boundaries on a chart.
+- Phases start and end on whole buckets of 10 s. A ramp-up or ramp-down of a single one joins the level next to it. They don't leave gaps.
+- **A person can move the edges between them,** in steps of 10 s. Every phase keeps 10 s or more, and their kinds, their number and the ends of the run stay. Users, figures, verdicts, detection and the comparison then go by the moved edges. The result also keeps the guess, for the way back.
+- Moved edges belong to the files that count, with their settings and the main script. When these change, the guess counts again and the result says so. When they are the same again, the edges count again. They are also set aside when a corrected label or dependency gives other kinds of phases.
+- Edges are only taken for the guess of the last result, and not while a newer guess is on its way.
+- **Time left out of the numbers** comes from confirmed cards that aren't private ([domain.md](domain.md)). Figures, verdicts and what differs from the baseline go without each bucket of 10 s that it touches, and so does the time they are divided by. The ramp-up always counts, so a window that reaches into it is cut there.
+- **Detection still sees everything,** also of the baseline, and whether an incident breaks a limit goes by all of the run too. Otherwise the symptom that explains the window would vanish. The chart keeps its lines too. The result says which time was really left out.
 - Detection runs on every phase. Symptoms say which phase they belong to.
 - The SLA verdict covers the whole run, with the result per phase next to it. If steady load passes and ramp-up fails, the report says exactly that.
 - Never compare phases as if they were the same. Ramp-up is compared with the baseline's ramp-up.
@@ -156,10 +184,12 @@ One detector finds spikes, bursts and change points, in fixed windows of 30 s. I
 |---|---|
 | Median of the samples that worked, per request and user action | 1.5 times normal, and 5 MAD and 50 ms above it. A window needs 10 samples, so it widens to 60 or 120 s, for the whole run or only where the request gets rare. |
 | Their p90 | Twice normal, and 5 MAD and 50 ms above it. A window needs 20 samples. |
-| Errors, without those that go back to another failure | 3 failures and 1%, and either 3 times normal or 20 points above it |
+| Errors, without those that go back to another failure | 3 failures and 1%, and either 3 times normal or 20 points above it. A request that never has 3 failures in 30 s gets windows of 60 or 120 s. |
 | Requests per active thread, per thread group | 30% below normal, on levels only. Windows in which most requests fail don't count. |
 | SLA | One window of 60 s over the limit, with 30 samples, and 3 failures for an error limit. Two others in a row end it. |
 
+- A response time or error limit that is broken over a **whole level**, by the verdict of its phase, is an incident even when no window shows it: what is always slow has itself as normal, and what runs rarely has too few samples in a window. There is one per user action, and levels in a row are one. It is left out when an incident already has such a sign for the user action in that level, or for what is inside it and is behind at least half. An error limit needs 3 failures that don't go back to something outside.
+- **Cut off:** when at least 20 failures of a request in an incident, and at least half of them, took the same time within 1%, and that is 1 s or more, the incident says after how long.
 - An outage in which no request alone has enough failures is an incident too.
 - In ramp-down only errors and SLAs count, because everything else changes there anyway.
 - A user action that the end of the test cuts off is left out. JMeter may count its pauses as response time.
@@ -168,13 +198,16 @@ One detector finds spikes, bursts and change points, in fixed windows of 30 s. I
 
 - A response time that is out of line while there are over 10% more users than at its best is a note, "rises with users". It is an incident when it is also out of line for windows with as many users, 10% more or fewer, or when a limit breaks or errors rise.
 - A step that is 1.5 times and 50 ms slower than the one before is a note too, "slower than the step before". Without over 10% more users, or when it is over in a later step with as many, it is an incident.
-- What begins while users are added and ends before all of them are there is a **warm-up**. What is still there then is a **break**, given with the users at its start, and it recovers when it ends before the step does. A warm-up of response times alone is a note. A broken limit alone doesn't say with how many users it began, because its first window needs too many samples.
+- What begins while users are added and ends before all of them are there is a **warm-up**. What is still there then is a **break**, given with the users at its start, and it recovers when it ends before the step does. A warm-up of response times alone is a note. A broken limit alone doesn't say with how many users it began, because its first window needs too many samples. Neither does what begins before the first answer, because only answers say how many users there are.
 - What an incident lists isn't in a note for the same time.
 
 **Against the baseline**
 
+- The baseline is the run of the type "baseline" with the lowest number in the campaign. It is compared with nothing itself. Without one, or as long as it has no figures, nothing is compared. A run without a script is compared with nothing either. The result says which run was used.
+- `redthread analyze` takes the run that `--baseline` names.
 - Each phase is compared with the same one of the baseline: the first ramp-up with the first ramp-up, the second step with the second step. Elements are matched by the names from the thread group down, because an `ElementId` changes with every edit of the script.
 - Worse is a median that is 20% and 20 ms slower, or an error rate one point higher, with 200 samples on both sides. Each worse phase is one incident.
+- Better is the same the other way round: the baseline would be worse than this run. It is listed, and is no incident.
 - The output says how many requests and user actions could be compared, and which phases couldn't.
 - When the peak users differ by over 10%, the comparison is only for information. The output also says when the scripts differ.
 
@@ -183,6 +216,7 @@ One detector finds spikes, bursts and change points, in fixed windows of 30 s. I
 - The error limit of a user action goes with the failing request in it that explains at least half. It joins nothing and is no incident beside it. Without such a sign, the limit is the incident, and each request with a fifth of the failures is named with it.
 - The worst sign names the incident: errors, then SLA, latency, throughput.
 - Up to 2 minutes is a spike, longer is a burst, and until the end of its phase is a shift. The end of a ramp-up or climb doesn't count, unless the run ends there.
+- An incident breaks a limit of the run only when one of its elements also breaks it in the time of the incident: by a sign for the limit, by its error rate in that time, or by the verdict of a phase inside it.
 - First come incidents behind a broken limit of the run, then those that break one for a while, then the rest, each by affected samples.
 
 ## Traps that compile and still give wrong results

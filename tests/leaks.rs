@@ -167,6 +167,8 @@ impl Hidden {
                 "/api/workspaces/{id}" | "/api/workspaces/{id}/projects" => vec![&workspace],
                 "/api/projects/{id}" | "/api/projects/{id}/campaigns" => vec![&project],
                 "/api/campaigns/{id}"
+                | "/api/campaigns/{id}/sla"
+                | "/api/campaigns/{id}/sla/read"
                 | "/api/campaigns/{id}/runs"
                 | "/api/campaigns/{id}/board"
                 | "/api/campaigns/{id}/board/changes"
@@ -176,6 +178,8 @@ impl Hidden {
                 | "/api/campaigns/{id}/board/cards/{card}/history" => vec![campaign],
                 "/api/runs/{id}"
                 | "/api/runs/{id}/files"
+                | "/api/runs/{id}/analysis"
+                | "/api/runs/{id}/phases"
                 | "/api/runs/{id}/script"
                 | "/api/runs/{id}/script/labels"
                 | "/api/runs/{id}/script/dependencies" => vec![&self.run, shown],

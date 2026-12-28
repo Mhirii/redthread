@@ -1,9 +1,15 @@
 /* What every run of the made-up campaign measured, for its report. The chart is made from the
    numbers of the table, so both say the same. */
-import { against } from "../../ui/measured";
-import type { ResultRow, RunReport, View } from "../report";
-import type { Action, Sla } from "../results";
-import { newRun } from "./newRun";
+import type { ResultRow, RunReport, Sla, View } from "../report";
+
+type Action = {
+  name: string;
+  average: number;
+  p90: number;
+  failed: number;
+  /** Where this one has a limit of its own. */
+  own?: Partial<Sla>;
+};
 
 const MINUTE = 60_000;
 const POINTS = 121;
@@ -245,7 +251,17 @@ const count = (value: number) => value.toLocaleString("en-US");
 export const inSeconds = (millis: number) => `${(millis / 1000).toFixed(1)} s`;
 
 /** The page of the last run shows the same numbers. */
-const last = newRun(false).actions;
+const last: Action[] = [
+  { name: "Login", average: 310, p90: 820, failed: 0.009 },
+  { name: "Search", average: 1_600, p90: 3_300, failed: 0.002 },
+  { name: "Add to cart", average: 420, p90: 940, failed: 0.001 },
+  { name: "Checkout", average: 560, p90: 1_200, failed: 0.002 },
+  { name: "Payment", average: 480, p90: 1_000, failed: 0.003 },
+  { name: "Refund", average: 1_400, p90: 2_900, failed: 0.004 },
+  { name: EXPORT, average: 3_100, p90: 6_000, failed: 0, own: EXPORT_LIMITS },
+];
+
+const LIMITS = ["p90", "average", "failed"] as const;
 
 function actionOf(name: string, run: number): Action {
   const known = last.find((action) => action.name === name);
@@ -263,7 +279,8 @@ function rowOf(action: Action, requests: number): ResultRow {
   // The script gives up on an export after 30 s.
   const most = name === EXPORT ? 30_000 : Infinity;
   const [p95, p99] = [Math.min(most, p90 * 1.24), Math.min(most, p90 * 1.83)];
-  const { broken } = against(action, SLA);
+  const limits = { ...SLA, ...action.own };
+  const broken = LIMITS.filter((limit) => action[limit] > limits[limit]);
   return { name, sum: false, requests, failed, average, p90, p95, p99, broken };
 }
 

@@ -33,7 +33,7 @@ import { Asking, Reconciling, Reviewing, Suggested } from "./suggestions";
 import { Adding, Bar, Cards, Problems, Said, SmallParts, Threads } from "./board";
 import { Slides, Ticking } from "./client";
 import { Paragraphs, Picking } from "./report";
-import { Charts, Slas } from "./results";
+import { Charts, Results, Slas } from "./results";
 import { FileRows, Guesses, Scripts } from "./run";
 import { Tree, WhatWasRead } from "./script";
 
@@ -349,6 +349,9 @@ function Gallery() {
       </Part>
       <Part name="RunChart, RunTimeline and Stats">
         <Charts />
+      </Part>
+      <Part name="RunResults">
+        <Results />
       </Part>
       <Part name="SlaBox">
         <Slas />

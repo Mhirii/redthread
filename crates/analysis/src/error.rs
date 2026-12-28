@@ -17,3 +17,20 @@ pub enum Error {
     #[error("the file {0} isn't one of ours")]
     NotOurs(&'static str),
 }
+
+impl Error {
+    /// What went wrong, without anything from the data, so that it can be logged.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            Self::Read(_) => "the results can't be read",
+            Self::Write(_) | Self::Columns(_) => "the rows can't be written",
+            Self::Query(error) => match error.find_root() {
+                DataFusionError::ResourcesExhausted(_) => {
+                    "a query needs more memory or disk than it may use"
+                }
+                _ => "a query failed",
+            },
+            Self::Unreadable(..) | Self::NotOurs(_) => "the rows can't be read again",
+        }
+    }
+}

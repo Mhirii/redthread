@@ -195,7 +195,7 @@ pub struct Measured {
     pub per_run: Vec<(RunId, Amount)>,
 }
 
-/// Results that can't be trusted. Counts only while the card is confirmed.
+/// Results that can't be trusted. Counts only while the card is confirmed and not private.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct LeftOut {

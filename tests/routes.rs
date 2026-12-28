@@ -75,6 +75,10 @@ async fn closed_routes_show_nothing_of_another_workspace(
     let session = sessions[0]["id"].as_str().unwrap().to_owned();
     let name = json!({ "name": "victim's own" });
     let about_run = json!({ "name": "victim's own", "kind": "load" });
+    let limits = json!({
+        "default": { "average": 1, "percentiles": {}, "error_rate": null }, "overrides": {}
+    });
+    let yaml = json!({ "text": "default: { avg_ms: 1 }" });
     let mut create = async |path: String, body: &Value| {
         let reply = victim.send("POST", &path, Some(body.clone())).await;
         reply.json()["id"].as_str().unwrap().to_owned()
@@ -113,6 +117,12 @@ async fn closed_routes_show_nothing_of_another_workspace(
             ("PUT", "/api/campaigns/{id}") => {
                 same_as_unknown(&mut intruder, &method, path, &campaign, Some(&name)).await;
             }
+            ("PUT", "/api/campaigns/{id}/sla") => {
+                same_as_unknown(&mut intruder, &method, path, &campaign, Some(&limits)).await;
+            }
+            ("POST", "/api/campaigns/{id}/sla/read") => {
+                same_as_unknown(&mut intruder, &method, path, &campaign, Some(&yaml)).await;
+            }
             ("POST", "/api/campaigns/{id}/runs") => {
                 same_as_unknown(&mut intruder, &method, path, &campaign, Some(&about_run)).await;
             }
@@ -131,7 +141,14 @@ async fn closed_routes_show_nothing_of_another_workspace(
                 let path = path.replace("{number}", "1");
                 same_as_unknown(&mut intruder, &method, &path, &file, None).await;
             }
-            ("GET", "/api/runs/{id}/script") => {
+            ("GET", "/api/runs/{id}/script" | "/api/runs/{id}/analysis") => {
+                same_as_unknown(&mut intruder, &method, path, &run, None).await;
+            }
+            ("PUT", "/api/runs/{id}/phases") => {
+                let body = json!({ "edges": [0], "guess": [] });
+                same_as_unknown(&mut intruder, &method, path, &run, Some(&body)).await;
+            }
+            ("DELETE", "/api/runs/{id}/phases") => {
                 same_as_unknown(&mut intruder, &method, path, &run, None).await;
             }
             ("PUT", "/api/runs/{id}/script/labels") => {

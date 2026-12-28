@@ -12,14 +12,19 @@ import type { FileSettings } from "../generated/FileSettings";
 import type { ListedRun } from "../generated/ListedRun";
 import type { LoginRequest } from "../generated/LoginRequest";
 import type { Me } from "../generated/Me";
+import type { MovedEdges } from "../generated/analysis/MovedEdges";
 import type { NewName } from "../generated/NewName";
 import type { NewUpload } from "../generated/NewUpload";
 import type { Project } from "../generated/Project";
+import type { ReadSla } from "../generated/ReadSla";
 import type { Run } from "../generated/Run";
+import type { RunAnalysis } from "../generated/RunAnalysis";
 import type { RunFile } from "../generated/RunFile";
 import type { RunWithFiles } from "../generated/RunWithFiles";
 import type { ScriptResults } from "../generated/script/ScriptResults";
 import type { Session } from "../generated/Session";
+import type { SlaFile } from "../generated/SlaFile";
+import type { Slas } from "../generated/analysis/Slas";
 import type { StepOnBoard } from "../generated/StepOnBoard";
 import type { Stepped } from "../generated/Stepped";
 import type { Workspace } from "../generated/Workspace";
@@ -37,6 +42,17 @@ const whole = ({ guesses, chosen, dependencies, ...others }: ScriptResults): Scr
   guesses: guesses ?? [],
   chosen: chosen ?? [],
   dependencies: dependencies.map((one) => ({ ...one, said: one.said ?? null })),
+});
+
+/** The same for results from before the edges of the phases could be moved, or time left out. */
+const withAll = ({ result, ...others }: RunAnalysis): RunAnalysis => ({
+  ...others,
+  result: result && {
+    ...result,
+    edges: result.edges ?? "guessed",
+    guess: result.guess ?? result.phases.map(({ phase }) => phase),
+    left_out: result.left_out ?? [],
+  },
 });
 
 export function createApi(client: Client) {
@@ -63,11 +79,22 @@ export function createApi(client: Client) {
       read<Campaign>(await client("POST", `/api/projects/${of(project)}/campaigns`, { name })),
     renameCampaign: async (id: string, name: string) =>
       read<Campaign>(await client("PUT", `/api/campaigns/${of(id)}`, { name } satisfies NewName)),
+    saveSla: async (campaign: string, body: Slas) =>
+      read<Campaign>(await client("PUT", `/api/campaigns/${of(campaign)}/sla`, body)),
+    /** Saves nothing. */
+    readSla: async (campaign: string, body: SlaFile) =>
+      read<ReadSla>(await client("POST", `/api/campaigns/${of(campaign)}/sla/read`, body)),
     runs: async (campaign: string) =>
       read<ListedRun[]>(await client("GET", `/api/campaigns/${of(campaign)}/runs`)),
     run: async (id: string) => read<RunWithFiles>(await client("GET", `/api/runs/${of(id)}`)),
     createRun: async (campaign: string, body: DescribeRun) =>
       read<Run>(await client("POST", `/api/campaigns/${of(campaign)}/runs`, body)),
+    analysis: async (run: string) =>
+      withAll(await read<RunAnalysis>(await client("GET", `/api/runs/${of(run)}/analysis`))),
+    movePhases: (run: string, body: MovedEdges) =>
+      client("PUT", `/api/runs/${of(run)}/phases`, body),
+    /** Goes back to the guess. */
+    resetPhases: (run: string) => client("DELETE", `/api/runs/${of(run)}/phases`),
     describeRun: (id: string, body: DescribeRun) => client("PUT", `/api/runs/${of(id)}`, body),
     script: async (run: string) =>
       whole(await read<ScriptResults>(await client("GET", `/api/runs/${of(run)}/script`))),

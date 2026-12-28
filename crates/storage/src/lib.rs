@@ -1,6 +1,7 @@
 //! Postgres, S3, the job queue and migrations.
 
 mod accounts;
+mod analyses;
 mod attempts;
 mod board;
 mod campaigns;
@@ -9,6 +10,7 @@ mod files;
 mod live;
 mod messages;
 mod objects;
+mod phases;
 mod projects;
 pub mod queue;
 mod reading;
@@ -23,6 +25,9 @@ use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 
 pub use accounts::{Account, NewAccountError};
+pub use analyses::{
+    Analysis, AnalysisId, AnalysisKeys, AnalysisState, Baseline, FinishedAnalysis, StoredRows,
+};
 pub use attempts::{AttemptId, AttemptLimits};
 pub use board::OpenBoard;
 pub use bytes::Bytes;
@@ -31,6 +36,7 @@ pub use corrections::Corrections;
 pub use files::{AbandonedFile, FileRow, NewFile};
 pub use live::News;
 pub use objects::{ObjectError, ObjectWork, Objects};
+pub use phases::StoredEdges;
 pub use projects::{NewProjectError, ProjectRow};
 pub use reading::{FinishedReading, ReadingId, ReadingRow};
 pub use s3::{BadS3Settings, S3, S3Settings};

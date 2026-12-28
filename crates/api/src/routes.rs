@@ -4,12 +4,12 @@ use axum::extract::{DefaultBodyLimit, FromRef, Request, State};
 use axum::http::Method;
 use axum::middleware::Next;
 use axum::response::Response;
-use axum::routing::{MethodRouter, get, post, put};
+use axum::routing::{MethodRouter, delete, get, post, put};
 use axum_extra::extract::CookieJar;
 use redthread_service::Health;
 
 use crate::error::ApiError;
-use crate::{AppState, board, campaigns, cookies, corrections, files, frontend, handlers};
+use crate::{AppState, board, campaigns, cookies, corrections, files, frontend, handlers, phases};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Access {
@@ -104,6 +104,16 @@ pub(crate) fn routes() -> Vec<Route<AppState>> {
             put(campaigns::rename_campaign),
         ),
         closed(
+            Method::PUT,
+            "/api/campaigns/{id}/sla",
+            put(campaigns::set_sla),
+        ),
+        closed(
+            Method::POST,
+            "/api/campaigns/{id}/sla/read",
+            post(campaigns::read_sla),
+        ),
+        closed(
             Method::GET,
             "/api/campaigns/{id}/runs",
             get(campaigns::runs),
@@ -172,6 +182,17 @@ pub(crate) fn routes() -> Vec<Route<AppState>> {
             put(files::set_read_settings),
         ),
         closed(Method::GET, "/api/runs/{id}/script", get(files::script)),
+        closed(Method::GET, "/api/runs/{id}/analysis", get(files::analysis)),
+        closed(
+            Method::PUT,
+            "/api/runs/{id}/phases",
+            put(phases::move_phases),
+        ),
+        closed(
+            Method::DELETE,
+            "/api/runs/{id}/phases",
+            delete(phases::reset_phases),
+        ),
         closed(
             Method::PUT,
             "/api/runs/{id}/script/labels",

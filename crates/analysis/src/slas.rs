@@ -9,6 +9,7 @@ use redthread_core::{
 };
 use redthread_script::Script;
 use serde::Deserialize;
+use serde_saphyr::Spanned;
 
 use crate::{Error, Method, Run};
 
@@ -17,16 +18,18 @@ const FEWEST_SAMPLES: u64 = 20;
 
 #[derive(Debug, thiserror::Error)]
 pub enum SlaError {
-    #[error("{0}")]
-    Yaml(String),
+    /// It isn't YAML, or has other parts than `default` and `overrides`.
+    #[error("{message}")]
+    Yaml { line: u64, message: String },
     #[error(
-        "`{0}` isn't a limit. Use avg_ms, p90_ms, any other percentile such as p95_ms, or error_rate"
+        "line {line}: `{name}` isn't a limit. Use avg_ms, p90_ms, any other percentile such as \
+         p95_ms, or error_rate"
     )]
-    UnknownMetric(String),
-    #[error("`{0}` needs whole milliseconds, such as 1500")]
-    NoTime(String),
-    #[error("`error_rate` is a share from 0 to 1, such as 0.01 for 1%")]
-    NoShare,
+    UnknownMetric { line: u64, name: String },
+    #[error("line {line}: `{name}` needs whole milliseconds, such as 1500")]
+    NoTime { line: u64, name: String },
+    #[error("line {line}: `error_rate` is a share from 0 to 1, such as 0.01 for 1%")]
+    NoShare { line: u64 },
     #[error("there is no limit in it")]
     Empty,
 }
@@ -34,9 +37,12 @@ pub enum SlaError {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct File {
-    default: Option<BTreeMap<String, Written>>,
-    overrides: Option<BTreeMap<String, BTreeMap<String, Written>>>,
+    default: Option<WrittenLimits>,
+    overrides: Option<BTreeMap<String, WrittenLimits>>,
 }
+
+/// By name, and with the line each is on.
+type WrittenLimits = BTreeMap<String, Spanned<Written>>;
 
 #[derive(Deserialize)]
 #[serde(untagged)]
@@ -48,40 +54,48 @@ enum Written {
 
 /// Reads the YAML of `docs/pipeline.md`.
 pub fn read_slas(text: &str) -> Result<Slas, SlaError> {
-    let file: File = serde_saphyr::from_str(text)
-        .map_err(|error| SlaError::Yaml(error.without_snippet().to_string()))?;
+    let file: File = serde_saphyr::from_str(text).map_err(|error| {
+        let error = error.without_snippet();
+        SlaError::Yaml {
+            // Without a place, it is about the whole file.
+            line: error.location().map_or(1, |place| place.line()),
+            message: error.to_string(),
+        }
+    })?;
     let overrides = file.overrides.unwrap_or_default().into_iter();
     let overrides = overrides.map(|(name, written)| Ok((name, limits(&written)?)));
     let slas = Slas {
         default: limits(&file.default.unwrap_or_default())?,
         overrides: overrides.collect::<Result<_, SlaError>>()?,
     };
-    let is_empty = |limits: &Limits| limits.list().is_empty();
-    if is_empty(&slas.default) && slas.overrides.values().all(is_empty) {
+    if slas.is_empty() {
         return Err(SlaError::Empty);
     }
     Ok(slas)
 }
 
-fn limits(written: &BTreeMap<String, Written>) -> Result<Limits, SlaError> {
+fn limits(written: &WrittenLimits) -> Result<Limits, SlaError> {
     let mut limits = Limits::default();
     for (name, value) in written {
-        let value = match value {
+        let line = value.referenced.line();
+        let value = match &value.value {
             Written::Number(value) => *value,
             // Neither a time nor a share.
             Written::Text(_) => f64::NAN,
         };
         if name == "error_rate" {
-            limits.error_rate = Some(share(value).ok_or(SlaError::NoShare)?);
+            limits.error_rate = Some(share(value).ok_or(SlaError::NoShare { line })?);
             continue;
         }
-        let time = || millis(value).ok_or_else(|| SlaError::NoTime(name.clone()));
+        let name = name.clone();
+        let time = |name| millis(value).ok_or(SlaError::NoTime { line, name });
         if name == "avg_ms" {
-            limits.average = Some(time()?);
+            limits.average = Some(time(name)?);
         } else {
-            let percentile = percentile(name);
-            let percentile = percentile.ok_or_else(|| SlaError::UnknownMetric(name.clone()))?;
-            limits.percentiles.insert(percentile, time()?);
+            let Some(percentile) = percentile(&name) else {
+                return Err(SlaError::UnknownMetric { line, name });
+            };
+            limits.percentiles.insert(percentile, time(name)?);
         }
     }
     Ok(limits)
@@ -105,13 +119,14 @@ fn share(value: f64) -> Option<Ratio> {
 }
 
 impl Run {
-    /// Compares the run and each of its phases with the limits.
+    /// Compares the run and each of its phases with the limits, without the time that is left out.
     pub async fn verdicts(
         &self,
         script: &Script,
         slas: &Slas,
         method: &impl Method,
         phases: &[Phase],
+        left_out: &[TimeWindow],
     ) -> Result<SlaVerdicts, Error> {
         let all = slas.overrides.values().chain([&slas.default]);
         let percentiles: BTreeSet<Percentile> = all
@@ -120,7 +135,7 @@ impl Run {
         let percentiles: Vec<Percentile> = percentiles.into_iter().collect();
         let figures = async |part: Option<TimeWindow>| -> Result<_, Error> {
             let figures = match part {
-                Some(part) => method.figures(self, part, &percentiles).await?,
+                Some(part) => method.figures(self, part, left_out, &percentiles).await?,
                 None => Vec::new(),
             };
             let of_elements = figures.into_iter().filter_map(|one| match one.of {
@@ -196,15 +211,10 @@ fn check(limit: Limit, figures: &Figures) -> LimitCheck {
 /// actions, and for requests outside any. An override also reaches what is inside, but then only
 /// its own limits count.
 pub(crate) fn covered(script: &Script, slas: &Slas) -> Vec<(ElementId, Limits)> {
-    let mut inside: HashSet<ElementId> = HashSet::new();
+    let inside = inside_actions(script);
     let mut covered = Vec::new();
-    // What is around an element comes before it.
     for (at, one) in script.elements.iter().enumerate() {
-        let is_inside = one.parent.is_some_and(|parent| inside.contains(&parent));
-        let is_action = matches!(one.kind, ElementKind::Transaction { .. });
-        if is_inside || is_action {
-            inside.insert(one.id);
-        }
+        let is_inside = inside.contains(&one.id);
         if !one.enabled || !script.has_rows(at) {
             continue;
         }
@@ -219,6 +229,23 @@ pub(crate) fn covered(script: &Script, slas: &Slas) -> Vec<(ElementId, Limits)> 
     }
     covered.retain(|(_, limits)| !limits.list().is_empty());
     covered
+}
+
+/// Everything that is in a user action.
+pub(crate) fn inside_actions(script: &Script) -> HashSet<ElementId> {
+    let mut inside = HashSet::new();
+    let mut around = HashSet::new();
+    // What is around an element comes before it.
+    for one in &script.elements {
+        let is_inside = one.parent.is_some_and(|parent| around.contains(&parent));
+        if is_inside {
+            inside.insert(one.id);
+        }
+        if is_inside || matches!(one.kind, ElementKind::Transaction { .. }) {
+            around.insert(one.id);
+        }
+    }
+    inside
 }
 
 fn unknown(script: &Script, slas: &Slas) -> Vec<String> {
