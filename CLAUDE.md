@@ -36,7 +36,7 @@ Each fact lives in one file. If code changes something documented, change the do
 
 - Every service function takes an `AuthContext`, except login, refresh, background jobs and server commands. Never add a public route without asking.
 - `api` and `mcp` call `service`, never `storage`. Every read goes through `visible_to`.
-- Only synthetic data in the repo. Never open the raw files in `local-data/`, and never copy anything from there.
+- Only synthetic data in the repo. The real files in `local-data/` may be read and used in a local Redthread, but never changed or deleted, and nothing from them goes into the repo, commits or pull requests.
 - Logs, metrics and traces hold IDs, never content. Every new route, job and MCP tool has a span and metrics.
 
 **Code**
