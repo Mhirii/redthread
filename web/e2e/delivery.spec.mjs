@@ -106,3 +106,76 @@ test("the typefaces arrive, and only the ones in use", async ({ page, email }) =
   await page.evaluate(() => document.fonts.ready);
   expect(typefaces).toEqual(new Set(["BodoniModa-500", "Geist-400", "Geist-500", "Geist-600"]));
 });
+
+const held = (page, files) => {
+  let release;
+  const wait = new Promise((resolve) => {
+    release = resolve;
+  });
+  return page
+    .route(files, async (route) => {
+      await wait;
+      await route.continue();
+    })
+    .then(() => release);
+};
+
+test("while the app loads, a screen says so, and then admits that it is slow", async ({ page }) => {
+  const release = await held(page, "**/assets/main-*.js");
+  await page.goto("/login", { waitUntil: "commit" });
+
+  const status = page.getByRole("status");
+  await expect(status).toHaveText(text.loading.app);
+  // It says so after 5 seconds, which is also how long a check waits by default.
+  await expect(status).toContainText(text.loading.slow, { timeout: 15_000 });
+  await expectAccessible(page);
+
+  release();
+  await expect(heading(page, text.login.title)).toBeFocused();
+  await expect(page.getByText(text.loading.app)).toHaveCount(0);
+});
+
+test("a page that loads quickly never shows the loading screen", async ({ page }) => {
+  await page.addInitScript((words) => {
+    globalThis.seen = false;
+    new MutationObserver(() => {
+      if (document.body?.textContent.includes(words)) globalThis.seen = true;
+    }).observe(document, { childList: true, subtree: true });
+  }, text.loading.app);
+  await page.goto("/login");
+  await expect(heading(page, text.login.title)).toBeVisible();
+  expect(await page.evaluate(() => globalThis.seen)).toBe(false);
+});
+
+test("the loading screen stands still with reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const release = await held(page, "**/assets/main-*.js");
+  await page.goto("/login", { waitUntil: "commit" });
+  await expect(page.getByRole("status")).toHaveText(text.loading.app);
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  release();
+  await expect(heading(page, text.login.title)).toBeVisible();
+});
+
+test("the next page's loading screen gives way to it", async ({ page, email }) => {
+  const release = await held(page, "**/assets/sessions-*.js");
+  await page.goto("/login");
+  await submitLogin(page, email, password);
+  await expect(page.getByRole("status").filter({ hasText: text.loading.page })).toBeVisible();
+  release();
+  await expect(heading(page, text.sessions.title)).toBeFocused();
+  await expect(page.getByText(text.loading.page)).toHaveCount(0);
+});
+
+test("an app that can't load says so, and loads on a second try", async ({ page }) => {
+  await page.route("**/assets/main-*.js", (route) => route.abort());
+  await page.goto("/login");
+  await expect(page.getByRole("alert")).toContainText(text.loading.failed);
+  await expectAccessible(page);
+
+  await page.unroute("**/assets/main-*.js");
+  await page.keyboard.press("Tab");
+  await expect(button(page, text.loading.retry)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(heading(page, text.login.title)).toBeVisible();
+});

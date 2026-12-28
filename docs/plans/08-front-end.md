@@ -16,7 +16,7 @@ Ahmed settled the first. The managing session took the others on the night of 27
 |---|---|---|
 | 1 | Which themes? | **Settled by Ahmed: Casebook only.** "for themes you can start with casebook and defer "detective" and "clean" to later when we have implemented most of the project." |
 | 2 | That plan gives the new look of login and sessions to task 6. My task gives it to pull request 1 here. | **Here.** It needs nothing from other tasks, and task 6 then starts on finished components. Its decision 1 has to change to match. |
-| 3 | React, Router and Query take 103 of the 150 kB. Typefaces take 40 more, and today's check doesn't count them. | **The 150 kB limit stays, for the JavaScript and CSS it measures today.** Typefaces get their own limit: 40 kB on the first load, 55 kB in all. See [Size](#size). |
+| 3 | React, Router and Query take 103 of the 150 kB, before our own pages and typefaces. | **Settled by Ahmed: size never limits a feature.** "I will not sacrifice functionality and features for page load sizes, if we exceed 150kb then it's okay, we can also show a detective/perf-engineer themed loading screen until everything comes in. Even if we reach megabytes". See [Size](#size). |
 | 4 | Threads need WASM, which our content security policy blocks. | **Add `'wasm-unsafe-eval'` to `script-src`.** It allows WASM and nothing else; `eval` stays blocked. |
 | 5 | A pasted screenshot can't be shown before it is uploaded, also because of the policy. | **Add `blob:` to `img-src`.** |
 | 6 | Two new development tools: `@axe-core/playwright` for the accessibility check (MPL-2.0, already allowed for tools), and `wasm-bindgen` for `physics` (MIT or Apache-2.0). | **Both.** Neither `docs/` nor `design/` names them. |
@@ -78,7 +78,8 @@ Ten pull requests. Each leaves a working app and can be reviewed alone. They are
 - Button, IconButton, TextField, Password, Notice, Toast, Tooltip, Progress, List, Dialog, Icon
 - Login and sessions rebuilt from them, as "Not designed yet" in `HANDOFF.md` says: one box on the login page, sessions as a List, a Dialog before revoking
 - Components read tokens and never ask which theme is on. Nothing else is built ahead for the other themes.
-- Checks: contrast, accessibility, typeface size, and the lint rule
+- The loading screen: a stopwatch around an eye, with a line that says what is being fetched. `design/` has no drawing of it.
+- Checks: contrast, accessibility and the lint rule. Sizes are printed.
 
 Done when:
 
@@ -87,7 +88,7 @@ Done when:
 - [ ] Every colour pair in `contrast.json` for Casebook meets its value, computed from the real token file.
 - [ ] The accessibility check finds nothing on any state of both pages.
 - [ ] A hex colour, an arbitrary size or a Tailwind default colour in a component fails `just check`.
-- [ ] First load: at most 150 kB of code and 55 kB of typefaces ([changed](#size)).
+- [ ] The loading screen shows only when loading takes a noticeable moment, goes as soon as the page is ready, and offers a retry when loading fails.
 
 **Existing tests that change because the behaviour does:** `sessions.spec.mjs` and `pages.test.tsx`, since revoking now asks first and sessions are no longer a table. The browser tests run in Casebook instead of light and dark.
 
@@ -119,7 +120,7 @@ Done when:
 - [ ] Every card can be reached with the arrow keys, and Page Up and Down visit every problem.
 - [ ] Searching or picking a run fades cards and never removes one.
 - [ ] TypeScript and Rust agree on every generated case for ops and links.
-- [ ] The board can be used within 350 kB on top of the first load.
+- [ ] The board's libraries load only on the board, behind the loading screen.
 
 ### 4. Red threads
 
@@ -240,32 +241,27 @@ Done when:
 
 Measured on 2026-12-28 with the production build. All figures are compressed.
 
+There is no limit ([decision 3](#decisions)). The build prints the sizes, and each pull request gives them, so that a jump is noticed. Each page loads its own code, and the board's libraries load only there.
+
 | First load | kB |
 |---|---|
 | Today, sessions page | 134.5 |
 | Of which React, Router and Query | 103 |
-| After pull request 1, Dialog and Toast loaded when first needed | about 127 |
-| The same with the Dialog loaded up front | about 144 |
-| **Limit** | **150** |
+| Measured after pull request 1 | 131.5 |
+| Of which before the loading screen can show | 9.1 |
 
 | Typefaces of Casebook | kB |
 |---|---|
 | Geist 400, 500 and 600, Bodoni Moda, all on the login page | 52.2 |
-| **Limit (new)** | **55** |
-| The slides' typeface, only in the export preview, with its own limit of 60 | 59.1 |
-
-**Changed while building pull request 1, waiting for approval.** The plan had 40 on the first load and 55 in all, because it kept Geist 600 for the board. The design writes the main button, the red button and the title of a notice in 600, and those are on the login and sessions pages. The total is the same, so there is one limit.
-
-Inside the 150 they would leave about 7 kB for our own pages, and cutting them down further saves only about 6 kB.
+| The slides' typeface, only in the export preview | 59.1 |
 
 | Added by the board | kB |
 |---|---|
 | React Flow, the Base UI parts of the first view, Motion's small version, Zustand | about 134 |
 | PixiJS, without the parts we don't use | about 110 |
 | Our own code, CSS and the WASM file | not known yet, about 105 left |
-| **Limit** | **350** |
 
-The opened card, forms, Reconcile and uPlot (22 kB) load when first used. Nothing checks the 350 kB today. Pull request 3 adds that check, and also reports what loads later, so nothing hides there. If the board goes over, I stop and say so.
+The opened card, forms, Reconcile and uPlot (22 kB) load when first used. Pull request 3 adds the board to the sizes the build prints.
 
 ## Out of scope
 
@@ -293,7 +289,7 @@ Nothing from `design/` or phase 2 is dropped without a line here.
 
 ### Clean and Detective, later
 
-- Their tokens and typefaces, with a size limit for each. Detective's typefaces are the heavy ones, about 135 to 160 kB more on the board.
+- Their tokens and typefaces, with the size of each. Detective's typefaces are the heavy ones, about 135 to 160 kB more on the board.
 - Their own rules for cards, evidence files and the thread. In Clean the thread is a plain curve.
 - The picker, and the choice saved per user, set on `<html>` before the first paint
 - Every check repeated in each: screenshots, contrast, accessibility, overlap and size
@@ -390,9 +386,10 @@ Redo is in `domain.md` but missing from `KEYBOARD.md`. The rules on focus and on
 - `just check` before each push, `just merge-check` on the final commit of each pull request.
 - Playwright runs Casebook in Chromium, Firefox and WebKit: three runs instead of six.
 - I compare every screen with its drawing in the browser. There is no automatic picture comparison, since fonts differ per machine.
-- Before each pull request, five Haiku agents compare it with `design/` and look for missing states, keyboard dead ends, text outside the text file and values outside the tokens. A Sonnet agent proves each finding right or wrong. They only read.
-- Then a fresh session reviews the diff against this plan and `design/`.
-- No limit, expected result or lint setting is loosened. The new limits and the lint rule are additions.
+- Before each pull request, six to eight Haiku agents compare it with `design/` and look for missing states, keyboard dead ends, text outside the text file and values outside the tokens. One or two Sonnet agents prove each finding right or wrong. They only read.
+- An Opus agent (high) then uses the real pages, by mouse and by keyboard alone, and compares them with their drawings.
+- Last, a fresh Opus agent (extra high) reviews the diff against this plan and `design/`. A small pull request needs fewer agents.
+- No expected result or lint setting is loosened. The size check no longer fails, because Ahmed dropped the limits. The lint rule is new.
 
 ## Libraries
 
@@ -406,9 +403,9 @@ All are MIT, checked on npm. Current docs are read again before each one is used
 
 | File | Change | PR |
 |---|---|---|
-| `frontend.md` | Typeface limits | 1 |
+| `frontend.md`, `quality.md`, `decisions.md` | No size limits, and the loading screen | 1 |
 | `architecture.md` | How the operator's text file works, and its place in the configuration | 2 |
-| `frontend.md` | Where arranging runs, how the 350 kB is checked | 3 |
+| `frontend.md` | Where arranging runs | 3 |
 | `architecture.md`, `development.md` | WASM in the build and in the setup, the two policy additions | 4, 6 |
 | `decisions.md` | One line for each approved decision above | The one that uses it |
 

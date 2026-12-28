@@ -29,6 +29,14 @@ export const text = {
   locale: "en",
   errors,
   toasts: "What just happened",
+  loading: {
+    app: "Fetching the case files from the archive.",
+    page: "Pulling the next page from the drawer.",
+    slow: "Slower than it should be. We noticed too.",
+    failed: "Redthread didn't finish loading.",
+    failedHint: "Check your connection, then try again.",
+    retry: "Try again",
+  },
   fields: {
     showPassword: "Show password",
   },

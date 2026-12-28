@@ -72,6 +72,12 @@
 @utility spinning {
   animation: spin var(--speed-spin) linear infinite;
 }
+/* The hand of a stopwatch, around the middle of its drawing. */
+@utility sweeping {
+  animation: spin var(--speed-sweep) linear infinite;
+  transform-box: view-box;
+  transform-origin: center;
+}
 @utility pulsing {
   animation: pulse var(--speed-loop) infinite;
 }
@@ -79,6 +85,7 @@
 /* One endless turn in no time would flicker. */
 @media (prefers-reduced-motion: reduce) {
   .spinning,
+  .sweeping,
   .pulsing {
     animation: none;
   }

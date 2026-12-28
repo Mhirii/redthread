@@ -77,6 +77,7 @@
   --speed-thread: 1.3s;
   --speed-loop: 1.6s;
   --speed-spin: 0.8s;
+  --speed-sweep: 4s;
   /* Work that takes less than this shows nothing. */
   --speed-wait: 0.3s;
   --layer-tools: 4;
