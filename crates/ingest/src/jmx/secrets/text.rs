@@ -262,6 +262,14 @@ impl Cleaner {
         if before.ends_with('$') || name == "SID" && before.ends_with('(') {
             return None;
         }
+        let prefix = |after: &str| after.starts_with(|c: char| c.is_ascii_alphanumeric());
+        let tag = before.strip_suffix('/').unwrap_or(before);
+        if (tag.ends_with('<') || tag.ends_with("&lt;"))
+            && after.strip_prefix(':').is_some_and(prefix)
+        {
+            // `<auth:GetStatus/>` or `</auth:Token>`: only the namespace has such a name.
+            return None;
+        }
         if let Some(escaped) = opens_tag(before)
             && let Some(gap) = self.opened(after, escaped)
         {
@@ -294,11 +302,15 @@ impl Cleaner {
                 .strip_suffix(closing)
                 .is_some_and(|before| before.ends_with('='));
             if attribute {
-                // A tag that ends with `>` is taken for a plain one.
-                let end = next_of(rest, &["<", ">"]);
-                self.pay(end);
-                let escaped = !rest[end..].starts_with('>');
-                if let Some(gap) = self.opened(rest, escaped) {
+                let before = near(before);
+                let plain = before.rfind('<');
+                let escaped = before.rfind("&lt;");
+                self.pay(before.len() - plain.max(escaped).unwrap_or(0));
+                let escaped = escaped > plain;
+                // `<input name="password" value="hunter2">` is left to the name `value`.
+                if let Some(gap) = self.opened(rest, escaped)
+                    && !rest[..gap].contains("value=")
+                {
                     return Some((closing.len() + gap, Value::Element { escaped }));
                 }
             }
@@ -494,7 +506,7 @@ impl Cleaner {
     /// `{"value":"...","name":"password"}`, `<add key="password" value="..."/>` or
     /// `<name>password</name><value>...</value>`.
     fn is_value_of_secret(&self, before: &str, after: &str) -> bool {
-        let before = &before[before.ceil_char_boundary(before.len().saturating_sub(FAR))..];
+        let before = near(before);
         self.pay(before.len());
         if self.names_secret(before, after) {
             return true;
@@ -692,6 +704,11 @@ fn split(arguments: &str) -> Vec<&str> {
 
 pub(super) fn in_name(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.') || byte >= 0x80
+}
+
+/// The last part of what comes before a value, where its name is looked for.
+fn near(before: &str) -> &str {
+    &before[before.ceil_char_boundary(before.len().saturating_sub(FAR))..]
 }
 
 /// Whether what comes next is the name of an XML tag, as in `<` or `<wsse:`, and if so, whether
@@ -1013,6 +1030,27 @@ mod tests {
             (
                 r#"<add key="password" value="hunt&gt;er2"/>"#,
                 r#"<add key="password" value="«removed»"/>"#,
+            ),
+            (
+                r#"<input name="password" value="hunter2"><b>Hi</b>"#,
+                r#"<input name="password" value="«removed»"><b>Hi</b>"#,
+            ),
+            (
+                r#"<add key="password" value="hunter2"></add>"#,
+                r#"<add key="password" value="«removed»"></add>"#,
+            ),
+            (
+                "&lt;input name=&quot;password&quot; value=&quot;hunter2&quot;&gt;",
+                "&lt;input name=&quot;password&quot; value=&quot;«removed»&quot;&gt;",
+            ),
+            (
+                r#"<![CDATA[&lt;param name="password"&gt;hunter2&lt;/param&gt;]]>"#,
+                r#"<![CDATA[&lt;param name="password"&gt;«removed»&lt;/param&gt;]]>"#,
+            ),
+            ("<auth:GetStatus/>", "<auth:GetStatus/>"),
+            (
+                "<auth:Token>hunter2</auth:Token>",
+                "<auth:Token>«removed»</auth:Token>",
             ),
             ("Cookie: a=&quot;x&quot;; b=hunter2", "Cookie: «removed»"),
             (
