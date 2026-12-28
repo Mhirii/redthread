@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 
 import { api } from "../api";
 import { loginRequest } from "../api/forms";
@@ -10,7 +11,13 @@ import { PageTitle } from "./PageTitle";
 import { Password } from "./Password";
 import { TextField } from "./TextField";
 
-export function LoginPage({ onLoggedIn }: { onLoggedIn: () => void }) {
+type Props = {
+  onLoggedIn: () => void;
+  /** Stands under the form. */
+  below?: ReactNode;
+};
+
+export function LoginPage({ onLoggedIn, below }: Props) {
   const queries = useQueryClient();
   const logIn = useMutation({
     mutationFn: api.logIn,
@@ -21,7 +28,7 @@ export function LoginPage({ onLoggedIn }: { onLoggedIn: () => void }) {
     },
   });
   return (
-    <main className="flex min-h-dvh items-center justify-center p-6">
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-5 p-6">
       <form
         className={`flex w-full max-w-100 flex-col gap-5 ${boxLook}`}
         onSubmit={(event) => {
@@ -49,6 +56,7 @@ export function LoginPage({ onLoggedIn }: { onLoggedIn: () => void }) {
           {text.login.submit}
         </Button>
       </form>
+      {below}
     </main>
   );
 }

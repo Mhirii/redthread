@@ -152,6 +152,30 @@ async fn all_three_modes_start_answer_and_stop(_: PgPoolOptions, database: PgCon
 }
 
 #[sqlx::test(migrations = false)]
+async fn a_replaced_line_that_is_wrong_is_logged_by_name_only(
+    _: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let file = std::env::temp_dir().join(format!("redthread-text-{}.json", std::process::id()));
+    std::fs::write(
+        &file,
+        r#"{"sessions.revokeName": "the words", "login.gone": "the words", "login.title": "the words"}"#,
+    )
+    .unwrap();
+    let settings = [("TEXT_FILE", file.to_str().unwrap())];
+    let log = Running::start(&database, "server", &settings)
+        .await
+        .stop()
+        .await;
+    std::fs::remove_file(&file).unwrap();
+    assert!(log.contains("sessions.revokeName"), "{log}");
+    assert!(log.contains("a word in braces is missing"), "{log}");
+    assert!(log.contains("login.gone"), "{log}");
+    assert!(!log.contains("login.title"), "{log}");
+    assert!(!log.contains("the words"), "{log}");
+}
+
+#[sqlx::test(migrations = false)]
 async fn a_mistake_in_the_settings_is_explained(_: PgPoolOptions, database: PgConnectOptions) {
     for (name, value, reason) in [
         ("JWT_KEY", "short", "at least 32 characters"),
@@ -160,6 +184,8 @@ async fn a_mistake_in_the_settings_is_explained(_: PgPoolOptions, database: PgCo
             "http://red.example.com",
             "plain HTTP only works",
         ),
+        ("TEXT_FILE", "/nowhere/text.json", "can't be read"),
+        ("TEXT_FILE", "Cargo.toml", "isn't valid JSON"),
     ] {
         let output = redthread(&database, &["server"])
             .env("PUBLIC_URL", PUBLIC_URL)

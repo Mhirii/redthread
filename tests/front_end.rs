@@ -1,5 +1,6 @@
 //! How the front end's files are served, with small sample files in place of a build.
 
+use redthread_api::ReplacedText;
 use redthread_service::Health;
 use redthread_tests::{Client, Reply, TestServer, store};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
@@ -36,7 +37,7 @@ async fn assets_are_kept_forever_and_the_page_never(_: PgPoolOptions, database: 
         let page = accepting(&client, None, path).await;
         assert_eq!(
             (page.status, page.body.as_str()),
-            (200, "the page"),
+            (200, "<head></head>the page"),
             "{path}"
         );
         assert_eq!(header(&page, "cache-control"), "no-store", "{path}");
@@ -88,6 +89,27 @@ async fn a_compressed_copy_is_sent_to_those_who_take_it(
         (header(&plain, "content-encoding"), plain.body.as_str()),
         ("", "the style")
     );
+}
+
+#[sqlx::test(migrations = false)]
+async fn replaced_lines_are_in_every_page(_: PgPoolOptions, database: PgConnectOptions) {
+    let text = ReplacedText::parse(r#"{"toasts": "News"}"#).unwrap();
+    let client = TestServer::start_with(&database, text).await.client();
+    for path in ["/", "/sessions"] {
+        // The compressed copy doesn't have them.
+        let page = accepting(&client, Some("br"), path).await;
+        assert_eq!(header(&page, "content-encoding"), "", "{path}");
+        assert_eq!(header(&page, "content-security-policy"), POLICY, "{path}");
+        assert_eq!(header(&page, "cache-control"), "no-store", "{path}");
+        assert_eq!(header(&page, "content-type"), "text/html; charset=utf-8");
+        assert_eq!(
+            page.body,
+            "<head><meta name=\"replaced-text\" \
+             content=\"{&quot;toasts&quot;:&quot;News&quot;}\"></head>the page"
+        );
+    }
+    let asset = accepting(&client, Some("br"), "/assets/app-abc123.js").await;
+    assert_eq!(asset.body, "the script, br");
 }
 
 #[sqlx::test(migrations = false)]

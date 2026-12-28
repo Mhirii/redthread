@@ -1,0 +1,51 @@
+import { fill, text } from "../text/en";
+import bodoni from "../theme/fonts/BodoniModa-LICENSE.txt?raw";
+import geist from "../theme/fonts/Geist-LICENSE.txt?raw";
+import { BoardLink } from "./BoardLink";
+import { boxLook } from "./box";
+import { List, ListRow } from "./List";
+import { PageTitle } from "./PageTitle";
+
+const words = text.about;
+
+const TYPEFACES = [
+  { name: "Bodoni Moda", licence: bodoni },
+  { name: "Geist", licence: geist },
+];
+
+export function AboutPage() {
+  return (
+    <main className="mx-auto flex max-w-200 flex-col gap-6 p-6">
+      <header className="on-board">
+        <PageTitle tab={words.tab}>{words.title}</PageTitle>
+        <p className="mt-1 text-on-board-muted">
+          {fill(words.version, { version: REDTHREAD_VERSION })}
+        </p>
+      </header>
+      <section className={`flex flex-col gap-4 ${boxLook}`}>
+        <h2 className="title text-xl">{words.typefaces}</h2>
+        <List label={words.typefaces}>
+          {TYPEFACES.map(({ name, licence }) => (
+            <ListRow
+              key={name}
+              title={name}
+              // Its first line says whose it is.
+              detail={licence.slice(0, licence.indexOf("\n"))}
+              below={
+                <details>
+                  <summary className="w-fit cursor-pointer rounded-s text-sm font-medium">
+                    {fill(words.licence, { name })}
+                  </summary>
+                  <p className="mt-3 text-sm wrap-anywhere whitespace-pre-wrap text-ink-muted">
+                    {licence}
+                  </p>
+                </details>
+              }
+            />
+          ))}
+        </List>
+      </section>
+      <BoardLink to="/">{words.back}</BoardLink>
+    </main>
+  );
+}

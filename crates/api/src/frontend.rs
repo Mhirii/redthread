@@ -7,8 +7,8 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, HeaderName, Method, Uri, header};
 use axum::response::{IntoResponse, Response};
 
-use crate::AppState;
 use crate::error::ApiError;
+use crate::{AppState, WebSettings};
 
 /// Finds a file of the built front end by its path, such as `index.html`.
 pub type FrontEnd = fn(&str) -> Option<Cow<'static, [u8]>>;
@@ -36,7 +36,7 @@ const NEVER: &str = "no-store";
 const ENCODINGS: [(&str, &str); 2] = [("br", "br"), ("gzip", "gz")];
 
 pub(crate) async fn index(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    page(state.web.front_end, &headers)
+    page(&state.web, &headers)
 }
 
 pub(crate) async fn asset(
@@ -72,11 +72,20 @@ pub(crate) async fn other_path(
     if reserved || (method != Method::GET && method != Method::HEAD) {
         return missing();
     }
-    page(state.web.front_end, &headers)
+    page(&state.web, &headers)
 }
 
-fn page(front_end: FrontEnd, headers: &HeaderMap) -> Response {
-    file(front_end, "index.html", NEVER, headers).unwrap_or_else(missing)
+fn page(web: &WebSettings, headers: &HeaderMap) -> Response {
+    let name = "index.html";
+    let replaced = (web.front_end)(name).and_then(|page| web.text.put_into(&page));
+    match replaced {
+        // The compressed copies don't have the operator's lines.
+        Some(page) => {
+            let kind = [(header::CONTENT_TYPE, content_type(name))];
+            (safe(NEVER), kind, page).into_response()
+        }
+        None => file(web.front_end, name, NEVER, headers).unwrap_or_else(missing),
+    }
 }
 
 fn missing() -> Response {

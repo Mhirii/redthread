@@ -2,8 +2,9 @@
    again. */
 import type { ErrorBody } from "../generated/ErrorBody";
 import type { ErrorCode } from "../generated/ErrorCode";
+import { ANSWER_WAITS } from "../theme/times";
 
-/** What the API answered, or `unreachable` when it didn't. */
+/** What the API answered, or `unreachable` when it didn't, or not in time. */
 export type Failure = ErrorCode | "unreachable";
 
 export class ApiFailure extends Error {
@@ -34,12 +35,27 @@ async function failureOf(response: Response): Promise<ErrorCode | null> {
   }
 }
 
+/** What an answer holds. */
+export async function read<T>(answer: Response): Promise<T> {
+  try {
+    return await answer.json();
+  } catch (error) {
+    // Either it isn't JSON, or the rest of it never came.
+    throw new ApiFailure(error instanceof SyntaxError ? "internal" : "unreachable");
+  }
+}
+
 export function createClient(send: Send, onLoggedOut: () => void): Client {
   let refreshing: Promise<boolean> | null = null;
   let refreshes = 0;
 
   async function call(method: string, path: string, body?: object) {
-    const init: RequestInit = { method };
+    const limit = new AbortController();
+    // It also ends an answer that stops halfway. Once everything is there, it does nothing.
+    setTimeout(() => {
+      limit.abort();
+    }, ANSWER_WAITS);
+    const init: RequestInit = { method, signal: limit.signal };
     if (body) {
       init.headers = { "Content-Type": "application/json" };
       init.body = JSON.stringify(body);

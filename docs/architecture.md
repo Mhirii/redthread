@@ -54,7 +54,23 @@ Redthread must be sellable with no licence to buy and no third-party logo or "ma
 - Hashed assets are cached forever. `index.html` is never cached.
 - Unknown paths return `index.html`, except under `/api`, `/mcp` and the assets path, which return a real 404.
 - A strict content security policy blocks inline scripts, other sites' scripts and framing.
+- What the operator replaces is inside `index.html`, as data in a `meta` tag. It needs no route of its own, and the policy stays as it is. That page is then sent uncompressed.
 - During a rolling update, an old page can ask for a file the new version doesn't have. When a chunk fails to load, reload the page once.
+
+### The operator's own text
+
+`TEXT_FILE` names a JSON file with the lines to replace. The names are those in [en.json](../web/src/text/en.json), joined with dots:
+
+```json
+{
+  "login.title": "Welcome to the bureau",
+  "errors.unreachable": "The server can't be reached. Call the helpdesk."
+}
+```
+
+- The server reads it once, at start. Every server needs the same file.
+- A bad line is logged by name, never with its text, and the original is used. It is bad when its name doesn't exist, when a word in braces is missing, or when it is empty and may not be. [never-empty.json](../web/src/text/never-empty.json) lists the ones that may not.
+- A file that is missing or isn't valid JSON stops the start, like any other wrong setting.
 
 ## Scaling
 

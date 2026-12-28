@@ -1,11 +1,11 @@
 import { Progress as BaseProgress } from "@base-ui/react/progress";
 
-import { text } from "../text/en";
+import { LOCALE } from "../text/en";
 
 /** For work whose end is known. */
 export function ProgressBar({ label, percent }: { label: string; percent: number }) {
   return (
-    <BaseProgress.Root value={percent} locale={text.locale} className="grid grid-cols-2 gap-y-2">
+    <BaseProgress.Root value={percent} locale={LOCALE} className="grid grid-cols-2 gap-y-2">
       <BaseProgress.Label className="font-semibold">{label}</BaseProgress.Label>
       <BaseProgress.Value className="text-right text-sm text-ink-muted tabular-nums" />
       <BaseProgress.Track className="col-span-2 h-1.5 overflow-hidden rounded-full bg-border-soft">

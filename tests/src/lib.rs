@@ -6,7 +6,7 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
 
-use redthread_api::{PublicUrl, WebSettings};
+use redthread_api::{PublicUrl, ReplacedText, WebSettings};
 use redthread_core::{Role, WorkspaceId};
 use redthread_service::{Health, JwtKey, Operator, Service};
 use redthread_storage::Store;
@@ -26,7 +26,7 @@ pub const CHROME: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/
 /// Stands in for a built front end, so that the tests need none.
 fn sample_front_end(path: &str) -> Option<Cow<'static, [u8]>> {
     let content: &str = match path {
-        "index.html" => "the page",
+        "index.html" => "<head></head>the page",
         "index.html.br" => "the page, br",
         "assets/app-abc123.js" => "the script",
         "assets/app-abc123.js.br" => "the script, br",
@@ -55,6 +55,11 @@ pub async fn store(database: &PgConnectOptions) -> Store {
 
 impl TestServer {
     pub async fn start(database: &PgConnectOptions) -> Self {
+        Self::start_with(database, ReplacedText::default()).await
+    }
+
+    /// With the lines that an operator replaces.
+    pub async fn start_with(database: &PgConnectOptions, text: ReplacedText) -> Self {
         let store = store(database).await;
         let service = Service::new(store.clone(), JwtKey::new(JWT_KEY).unwrap());
         let settings = WebSettings {
@@ -62,6 +67,7 @@ impl TestServer {
             // The client below plays the proxy, so a test can choose its address.
             trusted_proxies: [[127, 0, 0, 1].into()].into(),
             front_end: sample_front_end,
+            text,
         };
         let router = redthread_api::server(service.clone(), Health::new(store.clone()), settings);
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();

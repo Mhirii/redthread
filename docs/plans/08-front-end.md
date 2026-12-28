@@ -97,13 +97,14 @@ Done when:
 - The text moves to a data file that both the page and the server read. An operator's file holds only the lines they replace.
 - At start the server checks that each line exists, keeps its placeholders, and isn't empty where that is forbidden. Bad lines are logged by name, never by content, and the original is used.
 - The replaced lines travel inside `index.html` as data, not as a script. So there is no new public route.
-- The About page shows the version and the licences of the typefaces. The full list of third-party licences comes with the container image in task 6. `design/` has no drawing of this page, so it uses plain components.
+- The About page shows the version and the licences of the typefaces. The full list of third-party licences comes with the container image in task 6. `design/` has no drawing of this page, so it uses plain components. Login and sessions link to it.
+- A request that gets no answer within 30 seconds counts as "can't be reached". Decided after pull request 1, where a login could wait forever.
 
 Done when:
 
-- [ ] A replaced line shows on the login page without a rebuild, in all three browsers.
-- [ ] A line with a missing placeholder, an unknown name or a forbidden empty value falls back to the original and is reported.
-- [ ] Text containing HTML is shown as text.
+- [x] A replaced line shows on the login page without a rebuild, in all three browsers.
+- [x] A line with a missing placeholder, an unknown name or a forbidden empty value falls back to the original and is reported.
+- [x] Text containing HTML is shown as text.
 
 ### 3. Fake backend and the board to look at
 
@@ -457,7 +458,19 @@ Never cut: keyboard, accessibility, undo, the marker tests, and the rule on plac
 
 If the very first script doesn't arrive, the page stays empty: it is the one that would say so, and text may only stand in the text files. It weighs 9 kB, so this is accepted.
 
+**2. The operator's text file, and the About page.** Checked on 2026-12-28 on macOS.
+
+| Criterion | How it was shown |
+|---|---|
+| A replaced line shows without a rebuild | "an operator's lines show without a rebuild, as text and nothing else" in `text.spec.mjs`, with the release binary in three browsers, and `replaced_lines_are_in_every_page` |
+| Bad lines fall back and are reported | `a_bad_line_falls_back_to_the_original` in `crates/api/src/text.rs`, and `a_replaced_line_that_is_wrong_is_logged_by_name_only` in `binary.rs` |
+| HTML is shown as text | The same browser test, and `text_cannot_leave_its_attribute` |
+| Version and licences | "the About page shows the version and the licences, by keyboard alone" |
+| Time limit | "a login that never gets an answer says so, and can be tried again", and `client.test.ts` |
+
 ## Noticed, not done
 
+- In a small window, a toast covers the new password field for 2 seconds. Left for Ahmed.
+- `just release` doesn't check that the tag matches the version in `Cargo.toml`, which is still 0.0.0. The About page and `redthread --version` show that number.
 - No task builds the Settings page.
 - The italic of Old Standard TT is in `design/fonts/`, but no style there uses it.

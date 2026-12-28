@@ -10,6 +10,7 @@ mod handlers;
 mod observe;
 mod origin;
 mod routes;
+mod text;
 
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
@@ -23,6 +24,7 @@ use tokio::net::TcpListener;
 pub use frontend::{FrontEnd, built_front_end};
 pub use origin::{BadPublicUrl, PublicUrl};
 pub use routes::{Access, route_list};
+pub use text::{BadTextFile, ReplacedText};
 
 /// No request to the API is bigger than this. Uploads will set their own limit.
 const BODY_LIMIT: usize = 16 * 1024;
@@ -34,6 +36,8 @@ pub struct WebSettings {
     pub trusted_proxies: Arc<[IpAddr]>,
     /// [`built_front_end`], or sample files in tests.
     pub front_end: FrontEnd,
+    /// The lines of the front end that the operator replaces.
+    pub text: ReplacedText,
 }
 
 #[derive(Clone)]

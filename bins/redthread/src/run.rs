@@ -1,9 +1,10 @@
 //! The three long-running modes.
 
+use std::path::Path;
 use std::time::Duration;
 
 use jiff::SignedDuration;
-use redthread_api::{PublicUrl, WebSettings};
+use redthread_api::{PublicUrl, ReplacedText, WebSettings};
 use redthread_service::{CleanUpJobs, Health, JwtKey, Service};
 use redthread_storage::Store;
 use redthread_storage::queue::{WorkerSettings, run_worker};
@@ -57,8 +58,20 @@ fn read_web(web: Web) -> Result<(JwtKey, WebSettings)> {
         public_url,
         trusted_proxies: web.trusted_proxies.into(),
         front_end: redthread_api::built_front_end,
+        text: read_text(web.text_file.as_deref())?,
     };
     Ok((key, settings))
+}
+
+fn read_text(file: Option<&Path>) -> Result<ReplacedText> {
+    let Some(file) = file else {
+        return Ok(ReplacedText::default());
+    };
+    let content = std::fs::read_to_string(file)
+        .map_err(|error| format!("TEXT_FILE can't be read: {error}"))?;
+    let text = ReplacedText::parse(&content)
+        .map_err(|error| format!("TEXT_FILE can't be used: {error}"))?;
+    Ok(text)
 }
 
 async fn serve(
@@ -80,6 +93,7 @@ async fn serve(
     let health = Health::new(store.clone());
     let router = match web {
         Some((key, settings)) => {
+            settings.text.report();
             let service = Service::new(store.clone(), key);
             service.warm_up().await?;
             redthread_api::server(service, health, settings)

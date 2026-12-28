@@ -1,6 +1,7 @@
 //! Everything the operator can set. The environment variables are the main way.
 
 use std::net::IpAddr;
+use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
 use redthread_core::Role;
@@ -64,6 +65,9 @@ pub struct Web {
     /// The addresses of your own proxies, separated by commas.
     #[arg(long, env = "TRUSTED_PROXIES", value_delimiter = ',')]
     pub trusted_proxies: Vec<IpAddr>,
+    /// A JSON file with your own wording for lines of the pages, such as {"login.title": "Welcome"}
+    #[arg(long, env = "TEXT_FILE")]
+    pub text_file: Option<PathBuf>,
 }
 
 #[derive(Args)]
