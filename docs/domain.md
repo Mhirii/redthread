@@ -18,7 +18,7 @@ Workspace
 - **A run can hold several JTLs and logs**, for distributed tests. Each file records which injector it came from and a clock offset, zero by default. Measuring and correcting the offset waits for v1.
 - **A run has a number in its campaign**, given once and never again. Its name and type can come later, because files can be dropped before anyone says what the run is.
 - A project's name is unique in its workspace.
-- Roles are view, edit and admin, granted on a workspace or a project. **Someone with both gets the higher one.** A role on a project alone shows that project and nothing else: not the workspace, not even its name. Creating projects, campaigns and runs takes edit. v0 stores the role and checks it in the service layer; the management UI can wait.
+- Roles are view, edit and admin, granted on a workspace or a project. **Someone with both gets the higher one.** A role on a project alone shows that project and nothing else: not the workspace, not even its name. Creating and renaming projects, campaigns and runs takes edit. v0 stores the role and checks it in the service layer; the management UI can wait.
 - Every table holding workspace data carries `workspace_id`, so a workspace can become a tenant later.
 
 ## Visibility

@@ -23,6 +23,16 @@ pub struct RunRow {
     pub created_at: Timestamp,
 }
 
+/// How many files of a run are in which state. Those that are left out don't count.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RunFiles {
+    /// Still on their way, waiting or being read.
+    pub working: i64,
+    pub read: i64,
+    /// Refused or failed, so a person has to look.
+    pub stopped: i64,
+}
+
 fn read_campaign((id, project, name): (Uuid, Uuid, String)) -> CampaignRow {
     CampaignRow {
         id: CampaignId(id.as_u128()),
@@ -90,6 +100,22 @@ impl Store {
         Ok(row.map(read_campaign))
     }
 
+    /// `None` when the campaign is gone.
+    pub async fn rename_campaign(
+        &self,
+        campaign: CampaignId,
+        name: &str,
+    ) -> Result<Option<CampaignRow>> {
+        let row = sqlx::query_as(
+            "UPDATE campaigns SET name = $2 WHERE id = $1 RETURNING id, project_id, name",
+        )
+        .bind(Uuid::from_u128(campaign.0))
+        .bind(name)
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(row.map(read_campaign))
+    }
+
     /// Gives the run the next number of its campaign. Two at once wait for each other on the
     /// campaign's row. `None` when the campaign is gone.
     pub async fn add_run(
@@ -120,17 +146,43 @@ impl Store {
     }
 
     /// In the order they were made.
-    pub async fn runs(&self, campaign: CampaignId) -> Result<Vec<RunRow>> {
-        sqlx::query_as(
-            "SELECT id, campaign_id, number, name, kind, created_at FROM runs
-             WHERE campaign_id = $1 ORDER BY number",
+    pub async fn runs(&self, campaign: CampaignId) -> Result<Vec<(RunRow, RunFiles)>> {
+        type Counted = (
+            Uuid,
+            Uuid,
+            i32,
+            Option<String>,
+            Option<String>,
+            Stored,
+            i64,
+            i64,
+            i64,
+        );
+        let rows: Vec<Counted> = sqlx::query_as(
+            "SELECT r.id, r.campaign_id, r.number, r.name, r.kind, r.created_at,
+                 count(f.id) FILTER (WHERE f.reading IN ('waiting', 'reading')),
+                 count(f.id) FILTER (WHERE f.reading = 'read'),
+                 count(f.id) FILTER (WHERE f.reading IN ('refused', 'failed'))
+             FROM runs r
+             LEFT JOIN files f ON f.run_id = r.id AND f.state <> 'abandoned' AND NOT f.left_out
+             WHERE r.campaign_id = $1 GROUP BY r.id ORDER BY r.number",
         )
         .bind(Uuid::from_u128(campaign.0))
         .fetch_all(&self.pool)
-        .await?
-        .into_iter()
-        .map(read_run)
-        .collect()
+        .await?;
+        rows.into_iter()
+            .map(
+                |(id, campaign, number, name, kind, at, working, read, stopped)| {
+                    let run = read_run((id, campaign, number, name, kind, at))?;
+                    let files = RunFiles {
+                        working,
+                        read,
+                        stopped,
+                    };
+                    Ok((run, files))
+                },
+            )
+            .collect()
     }
 
     pub async fn run(&self, run: RunId) -> Result<Option<RunRow>> {

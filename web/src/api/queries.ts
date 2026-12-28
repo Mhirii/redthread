@@ -17,3 +17,28 @@ export const demoQuery = (demo: Demo) =>
     // It never changes, and working it out again would throw away what was done to it.
     staleTime: Infinity,
   });
+
+export const workspacesQuery = queryOptions({ queryKey: ["workspaces"], queryFn: api.workspaces });
+
+export const projectsQuery = queryOptions({ queryKey: ["projects"], queryFn: api.projects });
+
+export const projectQuery = (id: string) =>
+  queryOptions({ queryKey: ["projects", id], queryFn: async () => api.project(id) });
+
+export const campaignsQuery = (project: string) =>
+  queryOptions({
+    queryKey: ["projects", project, "campaigns"],
+    queryFn: async () => api.campaigns(project),
+  });
+
+export const campaignQuery = (id: string) =>
+  queryOptions({ queryKey: ["campaigns", id], queryFn: async () => api.campaign(id) });
+
+export const runsQuery = (campaign: string) =>
+  queryOptions({
+    queryKey: ["campaigns", campaign, "runs"],
+    queryFn: async () => api.runs(campaign),
+  });
+
+export const runQuery = (id: string) =>
+  queryOptions({ queryKey: ["runs", id], queryFn: async () => api.run(id) });

@@ -108,12 +108,12 @@ test("the About page shows the version and the licences, by keyboard alone", asy
   await expect(heading(page, text.login.title)).toBeVisible();
 });
 
-test("the sessions page leads to the About page and back", async ({ page, email }) => {
+test("the projects page leads to the About page and back", async ({ page, email }) => {
   await logIn(page, email);
   await page.getByRole("link", { name: text.about.link }).click();
   await expect(heading(page, text.about.title)).toBeVisible();
   await page.getByRole("link", { name: text.about.back }).click();
-  await expect(heading(page, text.sessions.title)).toBeVisible();
+  await expect(heading(page, text.projects.title)).toBeVisible();
 });
 
 test("a login that never gets an answer says so, and can be tried again", async ({
@@ -131,5 +131,5 @@ test("a login that never gets an answer says so, and can be tried again", async 
   await page.clock.runFor(ANSWER_WAITS);
   await expect(page.getByRole("alert")).toHaveText(text.errors.unreachable);
   await submitLogin(page, email, password);
-  await expect(heading(page, text.sessions.title)).toBeVisible();
+  await expect(heading(page, text.projects.title)).toBeVisible();
 });

@@ -1,8 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
-import { text } from "../text/en";
-import { BoardLink } from "../ui/BoardLink";
+import { MorePages } from "../ui/MorePages";
 import { SessionsPage } from "../ui/SessionsPage";
 
 export const Route = createFileRoute("/sessions")({ component: Sessions });
@@ -14,20 +13,5 @@ function Sessions() {
     await navigate({ to: "/login" });
     queries.clear();
   };
-  return (
-    <SessionsPage
-      onLoggedOut={() => void leave()}
-      below={
-        <nav aria-label={text.sessions.more} className="flex flex-wrap gap-x-6 gap-y-2">
-          <BoardLink to="/demo/$board" params={{ board: "checkout" }}>
-            {text.board.demoLink}
-          </BoardLink>
-          <BoardLink to="/demo/$board" params={{ board: "incidents" }}>
-            {text.board.bigDemoLink}
-          </BoardLink>
-          <BoardLink to="/about">{text.about.link}</BoardLink>
-        </nav>
-      }
-    />
-  );
+  return <SessionsPage onLoggedOut={() => void leave()} below={<MorePages here="sessions" />} />;
 }

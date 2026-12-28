@@ -1,6 +1,6 @@
 # 6. Projects, campaigns, runs, upload and parse results
 
-Status: approved. Pull requests 1, 2 and 3 are merged, 5 is ready.
+Status: approved. Pull requests 1, 2 and 3 are merged, 5 and 6 are ready.
 
 ## Goal
 
@@ -89,6 +89,8 @@ All closed: 401 without a login, and the same 404 for something hidden as for so
 | 1 | `GET /api/campaigns/{id}/runs` | Edit |
 | 1 | `POST /api/campaigns/{id}/runs` | Edit |
 | 1 | `PUT /api/runs/{id}`: name and type | Edit |
+| 6 | `PUT /api/projects/{id}`: name | Edit |
+| 6 | `PUT /api/campaigns/{id}`: name | Edit |
 | 2 | `GET /api/runs/{id}`: the run with its files and how far each is | Edit |
 | 2 | `POST /api/runs/{id}/files`: start an upload | Edit |
 | 2 | `PUT /api/files/{id}/parts/{number}` | Edit |
@@ -219,7 +221,25 @@ Done when:
 
 ### 6. Pages for projects, campaigns and runs
 
-Blocked by [the questions](#for-ahmed). Built from the components of task 8, on the routes of pull request 1. Its acceptance criteria are written with the drawings. Whatever is drawn, every action works by keyboard alone, the accessibility check finds nothing, and Playwright runs it in three browsers.
+**Nobody drew these pages.** They are built from the Casebook components of task 8, with the [suggested answers](#for-ahmed). Look at them first.
+
+| Page | Filled | Empty | With view |
+|---|---|---|---|
+| `/projects`, the first page after login | Each project with its number of campaigns, the date of its last run, and its workspace when there are several | "No projects yet" and the form | The names, without the date and without buttons |
+| `/projects/{id}` | Its campaigns | The same | The names, which open nothing yet, and a line that says why |
+| `/campaigns/{id}` | Its runs: name, number, type, date, state of the files | The same | Not found |
+| `/runs/{id}` | Name and type. The files come with pull request 7 | | Not found |
+
+- Projects and campaigns are renamed in their row, and a run on its page.
+- The sessions page stays, linked from the projects page.
+
+Done when:
+
+- [x] A project, a campaign and a run are created, named and found again after a reload, by keyboard alone.
+- [x] A name that is taken says so next to the field.
+- [x] Someone with view sees what the table says and can change nothing. Someone without any role is told so.
+- [x] The accessibility check finds nothing on any of the pages, filled or empty.
+- [x] Playwright runs all of it in three browsers.
 
 ### 7. New run on the real upload
 
@@ -522,6 +542,25 @@ QA with the real program compared every number with its own count, for both scen
 - **At most 1,000 different unmatched labels** are listed, the first ones in the file. The rest is only counted.
 - **Of two included files with the same name, the newer one counts,** so uploading a corrected one is enough.
 - **A file that fails for good doesn't stop the others.** The answer then comes from the files that could be read.
+
+**Pull request 6**
+
+| Done when | Proven by |
+|---|---|
+| Created, named and found again by keyboard alone | `projects.spec.mjs`: `a project, a campaign and a run are made with the keyboard alone` |
+| A taken name says so next to the field | `projects.spec.mjs`: `a name is changed in its row, and a taken one says so` |
+| Someone with view changes nothing, someone without a role is told so | `projects.spec.mjs`, two tests, and `projects.rs` for the server |
+| Accessible, filled and empty, in three browsers | `projects.spec.mjs`, in every test |
+| The list of runs counts files by state | `files.rs`: `the_list_of_runs_counts_their_files` |
+
+Eleven faults were planted by hand, one at a time, and the tests caught eight. One missed fault removed a check that could never matter, and the check is gone. Tests now catch the other two: the date of the last run with several runs, and the focus after a refused name.
+
+**Decided for Ahmed** while building:
+
+- **The projects page opens after login** instead of the sessions. The demo boards are linked from it until campaigns have a board.
+- **Someone with view sees how many campaigns a project has,** and can't open one until publishing exists.
+- **A run without a name is called "Run 1"** everywhere, and its name can be emptied again.
+- **Runs are listed in the order of their number,** as on the board.
 
 ## Noticed, not done
 

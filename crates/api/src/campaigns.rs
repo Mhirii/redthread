@@ -29,6 +29,11 @@ pub(crate) struct Project {
     role: Role,
     /// Null for someone with a role on the project only.
     workspace: Option<ProjectWorkspace>,
+    #[ts(type = "number")]
+    campaigns: i64,
+    /// When the last run was made. Null for a viewer, and without a run.
+    #[ts(type = "string | null")]
+    last_run: Option<Timestamp>,
 }
 
 impl From<redthread_service::Project> for Project {
@@ -40,6 +45,8 @@ impl From<redthread_service::Project> for Project {
             workspace: found
                 .workspace
                 .map(|(id, name)| ProjectWorkspace { id, name }),
+            campaigns: found.campaigns,
+            last_run: found.last_run,
         }
     }
 }
@@ -91,7 +98,26 @@ impl From<redthread_service::Run> for Run {
     }
 }
 
-/// For a new project and a new campaign.
+/// How many files of a run are in which state. Those that are left out don't count.
+#[derive(Serialize, TS)]
+pub(crate) struct RunFileCounts {
+    /// Still on their way, waiting or being read.
+    #[ts(type = "number")]
+    working: i64,
+    #[ts(type = "number")]
+    read: i64,
+    /// Refused or failed, so a person has to look.
+    #[ts(type = "number")]
+    stopped: i64,
+}
+
+#[derive(Serialize, TS)]
+pub(crate) struct ListedRun {
+    run: Run,
+    files: RunFileCounts,
+}
+
+/// For a new project or campaign, and to rename one.
 #[derive(Deserialize, TS)]
 pub(crate) struct NewName {
     name: String,
@@ -140,6 +166,21 @@ pub(crate) async fn project(
     Ok(Json(found.into()))
 }
 
+pub(crate) async fn rename_project(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+    Path(project): Path<String>,
+    body: Body<NewName>,
+) -> Result<Json<Project>> {
+    let project = id(&project)?;
+    let body = read(body)?;
+    let renamed = state
+        .service
+        .rename_project(&context, project, &body.name)
+        .await?;
+    Ok(Json(renamed.into()))
+}
+
 pub(crate) async fn campaigns(
     State(state): State<AppState>,
     Extension(context): Extension<AuthContext>,
@@ -175,14 +216,37 @@ pub(crate) async fn campaign(
     Ok(Json(found.into()))
 }
 
+pub(crate) async fn rename_campaign(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+    Path(campaign): Path<String>,
+    body: Body<NewName>,
+) -> Result<Json<Campaign>> {
+    let campaign = id(&campaign)?;
+    let body = read(body)?;
+    let renamed = state
+        .service
+        .rename_campaign(&context, campaign, &body.name)
+        .await?;
+    Ok(Json(renamed.into()))
+}
+
 pub(crate) async fn runs(
     State(state): State<AppState>,
     Extension(context): Extension<AuthContext>,
     Path(campaign): Path<String>,
-) -> Result<Json<Vec<Run>>> {
+) -> Result<Json<Vec<ListedRun>>> {
     let campaign = id(&campaign)?;
     let found = state.service.runs(&context, campaign).await?;
-    Ok(Json(found.into_iter().map(Run::from).collect()))
+    let list = found.into_iter().map(|(run, files)| ListedRun {
+        run: run.into(),
+        files: RunFileCounts {
+            working: files.working,
+            read: files.read,
+            stopped: files.stopped,
+        },
+    });
+    Ok(Json(list.collect()))
 }
 
 pub(crate) async fn create_run(

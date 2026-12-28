@@ -1,3 +1,4 @@
+use jiff::Timestamp;
 use redthread_core::{ProjectId, Role, WorkspaceId, clean_name};
 use redthread_storage::{NewProjectError, ProjectRow};
 
@@ -11,20 +12,33 @@ pub struct Project {
     pub role: Role,
     /// Empty for someone with a role on this project only. They may not know the workspace.
     pub workspace: Option<(WorkspaceId, String)>,
+    pub campaigns: i64,
+    /// When the last run was made. Empty for a viewer, who may not know that there are runs.
+    pub last_run: Option<Timestamp>,
 }
 
 fn read(row: ProjectRow) -> Result<Project> {
+    let role = row
+        .workspace_role
+        .max(row.project_role)
+        .ok_or(ServiceError::NotFound)?;
     Ok(Project {
         id: row.id,
         name: row.name,
-        role: row
-            .workspace_role
-            .max(row.project_role)
-            .ok_or(ServiceError::NotFound)?,
+        role,
+        campaigns: row.campaigns,
+        last_run: row.last_run.filter(|_| role.includes(Role::Edit)),
         workspace: row
             .workspace_role
             .map(|_| (row.workspace, row.workspace_name)),
     })
+}
+
+fn taken(error: NewProjectError) -> ServiceError {
+    match error {
+        NewProjectError::Taken => ServiceError::NameTaken,
+        NewProjectError::Storage(error) => error.into(),
+    }
 }
 
 impl Service {
@@ -66,16 +80,40 @@ impl Service {
             .store
             .add_project(workspace.id, name, context.user())
             .await
-            .map_err(|error| match error {
-                NewProjectError::Taken => ServiceError::NameTaken,
-                NewProjectError::Storage(error) => error.into(),
-            })?;
+            .map_err(taken)?;
         tracing::info!(user = %context.user(), project = %id, "project created");
         Ok(Project {
             id,
             name: name.to_owned(),
             role: workspace.role,
             workspace: Some((workspace.id, workspace.name)),
+            campaigns: 0,
+            last_run: None,
+        })
+    }
+
+    pub async fn rename_project(
+        &self,
+        context: &AuthContext,
+        project: ProjectId,
+        name: &str,
+    ) -> Result<Project> {
+        let found = self
+            .require_project_role(context, project, Role::Edit)
+            .await?;
+        let name = clean_name(name)?;
+        if !self
+            .store
+            .rename_project(project, name)
+            .await
+            .map_err(taken)?
+        {
+            return Err(ServiceError::NotFound);
+        }
+        tracing::info!(user = %context.user(), %project, "project renamed");
+        Ok(Project {
+            name: name.to_owned(),
+            ..found
         })
     }
 }

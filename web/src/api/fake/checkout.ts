@@ -278,7 +278,14 @@ export function checkout(): CampaignBoard {
     }
   }
   return {
-    project: { id: PROJECT, name: "Checkout Q3", role: "edit", workspace: null },
+    project: {
+      id: PROJECT,
+      name: "Checkout Q3",
+      role: "edit",
+      workspace: null,
+      campaigns: 1,
+      last_run: null,
+    },
     runs,
     board,
     elements,

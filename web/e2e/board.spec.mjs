@@ -84,7 +84,7 @@ const overlaps = (page) =>
     return { checked: all.length, found };
   });
 
-test("the demo board opens from the sessions page, and has no accessibility problem", async ({
+test("the demo board opens from the projects page, and has no accessibility problem", async ({
   page,
   email,
 }) => {

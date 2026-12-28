@@ -83,6 +83,11 @@ pub(crate) fn routes() -> Vec<Route<AppState>> {
         closed(Method::GET, "/api/projects", get(campaigns::projects)),
         closed(Method::GET, "/api/projects/{id}", get(campaigns::project)),
         closed(
+            Method::PUT,
+            "/api/projects/{id}",
+            put(campaigns::rename_project),
+        ),
+        closed(
             Method::GET,
             "/api/projects/{id}/campaigns",
             get(campaigns::campaigns),
@@ -93,6 +98,11 @@ pub(crate) fn routes() -> Vec<Route<AppState>> {
             post(campaigns::create_campaign),
         ),
         closed(Method::GET, "/api/campaigns/{id}", get(campaigns::campaign)),
+        closed(
+            Method::PUT,
+            "/api/campaigns/{id}",
+            put(campaigns::rename_campaign),
+        ),
         closed(
             Method::GET,
             "/api/campaigns/{id}/runs",

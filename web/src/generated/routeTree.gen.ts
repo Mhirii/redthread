@@ -13,7 +13,11 @@ import { Route as IndexRouteImport } from './../routes/index'
 import { Route as AboutRouteImport } from './../routes/about'
 import { Route as LoginRouteImport } from './../routes/login'
 import { Route as SessionsRouteImport } from './../routes/sessions'
+import { Route as CampaignsCampaignRouteImport } from './../routes/campaigns.$campaign'
 import { Route as DemoBoardRouteImport } from './../routes/demo.$board'
+import { Route as ProjectsIndexRouteImport } from './../routes/projects.index'
+import { Route as ProjectsProjectRouteImport } from './../routes/projects.$project'
+import { Route as RunsRunRouteImport } from './../routes/runs.$run'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -35,9 +39,29 @@ const SessionsRoute = SessionsRouteImport.update({
   path: '/sessions',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CampaignsCampaignRoute = CampaignsCampaignRouteImport.update({
+  id: '/campaigns/$campaign',
+  path: '/campaigns/$campaign',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DemoBoardRoute = DemoBoardRouteImport.update({
   id: '/demo/$board',
   path: '/demo/$board',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProjectsIndexRoute = ProjectsIndexRouteImport.update({
+  id: '/projects/',
+  path: '/projects/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProjectsProjectRoute = ProjectsProjectRouteImport.update({
+  id: '/projects/$project',
+  path: '/projects/$project',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RunsRunRoute = RunsRunRouteImport.update({
+  id: '/runs/$run',
+  path: '/runs/$run',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -46,14 +70,22 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/login': typeof LoginRoute
   '/sessions': typeof SessionsRoute
+  '/campaigns/$campaign': typeof CampaignsCampaignRoute
   '/demo/$board': typeof DemoBoardRoute
+  '/projects/$project': typeof ProjectsProjectRoute
+  '/runs/$run': typeof RunsRunRoute
+  '/projects/': typeof ProjectsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/login': typeof LoginRoute
   '/sessions': typeof SessionsRoute
+  '/campaigns/$campaign': typeof CampaignsCampaignRoute
   '/demo/$board': typeof DemoBoardRoute
+  '/projects/$project': typeof ProjectsProjectRoute
+  '/runs/$run': typeof RunsRunRoute
+  '/projects': typeof ProjectsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -61,14 +93,46 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/login': typeof LoginRoute
   '/sessions': typeof SessionsRoute
+  '/campaigns/$campaign': typeof CampaignsCampaignRoute
   '/demo/$board': typeof DemoBoardRoute
+  '/projects/$project': typeof ProjectsProjectRoute
+  '/runs/$run': typeof RunsRunRoute
+  '/projects/': typeof ProjectsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/about' | '/login' | '/sessions' | '/demo/$board'
+  fullPaths:
+    | '/'
+    | '/about'
+    | '/login'
+    | '/sessions'
+    | '/campaigns/$campaign'
+    | '/demo/$board'
+    | '/projects/$project'
+    | '/runs/$run'
+    | '/projects/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/about' | '/login' | '/sessions' | '/demo/$board'
-  id: '__root__' | '/' | '/about' | '/login' | '/sessions' | '/demo/$board'
+  to:
+    | '/'
+    | '/about'
+    | '/login'
+    | '/sessions'
+    | '/campaigns/$campaign'
+    | '/demo/$board'
+    | '/projects/$project'
+    | '/runs/$run'
+    | '/projects'
+  id:
+    | '__root__'
+    | '/'
+    | '/about'
+    | '/login'
+    | '/sessions'
+    | '/campaigns/$campaign'
+    | '/demo/$board'
+    | '/projects/$project'
+    | '/runs/$run'
+    | '/projects/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -76,7 +140,11 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   LoginRoute: typeof LoginRoute
   SessionsRoute: typeof SessionsRoute
+  CampaignsCampaignRoute: typeof CampaignsCampaignRoute
   DemoBoardRoute: typeof DemoBoardRoute
+  ProjectsProjectRoute: typeof ProjectsProjectRoute
+  RunsRunRoute: typeof RunsRunRoute
+  ProjectsIndexRoute: typeof ProjectsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -109,11 +177,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SessionsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/campaigns/$campaign': {
+      id: '/campaigns/$campaign'
+      path: '/campaigns/$campaign'
+      fullPath: '/campaigns/$campaign'
+      preLoaderRoute: typeof CampaignsCampaignRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/demo/$board': {
       id: '/demo/$board'
       path: '/demo/$board'
       fullPath: '/demo/$board'
       preLoaderRoute: typeof DemoBoardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/projects/': {
+      id: '/projects/'
+      path: '/projects'
+      fullPath: '/projects/'
+      preLoaderRoute: typeof ProjectsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/projects/$project': {
+      id: '/projects/$project'
+      path: '/projects/$project'
+      fullPath: '/projects/$project'
+      preLoaderRoute: typeof ProjectsProjectRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/runs/$run': {
+      id: '/runs/$run'
+      path: '/runs/$run'
+      fullPath: '/runs/$run'
+      preLoaderRoute: typeof RunsRunRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -124,7 +220,11 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   LoginRoute: LoginRoute,
   SessionsRoute: SessionsRoute,
+  CampaignsCampaignRoute: CampaignsCampaignRoute,
   DemoBoardRoute: DemoBoardRoute,
+  ProjectsProjectRoute: ProjectsProjectRoute,
+  RunsRunRoute: RunsRunRoute,
+  ProjectsIndexRoute: ProjectsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

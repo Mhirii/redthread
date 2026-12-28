@@ -10,7 +10,7 @@ function Login() {
   const navigate = useNavigate();
   return (
     <LoginPage
-      onLoggedIn={() => void navigate({ to: "/sessions" })}
+      onLoggedIn={() => void navigate({ to: "/projects" })}
       below={<BoardLink to="/about">{text.about.link}</BoardLink>}
     />
   );

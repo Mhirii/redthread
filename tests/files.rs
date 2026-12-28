@@ -4,7 +4,7 @@ use redthread_core::{PART_SIZE, Role};
 use redthread_storage::queue::Jobs;
 use redthread_tests::desk::{Desk, as_it_comes, part, path_of, send};
 use redthread_tests::{JTL_LIMIT, PASSWORD, TestServer};
-use serde_json::json;
+use serde_json::{Value, json};
 use sqlx::PgPool;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use tokio::task::JoinSet;
@@ -378,4 +378,26 @@ async fn keys_start_with_the_project_and_hold_no_name(
         desk.server.objects.keys(),
         [format!("{project}/files/{id}")]
     );
+}
+
+#[sqlx::test(migrations = false)]
+async fn the_list_of_runs_counts_their_files(_: PgPoolOptions, database: PgConnectOptions) {
+    let mut desk = Desk::new(&database).await;
+    let list = format!("{}/runs", desk.campaign);
+    let results = b"timeStamp,elapsed,label,success\n1772528400000,12,Pay,true\n";
+    let files = async |desk: &mut Desk| -> Value {
+        desk.editor.get(&list).await.json()[0]["files"].clone()
+    };
+
+    desk.announce("half.jtl", 4).await;
+    let good = desk.upload("good.jtl", results).await;
+    desk.upload("bad.jtl", b"not results").await;
+    let expected = json!({ "working": 3, "read": 0, "stopped": 0 });
+    assert_eq!(files(&mut desk).await, expected);
+    desk.server.work().await;
+    let expected = json!({ "working": 1, "read": 1, "stopped": 1 });
+    assert_eq!(files(&mut desk).await, expected);
+    desk.set(&good, as_it_comes(), true).await;
+    let expected = json!({ "working": 1, "read": 0, "stopped": 1 });
+    assert_eq!(files(&mut desk).await, expected);
 }
