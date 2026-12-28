@@ -209,11 +209,11 @@ test("asking for something else lets go of the picked card", async ({ page, emai
 
   // A problem that is clicked from far away isn't faded when the board gets there.
   await page.getByRole("searchbox", { name: words.find }).fill("");
-  await card(page, "Connection pool exhausted").click();
+  await card(page, "Missing index on orders.customer_id").click();
   await page.keyboard.press("-");
   await page.keyboard.press("-");
   await expect(page.locator(".board")).toHaveAttribute("data-level", "mid");
-  await page.locator(".problem-name").filter({ hasText: "The test itself" }).click();
+  await page.locator(".problem-name").filter({ hasText: "Search slows above 800 users" }).click();
   await expect(faded(page)).toHaveCount(0);
 });
 
