@@ -53,6 +53,7 @@ type FileRow = (Uuid, String, String, i64, String, Json<ReadSettings>, bool);
 
 const FILES: &str = "SELECT id, name, kind, size, object_key, read_settings, main_script
     FROM files WHERE run_id = $1 AND reading = 'read' AND state = 'uploaded' AND NOT left_out
+        AND kind <> 'picture'
     ORDER BY created_at, id";
 
 /// The files of a run that were read and count.

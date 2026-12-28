@@ -1,6 +1,6 @@
 # Tasks 14 to 16. Metrics, screenshots and JMeter logs
 
-Status: draft
+Status: approved
 
 ## Goal
 
@@ -55,11 +55,11 @@ Each is one pull request.
 
 **In:** on a real board, a PNG, JPEG or WebP of up to 10 MB can be dropped on a card, pasted, or chosen in it. The form that exists asks for its side, sentence and time, and lets one draw on it. The file belongs to the run of the card, or to the newest run when the card has none. The page fetches it with the login and draws it on a canvas, as it does before the upload, so the content security policy stays as it is. The run page doesn't list it. What only the built-in AI can answer ("find a card", "let the AI decide") isn't offered on a real board, and nothing asks for it after an upload, which would end in an error today. A side left open stays open. A picture counts as read as soon as it is there, and no job starts. **Out:** text files as evidence, moving the time from the picture itself, a small version for the stack, changing the picture, and pictures in the Markdown report. **Files:** `crates/core/src/file.rs`, a migration, `crates/storage/src/files.rs`, `crates/service/src/` (`files.rs`, `evidence.rs`, `drawings.rs` for the answer "picture"), `crates/api/src/` (`files.rs`, `evidence.rs`), `web/src/api/` (`boardApi.ts`, `evidence.ts`, `sendFile.ts`), `web/src/board/` (`newFile.ts`, `adding.ts`, `useAdding.tsx`, `FileDialog.tsx`, `LooseFiles.tsx`), `en.json`, `tests/`, `web/e2e/evidence.spec.mjs`. **Done when:**
 
-- [ ] A picture pasted on an opened card hangs under it, and a second person sees it after a reload, with what was drawn on it (`evidence.spec.mjs`).
-- [ ] Removing it and undoing that brings it back with its picture (`evidence.spec.mjs`).
-- [ ] The report page shows it beside its card (`evidence.spec.mjs`).
-- [ ] After a picture, the list of the run's files and the version of its analysis are the same as before (`tests/`).
-- [ ] A text file dropped on a real board is refused with a sentence that says which files it takes (`evidence.spec.mjs`).
+- [x] A picture pasted on an opened card hangs under it, and a second person sees it after a reload, with what was drawn on it (`evidence.spec.mjs`).
+- [x] Removing it and undoing that brings it back with its picture (`evidence.spec.mjs`).
+- [x] The report page shows it beside its card (`evidence.spec.mjs`).
+- [x] After a picture, the list of the run's files and the version of its analysis are the same as before (`tests/`).
+- [x] A text file dropped on a real board is refused with a sentence that says which files it takes (`evidence.spec.mjs`).
 
 ### 4. The JMeter log
 

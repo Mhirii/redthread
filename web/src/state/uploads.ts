@@ -2,7 +2,7 @@ import { create } from "zustand";
 
 import { api } from "../api";
 import { ApiFailure, type Failure } from "../api/client";
-import { AT_ONCE, bytesThere, createTurns, sendFile } from "../api/sendFile";
+import { AT_ONCE, bytesThere, createTurns, PICTURE_NAME, sendFile } from "../api/sendFile";
 import { asItComes } from "../api/forms";
 import { nameWithKind } from "../api/zipped";
 import type { RunFile } from "../generated/RunFile";
@@ -116,6 +116,8 @@ export async function addFiles(
       return;
     }
     try {
+      // The server would take it for a card, and the run would never show it.
+      if (PICTURE_NAME.test(data.name)) throw new ApiFailure("unsupported_file");
       const body = { name: called, size: data.size, injector: null, settings: asItComes };
       const file = await api.announceFile(run, body);
       // Before the page shows it, or it would look half sent for a moment.

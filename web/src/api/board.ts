@@ -100,6 +100,9 @@ export type Parts = {
   read: boolean;
   /** Adding files. */
   files: boolean;
+  /** The AI reads a file that is added, and fills in what was left open. The real one doesn't yet,
+   *  so there only pictures can be added. */
+  fills: boolean;
   /** Asking the AI. */
   ai: boolean;
   reconcile: boolean;
@@ -132,8 +135,8 @@ export type BoardApi = {
   redo: () => Promise<Undone>;
   /** What a piece of evidence shows, read from its file. */
   read: (evidence: NodeId) => Promise<Reading>;
-  /** Keeps a file, so that evidence can point at it. */
-  upload: (file: File) => Promise<FileId>;
+  /** Keeps a file, so that evidence can point at it. Without a run, it goes to the newest one. */
+  upload: (file: File, run: string | null) => Promise<FileId>;
   /** Lets the AI read a file and fill in what was left open. `better` is a card that it fits
    *  better than where it is. Only a person moves it there. */
   fillIn: (evidence: NodeId) => Promise<{ campaign: CampaignBoard; better: NodeId | null }>;

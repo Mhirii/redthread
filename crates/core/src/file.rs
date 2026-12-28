@@ -9,6 +9,8 @@ pub const MAX_PARTS: u64 = 10_000;
 pub enum FileKind {
     Jtl,
     Jmx,
+    /// A screenshot, which a card shows as evidence. It says nothing about the results.
+    Picture,
 }
 
 impl FileKind {
@@ -23,6 +25,8 @@ impl FileKind {
         match plain.rsplit_once('.')?.1 {
             "jtl" => Some(Self::Jtl),
             "jmx" => Some(Self::Jmx),
+            // Nothing unpacks one before it is shown.
+            "png" | "jpg" | "jpeg" | "webp" if plain == name => Some(Self::Picture),
             _ => None,
         }
     }
@@ -31,6 +35,7 @@ impl FileKind {
         match self {
             Self::Jtl => "jtl",
             Self::Jmx => "jmx",
+            Self::Picture => "picture",
         }
     }
 }
@@ -59,7 +64,7 @@ impl FromStr for FileKind {
     type Err = UnknownFileWord;
 
     fn from_str(text: &str) -> Result<Self, UnknownFileWord> {
-        [Self::Jtl, Self::Jmx]
+        [Self::Jtl, Self::Jmx, Self::Picture]
             .into_iter()
             .find(|kind| kind.as_str() == text)
             .ok_or(UnknownFileWord)
@@ -99,11 +104,17 @@ mod tests {
             assert_eq!(FileKind::of(name), Some(FileKind::Jtl), "{name}");
         }
         assert_eq!(FileKind::of("plan.jmx"), Some(FileKind::Jmx));
+        for name in ["a.png", "A.JPG", "a.jpeg", "a.b.webp"] {
+            assert_eq!(FileKind::of(name), Some(FileKind::Picture), "{name}");
+        }
         for name in [
             "a.csv",
             "a.log",
             "a.zip",
             "a.gz",
+            "a.png.gz",
+            "a.gif",
+            "a.svg",
             "jtl",
             "a.jtl.exe",
             "a.jtl.gz.gz",

@@ -31,6 +31,7 @@ Try hard first, then fail clearly.
 **Uploads**
 
 - JTL and JMX only, plain, as `.gz`, or as `.zip` with one file. The name decides at the start: `results.jtl.zip` is taken, `results.zip` and `.csv` are not.
+- **Pictures:** a person adds a PNG, JPEG or WebP to a card, with 10 MB at most. It belongs to the run of the card, or to the newest one when the card has none. It counts as read at once: no job starts, the results of the run stay as they are, and the run doesn't list it.
 - A JTL can have 5 GB (`UPLOAD_LIMIT_GB`), a JMX 50 MB. Both the announced size and what arrives are checked.
 - An upload without a new part for 7 days (`UPLOAD_RETENTION_DAYS`) is deleted by the hourly cleanup.
 

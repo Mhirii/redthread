@@ -224,34 +224,39 @@ impl Store {
             .collect()
     }
 
-    /// Marks a file as complete, and asks for it to be read. False when it already was, or was
-    /// abandoned.
+    /// Marks a file as complete, and asks for it to be read. A picture counts as read, and changes
+    /// nothing about its run. False when it already was complete, or was abandoned.
     pub async fn finish_file(&self, file: FileId) -> Result<bool> {
         let id = Uuid::from_u128(file.0);
         let mut transaction = self.pool.begin().await?;
-        let version: Option<i32> = sqlx::query_scalar(
-            "UPDATE files SET state = 'uploaded' WHERE id = $1 AND state = 'uploading'
-             RETURNING reading_version",
+        let finished: Option<(i32, String)> = sqlx::query_as(
+            "UPDATE files SET state = 'uploaded',
+                 reading = CASE WHEN kind = 'picture' THEN 'read' ELSE reading END
+             WHERE id = $1 AND state = 'uploading'
+             RETURNING reading_version, kind",
         )
         .bind(id)
         .fetch_optional(&mut *transaction)
         .await?;
-        if let Some(version) = version {
-            queue::add_reading(
-                &mut transaction,
-                ReadingId { file, version },
-                SignedDuration::ZERO,
-            )
-            .await?;
-            // The script results are out of date until it is read.
-            scripts::file_changed(&mut transaction, id).await?;
+        if let Some((version, kind)) = &finished {
+            if kind != FileKind::Picture.as_str() {
+                let version = *version;
+                queue::add_reading(
+                    &mut transaction,
+                    ReadingId { file, version },
+                    SignedDuration::ZERO,
+                )
+                .await?;
+                // The script results are out of date until it is read.
+                scripts::file_changed(&mut transaction, id).await?;
+            }
             sqlx::query("DELETE FROM file_parts WHERE file_id = $1")
                 .bind(id)
                 .execute(&mut *transaction)
                 .await?;
         }
         transaction.commit().await?;
-        Ok(version.is_some())
+        Ok(finished.is_some())
     }
 
     /// Hides the uploads without a new part for this long, and returns them with those an earlier

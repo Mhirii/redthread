@@ -34,6 +34,7 @@ const SILENCE: Duration = Duration::from_secs(60);
 pub(crate) enum RunFileKind {
     Jtl,
     Jmx,
+    Picture,
 }
 
 #[derive(Serialize, TS)]
@@ -105,6 +106,7 @@ impl From<redthread_service::File> for RunFile {
             kind: match found.kind {
                 FileKind::Jtl => RunFileKind::Jtl,
                 FileKind::Jmx => RunFileKind::Jmx,
+                FileKind::Picture => RunFileKind::Picture,
             },
             size: found.size,
             injector: found.injector,

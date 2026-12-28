@@ -93,7 +93,7 @@ export type Actions = {
   undo: () => void;
   redo: () => void;
   /** Their IDs, or null when one couldn't be kept. */
-  upload: (files: readonly File[]) => Promise<string[] | null>;
+  upload: (files: readonly { file: File; run: string | null }[]) => Promise<string[] | null>;
   /** Null when the AI couldn't read it. */
   fillIn: (evidence: string) => Promise<{ campaign: CampaignBoard; better: string | null } | null>;
 };
@@ -183,7 +183,7 @@ export function useActions(): Actions {
       const ids: string[] = [];
       const kept = await attempt(async () => {
         const backend = await api();
-        ids.push(...(await Promise.all(files.map((file) => backend.upload(file)))));
+        ids.push(...(await Promise.all(files.map(({ file, run }) => backend.upload(file, run)))));
       });
       return kept ? ids : null;
     },

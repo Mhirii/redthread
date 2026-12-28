@@ -21,11 +21,11 @@ const KINDS = {
   neither: "about",
 } as const satisfies Record<Side, LinkKind>;
 
-/** Null: the AI decides. */
+/** Null: nobody said it. The AI decides, where it reads files. */
 export type ChosenSide = Side | null;
 
 export type FileForm = {
-  /** Null: the AI looks for one. */
+  /** Null: none yet. The AI looks for one, where it reads files. */
   card: string | null;
   side: ChosenSide;
   body: string;
@@ -69,7 +69,8 @@ function answerOps(board: Board, card: string | undefined, text: string): Op[] {
   return [{ type: "answer_question", id: card, text }];
 }
 
-function runOf({ board }: CampaignBoard, card: string | null): string | null {
+/** The one that a card is about. */
+export function runOf({ board }: CampaignBoard, card: string | null): string | null {
   const kind = card ? board.nodes[card]?.content.kind : undefined;
   if (kind?.type === "symptom") return kind.run;
   if (kind?.type === "hypothesis" || kind?.type === "root_cause") return kind.runs[0] ?? null;

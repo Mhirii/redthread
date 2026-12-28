@@ -12,6 +12,7 @@ export const DEMO_PARTS: Parts = {
   change: true,
   read: true,
   files: true,
+  fills: true,
   ai: true,
   reconcile: true,
   takeBackReconcile: true,

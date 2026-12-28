@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use redthread_analysis::{Answer, Cell, MAX_ROWS, Sentence};
-use redthread_core::{DrawingKind, Millis, Timestamp};
+use redthread_core::{DrawingKind, FileId, Millis, Timestamp};
 use serde::Serialize;
 
 /// For whoever writes a query for a card, such as an AI agent.
@@ -132,6 +132,10 @@ pub enum Evidence {
     },
     Text {
         text: String,
+    },
+    /// To be fetched as a download.
+    Picture {
+        file: FileId,
     },
     /// What it points at isn't there.
     Missing,

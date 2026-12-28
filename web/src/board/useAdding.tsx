@@ -12,9 +12,10 @@ import {
   isFile,
   moveFileOps,
   rightOps,
+  runOf,
   takesFiles,
 } from "./adding";
-import { useActions } from "./backend";
+import { useActions, useBackend } from "./backend";
 import type { FileLook } from "./detail";
 import { FileDialog, KnownFileDialog } from "./FileDialog";
 import { newId } from "./ids";
@@ -46,17 +47,21 @@ const typing = (target: EventTarget | null) =>
 
 export function useAdding({ campaign, problems, onAdded, onClosed }: Options) {
   const { change, upload, fillIn } = useActions();
+  const { fills } = useBackend().parts;
+  const { file: said } = words;
+  /** What is said once files are added. */
+  const done = fills ? said.withAi : said.alone;
   const [asked, setAsked] = useState<Asked | null>(null);
   const { nodes } = campaign.board;
   const nameOf = (id: string) => nodes[id]?.content.title || nodes[id]?.content.body || "";
 
   /** The AI reads it while everything else goes on. */
   const read = async (id: string, name: string) => {
-    const done = await fillIn(id);
-    if (!done) return;
-    const { campaign: now, better } = done;
+    if (!fills) return;
+    const filled = await fillIn(id);
+    if (!filled) return;
+    const { campaign: now, better } = filled;
     if (!now.board.nodes[id]) return;
-    const { file: said } = words;
     const loose = !Object.values(now.board.links).some((link) => link?.from === id);
     if (better) {
       const card = now.board.nodes[better]?.content.title ?? "";
@@ -77,7 +82,9 @@ export function useAdding({ campaign, problems, onAdded, onClosed }: Options) {
   };
 
   const save = async (files: { file: NewFile; form: FileForm }[], message: string) => {
-    const sent = await upload(files.map(({ file }) => file.file));
+    const sent = await upload(
+      files.map(({ file, form }) => ({ file: file.file, run: runOf(campaign, form.card) })),
+    );
     if (!sent) return false;
     const added = files.map(({ file, form }, index) => {
       const id = newId();
@@ -95,8 +102,11 @@ export function useAdding({ campaign, problems, onAdded, onClosed }: Options) {
   const addFiles = async (chosen: readonly File[], card: string | null) => {
     const kind = card ? nodes[card]?.content.kind.type : undefined;
     const into = kind && takesFiles(kind) ? card : null;
-    const { file: said } = words;
-    const all = await Promise.all(chosen.map((file) => readNewFile(file, said.pasted)));
+    if (!fills && campaign.runs.length === 0) {
+      toast({ message: said.noRun });
+      return;
+    }
+    const all = await Promise.all(chosen.map((file) => readNewFile(file, said.pasted, fills)));
     const files: NewFile[] = [];
     for (const one of all) {
       if ("refused" in one) toast({ message: fill(said[one.refused], { name: one.name }) });
@@ -107,7 +117,7 @@ export function useAdding({ campaign, problems, onAdded, onClosed }: Options) {
     if (!second) return;
     // One form after the other would be in the way.
     const form = { card: into, side: null, body: "", strokes: [] };
-    const line = fill(into ? said.addedAll : said.addedAllLoose, { count: String(files.length) });
+    const line = fill(into ? done.all : done.allLoose, { count: String(files.length) });
     await save(
       files.map((file) => ({ file, form: { ...form, time: file.time } })),
       line,
@@ -128,7 +138,6 @@ export function useAdding({ campaign, problems, onAdded, onClosed }: Options) {
     void addFiles(files, card);
   };
 
-  const { file: said } = words;
   let dialog: ReactNode = null;
   if (asked?.type === "file") {
     const { file, card } = asked;
@@ -141,7 +150,7 @@ export function useAdding({ campaign, problems, onAdded, onClosed }: Options) {
         start={{ name: file.name, card, side: "ai", body: "", time: file.time, strokes: [] }}
         onSave={(form) => {
           setAsked(null);
-          void save([{ file, form }], form.card ? said.added : said.addedLoose);
+          void save([{ file, form }], form.card ? done.one : done.loose);
         }}
         onClose={close}
         onClosed={onClosed}
@@ -171,7 +180,7 @@ export function useAdding({ campaign, problems, onAdded, onClosed }: Options) {
             }
             const saved =
               ops.length > 0
-                ? change(ops, form.card ? said.added : said.addedLoose)
+                ? change(ops, form.card ? done.one : done.loose)
                 : Promise.resolve(true);
             void saved.then((ok) => {
               if (ok) void read(id, content.title);

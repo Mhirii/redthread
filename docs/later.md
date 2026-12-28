@@ -121,3 +121,8 @@ Found while checking how far the work is. None of this is planned or has to be d
 - **A shorter heavy set** (`scripts/check.mjs`, `scripts/e2e.mjs`, `scripts/storage.mjs`): one server build for all checks, the storage tests, the two servers and the browser tests side by side, SeaweedFS only for a release, and the environments of several worktrees only when their files change.
 - **The count of what obliterating deletes** (`crates/storage/src/obliterations.rs`): it leaves out requests to an AI. The rows themselves are deleted.
 - **Two requests with the same name on a card** (`crates/service/src/incidents.rs`): both show the same value under "Over each whole run".
+- **Pictures as they came** (`crates/service/src/files.rs`): nothing checks or converts the content of a picture on the server. It is only sent as a download and drawn on a canvas.
+- **Small pictures** (`web/src/board/`): a card fetches a screenshot in full, also for the stack under it.
+- **The time from the picture itself** (`web/src/board/newFile.ts`): it only comes from the name of the file or from a person.
+- **Text files as evidence** (`web/src/board/newFile.ts`): the real board takes pictures only.
+- **Pictures nobody uses** (`crates/storage/src/files.rs`): one whose card was never saved, or was removed, stays until its project is deleted.

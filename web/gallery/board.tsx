@@ -96,6 +96,17 @@ export function Adding() {
         />
       </div>
       <div className="w-75">
+        <Pick
+          label="It speaks"
+          chosen={null}
+          onChoose={() => {}}
+          options={[
+            { value: "for", name: "for it", icon: "check" },
+            { value: "against", name: "against it", icon: "close" },
+          ]}
+        />
+      </div>
+      <div className="w-75">
         <Select
           field
           label="Part of"
