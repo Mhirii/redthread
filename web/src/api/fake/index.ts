@@ -1,19 +1,27 @@
 /* A backend that lives in memory, for the demo. A reload starts over. It holds made-up data only,
    and goes away piece by piece as the real one is built. */
 import type { BoardApi } from "../board";
+import { inMemory } from "./memory";
 
 export const DEMOS = ["checkout", "incidents"] as const;
 export type Demo = (typeof DEMOS)[number];
 
 const demos: Record<Demo, () => Promise<BoardApi>> = {
   checkout: async () => {
-    const { checkout } = await import("./checkout");
-    return { load: () => Promise.resolve(checkout()) };
+    const { checkoutStart } = await import("./checkout");
+    return inMemory(checkoutStart());
   },
   incidents: async () => {
     const { incidents } = await import("./incidents");
-    return { load: () => Promise.resolve(incidents()) };
+    return inMemory({ campaign: incidents() });
   },
 };
 
-export const fakeApi = (demo: Demo) => demos[demo]();
+const started = new Map<Demo, Promise<BoardApi>>();
+
+/** The same one each time, so that what was done to a board is still there. */
+export function fakeApi(demo: Demo): Promise<BoardApi> {
+  const known = started.get(demo) ?? demos[demo]();
+  started.set(demo, known);
+  return known;
+}

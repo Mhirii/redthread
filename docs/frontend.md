@@ -57,8 +57,8 @@ Motion shows what changed or where something went. The more often something happ
 
 ## Around the board
 
-- **Top bar:** project name, runs, search, "N for you", AI, Reconcile, Write report. Picking a run or searching fades the other cards and never hides them. "For you" filters to the suggestions and questions that wait for this person.
-- **Corner:** map, zoom, fit, loose files, add card, keys, and "Tidy up" once something was placed by hand.
+- **Top bar:** project name, runs, search, "N for you", AI, Reconcile, Write report. Picking a run or searching fades the other cards and never hides them. With more than seven choices, the runs are a list instead of a row. "For you" filters to the suggestions and questions that wait for this person.
+- **Corner:** map, zoom, fit, undo, redo, loose files, add card, keys, and "Tidy up" once something was placed by hand.
 - The switch for the board-wide history mode comes with that mode. It isn't designed yet.
 
 ## How the board is drawn
@@ -128,7 +128,7 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 
 **Links**
 
-- Only red threads show by default. The card that the keyboard is on shows its own links. Selecting one, with a click or Enter, also fades the cards that aren't connected. Esc or a click on the empty board lets go of it.
+- Only red threads show by default. The card that the keyboard is on shows its own links. Opening one, with a click or Enter, also fades the cards that aren't connected.
 - A thread into another problem shows only while one of its cards is selected.
 - Suggested links are dashed. Guessed links have their own line style, different from confirmed and suggested ones.
 
@@ -138,6 +138,18 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 - In Casebook and Detective, threads sag under their own weight and sway when a card moves, using the `physics` crate.
 - When a chain gets confirmed, the thread draws itself across the board.
 - With reduced motion or low effects, the finished thread simply appears.
+
+**Opened card**
+
+- A click or Enter opens the card in a panel beside the board. The board makes room for it, and stays usable. Esc, a click on the empty board, a search or another run closes it.
+- What a card says is edited where it stands. Enter or leaving saves it, and Esc takes back what was typed.
+- Confirming also counts as checking, because whoever confirms has read it.
+- Choosing Client for something that nobody checked or confirmed says so, with the button that helps. Otherwise it asks first and shows what the client will read. Links to cards that the client already sees are shown with it, and files never are.
+- If a card that the client sees is changed, the panel says that they still see the old text until someone checks it.
+- "On the same clock" shows up to three measurements of the card on one time axis, when it has two or more over the same time.
+- What an AI says in a discussion points at the file it rests on, or says that it gave none.
+- Every change says what happened in a toast, with Undo. Undo and redo are also keys and two buttons. Something that was shown to the client offers none.
+- A drawing is made from what the server read, in one of eight kinds. If the file doesn't have the lines, there is a sentence instead.
 
 **Authorship**
 

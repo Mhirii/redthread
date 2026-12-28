@@ -213,7 +213,19 @@ test("asking for something else lets go of the picked card", async ({ page, emai
   await page.keyboard.press("-");
   await page.keyboard.press("-");
   await expect(page.locator(".board")).toHaveAttribute("data-level", "mid");
-  await page.locator(".problem-name").filter({ hasText: "Search slows above 800 users" }).click();
+  await page.waitForTimeout(600);
+  // One that nothing covers. The opened card takes part of the board.
+  const free = await page.locator(".problem").evaluateAll((problems) => {
+    const spots = problems.flatMap((problem) => {
+      const { left, bottom } = problem.getBoundingClientRect();
+      const spot = { x: left + 8, y: bottom - 8 };
+      return document.elementFromPoint(spot.x, spot.y)?.closest(".problem") === problem
+        ? [spot]
+        : [];
+    });
+    return spots.at(-1);
+  });
+  await page.mouse.click(free.x, free.y);
   await expect(faded(page)).toHaveCount(0);
 });
 

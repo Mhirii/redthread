@@ -1,5 +1,5 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 
 import { Button } from "./Button";
 
@@ -10,6 +10,8 @@ export type Question = {
   title: string;
   /** What will happen, in one sentence. */
   consequence: string;
+  /** What it is about, when that needs more than a sentence. */
+  details?: ReactNode;
   keep: string;
   confirm: string;
 };
@@ -48,6 +50,7 @@ export function ConfirmDialog({ question, open, onClosed, onKeep, onConfirm }: P
             <AlertDialog.Description className="mt-2 wrap-anywhere">
               {question.consequence}
             </AlertDialog.Description>
+            {question.details}
             <div className="mt-5 flex justify-end gap-2">
               <AlertDialog.Close ref={safest} render={<Button />}>
                 {question.keep}

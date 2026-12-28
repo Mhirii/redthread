@@ -50,19 +50,46 @@ type Props = {
   onShow: (shown: Shown) => void;
 };
 
+/** What decides how tall a card is. */
+const looksOf = ({ place: _place, runs: _runs, ...looks }: CardLook) => JSON.stringify(looks);
+
+type Known = ReadonlyMap<string, { looks: string; height: number }>;
+
 export function BoardPage({ campaign, ...rest }: Props) {
-  const [heights, setHeights] = useState<Heights | null>(null);
+  const [known, setKnown] = useState<Known>(new Map());
   const reset = useBoardState((state) => state.reset);
   useEffect(() => reset, [reset]);
   const problems = lookAt(campaign);
-  if (!heights) {
+  const cards = problems.flatMap((problem) => problem.cards);
+  // Also one whose text has changed. It keeps its old height until then.
+  const unknown = cards.filter((card) => known.get(card.id)?.looks !== looksOf(card));
+  const measuring =
+    unknown.length > 0 ? (
+      <Measuring
+        cards={unknown}
+        onMeasured={(found) => {
+          const added = unknown.map((card) => {
+            const height = found.get(card.id) ?? 0;
+            return [card.id, { looks: looksOf(card), height }] as const;
+          });
+          setKnown(new Map([...known, ...added]));
+        }}
+      />
+    ) : null;
+  if (known.size === 0) {
     return (
       <>
         <LoadingScreen now={text.board.loading} />
-        <Measuring cards={problems.flatMap(({ cards }) => cards)} onMeasured={setHeights} />
+        {measuring}
       </>
     );
   }
+  const heights: Heights = new Map([...known].map(([id, { height }]) => [id, height]));
   const placed = layOut(problems, heights);
-  return <BoardScreen campaign={campaign} problems={problems} placed={placed} {...rest} />;
+  return (
+    <>
+      <BoardScreen campaign={campaign} problems={problems} placed={placed} {...rest} />
+      {measuring}
+    </>
+  );
 }

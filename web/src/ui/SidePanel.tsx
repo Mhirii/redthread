@@ -1,0 +1,67 @@
+import { type KeyboardEvent, type ReactNode, type Ref, useId } from "react";
+
+import { IconButton } from "./IconButton";
+
+type Props = {
+  /** What kind of thing it is, and who made it. */
+  top: ReactNode;
+  /** What can be set on it, beside the button that closes it. */
+  end?: ReactNode;
+  /** What it is called. */
+  title: string;
+  /** What belongs above the tabs. The title is in here too, where it can be edited. */
+  head: ReactNode;
+  children: ReactNode;
+  close: string;
+  onClose: () => void;
+  ref?: Ref<HTMLElement>;
+};
+
+/** One thing, opened beside a page that stays usable. */
+export function SidePanel({ top, end, title, head, children, close, onClose, ref }: Props) {
+  const titleId = useId();
+  const onKeyDown = (event: KeyboardEvent) => {
+    // A list or a field inside it closes first.
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onClose();
+  };
+  return (
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Esc closes it from anywhere inside
+    <section
+      ref={ref}
+      aria-labelledby={titleId}
+      onKeyDown={onKeyDown}
+      className="side-panel z-(--layer-panel) flex min-h-0 flex-none flex-col border-l border-border-control bg-surface-panel text-ink"
+    >
+      <div className="flex-none px-5 pt-3">
+        <div className="flex items-center gap-2 text-sm text-ink-muted">
+          {top}
+          <span className="ml-auto flex flex-none items-center gap-1">
+            {end}
+            <IconButton icon="close" label={close} data-close="" onClick={onClose} />
+          </span>
+        </div>
+        <h2 id={titleId} className="sr-only">
+          {title}
+        </h2>
+        {head}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** A part of it, under its own small title. */
+export function PanelPart({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="mb-6">
+      <h3 id={id} className="mb-2 font-semibold">
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}

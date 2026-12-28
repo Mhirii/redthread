@@ -10,14 +10,29 @@ import type { LinkKind } from "../../generated/board/LinkKind";
 import type { NodeContent } from "../../generated/board/NodeContent";
 import type { NodeKind } from "../../generated/board/NodeKind";
 import type { ObservedTime } from "../../generated/board/ObservedTime";
+import type { Message } from "../../generated/board/Message";
 import type { Op } from "../../generated/board/Op";
+import type { OpRecord } from "../../generated/board/OpRecord";
 import type { Side } from "../../generated/board/Side";
 import type { Run } from "../../generated/Run";
-import type { CampaignBoard } from "../board";
 import story from "./checkout.json";
+import { type Curve, curveFile } from "./files";
 import { idOf } from "./ids";
+import type { Start } from "./memory";
 
-type StoryFile = { kind: DrawingKind; title: string; body: string; side: Side };
+type StoryFile = {
+  kind: DrawingKind;
+  title: string;
+  body: string;
+  side: Side;
+  /** What the file says, or the shape of its curve. */
+  lines?: string[];
+  curve?: Curve;
+  /** The numbers of the lines in red. */
+  red?: number[];
+  /** Someone drew around where it jumps. */
+  circle?: boolean;
+};
 type StoryCard = {
   id: string;
   kind: Exclude<Kind, "evidence">;
@@ -37,6 +52,8 @@ type StoryCard = {
   reason?: string;
   linked?: string[];
   files?: StoryFile[];
+  filesBy?: "lena";
+  talk?: { who: "me" | "lena" | "ai"; body: string }[];
   private?: boolean;
 };
 type Story = {
@@ -50,6 +67,8 @@ const CAMPAIGN = idOf(3);
 const MINUTE = 60_000;
 
 const person: Actor = { type: "person", user: ME };
+const LENA = idOf(4);
+const lena: Actor = { type: "person", user: LENA };
 const assistant: Actor = { type: "agent", name: "assistant", on_behalf_of: ME };
 const detector: Actor = { type: "algorithm", name: "sla", version: "1", started_by: null };
 
@@ -74,7 +93,17 @@ function counter(first: number) {
   };
 }
 
-export function checkout(): CampaignBoard {
+/** Around the corner of a curve that jumps, in tenths of the drawing. */
+const CIRCLE = Array.from({ length: 25 }, (_, step) => {
+  const turn = (step / 22) * 2 * Math.PI - 2;
+  const wobble = 1 + step / 180;
+  return {
+    x: Math.round(1580 + Math.cos(turn) * 200 * wobble),
+    y: Math.round(330 + Math.sin(turn) * 130 * wobble),
+  };
+});
+
+export function checkoutStart(): Start {
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the file is ours, and TypeScript only sees strings in it
   const { runs: storyRuns, problems } = story as unknown as Story;
   const newId = counter(1000);
@@ -94,12 +123,17 @@ export function checkout(): CampaignBoard {
 
   let board: Board = { seq: 0, problems: {}, nodes: {}, links: {}, paragraphs: {}, proposals: {} };
   const batch = newId();
+  const log: OpRecord[] = [];
+  const files: Record<string, string> = {};
+  const talk: Message[] = [];
   const change = (op: Op, actor: Actor, from_proposal: string | null = null) => {
     const seq = board.seq + 1;
     const at = new Date(2026, 8, 21, 9).getTime() + seq * MINUTE;
     const batch_kind = { type: "change" as const };
     const who = { campaign: CAMPAIGN, at, actor, batch, batch_kind, from_proposal };
-    board = apply(board, { format: 1, seq, op, ...who }) ?? board;
+    const record: OpRecord = { format: 1, seq, op, ...who };
+    log.push(record);
+    board = apply(board, record) ?? board;
   };
 
   function timeOf({ at, runs: seen }: StoryCard): ObservedTime | null {
@@ -214,15 +248,20 @@ export function checkout(): CampaignBoard {
   }
 
   function addFiles(card: StoryCard) {
-    for (const { kind, title, body, side } of card.files ?? []) {
+    const by = card.filesBy === "lena" ? lena : person;
+    const day = storyRuns[card.runs?.at(0) ?? 3]?.day;
+    const start = timeOf(card)?.window.start ?? new Date(2026, 8, day, 14, 31).getTime();
+    for (const { kind, title, body, side, lines, curve, red, circle } of card.files ?? []) {
       const id = newId();
+      const file = newId();
+      files[file] = curve ? curveFile(title, curve, start - 10 * MINUTE) : (lines ?? []).join("\n");
       const source = {
         type: "file" as const,
-        file: newId(),
+        file,
         lines: [],
         columns: [],
         window: null,
-        highlight: [],
+        highlight: (red ?? []).map((line) => ({ first: line, last: line })),
       };
       const content: NodeContent = {
         title,
@@ -232,13 +271,22 @@ export function checkout(): CampaignBoard {
           run: null,
           time: null,
           content: { type: "drawing", kind, source },
-          strokes: [],
+          strokes: circle ? [CIRCLE] : [],
           body_by: { type: "ai", agent: "assistant" },
         },
         by_person: [],
       };
-      change({ type: "add_node", id, home: null, level: null, content }, person);
-      change(linkOp(SIDES[side], id, idFor(card)), person);
+      change({ type: "add_node", id, home: null, level: null, content }, by);
+      change(linkOp(SIDES[side], id, idFor(card)), by);
+    }
+  }
+
+  function discuss(card: StoryCard) {
+    const actors = { me: person, lena, ai: assistant };
+    for (const [index, { who, body }] of (card.talk ?? []).entries()) {
+      const target = { type: "node" as const, id: idFor(card) };
+      const at = new Date(2026, 8, 22, 14, 2 + index * 9).getTime();
+      talk.push({ id: newId(), target, actor: actors[who], at, body });
     }
   }
 
@@ -262,6 +310,7 @@ export function checkout(): CampaignBoard {
   const onBoard = all.filter((card) => card.state !== "suggested");
   for (const card of onBoard) {
     addFiles(card);
+    discuss(card);
     decide(card);
   }
   const byName = new Map(onBoard.map((card) => [card.id, card]));
@@ -278,17 +327,28 @@ export function checkout(): CampaignBoard {
     }
   }
   return {
-    project: {
-      id: PROJECT,
-      name: "Checkout Q3",
-      role: "edit",
-      workspace: null,
-      campaigns: 1,
-      last_run: null,
+    campaign: {
+      project: {
+        id: PROJECT,
+        name: "Checkout Q3",
+        role: "edit",
+        workspace: null,
+        campaigns: 1,
+        last_run: null,
+      },
+      runs,
+      board,
+      elements,
+      me: ME,
+      people: { [LENA]: "Lena" },
+      canUndo: false,
+      canRedo: false,
     },
-    runs,
-    board,
-    elements,
-    me: ME,
+    files,
+    talk,
+    log,
   };
 }
+
+/** Only the board. */
+export const checkout = () => checkoutStart().campaign;

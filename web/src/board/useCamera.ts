@@ -147,6 +147,15 @@ export function useCamera(all: Box, onLook: (view: View) => void) {
     read: (box: Box) => {
       fly(centreOn(middleOf(box), Math.max(ZOOM_TO_READ, now()?.zoom ?? 0), screen()));
     },
+    /** Close enough to read it, and moves only when it isn't yet. */
+    reveal: (box: Box) => {
+      const from = now();
+      const near = from && levelOf(from.zoom) === "near";
+      fitted.current = false;
+      if (near && sees(from, box, screen())) return;
+      const zoom = near ? from.zoom : ZOOM_TO_READ;
+      fly(centreOn(middleOf(box), zoom, screen()));
+    },
     /** Moves only when it can't be seen. */
     follow: (box: Box) => {
       const from = now();

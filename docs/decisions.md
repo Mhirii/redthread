@@ -57,6 +57,10 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | Nothing unproven goes into any report or export | A consultant should never appear unsure | "Ruled out" and "Open questions" sections |
 | Every run and every scenario gets a chart, then a table | That is how the team reports | Tables only |
 | The report view follows the theme, the export always uses the team's style | - | "Exported reports always use the light version" |
+| Confirming a card also counts as checking it | Whoever confirms has read it, and a second button would only be pressed without looking | - |
+| Showing a card to the client also shows its links to cards that they already see, and says so | Two cards without what connects them explain nothing | - |
+| "On the same clock": up to three measurements of one card on one time axis | It shows what came first, which is what a cause depends on | - |
+| Undo and redo also have buttons on the board | Not everyone knows the keys | Only a key and the toast |
 | A person or robot icon shows who made a card | Initials don't say whether it was an AI | Initials in the corner |
 | The front end may start before the reality check | Ahmed lifted the rule. The check itself stays. | "Detection must pass a check on real runs before the front end is built" |
 

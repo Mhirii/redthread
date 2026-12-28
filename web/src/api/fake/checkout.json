@@ -218,51 +218,116 @@
               "kind": "curve",
               "title": "Pool in use",
               "body": "All 50 connections are taken at 14:31:04 and never come back.",
-              "side": "for"
+              "side": "for",
+              "curve": {
+                "shape": "jump",
+                "most": 58,
+                "limit": 50,
+                "to": 50,
+                "unit": ""
+              },
+              "circle": true
             },
             {
               "kind": "log",
               "title": "orders-svc log",
               "body": "First \"pool is full\" line is 20 s before latency climbs.",
-              "side": "for"
+              "side": "for",
+              "lines": [
+                "14:31:02 borrowed connection 49",
+                "14:31:04 borrowed connection 50",
+                "14:31:04 pool is full, 38 waiting",
+                "14:31:09 pool is full, 112 waiting",
+                "14:31:14 timeout after 5,000 ms"
+              ],
+              "red": [3, 4, 5]
             },
             {
               "kind": "trace",
               "title": "A slow checkout, 14:33",
               "body": "2.3 s of 4.2 s is spent waiting for a connection.",
-              "side": "for"
+              "side": "for",
+              "lines": [
+                "step,start_ms,length_ms",
+                "POST /checkout,0,4200",
+                "get connection,84,2300",
+                "SELECT orders,2394,1800",
+                "render,4074,60"
+              ],
+              "red": [4]
             },
             {
               "kind": "curve",
               "title": "Requests waiting",
               "body": "Nobody waits before 14:31. 340 wait at the worst point.",
-              "side": "for"
+              "side": "for",
+              "curve": {
+                "shape": "jump",
+                "most": 400,
+                "limit": null,
+                "to": 340,
+                "unit": ""
+              }
             },
             {
               "kind": "values",
               "title": "Slow query",
               "body": "Each query holds its connection for 1.9 s.",
-              "side": "for"
+              "side": "for",
+              "lines": ["Average: 1.9 s", "Rows read: 4,102,664", "Returned: 12"],
+              "red": [1]
             },
             {
               "kind": "bars",
               "title": "Checkout p90 by pool size",
               "body": "A bigger pool only delays the problem.",
-              "side": "for"
+              "side": "for",
+              "lines": ["name,s", "20,3.9", "50,4.2", "100,3.7"],
+              "red": [2, 3, 4]
             },
             {
               "kind": "heat",
               "title": "Latency by users",
               "body": "Slow responses begin at the user count that fills the pool.",
-              "side": "for"
+              "side": "for",
+              "lines": [
+                ",200 users,300 users,400 users,500 users,600 users,700 users,800 users,900 users,1000 users,1100 users,1200 users,1300 users,1400 users,1500 users",
+                "over 4 s,0,0,0,0,16,19,40,48,79,100,100,100,100,100",
+                "3 s,0,0,0,0,0,18,30,40,67,78,100,100,100,100",
+                "2 s,0,0,0,0,0,0,23,31,58,59,85,91,100,100",
+                "1 s,0,0,0,0,0,0,0,30,24,49,65,91,100,100",
+                "under 1 s,0,0,0,0,0,0,0,1,15,46,63,69,96,100"
+              ]
             },
             {
               "kind": "curve",
               "title": "Database CPU",
               "body": "The database is only at 46%, so it is not simply overloaded.",
-              "side": "against"
+              "side": "against",
+              "curve": {
+                "shape": "flat",
+                "most": 100,
+                "limit": null,
+                "to": 46,
+                "unit": "%"
+              }
             }
-          ]
+          ],
+          "talk": [
+            {
+              "who": "lena",
+              "body": "Could this just be the database being overloaded?"
+            },
+            {
+              "who": "ai",
+              "body": "Not by itself. The database sits at 46% CPU while the pool is full [8]. The connections are held by one slow query [5], so they wait on that and not on the machine."
+            },
+            {
+              "who": "me",
+              "body": "Good enough for me. Confirming, with the index as the cause."
+            }
+          ],
+          "filesBy": "lena"
         },
         {
           "id": "a7",
@@ -277,13 +342,27 @@
               "kind": "log",
               "title": "GC log",
               "body": "Longest pause is 38 ms.",
-              "side": "against"
+              "side": "against",
+              "lines": [
+                "14:30:51 pause young 12 ms",
+                "14:31:20 pause young 38 ms",
+                "14:31:58 pause young 21 ms",
+                "14:32:30 pause young 19 ms"
+              ],
+              "red": []
             },
             {
               "kind": "curve",
               "title": "Heap used",
               "body": "Flat for the whole run.",
-              "side": "against"
+              "side": "against",
+              "curve": {
+                "shape": "saw",
+                "most": 4,
+                "limit": null,
+                "to": 2.4,
+                "unit": " GB"
+              }
             }
           ]
         },
@@ -301,7 +380,9 @@
               "kind": "bars",
               "title": "Provider time by run",
               "body": "The same in all runs.",
-              "side": "against"
+              "side": "against",
+              "lines": ["name,s", "Avg 1,0.9", "Avg 2,0.9", "Stress,0.9"],
+              "red": []
             }
           ]
         },
@@ -319,7 +400,9 @@
               "kind": "values",
               "title": "Lock waits",
               "body": "Some waiting, but not enough to explain 2 s.",
-              "side": "for"
+              "side": "for",
+              "lines": ["Longest: 310 ms", "Waiting: 4", "Deadlocks: 0"],
+              "red": [1]
             }
           ]
         },
@@ -336,19 +419,40 @@
               "kind": "plan",
               "title": "Query plan",
               "body": "A full scan of orders, because there is no index to use.",
-              "side": "for"
+              "side": "for",
+              "lines": [
+                "Sort | 12 rows",
+                "  Index scan | customers, 1 row",
+                "  Full scan | orders, 4.1 M rows"
+              ],
+              "red": [3]
             },
             {
               "kind": "values",
               "title": "Slow query",
               "body": "4.1 million rows read to return 12.",
-              "side": "for"
+              "side": "for",
+              "lines": ["Average: 1.9 s", "Rows read: 4,102,664", "Returned: 12"],
+              "red": [1]
             },
             {
               "kind": "log",
               "title": "Schema history",
               "body": "The index was dropped by migration 214 in July.",
-              "side": "for"
+              "side": "for",
+              "lines": [
+                "02 Jun 213 add orders.channel",
+                "11 Jul 214 rebuild orders",
+                "11 Jul index customer_id dropped",
+                "19 Aug 215 add refunds"
+              ],
+              "red": [3]
+            }
+          ],
+          "talk": [
+            {
+              "who": "ai",
+              "body": "Migration 214 dropped the index on 11 July [3]. The baseline ran in September, so it was already missing then. The baseline passed because 50 users never fill the pool."
             }
           ]
         },
@@ -520,13 +624,39 @@
               "kind": "curve",
               "title": "CPU, busiest node",
               "body": "96% from 10:11, a minute before search slows.",
-              "side": "for"
+              "side": "for",
+              "curve": {
+                "shape": "jump",
+                "most": 100,
+                "limit": null,
+                "to": 96,
+                "unit": "%"
+              }
             },
             {
               "kind": "heat",
               "title": "CPU by node",
               "body": "The load is uneven: two nodes hot, four idle.",
-              "side": "for"
+              "side": "for",
+              "lines": [
+                ",10:05,10:06,10:07,10:08,10:09,10:10,10:11,10:12,10:13,10:14,10:15,10:16,10:17,10:18",
+                "node 1,58,60,66,66,68,73,78,80,80,83,89,92,92,95",
+                "node 2,57,58,66,65,68,73,76,76,84,84,89,92,92,97",
+                "node 3,24,20,19,24,18,19,21,24,20,18,18,20,21,23",
+                "node 4,23,24,22,24,20,25,27,22,21,19,21,22,19,26",
+                "node 5,18,20,25,19,18,25,22,25,23,20,25,24,22,27",
+                "node 6,22,21,22,19,22,19,19,22,20,22,21,21,20,20"
+              ]
+            }
+          ],
+          "talk": [
+            {
+              "who": "me",
+              "body": "Why only two nodes?"
+            },
+            {
+              "who": "ai",
+              "body": "I can't tell from what is here. The shard layout would answer it. If the two busy nodes hold the large shards, adding nodes won't help."
             }
           ]
         },
@@ -545,7 +675,9 @@
               "kind": "bars",
               "title": "One search at 50 users",
               "body": "Twice as slow after the rebuild, without any load.",
-              "side": "for"
+              "side": "for",
+              "lines": ["name,s", "Before,0.21", "After,0.44"],
+              "red": [3]
             }
           ]
         },
@@ -562,7 +694,14 @@
               "kind": "curve",
               "title": "Cache hit rate",
               "body": "Back to normal after 4 minutes.",
-              "side": "against"
+              "side": "against",
+              "curve": {
+                "shape": "climb",
+                "most": 100,
+                "limit": null,
+                "to": 92,
+                "unit": "%"
+              }
             }
           ]
         },
@@ -691,13 +830,26 @@
               "kind": "log",
               "title": "Kubernetes events",
               "body": "Killed at 14:44:07, ready again at 14:44:48.",
-              "side": "for"
+              "side": "for",
+              "lines": [
+                "14:44:07 token-7d9 OOMKilled",
+                "14:44:09 token-7d9 restarting",
+                "14:44:48 token-7d9 ready"
+              ],
+              "red": [1]
             },
             {
               "kind": "curve",
               "title": "Token service memory",
               "body": "Hits its 512 MB limit just before.",
-              "side": "for"
+              "side": "for",
+              "curve": {
+                "shape": "climb",
+                "most": 560,
+                "limit": 512,
+                "to": 512,
+                "unit": " MB"
+              }
             }
           ]
         },
@@ -715,7 +867,9 @@
               "kind": "values",
               "title": "Response codes",
               "body": "Only connection errors.",
-              "side": "against"
+              "side": "against",
+              "lines": ["429: 0", "503: 0", "No answer: 118"],
+              "red": [3]
             }
           ]
         },
@@ -731,7 +885,13 @@
               "kind": "code",
               "title": "Release notes 2.4",
               "body": "The new cache has no size limit.",
-              "side": "for"
+              "side": "for",
+              "lines": [
+                "  Changes in 2.4",
+                "+ keep issued tokens in memory",
+                "  no maximum size yet"
+              ],
+              "red": []
             }
           ]
         },
@@ -845,13 +1005,22 @@
               "kind": "trace",
               "title": "One checkout, sent three times",
               "body": "Two extra copies, each after exactly 3 s.",
-              "side": "for"
+              "side": "for",
+              "lines": [
+                "step,start_ms,length_ms",
+                "first try,0,3000",
+                "second try,3000,3000",
+                "third try,6000,2900"
+              ],
+              "red": [2, 3]
             },
             {
               "kind": "values",
               "title": "Requests per order",
               "body": "2.1 on average during the peak.",
-              "side": "for"
+              "side": "for",
+              "lines": ["Average: 2.1", "Highest: 3", "In Average 1: 1.0"],
+              "red": [1]
             }
           ]
         },
@@ -868,7 +1037,14 @@
               "kind": "curve",
               "title": "Pods ready",
               "body": "Six pods until 11:04, although ten were asked for.",
-              "side": "for"
+              "side": "for",
+              "curve": {
+                "shape": "jump",
+                "most": 12,
+                "limit": 10,
+                "to": 10,
+                "unit": ""
+              }
             }
           ]
         },
@@ -885,7 +1061,9 @@
               "kind": "code",
               "title": "gateway.yaml",
               "body": "Three tries, 3 s each.",
-              "side": "for"
+              "side": "for",
+              "lines": ["  route: /checkout", "  timeout: 3s", "  retries: 2"],
+              "red": [2, 3]
             }
           ]
         },
@@ -1031,13 +1209,27 @@
               "kind": "curve",
               "title": "Carts in memory",
               "body": "Only ever goes up.",
-              "side": "for"
+              "side": "for",
+              "curve": {
+                "shape": "climb",
+                "most": 90,
+                "limit": null,
+                "to": 84,
+                "unit": "k"
+              }
             },
             {
               "kind": "curve",
               "title": "Heap used",
               "body": "Same shape as the carts.",
-              "side": "for"
+              "side": "for",
+              "curve": {
+                "shape": "climb",
+                "most": 4,
+                "limit": 4,
+                "to": 3.8,
+                "unit": " GB"
+              }
             }
           ]
         },
@@ -1056,7 +1248,9 @@
               "kind": "bars",
               "title": "Size of the metrics page",
               "body": "16 times bigger after 8 hours.",
-              "side": "for"
+              "side": "for",
+              "lines": ["name,MB", "Hour 1,1.2", "Hour 4,9.8", "Hour 8,19"],
+              "red": [3, 4]
             }
           ]
         },
@@ -1143,7 +1337,9 @@
               "kind": "code",
               "title": "checkout.jmx, line 1,204",
               "body": "Switched on in the file used by injector 3.",
-              "side": "for"
+              "side": "for",
+              "lines": ["  ResultCollector", "+ View Results Tree", "  enabled: true"],
+              "red": [2, 3]
             }
           ]
         },
@@ -1168,7 +1364,9 @@
               "kind": "values",
               "title": "Difference between injectors",
               "body": "Same script, except for one listener.",
-              "side": "for"
+              "side": "for",
+              "lines": ["Listeners: 1", "Others: 0", "Threads: 375"],
+              "red": [1]
             }
           ]
         },
@@ -1260,7 +1458,13 @@
               "kind": "plan",
               "title": "Export query plan",
               "body": "The same full scan of orders.",
-              "side": "for"
+              "side": "for",
+              "lines": [
+                "Sort | 9,204 rows",
+                "  Index scan | customers, 1 row",
+                "  Full scan | orders, 4.1 M rows"
+              ],
+              "red": [3]
             }
           ]
         },
@@ -1336,7 +1540,13 @@
               "kind": "log",
               "title": "Web server log",
               "body": "No CDN header on any image request.",
-              "side": "for"
+              "side": "for",
+              "lines": [
+                "10:05:11 GET /img/8812 direct",
+                "10:05:11 GET /img/2207 direct",
+                "10:05:12 GET /img/9041 direct"
+              ],
+              "red": [1, 2, 3]
             }
           ]
         },

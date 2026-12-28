@@ -9,6 +9,7 @@ const shapes = {
     </>
   ),
   close: <path d="M4 4l8 8M12 4l-8 8" />,
+  down: <path d="M4 6l4 4 4-4" />,
   eye: (
     <>
       <path d="M1.5 8S4 3.8 8 3.8 14.5 8 14.5 8 12 12.2 8 12.2 1.5 8 1.5 8Z" />
@@ -33,6 +34,7 @@ const shapes = {
     </>
   ),
   recommendation: <path d="M2.5 8.5 6.5 12.5 13.5 4" />,
+  redo: <path d="M13 6.5H6a3.5 3.5 0 0 0 0 7h4M10 3.5l3 3-3 3" />,
   robot: (
     <>
       <rect x="3" y="5" width="10" height="8" rx="2" />
@@ -46,6 +48,7 @@ const shapes = {
     </>
   ),
   symptom: <path d="M1.5 8h3l2-5 3 10 2-5h3" />,
+  undo: <path d="M3 6.5h7a3.5 3.5 0 0 1 0 7H6M6 3.5l-3 3 3 3" />,
   warning: <path d="M8 2.5 14.5 13.5H1.5ZM8 6.5V10M8 11.8v.2" />,
 };
 

@@ -7,12 +7,15 @@ type Note = { message: string; actions?: [Action] | [Action, Action] };
 
 export const manager = Toast.createToastManager<{ actions: Action[] }>();
 
-/** Says what happened, in the past tense. Can be called from anywhere. */
+/** Says what happened, in the past tense. Can be called from anywhere. Gives what closes it. */
 export function toast({ message, actions }: Note) {
   const pressable = actions ?? [];
-  manager.add({
+  const id = manager.add({
     title: message,
     timeout: TOAST_STAYS[pressable.length] ?? TOAST_STAYS[0],
     data: { actions: pressable },
   });
+  return () => {
+    manager.close(id);
+  };
 }

@@ -1,0 +1,243 @@
+/* The opened card, the drawings of its files, and the fan. The sizes of a drawing are in units of
+   its own 288 by 152. */
+@layer components {
+  .side-panel {
+    width: min(560px, 46vw);
+    animation: panel-in var(--speed-base) var(--ease-out);
+  }
+  @media (max-width: 760px) {
+    .side-panel {
+      position: absolute;
+      inset: 0;
+      width: auto;
+    }
+  }
+  @keyframes panel-in {
+    from {
+      opacity: 0;
+      transform: translateX(60px);
+    }
+  }
+
+  /* The colour of a kind of card. */
+  [data-kind-colour="symptom"] {
+    --kind: var(--symptom);
+  }
+  [data-kind-colour="hypothesis"] {
+    --kind: var(--hypothesis);
+  }
+  [data-kind-colour="root_cause"] {
+    --kind: var(--cause);
+  }
+  [data-kind-colour="recommendation"] {
+    --kind: var(--good);
+  }
+  [data-kind-colour="change"] {
+    --kind: var(--change);
+  }
+  [data-kind-colour="open_question"] {
+    --kind: var(--question);
+  }
+  [data-kind-colour="note"] {
+    --kind: var(--note);
+  }
+  .kind-ink {
+    color: var(--kind);
+  }
+  .kind-box {
+    padding: 12px 16px;
+    border: 1.5px dashed var(--kind);
+    border-radius: var(--radius-m);
+  }
+
+  .drawing,
+  .drawing-space {
+    width: 100%;
+    aspect-ratio: 288 / 152;
+  }
+  .drawing {
+    display: block;
+    fill: none;
+  }
+  .drawing text {
+    fill: var(--ink);
+    font-size: 12px;
+  }
+  .drawing .small {
+    font-size: 11px;
+  }
+  .drawing .large {
+    font-size: 20px;
+    font-weight: 600;
+  }
+  .drawing .bold {
+    font-weight: 600;
+  }
+  .drawing .quiet {
+    fill: var(--ink-muted);
+  }
+  .drawing .wrong {
+    fill: var(--cause);
+    font-weight: 600;
+  }
+  .drawing .added {
+    fill: var(--good);
+    font-weight: 600;
+  }
+  .drawing .wrong-row {
+    fill: var(--cause);
+    opacity: 0.13;
+  }
+  .drawing .rule {
+    stroke: var(--border-soft);
+  }
+  .drawing .limit {
+    stroke: var(--ink);
+    stroke-dasharray: 3 3;
+  }
+  .drawing .line {
+    stroke: var(--info);
+    stroke-width: 2px;
+    stroke-linejoin: round;
+  }
+  .drawing .area {
+    fill: var(--info);
+    opacity: 0.15;
+  }
+  .drawing .bar {
+    fill: var(--info);
+  }
+  .drawing .bar-plain {
+    fill: var(--ink-muted);
+    opacity: 0.6;
+  }
+  .drawing .bar-symptom {
+    fill: var(--symptom);
+  }
+  .drawing .bar-wrong {
+    fill: var(--cause);
+  }
+  .drawing .step {
+    fill: var(--surface-card);
+    stroke: var(--ink-muted);
+  }
+  .drawing .step-wrong {
+    fill: var(--surface-cause);
+    stroke: var(--cause);
+  }
+  .drawing .branch {
+    stroke: var(--ink-muted);
+  }
+  .drawing .stroke {
+    stroke: var(--cause);
+    stroke-width: 2.4px;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .clock text {
+    fill: var(--ink-muted);
+    font-size: 12px;
+  }
+  .clock .name {
+    fill: var(--info);
+    font-weight: 600;
+  }
+  .clock .now {
+    fill: var(--ink);
+    font-weight: 600;
+  }
+  .clock .line {
+    fill: none;
+    stroke: var(--info);
+    stroke-width: 2px;
+    stroke-linejoin: round;
+  }
+  .clock .rule {
+    stroke: var(--border-soft);
+  }
+  .clock .limit {
+    stroke: var(--ink-muted);
+    stroke-dasharray: 3 4;
+  }
+  .clock .moment {
+    stroke: var(--cause);
+    stroke-width: 1.5px;
+    stroke-dasharray: 4 4;
+  }
+  .clock .cursor {
+    stroke: var(--ink);
+  }
+
+  /* A hand of cards. Each one stands on a circle, and comes from the stack it was in. */
+  .fan-veil {
+    position: absolute;
+    inset: 0;
+    background-color: var(--scrim);
+    animation: fan-veil var(--speed-base);
+  }
+  .fan-card {
+    position: absolute;
+    transform: rotate(var(--turn));
+    transform-origin: 50% 760px;
+    animation: fan-deal var(--speed-fan) var(--ease-spring) backwards;
+    animation-delay: calc(var(--speed-fan) * 0.055 * var(--index));
+  }
+  .fan-card:hover,
+  .fan-card[data-up] {
+    z-index: 1;
+  }
+  .fan-face {
+    height: 100%;
+    padding: 10px 14px;
+    overflow: hidden;
+    border: 1px solid var(--border-control);
+    border-radius: var(--radius-m);
+    background-color: var(--surface-file);
+    box-shadow: var(--shadow-float);
+    color: var(--ink);
+    text-align: left;
+    transform: translateX(calc(var(--aside, 0) * 1px));
+    transition: transform var(--speed-base) var(--ease-out);
+  }
+  .fan-card[data-up] .fan-face {
+    transform: translateY(-34px) scale(1.12);
+  }
+  .fan-card:focus-visible {
+    outline: none;
+  }
+  .fan-card:focus-visible .fan-face {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .fan[data-leaving] {
+    pointer-events: none;
+  }
+  .fan[data-leaving] .fan-veil {
+    opacity: 0;
+    transition: opacity var(--speed-base);
+  }
+  .fan[data-leaving] .fan-card {
+    animation: fan-fold var(--speed-base) forwards;
+  }
+  @keyframes fan-veil {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes fan-deal {
+    from {
+      opacity: 0;
+      transform: translate(calc(var(--from-x) * 1px), calc(var(--from-y) * 1px)) scale(0.8, 0.3);
+    }
+    18% {
+      opacity: 1;
+    }
+  }
+  @keyframes fan-fold {
+    to {
+      opacity: 0;
+      transform: translate(calc(var(--from-x) * 1px), calc(var(--from-y) * 1px)) scale(0.8, 0.3);
+    }
+  }
+}
