@@ -1,6 +1,6 @@
 # 11. MCP server
 
-Status: approved
+Status: done. What was still open is in [a plan of its own](after-12-report-and-agent.md).
 
 ## Goal
 
@@ -104,20 +104,7 @@ Done when:
 
 ### 5. Queries and drawings
 
-Touches `crates/mcp/`, `crates/service/`, `crates/analysis/`, `crates/storage/src/` (`objects.rs`, `s3.rs`), `crates/api/`, `bins/redthread/src/config.rs`, `web/src/api/`, `web/src/board/`, `tests/`.
-
-- **`query_run`:** SQL on the three Parquet files of one run, [`rows`, `needs` and `counts`](05-reality-check.md), read right from S3. It allows reading only (`SQLOptions` without DDL, DML and statements), and knows no other table, file or function that makes rows.
-- **Limits:** 500 rows, 256 KiB, 30 s, two at once per server, and the memory setting of task 10. A query on `rows` needs a time window, given beside the SQL. The answer says when something was cut.
-- The SQL and its errors go to the caller, and never into a log.
-- **`read`** gets its real route: lines of a JTL, or a query with the same limits, only on the run of that evidence. Whoever can't see the card, and every client, gets "not found".
-- **A query for a drawing** names its columns as that kind of drawing needs them, such as `at` and `value` for a curve. The names per kind are in the description of `propose_ops`, which refuses others.
-
-Done when:
-
-- [ ] Writing, `COPY`, a file path, another run and `generate_series` are each refused with a sentence.
-- [ ] A query over the limit of time or memory ends, and the server keeps answering.
-- [ ] Evidence that an agent suggested shows a curve, bars, a heat map, values and log lines from a JTL on the real board.
-- [ ] A query that is wrong or too slow shows a sentence on the card.
+Moved to [part 7](after-12-report-and-agent.md#7-drawings) of the new plan.
 
 ### 6. Requests and the tray
 
@@ -139,39 +126,11 @@ Done when:
 
 ### 7. Reconcile
 
-Touches `crates/core/src/board/incidents.rs`, `crates/storage/` (a migration), `crates/service/` (new `reconciling.rs`), `crates/mcp/`, `crates/api/`, `tests/`.
-
-One function behind the button and the tool `reconcile`. It refuses to start while files are being read or analyzed, and says which. Then, as one batch of the algorithm:
-
-1. **Measurements go straight in,** for all runs with a newer result: new incidents as in 10.6, and new findings on a card whose own findings changed. That card needs a new check, as `domain.md` says. Findings that a person entered stay.
-2. **Suggestions by the algorithm:** `recurs` to the same request and signal in the run before, and removing a card whose incident is gone from its own run. Older ones of the algorithm that no longer fit are withdrawn.
-
-Beside the batch, a table keeps what belongs to it: changes, suggestions, the version of each run's result, the request, and **the facts**: which run is new, which cards are inside their limit now, which came again, which are new.
-
-**One request for the AI** says what changed and which of its suggestions are out of date. The AI suggests the rest: worked, stronger, weaker, connect, merge, times to set, reminders (an edit of a recommendation). A merge is an edit and a removal, and brings the links along.
-
-Cards that the person can't see are skipped, without saying so.
-
-Done when:
-
-- [ ] The clean run after the login cascade gives the fact "inside the limit now", and changes no card.
-- [ ] A second Reconcile without new results writes nothing. It asks the AI again only if the last request was stopped.
-- [ ] Without an AI, 1 and 2 are done and the request waits.
-- [ ] Nothing that a person entered changes, on random boards.
+Moved to [part 8](after-12-report-and-agent.md#8-reconcile-on-the-server) of the new plan.
 
 ### 8. The Reconcile panel
 
-Touches `crates/service/src/reconciling.rs`, `crates/api/`, `web/src/api/`, `web/src/board/` (`ReconcilePanel.tsx`, `BoardScreen.tsx`, `jobs.ts`), `web/src/text/en.json`, `web/e2e/`.
-
-- **The button** counts the runs with something new, because new limits bring results without a file. `news` becomes a list of runs with their files.
-- The facts, and the suggestions one by one with before, after and reason, and "Accept the rest", on the real board.
-- **"Take it all back"** shows only for the person who started it. It undoes the batch and their decisions on its suggestions, the newest first, in one transaction, withdraws what still waits, and stops the request. The runs then count as new again.
-- It does nothing when someone changed something since, or when a colleague decided one of its suggestions, and names who and what, as undo does.
-
-Done when:
-
-- [ ] Dropping a second run, Reconcile, accepting one suggestion and taking it all back gives the board from before, in a browser test.
-- [ ] After a colleague's decision, it refuses and changes nothing.
+Moved to [part 9](after-12-report-and-agent.md#9-reconcile-panel) of the new plan.
 
 ### 9. Setup by an agent
 
@@ -189,34 +148,11 @@ Done when:
 
 ### 10. Script gaps
 
-Touches `crates/script/`, `crates/core/src/dependency.rs`, `crates/storage/` (a migration), `crates/service/src/` (`matching.rs`, `reconciling.rs`), `crates/mcp/`, `crates/api/`, `web/src/ui/` (the script page), `web/src/board/`, `web/src/text/en.json`, `tests/`.
-
-- `get_script_model` gives the outline and the dependencies. `list_script_gaps` gives each open gap with its script and its neighbours, never the whole JMX.
-- **`resolve_script_gap`** says which variables the script reads and which it sets from what. "Nothing" is an answer too. It is kept per project by the hash of the script (`content_hash`), so other runs don't ask again.
-- `Script::new` takes these answers instead of pushing a gap. What follows is a guess with the agent's name, until the JTL or a person confirms it. The script page shows it, also for "nothing".
-- `script_results` keeps the hashes of all unclear scripts, answered or not. An answer asks for matching again, for every run of the project with that hash. A script in a file of its own can't be answered, because its text isn't there.
-- **A person is asked last.** Reconcile adds an open question when no AI is connected, or one finished its request without an answer, and only if a failed request uses a variable that nothing known sets, and the gap runs before it. The card is linked with `needs`, its impact is the share of failed samples, and it opens the script page at that step.
-- One question per script. One that a person removed doesn't come back. The answer on the card is text for the reader. It doesn't change the script.
-
-Done when:
-
-- [ ] In a new scenario, whose login token is set in a way that the patterns don't catch, one answer turns thirty incidents into one, with the login named.
-- [ ] A second run with the same script has no gap.
-- [ ] Without an answer, one dashed card waits in "For you", and opens the right step. A gap with nothing failing around it asks nobody.
+Moved to [part 12](after-12-report-and-agent.md#12-script-gaps) of the new plan.
 
 ### 11. Skills and the plugin
 
-Touches `skills/`, `crates/mcp/`, `scripts/`, `README.md`, `tests/`.
-
-- `skills/` is the plugin: `redthread`, `investigate-run`, `compare-campaign`, `fill-script-gaps`, and the MCP connection with `REDTHREAD_URL` and `REDTHREAD_TOKEN`. The contents are in [mcp.md](../mcp.md#skills).
-- The binary holds the same files and serves them as MCP prompts. The server instructions come from the short rules in `redthread`. A test checks that the plugin's version is the server's.
-- **The test of each skill:** `node scripts/skills.mjs` starts a fresh agent with only that skill on a synthetic run, and compares the board with the expected file. It needs a login and costs money, so it isn't in CI. It runs before a release and after a change to `skills/`.
-
-Done when:
-
-- [ ] The four skill tests passed once, and their results are under Evidence.
-- [ ] A fresh agent with the plugin goes from files on disk to a board with the login as confirmed cause, only through MCP.
-- [ ] Every place where it got stuck is listed under Evidence, with its fix or a line in "Noticed, not done".
+Moved to [part 11](after-12-report-and-agent.md#11-plugin) of the new plan.
 
 ## Out of scope
 

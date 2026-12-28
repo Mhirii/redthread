@@ -21,10 +21,11 @@ Login first, so nothing is ever built without it. Then the parser, then a check 
 | 8 | Full front end on the fake backend | P1 | 7. The upload pages also need 6. | done |
 | 9 | Real board storage: nodes, links, accept and deny, visibility with `visible_to`. Banishing and obliterating a project. | P1 | 2, 7, 8 | done |
 | 10 | Incidents and cascades on the board, with the SLA settings | P1 | 4, 9 | in progress |
-| 11 | MCP server, script gaps and reconcile | P1 | 9, 10 | in progress |
-| 12 | Red threads from confirmed chains, then the Markdown report, client and internal | P1 | 9, 10 | in progress |
+| 11 | MCP server | P1 | 9, 10 | done |
+| 12 | Red threads from confirmed chains, then the report as a Markdown file, client and internal | P1 | 9, 10 | done |
+| After 11 and 12 | What both left open: the report page in the app, drawings on evidence, Reconcile, script gaps, and the plugin for an agent ([plan](plans/after-12-report-and-agent.md)) | P1 | 11, 12 | to do |
 | After 12 | Clean and Detective, and the theme picker | P1 | 8, 12 | to do |
-| 13 | Full run on real data | P1 | 1 to 12, and both rows named "After" | to do |
+| 13 | Full run on real data | P1 | 1 to 12, and the rows named "After" | to do |
 | 14 | JMeter logs and injector problems | P2 | 10 | to do |
 | 15 | Metrics CSV upload | P2 | 10 | to do |
 | 16 | Screenshots as evidence | P2 | 9 | to do |

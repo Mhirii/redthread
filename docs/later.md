@@ -68,9 +68,9 @@ Known gaps left for later, one line each.
 
 ## Before the first client gets a login
 
-- **The report page for a client** (plan 12, part 9): the page only has the version for us. A client gets the report as a file from an editor.
-- **Preview and checks of that version** (plan 12, the client half of part 10).
-- **What an agent writes for a client** (plan 12, the client half of part 11).
+- **The report page for a client**: a client gets the report as a file from an editor, and no page.
+- **Checks of the client's file**: hidden words in an edited sentence, time without samples that nothing explains, and "all limits kept" beside a hidden cause.
+- **What an agent writes for a client**: a token for public things that words the client's version, with its own leak test.
 - **New routes** (`tests/leaks.rs`): they are in its list, without cases of their own for a client.
 - **New tools with a token for public things** (`tests/leaks.rs`): the walk over the tools doesn't try them as a client. They read through `visible_to` like the others.
 - **What the history says about an AI** (`crates/core/tests/board/`): the tests on random boards don't look at what a suggestion rests on, its model, how sure it is, and why it was denied.
@@ -83,7 +83,14 @@ Found while checking how far the work is. None of this is planned or has to be d
 - **A drawing that an agent suggested** (`web/e2e/readings.spec.mjs`): the browser test adds the evidence as a person. It could also accept an agent's suggestion first.
 - **Forty names on an incident card** (`web/e2e/`): screenshots show no overlap, but no browser test measures it.
 - **The official MCP inspector** (`crates/mcp`): the server was never tried with it. It needs a download.
-- **Reconcile** (`tests/`): no test runs it against a real server. Two of its rules have no test: it asks again only after a stop, and a request waits while no AI is connected.
+- **When Reconcile asks the AI again** (`crates/service/src/reconciling.rs`): only after a stop, and a request waits while no AI is connected. Neither has a test.
+- **Take all of a Reconcile back** (`web/src/board/ReconcilePanel.tsx`): one button for it, which refuses after a colleague's decision. Undo works step by step.
+- **A query over the memory limit** (`crates/analysis/`): only the time limit has a test.
+- **New limits after the report was written** (`crates/service/src/reports.rs`): no test says that they mark the sentences about them.
+- **Publishing from the report page** (`web/src/report/`): ticking a finding for the client there, with a dialog that names unchecked cards on the way.
+- **A preview of the report file** (`web/src/report/`): the real file before it is downloaded.
+- **A person answers a script gap** (`web/src/board/`): a dashed card in "For you", when no AI does.
+- **A test for each skill** (`skills/`): a fresh agent with only that skill, compared with an expected board. The skills as MCP prompts belong to it.
 - **A shorter heavy set** (`scripts/check.mjs`, `scripts/e2e.mjs`, `scripts/storage.mjs`): one server build for all checks, the storage tests, the two servers and the browser tests side by side, SeaweedFS only for a release, and the environments of several worktrees only when their files change.
 - **The count of what obliterating deletes** (`crates/storage/src/obliterations.rs`): it leaves out requests to an AI. The rows themselves are deleted.
 - **Two requests with the same name on a card** (`crates/service/src/incidents.rs`): both show the same value under "Over each whole run".
