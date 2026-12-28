@@ -1,11 +1,11 @@
 use std::fmt;
 use std::str::FromStr;
 
-use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
+use serde::{Deserialize, Serialize};
 
 /// Writes 128 bits the way UUIDs are written. The `uuid` crate declares dependencies that do I/O,
 /// which this crate must not reach.
-fn write_id(value: u128, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+pub(crate) fn write_id(value: u128, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     let hex = format!("{value:032x}");
     let (a, b, c, d, e) = (
         &hex[..8],
@@ -21,7 +21,7 @@ fn write_id(value: u128, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 #[error("this isn't an ID")]
 pub struct NotAnId;
 
-fn read_id(text: &str) -> Result<u128, NotAnId> {
+pub(crate) fn read_id(text: &str) -> Result<u128, NotAnId> {
     let hyphen = |at: usize| matches!(at, 8 | 13 | 18 | 23);
     let mut value = 0;
     for (at, letter) in text.chars().enumerate() {
@@ -44,43 +44,46 @@ fn read_id(text: &str) -> Result<u128, NotAnId> {
 
 macro_rules! id {
     ($name:ident) => {
-        #[derive(Clone, Copy, PartialEq, Eq, Hash)]
+        #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        #[cfg_attr(test, derive(ts_rs::TS))]
+        #[cfg_attr(test, ts(type = "string"))]
         pub struct $name(pub u128);
 
-        impl fmt::Display for $name {
-            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                write_id(self.0, f)
+        impl std::fmt::Display for $name {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                $crate::access::write_id(self.0, f)
             }
         }
 
-        impl fmt::Debug for $name {
-            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                write_id(self.0, f)
+        impl std::fmt::Debug for $name {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                $crate::access::write_id(self.0, f)
             }
         }
 
-        impl FromStr for $name {
-            type Err = NotAnId;
+        impl std::str::FromStr for $name {
+            type Err = $crate::access::NotAnId;
 
-            fn from_str(text: &str) -> Result<Self, NotAnId> {
-                read_id(text).map(Self)
+            fn from_str(text: &str) -> Result<Self, $crate::access::NotAnId> {
+                $crate::access::read_id(text).map(Self)
             }
         }
 
-        impl Serialize for $name {
-            fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        impl serde::Serialize for $name {
+            fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
                 serializer.collect_str(self)
             }
         }
 
-        impl<'de> Deserialize<'de> for $name {
-            fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-                let text = String::deserialize(deserializer)?;
-                text.parse().map_err(de::Error::custom)
+        impl<'de> serde::Deserialize<'de> for $name {
+            fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                let text = <String as serde::Deserialize>::deserialize(deserializer)?;
+                text.parse().map_err(serde::de::Error::custom)
             }
         }
     };
 }
+pub(crate) use id;
 
 id!(UserId);
 id!(SessionId);

@@ -16,9 +16,9 @@ Login first, so nothing is ever built without it. Then the parser, then a check 
 | 4 | Script model: variables, dependencies, self-check | P1 | 3 | to do |
 | 5 | Reality check: `anonymize`, detection on real runs with text output only, and a Heimr trial | P1 | 4 | to do |
 | 6 | Upload and parse results view | P1 | 2, 3, 4 | to do |
-| 7 | Board types and op log format | P1 | 1 | to do |
+| 7 | Board types and op log format | P1 | 1 | done |
 | 8 | Full front end on the fake backend | P1 | 6, 7 | to do |
-| 9 | Real board storage: nodes, links, accept and deny, visibility. Banishing and obliterating a project. | P1 | 2, 7, 8 | to do |
+| 9 | Real board storage: nodes, links, accept and deny, visibility with `visible_to`. Banishing and obliterating a project. | P1 | 2, 7, 8 | to do |
 | 10 | Incidents and cascades on the board, with the SLA settings | P1 | 4, 9 | to do |
 | 11 | MCP server, script gaps and reconcile | P1 | 9, 10 | to do |
 | 12 | Red threads from confirmed chains, then the Markdown report, client and internal | P1 | 9, 10 | to do |
@@ -76,20 +76,24 @@ The whole product depends on detection finding what an engineer would find. So t
 7. Board types and op log format in `core`, with TypeScript types generated from them
 8. Every screen and animation as designed ([frontend.md](frontend.md)), in Casebook, by keyboard alone, passing the accessibility check, and in low-effects mode too. Only login, upload and parse results are real; the rest runs on a fake backend. The plan settles where the arranging of cards runs, because only the browser knows how tall a card is.
 
-**To settle in the plan of task 7.** These points come from the [design](../design/HANDOFF.md#data-model), and changing them later is expensive.
+**Settled in task 7.** The points from the [design](../design/HANDOFF.md#data-model). The rules are in [domain.md](domain.md) and the reasons in the [plan](plans/07-board-types.md#the-eight-points-from-the-design).
 
-| Point | What it needs | Also used by |
+| Point | How it is stored | Also used by |
 |---|---|---|
-| Problem | An id, a name, a place on the board, and its cards. Every card is in exactly one. Created, renamed, moved and merged through ops. A new incident starts one or joins an existing one. | 9, 10 |
-| Position | Optional, and relative to the problem. Empty means the board arranges the card. Set means a person placed it. | 8, 9 |
-| Evidence spec | The kind of drawing (`curve`, `log`, `trace`, `values`, `bars`, `heat`, `plan`, `code`), the file, and the lines, columns or time range to read. Plus an optional freehand mark on top. | 11, 16 |
-| Evidence that takes no side | A file can speak for a card, against it, or neither | 9, 11 |
-| Filled in by the AI | Per field (side, sentence, time), until a person confirms or changes it | 11 |
-| Recommendation status | Open, done and worked. Also the effort, and the values before and after. | 11, 12 |
-| Answer on a question | The text, who gave it, and a suggested answer from an AI | 9, 11 |
-| Report paragraph | Its text, the cards it rests on, the version of the board it was written from, and whether a person edited it | 12 |
+| Problem | A name and an optional place. Each card holds the ID of its problem. Created, renamed, moved and merged through ops. | 9, 10 |
+| Position | Optional, relative to the problem, in whole board units | 8, 9 |
+| Evidence spec | The kind of drawing, and a file with lines, columns and a time range, or a query on the run. Freehand strokes beside it. | 11, 16 |
+| Evidence that takes no side | A third link, `about` | 9, 11 |
+| Filled in by the AI | A mark on the sentence, the side, a link's reason and a problem's name: open, AI, algorithm or person. Time says where it comes from. A card lists its other fields that a person entered. | 11 |
+| Recommendation status | Open, done or worked, the effort in words, and a list of values before and after | 11, 12 |
+| Answer on a question | The text, who gave it and when. An AI's suggested answer is a normal suggestion. | 9, 11 |
+| Report paragraph | Its text, its cards, the board position it was written from, and who edited it | 12 |
+| Loose files | Evidence without links | 8 |
+| "Check again" on a card | Not stored: a `contradicts` link is newer than the confirmation | 8, 11 |
+| Time left out of the numbers | A run and a time range on a hypothesis or root cause | 10, 12 |
+| Who may see a problem's name | A name is published like a card. Without a card you can see, the problem doesn't exist for you. | 9 |
 
-The behaviour in the design needs a few more: loose files, "Check again" on a card, time left out of the numbers, who may see a problem's name, and the theme of each user. The schema comment "Internal by default" no longer holds for notes. Two more are out of date: "sorts the question tray", and "Not on the board until accepted", because suggestions are drawn there now.
+The theme of each user isn't on the board, so it isn't settled here.
 
 Two rules keep this phase from being thrown away:
 
@@ -100,7 +104,7 @@ Give this phase a fixed time limit and move on when it runs out. The limit is a 
 
 **Phase 3: make it work, one feature at a time**
 
-9. Board stored for real: nodes, links, accept and deny, op log, visibility and its leak test. Banishing and obliterating a project.
+9. Board stored for real: nodes, links, accept and deny, op log, visibility with `visible_to` in `core` and its leak test. Banishing and obliterating a project.
 10. SLA checks, incidents and cascades onto the board
 11. MCP server, including script gaps and reconcile
 12. Red threads from confirmed chains, then the Markdown report. After it, Clean and Detective with the theme picker.

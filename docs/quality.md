@@ -23,6 +23,7 @@ Also:
 
 - Property tests on the parsers and on `apply`
 - Replaying the op log always gives the stored board
+- Every old format of the op log still reads, from files that are never edited ([domain.md](domain.md#core-schema))
 - Three real runs, kept outside the repo and run locally only
 - Board tests in Playwright on Chromium, Firefox and WebKit
 - Visual checks of every screen in every theme that is built: Casebook first, all three for v0. The checks below that name themes follow the same rule.

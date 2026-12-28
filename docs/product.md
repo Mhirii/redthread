@@ -23,7 +23,7 @@ Redthread is a standalone product. The main users are Ahmed's team at first, and
 - **Everything is doable through MCP.** The product must be fully usable with only an external agent such as Claude Code. The one exception is verifying an item and making it public: an agent can prepare that, but a person does it in the app.
 - **Code first, AI for the gaps.** Do everything that can be done reliably in code. AI only gets the leftovers that are too tricky or flaky to do programmatically.
 - **Guess, don't ask.** Make the best guess, mark it as a guess, and let the user correct it. Ask only when the answer changes the result.
-- **AI proposes, humans decide.** AI never overwrites, moves or deletes something a human confirmed or entered. It can flag it.
+- **AI proposes, humans decide.** AI never overwrites, moves or deletes something a human confirmed or entered. It can flag it. The few small things it may do without asking are in [domain.md](domain.md#what-an-ai-or-algorithm-may-do).
 - **Raw rows never go to an LLM.** It gets summaries and query results.
 - **Dead ends stay.** Ruled-out hypotheses remain on the board, greyed out.
 - **Fancy, never in the way.** It should look and feel great, and nobody should get tired of it on the hundredth click.

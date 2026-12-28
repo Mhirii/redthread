@@ -23,6 +23,7 @@ opentelemetry = "=0.33.1"
 opentelemetry-appender-tracing = "=0.33.1"
 opentelemetry-otlp = { version = "=0.33.1", default-features = false, features = ["grpc-tonic", "logs", "metrics", "tls-aws-lc", "tls-roots", "trace"] }
 opentelemetry_sdk = "=0.33.1"
+proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
 quick-xml = "=0.43.0"
 rand = "=0.10.5"
 rand_chacha = "=0.10.1"
