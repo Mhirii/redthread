@@ -150,7 +150,113 @@
     "name": "Name",
     "kind": "Type",
     "save": "Save",
-    "saved": "Saved"
+    "saved": "Saved",
+    "guess": "from the file name"
+  },
+  "files": {
+    "title": "Files",
+    "another": "another file",
+    "aboutFile": "{action}: {name}",
+    "more": "Add more",
+    "choose": "Choose files",
+    "remove": "Remove",
+    "drop": "Drop everything from the test here",
+    "dropHow": "All at once, in any order. Each can be zipped on its own.",
+    "needs": {
+      "results": {
+        "name": "Results, .jtl",
+        "why": "The only file it can't do without. Several are fine, one per injector."
+      },
+      "script": {
+        "name": "Script, .jmx",
+        "why": "Shows which step depends on which."
+      }
+    },
+    "sending": "Sending",
+    "waiting": "Waiting to be read.",
+    "reading": "Reading",
+    "half": "Only a part of it arrived. Choose or drop the same file again to send the rest.",
+    "failed": "This couldn't be read because of a problem on our side.",
+    "leftOut": "Left out. It counts for nothing.",
+    "leaveOut": "Leave it out",
+    "useIt": "Use it again",
+    "useAnyway": "Use it anyway",
+    "readAgain": "Try again",
+    "sendAgain": "Send the rest",
+    "dayFirst": "The day comes first",
+    "monthFirst": "The month comes first",
+    "requests": {
+      "one": "1 request.",
+      "many": "{count} requests."
+    },
+    "elements": {
+      "one": "1 element.",
+      "many": "{count} elements."
+    },
+    "csv": "CSV, {delimiter}, with header.",
+    "csvWithoutHeader": "CSV, {delimiter}, without header.",
+    "xml": "XML.",
+    "delimiters": {
+      ",": "comma",
+      ";": "semicolon",
+      "\t": "tab",
+      "|": "bar"
+    },
+    "cutOff": "1 cut-off line at the end was skipped.",
+    "broken": {
+      "one": "1 broken line was skipped.",
+      "many": "{count} broken lines were skipped."
+    },
+    "missing": {
+      "one": "1 optional column is missing.",
+      "many": "{count} optional columns are missing."
+    }
+  },
+  "refusals": {
+    "empty": "This file holds nothing. Export it again.",
+    "not_text": "This isn't a text file. Choose the JTL or JMX that JMeter wrote.",
+    "damaged_archive": "This archive is damaged. Pack the file again, or send it as it is.",
+    "archive_files": "This ZIP holds {files} files, but only one fits in each. Send them one by one.",
+    "archive_kind": "This kind of archive can't be opened. Use a plain ZIP or GZ without a password.",
+    "too_large": "Unpacked, this is larger than {limit}. Split the test, or ask your administrator to raise the limit.",
+    "doctype": "Line {line} holds a DOCTYPE, which JMeter never writes and which can be harmful. Export the file from JMeter again.",
+    "too_deep": "From line {line}, elements are nested more than {limit} deep. Simplify the script or export the file again.",
+    "too_many_elements": "This holds more than {limit} elements. Split it into several files.",
+    "value_too_long": "One value on line {line} is longer than {limit}. Turn off saving responses in JMeter, or shorten it.",
+    "broken_xml": "The XML is broken on line {line}. Export the file again.",
+    "not_a_jmx": "Line {line} doesn't look like a JMeter script. Choose the .jmx that JMeter saved.",
+    "not_a_jtl": "Line {line} doesn't look like JMeter results. Choose the .jtl that the test wrote.",
+    "missing_column": "The column {column} is missing on line {line}. Set {setting}=true in JMeter and run the test again.",
+    "unknown_time": "The time on line {line} is written in a way we can't read. Save times in milliseconds, which is JMeter's default.",
+    "ambiguous_date": "The date on line {line} could start with the day or with the month. Say which.",
+    "averages": "Line {line} holds averages, not single requests. Upload the raw results instead.",
+    "too_many_broken": "{broken} of {total} lines are broken, the first on line {first}. Results from it would mislead.",
+    "duplicate": "This is the same file as {of}. Each request would count twice."
+  },
+  "guessed": {
+    "title": "Guessed for you",
+    "optional": "Nothing here has to be answered.",
+    "utc": "The times in {name} are in UTC",
+    "zone": "The times in {name} are in {zone}",
+    "noZone": "The file doesn't say.",
+    "youSaidSo": "You said so.",
+    "useZone": "Use {zone} instead",
+    "useUtc": "Back to UTC",
+    "dayFirst": "The dates in {name} start with the day",
+    "monthFirst": "The dates in {name} start with the month",
+    "useDayFirst": "The day comes first",
+    "useMonthFirst": "The month comes first"
+  },
+  "script": {
+    "failed": "The script couldn't be put together with the results because of a problem on our side.",
+    "chooseMain": "Which script did the test run?",
+    "chooseMainWhy": "None of them includes all the others.",
+    "resultsStillCount": "The results can be read without it.",
+    "refused": {
+      "runs_itself": "{name} includes itself on line {line}, so it would never end.",
+      "too_deep": "The parts of {name} call each other too deep, on line {line}.",
+      "too_large": "{name} is too large with everything it includes."
+    }
   },
   "password": {
     "title": "Change password",

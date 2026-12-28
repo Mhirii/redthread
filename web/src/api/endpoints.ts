@@ -1,11 +1,14 @@
 import type { Campaign } from "../generated/Campaign";
 import type { ChangePassword } from "../generated/ChangePassword";
 import type { DescribeRun } from "../generated/DescribeRun";
+import type { FileSettings } from "../generated/FileSettings";
 import type { ListedRun } from "../generated/ListedRun";
 import type { LoginRequest } from "../generated/LoginRequest";
 import type { NewName } from "../generated/NewName";
+import type { NewUpload } from "../generated/NewUpload";
 import type { Project } from "../generated/Project";
 import type { Run } from "../generated/Run";
+import type { RunFile } from "../generated/RunFile";
 import type { RunWithFiles } from "../generated/RunWithFiles";
 import type { Session } from "../generated/Session";
 import type { Workspace } from "../generated/Workspace";
@@ -41,6 +44,13 @@ export function createApi(client: Client) {
     createRun: async (campaign: string, body: DescribeRun) =>
       read<Run>(await client("POST", `/api/campaigns/${of(campaign)}/runs`, body)),
     describeRun: (id: string, body: DescribeRun) => client("PUT", `/api/runs/${of(id)}`, body),
+    announceFile: async (run: string, body: NewUpload) =>
+      read<RunFile>(await client("POST", `/api/runs/${of(run)}/files`, body)),
+    sendPart: (file: string, number: number, part: Blob) =>
+      client("PUT", `/api/files/${of(file)}/parts/${number}`, part),
+    finishUpload: (file: string) => client("POST", `/api/files/${of(file)}/complete`),
+    changeFile: (file: string, body: FileSettings) =>
+      client("PUT", `/api/files/${of(file)}/settings`, body),
     changePassword: (body: ChangePassword) => client("PUT", "/api/me/password", body),
   };
 }

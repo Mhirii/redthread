@@ -13,6 +13,7 @@ import { createRoot } from "react-dom/client";
 import { ApiFailure } from "../src/api/client";
 import { BoardLink } from "../src/ui/BoardLink";
 import { Button } from "../src/ui/Button";
+import { ChooseFiles, DropArea } from "../src/ui/DropArea";
 import { useConfirm } from "../src/ui/Confirm";
 import { Icon } from "../src/ui/Icon";
 import { IconButton } from "../src/ui/IconButton";
@@ -306,6 +307,11 @@ function Gallery() {
       <section aria-label="Fan">
         <Fanned />
       </section>
+      <Part name="DropArea">
+        <DropArea onFiles={() => {}} className="rounded-l p-4">
+          <ChooseFiles onFiles={() => {}}>Choose files</ChooseFiles>
+        </DropArea>
+      </Part>
       <section aria-label="TopBar" className="min-w-0">
         <Bar />
       </section>

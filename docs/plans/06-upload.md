@@ -1,6 +1,6 @@
 # 6. Projects, campaigns, runs, upload and parse results
 
-Status: approved. Pull requests 1, 2 and 3 are merged, 5 and 6 are ready.
+Status: approved. Pull requests 1, 2, 3 and 5 are merged, 6 and 7 are ready.
 
 ## Goal
 
@@ -243,17 +243,17 @@ Done when:
 
 ### 7. New run on the real upload
 
-- The page from task 8 stays as it is. Its fake upload is replaced by the real one: choosing files, progress, results per file, leave out, use anyway, timezone.
+- **Built here,** because task 8 never got to it. It is drawn: files on the left with their progress and what was read from them, and what was guessed on the right. The run's name and type are on top of the right side.
 - **Hidden until they are real:** the four big numbers, phases, SLAs, "Different from Stress" and "Put it on the board". They need detection and the board, in tasks 5, 9 and 10. `product.md` forbids showing made-up results next to real ones.
-- If task 8 runs out of time, it moves the whole page here. This pull request then also builds it.
+- Logs, metrics and heap dumps aren't asked for, because only JTL and JMX can be read so far.
 
 Done when:
 
-- [ ] A synthetic JTL and JMX dropped on the page are uploaded, read and shown, in three browsers.
-- [ ] Reloading the page during the reading shows where it is. Reloading during the upload asks for the file again and sends only what is missing.
-- [ ] A login that expires during a long upload doesn't stop it.
-- [ ] Each refused file of `testgen` shows a sentence that says what is wrong, where, and what to do.
-- [ ] The page loads nothing from the fake backend, and the hidden parts aren't in it.
+- [x] A synthetic JTL and JMX dropped on the page are uploaded, read and shown, in three browsers.
+- [x] Reloading the page during the reading shows where it is. Reloading during the upload asks for the file again and sends only what is missing.
+- [x] A login that expires during a long upload doesn't stop it.
+- [x] Each refused file of `testgen` shows a sentence that says what is wrong, where, and what to do.
+- [x] The page loads nothing from the fake backend, and the hidden parts aren't in it.
 
 ### 8. Parse results page
 

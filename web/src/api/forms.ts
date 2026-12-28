@@ -1,5 +1,6 @@
 import type { ChangePassword } from "../generated/ChangePassword";
 import type { DescribeRun } from "../generated/DescribeRun";
+import type { ReadSettings } from "../generated/reading/ReadSettings";
 import type { LoginRequest } from "../generated/LoginRequest";
 
 function field(form: FormData, name: string): string {
@@ -21,3 +22,11 @@ export const newName = (form: FormData): string => field(form, "name");
 export function runDescription(form: FormData, kind: DescribeRun["kind"]): DescribeRun {
   return { name: field(form, "name").trim() || null, kind };
 }
+
+/** Nothing said about how to read a file, so everything is found out or guessed. */
+export const asItComes: ReadSettings = {
+  timezone: null,
+  date_order: null,
+  row_time: "start",
+  accept_broken: false,
+};

@@ -1,0 +1,77 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+
+import { asItComes } from "../api/forms";
+import type { RunFile } from "../generated/RunFile";
+
+const announceFile = vi.fn<() => Promise<RunFile>>();
+const sendPart = vi.fn<(file: string, number: number, part: Blob) => Promise<void>>();
+const finishUpload = vi.fn<() => Promise<void>>();
+vi.mock("../api", () => ({ api: { announceFile, sendPart, finishUpload } }));
+const listen = vi.fn<(name: string) => void>();
+const unlisten = vi.fn<(name: string) => void>();
+vi.stubGlobal("addEventListener", listen);
+vi.stubGlobal("removeEventListener", unlisten);
+
+const { addFiles, useUploads } = await import("./uploads");
+
+const half: RunFile = {
+  id: "half",
+  run: "r",
+  name: "big.jtl",
+  kind: "jtl",
+  size: 6,
+  injector: null,
+  state: "uploading",
+  part_size: 3,
+  missing: [2],
+  bytes_read: 0,
+  settings: asItComes,
+  left_out: false,
+  main_script: false,
+  outcome: null,
+};
+const sending = () => useUploads.getState().sending;
+
+beforeEach(() => {
+  sendPart.mockResolvedValue();
+  finishUpload.mockResolvedValue();
+});
+afterEach(() => {
+  vi.clearAllMocks();
+});
+
+test("the same file goes on, and another one with its name is new", async () => {
+  await addFiles("r", [new File(["abcdef"], "big.jtl")], [half], async () => {});
+  expect(sendPart.mock.calls.map(([id, number]) => [id, number])).toEqual([["half", 2]]);
+  expect(announceFile).not.toHaveBeenCalled();
+
+  announceFile.mockResolvedValue({ ...half, id: "new", size: 3, missing: [1] });
+  await addFiles("r", [new File(["xyz"], "big.jtl")], [half], async () => {});
+  expect(announceFile).toHaveBeenCalledOnce();
+  expect(sendPart).toHaveBeenLastCalledWith("new", 1, expect.any(Blob));
+});
+
+test("a file counts as sent once the page knows what the server says now", async () => {
+  const seen: boolean[] = [];
+  await addFiles("r", [new File(["abcdef"], "big.jtl")], [half], async () => {
+    await Promise.resolve();
+    seen.push("half" in sending());
+  });
+  expect(seen).toEqual([true]);
+  expect(sending()).toEqual({});
+});
+
+test("the browser asks before the page closes, but only during an upload", async () => {
+  const asked: number[] = [];
+  sendPart.mockImplementation(async () => {
+    asked.push(listen.mock.calls.length);
+    return Promise.resolve();
+  });
+  await addFiles("r", [new File(["abcdef"], "big.jtl")], [half], async () => {});
+  expect(asked[0]).toBeGreaterThan(0);
+  expect(listen).toHaveBeenLastCalledWith("beforeunload", expect.any(Function));
+  expect(unlisten).toHaveBeenLastCalledWith("beforeunload", expect.any(Function));
+  expect(unlisten.mock.invocationCallOrder.at(-1)).toBeGreaterThan(
+    listen.mock.invocationCallOrder.at(-1) ?? Infinity,
+  );
+});

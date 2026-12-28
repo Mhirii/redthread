@@ -15,6 +15,13 @@ export type FieldWords = {
   error?: string | null;
 };
 
+/** Stands behind what the app filled in, and says where it came from. */
+export const GuessTag = ({ children }: { children: string }) => (
+  <span className="ml-1.5 inline-block rounded-s border border-dashed border-border-field px-1.5 text-sm font-normal text-ink-muted">
+    {children}
+  </span>
+);
+
 /** The words around any input. */
 export function FieldFrame({
   label,
@@ -28,11 +35,7 @@ export function FieldFrame({
     <Field.Root invalid={Boolean(error)} disabled={disabled} className="flex flex-col gap-1">
       <Field.Label className="font-medium">
         {label}
-        {guess ? (
-          <span className="ml-1.5 inline-block rounded-s border border-dashed border-border-field px-1.5 text-sm font-normal text-ink-muted">
-            {guess}
-          </span>
-        ) : null}
+        {guess ? <GuessTag>{guess}</GuessTag> : null}
       </Field.Label>
       {children}
       {error ? (

@@ -33,3 +33,9 @@ export const SLOW_FRAMES = { each: 40, count: 40, pause: 1_000 } as const;
 
 /** How long the pointer rests on a stack before it fans out, and is away before it folds again. */
 export const FAN_WAITS = { open: 200, close: 240 } as const;
+
+/** How long until a part of a file is sent again after it failed, each time a little longer. */
+export const RETRY_WAITS = [1_000, 5_000, 15_000] as const;
+
+/** How often a page asks how far the reading of its files is. */
+export const PROGRESS_ASKS = 2_000;
