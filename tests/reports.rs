@@ -3,7 +3,8 @@
 use std::collections::BTreeSet;
 
 use redthread_core::{
-    Action, Actor, Batch, BatchId, CampaignId, Op, Role, Timestamp, UserId, change,
+    Action, Actor, Amount, Batch, BatchId, CampaignId, Measured, NodeId, NodeKind, Op, Ratio, Role,
+    Timestamp, change,
 };
 use redthread_testgen::{Scenario, generate};
 use redthread_tests::desk::Desk;
@@ -131,29 +132,73 @@ impl Cascade {
         reply.json()["seq"].as_u64().unwrap()
     }
 
-    /// The editor writes another text, which has no route yet.
+    /// The internal version, sentence by sentence.
+    async fn page(&mut self) -> Vec<Value> {
+        let path = format!("{}/report?version=internal", self.desk.campaign);
+        let reply = self.desk.editor.get(&path).await;
+        assert_eq!(reply.status, 200, "{}", reply.body);
+        let sections = reply.json()["sections"].as_array().unwrap().clone();
+        let sentences = sections.iter().map(|it| it["sentences"].as_array());
+        sentences.flat_map(|it| it.unwrap().clone()).collect()
+    }
+
+    /// The sentences that the writer would write differently now.
+    async fn marked(&mut self) -> Vec<Value> {
+        let mut all = self.page().await;
+        all.retain(|it| !it["instead"].is_null());
+        all
+    }
+
+    async fn word(&mut self, text: &str, wording: Value) {
+        let all = self.page().await;
+        let one = all.iter().find(|it| it["text"] == text).unwrap();
+        let id = one["id"].as_str().unwrap();
+        let path = format!("{}/report/sentences/{id}", self.desk.campaign);
+        let body = json!({ "batch": new_id(), "version": "internal", "wording": wording });
+        let reply = self.desk.editor.send("PUT", &path, Some(body)).await;
+        assert_eq!(reply.status, 200, "{}", reply.body);
+    }
+
     async fn edit(&mut self, text: &str, new: &str) {
-        let me = self.desk.editor.get("/api/me").await.json();
-        let user = UserId(id(me["id"].as_str().unwrap()));
+        self.word(text, json!({ "type": "own", "text": new })).await;
+    }
+
+    /// Another value for the symptom, as a new analysis would give it.
+    async fn measure_again(&mut self) {
         let campaign = CampaignId(id(self.desk.campaign.rsplit('/').next().unwrap()));
         let open = self.desk.server.store.open_board(campaign).await.unwrap();
         let open = open.unwrap();
-        let mut stored = open.board.paragraphs().values();
-        let was = stored.find(|it| it.text == text).unwrap().clone();
-        let op = Op::WriteParagraph {
-            id: was.id,
-            base_seq: open.board.seq(),
-            version: was.version,
-            section: was.section,
-            order: was.order,
-            text: new.to_owned(),
-            fixed: was.fixed,
-            rests_on: was.rests_on,
+        let symptom = NodeId(id(&self.symptom));
+        let kind = &open.board.nodes()[&symptom].content.kind;
+        let NodeKind::Symptom {
+            measured: Some(measured),
+            consequences,
+            ..
+        } = kind.clone()
+        else {
+            panic!("{kind:?}")
+        };
+        let op = Op::SetFindings {
+            id: symptom,
+            measured: Some(Measured {
+                value: Amount::Share {
+                    ratio: Ratio::new(123_000).unwrap(),
+                },
+                ..measured
+            }),
+            consequences,
+            time: None,
+            phases: None,
+            affected: None,
         };
         let batch = Batch {
             id: BatchId(Uuid::new_v4().as_u128()),
             campaign,
-            actor: Actor::Person { user },
+            actor: Actor::Algorithm {
+                name: "incidents".to_owned(),
+                version: "1".to_owned(),
+                started_by: None,
+            },
             at: Timestamp::from_millis(1_772_528_400_000),
         };
         let (board, records) = change(&open.board, &batch, Action::Do(vec![op])).unwrap();
@@ -540,4 +585,109 @@ async fn only_an_editor_writes_and_no_private_card_is_in_it(
     assert!(!written.to_string().contains("giraffe"), "{written}");
     assert!(!written.to_string().contains(&own), "{written}");
     assert_eq!(paragraphs(&viewer, &campaign).await, json!({}));
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_sentence_in_someones_own_words_is_in_the_file(
+    _: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut cascade = Cascade::new(&database).await;
+    // Nothing is stored, so there is nothing to change.
+    assert!(cascade.page().await.is_empty());
+    cascade.update("internal").await;
+    cascade.edit(POOL, "The pool was too small.").await;
+    let file = cascade.file("internal").await;
+    assert!(file.contains("The pool was too small.") && !file.contains(POOL));
+    let mine = "The pool was too small.";
+    cascade.word(mine, json!({ "type": "written" })).await;
+    let file = cascade.file("internal").await;
+    assert!(file.contains(POOL) && !file.contains(mine));
+    assert!(cascade.page().await.iter().all(|it| it["edited"] == false));
+
+    let path = format!("{}/report/sentences/{}", cascade.desk.campaign, new_id());
+    let body =
+        json!({ "batch": new_id(), "version": "internal", "wording": { "type": "written" } });
+    let reply = cascade.desk.editor.send("PUT", &path, Some(body)).await;
+    assert_eq!((reply.status, reply.error()), (404, "not_found".to_owned()));
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_changed_value_marks_the_sentence_that_names_it_and_no_other(
+    _: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut cascade = Cascade::new(&database).await;
+    cascade.update("internal").await;
+    assert!(cascade.marked().await.is_empty());
+    cascade.measure_again().await;
+    let marked = cascade.marked().await;
+    assert_eq!(marked.len(), 1, "{marked:?}");
+    let was = marked[0]["text"].as_str().unwrap().to_owned();
+    assert!(was.starts_with("Login fails: ") && !was.contains("12.3%"));
+    let now = marked[0]["instead"].as_str().unwrap();
+    assert!(now.contains("12.3%"), "{now}");
+    // The file says what the page says.
+    assert!(cascade.file("internal").await.contains(&was));
+
+    cascade.word(&was, json!({ "type": "still_true" })).await;
+    assert!(cascade.marked().await.is_empty());
+    cascade.update("internal").await;
+    let page = cascade.page().await;
+    let kept = page.iter().find(|it| it["text"] == *was).unwrap();
+    assert_eq!(kept["edited"], true);
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_reopened_cause_is_not_in_the_file_without_an_update(
+    _: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut cascade = Cascade::new(&database).await;
+    cascade.update("internal").await;
+    cascade.edit(INDEX, "The index was never there.").await;
+    let open = json!([{ "type": "set_cause", "id": cascade.cause, "confirmed": false }]);
+    cascade.change(open).await;
+    let file = cascade.file("internal").await;
+    assert!(!file.contains("## Findings") && !file.contains("The index was never there."));
+    let page = cascade.page().await;
+    assert!(
+        !page
+            .iter()
+            .any(|it| it["text"] == "The index was never there.")
+    );
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_new_card_before_an_edited_sentence_leaves_it_at_its_own_card(
+    _: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut cascade = Cascade::new(&database).await;
+    cascade.update("internal").await;
+    cascade.edit(INDEX, "The index was never there.").await;
+    let nodes = cascade.board().await["nodes"].clone();
+    let home = &nodes[&cascade.symptom]["home"]["problem"];
+    let run = cascade.desk.run.rsplit('/').next().unwrap();
+    let between = new_id();
+    let ops = json!([
+        { "type": "add_node", "id": between, "level": "internal",
+          "home": { "problem": home, "place": null },
+          "content": { "title": "The queue is full", "body": "Nobody empties it.", "by_person": [],
+              "kind": { "type": "hypothesis", "runs": [run], "status": { "type": "open" },
+                  "would_settle": "", "left_out": null } } },
+        causes(&between, &cascade.symptom),
+        causes(&cascade.cause, &between),
+        { "type": "set_hypothesis", "id": between, "verdict": { "type": "confirmed" } },
+    ]);
+    cascade.change(ops).await;
+    let file = cascade.file("internal").await;
+    let found = part(&file, "\n## Findings");
+    let places = ["Nobody empties it.", "The index was never there."].map(|it| found.find(it));
+    assert!(places[0].is_some() && places.is_sorted(), "{found}");
+    assert!(!found.contains(INDEX));
+    let page = cascade.page().await;
+    let mine = page.iter().find(|it| it["edited"] == true).unwrap();
+    assert_eq!(mine["text"], "The index was never there.");
+    assert_eq!(mine["rests_on"], json!([cascade.cause]));
 }

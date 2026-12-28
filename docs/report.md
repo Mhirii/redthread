@@ -57,6 +57,8 @@ How each part looks and behaves is under "Report" in [HANDOFF.md](../design/HAND
 - A paragraph belongs to its card, or to the kind of sentence with what it is about. So a new card in between moves nothing.
 - A sentence that the report no longer has stays stored and shows nowhere. It is back when its cause is confirmed again.
 - One undo of the person who asked takes the whole update back.
+- **A sentence is marked** when it would be written differently now. A person can write their own, take the written one back, or say that it is still true. A sentence that is still true counts as theirs from then on.
+- **The file** has the stored sentences, and the written one where nothing is stored. Tables, titles and what is proven are always as they are now.
 - **The timezone** of whoever writes the report first stays that of the campaign, for both versions.
 
 **Client version**
@@ -72,7 +74,7 @@ Exports always use the team's own style, whatever theme someone uses. The format
 
 - **Choices:** for us or for the client, and every run or only what matters.
 - **What matters** is a run that broke a limit, one that a finding is about, and the baseline. When that is none, it is every run. For a client it is the first choice.
-- **Times** in a file are in the timezone of whoever downloads it, which the file names once.
+- **Times** in a file are in the timezone of the stored report, or else of whoever downloads it. The file names it once.
 - A run without current results is left out, and the app says so before the download.
 - For slides, a preview shows every one.
 - **Order of the slides:** title, content, summary, design, test overview. Then for each run a divider, and a chart and table for the whole run and for every scenario. Then before and after, observations, conclusion, recommendations.

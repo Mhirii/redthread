@@ -9,6 +9,7 @@ mod numbers;
 mod paragraphs;
 mod results;
 mod sight;
+mod stored;
 mod summary;
 mod words;
 
@@ -20,6 +21,7 @@ pub use facts::{Facts, ReportRun, Unexplained, what_matters, write};
 pub use markdown::markdown;
 pub use paragraphs::{paragraph_ids, updates};
 pub use sight::Sight;
+pub use stored::{Said, Wording, as_stored};
 pub use words::Words;
 
 /// A report as it was written, before it is a file.

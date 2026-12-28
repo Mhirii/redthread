@@ -1,0 +1,86 @@
+//! What a stored report says now: the paragraphs of the board in the place of the sentences that
+//! the writer would write.
+
+use redthread_core::{Board, Op, Paragraph, ParagraphId, ReportVersion};
+
+use crate::paragraphs::write_paragraph;
+use crate::{Place, Report, Sentence, paragraph_ids};
+
+/// A sentence of the report, and its paragraph once it is stored.
+#[derive(Clone, Copy, Debug)]
+pub struct Said<'a> {
+    pub id: ParagraphId,
+    pub order: u32,
+    pub place: &'a Place,
+    /// What the writer says now.
+    pub written: &'a Sentence,
+    pub stored: Option<&'a Paragraph>,
+}
+
+/// What a person does with a paragraph.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Wording {
+    /// Their own sentence.
+    Own(String),
+    /// What the writer says, which gives the paragraph back to it.
+    Written,
+    /// As it is, although the writer would say something else now.
+    StillTrue,
+}
+
+impl<'a> Said<'a> {
+    pub fn all(report: &'a Report, version: ReportVersion, board: &'a Board) -> Vec<Self> {
+        (0..)
+            .zip(paragraph_ids(report, version))
+            .map(|(order, (id, place, written))| Self {
+                id,
+                order,
+                place,
+                written,
+                stored: board.paragraphs().get(&id),
+            })
+            .collect()
+    }
+
+    pub fn text(&self) -> &'a str {
+        self.stored
+            .map_or(&self.written.text, |paragraph| &paragraph.text)
+    }
+
+    /// What the writer would say now, when that isn't what it said back then.
+    pub fn instead(&self) -> Option<&'a str> {
+        let was = self.stored?.fixed.as_ref();
+        (was != Some(&self.written.text)).then_some(&self.written.text)
+    }
+
+    /// `None` for one that isn't stored.
+    pub fn reworded(&self, version: ReportVersion, board: &Board, wording: Wording) -> Option<Op> {
+        let stored = self.stored?;
+        let text = match wording {
+            Wording::Own(text) => text.trim().to_owned(),
+            Wording::Written => self.written.text.clone(),
+            Wording::StillTrue => stored.text.clone(),
+        };
+        let place = self.place;
+        Some(write_paragraph(
+            self.id,
+            place,
+            self.order,
+            self.written,
+            text,
+            version,
+            board,
+        ))
+    }
+}
+
+/// The report with the stored sentences in it. One that isn't stored stays as it was written.
+pub fn as_stored(mut report: Report, version: ReportVersion, board: &Board) -> Report {
+    let said = Said::all(&report, version, board);
+    let texts: Vec<String> = said.iter().map(|it| it.text().to_owned()).collect();
+    let sentences = report.sections.iter_mut().flat_map(|it| &mut it.sentences);
+    for (sentence, text) in sentences.zip(texts) {
+        sentence.text = text;
+    }
+    report
+}

@@ -55,18 +55,34 @@ pub fn updates(report: &Report, version: ReportVersion, board: &Board) -> Vec<Op
         if stays {
             continue;
         }
-        ops.push(Op::WriteParagraph {
-            id,
-            base_seq: board.seq(),
-            version,
-            section: place.into(),
-            order,
-            text: sentence.text.clone(),
-            fixed: Some(sentence.text.clone()),
-            rests_on: sentence.rests_on.clone(),
-        });
+        let text = sentence.text.clone();
+        ops.push(write_paragraph(
+            id, place, order, sentence, text, version, board,
+        ));
     }
     ops
+}
+
+/// The sentence of the writer goes along, to see later whether it would say something else.
+pub(crate) fn write_paragraph(
+    id: ParagraphId,
+    place: &Place,
+    order: u32,
+    written: &Sentence,
+    text: String,
+    version: ReportVersion,
+    board: &Board,
+) -> Op {
+    Op::WriteParagraph {
+        id,
+        base_seq: board.seq(),
+        version,
+        section: place.into(),
+        order,
+        text,
+        fixed: Some(written.text.clone()),
+        rests_on: written.rests_on.clone(),
+    }
 }
 
 /// Stored boards hold these, so nothing here may ever change.

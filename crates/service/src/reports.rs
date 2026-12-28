@@ -6,13 +6,17 @@ use jiff::tz::TimeZone;
 use opentelemetry::{KeyValue, global};
 use redthread_analysis::CALCULATION;
 use redthread_core::{
-    Action, Actor, AnalysisResult, Batch, BatchId, CampaignId, ReportVersion, Role, change,
+    Action, Actor, AnalysisResult, Batch, BatchId, Board, CampaignId, NodeId, Op, ParagraphId,
+    ReportVersion, Role, Section, change,
 };
-use redthread_report::{Facts, ReportRun, Sight, Words, markdown, updates, what_matters, write};
+use redthread_report::{
+    Facts, Report, ReportRun, Said, Sight, Wording, Words, as_stored, markdown, updates,
+    what_matters, write,
+};
 use redthread_storage::{RunFiles, RunRow, StoredResult};
 use tracing::{Instrument, info_span};
 
-use crate::board::now;
+use crate::board::{by, now};
 use crate::campaigns::Campaign;
 use crate::{AuthContext, Result, Service, ServiceError};
 
@@ -44,6 +48,30 @@ pub struct Unexplained {
     pub waiting: usize,
 }
 
+/// One version of the report. Without sections, nobody has let it be written yet.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StoredReport {
+    pub sections: Vec<StoredSection>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StoredSection {
+    pub place: Section,
+    pub heading: String,
+    pub sentences: Vec<StoredSentence>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StoredSentence {
+    pub id: ParagraphId,
+    pub text: String,
+    pub rests_on: BTreeSet<NodeId>,
+    /// By a person, so an update leaves it alone.
+    pub is_edited: bool,
+    /// What the writer would say now, when that is something else than back then.
+    pub instead: Option<String>,
+}
+
 struct Measured {
     runs: Vec<ReportRun>,
     waiting: usize,
@@ -64,25 +92,95 @@ impl Service {
         words: &Words,
     ) -> Result<u64> {
         context.session()?;
+        let asked = TimeZone::get(timezone).map_err(|_| ServiceError::UnknownTimezone)?;
+        let user = context.user();
+        let by = Batch {
+            id: batch,
+            campaign,
+            actor: Actor::Algorithm {
+                name: ALGORITHM.to_owned(),
+                version: VERSION.to_owned(),
+                started_by: Some(user),
+            },
+            at: now(),
+        };
+        let first = asked.iana_name().unwrap_or(timezone);
+        let ops = |report: &Report, board: &Board| Ok(updates(report, version, board));
+        let (seq, paragraphs) = self
+            .change_report(context, by, version, first, words, ops)
+            .await?;
+        if paragraphs > 0 {
+            let kind = name_of(version);
+            global::meter("redthread")
+                .u64_counter("redthread.reports.updated")
+                .build()
+                .add(1, &[KeyValue::new("version", kind)]);
+            tracing::info!(%user, %campaign, version = kind, seq, paragraphs, "a report was updated");
+        }
+        Ok(seq)
+    }
+
+    /// A person's own sentence for one paragraph, or what the writer says again, or that it is
+    /// still true. It is one step for undo. Only for a paragraph that is stored.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "a paragraph is one of a version of a campaign"
+    )]
+    pub async fn word_paragraph(
+        &self,
+        context: &AuthContext,
+        campaign: CampaignId,
+        batch: BatchId,
+        version: ReportVersion,
+        paragraph: ParagraphId,
+        wording: Wording,
+        words: &Words,
+    ) -> Result<u64> {
+        context.session()?;
+        let user = context.user();
+        let by = by(context, batch, campaign);
+        let ops = |report: &Report, board: &Board| {
+            let said = Said::all(report, version, board);
+            let said = said.iter().find(|it| it.id == paragraph);
+            let op = said.and_then(|it| it.reworded(version, board, wording));
+            Ok(vec![op.ok_or(ServiceError::NotFound)?])
+        };
+        // One that is stored has a timezone already.
+        let (seq, _) = self
+            .change_report(context, by, version, "UTC", words, ops)
+            .await?;
+        global::meter("redthread")
+            .u64_counter("redthread.reports.worded")
+            .build()
+            .add(1, &[KeyValue::new("version", name_of(version))]);
+        tracing::info!(%user, %campaign, %paragraph, seq, "a paragraph was worded");
+        Ok(seq)
+    }
+
+    /// Changes the paragraphs of one version while nobody else can change the board. Answers with
+    /// the board's position, and how many it wrote.
+    async fn change_report(
+        &self,
+        context: &AuthContext,
+        batch: Batch,
+        version: ReportVersion,
+        timezone: &str,
+        words: &Words,
+        ops: impl FnOnce(&Report, &Board) -> Result<Vec<Op>>,
+    ) -> Result<(u64, usize)> {
+        let campaign = batch.campaign;
         let found = self.reported_campaign(context, campaign).await?;
         let project = self
             .require_project_role(context, found.project, Role::Edit)
             .await?;
-        let asked = TimeZone::get(timezone).map_err(|_| ServiceError::UnknownTimezone)?;
         // Before anyone has to wait for the board. What is newer by then is read again.
         let early = self.early_results(campaign);
         let early = early.instrument(info_span!("fetch results")).await?;
-
-        let user = context.user();
-        let (mut open, done) = self.start(campaign, batch, user).await?;
+        let (mut open, done) = self.start(campaign, batch.id, context.user()).await?;
         if let Some(seq) = done {
-            return Ok(seq);
+            return Ok((seq, 0));
         }
-        let zone = open
-            .report_timezone(asked.iana_name().unwrap_or(timezone))
-            .await?;
-        let zone = TimeZone::get(&zone)
-            .map_err(|_| ServiceError::Internal("the timezone of a report is unknown"))?;
+        let zone = zone_of(&open.report_timezone(timezone).await?)?;
         let now_is = open.campaign().await?.ok_or(ServiceError::NotFound)?;
         let (known, stored) = (open.runs().await?, open.stored_results().await?);
         let runs = self.put_together(&known, stored, early).await?.runs;
@@ -98,34 +196,74 @@ impl Service {
                 calculation: CALCULATION,
                 zone: &zone,
             };
-            updates(&write(&facts, words), version, &open.board)
-        });
+            ops(&write(&facts, words), &open.board)
+        })?;
         if ops.is_empty() {
-            return Ok(open.board.seq().0);
+            return Ok((open.board.seq().0, 0));
         }
         let paragraphs = ops.len();
-        let batch = Batch {
-            id: batch,
-            campaign,
-            actor: Actor::Algorithm {
-                name: ALGORITHM.to_owned(),
-                version: VERSION.to_owned(),
-                started_by: Some(user),
-            },
-            at: now(),
-        };
         let (board, records) = change(&open.board, &batch, Action::Do(ops))?;
         open.save(&board, &records).await?;
-        let (seq, kind) = (board.seq().0, name_of(version));
-        global::meter("redthread")
-            .u64_counter("redthread.reports.updated")
-            .build()
-            .add(1, &[KeyValue::new("version", kind)]);
-        tracing::info!(%user, %campaign, version = kind, seq, paragraphs, "a report was updated");
-        Ok(seq)
+        Ok((board.seq().0, paragraphs))
     }
 
-    /// As one Markdown file, with times in this time zone.
+    /// One version as it is stored, with what the writer would say otherwise by now.
+    pub async fn report(
+        &self,
+        context: &AuthContext,
+        campaign: CampaignId,
+        version: ReportVersion,
+        words: &Words,
+    ) -> Result<StoredReport> {
+        let found = self.reported_campaign(context, campaign).await?;
+        let project = self
+            .require_project_role(context, found.project, Role::Edit)
+            .await?;
+        let measured = self.measured(campaign);
+        let measured = measured.instrument(info_span!("fetch results")).await?;
+        let board = self.store.board(campaign).await?;
+        let zone = self.store.report_timezone(campaign).await?;
+        let zone = zone_of(zone.as_deref().unwrap_or("UTC"))?;
+        let sight = Sight::new(&board, version);
+        let limits = found.sla.as_ref().filter(|it| it.confirmed);
+        let facts = Facts {
+            project: &project.name,
+            campaign: &found.name,
+            sight: &sight,
+            runs: &measured.runs,
+            limits: limits.map(|it| &it.rules),
+            calculation: CALCULATION,
+            zone: &zone,
+        };
+        let report = info_span!("write report").in_scope(|| write(&facts, words));
+        let mut sections: Vec<StoredSection> = Vec::new();
+        for said in Said::all(&report, version, &board) {
+            let Some(paragraph) = said.stored else {
+                continue;
+            };
+            let place = Section::from(said.place);
+            if sections.last().is_none_or(|it| it.place != place) {
+                let own = report.sections.iter().find(|it| it.place == *said.place);
+                sections.push(StoredSection {
+                    place: place.clone(),
+                    heading: own.map(|it| it.heading.clone()).unwrap_or_default(),
+                    sentences: Vec::new(),
+                });
+            }
+            if let Some(section) = sections.last_mut() {
+                section.sentences.push(StoredSentence {
+                    id: said.id,
+                    text: paragraph.text.clone(),
+                    rests_on: said.written.rests_on.clone(),
+                    is_edited: paragraph.edited_by.is_some(),
+                    instead: said.instead().map(str::to_owned),
+                });
+            }
+        }
+        Ok(StoredReport { sections })
+    }
+
+    /// As one Markdown file. Its times are in this time zone, or in that of the stored report.
     pub async fn report_file(
         &self,
         context: &AuthContext,
@@ -136,13 +274,20 @@ impl Service {
         words: &Words,
     ) -> Result<ReportFile> {
         let found = self.reported_campaign(context, campaign).await?;
-        let zone = TimeZone::get(timezone).map_err(|_| ServiceError::UnknownTimezone)?;
+        let mut zone = TimeZone::get(timezone).map_err(|_| ServiceError::UnknownTimezone)?;
         let project = self
             .require_project_role(context, found.project, Role::Edit)
             .await?;
         let measured = self.measured(campaign);
         let measured = measured.instrument(info_span!("fetch results")).await?;
         let board = self.store.board(campaign).await?;
+        let mut stored = board.paragraphs().values();
+        // Its sentences name times, and all of them have to be in one timezone.
+        if stored.any(|it| it.version == version)
+            && let Some(own) = self.store.report_timezone(campaign).await?
+        {
+            zone = zone_of(&own)?;
+        }
         let text = info_span!("write report").in_scope(|| {
             let sight = Sight::new(&board, version);
             let runs = match runs {
@@ -160,7 +305,7 @@ impl Service {
                 calculation: CALCULATION,
                 zone: &zone,
             };
-            let report = write(&facts, words);
+            let report = as_stored(write(&facts, words), version, &board);
             markdown(&report, version == ReportVersion::Internal, words)
         });
         let kind = name_of(version);
@@ -274,4 +419,8 @@ fn name_of(version: ReportVersion) -> &'static str {
         ReportVersion::Internal => "internal",
         ReportVersion::Client => "client",
     }
+}
+
+fn zone_of(name: &str) -> Result<TimeZone> {
+    TimeZone::get(name).map_err(|_| ServiceError::Internal("the timezone of a report is unknown"))
 }

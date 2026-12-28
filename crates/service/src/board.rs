@@ -133,7 +133,7 @@ impl Service {
     }
 }
 
-fn by(context: &AuthContext, id: BatchId, campaign: CampaignId) -> Batch {
+pub(crate) fn by(context: &AuthContext, id: BatchId, campaign: CampaignId) -> Batch {
     Batch {
         id,
         campaign,

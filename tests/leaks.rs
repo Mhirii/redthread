@@ -182,6 +182,7 @@ impl Hidden {
                 | "/api/campaigns/{id}/sla/read"
                 | "/api/campaigns/{id}/runs"
                 | "/api/campaigns/{id}/report"
+                | "/api/campaigns/{id}/report/sentences/{sentence}"
                 | "/api/campaigns/{id}/report.md"
                 | "/api/campaigns/{id}/report/unexplained"
                 | "/api/campaigns/{id}/board"
@@ -218,7 +219,15 @@ impl Hidden {
                         }
                         continue;
                     }
-                    let answer = if method.as_str() == "GET" && path.ends_with("/board") {
+                    let path = path.replace("{sentence}", card);
+                    let answer = if method.as_str() == "GET" && path.ends_with("/report") {
+                        let mut all = String::new();
+                        for version in ["internal", "client"] {
+                            let path = format!("{path}?version={version}");
+                            all += &client.get(&path).await.body;
+                        }
+                        all
+                    } else if method.as_str() == "GET" && path.ends_with("/board") {
                         let mut events = client.follow(&path).await;
                         events.soon().await.1.to_string()
                     } else {

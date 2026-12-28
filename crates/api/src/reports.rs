@@ -1,12 +1,14 @@
 //! Writing the report, the report as a file, and what to know before it goes to a client.
 
+use std::collections::BTreeSet;
+
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderValue, header};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
-use redthread_core::{BatchId, CampaignId, ReportVersion};
-use redthread_service::{AuthContext, ServiceError};
+use redthread_core::{BatchId, CampaignId, NodeId, ParagraphId, ReportVersion, Section};
+use redthread_service::{AuthContext, ServiceError, Wording};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -96,6 +98,129 @@ pub(crate) async fn write(
     let seq = state
         .service
         .write_report(&context, campaign, batch, version, &timezone, &words)
+        .await?;
+    Ok(Json(Changed { seq }))
+}
+
+#[derive(Deserialize, TS)]
+pub(crate) struct WhichReport {
+    #[ts(type = "\"internal\" | \"client\"")]
+    version: ReportVersion,
+}
+
+/// One version of the report as it is stored. Without sections, it isn't written yet.
+#[derive(Serialize, TS)]
+pub(crate) struct ReportPage {
+    sections: Vec<ReportSection>,
+}
+
+#[derive(Serialize, TS)]
+pub(crate) struct ReportSection {
+    #[ts(type = "import(\"./board/Section\").Section")]
+    place: Section,
+    heading: String,
+    sentences: Vec<ReportSentence>,
+}
+
+#[derive(Serialize, TS)]
+pub(crate) struct ReportSentence {
+    #[ts(type = "string")]
+    id: ParagraphId,
+    /// Empty for what only a person can say.
+    text: String,
+    #[ts(type = "Array<string>")]
+    rests_on: BTreeSet<NodeId>,
+    /// By a person, so an update leaves it alone.
+    edited: bool,
+    /// What the writer would say now, when that is something else than back then.
+    instead: Option<String>,
+}
+
+impl From<redthread_service::StoredReport> for ReportPage {
+    fn from(report: redthread_service::StoredReport) -> Self {
+        let sections = report.sections.into_iter().map(|it| ReportSection {
+            place: it.place,
+            heading: it.heading,
+            sentences: it
+                .sentences
+                .into_iter()
+                .map(|it| ReportSentence {
+                    id: it.id,
+                    text: it.text,
+                    rests_on: it.rests_on,
+                    edited: it.is_edited,
+                    instead: it.instead,
+                })
+                .collect(),
+        });
+        Self {
+            sections: sections.collect(),
+        }
+    }
+}
+
+pub(crate) async fn page(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+    Path(campaign): Path<String>,
+    which: std::result::Result<Query<WhichReport>, QueryRejection>,
+) -> Result<Json<ReportPage>> {
+    let campaign: CampaignId = id(&campaign)?;
+    let Query(WhichReport { version }) = which.map_err(|_| ApiError::BadRequest)?;
+    let words = state.web.text.report_words()?;
+    let report = state
+        .service
+        .report(&context, campaign, version, &words)
+        .await?;
+    Ok(Json(report.into()))
+}
+
+/// What a person does with a sentence.
+#[derive(Deserialize, TS)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub(crate) enum SentenceWording {
+    Own {
+        text: String,
+    },
+    /// Back to what the writer says.
+    Written,
+    /// As it is, although the writer would say something else now.
+    StillTrue,
+}
+
+#[derive(Deserialize, TS)]
+pub(crate) struct WordSentence {
+    /// Made by the browser. Sent again after a lost answer, it is done once.
+    #[ts(type = "string")]
+    batch: BatchId,
+    #[ts(type = "\"internal\" | \"client\"")]
+    version: ReportVersion,
+    wording: SentenceWording,
+}
+
+pub(crate) async fn word(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+    Path((campaign, sentence)): Path<(String, String)>,
+    body: Body<WordSentence>,
+) -> Result<Json<Changed>> {
+    let (campaign, sentence): (CampaignId, ParagraphId) = (id(&campaign)?, id(&sentence)?);
+    let WordSentence {
+        batch,
+        version,
+        wording,
+    } = read(body)?;
+    let wording = match wording {
+        SentenceWording::Own { text } => Wording::Own(text),
+        SentenceWording::Written => Wording::Written,
+        SentenceWording::StillTrue => Wording::StillTrue,
+    };
+    let words = state.web.text.report_words()?;
+    let seq = state
+        .service
+        .word_paragraph(
+            &context, campaign, batch, version, sentence, wording, &words,
+        )
         .await?;
     Ok(Json(Changed { seq }))
 }

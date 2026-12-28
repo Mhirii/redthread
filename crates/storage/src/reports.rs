@@ -2,10 +2,11 @@
 //! never write the same sentence twice, or an old one over a new one.
 
 use redthread_core::CampaignId;
+use uuid::Uuid;
 
 use crate::analyses::stored_results;
 use crate::campaigns::{campaign, runs};
-use crate::{CampaignRow, OpenBoard, Result, RunFiles, RunRow, StoredResult};
+use crate::{CampaignRow, OpenBoard, Result, RunFiles, RunRow, Store, StoredResult};
 
 impl OpenBoard {
     /// As it is now, with its limits.
@@ -47,5 +48,16 @@ impl OpenBoard {
 
     fn id(&self) -> CampaignId {
         CampaignId(self.campaign.as_u128())
+    }
+}
+
+impl Store {
+    /// `None` until someone lets the report be written.
+    pub async fn report_timezone(&self, campaign: CampaignId) -> Result<Option<String>> {
+        let query = "SELECT timezone FROM reports WHERE campaign_id = $1";
+        Ok(sqlx::query_scalar(query)
+            .bind(Uuid::from_u128(campaign.0))
+            .fetch_optional(&self.pool)
+            .await?)
     }
 }

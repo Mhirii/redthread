@@ -136,6 +136,17 @@ async fn closed_routes_show_nothing_of_another_workspace(
                 let body = json!({ "batch": session, "version": "client", "timezone": "UTC" });
                 same_as_unknown(&mut intruder, &method, path, &campaign, Some(&body)).await;
             }
+            ("GET", "/api/campaigns/{id}/report") => {
+                let path = format!("{path}?version=client");
+                same_as_unknown(&mut intruder, &method, &path, &campaign, None).await;
+            }
+            ("PUT", "/api/campaigns/{id}/report/sentences/{sentence}") => {
+                let path = path.replace("{sentence}", &session);
+                let body = json!({
+                    "batch": session, "version": "client", "wording": { "type": "written" },
+                });
+                same_as_unknown(&mut intruder, &method, &path, &campaign, Some(&body)).await;
+            }
             ("GET", "/api/campaigns/{id}/report.md") => {
                 let path = format!("{path}?version=client&runs=every&timezone=UTC");
                 same_as_unknown(&mut intruder, &method, &path, &campaign, None).await;
