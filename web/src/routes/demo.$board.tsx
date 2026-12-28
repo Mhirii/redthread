@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 
-import { DEMOS } from "../api/fake";
+import { DEMOS, fakeApi } from "../api/fake";
 import { demoQuery } from "../api/queries";
+import { BoardBackend } from "../board/backend";
 import { BoardPage } from "../board/BoardPage";
 import { text } from "../text/en";
 import { CantShow } from "../ui/CantShow";
@@ -34,18 +35,20 @@ function DemoBoard() {
   if (campaign.error) return <CantShow title={text.board.broken} what={campaign} />;
   if (!campaign.data) return <LoadingScreen now={text.board.loading} />;
   return (
-    <BoardPage
-      key={board}
-      campaign={campaign.data}
-      mark={text.board.demo}
-      shown={{ run: run ?? null, forYou: me ?? false }}
-      onShow={(shown) => {
-        const search: Looking = {
-          ...(shown.run === null ? {} : { run: shown.run }),
-          ...(shown.forYou ? { me: true } : {}),
-        };
-        void navigate({ search, replace: true });
-      }}
-    />
+    <BoardBackend value={{ api: () => fakeApi(board), key: demoQuery(board).queryKey }}>
+      <BoardPage
+        key={board}
+        campaign={campaign.data}
+        mark={text.board.demo}
+        shown={{ run: run ?? null, forYou: me ?? false }}
+        onShow={(shown) => {
+          const search: Looking = {
+            ...(shown.run === null ? {} : { run: shown.run }),
+            ...(shown.forYou ? { me: true } : {}),
+          };
+          void navigate({ search, replace: true });
+        }}
+      />
+    </BoardBackend>
   );
 }

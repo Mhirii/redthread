@@ -79,3 +79,24 @@ export const THREAD_SAG = 34;
 export const LINK_BULGE = 50;
 /** Cards that stand this close to one above the other are in one column. */
 export const SAME_COLUMN = 40;
+
+/** The space that the drawing of a file is made in. */
+export const DRAWING = { width: 288, height: 152 } as const;
+
+/** The measurements of one card over the same time, one below the other. */
+export const CLOCK = { left: 44, right: 8, top: 20, lane: 66, gap: 8, most: 3 } as const;
+
+/** Files of a stack, dealt out on a circle: at most `most` degrees in all. */
+export const FAN = {
+  width: 268,
+  height: 196,
+  /** A failed action has no drawing. */
+  short: 104,
+  radius: 760,
+  step: 15,
+  most: 44,
+  below: 18,
+  edge: 14,
+  /** How far the others make room for the one that is lifted. */
+  aside: 34,
+} as const;

@@ -11,10 +11,15 @@ import { Toggle } from "../ui/Toggle";
 
 const words = text.board.keysList;
 
+const COMMAND = navigator.platform.startsWith("Mac") ? words.command : words.control;
+
 const KEYS = [
   { does: words.move, keys: ["←", "↑", "→", "↓"] },
   { does: words.problem, keys: [words.pageDown, words.pageUp] },
   { does: words.links, keys: [words.enter] },
+  { does: words.fan, keys: ["F"] },
+  { does: words.undo, keys: [COMMAND, "Z"] },
+  { does: words.redo, keys: [COMMAND, words.shift, "Z"] },
   { does: words.find, keys: ["/"] },
   { does: words.zoom, keys: ["+", "-", "0"] },
   { does: words.list, keys: ["?"] },

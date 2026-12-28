@@ -153,6 +153,22 @@ test("without WebGL the threads are plain curves", async ({ page, email }) => {
   await expect(page.getByText(effects.unable)).toBeVisible();
 });
 
+/** One that nothing covers. The opened card takes part of the board. */
+async function clickFreeProblem(page) {
+  await page.waitForTimeout(600);
+  const free = await page.locator(".problem").evaluateAll((problems) => {
+    const spots = problems.flatMap((problem) => {
+      const { left, bottom } = problem.getBoundingClientRect();
+      const spot = { x: left + 8, y: bottom - 8 };
+      return document.elementFromPoint(spot.x, spot.y)?.closest(".problem") === problem
+        ? [spot]
+        : [];
+    });
+    return spots.at(-1);
+  });
+  await page.mouse.click(free.x, free.y);
+}
+
 test("a picked card shows its links and fades what isn't connected", async ({ page, email }) => {
   await choose(page, "on");
   await open(page, email);
@@ -175,7 +191,7 @@ test("a picked card shows its links and fades what isn't connected", async ({ pa
   await expect(faded(page)).not.toHaveCount(0);
 
   // So does a click on the empty board.
-  await page.locator(".problem-name").first().click();
+  await clickFreeProblem(page);
   await expect(faded(page)).toHaveCount(0);
   await expect(links(page)).toHaveCount(0);
 });
@@ -213,7 +229,7 @@ test("asking for something else lets go of the picked card", async ({ page, emai
   await page.keyboard.press("-");
   await page.keyboard.press("-");
   await expect(page.locator(".board")).toHaveAttribute("data-level", "mid");
-  await page.locator(".problem-name").filter({ hasText: "Search slows above 800 users" }).click();
+  await clickFreeProblem(page);
   await expect(faded(page)).toHaveCount(0);
 });
 

@@ -1,0 +1,317 @@
+/* What the opened card shows, worked out from the board. The components only draw it. */
+import type { CampaignBoard } from "../api/board";
+import type { BeforeAfter } from "../generated/board/BeforeAfter";
+import type { DrawingKind } from "../generated/board/DrawingKind";
+import type { Level } from "../generated/board/Level";
+import type { LinkKind } from "../generated/board/LinkKind";
+import type { Node } from "../generated/board/Node";
+import type { NodeContent } from "../generated/board/NodeContent";
+import type { Op } from "../generated/board/Op";
+import type { Proposal } from "../generated/board/Proposal";
+import type { Stroke } from "../generated/board/Stroke";
+import type { Timestamp } from "../generated/board/Timestamp";
+import type { UserId } from "../generated/board/UserId";
+import { fill, text } from "../text/en";
+import type { Bar } from "../ui/Bars";
+import { againstLimit, amountNumber, amountText } from "./amounts";
+import { seesLink } from "./links";
+import { type CardKind, runName } from "./look";
+import { linksOf } from "./threads";
+
+const words = text.board.panel;
+
+export type FileLook = {
+  id: string;
+  title: string;
+  body: string;
+  side: "for" | "against" | null;
+  /** Null when it isn't drawn. */
+  drawn: DrawingKind | null;
+  strokes: Stroke[];
+  /** Changes when what it shows changes. */
+  version: number;
+};
+
+export type Neighbour = {
+  link: string;
+  card: string;
+  kind: CardKind;
+  name: string;
+  ruledOut: boolean;
+  /** What it has to do with the opened card. */
+  relation: string;
+};
+
+export type Detail = {
+  id: string;
+  kind: CardKind;
+  suggested: boolean;
+  makers: string;
+  byAi: boolean;
+  amount: string | null;
+  title: string;
+  body: string;
+  level: Level | "public";
+  /** Only who made it can keep it to themselves. */
+  mine: boolean;
+  /** What stands in the way of showing it to the client. */
+  blocked: "unconfirmed" | "unchecked" | null;
+  /** The client sees something older. */
+  outdated: "changed" | "reopened" | null;
+  decision: "open" | "decided" | null;
+  why: string;
+  ruledOut: string;
+  answer: string;
+  settle: string;
+  bars: { bars: Bar[]; limit: string | null } | null;
+  failed: { id: string; name: string; count: number }[];
+  values: BeforeAfter[];
+  effort: string;
+  files: FileLook[];
+  neighbours: Neighbour[];
+  /** When it went wrong, for the drawings over time. */
+  moment: Timestamp | null;
+};
+
+type Found = { content: NodeContent; node: Node | null; proposal: Proposal | null };
+
+const proposalsOf = ({ board }: CampaignBoard) =>
+  Object.values(board.proposals).filter((proposal) => proposal !== undefined);
+
+const adds = (id: string) => (op: Op) => op.type === "add_node" && op.id === id;
+
+function findCard(campaign: CampaignBoard, id: string): Found | null {
+  const proposal = proposalsOf(campaign).find(({ ops }) => ops.some(adds(id))) ?? null;
+  const node = campaign.board.nodes[id];
+  if (node) return { content: node.content, node, proposal };
+  const op = proposal?.status === "pending" ? proposal.ops.find(adds(id)) : undefined;
+  return op?.type === "add_node" ? { content: op.content, node: null, proposal } : null;
+}
+
+export const nameOf = ({ me, people }: CampaignBoard, user: UserId) =>
+  user === me ? words.you : (people[user] ?? text.board.card.someone);
+
+const sideOf = (kind: LinkKind) =>
+  kind === "supports" ? "for" : kind === "contradicts" ? "against" : null;
+
+/** The files on a card, in the order of the stack under it. */
+export function filesOf({ board, me }: CampaignBoard, card: string): FileLook[] {
+  return Object.values(board.links).flatMap((link) => {
+    if (link?.to !== card || !seesLink(board, me, link)) return [];
+    const file = board.nodes[link.from];
+    if (file?.content.kind.type !== "evidence") return [];
+    const { id, content, content_seq: version } = file;
+    const { content: shown, strokes } = file.content.kind;
+    return [
+      {
+        id,
+        title: content.title,
+        body: content.body,
+        side: sideOf(link.content.kind),
+        drawn: shown.type === "drawing" ? shown.kind : null,
+        strokes,
+        version,
+      },
+    ];
+  });
+}
+
+/** Everyone who made it or put something on it. */
+function makersOf(campaign: CampaignBoard, { node, proposal }: Found, files: FileLook[]) {
+  if (!node) return { byAi: true, makers: words.suggestedByAi };
+  const by = node.suggested_by ?? proposal?.actor ?? node.added.by;
+  if (by.type !== "person") return { byAi: true, makers: words.foundByAi };
+  const users = new Set([by.user]);
+  for (const { id } of files) {
+    const adder = campaign.board.nodes[id]?.added.by;
+    if (adder?.type === "person") users.add(adder.user);
+  }
+  const names = [...users]
+    .toSorted((a, b) => Number(b === campaign.me) - Number(a === campaign.me))
+    .map((user) => nameOf(campaign, user));
+  const last = names.at(-1) ?? "";
+  if (names.length < 2) return { byAi: false, makers: last };
+  const people = names.slice(0, -1).join(", ");
+  return { byAi: false, makers: fill(words.and, { people, last }) };
+}
+
+type State = "confirmed" | "ruled_out" | "open" | null;
+
+function stateOf({ kind }: NodeContent): State {
+  if (kind.type === "hypothesis") return kind.status.type;
+  if (kind.type === "root_cause") return kind.confirmed ? "confirmed" : "open";
+  return null;
+}
+
+function relationOf(kind: LinkKind, outgoing: boolean, states: State[]): string {
+  const { relation } = words;
+  switch (kind) {
+    case "causes": {
+      if (states.includes("ruled_out")) return relation.notTheReason;
+      const sure = !states.includes("open");
+      if (outgoing) return sure ? relation.causedByThis : relation.maybeCausedByThis;
+      return sure ? relation.causesThis : relation.maybeCausesThis;
+    }
+    case "fixes":
+      return outgoing ? relation.fixedByThis : relation.fixesThis;
+    case "affects":
+      return outgoing ? relation.affectedByThis : relation.affectsThis;
+    case "recurs":
+      return relation.sameProblem;
+    default:
+      return relation.related;
+  }
+}
+
+function neighboursOf(campaign: CampaignBoard, id: string): Neighbour[] {
+  const { board, me } = campaign;
+  const accepted = Object.values(board.links).filter((link) => link && seesLink(board, me, link));
+  const waiting = proposalsOf(campaign).flatMap(({ status, ops }) =>
+    status === "pending" ? ops.filter((op) => op.type === "add_link") : [],
+  );
+  const own = findCard(campaign, id);
+  const all = [
+    ...accepted.flatMap((link) => (link ? [{ link, suggested: false }] : [])),
+    ...waiting.map((link) => ({ link, suggested: true })),
+  ];
+  return all.flatMap(({ link, suggested }) => {
+    const outgoing = link.from === id;
+    if (!outgoing && link.to !== id) return [];
+    const card = outgoing ? link.to : link.from;
+    const other = findCard(campaign, card);
+    if (!own || !other || other.content.kind.type === "evidence") return [];
+    const { content } = other;
+    const kind = content.kind.type;
+    if (kind === "evidence") return [];
+    const states = [stateOf(own.content), stateOf(content)];
+    const relation = relationOf(link.content.kind, outgoing, states);
+    const amount =
+      content.kind.type === "symptom" && content.kind.measured
+        ? amountText(content.kind.measured.value)
+        : "";
+    return [
+      {
+        link: link.id,
+        card,
+        kind,
+        name: [amount, content.title || content.body].filter(Boolean).join(" "),
+        ruledOut: states[1] === "ruled_out",
+        relation: suggested ? fill(words.relation.suggested, { relation }) : relation,
+      },
+    ];
+  });
+}
+
+/** When the first of these symptoms started. */
+function momentOf({ board }: CampaignBoard, cards: string[]): Timestamp | null {
+  const starts = cards.flatMap((card) => {
+    const kind = board.nodes[card]?.content.kind;
+    return kind?.type === "symptom" && kind.time ? [kind.time.window.start] : [];
+  });
+  return starts.length > 0 ? Math.min(...starts) : null;
+}
+
+function barsOf({ runs }: CampaignBoard, { kind }: NodeContent): Detail["bars"] {
+  if (kind.type !== "symptom" || !kind.measured || kind.measured.per_run.length === 0) return null;
+  const { per_run, limit } = kind.measured;
+  const most = Math.max(...per_run.map(([, amount]) => amountNumber(amount)), 1);
+  const line = limit?.type === "per_second" ? words.expected : words.allowed;
+  return {
+    limit: limit ? fill(line, { amount: amountText(limit) }) : null,
+    bars: per_run.map(([id, amount]) => {
+      const run = runs.find((one) => one.id === id);
+      return {
+        id,
+        name: run ? runName(run) : "",
+        value: amountText(amount),
+        share: amountNumber(amount) / most,
+        over: limit ? !againstLimit(amount, limit).within : false,
+      };
+    }),
+  };
+}
+
+/** What only some kinds of card have. */
+function extrasOf(campaign: CampaignBoard, content: NodeContent) {
+  const none = { settle: "", ruledOut: "", answer: "", effort: "" };
+  const lists = { values: [] as BeforeAfter[], failed: [] as Detail["failed"] };
+  const { kind } = content;
+  switch (kind.type) {
+    case "symptom": {
+      const failed = kind.consequences.map(({ element, failed_samples }) => ({
+        id: element,
+        name: campaign.elements[element] ?? element,
+        count: failed_samples,
+      }));
+      return { ...none, ...lists, failed };
+    }
+    case "hypothesis": {
+      const { status } = kind;
+      const settle = status.type === "open" ? kind.would_settle : "";
+      const ruledOut = status.type === "ruled_out" ? status.reason : "";
+      return { ...none, ...lists, settle, ruledOut };
+    }
+    case "recommendation":
+      return { ...none, ...lists, values: kind.values, effort: kind.effort };
+    case "change":
+      return { ...none, ...lists, values: kind.values };
+    case "open_question":
+      return { ...none, ...lists, answer: kind.answer?.text ?? "" };
+    default:
+      return { ...none, ...lists };
+  }
+}
+
+export function detailOf(campaign: CampaignBoard, id: string): Detail | null {
+  const found = findCard(campaign, id);
+  if (!found || found.content.kind.type === "evidence") return null;
+  const { content, node, proposal } = found;
+  const kind = content.kind.type;
+  if (kind === "evidence") return null;
+  const files = filesOf(campaign, id);
+  const neighbours = neighboursOf(campaign, id);
+  const state = stateOf(content);
+  const proven = state === null || state === "confirmed";
+  const level = node?.visibility.level ?? "internal";
+  const checked = Boolean(node?.verified);
+  const { measured } = content.kind.type === "symptom" ? content.kind : { measured: null };
+  return {
+    id,
+    kind,
+    suggested: !node,
+    ...makersOf(campaign, found, files),
+    amount: measured ? amountText(measured.value) : null,
+    title: content.title,
+    body: content.body,
+    level,
+    mine: node?.added.by.type === "person" && node.added.by.user === campaign.me,
+    blocked: proven ? (checked ? null : "unchecked") : "unconfirmed",
+    outdated: level === "public" && !checked ? (proven ? "changed" : "reopened") : null,
+    decision: state === null || !node ? null : state === "open" ? "open" : "decided",
+    why: proposal?.reason ?? "",
+    bars: barsOf(campaign, content),
+    ...extrasOf(campaign, content),
+    files,
+    neighbours,
+    moment: momentOf(campaign, [id, ...neighbours.map(({ card }) => card)]),
+  };
+}
+
+/** The links that the client sees together with this card. Some were shown before. */
+export function shownWith(campaign: CampaignBoard, id: string) {
+  const { board, me } = campaign;
+  const threads = new Set(linksOf(campaign).threads.map((thread) => thread.id));
+  return Object.values(board.links).flatMap((link) => {
+    if (!link || (link.from !== id && link.to !== id) || !seesLink(board, me, link)) return [];
+    const other = board.nodes[link.from === id ? link.to : link.from];
+    if (other?.visibility.level !== "public" || !link.verified) return [];
+    return [
+      {
+        link: link.id,
+        card: other.content.title || other.content.body,
+        thread: threads.has(link.id),
+        known: link.visibility.level === "public",
+      },
+    ];
+  });
+}

@@ -4,7 +4,7 @@ import type { ReactFlowInstance } from "@xyflow/react";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 
 import { fill, text } from "../text/en";
-import { ZOOM_TO_READ } from "../theme/sizes";
+import { CARD_GAP, ZOOM_TO_READ } from "../theme/sizes";
 import { BOARD_MOVES } from "../theme/times";
 import type { Box, Point } from "./arrange";
 import {
@@ -147,10 +147,22 @@ export function useCamera(all: Box, onLook: (view: View) => void) {
     read: (box: Box) => {
       fly(centreOn(middleOf(box), Math.max(ZOOM_TO_READ, now()?.zoom ?? 0), screen()));
     },
-    /** Moves only when it can't be seen. */
-    follow: (box: Box) => {
+    /** Close enough to read it, with room for the card it leads to. Moves only when it has to. */
+    reveal: (box: Box) => {
       const from = now();
-      if (from && !sees(from, box, screen())) fly(centreOn(middleOf(box), from.zoom, screen()));
+      const near = from && levelOf(from.zoom) === "near";
+      fitted.current = false;
+      const room = { ...box, width: 2 * box.width + CARD_GAP.x };
+      if (near && sees(from, room, screen())) return;
+      const zoom = near ? from.zoom : ZOOM_TO_READ;
+      fly(centreOn(middleOf(near ? room : box), zoom, screen()));
+    },
+    /** Moves only when it can't be seen, and says whether it did. */
+    follow: (box: Box, atOnce = false) => {
+      const from = now();
+      if (!from || sees(from, box, screen())) return false;
+      fly(centreOn(middleOf(box), from.zoom, screen()), atOnce);
+      return true;
     },
     lookAt: (point: Point) => {
       const from = now();

@@ -318,11 +318,17 @@ test("after a click on the tools, the arrow keys move on the board", async ({ pa
   await expect(current(page)).toHaveCount(1);
 });
 
-test("a run chosen in the address can be seen in the row", async ({ page, email }) => {
+test("with more than seven runs there is a list, which shows the one in the address", async ({
+  page,
+  email,
+}) => {
   await logIn(page, email);
   await page.goto("/demo/incidents?run=7");
-  const chosen = page.getByRole("group", { name: words.runs }).locator("[aria-pressed=true]");
-  await expect(chosen).toBeInViewport({ ratio: 0.99 });
+  const runs = page.getByRole("combobox", { name: words.runs });
+  await expect(runs).not.toHaveText(words.allRuns);
+  await runs.click();
+  await page.getByRole("option", { name: words.allRuns }).click();
+  await expect(page).toHaveURL(/incidents$/);
 });
 
 test("a board that can't load can be tried again", async ({ page, email }) => {

@@ -27,7 +27,10 @@ import { RowLink } from "../src/ui/RowLink";
 import { TextField } from "../src/ui/TextField";
 import { toast } from "../src/ui/toast";
 import { Toaster } from "../src/ui/Toaster";
+import { Drawings, Fanned, Files, PanelParts } from "./panel";
 import { Bar, Cards, Problems, SmallParts, Threads } from "./board";
+
+const queries = new QueryClient();
 
 /** Links need one, and it leads nowhere. */
 const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() });
@@ -102,8 +105,6 @@ function Dialogs() {
     </Row>
   );
 }
-
-const queries = new QueryClient();
 
 /** Projects and campaigns in their list, and the form for a new one. */
 function Names() {
@@ -290,6 +291,18 @@ function Gallery() {
       <Part name="On the board">
         <SmallParts />
       </Part>
+      <Part name="In the opened card">
+        <PanelParts />
+      </Part>
+      <Part name="Drawing">
+        <Drawings />
+      </Part>
+      <Part name="EvidenceFile">
+        <Files />
+      </Part>
+      <section aria-label="Fan">
+        <Fanned />
+      </section>
       <section aria-label="TopBar" className="min-w-0">
         <Bar />
       </section>
@@ -311,6 +324,8 @@ const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root element");
 createRoot(root).render(
   <StrictMode>
-    <Gallery />
+    <QueryClientProvider client={queries}>
+      <Gallery />
+    </QueryClientProvider>
   </StrictMode>,
 );

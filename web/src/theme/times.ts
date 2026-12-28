@@ -30,3 +30,6 @@ export const THREAD_DRAWS = 1_300;
 /** Frames that take this long, so many in a row, mean that the computer can't keep up. After a
  *  pause it counts from the start. */
 export const SLOW_FRAMES = { each: 40, count: 40, pause: 1_000 } as const;
+
+/** How long the pointer rests on a stack before it fans out, and is away before it folds again. */
+export const FAN_WAITS = { open: 200, close: 240 } as const;

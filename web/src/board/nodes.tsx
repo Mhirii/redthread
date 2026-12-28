@@ -37,7 +37,7 @@ function CardSpot({ id, data }: NodeProps<CardNode>) {
   }, [current, id]);
   const spot = { "--x": inProblem.x, "--y": inProblem.y, "--height": problemHeight };
   return (
-    <div ref={spotElement} className="card-spot" style={spot}>
+    <div ref={spotElement} data-card={id} className="card-spot" style={spot}>
       <Card card={card} height={height} current={current} faded={faded} id={cardElementId(id)} />
     </div>
   );

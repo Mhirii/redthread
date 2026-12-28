@@ -136,7 +136,7 @@ Done when:
 
 - [x] A thread appears only when every card on its way is confirmed.
 - [x] An idle board asks for no frames for five seconds, with threads and in low effects.
-- [x] With 200 cards and 50 threads, panning and zooming run at 60 fps on this machine, and at 30 fps or more in low effects with the CPU slowed four times. Measured by hand. Dragging a card is measured in 5, which brings it. The old laptop is checked before a release, as `quality.md` says.
+- [x] With 200 cards and 50 threads, panning and zooming run at 60 fps on this machine, and at 30 fps or more in low effects with the CPU slowed four times. Measured by hand. Dragging a card is measured in 6, which brings it. The old laptop is checked before a release, as `quality.md` says.
 - [x] Low effects loads neither PixiJS nor WASM, and every feature still works.
 
 ### 5. Opened card, evidence, the fan and undo
@@ -152,13 +152,13 @@ Done when:
 
 Done when:
 
-- [ ] The panel and the fan match their screenshots, and the board stays usable beside them.
-- [ ] A drawing shows only values read from its file. A spec that points at missing lines gives a sentence, not a drawing.
-- [ ] Every link of a card is also a row in the panel.
-- [ ] An unchecked card can't be set to Client, and the panel says why.
-- [ ] Undoing then redoing any series of changes gives the same board. Showing something to the client is skipped.
-- [ ] Setting a card to Client asks first and offers no Undo.
-- [ ] Opened with a key, the panel takes focus. Opened with the mouse, focus stays.
+- [x] The panel and the fan match their screenshots, and the board stays usable beside them.
+- [x] A drawing shows only values read from its file. A spec that points at missing lines gives a sentence, not a drawing.
+- [x] Every link of a card is also a row in the panel.
+- [x] An unchecked card can't be set to Client, and the panel says why.
+- [x] Undoing then redoing any series of changes gives the same board. Showing something to the client is skipped.
+- [x] Setting a card to Client asks first and offers no Undo.
+- [x] Opened with a key, the panel takes focus. Opened with the mouse, focus stays.
 
 ### 6. Moving, connecting and adding
 
@@ -500,18 +500,31 @@ Frames per second, on an M1 Max:
 | Threads that hang | 60 | 60 |
 | Low effects, CPU slowed four times | 60 | 37 or more |
 
-The first time that threads show, one frame can take long, while the graphics driver prepares itself. Dragging a card comes with pull request 5, and is measured there.
+The first time that threads show, one frame can take long, while the graphics driver prepares itself. Dragging a card comes with pull request 6, and is measured there.
 
 Two things differ from the list above. Quiet links, and a thread into another problem, are SVG under the cards, as in the drawings. And `wasm-bindgen` turned out not to be needed.
 
-Nothing on the demo boards can be confirmed or moved yet. Until pull requests 5 and 6, the thread that draws itself and sways is on the page of components only.
+Nothing on the demo boards could be confirmed or moved then. Pull request 5 brings confirming, and 6 moving.
+
+**5. Opened card, evidence, the fan and undo.** Checked on 2026-12-28 on macOS. The browser tests are in `web/e2e/card.spec.mjs`, and run in three browsers.
+
+| Criterion | How it was shown |
+|---|---|
+| Matches `casebook-opened-card.png` and `casebook-fan.png` | Compared by eye, screenshots with the pull request. "opened with the mouse, the focus stays and the board can be used" |
+| Only values from the file | "a drawing shows only values that are in its file" in `memory.test.ts`. The sentence for missing lines is on the page of components |
+| Every link is a row | "every link of a card is a row in its panel", for every card of both boards |
+| An unchecked card can't be shown, and showing asks first | "a card is only shown to the client once it is checked, after a question" |
+| Undo and redo | "undoing and redoing any series of changes gives the same board", with sixty random changes, eight times, and again with some shown to the client in between |
+| Where the focus goes | "a card opens, fans out, changes and is undone without a mouse" |
+
+The panel has no Recheck, Ask or Connect yet. They come with pull requests 6 and 7. A suggestion opens to be read, and is decided on in 7.
 
 ## Noticed, not done
 
 - On a Mac, turning a mouse's wheel slowly may move the board instead of zooming. Only a real mouse can tell.
 - A search that finds nothing fades every card and says nothing more. The drawings have no words for it.
-- More than seven runs should be a Select, which comes with pull request 5. Until then the row scrolls, and its end fades out.
 - The React Compiler skips `Card`, `Button`, `Icon`, `List`, `Password` and `TextField`, because it can't read a default value inside braces. It does no harm so far, and the build doesn't say it.
+- A question can't be answered in the panel yet. That is pull request 7.
 - When an answer takes longer than 30 seconds, the change may have worked although the page says otherwise. If it was a refresh, the person has to log in again. Losing the connection did the same before.
 - `just release` doesn't check that the tag matches the version in `Cargo.toml`, which is still 0.0.0. The About page and `redthread --version` show that number.
 - No task builds the Settings page.

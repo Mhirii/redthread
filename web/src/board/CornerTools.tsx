@@ -2,12 +2,17 @@ import type { MouseEvent, ReactNode, Ref } from "react";
 
 import { text } from "../text/en";
 import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
 
 const words = text.board;
 
 type Props = {
   map: ReactNode;
   keys: ReactNode;
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
   percent: Ref<HTMLSpanElement>;
   onZoom: (closer: boolean) => void;
   onFit: () => void;
@@ -17,7 +22,8 @@ type Props = {
 
 const panel = "rounded-l border border-border-control bg-surface-panel text-ink shadow-float";
 
-export function CornerTools({ map, keys, percent, onZoom, onFit, onClicked }: Props) {
+export function CornerTools({ map, keys, percent, onZoom, onFit, onClicked, ...props }: Props) {
+  const { canUndo, canRedo, onUndo, onRedo } = props;
   /** A key's press counts no clicks. */
   const after = (event: MouseEvent, action: () => void) => {
     action();
@@ -60,6 +66,24 @@ export function CornerTools({ map, keys, percent, onZoom, onFit, onClicked }: Pr
           </Button>
           <span ref={percent} className="w-13 px-2 text-sm text-ink-muted tabular-nums" />
         </div>
+      </div>
+      <div className={`flex ${panel}`}>
+        <IconButton
+          icon="undo"
+          label={words.undo}
+          idle={!canUndo}
+          onClick={(event) => {
+            after(event, onUndo);
+          }}
+        />
+        <IconButton
+          icon="redo"
+          label={words.redo}
+          idle={!canRedo}
+          onClick={(event) => {
+            after(event, onRedo);
+          }}
+        />
       </div>
       <div className={panel}>{keys}</div>
     </div>

@@ -1,0 +1,231 @@
+/* The files under a card, and what failed because of it, dealt out like a hand of cards. */
+import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+
+import { fill, LOCALE, text } from "../text/en";
+import { FAN } from "../theme/sizes";
+import { FAN_WAITS } from "../theme/times";
+import type { Detail } from "./detail";
+import { EvidenceFile } from "./EvidenceFile";
+import { deal, type Hand } from "./deal";
+import { cardElementId } from "./nodes";
+
+const words = text.board.fan;
+const number = new Intl.NumberFormat(LOCALE);
+
+/** Far out the stack isn't drawn, and the card stands in for it. */
+function stackOf(card: string): DOMRect | null {
+  const element = document.getElementById(cardElementId(card));
+  const stack = element?.querySelector(".stack")?.getBoundingClientRect();
+  return stack?.height ? stack : (element?.getBoundingClientRect() ?? null);
+}
+
+type Props = {
+  detail: Detail;
+  /** The board, which the fan stays inside of. */
+  bounds: () => DOMRect | undefined;
+  byKey: boolean;
+  onPick: (file: string | null, byKey: boolean) => void;
+  /** It is gone. */
+  onClosed: () => void;
+};
+
+export function Fan({ detail, bounds, byKey, onPick, onClosed }: Props) {
+  const [hand, setHand] = useState<Hand | null>(null);
+  const [up, setUp] = useState<number | null>(byKey ? 0 : null);
+  const [leaving, setLeaving] = useState(false);
+  const cards = useRef<(HTMLButtonElement | null)[]>([]);
+  const { id, title, files, failed } = detail;
+  const count = files.length + failed.length;
+  const height = files.length > 0 ? FAN.height : FAN.short;
+
+  const place = (element: HTMLDivElement | null) => {
+    const board = bounds();
+    const stack = stackOf(id);
+    if (!element || hand) return;
+    if (board && stack) setHand(deal(stack, board, count, height));
+    else onClosed();
+  };
+  const lift = (index: number) => {
+    setUp(index);
+    cards.current[index]?.focus({ preventScroll: true });
+  };
+  useEffect(() => {
+    if (hand && byKey) cards.current[0]?.focus({ preventScroll: true });
+  }, [hand, byKey]);
+
+  // It folds once the mouse has left both the cards and their stack.
+  useEffect(() => {
+    if (byKey) return undefined;
+    let away: ReturnType<typeof setTimeout> | undefined;
+    const watch = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      const { target, clientX: x, clientY: y } = event;
+      const stack = stackOf(id);
+      // Also on the way from one to the other.
+      const top = Math.min(stack?.top ?? 0, hand?.top ?? 0);
+      const bottom = Math.max(stack?.bottom ?? 0, hand?.top ?? 0) + FAN.below;
+      const onStack = stack && x > stack.left && x < stack.right && y > top && y < bottom;
+      if (onStack || (target instanceof Element && target.closest(".fan-card"))) {
+        clearTimeout(away);
+        away = undefined;
+      } else {
+        away ??= setTimeout(() => {
+          setLeaving(true);
+        }, FAN_WAITS.close);
+      }
+    };
+    document.addEventListener("pointermove", watch);
+    return () => {
+      clearTimeout(away);
+      document.removeEventListener("pointermove", watch);
+    };
+  }, [byKey, id, hand]);
+
+  // Opened with the mouse, the focus is still somewhere else.
+  useEffect(() => {
+    const press = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      setLeaving(true);
+    };
+    document.addEventListener("keydown", press, true);
+    return () => {
+      document.removeEventListener("keydown", press, true);
+    };
+  }, []);
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    const steps: Record<string, number> = {
+      ArrowRight: 1,
+      ArrowDown: 1,
+      ArrowLeft: -1,
+      ArrowUp: -1,
+    };
+    const step = event.key === "Tab" ? (event.shiftKey ? -1 : 1) : steps[event.key];
+    if (step) lift(((up ?? 0) + step + count) % count);
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  const faces = [
+    ...files.map((file, index) => ({
+      id: file.id,
+      file: file.id,
+      face: <EvidenceFile small file={file} number={index + 1} />,
+    })),
+    ...failed.map(({ id: element, name, count: times }) => ({
+      id: element,
+      file: null,
+      face: (
+        <>
+          <span className="block font-medium wrap-anywhere">{name}</span>
+          <span className="mt-1 block text-xl text-cause tabular-nums">
+            {fill(words.failure, { count: number.format(times) })}
+          </span>
+          <span className="block text-sm text-ink-muted">{words.failed}</span>
+        </>
+      ),
+    })),
+  ];
+  return (
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the keys move through its cards
+    <div
+      ref={place}
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- that tag always takes the focus
+      role="dialog"
+      aria-modal="true"
+      aria-label={fill(words.label, { card: title })}
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
+      onAnimationEnd={(event) => {
+        if (leaving && event.animationName === "fan-fold") onClosed();
+      }}
+      data-leaving={leaving || undefined}
+      className="fan fixed inset-0 z-(--layer-fan) overflow-hidden outline-none"
+    >
+      <div
+        aria-hidden="true"
+        className="fan-veil"
+        onClick={() => {
+          setLeaving(true);
+        }}
+      />
+      {hand
+        ? faces.map(({ id: key, file, face }, index) => {
+            const apart = up === null || up === index ? 0 : index - up;
+            const aside = apart
+              ? Math.sign(apart) * Math.max(0, FAN.aside - Math.abs(apart) * 9)
+              : 0;
+            return (
+              <button
+                key={key}
+                ref={(element) => {
+                  cards.current[index] = element;
+                }}
+                type="button"
+                data-up={up === index || undefined}
+                onPointerEnter={(event) => {
+                  if (event.pointerType === "mouse") setUp(index);
+                }}
+                onPointerLeave={(event) => {
+                  if (event.pointerType === "mouse") setUp(null);
+                }}
+                onClick={(event) => {
+                  onPick(file, event.detail === 0);
+                }}
+                className="fan-card cursor-pointer rounded-m"
+                style={{
+                  "--turn": `${hand.turns[index] ?? 0}deg`,
+                  "--index": index,
+                  "--from-x": hand.from.x,
+                  "--from-y": hand.from.y,
+                  "--aside": aside,
+                  left: hand.left,
+                  top: hand.top,
+                  width: FAN.width,
+                  height: file === null ? FAN.short : FAN.height,
+                }}
+              >
+                <div className="fan-face">{face}</div>
+              </button>
+            );
+          })
+        : null}
+    </div>
+  );
+}
+
+/** Opens a stack that the mouse rests on, and never while something is held. */
+export function useStackHover(onRest: (card: string) => void) {
+  const waiting = useRef<{ card: string; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const stop = () => {
+    clearTimeout(waiting.current?.timer);
+    waiting.current = null;
+  };
+  useEffect(
+    () => () => {
+      clearTimeout(waiting.current?.timer);
+    },
+    [],
+  );
+  return {
+    onPointerMove: (event: { target: EventTarget; pointerType: string; buttons: number }) => {
+      const { target, pointerType, buttons } = event;
+      if (pointerType !== "mouse") return;
+      const stack = target instanceof Element ? target.closest(".stack") : null;
+      const card =
+        buttons === 0 ? stack?.closest<HTMLElement>("[data-card]")?.dataset["card"] : undefined;
+      if (waiting.current?.card === card) return;
+      stop();
+      if (!card) return;
+      const timer = setTimeout(() => {
+        waiting.current = null;
+        onRest(card);
+      }, FAN_WAITS.open);
+      waiting.current = { card, timer };
+    },
+    onPointerLeave: stop,
+  };
+}

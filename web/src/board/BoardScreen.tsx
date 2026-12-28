@@ -1,5 +1,6 @@
 import "@xyflow/react/dist/base.css";
 import "../theme/board.css";
+import "../theme/panel.css";
 
 import { ReactFlow, ViewportPortal } from "@xyflow/react";
 import {
@@ -12,16 +13,21 @@ import {
 } from "react";
 
 import type { CampaignBoard } from "../api/board";
-import { useBoardState } from "../state/board";
+import { type Opened, useBoardState } from "../state/board";
 import { fill, text } from "../text/en";
 import { ZOOM_LEAST, ZOOM_MOST, ZOOM_STEP } from "../theme/sizes";
 import { Choice } from "../ui/Choice";
 import { Legend } from "../ui/Legend";
 import { Search } from "../ui/Search";
+import { Select } from "../ui/Select";
 import { TopBar } from "../ui/TopBar";
 import { BoardMap } from "./BoardMap";
+import { useActions } from "./backend";
 import { around } from "./camera";
+import { CardPanel } from "./CardPanel";
 import { CornerTools } from "./CornerTools";
+import { detailOf } from "./detail";
+import { Fan, useStackHover } from "./Fan";
 import { ForYou } from "./ForYou";
 import { KeysDialog } from "./KeysDialog";
 import { type Placed, sceneOf } from "./layout";
@@ -43,6 +49,7 @@ const ARROWS: Record<string, Direction> = {
 };
 const NO_EDGES: never[] = [];
 const ALL_RUNS = "all";
+const MOST_IN_A_ROW = 7;
 const LEGEND = (["symptom", "hypothesis", "root_cause", "recommendation", "change"] as const).map(
   (colour) => ({ colour, name: words.kinds[colour] }),
 );
@@ -64,7 +71,8 @@ const typing = (target: EventTarget | null) =>
   target instanceof Element && target.matches("input, textarea, select, [contenteditable]");
 
 export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }: Props) {
-  const { current, picked, search, goTo, pick, find } = useBoardState();
+  const { current, opened, fan, search, goTo, open, close, spread, find } = useBoardState();
+  const { undo, redo } = useActions();
   const [keysOpen, setKeysOpen] = useState(false);
   const searchField = useRef<HTMLInputElement>(null);
   const all = around(placed.problems.map(({ box }) => box));
@@ -82,15 +90,17 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
   const run = campaign.runs.find(({ number }) => number === shown.run);
   const left = fadedBy(problems, { run: run?.id ?? null, forYou: shown.forYou, search });
   const reachable = placed.cards.filter(({ id }) => !left.has(id));
-  // The keys still reach what only fades beside the picked card.
-  const beside = picked && current ? connectedTo(current, links) : null;
+  const openedDetail = opened ? detailOf(campaign, opened.card) : null;
+  const fanned = fan ? detailOf(campaign, fan.card) : null;
+  // The keys still reach what only fades beside the opened card.
+  const beside = openedDetail ? connectedTo(openedDetail.id, links) : null;
   const faded = beside
     ? new Set([...left, ...placed.cards.flatMap(({ id }) => (beside.has(id) ? [] : [id]))])
     : left;
   const here = placed.cards.find(({ id }) => id === current);
-  /** What someone asks for next takes the place of the picked card. */
+  /** What someone asks for next takes the place of the opened card. */
   const showOnly = (next: Shown) => {
-    pick(null);
+    close();
     onShow(next);
   };
   const waiting = placed.cards.filter(({ card }) => card.forYou).length;
@@ -105,14 +115,43 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
     goTo(card.id);
     camera.follow(card.box);
   };
-  const read = (id: string | undefined, byHand = false) => {
+  const read = (id: string | undefined) => {
     const card = cardWith(id);
     if (!card) return;
-    if (byHand) pick(card.id);
-    else goTo(card.id);
+    goTo(card.id);
     camera.read(card.box);
     focusBoard();
   };
+  const closePanel = () => {
+    const inside = document.activeElement?.closest(".side-panel");
+    close();
+    if (inside) focusBoard();
+  };
+  const spreadOut = (id: string, byKey: boolean) => {
+    const card = cardWith(id);
+    if (!card?.card.stack) return;
+    const deal = () => {
+      spread({ card: id, byKey });
+    };
+    // One that was out of sight is drawn first, and measured a frame later.
+    if (byKey && camera.follow(card.box, true)) {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(deal);
+      });
+    } else deal();
+  };
+  const hover = useStackHover((id) => {
+    if (!fan) spreadOut(id, false);
+  });
+  // The panel takes its room first, and then the card is moved to where it can be seen.
+  const reveal = useEffectEvent((card: Opened["card"]) => {
+    const box = cardWith(card)?.box;
+    if (box) camera.reveal(box);
+  });
+  const openedCard = opened?.card;
+  useEffect(() => {
+    if (openedCard) reveal(openedCard);
+  }, [openedCard]);
   const zoom = (closer: boolean) => {
     camera.zoom(closer ? ZOOM_STEP : 1 / ZOOM_STEP, here?.box);
   };
@@ -123,9 +162,17 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
     // One thing at a time.
     if (event.key === "Escape") {
       if (search) find("");
-      else pick(null);
+      else close();
     }
-    if (event.key === "Enter" && here) pick(here.id);
+    if (event.key === "Enter" && here) {
+      // Or it would also press the button that takes the focus.
+      event.preventDefault();
+      open(here.id, { byKey: true });
+    }
+    if (event.key.toLowerCase() === "f" && here) {
+      event.preventDefault();
+      spreadOut(here.id, true);
+    }
     const direction = ARROWS[event.key];
     const page = event.key === "PageDown" ? 1 : event.key === "PageUp" ? -1 : null;
     if (!direction && !page) return;
@@ -140,7 +187,16 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
 
   /** The keys that work from anywhere on the page. */
   const onAnyKey = useEffectEvent((event: globalThis.KeyboardEvent) => {
-    if (event.ctrlKey || event.metaKey || event.altKey || keysOpen || typing(event.target)) return;
+    if (event.altKey || keysOpen || fan || typing(event.target)) return;
+    if (event.ctrlKey || event.metaKey) {
+      // A dialog that asks something comes first.
+      const asked = document.querySelector('[role="alertdialog"]');
+      if (event.key.toLowerCase() !== "z" || asked) return;
+      event.preventDefault();
+      if (event.shiftKey) redo();
+      else undo();
+      return;
+    }
     const actions: Record<string, () => void> = {
       "/": () => {
         searchField.current?.focus();
@@ -162,6 +218,8 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
       },
       "0": camera.showAll,
     };
+    // Nothing has the focus, so nothing else hears it.
+    if (document.activeElement === document.body) actions["Escape"] = closePanel;
     const action = actions[event.key];
     if (!action) return;
     event.preventDefault();
@@ -179,20 +237,36 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
 
   // Constants of their own, so that they stay the same while someone types or moves.
   const nodes = nodesOf(placed);
+  const onPaneClick = () => {
+    goTo(null);
+    close();
+  };
+
   const onNodeClick = (event: MouseEvent, node: BoardNode) => {
     if (event.detail > 1) camera.goOn();
     else if (node.type === "problem") {
-      goTo(null);
+      onPaneClick();
       if (level !== "near") camera.showBox(node.data.box);
-    } else if (level === "near") pick(node.id);
-    else read(node.id, true);
-  };
-
-  const onPaneClick = () => {
-    goTo(null);
+    } else if (event.target instanceof Element && event.target.closest(".stack")) {
+      spreadOut(node.id, false);
+    } else open(node.id, { byKey: false });
   };
 
   const { name } = campaign.project;
+  const runs = [
+    { value: ALL_RUNS, name: words.allRuns },
+    ...campaign.runs.map((one) => ({ value: String(one.number), name: runName(one) })),
+  ];
+  // More than that have no room in a row.
+  const Runs = runs.length > MOST_IN_A_ROW ? Select : Choice;
+  const runChoice = {
+    label: words.runs,
+    options: runs,
+    chosen: run ? String(run.number) : ALL_RUNS,
+    onChoose: (value: string) => {
+      showOnly({ ...shown, run: value === ALL_RUNS ? null : Number(value) });
+    },
+  };
   return (
     <div className="flex h-dvh flex-col overflow-hidden">
       <TopBar
@@ -222,108 +296,135 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
           </>
         }
       >
-        <Choice
-          label={words.runs}
-          options={[
-            { value: ALL_RUNS, name: words.allRuns },
-            ...campaign.runs.map((one) => ({ value: String(one.number), name: runName(one) })),
-          ]}
-          chosen={run ? String(run.number) : ALL_RUNS}
-          onChoose={(value) => {
-            showOnly({ ...shown, run: value === ALL_RUNS ? null : Number(value) });
-          }}
-        />
+        <Runs {...runChoice} />
       </TopBar>
-      <main className="relative min-h-0 flex-1">
-        <div
-          ref={place}
-          data-level={level}
-          data-low={low || undefined}
-          className="board on-board absolute inset-0"
-        >
-          {start ? (
-            <FadedCards value={faded}>
-              <ReactFlow<BoardNode>
-                ref={canvas}
-                // React Flow gives it the role: arrow keys belong to the board, also when a screen
-                // reader is on. It is one Tab stop.
-                tabIndex={0}
-                aria-label={words.keys}
-                onKeyDown={onBoardKey}
-                onFocus={(event) => {
-                  // With the mouse, nobody asked for a card yet.
-                  const byKey = event.currentTarget.matches(":focus-visible");
-                  if (byKey && !here) moveTo(reachable[0]?.id);
-                }}
-                nodes={nodes}
-                edges={NO_EDGES}
-                nodeTypes={nodeTypes}
-                defaultViewport={start}
-                minZoom={ZOOM_LEAST}
-                maxZoom={ZOOM_MOST}
-                onInit={ready}
-                // The first step of a wheel only starts a movement.
-                onMoveStart={(event, view) => {
-                  show(view, event?.type === "wheel");
-                }}
-                onMove={(event, view) => {
-                  show(view, event !== null);
-                }}
-                onNodeClick={onNodeClick}
-                onPaneClick={onPaneClick}
-                // Far out nearly all of them can be seen, and they stand a little beside their place.
-                onlyRenderVisibleElements={level !== "far"}
-                nodesDraggable={false}
-                nodesConnectable={false}
-                nodesFocusable={false}
-                elementsSelectable={false}
-                disableKeyboardA11y
-                deleteKeyCode={null}
-                selectionKeyCode={null}
-                multiSelectionKeyCode={null}
-                panActivationKeyCode={null}
-                zoomActivationKeyCode={null}
-                zoomOnDoubleClick={false}
-                panOnScroll
-                panOnScrollSpeed={1}
-                proOptions={{ hideAttribution: true }}
-              >
-                <ViewportPortal>
-                  <svg ref={under} aria-hidden="true" className="wires wires-under" />
-                  <svg ref={over} aria-hidden="true" className="wires wires-over" />
-                </ViewportPortal>
-              </ReactFlow>
-            </FadedCards>
-          ) : null}
-          <div ref={host} aria-hidden="true" className="pointer-events-none absolute inset-0" />
-        </div>
-        <CornerTools
-          percent={percent}
-          map={
-            level === "far" ? null : (
-              <BoardMap
-                cards={placed.cards}
-                all={all}
-                faded={faded}
-                seen={seen}
-                onGoTo={(point) => {
-                  camera.lookAt(point);
-                  focusBoard();
-                }}
-              />
-            )
-          }
-          keys={<KeysDialog open={keysOpen} onOpen={setKeysOpen} />}
-          onZoom={zoom}
-          onFit={camera.showAll}
-          onClicked={focusBoard}
-        />
-        {level === "far" ? (
-          <div className="absolute right-3 bottom-3 z-(--layer-tools) rounded-l border border-border-control bg-surface-panel px-3 py-2 shadow-float">
-            <Legend label={words.legend} entries={LEGEND} rest={words.dashed} />
+      <main className="relative flex min-h-0 flex-1">
+        <div className="relative min-w-0 flex-1" {...hover}>
+          <div
+            ref={place}
+            data-level={level}
+            data-low={low || undefined}
+            className="board on-board absolute inset-0"
+          >
+            {start ? (
+              <FadedCards value={faded}>
+                <ReactFlow<BoardNode>
+                  ref={canvas}
+                  // React Flow gives it the role: arrow keys belong to the board, also when a screen
+                  // reader is on. It is one Tab stop.
+                  tabIndex={0}
+                  aria-label={words.keys}
+                  onKeyDown={onBoardKey}
+                  onFocus={(event) => {
+                    // With the mouse, nobody asked for a card yet.
+                    const byKey = event.currentTarget.matches(":focus-visible");
+                    if (byKey && !here) moveTo(reachable[0]?.id);
+                  }}
+                  nodes={nodes}
+                  edges={NO_EDGES}
+                  nodeTypes={nodeTypes}
+                  defaultViewport={start}
+                  minZoom={ZOOM_LEAST}
+                  maxZoom={ZOOM_MOST}
+                  onInit={ready}
+                  // The first step of a wheel only starts a movement.
+                  onMoveStart={(event, view) => {
+                    show(view, event?.type === "wheel");
+                  }}
+                  onMove={(event, view) => {
+                    show(view, event !== null);
+                  }}
+                  onNodeClick={onNodeClick}
+                  onPaneClick={onPaneClick}
+                  // Far out nearly all of them can be seen, and they stand a little beside their place.
+                  onlyRenderVisibleElements={level !== "far"}
+                  nodesDraggable={false}
+                  nodesConnectable={false}
+                  nodesFocusable={false}
+                  elementsSelectable={false}
+                  disableKeyboardA11y
+                  deleteKeyCode={null}
+                  selectionKeyCode={null}
+                  multiSelectionKeyCode={null}
+                  panActivationKeyCode={null}
+                  zoomActivationKeyCode={null}
+                  zoomOnDoubleClick={false}
+                  panOnScroll
+                  panOnScrollSpeed={1}
+                  proOptions={{ hideAttribution: true }}
+                >
+                  <ViewportPortal>
+                    <svg ref={under} aria-hidden="true" className="wires wires-under" />
+                    <svg ref={over} aria-hidden="true" className="wires wires-over" />
+                  </ViewportPortal>
+                </ReactFlow>
+              </FadedCards>
+            ) : null}
+            <div ref={host} aria-hidden="true" className="pointer-events-none absolute inset-0" />
           </div>
+          <CornerTools
+            percent={percent}
+            map={
+              level === "far" ? null : (
+                <BoardMap
+                  cards={placed.cards}
+                  all={all}
+                  faded={faded}
+                  seen={seen}
+                  onGoTo={(point) => {
+                    camera.lookAt(point);
+                    focusBoard();
+                  }}
+                />
+              )
+            }
+            canUndo={campaign.canUndo}
+            canRedo={campaign.canRedo}
+            onUndo={undo}
+            onRedo={redo}
+            keys={<KeysDialog open={keysOpen} onOpen={setKeysOpen} />}
+            onZoom={zoom}
+            onFit={camera.showAll}
+            onClicked={focusBoard}
+          />
+          {level === "far" ? (
+            <div className="absolute right-3 bottom-3 z-(--layer-tools) rounded-l border border-border-control bg-surface-panel px-3 py-2 shadow-float">
+              <Legend label={words.legend} entries={LEGEND} rest={words.dashed} />
+            </div>
+          ) : null}
+        </div>
+        {opened && openedDetail ? (
+          <CardPanel
+            key={opened.card}
+            campaign={campaign}
+            detail={openedDetail}
+            opened={opened}
+            onOpen={(card) => {
+              open(card, { byKey: true });
+            }}
+            onClose={closePanel}
+          />
         ) : null}
       </main>
+      {fan && fanned ? (
+        <Fan
+          key={fan.card}
+          detail={fanned}
+          bounds={() => frame.current?.getBoundingClientRect()}
+          byKey={fan.byKey}
+          onPick={(file, byKey) => {
+            open(fanned.id, { byKey, ...(file ? { file } : {}) });
+            if (!byKey) focusBoard();
+          }}
+          onClosed={() => {
+            const { activeElement } = document;
+            // Someone may be typing in the panel meanwhile.
+            const lost = activeElement === document.body || activeElement?.closest(".fan");
+            spread(null);
+            if (fan.byKey || lost) focusBoard();
+          }}
+        />
+      ) : null}
     </div>
   );
 }
