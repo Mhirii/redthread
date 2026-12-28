@@ -1,0 +1,68 @@
+# The main set in docs/quality.md. It also saves the Rust cache that pull requests read: they only see
+# their own caches and those of main.
+name: main
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "**/*.md"]
+
+concurrency:
+  group: main
+
+permissions:
+  contents: read
+
+jobs:
+  # Apart from the tests, so that the cache is saved however long they take.
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.7.0
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: rust
+          cache-on-failure: true
+      # Stops before the job does, because a job that runs out of time may save nothing.
+      # The tests come first: the libraries are then built even when clippy finds something.
+      - name: Build the tests, then clippy
+        timeout-minutes: 12
+        run: |
+          cargo test --workspace --locked --no-run
+          node scripts/check.mjs clippy
+      - name: Free disk space
+        if: always()
+        run: df -h /
+
+  tests:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.7.0
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: rust
+          save-if: false
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
+        with:
+          tool: cargo-nextest@0.9.154
+      - name: Rust tests
+        run: node scripts/check.mjs postgres "rust tests"
+      - name: Free disk space
+        if: always()
+        run: df -h /

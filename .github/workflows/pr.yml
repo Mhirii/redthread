@@ -64,12 +64,16 @@ jobs:
           cache_dependency_path: web/pnpm-lock.yaml
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # The cache of main.yml. Only main saves it.
+          shared-key: rust
+          save-if: false
       - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
         with:
-          tool: cargo-nextest@0.9.154,cargo-deny@0.22.3
+          tool: cargo-deny@0.22.3
 
       - name: Checks
-        run: node scripts/check.mjs rustfmt clippy postgres "rust tests" "rust licences" packages tsc "npm licences"
+        run: node scripts/check.mjs rustfmt clippy "rust licences" packages tsc "npm licences"
       - name: Advisories
         run: |
           cargo deny check advisories

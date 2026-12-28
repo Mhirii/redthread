@@ -52,9 +52,10 @@ GitHub runs a short, cheap check. The slow work runs locally, so CI fits in half
 | After each Claude Code edit | Local hook | rustfmt, Oxfmt and Oxlint on changed files, clippy on the changed crate | Seconds. If clippy is too slow, run it at the end of each turn. |
 | Commit | Local hook | rustfmt, Oxfmt, Oxlint, clippy on changed crates, secret scan | About 10 s |
 | Before a push | Local, `just check` | The fast set below | A few minutes |
+| Before opening a pull request | Local, `just check` and `node scripts/e2e.mjs` | The fast set below, and the browser tests in Chromium. GitHub runs neither the Rust tests nor the browser tests on a pull request. | About 10 minutes |
 | Pull request | GitHub, Linux only | The PR set below | About 5 minutes with a warm cache |
 | Before a merge | Local, `just merge-check` | The heavy set below | About 30 minutes |
-| Merge to `main` | - | Nothing. The pull request already passed. | 0 |
+| Merge to `main` | GitHub | The main set below | Two jobs of at most 15 minutes |
 | Before a tag | Local, `just release` | The release set below | As long as it takes |
 | Tag | GitHub | Build and publish, below | About 30 minutes |
 | Daily | GitHub | cargo-deny and the npm audit, since advisories appear without any commit | About 1 minute |
@@ -76,12 +77,19 @@ GitHub runs a short, cheap check. The slow work runs locally, so CI fits in half
 **PR set, GitHub**
 
 - rustfmt and clippy
-- Rust tests with cached builds, including the auth test and the leak test
 - `tsc`
 - cargo-deny and the npm equivalent: allowed licences only, no known advisories
 - Secret scan with gitleaks
 
-A new push cancels the run still going for the same pull request. Changes to docs only skip it.
+A new push cancels the run still going for the same pull request. Changes to docs only skip it. It reads the Rust cache that `main` saves, and saves none.
+
+**Main set, GitHub**
+
+- clippy, and all Rust tests, including the auth test and the leak test
+- The first job builds and saves the Rust cache, also for pull requests. The second one runs the tests.
+- Each prints the free disk space at the end.
+
+Changes to docs only skip it.
 
 **Heavy set, local**
 
