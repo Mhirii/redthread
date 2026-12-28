@@ -4,6 +4,11 @@ Known gaps left for later, one line each.
 
 ## Board
 
+- **A new card without a selected one** (`web/src/board/BoardScreen.tsx`): it joins some problem on its own.
+- **"Connect" that refuses at once** (`web/src/board/connect.ts`): seen on two cards before another one could be chosen. The reason isn't known.
+- **A suggestion with several changes** (`web/src/board/ReviewBar.tsx`): only the first one shows while it is reviewed.
+- **Search on the board** (`web/src/board/BoardScreen.tsx`): it dims the others, but doesn't count the matches or go to them before Enter.
+- **Showing many cards to the client** (`web/src/board/CardPanel.tsx`): it takes five or six presses for each, also for a card that its author wrote.
 - **Undo after a colleague's change** (`web/src/board/`): when the newest step can't be undone because a colleague changed the same card, the older steps can't be undone either.
 - **History of a card** (`crates/service/src/board.rs`): it reads every change of the board. With 3,200 changes that takes about 1.2 s.
 - **A long text while the server restarts** (`web/src/api/boardApi.ts`): it is sent twice, and lost when both fail.
@@ -18,6 +23,9 @@ Known gaps left for later, one line each.
 
 ## Report
 
+- **Charts in the Markdown file** (`crates/report/`): it has tables only. They come with the zip.
+- **A report without results** (`web/src/ui/ReportFileDialog.tsx`): it downloads without a word.
+- **Incidents in the client's file** (`crates/report/src/results.rs`): it names them all, also those whose cards are internal.
 - **Publishing a cause** (`web/src/board/detail.ts`): the question before it doesn't name a thread that a client then sees across an internal hypothesis.
 - **Limits without a cause** (`web/src/ui/ReportFileDialog.tsx`): the dialog counts what only the client can't see, and not the limits that nothing explains at all.
 
@@ -38,10 +46,20 @@ Known gaps left for later, one line each.
 
 ## Run page
 
+- **What went wrong** (`web/src/ui/RunPage.tsx`): incidents only show once the run is on the board, or over MCP.
+- **Limits without a script** (`crates/analysis/src/slas.rs`): none is checked, although the user actions are in the results.
+- **Limits on steps that measure nothing** (`web/src/ui/`): each has a line "has limits, but nothing in the results", on every run.
+- **Two counts of requests** (`web/src/ui/RunPage.tsx`): the one beside the file has the static files, the one in the figures doesn't, and nothing says so.
+- **The day of a run** (`web/src/ui/`): the page and the list show when it was uploaded, not when it ran.
+- **The name of a run** (`web/src/ui/guessRun.ts`): it comes from the file, so runs with the same file name have the same name.
+- **"Baseline" as the kind of a run** (`crates/core`): it takes the place of "Load" or "Stress".
 - **The chart of a very long run** (`points` in the result, `RunChart.tsx`): it has a point for every 10 s, also for empty ones, so a long run or files far apart send and draw a lot. Later the server should take wider steps for long runs.
 
 ## Upload and storage
 
+- **Users of merged results** (`crates/analysis/src/`): when a file already holds the total of several load generators, the users are added up once more as soon as there is a script. So a comparison can say that the load was different.
+- **Leaving the page right after choosing a file** (`web/src/state/uploads.ts`): the upload is cut off.
+- **Pages during an analysis** (`crates/service/src/analyzing.rs`): with one computer for all, they took more than 3 s to load.
 - **An upload that starts together with an obliteration** (`crates/storage/src/obliterations.rs`): it can leave parts in S3 without a row. The bucket rule in the README removes them.
 - **An admin who loses the role during an obliteration** (`crates/service/src/obliterating.rs`): they can still read whether it is done. The answer has no name and no content.
 - **The obliterate dialog** (`web/src/ui/ObliterateDialog.tsx`): when the answer to its request gets lost, or the page is loaded again, it no longer says how far it is.
@@ -57,6 +75,7 @@ Known gaps left for later, one line each.
 
 ## AI agents
 
+- **Long answers** (`crates/mcp/src/results.rs`): `list_incidents` can be 75 KB, mostly lists of what failed as a result.
 - **Numbers of the MCP server** (`grafana/mcp.json`): nothing loads this dashboard before the local Grafana is there, so its metric names were never tried.
 - **A lost upload script** (`crates/mcp/src/setup.rs`): an agent can't get it again. It leaves the file out and announces a new one.
 - **A tool call sent again after a lost answer** (`crates/mcp/src/suggest.rs`): it makes a second suggestion. An agent can also ask twice to publish the same card.
