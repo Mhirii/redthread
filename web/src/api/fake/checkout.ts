@@ -18,7 +18,7 @@ import type { Side } from "../../generated/board/Side";
 import type { Run } from "../../generated/Run";
 import story from "./checkout.json";
 import { type Curve, curveFile } from "./files";
-import { idOf } from "./ids";
+import { DEMO_MODEL, idOf } from "./ids";
 import type { Guess, Start } from "./memory";
 import { stress2 } from "./stress2";
 
@@ -82,7 +82,12 @@ const MINUTE = 60_000;
 const person: Actor = { type: "person", user: ME };
 const LENA = idOf(4);
 const lena: Actor = { type: "person", user: LENA };
-const assistant: Actor = { type: "agent", name: "assistant", on_behalf_of: ME };
+const assistant: Actor = {
+  type: "agent",
+  name: "assistant",
+  model: DEMO_MODEL,
+  on_behalf_of: ME,
+};
 const detector: Actor = { type: "algorithm", name: "sla", version: "1", started_by: null };
 
 const PERSON = { type: "person" } as const;
@@ -121,6 +126,8 @@ const CIRCLE = Array.from({ length: 25 }, (_, step) => {
 // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the file is ours, and TypeScript only sees strings in it
 const wholeStory = story as unknown as Story;
 const FIRST_ID = 1000;
+/** Away from the others, which are counted. */
+const DENIED = 900;
 
 /** What the cards of the story are called on the board, always the same. */
 export function storyCards() {
@@ -158,7 +165,7 @@ export function checkoutStart(): Start {
     const at = new Date(2026, 8, 21, 9).getTime() + seq * MINUTE;
     const batch_kind = { type: "change" as const };
     const who = { campaign: CAMPAIGN, at, actor, batch, batch_kind, from_proposal };
-    const record: OpRecord = { format: 3, seq, op, ...who };
+    const record: OpRecord = { format: 4, seq, op, ...who };
     log.push(record);
     board = apply(board, record) ?? board;
   };
@@ -263,6 +270,14 @@ export function checkoutStart(): Start {
     });
   }
 
+  /** What an AI had read is on the board already. */
+  const restsOn = (card: StoryCard) =>
+    all.flatMap((other) => {
+      const id = idFor(other);
+      const linked = card.linked?.includes(other.id) || other.linked?.includes(card.id);
+      return linked && board.nodes[id] ? [id] : [];
+    });
+
   function add(card: StoryCard, problem: string) {
     const id = idFor(card);
     const home = { problem, place: null };
@@ -278,11 +293,28 @@ export function checkoutStart(): Start {
     const { seq: base_seq } = board;
     const ops = [op, ...(card.state === "suggested" ? linksWith(card) : [])];
     change(
-      { type: "propose", id: suggestion, base_seq, ops, reason, publish_case: null },
+      {
+        type: "propose",
+        id: suggestion,
+        base_seq,
+        ops,
+        reason,
+        publish_case: null,
+        confidence: card.files ? "high" : "medium",
+        rests_on: restsOn(card),
+      },
       assistant,
     );
     if (card.state === "suggested") return;
-    change({ type: "decide_proposal", id: suggestion, accepted: true }, person);
+    change(
+      {
+        type: "decide_proposal",
+        id: suggestion,
+        accepted: true,
+        position: board.seq + 1,
+      },
+      person,
+    );
     change(op, person, suggestion);
   }
 
@@ -392,7 +424,19 @@ export function checkoutStart(): Start {
     };
     const { seq: base_seq } = board;
     const ops: Op[] = [{ type: "publish", item }];
-    change({ type: "propose", id: newId(), base_seq, ops, reason, publish_case }, assistant);
+    change(
+      {
+        type: "propose",
+        id: newId(),
+        base_seq,
+        ops,
+        reason,
+        publish_case,
+        confidence: "high",
+        rests_on: restsOn(cause),
+      },
+      assistant,
+    );
   }
   const looseIds = new Map<string, string>();
   const guesses: Record<string, Guess> = {};
@@ -407,6 +451,27 @@ export function checkoutStart(): Start {
     const id = put(file, start, person, time);
     looseIds.set(file.title, id);
     guesses[id] = { card: idFor(card), side: file.side, body: file.body };
+  }
+  const locks = byName.get("a9");
+  if (locks) {
+    // One that someone said no to, and why.
+    const id = idOf(DENIED);
+    const verdict = { type: "confirmed" as const };
+    change(
+      {
+        type: "propose",
+        id,
+        base_seq: board.seq,
+        ops: [{ type: "set_hypothesis", id: idFor(locks), verdict }],
+        reason: "The longest lock wait falls into the same minute as the climb.",
+        publish_case: null,
+        confidence: "low",
+        rests_on: restsOn(locks),
+      },
+      assistant,
+    );
+    const why = "310 ms of waiting can't explain two seconds.";
+    change({ type: "decide_proposal", id, accepted: false, why, position: board.seq + 1 }, person);
   }
   return {
     campaign: {

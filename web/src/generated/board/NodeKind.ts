@@ -2,6 +2,7 @@
 import type { Answer } from "./Answer";
 import type { BeforeAfter } from "./BeforeAfter";
 import type { Consequence } from "./Consequence";
+import type { ElementId } from "./ElementId";
 import type { EvidenceContent } from "./EvidenceContent";
 import type { Filled } from "./Filled";
 import type { FixStatus } from "./FixStatus";
@@ -27,4 +28,12 @@ affected?: Array<string>, } | { "type": "evidence", run: RunId | null, time: Obs
 /**
  * 0 to 100, sorts the questions.
  */
-impact: number, answer: Answer | null, } | { "type": "note" };
+impact: number, answer: Answer | null, 
+/**
+ * The run it is about.
+ */
+run?: RunId | null, 
+/**
+ * The step of that run's script. Only algorithms know it.
+ */
+element?: ElementId | null, } | { "type": "note" };

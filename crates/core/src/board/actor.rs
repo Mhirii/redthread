@@ -8,11 +8,12 @@ use crate::{Timestamp, UserId};
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Actor {
     /// Signed in to the app.
-    Person {
-        user: UserId,
-    },
+    Person { user: UserId },
     Agent {
         name: String,
+        /// As the agent says it with its call. Empty when it says nothing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        model: Option<String>,
         on_behalf_of: UserId,
     },
     Algorithm {

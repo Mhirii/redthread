@@ -4,4 +4,8 @@ import type { UserId } from "./UserId";
 /**
  * Who did something.
  */
-export type Actor = { "type": "person", user: UserId, } | { "type": "agent", name: string, on_behalf_of: UserId, } | { "type": "algorithm", name: string, version: string, started_by: UserId | null, };
+export type Actor = { "type": "person", user: UserId, } | { "type": "agent", name: string, 
+/**
+ * As the agent says it with its call. Empty when it says nothing.
+ */
+model?: string | null, on_behalf_of: UserId, } | { "type": "algorithm", name: string, version: string, started_by: UserId | null, };

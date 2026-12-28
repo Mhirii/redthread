@@ -13,6 +13,7 @@ pub fn person(user: UserId) -> Actor {
 pub fn agent(on_behalf_of: UserId) -> Actor {
     Actor::Agent {
         name: "claude".to_owned(),
+        model: None,
         on_behalf_of,
     }
 }
@@ -187,6 +188,8 @@ pub fn question() -> NodeKind {
     NodeKind::OpenQuestion {
         impact: 50,
         answer: None,
+        run: None,
+        element: None,
     }
 }
 
@@ -256,6 +259,25 @@ pub fn propose(id: u128, base: Seq, ops: Vec<Op>) -> Op {
         ops,
         reason: "Because".to_owned(),
         publish_case: None,
+        confidence: None,
+        rests_on: BTreeSet::new(),
+    }
+}
+
+/// The same, with the cards that led to it.
+pub fn resting_on(mut op: Op, cards: &[u128]) -> Op {
+    if let Op::Propose { rests_on, .. } = &mut op {
+        *rests_on = cards.iter().map(|id| NodeId(*id)).collect();
+    }
+    op
+}
+
+pub fn deny(id: u128, why: Option<&str>) -> Op {
+    Op::DecideProposal {
+        id: ProposalId(id),
+        accepted: false,
+        why: why.map(str::to_owned),
+        position: None,
     }
 }
 

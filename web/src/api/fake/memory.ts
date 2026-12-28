@@ -16,7 +16,7 @@ import type { BoardApi, CampaignBoard, Question, Reconciled, Undone, Work } from
 import { makeAgent, type Plan } from "./agent";
 import { planToRead } from "./answers";
 import { readDrawing, sampleFile } from "./files";
-import { idOf } from "./ids";
+import { DEMO_MODEL, idOf } from "./ids";
 import type { NewRun, Suggested } from "./stress2";
 
 export type Guess = { card: string; side: Side; body: string };
@@ -38,12 +38,13 @@ const READING = 1600;
 const assistant = (user: string): Actor => ({
   type: "agent",
   name: "assistant",
+  model: DEMO_MODEL,
   on_behalf_of: user,
 });
 /** This backend has no AI, so it says so. */
 const NOT_READ = "The demo doesn't read your own files. The AI would describe it here.";
 
-const DETECTOR: Actor = { type: "algorithm", name: "sla", version: "1", started_by: null };
+const DETECTOR = { type: "algorithm", name: "sla", version: "1", started_by: null } as const;
 
 /** What a batch turned into what. `decided` holds the suggestions it said yes or no to. */
 type Done = { batch: string; was: Board; now: Board; decided: string[] };
@@ -149,8 +150,17 @@ function giveBackProposals({ was, now }: Done, today: Board): Board["proposals"]
   const result = { ...today.proposals };
   for (const [id, before] of Object.entries(was.proposals)) {
     const current = result[id];
-    if (before && current && before.status !== now.proposals[id]?.status) {
-      result[id] = { ...current, status: before.status };
+    const after = now.proposals[id];
+    const same = before?.status === after?.status && before?.why_not === after?.why_not;
+    if (before && current && !same) {
+      const { decided: _, why_not: __, ...rest } = current;
+      const { status, decided = null, why_not = null } = before;
+      result[id] = {
+        ...rest,
+        status,
+        ...(decided ? { decided } : {}),
+        ...(why_not === null ? {} : { why_not }),
+      };
     }
   }
   return result;
@@ -194,6 +204,15 @@ function refuse(board: Board, me: string, op: Op) {
     if (!asksInFull(op)) {
       throw new Error("incomplete_publish_request");
     }
+    if (op.rests_on?.some((id) => !board.nodes[id])) throw new Error("not_found");
+  }
+  if (op.type === "withdraw_proposal" && board.proposals[op.id]?.status !== "pending") {
+    throw new Error("already_decided_proposal");
+  }
+  if (op.type === "explain_no") {
+    const { status, decided } = board.proposals[op.id] ?? {};
+    const mine = decided?.by.type === "person" && decided.by.user === me;
+    if (status !== "denied" || !mine) throw new Error("not_allowed");
   }
   if (op.type !== "add_node") return;
   const { kind } = op.content;
@@ -244,7 +263,7 @@ export function inMemory(given: Start): BoardApi {
     by: Actor = actor,
     from_proposal: string | null = null,
   ): OpRecord => ({
-    format: 3,
+    format: 4,
     campaign: campaignId,
     seq: board.seq + 1,
     at: Date.now(),
@@ -262,8 +281,10 @@ export function inMemory(given: Start): BoardApi {
     let kept = false;
     const added: OpRecord[] = [];
     try {
-      for (const { op, from } of entries) {
-        refuse(board, me, op);
+      for (const { op: asked, from } of entries) {
+        refuse(board, me, asked);
+        const op: Op =
+          asked.type === "decide_proposal" ? { ...asked, position: board.seq + 1 } : asked;
         kept ||= op.type !== "decide_proposal" && !leavesNothing(board, op);
         const entry = record(op, batch, { type: "change" }, by, from);
         const before = board;
@@ -312,10 +333,19 @@ export function inMemory(given: Start): BoardApi {
     undos[at] = { ...step, now };
   }
 
-  function propose({ reason, ops }: Suggested): string {
+  function propose({ reason, ops, confidence, rests_on }: Suggested): string {
     const id = newId();
     const { seq: base_seq } = board;
-    const op: Op = { type: "propose", id, base_seq, ops, reason, publish_case: null };
+    const op: Op = {
+      type: "propose",
+      id,
+      base_seq,
+      ops,
+      reason,
+      publish_case: null,
+      confidence,
+      rests_on,
+    };
     run([{ op, from: null }], assistant(me));
     return id;
   }
@@ -508,8 +538,12 @@ export function inMemory(given: Start): BoardApi {
         const left = undos.filter((done) => !about(done));
         undos.splice(0, undos.length, ...left);
         redos.length = 0;
-        const kept = Object.entries(board.proposals).filter(([id]) => !old.has(id));
-        board = { ...board, proposals: Object.fromEntries(kept) };
+        // Neither a yes nor a no.
+        const left_open = brought.filter((id) => board.proposals[id]?.status === "pending");
+        run(
+          left_open.map((id) => ({ op: { type: "withdraw_proposal", id }, from: null })),
+          { ...DETECTOR, started_by: me },
+        );
         runs = campaign.runs;
         measured = null;
         reconciled = null;
@@ -564,10 +598,13 @@ export function inMemory(given: Start): BoardApi {
         historyOf(
           records.filter(({ op, seq }) => {
             // A yes is seen in what it changed.
-            const denied = op.type === "decide_proposal" && !op.accepted && board.proposals[op.id];
-            if (denied) return denied.ops.some((one) => touches(one, card));
+            const ends =
+              (op.type === "decide_proposal" && !op.accepted) || op.type === "withdraw_proposal";
+            const ended = ends && board.proposals[op.id];
+            if (ended) return ended.ops.some((one) => touches(one, card));
             return touches(op, card) || restored.get(seq)?.changed.includes(card);
           }),
+          board,
           ({ seq }) => restored.get(seq)?.came.includes(card) ?? false,
         ),
       ),

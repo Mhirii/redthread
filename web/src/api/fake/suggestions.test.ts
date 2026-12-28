@@ -30,8 +30,8 @@ const seen = ({ nodes, links, problems }: Board) =>
 
 const pick = (campaign: CampaignBoard, what: Asked["what"]) => {
   const found = waitingOf(campaign, []).find((asked) => asked.what === what);
-  if (!found) throw new Error(what);
-  return found;
+  if (!found?.card) throw new Error(what);
+  return { ...found, card: found.card };
 };
 const cardNamed = ({ board }: CampaignBoard, title: string) => {
   const node = Object.values(board.nodes).find((one) => one?.content.title === title);
@@ -53,6 +53,7 @@ test("an accepted idea is on the board as open, by the person, and one undo take
   const ideas = waitingOf(start, []).filter(({ what }) => what === "idea");
   const now = await api.accept(ideas.map(({ id }) => id));
   for (const { card } of ideas) {
+    if (!card) throw new Error("an idea is a card");
     const node = now.board.nodes[card];
     expect(node?.verified).toBeNull();
     expect(detailOf(now, card)).toMatchObject({ suggested: false, blocked: expect.any(String) });
@@ -183,7 +184,8 @@ test("Reconcile brings all seven kinds, and what was measured without asking", a
 test("accepting the rest settles all of it, and taking it all back restores the board", async () => {
   const { api, campaign, work } = await reconciledBoard();
   const before = await inMemory(checkoutStart()).load();
-  const [first, second, ...rest] = decisionsOf(campaign, work).waiting;
+  const { waiting } = decisionsOf(campaign, work);
+  const [first, second, ...rest] = waiting;
   await api.accept([first?.id ?? ""]);
   await api.change([{ type: "decide_proposal", id: second?.id ?? "", accepted: false }]);
   const done = await api.accept(rest.map(({ id }) => id));
@@ -199,6 +201,11 @@ test("accepting the rest settles all of it, and taking it all back restores the 
     waitingOf(before, []).map(({ id }) => id),
   );
   expect((await api.work()).news?.files).toHaveLength(8);
+  // Neither a yes nor a no.
+  const { proposals } = back.campaign.board;
+  expect(waiting.map(({ id }) => proposals[id]?.status)).toEqual(waiting.map(() => "withdrawn"));
+  const { card } = waiting.find((one) => one.what === "worked") ?? {};
+  expect((await api.history(card ?? "")).at(-1)?.what).toEqual({ type: "withdrawn" });
 });
 
 test("a Reconcile that was stopped after measuring can look at the cards later", async () => {
@@ -251,9 +258,9 @@ test("what a card is about can't come back once Reconcile took the card away", a
 test("a denial is in the history of its card", async () => {
   const { api, campaign, work } = await reconciledBoard();
   const [first] = decisionsOf(campaign, work).waiting;
-  const { id = "", card = "" } = first ?? {};
+  const { id = "", card } = first ?? {};
   await api.change([{ type: "decide_proposal", id, accepted: false }]);
-  expect((await api.history(card)).at(-1)?.what).toEqual({ type: "denied" });
+  expect((await api.history(card ?? "")).at(-1)?.what).toEqual({ type: "denied" });
 });
 
 test("nobody is asked to show what the client already sees", async () => {

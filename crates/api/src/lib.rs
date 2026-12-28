@@ -71,7 +71,7 @@ pub fn server(
     stop: watch::Receiver<bool>,
 ) -> Router {
     let state = AppState {
-        mcp: Mcp::new(service.clone(), web.public_url.host()),
+        mcp: Mcp::new(service.clone(), web.public_url.origin()),
         service,
         health,
         web,

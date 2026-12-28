@@ -143,7 +143,7 @@ Built first, so no feature is written without it and patched later.
 - Passwords are hashed with Argon2id, and login attempts are rate limited.
 - A JWT can't easily be revoked, so access tokens are short-lived and a refresh token is stored in Postgres. In the browser, both go in `HttpOnly` cookies, with CSRF protection.
 - AI agents use tokens of their own, each made by one person. A token doesn't expire. It ends when that person revokes it, logs out everywhere else, or gets a new password.
-- **A request with an `Authorization` header counts as one with a token.** It never falls back to the cookie, and isn't asked for its `Origin`. It works only on routes marked for tokens in `routes.rs`: `GET /api/projects`, and `/mcp`, which takes nothing else. Every other route refuses it, except the public ones that only read.
+- **A request with an `Authorization` header counts as one with a token.** It never falls back to the cookie, and isn't asked for its `Origin`. It works only on routes marked for tokens in `routes.rs`: `GET /api/projects`, the two that send a part of a file and finish an upload, and `/mcp`, which takes nothing else. Every other route refuses it, except the public ones that only read.
 - `AuthContext` says whether a person or an agent is asking, and its `actor()` is the only place that builds one of the two. Sessions, passwords, tokens, corrections of the script, undo and renaming a project refuse a token in the service too, so no tool leads around it.
 - A token for public things only makes its person a viewer, for every project and in every list.
 - **Sessions page:** each user sees everything logged in as them, browsers and the tokens of AI agents, and can revoke any of it.

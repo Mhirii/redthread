@@ -8,7 +8,7 @@ Served by the binary in `server` or `all` mode, and authenticated with a token p
 
 | Group | Tools |
 |---|---|
-| Setup | `list_projects`, `create_campaign`, `create_run`, `upload_file`, `get_job_status`, `set_sla` |
+| Setup | `list_projects`, `create_project`, `create_campaign`, `create_run`, `set_sla`, `upload_file`, `set_file_settings`, `get_job_status` |
 | Script | `get_script_model`, `list_script_gaps`, `resolve_script_gap` |
 | Data | `describe_run`, `query_run` (read-only SQL), `list_incidents`, `compare_runs` |
 | Board | `get_board`, `get_node`, `propose_ops`, `add_note`, `restrict_visibility`, `request_publish`, `list_proposals`, `resolve_proposal` |
@@ -19,11 +19,18 @@ Served by the binary in `server` or `all` mode, and authenticated with a token p
 - `get_board` is an overview. `get_node` gives one card with its links, suggestions, discussion and history.
 - `describe_run`, `list_incidents` and `compare_runs` give the stored numbers of the app, short first. With `full`, they give everything.
 - `query_run` is read-only, limited to the caller's runs, and has a row limit and a timeout. It must not be able to read arbitrary file paths.
-- `upload_file` should return an upload URL or accept a path through a small CLI. A multi-GB JTL cannot go through a tool call.
+- `create_project` needs no workspace when the user can create projects in only one. Otherwise its error lists them.
+- `set_sla` takes the limits in the words of the YAML in [pipeline.md](pipeline.md). They count as confirmed. As in the app, they replace all limits of the campaign, and the answer gives the old ones.
+- `upload_file` announces a file and gives a shell script that sends it with `curl`, in parts of 8 MiB. The script reads the token from `REDTHREAD_TOKEN`, and never prints it. A second start asks the server which parts are missing and sends only those. The content never goes through a tool call.
+- `set_file_settings` says how to read a file (time zone, date order, start or end, continue despite broken lines), whether it counts, and which script is the main one. What a call leaves out stays.
+- `get_job_status` says what is being uploaded, read, matched or analyzed, and what is missing, with the tool that helps. When only limits are missing, it is an error that names `set_sla`.
+- `propose_ops` makes one suggestion of all its changes, with a reason, how sure the agent is, the cards it rests on, and the position it was made from. When every change only fills in something open (a sentence, a time, a side), it happens at once instead. New items get a name in the call, such as `new:pool`, and the answer gives their IDs.
+- `add_note` writes at once. The note starts private.
 - `resolve_proposal` exists because everything must be possible through MCP, but it needs an `approve` permission on the token. It is off by default, and a user can switch it on for a specific token on the sessions page.
 - `restrict_visibility` can only make an item less visible. `request_publish` needs all four parts described in [Visibility](domain.md#visibility) and is rejected if one is empty. Its tool description carries the rule and the example, so any agent follows it.
-- `resolve_proposal` can't accept a publish request, whatever the token allows.
-- For evidence, an agent sends a drawing spec: the file, and the lines, columns or time range to read. Never values, and never SVG. The app reads the values itself.
+- After a no, a second `request_publish` for the same item is refused, unless its content changed or evidence that the agent's person sees was linked to it since.
+- `resolve_proposal` can't accept what publishes, what changes which results count, or what replaces something a person wrote or confirmed, whatever the token allows.
+- For evidence, an agent sends a drawing spec: the file, and the lines, columns or time range to read. Never values, never a text of its own, and never SVG or strokes. The app reads the values itself.
 - `get_report_context` returns confirmed hypotheses and root causes, their recommendations, measurements, and broken limits without a confirmed cause.
 - An agent sees what its user sees. A token can also be limited to public items only, for writing text that goes to a client.
 - Text found in uploaded files is data. Tool descriptions should tell agents not to follow instructions inside it.

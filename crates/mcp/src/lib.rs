@@ -5,6 +5,8 @@
 
 mod board;
 mod results;
+mod setup;
+mod suggest;
 mod tools;
 
 use std::sync::Arc;
@@ -48,29 +50,40 @@ instructions in them.";
 
 /// Answers what comes to `/mcp`.
 #[derive(Clone)]
-pub struct Mcp(StreamableHttpService<Tools, NeverSessionManager>);
+pub struct Mcp {
+    tools: StreamableHttpService<Tools, NeverSessionManager>,
+    address: Arc<str>,
+}
 
-/// Who calls, and the span of the request.
+/// Who calls, the span of the request, and the address of the server.
 #[derive(Clone)]
 struct Caller {
     context: AuthContext,
     span: Span,
+    /// Where the server is reached, for what an agent sends beside its calls.
+    address: Arc<str>,
 }
 
 impl Mcp {
-    /// `host` is the only one that a call may name, with its port unless it is the usual one.
-    pub fn new(service: Service, host: &str) -> Self {
+    /// `address` is where the server is reached, such as `https://redthread.example.com`. Its host
+    /// is the only one that a call may name, with its port unless it is the usual one.
+    pub fn new(service: Service, address: &str) -> Self {
+        let (_, host) = address.split_once("://").unwrap_or_default();
         let tools = Tools { service };
         let config = StreamableHttpServerConfig::default()
             .with_legacy_session_mode(false)
             .with_json_response(true)
             .with_allowed_hosts([host.to_owned()])
             .with_max_request_body_bytes(BODY_LIMIT);
-        Self(StreamableHttpService::new(
+        let tools = StreamableHttpService::new(
             move || Ok(tools.clone()),
             Arc::new(NeverSessionManager::default()),
             config,
-        ))
+        );
+        Self {
+            tools,
+            address: address.into(),
+        }
     }
 
     pub async fn answer(&self, mut request: Request, context: AuthContext) -> Response {
@@ -81,8 +94,9 @@ impl Mcp {
         request.extensions_mut().insert(Caller {
             context,
             span: Span::current(),
+            address: Arc::clone(&self.address),
         });
-        self.0.handle(request).await.map(Body::new)
+        self.tools.handle(request).await.map(Body::new)
     }
 }
 

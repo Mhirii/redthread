@@ -31,13 +31,17 @@ impl Outside {
                 self.runs.extend(left_out.map(|left_out| left_out.run));
             }
             Op::SetFindings {
+                id: _,
                 measured,
                 consequences,
-                ..
+                time: _,
+                phases,
+                affected,
             } => {
                 let measured = measured.iter().flat_map(|measured| &measured.per_run);
                 self.runs.extend(measured.map(|(run, _)| run));
                 self.script |= !consequences.is_empty();
+                self.script |= phases.is_some() || affected.is_some();
             }
             Op::SetEvidence { run, content, .. } => {
                 self.runs.extend(run);
@@ -48,9 +52,8 @@ impl Outside {
             }
             Op::Propose { ops, .. } => ops.iter().for_each(|op| self.add_op(op)),
             Op::WriteParagraph { section, .. } => {
-                if let Section::Results { run, scenario } = section {
+                if let Section::Results { run, .. } = section {
                     self.runs.insert(*run);
-                    self.script |= scenario.is_some();
                 }
             }
             Op::AddProblem { .. }
@@ -75,6 +78,8 @@ impl Outside {
             | Op::Publish { .. }
             | Op::SetLevel { .. }
             | Op::DecideProposal { .. }
+            | Op::WithdrawProposal { .. }
+            | Op::ExplainNo { .. }
             | Op::RemoveParagraph { .. }
             // Nobody sends one: `change` refuses it.
             | Op::Restore { .. } => {}
@@ -109,7 +114,16 @@ impl Outside {
             NodeKind::Change { after, before, .. } => {
                 self.runs.extend(after.iter().chain(before));
             }
-            NodeKind::Recommendation { .. } | NodeKind::OpenQuestion { .. } | NodeKind::Note => {}
+            NodeKind::OpenQuestion {
+                impact: _,
+                answer: _,
+                run,
+                element,
+            } => {
+                self.runs.extend(run);
+                self.script |= element.is_some();
+            }
+            NodeKind::Recommendation { .. } | NodeKind::Note => {}
         }
     }
 

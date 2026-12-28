@@ -102,6 +102,7 @@ fn paragraph(version: ReportVersion, section: Section, rests_on: &[u128]) -> Op 
         section,
         order: 0,
         text: "It was slow.".to_owned(),
+        fixed: None,
         rests_on: rests_on.iter().map(|id| card(*id)).collect(),
     }
 }
@@ -144,6 +145,8 @@ fn a_missing_item_is_not_found() {
         Op::DecideProposal {
             id: ProposalId(9),
             accepted: false,
+            why: None,
+            position: None,
         },
         verify(node(9)),
         publish(node(9)),
@@ -203,6 +206,9 @@ fn a_private_item_looks_missing_to_others() {
                 id,
                 measured: None,
                 consequences: Vec::new(),
+                time: None,
+                phases: None,
+                affected: None,
             },
             Op::SetEvidence {
                 id,
@@ -334,6 +340,9 @@ fn a_change_must_fit_the_kind_of_item() {
         id,
         measured: None,
         consequences: Vec::new(),
+        time: None,
+        phases: None,
+        affected: None,
     });
     wrong(&[20], &|id| Op::SetEvidence {
         id,
@@ -477,6 +486,8 @@ fn a_new_card_starts_open() {
                 text: "Yes".to_owned(),
                 by,
             }),
+            run: None,
+            element: None,
         },
     ];
     for kind in decided {
@@ -541,6 +552,8 @@ fn texts_have_limits() {
         ops: vec![retitle(10, "New")],
         reason,
         publish_case: Some(case),
+        confidence: None,
+        rests_on: BTreeSet::new(),
     };
     let case = |impact: &str, if_hidden: &str| PublishCase {
         impact: impact.to_owned(),
@@ -612,6 +625,9 @@ fn texts_have_limits() {
                 id: card(10),
                 measured: measured(metric),
                 consequences: Vec::new(),
+                time: None,
+                phases: None,
+                affected: None,
             }),
         ),
         (
@@ -620,6 +636,20 @@ fn texts_have_limits() {
                 id: card(10),
                 measured: None,
                 consequences: vec![failed(name)],
+                time: None,
+                phases: None,
+                affected: None,
+            }),
+        ),
+        (
+            SHORT_TEXT_CHARS,
+            Box::new(|name| Op::SetFindings {
+                id: card(10),
+                measured: None,
+                consequences: Vec::new(),
+                time: None,
+                phases: None,
+                affected: Some(vec![name]),
             }),
         ),
         (
@@ -712,6 +742,7 @@ fn texts_have_limits() {
                 section: Section::Summary,
                 order: 0,
                 text,
+                fixed: None,
                 rests_on: [].into(),
             }),
         ),
@@ -789,8 +820,13 @@ fn some_texts_are_required() {
 fn numbers_and_drawings_stay_in_bounds() {
     let campaign = full();
     let asked = |impact| {
-        let answer = None;
-        add(99, NodeKind::OpenQuestion { impact, answer })
+        let kind = NodeKind::OpenQuestion {
+            impact,
+            answer: None,
+            run: None,
+            element: None,
+        };
+        add(99, kind)
     };
     refused(&campaign, asked(101), OpError::ImpactTooHigh);
     done(&mut campaign.clone(), vec![asked(100)]);

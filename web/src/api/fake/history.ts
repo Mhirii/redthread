@@ -1,5 +1,6 @@
 /* The history of a card on the demo, as the server would give it to the one person there, who sees
    everything. */
+import type { Board } from "../../generated/board/Board";
 import type { Happened } from "../../generated/board/Happened";
 import type { HistoryEntry } from "../../generated/board/HistoryEntry";
 import type { Op } from "../../generated/board/Op";
@@ -13,6 +14,8 @@ function whatOf({ op, batch_kind, from_proposal }: OpRecord): Happened {
       return { type: "suggested" };
     case "decide_proposal":
       return { type: "denied" };
+    case "withdraw_proposal":
+      return { type: "withdrawn" };
     case "edit_node":
       return { type: "edited" };
     case "set_hypothesis": {
@@ -49,10 +52,27 @@ function whatOf({ op, batch_kind, from_proposal }: OpRecord): Happened {
 
 const FOLLOWS = new Set<Op["type"]>(["verify", "add_link"]);
 
+/** How sure it was and what led to it, or why someone said no. As the board has it now. */
+function factsOf({ proposals, nodes }: Board, { op }: OpRecord): Partial<HistoryEntry> {
+  if (op.type === "propose") {
+    const { confidence, rests_on = [] } = proposals[op.id] ?? {};
+    const left = rests_on.filter((id) => nodes[id]);
+    return {
+      ...(confidence ? { confidence } : {}),
+      ...(left.length > 0 ? { rests_on: left } : {}),
+    };
+  }
+  if (op.type !== "decide_proposal") return {};
+  const { why_not, decided } = proposals[op.id] ?? {};
+  // One that was taken back and said again has another position.
+  return why_not && decided?.seq === op.position ? { why_not } : {};
+}
+
 /** One action is one entry, although it can hold several changes. `came` says whether one of them
     brought the card back. */
 export function historyOf(
   records: readonly OpRecord[],
+  board: Board,
   came: (record: OpRecord) => boolean,
 ): HistoryEntry[] {
   const entries: HistoryEntry[] = [];
@@ -65,7 +85,7 @@ export function historyOf(
     before = record;
     if (same && again && FOLLOWS.has(op.type)) continue;
     const what: Happened = came(record) ? { type: "appeared" } : whatOf(record);
-    entries.push({ number: entries.length + 1, who: actor, at, what });
+    entries.push({ number: entries.length + 1, who: actor, at, what, ...factsOf(board, record) });
   }
   return entries;
 }

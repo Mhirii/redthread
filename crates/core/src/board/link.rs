@@ -89,6 +89,7 @@ mod tests {
             added: Stamp {
                 by: Actor::Agent {
                     name: "claude".to_owned(),
+                    model: None,
                     on_behalf_of: UserId(2),
                 },
                 at: Timestamp::from_millis(1000),

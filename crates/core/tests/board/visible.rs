@@ -156,6 +156,37 @@ fn marked_for(board: &Board, user: UserId) -> Board {
     serde_json::from_value(board).unwrap()
 }
 
+/// Takes the cards out of what each suggestion rests on, wherever one is in the value.
+fn without_cards(value: &mut Value, gone: &impl Fn(&str) -> bool) {
+    match value {
+        Value::Object(fields) => {
+            // A report paragraph has the first too.
+            if fields.contains_key("publish_case")
+                && let Some(Value::Array(cards)) = fields.get_mut("rests_on")
+            {
+                cards.retain(|card| !gone(card.as_str().unwrap()));
+                if cards.is_empty() {
+                    fields.remove("rests_on");
+                }
+            }
+            for value in fields.values_mut() {
+                without_cards(value, gone);
+            }
+        }
+        Value::Array(items) => items.iter_mut().for_each(|item| without_cards(item, gone)),
+        _ => {}
+    }
+}
+
+fn cleaned<T: serde::Serialize + serde::de::DeserializeOwned>(
+    value: &T,
+    gone: &impl Fn(&str) -> bool,
+) -> T {
+    let mut value = serde_json::to_value(value).unwrap();
+    without_cards(&mut value, gone);
+    serde_json::from_value(value).unwrap()
+}
+
 fn apply_changes<I: Copy + Ord, T: Clone>(
     was: &BTreeMap<I, T>,
     changes: &BTreeMap<I, Option<T>>,
@@ -197,6 +228,39 @@ proptest! {
                 check_whole(&now);
             }
         });
+    }
+
+    /// Nobody can tell a suggestion that rests on a hidden card from one that doesn't name it: not on
+    /// the board, not in what the open pages and an undo are sent, and not in the history.
+    #[test]
+    fn a_hidden_card_that_led_to_a_suggestion_leaves_no_trace(steps in steps()) {
+        let hidden = |board: &Board, user| {
+            let seen = visible_to(board, Viewer::Team(user));
+            let seen: BTreeSet<String> = seen.nodes().keys().map(NodeId::to_string).collect();
+            move |id: &str| !seen.contains(id)
+        };
+        let campaign = walk(&steps, |before, after| {
+            for user in [ANA, BEN, CARL] {
+                let viewer = Viewer::Team(user);
+                let clean = |board: &Board| cleaned(board, &hidden(board, user));
+                let sent = seen_changes(&before.board, &after.board, viewer);
+                let plain = seen_changes(&clean(&before.board), &clean(&after.board), viewer);
+                assert_eq!(sent, plain);
+                let seen = visible_to(&after.board, viewer);
+                for proposal in sent.proposals.values().flatten() {
+                    assert!(proposal.rests_on.iter().all(|id| seen.nodes().contains_key(id)));
+                }
+            }
+        });
+        for user in [ANA, BEN, CARL] {
+            let viewer = Viewer::Team(user);
+            let gone = hidden(&campaign.board, user);
+            let plain: Vec<OpRecord> = campaign.log.iter().map(|it| cleaned(it, &gone)).collect();
+            for id in visible_to(&campaign.board, viewer).nodes().keys() {
+                let told = history(&campaign.log, viewer, *id).unwrap();
+                prop_assert_eq!(told, history(&plain, viewer, *id).unwrap());
+            }
+        }
     }
 
     #[test]
@@ -287,6 +351,7 @@ fn making_a_card_private_takes_what_rests_on_it_away() {
         section: Section::Summary,
         order: 0,
         text: "It got slow".to_owned(),
+        fixed: None,
         rests_on: [NodeId(2)].into(),
     };
     let ops = vec![paragraph, link(1, 2, 3, LinkKind::Recurs)];
@@ -458,6 +523,8 @@ fn cards() -> Board {
                 text: "Yes".to_owned(),
                 by: by_ai,
             }),
+            run: Some(RunId(1)),
+            element: Some(ElementId(1)),
         },
     ];
     let mut board = serde_json::to_value(&started().board).unwrap();
@@ -615,6 +682,9 @@ fn a_client_gets_no_name_or_number_of_a_symptom_that_is_hidden_or_unchecked() {
         id: NodeId(4),
         measured,
         consequences,
+        time: None,
+        phases: None,
+        affected: None,
     };
     campaign
         .try_do(&algorithm(None), vec![measured_again])
@@ -680,4 +750,39 @@ fn a_link_for_a_client_fits_the_cards_they_see() {
     let from: Vec<_> = pairs.iter().map(|pair| (pair.from.0, pair.to.0)).collect();
     assert_eq!(from, [(13, 10)]);
     assert!(visible_to(&board, Viewer::Client).links().is_empty());
+}
+
+#[test]
+fn a_colleague_doesnt_see_that_a_private_card_led_to_a_suggestion() {
+    let mut campaign = started();
+    let mut private = add(4, hypothesis());
+    if let Op::AddNode { level, .. } = &mut private {
+        *level = Some(Level::Private);
+    }
+    campaign.try_do(&person(ANA), vec![private]).unwrap();
+    let suggestion = propose(1, campaign.board.seq(), vec![retitle(2, "Slower")]);
+    let suggestion = vec![resting_on(suggestion, &[3, 4])];
+    campaign.try_do(&agent(ANA), suggestion).unwrap();
+    let rests_on = |campaign: &Campaign, user| {
+        let viewer = Viewer::Team(user);
+        let seen = visible_to(&campaign.board, viewer);
+        let on_board = seen.proposals()[&ProposalId(1)].rests_on.clone();
+        let told = history(&campaign.log, viewer, NodeId(2)).unwrap().unwrap();
+        assert_eq!(told.last().unwrap().rests_on, on_board);
+        assert_eq!(told.len(), 2);
+        on_board.into_iter().map(|id| id.0).collect::<Vec<_>>()
+    };
+    assert_eq!(rests_on(&campaign, ANA), [3, 4]);
+    assert_eq!(rests_on(&campaign, BEN), [3]);
+    // The same when it becomes private later, and when it is gone.
+    let hide = vec![level(node(3), Level::Private)];
+    campaign.try_do(&person(ANA), hide).unwrap();
+    assert_eq!(rests_on(&campaign, ANA), [3, 4]);
+    assert_eq!(rests_on(&campaign, BEN), []);
+    let before = campaign.board.clone();
+    let remove = vec![Op::RemoveNode { id: NodeId(4) }];
+    campaign.try_do(&person(ANA), remove).unwrap();
+    let sent = seen_changes(&before, &campaign.board, Viewer::Team(BEN));
+    assert!(sent.is_empty());
+    assert_eq!(rests_on(&campaign, ANA), [3]);
 }

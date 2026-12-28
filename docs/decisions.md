@@ -120,6 +120,8 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | `core` has its own small types for IDs and time | `uuid` and `jiff` declare dependencies that do I/O |
 | Rules are checked when a change is made, not when old history is replayed | A stricter rule later must not break an old board |
 | Suggestions are in the op log, and hold a list of changes | Only what is in the log can be undone, and "add this and connect it" is one decision |
+| How sure an AI is has three steps: low, medium, high | A percentage would look measured |
+| Algorithms add questions about the script without asking | A question changes no conclusion, and someone answers it anyway |
 | Undo puts back the parts each record replaced | It works the same for every change, also future ones |
 | Types from `ts-rs`, not OpenAPI | `openapi-typescript` breaks on TypeScript 7 |
 | proptest, not Hegel | Hegel is still in beta |

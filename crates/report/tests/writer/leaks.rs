@@ -48,6 +48,8 @@ fn put(desk: &mut Desk, at: usize, card: &Card) {
             NodeKind::OpenQuestion {
                 impact: 50,
                 answer: None,
+                run: None,
+                element: None,
             },
             None,
         ),

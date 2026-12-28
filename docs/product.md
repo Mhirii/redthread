@@ -20,7 +20,7 @@ Redthread is a standalone product. The main users are Ahmed's team at first, and
 
 - **The core is deterministic.** Parsing, metrics, SLA checks and detection never depend on an LLM.
 - **One interface.** The UI, the MCP server and the future built-in AI all go through the same service layer and the same operations.
-- **Everything is doable through MCP.** The product must be fully usable with only an external agent such as Claude Code. The one exception is verifying an item and making it public: an agent can prepare that, but a person does it in the app.
+- **Everything is doable through MCP.** The product must be fully usable with only an external agent such as Claude Code. What stays with a person, in the app: verifying an item and making it public, which an agent can prepare, undo and redo, logins and tokens, corrections of the script, and renaming or deleting a project.
 - **Code first, AI for the gaps.** Do everything that can be done reliably in code. AI only gets the leftovers that are too tricky or flaky to do programmatically.
 - **Guess, don't ask.** Make the best guess, mark it as a guess, and let the user correct it. Ask only when the answer changes the result.
 - **AI proposes, humans decide.** AI never overwrites, moves or deletes something a human confirmed or entered. It can flag it. The few small things it may do without asking are in [domain.md](domain.md#what-an-ai-or-algorithm-may-do).

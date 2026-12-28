@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use super::apply::{Entry, change_role};
 use super::sight::Subject;
-use super::who::first_level;
+use super::who::{first_level, may_explain, may_withdraw};
 use super::{
     Actor, BeforeAfter, Board, CardRole, Consequence, EvidenceContent, Filled, Home,
     HypothesisStatus, ItemId, LONG_TEXT_CHARS, LeftOut, Level, Lines, Link, LinkContent, LinkId,
@@ -149,11 +149,16 @@ impl Rules<'_> {
                 id,
                 measured,
                 consequences,
+                time,
+                phases: _,
+                affected,
             } => {
                 let node = self.node(board, *id)?;
                 needs(matches!(node.content.kind, NodeKind::Symptom { .. }))?;
                 check_measured(measured.as_ref())?;
                 check_consequences(consequences)?;
+                self.mark_time(time);
+                check_names(affected.as_deref().unwrap_or_default())?;
             }
             Op::SetEvidence {
                 id,
@@ -225,6 +230,8 @@ impl Rules<'_> {
                 ops,
                 reason,
                 publish_case,
+                confidence: _,
+                rests_on,
             } => {
                 unused(board, Subject::Proposal(*id))?;
                 refuse_if(*base_seq > board.seq, OpError::FromTheFuture)?;
@@ -233,17 +240,38 @@ impl Rules<'_> {
                     short_enough(&case.impact, SHORT_TEXT_CHARS)?;
                     short_enough(&case.if_hidden, SHORT_TEXT_CHARS)?;
                 }
+                for card in rests_on.iter() {
+                    self.node(board, *card)?;
+                }
                 *ops = self.check_proposed(board, entry, std::mem::take(ops))?;
                 if ops.iter().any(|op| matches!(op, Op::Publish { .. })) {
                     check_publish_request(reason, publish_case.as_ref())?;
                 }
             }
-            Op::DecideProposal { id, accepted } => {
+            Op::DecideProposal {
+                id,
+                accepted,
+                why,
+                position,
+            } => {
                 let proposal = board.proposal_for(self.user, *id)?;
                 // Accepting has its own action, which also makes the changes.
                 refuse_if(*accepted, OpError::NotAllowed)?;
                 let waiting = proposal.status == ProposalStatus::Pending;
                 refuse_if(!waiting, OpError::AlreadyDecidedProposal)?;
+                check_why(why.as_deref())?;
+                *position = Some(entry.seq);
+            }
+            Op::WithdrawProposal { id } => {
+                let proposal = board.proposal_for(self.user, *id)?;
+                refuse_if(!may_withdraw(self.actor, proposal), OpError::NotAllowed)?;
+                let waiting = proposal.status == ProposalStatus::Pending;
+                refuse_if(!waiting, OpError::AlreadyDecidedProposal)?;
+            }
+            Op::ExplainNo { id, why } => {
+                let proposal = board.proposal_for(self.user, *id)?;
+                refuse_if(!may_explain(self.actor, proposal), OpError::NotAllowed)?;
+                check_why(why.as_deref())?;
             }
 
             Op::WriteParagraph {
@@ -251,12 +279,14 @@ impl Rules<'_> {
                 version,
                 section,
                 text,
+                fixed,
                 rests_on,
                 ..
             } => {
                 refuse_if(*base_seq > board.seq, OpError::FromTheFuture)?;
                 short_enough(text, LONG_TEXT_CHARS)?;
-                self.check_paragraph(board, *version, *section, rests_on)?;
+                short_enough(fixed.as_deref().unwrap_or_default(), LONG_TEXT_CHARS)?;
+                self.check_paragraph(board, *version, section, rests_on)?;
             }
             Op::RemoveParagraph { id } => {
                 refuse_if(!board.has(Subject::Paragraph(*id)), OpError::NotFound)?;
@@ -304,8 +334,7 @@ impl Rules<'_> {
                 self.mark_time(time);
                 check_measured(measured.as_ref())?;
                 check_consequences(consequences)?;
-                let mut names = affected.iter();
-                names.try_for_each(|name| filled(name, SHORT_TEXT_CHARS))
+                check_names(affected)
             }
             NodeKind::Evidence {
                 run,
@@ -341,7 +370,7 @@ impl Rules<'_> {
                 check_values(values)
             }
             NodeKind::Change { values, .. } => check_values(values),
-            NodeKind::OpenQuestion { impact, answer } => {
+            NodeKind::OpenQuestion { impact, answer, .. } => {
                 refuse_if(answer.is_some(), OpError::AlreadyDecided)?;
                 refuse_if(*impact > 100, OpError::ImpactTooHigh)
             }
@@ -495,6 +524,8 @@ impl Rules<'_> {
                 Op::Verify { .. }
                 | Op::Propose { .. }
                 | Op::DecideProposal { .. }
+                | Op::WithdrawProposal { .. }
+                | Op::ExplainNo { .. }
                 | Op::Restore { .. } => return Err(OpError::NotInAProposal),
                 Op::Publish { item } => {
                     self.seen(&trial, item)?;
@@ -529,7 +560,7 @@ impl Rules<'_> {
         &self,
         board: &Board,
         version: ReportVersion,
-        section: Section,
+        section: &Section,
         rests_on: &BTreeSet<NodeId>,
     ) -> Result<(), OpError> {
         if let Some(id) = section.card() {
@@ -742,8 +773,17 @@ fn check_runs(runs: &BTreeSet<RunId>, left_out: Option<LeftOut>) -> Result<(), O
     refuse_if(elsewhere, OpError::LeftOutOfAnotherRun)
 }
 
+fn check_why(why: Option<&str>) -> Result<(), OpError> {
+    why.map_or(Ok(()), |why| filled(why, SHORT_TEXT_CHARS))
+}
+
 fn check_measured(measured: Option<&Measured>) -> Result<(), OpError> {
     measured.map_or(Ok(()), |it| filled(&it.metric, SHORT_TEXT_CHARS))
+}
+
+fn check_names(names: &[String]) -> Result<(), OpError> {
+    let mut names = names.iter();
+    names.try_for_each(|name| filled(name, SHORT_TEXT_CHARS))
 }
 
 /// A name can be empty, as in every record from before format 3.

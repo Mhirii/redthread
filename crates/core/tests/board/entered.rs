@@ -73,6 +73,9 @@ fn findings(metric: Option<&str>, failed: Option<u64>) -> Op {
         id: NodeId(10),
         measured,
         consequences: failed.map(consequence).into_iter().collect(),
+        time: None,
+        phases: None,
+        affected: None,
     }
 }
 

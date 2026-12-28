@@ -91,12 +91,20 @@ name = "sessions"
 path = "sessions.rs"
 
 [[test]]
+name = "setup"
+path = "setup.rs"
+
+[[test]]
 name = "slas"
 path = "slas.rs"
 
 [[test]]
 name = "storage"
 path = "storage.rs"
+
+[[test]]
+name = "suggesting"
+path = "suggesting.rs"
 
 [[test]]
 name = "talk"

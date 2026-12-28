@@ -68,13 +68,19 @@ fn for_team(board: &Board, user: UserId) -> Board {
             && proposal.touches().into_iter().all(sees)
             && proposal.ops.iter().filter_map(Op::adds).all(shows_added)
     };
+    let mut proposals = kept(&board.proposals, suggests);
+    for proposal in proposals.values_mut() {
+        // A card that is gone goes too: nobody is left to say whether it was private.
+        let sees = |id: &NodeId| board.node_for(user, *id).is_ok();
+        proposal.rests_on.retain(sees);
+    }
     Board {
         seq: board.seq,
         problems: kept(&board.problems, |id, _| board.problem_for(user, id).is_ok()),
         nodes: kept(&board.nodes, |id, _| board.node_for(user, id).is_ok()),
         links: kept(&board.links, |_, link| board.sees_link(user, link)),
         paragraphs: kept(&board.paragraphs, |_, paragraph| shows(paragraph)),
-        proposals: kept(&board.proposals, suggests),
+        proposals,
     }
 }
 
@@ -87,6 +93,8 @@ fn for_client(board: &Board) -> Board {
     });
     let runs: BTreeSet<RunId> = public
         .clone()
+        // A client doesn't read which run a question is about.
+        .filter(|(_, content, _)| !matches!(content.kind, NodeKind::OpenQuestion { .. }))
         .flat_map(|(_, content, _)| content.kind.about_runs())
         .collect();
     let nodes: BTreeMap<NodeId, Node> = public
@@ -300,7 +308,14 @@ fn card_for_client(
                 by_a_person(by);
             }
         }
-        NodeKind::OpenQuestion { impact: _, answer } => {
+        NodeKind::OpenQuestion {
+            impact: _,
+            answer,
+            run,
+            element,
+        } => {
+            *run = None;
+            *element = None;
             if let Some(answer) = answer {
                 by_a_person(&mut answer.by);
             }
@@ -348,13 +363,15 @@ impl NodeKind {
     fn about_runs(&self) -> Vec<RunId> {
         match self {
             Self::Symptom { run, .. } => vec![*run],
-            Self::Evidence { run, .. } => run.iter().copied().collect(),
+            Self::Evidence { run, .. } | Self::OpenQuestion { run, .. } => {
+                run.iter().copied().collect()
+            }
             Self::Hypothesis { runs, left_out, .. } | Self::RootCause { runs, left_out, .. } => {
                 let left_out = left_out.map(|left_out| left_out.run);
                 runs.iter().copied().chain(left_out).collect()
             }
             Self::Change { after, before, .. } => after.iter().chain(before).copied().collect(),
-            Self::Recommendation { .. } | Self::OpenQuestion { .. } | Self::Note => Vec::new(),
+            Self::Recommendation { .. } | Self::Note => Vec::new(),
         }
     }
 }

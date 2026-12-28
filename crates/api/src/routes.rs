@@ -234,12 +234,12 @@ pub(crate) fn routes() -> Vec<Route<AppState>> {
             "/api/runs/{id}/files",
             post(files::start_upload),
         ),
-        closed(
+        closed_or_token(
             Method::PUT,
             "/api/files/{id}/parts/{number}",
             put(files::send_part),
         ),
-        closed(
+        closed_or_token(
             Method::POST,
             "/api/files/{id}/complete",
             post(files::finish_upload),

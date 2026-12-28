@@ -54,10 +54,9 @@ impl PublicUrl {
         Ok(Self { origin, https })
     }
 
-    /// The host with its port, unless that is the usual one.
-    pub(crate) fn host(&self) -> &str {
-        let (_, host) = self.origin.split_once("://").unwrap_or_default();
-        host
+    /// With its port, unless that is the usual one, and without a slash at the end.
+    pub(crate) fn origin(&self) -> &str {
+        &self.origin
     }
 
     pub(crate) fn is_https(&self) -> bool {

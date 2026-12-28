@@ -23,6 +23,7 @@ mod projects;
 mod reading;
 mod reports;
 mod sessions;
+mod suggesting;
 mod talk;
 mod token;
 mod tokens;
@@ -49,6 +50,7 @@ pub use redthread_report::Words as ReportWords;
 pub use redthread_storage::{Left, ObjectError};
 pub use reports::{ReportFile, ReportRuns, Unexplained};
 pub use sessions::Session;
+pub use suggesting::Refusal;
 pub use token::{ACCESS_LIFETIME, JwtKey, REFRESH_LIFETIME, ShortKey};
 pub use tokens::{CreatedToken, Token};
 pub use workspaces::Workspace;
@@ -87,8 +89,9 @@ pub enum ServiceError {
     BadPart,
     #[error("this part is already being sent")]
     PartBusy,
+    /// With their numbers.
     #[error("some parts are missing")]
-    PartsMissing,
+    PartsMissing(Vec<u32>),
     #[error("there is no timezone with this name")]
     UnknownTimezone,
     #[error("only a script can be the main one")]
@@ -102,6 +105,9 @@ pub enum ServiceError {
     Board(#[from] OpError),
     #[error(transparent)]
     Undo(#[from] UndoError),
+    /// An AI agent can't do this, or not again.
+    #[error(transparent)]
+    Refused(#[from] Refusal),
     #[error("these can't be the limits of a campaign")]
     BadLimits,
     #[error(transparent)]

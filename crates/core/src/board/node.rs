@@ -126,6 +126,12 @@ pub enum NodeKind {
         /// 0 to 100, sorts the questions.
         impact: u8,
         answer: Option<Answer>,
+        /// The run it is about.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        run: Option<RunId>,
+        /// The step of that run's script. Only algorithms know it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        element: Option<ElementId>,
     },
     Note,
 }

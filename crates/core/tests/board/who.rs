@@ -14,7 +14,8 @@ struct Row {
     agent_accepts: bool,
 }
 
-/// A person may do all of it, except `restore`, which only undo makes. A new op needs a row here.
+/// A person may do all of it, except `restore`, which only undo makes, and `withdraw_proposal`: they
+/// say no. A new op needs a row here.
 fn row(op: &Op) -> Row {
     let row = |agent, algorithm, proposed, agent_accepts| Row {
         agent,
@@ -44,6 +45,9 @@ fn row(op: &Op) -> Row {
         Op::Propose { .. } => row(true, true, false, false),
         // A no. The `approve` permission is checked with the MCP tools.
         Op::DecideProposal { .. } => row(true, false, false, false),
+        // An algorithm its own. Only the person who said no says why.
+        Op::WithdrawProposal { .. } => row(false, true, false, false),
+        Op::ExplainNo { .. } => row(false, false, false, false),
         Op::Restore { .. } => row(false, false, false, false),
         Op::RenameProblem { .. }
         | Op::PlaceProblem { .. }
@@ -87,6 +91,7 @@ fn write_paragraph(id: u128) -> Op {
         section: Section::Summary,
         order: 0,
         text: "It was slow.".to_owned(),
+        fixed: None,
         rests_on: [NodeId(10)].into(),
     }
 }
@@ -101,8 +106,14 @@ fn ready() -> Campaign {
     let ops = vec![
         Op::Verify { item: node(80) },
         propose(1, campaign.board.seq(), vec![retitle(11, "New")]),
+        propose(4, campaign.board.seq(), vec![retitle(11, "New")]),
+        deny(4, None),
     ];
     campaign.try_do(&person(ANA), ops).unwrap();
+    let suggestion = propose(3, campaign.board.seq(), vec![retitle(11, "New")]);
+    campaign
+        .try_do(&algorithm(Some(ANA)), vec![suggestion])
+        .unwrap();
     campaign
         .try_do(&agent(ANA), vec![write_paragraph(1)])
         .unwrap();
@@ -173,6 +184,9 @@ fn one_of_each() -> Vec<Op> {
             id: id(10),
             measured: None,
             consequences: Vec::new(),
+            time: None,
+            phases: None,
+            affected: None,
         },
         Op::SetEvidence {
             id: id(20),
@@ -216,6 +230,13 @@ fn one_of_each() -> Vec<Op> {
         Op::DecideProposal {
             id: ProposalId(1),
             accepted: false,
+            why: None,
+            position: None,
+        },
+        Op::WithdrawProposal { id: ProposalId(3) },
+        Op::ExplainNo {
+            id: ProposalId(4),
+            why: Some("It is fixed".to_owned()),
         },
         write_paragraph(1),
         Op::RemoveParagraph { id: ParagraphId(1) },
@@ -235,6 +256,8 @@ fn through_a_proposal(author: &Actor, accepter: &Actor, op: &Op) -> Result<Batch
             impact: "They see it".to_owned(),
             if_hidden: "They ask".to_owned(),
         }),
+        confidence: None,
+        rests_on: [].into(),
     };
     campaign.try_do(author, vec![proposal])?;
     campaign.accept(accepter, &[9])
@@ -255,8 +278,8 @@ fn every_op_is_allowed_to_the_right_actors() {
         } = row(&op);
         let directly = |actor: &Actor| ready().try_do(actor, vec![op.clone()]);
         let name = op.name();
-        let undo_only = matches!(op, Op::Restore { .. });
-        assert_eq!(directly(&person(ANA)).is_ok(), !undo_only, "{name}");
+        let by_person = !matches!(op, Op::Restore { .. } | Op::WithdrawProposal { .. });
+        assert_eq!(directly(&person(ANA)).is_ok(), by_person, "{name}");
         assert_eq!(directly(&agent(ANA)).is_ok(), by_agent, "{name}");
         assert_eq!(directly(&algorithm).is_ok(), by_algorithm, "{name}");
         for refused in [(by_agent, agent(ANA)), (by_algorithm, algorithm.clone())] {
@@ -279,7 +302,7 @@ fn every_op_is_allowed_to_the_right_actors() {
 }
 
 #[test]
-fn ai_adds_only_notes_and_algorithms_only_symptoms() {
+fn ai_adds_only_notes_and_algorithms_only_symptoms_and_questions() {
     let kinds = [
         symptom(1),
         evidence(),
@@ -293,10 +316,13 @@ fn ai_adds_only_notes_and_algorithms_only_symptoms() {
     for kind in kinds {
         let adds = |actor: &Actor| full().try_do(actor, vec![add(99, kind.clone())]);
         let is_note = matches!(kind, NodeKind::Note);
-        let is_symptom = matches!(kind, NodeKind::Symptom { .. });
+        let is_found = matches!(
+            kind,
+            NodeKind::Symptom { .. } | NodeKind::OpenQuestion { .. }
+        );
         assert_eq!(adds(&agent(ANA)).is_ok(), is_note);
         for started_by in [Some(ANA), None] {
-            assert_eq!(adds(&algorithm(started_by)).is_ok(), is_symptom);
+            assert_eq!(adds(&algorithm(started_by)).is_ok(), is_found);
         }
     }
 }
@@ -451,4 +477,92 @@ fn ai_accepts_no_card_with_time_left_out() {
     let by_ai = campaign.accept(&agent(ANA), &[1]);
     assert_eq!(by_ai, Err(OpError::NotAllowed));
     campaign.accept(&person(ANA), &[1]).unwrap();
+}
+
+#[test]
+fn an_algorithm_links_only_to_a_question_of_its_own() {
+    let mut campaign = full();
+    let detection = algorithm(None);
+    let ops = vec![add(99, question()), link(1, 10, 99, LinkKind::Needs)];
+    campaign.try_do(&detection, ops).unwrap();
+    let another = Actor::Algorithm {
+        name: "another".to_owned(),
+        version: "1".to_owned(),
+        started_by: None,
+    };
+    for (actor, op) in [
+        // Ana's question.
+        (&detection, link(2, 10, 70, LinkKind::Needs)),
+        (&another, link(2, 30, 99, LinkKind::Needs)),
+        (&detection, link(2, 20, 99, LinkKind::Answers)),
+        (&agent(ANA), link(2, 30, 99, LinkKind::Needs)),
+    ] {
+        let result = campaign.clone().try_do(actor, vec![op]);
+        assert_eq!(result, Err(OpError::NotAllowed));
+    }
+}
+
+#[test]
+fn an_algorithm_takes_back_its_own_and_what_it_asked_an_ai_for() {
+    let mut campaign = full();
+    let base = campaign.board.seq();
+    let suggest = |id| propose(id, base, vec![retitle(10, "a")]);
+    let another = Actor::Algorithm {
+        name: "another".to_owned(),
+        version: "1".to_owned(),
+        started_by: Some(ANA),
+    };
+    let authors = [
+        algorithm(Some(BEN)),
+        agent(ANA),
+        agent(BEN),
+        another,
+        person(ANA),
+    ];
+    for (id, author) in (1..).zip(&authors) {
+        campaign.try_do(author, vec![suggest(id)]).unwrap();
+    }
+    let take_back = |id| Op::WithdrawProposal { id: ProposalId(id) };
+    let ana = algorithm(Some(ANA));
+    let may = [1, 2, 3, 4, 5].map(|id| campaign.clone().try_do(&ana, vec![take_back(id)]).is_ok());
+    assert_eq!(may, [true, true, false, false, false]);
+
+    let batch = campaign.try_do(&ana, vec![take_back(1)]).unwrap();
+    let taken = &campaign.board.proposals()[&ProposalId(1)];
+    assert_eq!(taken.status, ProposalStatus::Withdrawn);
+    let decided = taken.decided.as_ref().unwrap();
+    assert_eq!((&decided.by, decided.seq), (&ana, campaign.board.seq()));
+    let again = campaign.try_do(&ana, vec![take_back(1)]);
+    assert_eq!(again, Err(OpError::AlreadyDecidedProposal));
+    let accepted = campaign.accept(&person(ANA), &[1]);
+    assert_eq!(accepted, Err(OpError::AlreadyDecidedProposal));
+    // It goes with the batch it was part of.
+    campaign.undo(ANA, batch).unwrap();
+    let waits = &campaign.board.proposals()[&ProposalId(1)];
+    assert_eq!(
+        (waits.status, &waits.decided),
+        (ProposalStatus::Pending, &None)
+    );
+}
+
+#[test]
+fn an_agent_names_its_model_or_nothing() {
+    let named = |model: &str| Actor::Agent {
+        name: "claude".to_owned(),
+        model: Some(model.to_owned()),
+        on_behalf_of: ANA,
+    };
+    let mut campaign = full();
+    let note = || vec![add(99, NodeKind::Note)];
+    assert_eq!(
+        campaign.try_do(&named(" "), note()),
+        Err(OpError::EmptyText)
+    );
+    let long = "a".repeat(TITLE_CHARS + 1);
+    assert_eq!(
+        campaign.try_do(&named(&long), note()),
+        Err(OpError::TextTooLong)
+    );
+    campaign.try_do(&named("big-3"), note()).unwrap();
+    assert_eq!(campaign.board.nodes()[&NodeId(99)].added.by, named("big-3"));
 }

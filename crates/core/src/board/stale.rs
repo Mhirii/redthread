@@ -179,7 +179,9 @@ impl Op {
             Self::Verify { item } | Self::Publish { item } | Self::SetLevel { item, .. } => {
                 vec![(Subject::from(*item), Need::Same)]
             }
-            Self::DecideProposal { id, .. } => vec![(Subject::Proposal(*id), Need::Exists)],
+            Self::DecideProposal { id, .. }
+            | Self::WithdrawProposal { id }
+            | Self::ExplainNo { id, .. } => vec![(Subject::Proposal(*id), Need::Exists)],
             Self::WriteParagraph {
                 id,
                 section,

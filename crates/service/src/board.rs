@@ -8,6 +8,9 @@ use redthread_core::{
 };
 use redthread_storage::OpenBoard;
 
+use crate::suggesting::{
+    asks_to_publish, check_action, check_asked_again, check_no_paragraphs, check_up_to_date,
+};
 use crate::{AuthContext, Result, Service, ServiceError};
 
 /// What a person does with their own changes.
@@ -19,7 +22,9 @@ pub enum Step {
 
 impl Service {
     /// Makes all of it happen, or nothing, and answers with the board's new position. The same
-    /// batch a second time changes nothing and gets the same answer.
+    /// batch a second time changes nothing and gets the same answer. A token can suggest and fill in
+    /// what is open. It decides only with `approve`, and never checks or publishes. Nobody
+    /// writes a paragraph of the report here.
     pub async fn change_board(
         &self,
         context: &AuthContext,
@@ -29,16 +34,27 @@ impl Service {
     ) -> Result<u64> {
         self.require_campaign_role(context, campaign, Role::Edit)
             .await?;
+        check_action(context, &action)?;
+        // What an agent asks for. A person needs no such check.
+        let mut asked = Vec::new();
         if let Action::Do(ops) = &action {
             self.check_outside(campaign, ops).await?;
+            if context.token().is_some() {
+                asked.clone_from(ops);
+            }
         }
         let user = context.user();
         let (open, done) = self.start(campaign, batch, user).await?;
         if let Some(seq) = done {
             return Ok(seq);
         }
+        if asked.iter().flat_map(asks_to_publish).next().is_some() {
+            check_asked_again(&visible_to(&open.board, Viewer::Team(user)), &asked)?;
+        }
         let batch = by(context, batch, campaign);
         let (board, records) = change(&open.board, &batch, action)?;
+        check_no_paragraphs(&records)?;
+        check_up_to_date(&board, &asked)?;
         open.save(&board, &records).await?;
         count_decisions(&board, &records);
         let seq = board.seq().0;
@@ -130,7 +146,7 @@ pub(crate) fn now() -> redthread_core::Timestamp {
 /// How often people agree with what is suggested to them.
 fn count_decisions(board: &Board, records: &[OpRecord]) {
     for record in records {
-        let Op::DecideProposal { id, accepted } = record.op else {
+        let Op::DecideProposal { id, accepted, .. } = record.op else {
             continue;
         };
         let by = match board.proposals().get(&id).map(|proposal| &proposal.actor) {

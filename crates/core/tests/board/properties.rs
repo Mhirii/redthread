@@ -157,7 +157,7 @@ impl Dice<'_> {
             )
         };
         let is_hypothesis = |kind: &NodeKind| matches!(kind, NodeKind::Hypothesis { .. });
-        match self.below(46) {
+        match self.below(48) {
             0 => Op::AddProblem {
                 id: ProblemId(self.new_id(next)),
                 name: self.title(),
@@ -255,6 +255,9 @@ impl Dice<'_> {
                     skipped_samples: 2,
                     via: Vec::new(),
                 }],
+                time: self.time(),
+                phases: self.one_in(2).then(Vec::new),
+                affected: self.one_in(2).then(|| vec!["Pay".to_owned()]),
             },
             23 => Op::SetEvidence {
                 id: self.node(board, |kind| matches!(kind, NodeKind::Evidence { .. })),
@@ -305,29 +308,48 @@ impl Dice<'_> {
             43 => Op::DecideProposal {
                 id: self.proposal(board),
                 accepted: false,
+                why: None,
+                position: None,
             },
             44 => {
                 let card = self.node(board, |kind| {
                     matches!(kind, NodeKind::Symptom { .. } | NodeKind::RootCause { .. })
                 });
                 let known = board.paragraphs().keys().map(|id| id.0).collect();
-                Op::WriteParagraph {
-                    id: ParagraphId(if self.one_in(2) {
-                        self.known(known)
-                    } else {
-                        self.new_id(next)
-                    }),
-                    base_seq: Seq(0),
-                    version: self.pick(&[ReportVersion::Internal, ReportVersion::Client]),
-                    section: Section::Summary,
-                    order: 0,
-                    text: self.text(),
-                    rests_on: BTreeSet::from([card]),
+                let id = if self.one_in(2) {
+                    self.known(known)
+                } else {
+                    self.new_id(next)
+                };
+                self.paragraph(id, BTreeSet::from([card]))
+            }
+            46 | 47 => {
+                let denied = |it: &&Proposal| it.status == ProposalStatus::Denied;
+                let denied = board.proposals().values().filter(denied);
+                Op::ExplainNo {
+                    id: ProposalId(self.known(denied.map(|it| it.id.0).collect())),
+                    why: (!self.one_in(3)).then_some(self.title()),
                 }
             }
             _ => Op::RemoveParagraph {
                 id: ParagraphId(self.known(board.paragraphs().keys().map(|id| id.0).collect())),
             },
+        }
+    }
+
+    /// Often with the fixed sentence as its text.
+    fn paragraph(&mut self, id: u128, rests_on: BTreeSet<NodeId>) -> Op {
+        let (text, other) = (self.text(), self.text());
+        let fixed = self.pick(&[None, Some(text.clone()), Some(text.clone()), Some(other)]);
+        Op::WriteParagraph {
+            id: ParagraphId(id),
+            base_seq: Seq(0),
+            version: self.pick(&[ReportVersion::Internal, ReportVersion::Client]),
+            section: Section::Summary,
+            order: 0,
+            text,
+            fixed,
+            rests_on,
         }
     }
 
@@ -438,11 +460,11 @@ impl Dice<'_> {
 
 const CARL: UserId = UserId(3);
 
-/// One step: a batch of changes, an acceptance, what an AI fills in, an undo or a redo.
+/// One step: a batch of changes, an acceptance, what an AI fills in, a paragraph, an undo or a redo.
 fn step(campaign: &mut Campaign, numbers: &[u16], next: &mut u128) -> Result<(), String> {
     let mut dice = Dice(numbers.iter());
     let user = dice.pick(&[ANA, ANA, BEN, CARL]);
-    let what = dice.below(12);
+    let what = dice.below(14);
     let mut actor = person(user);
     let board = campaign.board.clone();
     let action = match what {
@@ -472,6 +494,16 @@ fn step(campaign: &mut Campaign, numbers: &[u16], next: &mut u128) -> Result<(),
             let many = 1 + dice.below(2);
             let op = |_| dice.good_op(campaign, &person(user), next);
             let ops = (0..many).map(op).collect();
+            let seen = visible_to(&board, Viewer::Team(user));
+            let own = |it: &&Node| matches!(it.visibility, Visibility::Private { .. });
+            let mut own: Vec<NodeId> = seen.nodes().values().filter(own).map(|it| it.id).collect();
+            let mut seen: Vec<NodeId> = seen.nodes().keys().copied().collect();
+            // Those that others must not hear of come up often enough.
+            if !own.is_empty() && dice.one_in(2) {
+                seen = std::mem::take(&mut own);
+            }
+            let many = dice.below(4).min(seen.len());
+            let rests_on = (0..many).map(|_| dice.pick(&seen)).collect();
             Action::Do(vec![Op::Propose {
                 id: ProposalId(dice.new_id(next)),
                 base_seq: Seq(board.seq().0 - dice.below(3).min(board.seq().0 as usize) as u64),
@@ -481,7 +513,14 @@ fn step(campaign: &mut Campaign, numbers: &[u16], next: &mut u128) -> Result<(),
                     impact: "i".to_owned(),
                     if_hidden: "h".to_owned(),
                 }),
+                confidence: dice.pick(&[None, Some(Confidence::Low), Some(Confidence::High)]),
+                rests_on,
             }])
+        }
+        8 | 9 if dice.one_in(6) => {
+            actor = algorithm(Some(user));
+            let id = dice.proposal(&board);
+            Action::Do(vec![Op::WithdrawProposal { id }])
         }
         8 | 9 => {
             if dice.one_in(4) {
@@ -489,6 +528,14 @@ fn step(campaign: &mut Campaign, numbers: &[u16], next: &mut u128) -> Result<(),
             }
             let many = 1 + dice.below(2);
             Action::Accept((0..many).map(|_| dice.proposal(&board)).collect())
+        }
+        // The same few again and again, or hardly any would be written over.
+        11 => {
+            actor = dice.pick(&[person as fn(UserId) -> Actor, person, agent, |user| {
+                algorithm(Some(user))
+            }])(user);
+            let id = 1 + dice.below(2) as u128;
+            Action::Do(vec![dice.paragraph(id, BTreeSet::new())])
         }
         10 => {
             if let Some(id) = next_undo(&campaign.log, user) {
@@ -908,6 +955,48 @@ proptest! {
         });
     }
 
+    /// Follows whose paragraph it is by itself, without what the board says about it.
+    #[test]
+    fn only_a_person_changes_a_paragraph_that_a_person_edited(steps in steps()) {
+        let mut theirs = BTreeSet::<ParagraphId>::new();
+        walk(&steps, |before, after| {
+            let records = &after.log[before.log.len()..];
+            let Some(first) = records.first() else { return };
+            let [old, new] = [before, after].map(|it| it.board.paragraphs());
+            if first.batch_kind != BatchKind::Change {
+                // Undo brings back whose it was too, which this doesn't follow.
+                theirs.retain(|id| old.get(id) == new.get(id));
+                return;
+            }
+            if !matches!(first.actor, Actor::Person { .. }) {
+                for id in &theirs {
+                    assert_eq!(old.get(id), new.get(id), "{records:?}");
+                }
+            }
+            for record in records {
+                let author = match record.from_proposal {
+                    Some(id) => &after.board.proposals()[&id].actor,
+                    None => &record.actor,
+                };
+                match &record.op {
+                    Op::WriteParagraph { id, text, fixed, .. }
+                        if matches!(author, Actor::Person { .. }) =>
+                    {
+                        if fixed.as_ref() == Some(text) {
+                            theirs.remove(id);
+                        } else {
+                            theirs.insert(*id);
+                        }
+                    }
+                    Op::RemoveParagraph { id } => {
+                        theirs.remove(id);
+                    }
+                    _ => {}
+                }
+            }
+        });
+    }
+
     /// Everything one person did, all the way back and forth again.
     #[test]
     fn undoing_and_redoing_a_sequence_gives_back_the_board(steps in steps()) {
@@ -938,13 +1027,34 @@ fn the_random_batches_reach_every_op() {
     let mut done = BTreeMap::<&str, u32>::new();
     let mut kinds = BTreeMap::<&str, u32>::new();
     let mut filled = 0;
+    let mut hidden = 0;
+    let mut given_back = 0;
     for _ in 0..200 {
         let steps = steps().new_tree(&mut runner).unwrap().current();
-        for record in walk(&steps, |_, _| {}).log {
+        let campaign = walk(&steps, |_, _| {});
+        let nodes = campaign.board.nodes();
+        let proposals = campaign.board.proposals().values();
+        let named = proposals.flat_map(|it| &it.rests_on);
+        let private = |id: &&NodeId| {
+            let node = nodes.get(*id);
+            node.is_some_and(|it| matches!(it.visibility, Visibility::Private { .. }))
+        };
+        hidden += named.filter(private).count();
+        for record in campaign.log {
             *done.entry(record.op.name()).or_default() += 1;
             let agent = matches!(record.actor, Actor::Agent { .. });
             if agent && matches!(record.op, Op::EditNode { .. }) && record.from_proposal.is_none() {
                 filled += 1;
+            }
+            let edited = record.before.iter().any(|part| {
+                matches!(part, Part::Paragraph { was: Some(was), .. } if was.edited_by.is_some())
+            });
+            if let (Op::WriteParagraph { text, fixed, .. }, Actor::Person { .. }) =
+                (&record.op, &record.actor)
+                && edited
+                && fixed.as_ref() == Some(text)
+            {
+                given_back += 1;
             }
             let kind = match record.batch_kind {
                 BatchKind::Change if record.from_proposal.is_some() => "accepted",
@@ -957,7 +1067,9 @@ fn the_random_batches_reach_every_op() {
     }
     println!("{done:?} {kinds:?} {filled}");
     assert!(filled >= 50, "{filled}");
-    assert_eq!(done.len(), 32, "{done:?}");
+    assert!(hidden >= 30, "{hidden}");
+    assert!(given_back >= 5, "{given_back}");
+    assert_eq!(done.len(), 34, "{done:?}");
     assert!(done.values().all(|count| *count >= 5), "{done:?}");
     assert!(
         kinds.len() == 4 && kinds.values().all(|count| *count >= 50),

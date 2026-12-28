@@ -115,6 +115,7 @@ async fn what_only_a_person_may_do_refuses_a_token(_: PgPoolOptions, database: P
     let agent = service.authenticate_token(&token).await.unwrap();
     let wanted = Actor::Agent {
         name: "Laptop".to_owned(),
+        model: None,
         on_behalf_of: me,
     };
     assert_eq!(agent.actor(), wanted);
@@ -193,6 +194,8 @@ async fn a_public_only_token_gets_what_a_client_gets(_: PgPoolOptions, database:
             }
             // Each tool is, in `every_tool_keeps_what_is_hidden` of leaks.rs.
             ("POST", "/mcp") => {}
+            // Whoever may not upload gets "not found", see files.rs and setup.rs.
+            ("PUT", "/api/files/{id}/parts/{number}") | ("POST", "/api/files/{id}/complete") => {}
             _ => panic!("{method} {path} isn't tested with a token for public things"),
         }
     }

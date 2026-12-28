@@ -80,6 +80,10 @@ fn suggestion(board: &Board, proposal: &Proposal) -> Value {
         "reason": proposal.reason,
         "changes": proposal.ops,
         "publish_case": proposal.publish_case,
+        "how_sure": proposal.confidence,
+        "rests_on": proposal.rests_on,
+        "decided": proposal.decided,
+        "why_not": proposal.why_not,
         "out_of_date": waits && is_stale(board, proposal),
     })
 }

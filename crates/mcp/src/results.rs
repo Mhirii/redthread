@@ -150,8 +150,8 @@ pub(crate) async fn describe_run(
     Ok(answer)
 }
 
-const NOT_JUDGED: &str = "Incidents and comparisons need limits for the campaign that a person \
-                          confirmed.";
+const NOT_JUDGED: &str = "Incidents and comparisons need confirmed limits for the campaign. Set \
+                          them with set_sla.";
 
 fn signs(names: &BTreeMap<ElementId, String>, signs: &[Sign], most: usize) -> Vec<Value> {
     let signs = signs.iter().take(most);

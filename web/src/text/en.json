@@ -1623,6 +1623,7 @@
         "suggested": "suggested this",
         "accepted": "accepted it",
         "denied": "denied a suggestion about it",
+        "withdrawn": "took a suggestion about it back",
         "edited": "changed the text",
         "confirmed": "confirmed it",
         "ruled_out": "ruled it out: {reason}",
@@ -1641,7 +1642,16 @@
         "undone": "took a change back",
         "redone": "did it again",
         "ai": "AI",
-        "redthread": "Redthread"
+        "redthread": "Redthread",
+        "model": "Model: {model}",
+        "sure": {
+          "low": "Not very sure",
+          "medium": "Fairly sure",
+          "high": "Very sure"
+        },
+        "restsOn": "Because of {cards}",
+        "card": "\"{name}\"",
+        "whyNot": "Why not: {why}"
       },
       "saved": {
         "confirmed": "Confirmed",
@@ -1868,7 +1878,49 @@
       "denied": "Denied. The AI won't suggest it again.",
       "done": "All reviewed",
       "left": "Done. {count} left for later.",
-      "stale": "This has changed since the AI looked at it. You can only deny it, and ask again."
+      "stale": "This has changed since the AI looked at it. You can only deny it, and ask again.",
+      "why": {
+        "say": "Say why",
+        "title": "Why not?",
+        "label": "The reason, in one line",
+        "hint": "It goes into the card's history, for your team and for the AI.",
+        "save": "Save",
+        "cancel": "Cancel",
+        "saved": "Saved with your no",
+        "missing": "Write the reason first."
+      },
+      "changes": {
+        "none": "Nothing yet",
+        "notThere": "Not on the board yet",
+        "onBoard": "On the board",
+        "takenOff": "Taken off the board",
+        "part": "Part of \"{problem}\"",
+        "loose": "Loose, no problem",
+        "place": "Where it is now",
+        "moved": "Moved on the board",
+        "together": "Together with \"{name}\"",
+        "runs": "Seen in {runs}",
+        "noRuns": "In no run",
+        "allCounts": "Every minute counts",
+        "leftOut": "{run} is left out from {from} to {to}",
+        "time": "{from} to {to}",
+        "noTime": "No time",
+        "affected": "About {names}",
+        "otherPart": "Another part of the file",
+        "between": "Between {before} and {after}",
+        "start": "the start",
+        "now": "now",
+        "link": "\"{from}\" and \"{to}\"",
+        "apart": "Not connected",
+        "needs": "\"{from}\" depends on the answer to \"{to}\"",
+        "answers": "\"{from}\" answers \"{to}\"",
+        "supports": "\"{from}\" speaks for \"{to}\"",
+        "contradicts": "\"{from}\" speaks against \"{to}\"",
+        "about": "\"{from}\" belongs to \"{to}\"",
+        "noReport": "Not in the report yet",
+        "outOfReport": "Taken out of the report",
+        "client": "The client can see it"
+      }
     },
     "askToShow": {
       "title": "Show \"{card}\" to the client?",
@@ -1910,6 +1962,7 @@
       "yourCall": "Your call",
       "yes": "Accepted",
       "no": "Denied",
+      "withdrawn": "Taken back",
       "rest": "Accept the {count} left",
       "allAccepted": "{count} accepted",
       "whole": "See the whole board",
@@ -1934,7 +1987,10 @@
         "merge": "Merge",
         "file": "File found",
         "reminder": "Reminder",
-        "change": "Change"
+        "change": "Change",
+        "confirm": "Confirm",
+        "answer": "Answer",
+        "remove": "Remove"
       },
       "tags": {
         "idea": "New idea",
@@ -1947,6 +2003,9 @@
         "file": "+1 file",
         "reminder": "Still open",
         "change": "Change?",
+        "confirm": "Confirm?",
+        "answer": "Answer?",
+        "remove": "Remove?",
         "gone": "Gone",
         "again": "Again",
         "new": "New"

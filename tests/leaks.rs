@@ -247,6 +247,7 @@ async fn suggest(desk: &mut Desk, op: Value) {
         campaign,
         actor: Actor::Agent {
             name: "assistant".to_owned(),
+            model: None,
             on_behalf_of: user,
         },
         at: Timestamp::from_millis(jiff::Timestamp::now().as_millisecond()),
@@ -456,10 +457,70 @@ async fn nothing_unchecked_gets_public(_: PgPoolOptions, database: PgConnectOpti
     assert_eq!(first["board"]["nodes"].as_object().unwrap().len(), 1);
 }
 
+/// The tools that set something up.
+const SETS_UP: [&str; 6] = [
+    "create_project",
+    "create_campaign",
+    "create_run",
+    "set_sla",
+    "upload_file",
+    "set_file_settings",
+];
+
+/// These IDs with nothing that any of the tools above takes.
+fn setting_up(ids: &Value) -> Value {
+    let mut asked = json!({
+        "name": "", "default": {}, "path": "/notes.txt", "size": 4, "timezone": "Nowhere",
+    });
+    let all = ids.as_object().unwrap().clone();
+    asked.as_object_mut().unwrap().extend(all);
+    asked
+}
+
+/// Tools that change something. The walk asks them only for what everyone is refused.
+const WRITING: [&str; 5] = [
+    "propose_ops",
+    "add_note",
+    "restrict_visibility",
+    "request_publish",
+    "resolve_proposal",
+];
+
+/// Wrong in a way that only shows to someone who sees the card.
+fn refused_call(tool: &str, campaign: &str, card: &str) -> Value {
+    match tool {
+        "propose_ops" => json!({
+            "campaign": campaign, "position": 0, "reason": "A better title", "how_sure": "low",
+            "ops": [{ "type": "edit_node", "id": card, "title": "" }],
+        }),
+        "add_note" => json!({ "campaign": campaign, "problem": card, "text": "A note" }),
+        "restrict_visibility" => json!({
+            "campaign": campaign, "item": { "type": "problem", "id": card }, "level": "private",
+        }),
+        "request_publish" => json!({
+            "campaign": campaign, "position": 0, "item": node(card), "why": "It explains it",
+            "impact": " ", "if_hidden": "The report misses it", "how_sure": "low",
+        }),
+        "resolve_proposal" => json!({ "campaign": campaign, "proposal": card, "accept": true }),
+        _ => panic!("{tool} only reads"),
+    }
+}
+
+/// The workspace and the project of the campaign.
+async fn places(hidden: &Hidden) -> (String, String) {
+    let mut owner = hidden.desk.editor.clone();
+    let project = owner.get(&hidden.desk.campaign).await.json()["project"].clone();
+    let project = project.as_str().unwrap().to_owned();
+    let found = owner.get(&format!("/api/projects/{project}")).await.json();
+    let workspace = found["workspace"]["id"].as_str().unwrap().to_owned();
+    (workspace, project)
+}
+
 /// Every tool with everything it can be asked for. A new tool fails here until it is in this list.
 async fn every_tool(hidden: &Hidden, agent: &mut Client) -> Vec<(String, Result<String, String>)> {
     let campaign = hidden.desk.campaign.rsplit('/').next().unwrap();
     let shown = hidden.desk.run.rsplit('/').next().unwrap();
+    let (workspace, project) = places(hidden).await;
     let mut answers = Vec::new();
     for name in tool_names() {
         let asked = match name {
@@ -471,6 +532,18 @@ async fn every_tool(hidden: &Hidden, agent: &mut Client) -> Vec<(String, Result<
             "describe_run" | "list_incidents" | "compare_runs" => [hidden.run.as_str(), shown]
                 .map(|run| json!({ "run": run, "full": true }))
                 .to_vec(),
+            "get_job_status" => vec![json!({ "run": hidden.run }), json!({ "run": shown })],
+            // Nothing here may change, so they get something that is refused after the IDs.
+            _ if SETS_UP.contains(&name) => vec![setting_up(&json!({
+                "workspace": workspace, "project": project, "campaign": campaign,
+                "run": hidden.run, "file": hidden.file,
+            }))],
+            _ if WRITING.contains(&name) => {
+                let cards = [&hidden.public, &hidden.internal, &hidden.private];
+                cards
+                    .map(|card| refused_call(name, campaign, card))
+                    .to_vec()
+            }
             _ => panic!("the tool {name} isn't looked at for leaks"),
         };
         for arguments in asked {
@@ -518,8 +591,10 @@ async fn every_tool_keeps_what_is_hidden(_: PgPoolOptions, database: PgConnectOp
     for token in [&normal, &approving] {
         let answers = walk(token).await;
         for (name, answer) in &answers {
-            let own_card = name.contains(&hidden.private);
-            assert_eq!(answer.is_err(), own_card, "{name}: {answer:?}");
+            let mut changes = SETS_UP.iter().chain(&WRITING);
+            let refused =
+                name.contains(&hidden.private) || changes.any(|tool| name.starts_with(tool));
+            assert_eq!(answer.is_err(), refused, "{name}: {answer:?}");
         }
         let answers = text(&answers);
         without(&answers, OWN);
@@ -565,7 +640,19 @@ async fn every_tool_keeps_what_is_hidden(_: PgPoolOptions, database: PgConnectOp
 
     // Someone from elsewhere gets what they would for an ID that nothing has.
     let mut agent = Client::agent(server, &elsewhere);
-    let never = json!({ "campaign": new_id(), "card": new_id(), "run": new_id() });
+    let shown = hidden.desk.run.rsplit('/').next().unwrap();
+    let (workspace, project) = places(&hidden).await;
+    let known = [
+        campaign.rsplit('/').next().unwrap(),
+        &hidden.public,
+        &hidden.internal,
+        &hidden.private,
+        &hidden.run,
+        shown,
+        &hidden.file,
+        &workspace,
+        &project,
+    ];
     for (name, answer) in walk(&elsewhere).await {
         if name.starts_with("list_projects") {
             let answer = answer.unwrap();
@@ -575,8 +662,12 @@ async fn every_tool_keeps_what_is_hidden(_: PgPoolOptions, database: PgConnectOp
             );
             continue;
         }
-        let tool = name.split(' ').next().unwrap();
-        let unknown = agent.tool(tool, never.clone()).await.unwrap_err();
+        let (tool, asked) = name.split_once(' ').unwrap();
+        let never = known
+            .iter()
+            .fold(asked.to_owned(), |asked, id| asked.replace(id, &new_id()));
+        let never = serde_json::from_str(&never).unwrap();
+        let unknown = agent.tool(tool, never).await.unwrap_err();
         assert_eq!(answer, Err(unknown), "{name}");
     }
 

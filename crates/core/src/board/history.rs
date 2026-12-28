@@ -1,16 +1,18 @@
 //! What happened to one card, as one person may know it. Made from the log each time and never
 //! stored.
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 
 use super::{
-    Actor, BatchKind, Board, ItemId, Level, Link, Node, NodeId, Op, OpError, OpRecord, Proposal,
-    ProposalStatus, Subject, Verdict, Viewer, visible_to,
+    Actor, BatchKind, Board, Confidence, ItemId, Level, Link, Node, NodeId, Op, OpError, OpRecord,
+    Proposal, ProposalId, ProposalStatus, Subject, Verdict, Viewer, visible_to,
 };
 use crate::Timestamp;
 
 /// One change of a card. It never holds the change itself, which can name old values and hidden
-/// things. Only the reason for ruling it out is there, and only for the team.
+/// things. Only the reasons for ruling it out and for a no are there, and only for the team.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct HistoryEntry {
@@ -19,6 +21,15 @@ pub struct HistoryEntry {
     pub who: Actor,
     pub at: Timestamp,
     pub what: Happened,
+    /// Of a suggestion: how sure its author was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confidence: Option<Confidence>,
+    /// Of a suggestion: the cards that led to it, without saying that there are others.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub rests_on: BTreeSet<NodeId>,
+    /// Of a no.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub why_not: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -33,6 +44,8 @@ pub enum Happened {
     Accepted,
     /// Someone said no to a suggestion about it.
     Denied,
+    /// The algorithm behind a suggestion about it took it back.
+    Withdrawn,
     Edited,
     Confirmed,
     RuledOut {
@@ -86,7 +99,15 @@ impl Seen {
                 .filter(|link| link.from == card || link.to == card)
                 .cloned()
                 .collect(),
-            proposals: proposals.filter(|it| is_about(it)).cloned().collect(),
+            // What it rests on is about other cards. A change of those would show here as one of this
+            // card, also when one became private.
+            proposals: proposals
+                .filter(|it| is_about(it))
+                .map(|proposal| Proposal {
+                    rests_on: BTreeSet::new(),
+                    ..proposal.clone()
+                })
+                .collect(),
         };
         (seen.node.is_some() || !seen.proposals.is_empty()).then_some(seen)
     }
@@ -106,6 +127,8 @@ pub fn history(
     let mut board = Board::default();
     let mut seen = None;
     let mut entries: Vec<HistoryEntry> = Vec::new();
+    // The suggestion that each entry is about.
+    let mut about: Vec<Option<ProposalId>> = Vec::new();
     // The change before, if it was part of the same action.
     let mut before: Option<(&OpRecord, Happened)> = None;
     for record in records {
@@ -130,11 +153,39 @@ pub fn history(
                     who: who(record, viewer, now),
                     at: record.at,
                     what: what.clone(),
+                    confidence: None,
+                    rests_on: BTreeSet::new(),
+                    why_not: None,
+                });
+                about.push(match &record.op {
+                    Op::Propose { id, .. } | Op::DecideProposal { id, .. } => Some(*id),
+                    _ => None,
                 });
             }
             before = Some((record, what));
         }
+        for proposal in now.iter().flat_map(|now| &now.proposals) {
+            if proposal.status == ProposalStatus::Denied
+                && let Some(last) = about.iter().rposition(|id| *id == Some(proposal.id))
+            {
+                // It can be said, or undone, after the no itself.
+                entries[last].why_not.clone_from(&proposal.why_not);
+            }
+        }
         seen = now;
+    }
+    // As this person sees each suggestion now, because what it names can have become private.
+    let visible = visible_to(&board, viewer);
+    for (entry, id) in entries.iter_mut().zip(about) {
+        let proposal = id.and_then(|id| visible.proposals.get(&id));
+        match (proposal, &entry.what) {
+            (None, _) => entry.why_not = None,
+            (Some(proposal), Happened::Suggested) => {
+                entry.confidence = proposal.confidence;
+                entry.rests_on.clone_from(&proposal.rests_on);
+            }
+            _ => {}
+        }
     }
     Ok(seen.map(|_| entries))
 }
@@ -170,6 +221,9 @@ fn what_happened(
         }
         Op::DecideProposal { accepted: true, .. } => return None,
         Op::DecideProposal { .. } => Happened::Denied,
+        Op::WithdrawProposal { .. } => Happened::Withdrawn,
+        // It shows with the no.
+        Op::ExplainNo { .. } => return None,
         Op::AddNode { id, .. } if *id == card => match record.from_proposal {
             _ if viewer == Viewer::Client => Happened::Appeared,
             Some(_) => Happened::Accepted,

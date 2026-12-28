@@ -34,9 +34,14 @@ function useBackend(): Backend {
 /** Its button would take back something newer, so it goes with the next change. */
 let lastToast = () => {};
 
-function say(message: string, action?: { label: string; run: () => void }) {
+type Press = { label: string; run: () => void };
+
+function say(message: string, action?: Press, other?: Press) {
   lastToast();
-  lastToast = toast(action ? { message, actions: [action] } : { message });
+  const actions = action && other ? { actions: [action, other] as [Press, Press] } : null;
+  lastToast = toast(
+    actions ? { message, ...actions } : action ? { message, actions: [action] } : { message },
+  );
 }
 
 async function attempt(work: () => Promise<void>): Promise<boolean> {
@@ -80,6 +85,8 @@ export type Actions = {
     accepted: boolean,
     message: string,
     canUndo?: boolean,
+    /** Offers to say why, after a no. */
+    onWhy?: () => void,
   ) => Promise<boolean>;
   /** Says whether all of a Reconcile could be taken back. */
   takeBackReconcile: (message: string) => Promise<boolean>;
@@ -124,14 +131,16 @@ export function useActions(): Actions {
       } else say(whyNot(done, client.getQueryData<CampaignBoard>(key), back));
     });
   };
-  const sayDone = (message: string, canUndo: boolean) => {
+  const sayDone = (message: string, canUndo: boolean, onWhy?: () => void) => {
     const undo = {
       label: UNDO,
       run: () => {
         take("undo");
       },
     };
-    say(message, canUndo ? undo : undefined);
+    const why = onWhy && { label: text.board.review.why.say, run: onWhy };
+    if (why && canUndo) say(message, why, undo);
+    else say(message, why ?? (canUndo ? undo : undefined));
   };
   return {
     change: (ops, message, canUndo = true) =>
@@ -140,7 +149,7 @@ export function useActions(): Actions {
         show(await backend.change(ops));
         sayDone(message, canUndo);
       }),
-    decide: (proposals, accepted, message, canUndo = true) =>
+    decide: (proposals, accepted, message, canUndo = true, onWhy) =>
       attempt(async () => {
         const backend = await api();
         const denials = proposals.map((id): Op => ({
@@ -149,7 +158,7 @@ export function useActions(): Actions {
           accepted: false,
         }));
         show(await (accepted ? backend.accept(proposals) : backend.change(denials)));
-        sayDone(message, canUndo);
+        sayDone(message, canUndo, onWhy);
       }),
     takeBackReconcile: async (message) => {
       let taken = false;

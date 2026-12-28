@@ -106,7 +106,10 @@ const proposalsOf = ({ board }: CampaignBoard) =>
 const adds = (id: string) => (op: Op) => op.type === "add_node" && op.id === id;
 
 function findCard(campaign: CampaignBoard, id: string): Found | null {
-  const proposal = proposalsOf(campaign).find(({ ops }) => ops.some(adds(id))) ?? null;
+  // One that was denied or taken back no longer says what the card is.
+  const some = proposalsOf(campaign).filter(({ ops }) => ops.some(adds(id)));
+  const left = some.find(({ status }) => status === "pending" || status === "accepted");
+  const proposal = left ?? some[0] ?? null;
   const node = campaign.board.nodes[id];
   if (node) return { content: node.content, node, proposal };
   const op = proposal?.status === "pending" ? proposal.ops.find(adds(id)) : undefined;

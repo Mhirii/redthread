@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "rea
 
 import type { CampaignBoard } from "../api/board";
 import { useActions, useFollowWork } from "../board/backend";
+import { WhyNot } from "../board/WhyNot";
 import type { Choosable, ForClient, Report, Version, Written } from "../api/report";
 import type { Op } from "../generated/board/Op";
 import { fill, text } from "../text/en";
@@ -189,6 +190,7 @@ export function ReportPage(props: Props) {
   useFollowWork(campaign.board.seq);
   const [sentence, setSentence] = useState<string | null>(null);
   const [card, setCard] = useState<string | null>(null);
+  const [explaining, setExplaining] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   /** What the focus goes back to. */
   const from = useRef<HTMLElement | null>(null);
@@ -248,7 +250,10 @@ export function ReportPage(props: Props) {
     onAnswer: (proposal: string, yes: boolean, id: string, by: HTMLElement) => {
       const answer = async (more: readonly Op[]) => {
         const said = yes ? saved.public : text.board.review.denied;
-        if (!(await decide([proposal], yes, said, !yes))) return;
+        const onWhy = () => {
+          setExplaining(proposal);
+        };
+        if (!(await decide([proposal], yes, said, !yes, yes ? undefined : onWhy))) return;
         // The way to it comes along, as when someone ticks it.
         if (more.length > 0) await change(more, said, false);
         onShown();
@@ -383,6 +388,22 @@ export function ReportPage(props: Props) {
         <Empty report={report} onWrite={onWrite} />
       )}
       {dialog}
+      {explaining ? (
+        <WhyNot
+          proposal={explaining}
+          onSave={(op, message) => {
+            setExplaining(null);
+            void change([op], message);
+          }}
+          onClose={() => {
+            setExplaining(null);
+          }}
+          onClosed={() => {
+            toHeading();
+            return true;
+          }}
+        />
+      ) : null}
     </div>
   );
 }

@@ -61,6 +61,7 @@ import { useMouseWheel } from "./useWheel";
 import { usePull } from "./usePull";
 import { useWires } from "./useWires";
 import { Wires } from "./wires";
+import { WhyNot } from "./WhyNot";
 
 const words = text.board;
 
@@ -152,6 +153,8 @@ export function BoardScreen({
   const deciding = useRef(false);
   const showButton = useRef<HTMLDivElement>(null);
   const [keysOpen, setKeysOpen] = useState(false);
+  /** The suggestion that someone says why not to. */
+  const [explaining, setExplaining] = useState<string | null>(null);
   /** Files are held over the board. */
   const [hasFile, setHasFile] = useState(false);
   const [choice, setChoice] = useState<{ card: string; ways: Way[] } | null>(null);
@@ -395,6 +398,8 @@ export function BoardScreen({
     if (!fan && !linking) spreadOut(id, false);
   });
   const flyTo = ({ card }: Asked) => {
+    // Some are about no card.
+    if (!card) return;
     goTo(card);
     const box = cardWith(card)?.box;
     const bar = area.current?.querySelector(".review-bar")?.getBoundingClientRect();
@@ -412,7 +417,7 @@ export function BoardScreen({
     if (openedCard) reveal(openedCard);
   }, [openedCard]);
   // An opened card comes back to the same one.
-  const askedAt = asked ? cardWith(asked.card)?.box : null;
+  const askedAt = asked?.card ? cardWith(asked.card)?.box : null;
   // Also when new cards push it away.
   const flown = asked && askedAt ? `${asked.id} ${askedAt.x} ${askedAt.y}` : null;
   const onAsked = useEffectEvent(() => {
@@ -434,7 +439,12 @@ export function BoardScreen({
     // It was opened to decide on this one, or goes away with it.
     const closes = opened !== null && (reviewed !== null || !accepted);
     const inside = document.activeElement?.closest(".side-panel");
-    const kept = await decide([one.id], accepted, saidOf(one, accepted), !shows);
+    const onWhy = accepted
+      ? undefined
+      : () => {
+          setExplaining(one.id);
+        };
+    const kept = await decide([one.id], accepted, saidOf(one, accepted), !shows, onWhy);
     deciding.current = false;
     if (!kept) return;
     if (closes) {
@@ -556,7 +566,7 @@ export function BoardScreen({
 
   /** The keys that work from anywhere on the page. */
   const onAnyKey = useEffectEvent((event: globalThis.KeyboardEvent) => {
-    if (event.altKey || keysOpen || asking || fan || typing(event.target)) return;
+    if (event.altKey || keysOpen || asking || explaining || fan || typing(event.target)) return;
     if (event.ctrlKey || event.metaKey) {
       // A dialog that asks something comes first.
       const question = document.querySelector('[role="alertdialog"]');
@@ -967,7 +977,7 @@ export function BoardScreen({
                 later(reviewed);
               }}
               onOpen={() => {
-                open(reviewed.card, { byKey: true });
+                if (reviewed.card) open(reviewed.card, { byKey: true });
               }}
               onStop={() => {
                 stopReview();
@@ -1053,6 +1063,23 @@ export function BoardScreen({
         ) : null}
       </main>
       {dialog}
+      {explaining ? (
+        <WhyNot
+          proposal={explaining}
+          onSave={(op, message) => {
+            setExplaining(null);
+            void change([op], message);
+          }}
+          onClose={() => {
+            setExplaining(null);
+          }}
+          onClosed={() => {
+            // The message that led here is gone.
+            focusBoard();
+            return true;
+          }}
+        />
+      ) : null}
       {fan && fanned ? (
         <Fan
           key={fan.card}

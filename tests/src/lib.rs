@@ -38,7 +38,7 @@ pub const PASSWORD: &str = "correct horse battery";
 /// How long the servers under test keep a banished project.
 pub const BANISHED: SignedDuration = SignedDuration::from_hours(30 * 24);
 /// The biggest JTL the servers under test take.
-pub const JTL_LIMIT: u64 = 100 * 1024 * 1024;
+pub const JTL_LIMIT: u64 = 256 * 1024 * 1024;
 pub const CHROME: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 \
                           (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
 

@@ -69,6 +69,12 @@ Found while checking how far the work is. None of this is planned or has to be d
 
 - **Numbers of the MCP server** (`grafana/mcp.json`): nothing loads this dashboard before the local Grafana is there, so its metric names were never tried.
 - **MCP inspector** (`crates/mcp/`): the server was never tried with it, only with our own tests.
+- **A lost upload script** (`crates/mcp/src/setup.rs`): an agent can't get it again. It leaves the file out and announces a new one.
+- **A tool call sent again after a lost answer** (`crates/mcp/src/suggest.rs`): it makes a second suggestion. An agent can also ask twice to publish the same card.
+- **How sure an AI is, and what it rests on** (`web/src/board/ReviewBar.tsx`): neither shows while a suggestion is reviewed.
+- **Why someone said no** (`web/src/board/`): the reason can't be added or changed later, from the history.
+- **An open question about a script** (`web/src/board/`): the card shows neither its run nor its step in the script.
+- **A request to publish the name of a problem** (`web/src/board/`): nobody can check such a name in the app, so the request can only be denied.
 
 ## Before the first client gets a login
 
@@ -76,4 +82,7 @@ Found while checking how far the work is. None of this is planned or has to be d
 - **Preview and checks of that version** (plan 12, the client half of part 10).
 - **What an agent writes for a client** (plan 12, the client half of part 11).
 - **New routes** (`tests/leaks.rs`): they are in its list, without cases of their own for a client.
+
+- **New tools with a token for public things** (`tests/leaks.rs`): the walk over the tools doesn't try them as a client. They read through `visible_to` like the others.
+- **What the history says about an AI** (`crates/core/tests/board/`): the tests on random boards don't look at what a suggestion rests on, its model, how sure it is, and why it was denied.
 

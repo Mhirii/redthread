@@ -152,7 +152,7 @@ function onTop(campaign: CampaignBoard, change: Change): CampaignBoard {
   try {
     for (const op of change.ops) {
       const record: OpRecord = {
-        format: 3,
+        format: 5,
         campaign: "",
         seq: board.seq + 1,
         at: change.at,

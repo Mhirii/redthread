@@ -101,7 +101,12 @@ export function PanelParts() {
                   <Message who="Lena" when="Friday 14:02">
                     Is it the database?
                   </Message>
-                  <Message robot who="AI" when="Friday 14:03">
+                  <Message
+                    robot
+                    who="AI"
+                    when="Friday 14:03"
+                    facts={["Model: demo-model-2", "Fairly sure", 'Because of "Pool in use"']}
+                  >
                     It sits at 46%{" "}
                     <Source
                       number="VIII"

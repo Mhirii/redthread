@@ -129,6 +129,7 @@ fn person() -> Actor {
 fn assistant() -> Actor {
     Actor::Agent {
         name: "assistant".to_owned(),
+        model: None,
         on_behalf_of: ME,
     }
 }
@@ -387,6 +388,8 @@ impl Writer {
             ops: vec![add(id, problem, title, body, kind.clone())],
             reason: "Nothing else changed between the two runs.".to_owned(),
             publish_case: None,
+            confidence: None,
+            rests_on: BTreeSet::new(),
         };
         self.change(assistant(), Action::Do(vec![op]))?;
         if incident % 8 == 5 {
@@ -399,6 +402,8 @@ impl Writer {
         let question = NodeKind::OpenQuestion {
             impact: 60,
             answer: None,
+            run: None,
+            element: None,
         };
         let title = "Which pool size runs in production, and who may change it before Friday?";
         let body = "The test used 50.";

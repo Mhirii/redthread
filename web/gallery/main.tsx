@@ -31,7 +31,7 @@ import { toast } from "../src/ui/toast";
 import { Toaster } from "../src/ui/Toaster";
 import { NewToken, TokensBox } from "../src/ui/TokensBox";
 import { Drawings, Fanned, Files, PanelParts } from "./panel";
-import { Asking, Reconciling, Reviewing, Suggested } from "./suggestions";
+import { Asking, Reconciling, Reviewing, SayingWhy, Suggested } from "./suggestions";
 import { Adding, Bar, Cards, Problems, Said, SmallParts, Threads } from "./board";
 import { Slides, Ticking } from "./client";
 import { Deleting } from "./deletion";
@@ -364,6 +364,7 @@ function Gallery() {
       </Part>
       <Part name="Asking">
         <Asking />
+        <SayingWhy />
       </Part>
       <Part name="Reviewing">
         <Reviewing />

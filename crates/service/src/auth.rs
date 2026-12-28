@@ -41,6 +41,8 @@ enum Way {
     Token {
         id: TokenId,
         name: Arc<str>,
+        /// Which AI it is, as the agent says with its call.
+        model: Option<Arc<str>>,
         approve: bool,
         public_only: bool,
     },
@@ -79,11 +81,21 @@ impl AuthContext {
     pub fn actor(&self) -> Actor {
         match &self.way {
             Way::Browser(_) => Actor::Person { user: self.user },
-            Way::Token { name, .. } => Actor::Agent {
+            Way::Token { name, model, .. } => Actor::Agent {
                 name: name.to_string(),
+                model: model.as_deref().map(str::to_owned),
                 on_behalf_of: self.user,
             },
         }
+    }
+
+    /// The same, with the model that an agent says it is. It changes nothing for a person.
+    #[must_use]
+    pub fn with_model(mut self, says: Option<String>) -> Self {
+        if let Way::Token { model, .. } = &mut self.way {
+            *model = says.map(Into::into);
+        }
+        self
     }
 
     /// What someone with this role may do here. A token for public things only makes everyone a
@@ -209,6 +221,7 @@ impl Service {
             way: Way::Token {
                 id: found.id,
                 name: found.name.into(),
+                model: None,
                 approve: found.approve,
                 public_only: found.public_only,
             },

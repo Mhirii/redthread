@@ -183,8 +183,8 @@ export function PanelHistory({ campaign, card }: { campaign: CampaignBoard; card
   if (events.length === 0) return <p className="text-ink-muted">{words.history.none}</p>;
   return (
     <ul aria-label={words.history.title}>
-      {events.map(({ id, who, robot, at, what }) => (
-        <Message key={id} icon who={who} robot={robot} when={when.format(at)}>
+      {events.map(({ id, who, robot, at, what, facts }) => (
+        <Message key={id} icon who={who} robot={robot} when={when.format(at)} facts={facts}>
           {what}
         </Message>
       ))}
