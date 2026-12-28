@@ -5,9 +5,10 @@ use std::fmt::Write;
 use std::fs::File;
 use std::io::Cursor;
 
-use redthread_analysis::{Resources, Run, RunWriter};
+use redthread_analysis::{Resources, Run, RunWriter, read_slas};
 use redthread_core::{
-    AnalysisResult, Cascades, Clue, Confidence, GroupedBy, SampleKind, SampleOf, Seen,
+    AnalysisResult, Cascades, Clue, Confidence, GroupedBy, Ratio, SampleKind, SampleOf, Seen,
+    SharedBy,
 };
 use redthread_ingest::Limits;
 use redthread_ingest::jmx;
@@ -15,8 +16,12 @@ use redthread_ingest::jtl::Settings;
 use redthread_script::{Dependencies, Script};
 use redthread_testgen::{Scenario, Trouble, generate, troubled};
 
-/// Without limits, and without a script when there is none.
 async fn result(jmx: &[u8], results: &[u8]) -> AnalysisResult {
+    result_of(jmx, &[results], None).await
+}
+
+/// Without a script when there is none.
+async fn result_of(jmx: &[u8], results: &[&[u8]], slas: Option<&str>) -> AnalysisResult {
     let (jmx, grouped_by) = if jmx.is_empty() {
         let nothing: &[u8] = b"<jmeterTestPlan><hashTree/></jmeterTestPlan>";
         (nothing, GroupedBy::Label)
@@ -30,8 +35,10 @@ async fn result(jmx: &[u8], results: &[u8]) -> AnalysisResult {
     let dependencies = Dependencies::new(&script);
     let mut writer = RunWriter::new(&script, &dependencies, create("rows"), create("needs"))
         .expect("the files are begun");
-    let file = writer.add(Cursor::new(results), &Settings::default());
-    file.expect("the results are read");
+    for one in results {
+        let file = writer.add(Cursor::new(one), &Settings::default());
+        file.expect("the results are read");
+    }
     writer.finish().expect("the files are written");
     let (rows, resources) = (folder.path().join("rows"), Resources::default());
     let run = Run::new(&script, &rows, folder.path(), &resources).await;
@@ -41,7 +48,8 @@ async fn result(jmx: &[u8], results: &[u8]) -> AnalysisResult {
         attributed: Vec::new(),
         skipped: Vec::new(),
     };
-    let result = run.result(&script, grouped_by, &nothing, None, None, &[]);
+    let slas = slas.map(|slas| read_slas(slas).expect("the limits are read"));
+    let result = run.result(&script, grouped_by, &nothing, slas.as_ref(), None, &[]);
     result.await.expect("the result")
 }
 
@@ -81,16 +89,16 @@ async fn a_ceiling_is_a_hidden_limit() {
                 },
             confidence: Confidence::Medium,
         },
-    ] = found.clues[..]
+    ] = &found.clues[..]
     else {
         panic!("not one clue: {:?}", found.clues);
     };
-    let (seen, simulated) = (throughput as f64 / 1_000.0, last_throughput(&results));
+    let (seen, simulated) = (*throughput as f64 / 1_000.0, last_throughput(&results));
     assert!(
         (seen / simulated - 1.0).abs() < 0.1,
         "{seen} instead of {simulated}"
     );
-    assert_eq!((users, most_users), (40, 60));
+    assert_eq!((*users, *most_users), (40, 60));
 }
 
 #[tokio::test]
@@ -106,9 +114,76 @@ async fn slower_or_paced_steps_are_no_hidden_limit() {
         Scenario::PoolSaturation,
     ] {
         let data = generate(scenario, 1).expect("a scenario");
-        let found = result(&data.script, &data.results).await;
+        let results = [data.results.as_slice()];
+        let found = result_of(&data.script, &results, Some(data.slas)).await;
         assert_eq!(found.clues, [], "{scenario:?}");
     }
+}
+
+/// Where the slow ones came from, and in percent how many of them and of all did.
+fn shared(found: &AnalysisResult) -> (&SharedBy, Confidence, u32, u32) {
+    let [clue] = &found.clues[..] else {
+        panic!("not one clue: {:?}", found.clues);
+    };
+    let Seen::Shared {
+        by,
+        among_them,
+        among_all,
+        failed: false,
+        ..
+    } = &clue.seen
+    else {
+        panic!("another clue: {clue:?}");
+    };
+    let percent = |ratio: &Ratio| ratio.millionths() / 10_000;
+    (by, clue.confidence, percent(among_them), percent(among_all))
+}
+
+#[tokio::test]
+async fn a_slow_load_generator_is_named() {
+    let (script, results) = troubled(Trouble::SlowGenerator, 1).expect("a run");
+    let found = result(&script, &results).await;
+    let (by, confidence, among_them, among_all) = shared(&found);
+    let name = "load-a".to_owned();
+    assert_eq!(*by, SharedBy::LoadGenerator { name });
+    assert_eq!(confidence, Confidence::High);
+    assert!(among_them >= 95, "{among_them}%");
+    assert!((40..=50).contains(&among_all), "{among_all}%");
+
+    // The same as a file of each, in which nothing says whose it is.
+    let text = String::from_utf8(results).expect("a text");
+    let (header, rows) = text.split_once('\n').expect("a header");
+    let file = |own: &str, other: &str| {
+        let own_rows = rows.lines().filter(|row| !row.contains(other));
+        let rows: String = own_rows.map(|row| row.replace(own, "") + "\n").collect();
+        format!("{header}\n{rows}").into_bytes()
+    };
+    let (slow, fast) = (file("load-a-", "load-b-"), file("load-b-", "load-a-"));
+    let found = result_of(&script, &[&fast, &slow], None).await;
+    let (by, confidence, ..) = shared(&found);
+    assert_eq!(*by, SharedBy::File { number: 2 });
+    assert_eq!(confidence, Confidence::High);
+}
+
+#[tokio::test]
+async fn a_few_slow_users_are_named() {
+    let (script, results) = troubled(Trouble::SlowUsers, 1).expect("a run");
+    // With limits, the same ones also stand out in the time of incidents. That isn't said again.
+    let slas = generate(Scenario::CleanRun, 1).expect("a scenario").slas;
+    let found = result_of(&script, &[&results], Some(slas)).await;
+    let (by, confidence, among_them, among_all) = shared(&found);
+    let SharedBy::Users { names } = by else {
+        panic!("not users: {by:?}");
+    };
+    assert_eq!(
+        *names,
+        [1, 2, 3].map(|user| format!("TG_01 - Shoppers 1-{user}"))
+    );
+    assert_eq!(confidence, Confidence::Medium);
+    assert!(
+        among_them >= 60 && among_all <= 10,
+        "{among_them}% of {among_all}%"
+    );
 }
 
 /// One user more every 10 s up to 50, who then stay for 5 minutes. Each second, `answers` says how
@@ -147,16 +222,19 @@ async fn a_ramp_up_shows_a_hidden_limit_too() {
         }),
     )
     .await;
-    let [clue] = full.clues[..] else {
+    let [clue] = &full.clues[..] else {
         panic!("not one clue: {:?}", full.clues);
     };
     let Seen::HiddenLimit {
         throughput,
         most_users,
         ..
-    } = clue.seen;
-    assert!((19_000..=21_000).contains(&throughput), "{throughput}");
-    assert!(most_users >= 48, "{most_users}");
+    } = &clue.seen
+    else {
+        panic!("another clue: {clue:?}");
+    };
+    assert!((19_000..=21_000).contains(throughput), "{throughput}");
+    assert!(*most_users >= 48, "{most_users}");
     let free = result(&[], &ramp_up(|users| (users, 100))).await;
     assert_eq!(free.clues, []);
 }
@@ -209,4 +287,34 @@ async fn without_its_columns_there_is_no_time_split() {
         let file = file.into_inner().expect("the file");
         assert_eq!(result(&data.script, &file).await.time_split, []);
     }
+}
+
+/// Ten minutes of 20 users, one of whom needs so many milliseconds. The others need 100 to 104.
+fn one_user_with(elapsed: u64) -> Vec<u8> {
+    let mut results =
+        "timeStamp,elapsed,label,responseMessage,threadName,success,allThreads,grpThreads\n"
+            .to_owned();
+    for number in 0..12_000_u64 {
+        let start = 1_772_528_400_000 + number * 50;
+        let user = number % 20 + 1;
+        let elapsed = if user == 7 {
+            elapsed
+        } else {
+            100 + number / 20 % 5
+        };
+        writeln!(
+            results,
+            "{start},{elapsed},Search,OK,Group 1-{user},true,20,20"
+        )
+        .expect("a text takes any text");
+    }
+    results.into_bytes()
+}
+
+#[tokio::test]
+async fn only_users_who_are_really_slower_are_named() {
+    let found = result(&[], &one_user_with(300)).await;
+    let names = vec!["Group 1-7".to_owned()];
+    assert_eq!(*shared(&found).0, SharedBy::Users { names });
+    assert_eq!(result(&[], &one_user_with(110)).await.clues, []);
 }

@@ -73,6 +73,22 @@ const NOTICED: AnalysisResult = {
       seen: { type: "hidden_limit", throughput: 9_620, users: 800, most_users: 1_500 },
       confidence: "medium",
     },
+    ...[
+      { type: "load_generator" as const, name: "load-a" },
+      { type: "file" as const, number: 1 },
+      { type: "users" as const, names: ["Shoppers 1-1", "Shoppers 1-2", "Shoppers 1-3"] },
+    ].map((by) => ({
+      seen: {
+        type: "shared" as const,
+        by,
+        of: { element: "post" },
+        window: stressResult.phases[0]?.phase.window ?? { start: 0, end: 0 },
+        failed: by.type === "file",
+        among_them: 940_000,
+        among_all: 480_000,
+      },
+      confidence: by.type === "users" ? ("medium" as const) : ("high" as const),
+    })),
   ],
   time_split: [
     { of: { element: "post" }, samples: 5_000, connecting: 0, waiting: 380, receiving: 20 },
@@ -169,7 +185,7 @@ export function Results() {
         limits={result ? <SlaBars result={result} /> : null}
         {...(state === "moved" ? { edges: MOVED } : {})}
       >
-        {result ? <CluesBox clues={result.clues} /> : null}
+        {result ? <CluesBox result={result} files={files} /> : null}
         {result ? <TimeSplit result={result} /> : null}
         {result && state === "metrics" ? (
           <MetricsBox result={result} curves={METRICS} files={files} />

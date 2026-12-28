@@ -669,6 +669,23 @@
         "title": "Stops at about {count} requests per second, from about {users} users",
         "detail": "With {users} users there were hardly more, and each one only waited longer. Something may be full.",
         "against": "The load generator can be the limit too. Check its CPU, or repeat with a second one."
+      },
+      "shared": {
+        "slow": "{share} of the slow ones came from {place}, but only {all} of all",
+        "failed": "{share} of the failed ones came from {place}, but only {all} of all",
+        "detail": "{request}, from {start} to {end}.",
+        "places": {
+          "load_generator": "load generator {name}",
+          "file": "the file {name}",
+          "user": "the user {names}",
+          "users": "the users {names}"
+        },
+        "sameName": "{name}, number {number} of the results",
+        "against": {
+          "load_generator": "Does this load generator run the same scenario, from the same network?",
+          "file": "Does this file come from the same scenario, from the same network?",
+          "users": "Do these users have other test data?"
+        }
       }
     },
     "split": {

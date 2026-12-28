@@ -18,6 +18,7 @@ mod rows;
 mod run;
 mod scenarios;
 mod series;
+mod shares;
 mod slas;
 mod stored;
 mod stretches;

@@ -117,6 +117,7 @@ pub(crate) struct Row {
 
 pub(crate) struct Thread {
     pub group: usize,
+    pub number: u32,
     pub start: Timestamp,
     /// The thread group's end, or later when its last sample was still running then.
     pub stop: Timestamp,
@@ -178,6 +179,7 @@ pub(crate) fn run(
             let mut rows = worker.rows;
             run.threads.push(Thread {
                 group: group_index,
+                number,
                 start,
                 stop: last.map_or(end, |last| end.max(last)),
             });

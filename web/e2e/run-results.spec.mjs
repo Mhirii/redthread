@@ -260,6 +260,18 @@ test("more users who only wait longer are worth a look", async ({ page, email })
   await expectAccessible(page);
 });
 
+test("a slow load generator is named without any limits", async ({ page, email }) => {
+  await openRun(page, email);
+  const files = [file("slow-generator", "results.jtl"), file("slow-generator", "script.jmx")];
+  await choose(page, ...files);
+  const { shared, title } = words.clues;
+  const box = page.getByRole("region", { name: title });
+  await expect(box.getByRole("listitem")).toHaveCount(1, WORKED_OUT);
+  await expect(box).toContainText(/\d+% of the slow ones came from load generator load-a/u);
+  await expect(box).toContainText(text.board.panel.history.sure.high);
+  await expect(box).toContainText(shared.against.load_generator);
+});
+
 test("the page says that a run is analyzed and that limits are missing, and shows the rest without a reload", async ({
   page,
   email,

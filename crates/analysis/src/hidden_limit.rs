@@ -245,7 +245,10 @@ mod tests {
         hidden_limit(loads).map(|clue| {
             let Seen::HiddenLimit {
                 throughput, users, ..
-            } = clue.seen;
+            } = clue.seen
+            else {
+                panic!("another clue");
+            };
             (throughput, users)
         })
     }

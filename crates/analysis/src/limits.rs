@@ -86,3 +86,13 @@ pub(crate) const FULL_END: f64 = 0.95;
 /// Requests whose time is split, and in percent how many of the samples have to say it.
 pub(crate) const SPLIT: usize = 5;
 pub(crate) const SPLIT_SAMPLES: u64 = 95;
+
+/// What the slow ones share: so many of them come from one place, so much more than its share of
+/// all, and that in both halves of the time.
+pub(crate) const SHARE: f64 = 0.6;
+pub(crate) const SHARE_POINTS: f64 = 0.3;
+pub(crate) const SHARE_SAMPLES: u64 = 50;
+/// The slow ones are also slower than the rest on average, by so many times and by [`SLOWER`].
+pub(crate) const SHARE_TIMES: f64 = 1.2;
+pub(crate) const SHARE_INCIDENTS: usize = 10;
+pub(crate) const SHARE_USERS: usize = 3;

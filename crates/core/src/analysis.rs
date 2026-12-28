@@ -377,14 +377,14 @@ pub struct AnalysisResult {
 }
 
 /// Something in a run that is worth a look.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Clue {
     pub seen: Seen,
     pub confidence: Confidence,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Seen {
@@ -395,6 +395,34 @@ pub enum Seen {
         /// It already was as high with so many.
         users: u64,
         most_users: u64,
+    },
+    /// Most of the slow or failed ones of a request came from the same place.
+    Shared {
+        by: SharedBy,
+        of: SampleOf,
+        window: TimeWindow,
+        /// They failed. Otherwise they were slow.
+        failed: bool,
+        /// How many of them came from there, and how many of all.
+        among_them: Ratio,
+        among_all: Ratio,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum SharedBy {
+    LoadGenerator {
+        name: String,
+    },
+    /// The first results file of the run is 1.
+    File {
+        number: u32,
+    },
+    /// The names of their threads.
+    Users {
+        names: Vec<String>,
     },
 }
 

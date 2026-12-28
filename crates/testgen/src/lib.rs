@@ -59,6 +59,11 @@ pub enum Trouble {
     Paced,
     /// The list of items takes a second longer after its first byte.
     LargeAnswers,
+    /// The clean run from two load generators, and what the first one sends takes three times as
+    /// long.
+    SlowGenerator,
+    /// The clean run, with three shoppers for whom everything takes three times as long.
+    SlowUsers,
 }
 
 /// Changes to [`Scenario::LoginCascade`]. The default changes nothing.
@@ -294,6 +299,19 @@ pub fn troubled(trouble: Trouble, seed: u64) -> Result<(Vec<u8>, Vec<u8>), Error
             let faults = vec![always(&items, Effect::Lingers { extra })];
             (script::thread_groups(Twist::default()), faults)
         }
+        // `Fault::threads` takes the first ones.
+        Trouble::SlowGenerator | Trouble::SlowUsers => {
+            let threads = if trouble == Trouble::SlowUsers { 3 } else { 15 };
+            let slow = Fault {
+                threads: Some(threads),
+                ..always(SHOPPERS, Effect::Takes { percent: 300 })
+            };
+            (script::thread_groups(Twist::default()), vec![slow])
+        }
+    };
+    let variant = Variant {
+        second_from: (trouble == Trouble::SlowGenerator).then_some(16),
+        ..Variant::default()
     };
     let simulated = Simulated {
         run: simulate::run(&groups, begin, seed, &faults)?,
@@ -306,7 +324,7 @@ pub fn troubled(trouble: Trouble, seed: u64) -> Result<(Vec<u8>, Vec<u8>), Error
     };
     Ok((
         jmx::write(&simulated.groups)?,
-        variant::write(&simulated, &Variant::default())?,
+        variant::write(&simulated, &variant)?,
     ))
 }
 
