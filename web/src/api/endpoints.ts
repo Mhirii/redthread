@@ -17,6 +17,7 @@ import type { NewUpload } from "../generated/NewUpload";
 import type { Project } from "../generated/Project";
 import type { ReadSla } from "../generated/ReadSla";
 import type { Run } from "../generated/Run";
+import type { RunAnalysis } from "../generated/RunAnalysis";
 import type { RunFile } from "../generated/RunFile";
 import type { RunWithFiles } from "../generated/RunWithFiles";
 import type { ScriptResults } from "../generated/script/ScriptResults";
@@ -76,6 +77,8 @@ export function createApi(client: Client) {
     run: async (id: string) => read<RunWithFiles>(await client("GET", `/api/runs/${of(id)}`)),
     createRun: async (campaign: string, body: DescribeRun) =>
       read<Run>(await client("POST", `/api/campaigns/${of(campaign)}/runs`, body)),
+    analysis: async (run: string) =>
+      read<RunAnalysis>(await client("GET", `/api/runs/${of(run)}/analysis`)),
     describeRun: (id: string, body: DescribeRun) => client("PUT", `/api/runs/${of(id)}`, body),
     script: async (run: string) =>
       whole(await read<ScriptResults>(await client("GET", `/api/runs/${of(run)}/script`))),

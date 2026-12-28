@@ -185,8 +185,10 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 
 - `RunChart` draws users, response time, hits and errors. Each has one colour everywhere. It is SVG, stretched to its room, and its colours are the tokens.
 - One moment of the chart is a slider, so the arrow keys and the mouse both say its values. That doesn't go through React.
-- The edges of the phases are a slider too, on top of the chart. A phase's numbers are averages of the very points that are drawn. The server will send them for real runs, because percentiles can't be averaged.
-- Until the server has results, only the demo shows this page: `/demo/checkout/new-run`. The page of a real run shows none of it.
+- The edges of the phases are a slider too, on top of the chart. They can only be moved on the demo so far.
+- `RunResults` shows the numbers, the phases and the limits, on the page of a real run and on the demo, `/demo/checkout/new-run`. The pages around it stay apart, because only one has real files.
+- Figures and verdicts come from the server. The browser never averages a percentile and never judges. The demo has no server, so its made-up run works them out itself, in the same type.
+- The page asks every 2 seconds while a run is analyzed. Until then it shows the last result, and says what is still missing: the analysis, the limits, or a script. Without a script no limit is checked, and the page says that too.
 
 **The report**
 

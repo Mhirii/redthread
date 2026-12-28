@@ -54,6 +54,7 @@ Try hard first, then fail clearly.
 **Analysis of a run**
 
 - One job per run, after its files are read and its script is matched, and again whenever one of these changes. It stores the rows as Parquet, then phases, figures, and users and p90 for every 10 s of the main action: the one that breaks its limit most, or else the user action with the most samples.
+- The result also says how each element is called, and how many failures of each go back to a request outside it or to an outage.
 - With confirmed SLAs, the result also has the verdict and the incidents with their consequences. Without them, it stops after the figures.
 - What starts it again, in the same transaction as the change:
 

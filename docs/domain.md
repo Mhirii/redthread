@@ -374,6 +374,7 @@ pub struct Figures {
     pub kind: SampleKind,
     pub samples: u64,
     pub failures: u64,
+    pub consequences: u64, // go back to a request outside the element, or to an outage
     pub total: Millis,  // all response times added up
     pub length: Millis, // how long the test ran in this part
     pub percentiles: BTreeMap<Percentile, Millis>,
@@ -413,6 +414,13 @@ pub struct MainAction { pub of: SampleOf, pub kind: SampleKind, pub points: Vec<
 /// A run against the limits of its campaign.
 pub struct Judged { pub verdicts: SlaVerdicts, pub detected: Detected }
 
+/// An element that the result is about.
+pub struct NamedElement {
+    pub id: ElementId,
+    pub names: Vec<String>, // from the thread group down
+    pub is_transaction: bool, // a user action in no other one, or a request in none
+}
+
 /// What the analysis of a run stores in S3 and the page shows.
 pub struct AnalysisResult {
     pub grouped_by: GroupedBy,
@@ -421,6 +429,7 @@ pub struct AnalysisResult {
     pub figures: Vec<Figures>, // of the whole run
     pub main: Option<MainAction>,
     pub judged: Option<Judged>, // `None` until a person confirmed the limits
+    pub elements: Vec<NamedElement>, // what has figures or limits, in the order of the script
 }
 
 /// A time in which nearly everything failed.

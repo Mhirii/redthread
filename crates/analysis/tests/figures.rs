@@ -270,6 +270,7 @@ fn throughput_is_per_second_of_the_part_that_ran() {
         kind: SampleKind::Request,
         samples: 30,
         failures: 0,
+        consequences: 0,
         total: Millis(0),
         length: Millis(4_000),
         percentiles: BTreeMap::new(),

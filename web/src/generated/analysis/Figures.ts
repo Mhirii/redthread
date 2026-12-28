@@ -13,6 +13,11 @@ export type Figures = { of: SampleOf, kind: SampleKind,
  */
 samples: number, failures: number, 
 /**
+ * The failures that go back to a request outside this element, or to an outage. Only the
+ * result of a run says it.
+ */
+consequences: number, 
+/**
  * All response times added up.
  */
 total: Millis, 

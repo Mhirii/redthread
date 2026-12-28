@@ -1,49 +1,103 @@
-import type { Action } from "../api/results";
 import { amountText } from "../board/amounts";
-import type { Slas } from "../generated/analysis/Slas";
+import type { AnalysisResult } from "../generated/analysis/AnalysisResult";
 import { fill, text } from "../text/en";
-import { amount } from "../text/size";
+import { counted } from "../text/when";
+import { measuredText, shareText, timeOfLimit } from "./against";
 import { Bars } from "./Bars";
-import { against } from "./measured";
+import {
+  actionsOf,
+  isP90,
+  type MeasuredAction,
+  phaseNames,
+  shareOf,
+  withoutConsequences,
+} from "./readResult";
 
 const words = text.results.sla;
-const time = (millis: number) => amountText({ type: "time", millis });
-const percent = (share: number) => amountText({ type: "share", ratio: share * 1_000_000 });
-/** Both in seconds, so that they can be compared at a glance. */
-const seconds = (millis: number, digits: number) => amount(Number((millis / 1000).toFixed(digits)));
-function inSeconds(value: number, limit: number) {
-  const same = seconds(value, 1) === seconds(limit, 1) && value !== limit;
-  const digits = same ? 2 : 1;
-  return fill(words.of, { value: seconds(value, digits), limit: seconds(limit, digits) });
+
+/** The bar shows the p90, so everything else that is wrong is said beside the name. */
+function besides({ figures, verdicts }: MeasuredAction, phases: readonly string[]): string[] {
+  if (verdicts.some(({ run }) => run.outcome === "too_few")) {
+    return [counted(words.tooFew, figures.samples)];
+  }
+  const errors = verdicts.find(({ limit }) => "error_rate" in limit);
+  const said = verdicts
+    .filter(
+      ({ limit, run }) => run.outcome === "broken" && !isP90(limit) && !("error_rate" in limit),
+    )
+    .map(({ limit, run }) => measuredText(limit, run));
+  // What failed is said even when it is allowed.
+  if (figures.failures > 0) {
+    said.push(
+      errors
+        ? measuredText(errors.limit, errors.run)
+        : fill(words.brokenFailed, {
+            failed: shareText(shareOf(figures.failures, figures), { limit: null, isOver: false }),
+          }),
+    );
+    const left = withoutConsequences(figures);
+    if (left !== null) {
+      said.push(fill(words.left, { failed: shareText(left, { limit: null, isOver: false }) }));
+    }
+  }
+  // Limits that hold for the whole run, but not in one of its phases.
+  for (const { limit, run, phases: checks } of verdicts) {
+    for (const [place, check] of checks.entries()) {
+      if (run.outcome !== "broken" && check?.outcome === "broken") {
+        const measured = measuredText(limit, check);
+        said.push(fill(words.inPhase, { measured, phase: phases[place] ?? "" }));
+      }
+    }
+  }
+  return said;
 }
 
-/** The p90 of each action, and whether it is over a limit. */
-export function SlaBars({ actions, sla }: { actions: readonly Action[]; sla: Slas }) {
-  const longest = Math.max(1, ...actions.map(({ p90 }) => p90));
+const p90Of = ({ figures }: MeasuredAction) => figures.percentiles[90] ?? 0;
+
+/** The p90 of each action, and whether the server found it over a limit. */
+export function SlaBars({ result }: { result: AnalysisResult }) {
+  const actions = actionsOf(result);
+  const longest = Math.max(1, ...actions.map(p90Of));
+  const phases = phaseNames(result.phases).map(({ short }) => short);
+  const verdicts = result.judged?.verdicts;
+  const never = result.elements.filter(({ id }) => verdicts?.without_samples.includes(id));
+  // Without a script, no limit is checked, whatever its name is.
+  const unknown = result.grouped_by === "script" ? (verdicts?.unknown ?? []) : [];
+  const hasOthers =
+    result.grouped_by === "script" && result.figures.some(({ of }) => "label" in of);
   return (
-    <Bars
-      label={words.actions}
-      overWords={words.over}
-      bars={actions.map((action) => {
-        const { limits, broken, over } = against(action, sla);
-        // The bar shows the p90, so another broken limit is said beside the name.
-        const others = [
-          action.name,
-          ...(broken.includes("average")
-            ? [fill(words.brokenAverage, { average: time(action.average) })]
-            : []),
-          ...(broken.includes("failed")
-            ? [fill(words.brokenFailed, { failed: percent(action.failed) })]
-            : []),
-        ];
-        return {
-          id: action.name,
-          name: broken.includes("p90") ? action.name : others.join(", "),
-          value: limits.p90 === null ? time(action.p90) : inSeconds(action.p90, limits.p90),
-          share: action.p90 / longest,
-          over,
-        };
-      })}
-    />
+    <>
+      <Bars
+        label={result.grouped_by === "label" ? words.labels : words.actions}
+        overWords={words.over}
+        bars={actions.map((action) => {
+          const p90 = p90Of(action);
+          const verdict = action.verdicts.find((one) => isP90(one.limit));
+          const limit =
+            verdict && "percentile" in verdict.limit ? verdict.limit.percentile[1] : null;
+          return {
+            id: action.id,
+            name: [action.name, ...besides(action, phases)].join(", "),
+            value:
+              limit === null
+                ? amountText({ type: "time", millis: p90 })
+                : timeOfLimit(p90, limit, verdict?.run.outcome === "broken"),
+            share: p90 / longest,
+            over: action.verdicts.some(({ run }) => run.outcome === "broken"),
+          };
+        })}
+      />
+      {hasOthers ? <p className="text-sm text-ink-muted">{words.noStep}</p> : null}
+      {never.map(({ id, names }) => (
+        <p key={id} className="text-sm wrap-anywhere text-ink-muted">
+          {fill(words.neverRan, { name: names.join(" > ") })}
+        </p>
+      ))}
+      {unknown.map((name) => (
+        <p key={name} className="text-sm wrap-anywhere text-ink-muted">
+          {fill(words.unknown, { name })}
+        </p>
+      ))}
+    </>
   );
 }

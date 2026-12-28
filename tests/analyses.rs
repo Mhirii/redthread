@@ -719,6 +719,43 @@ async fn every_scenario_gives_its_broken_limits_and_incidents(
         let found = result(&mut desk).await;
         let paths = paths(&mut desk).await;
         let expected: Expected = serde_json::from_str(data.expected).unwrap();
+        for one in &found.elements {
+            assert_eq!(one.names.join(" > "), paths[&one.id]);
+        }
+        let consequences = |figures: &[Figures]| -> BTreeMap<String, u64> {
+            let figures = figures.iter().filter(|one| one.consequences > 0);
+            let named = figures.filter_map(|one| match &one.of {
+                SampleOf::Element(id) => Some((paths[id].clone(), one.consequences)),
+                SampleOf::Label(_) => None,
+            });
+            named.collect()
+        };
+        let whole = consequences(&found.figures);
+        let mut parts: BTreeMap<String, u64> = BTreeMap::new();
+        for phase in &found.phases {
+            for (name, failures) in consequences(&phase.figures) {
+                *parts.entry(name).or_default() += failures;
+            }
+        }
+        assert_eq!(whole, parts, "{scenario:?}");
+        for expected in &expected.incidents {
+            for one in &expected.consequences {
+                assert!(
+                    whole.contains_key(&one.element),
+                    "{scenario:?}: {}",
+                    one.element
+                );
+            }
+            if expected.symptom.is_some() {
+                for one in &expected.failed_containers {
+                    assert!(
+                        !whole.contains_key(&one.element),
+                        "{scenario:?}: {}",
+                        one.element
+                    );
+                }
+            }
+        }
         let judged = found.judged.unwrap();
 
         let verdicts = judged.verdicts.verdicts.iter();

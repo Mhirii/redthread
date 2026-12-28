@@ -1,29 +1,26 @@
 import { useMutation } from "@tanstack/react-query";
 import { type ReactNode, useRef, useState } from "react";
 
-import { amountText } from "../board/amounts";
 import type { Limits } from "../generated/analysis/Limits";
 import type { Slas } from "../generated/analysis/Slas";
 import type { ReadSla } from "../generated/ReadSla";
 import { fill, text } from "../text/en";
+import { exactShare, exactTime } from "./against";
 import { boxLook } from "./box";
 import { Button } from "./Button";
 import { ErrorNotice } from "./Notice";
 import { SlaForm } from "./SlaForm";
 
 const words = text.results.sla;
-const time = (millis: number) => amountText({ type: "time", millis });
 
 /** Empty without a limit. */
 function allowed({ average, percentiles, error_rate: failed }: Limits): string {
   return [
-    ...(average === null ? [] : [fill(words.allowed.average, { limit: time(average) })]),
+    ...(average === null ? [] : [fill(words.allowed.average, { limit: exactTime(average) })]),
     ...Object.entries(percentiles).map(([percent, millis]) =>
-      fill(words.allowed.percentile, { percent, limit: time(millis) }),
+      fill(words.allowed.percentile, { percent, limit: exactTime(millis) }),
     ),
-    ...(failed === null
-      ? []
-      : [fill(words.allowed.failed, { limit: amountText({ type: "share", ratio: failed }) })]),
+    ...(failed === null ? [] : [fill(words.allowed.failed, { limit: exactShare(failed) })]),
   ].join(", ");
 }
 

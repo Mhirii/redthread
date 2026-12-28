@@ -1,18 +1,21 @@
 //! Everything that is shown about a run, put together.
 
+use std::collections::{HashMap, HashSet};
+
 use redthread_core::{
-    Amount, AnalysisResult, Cascades, ElementId, Figures, GroupedBy, Judged, Limit, MainAction,
-    MeasuredPhase, Outcome, Percentile, SampleKind, SampleOf, SlaVerdict, SlaVerdicts, Slas,
-    TimePoint, Timestamp,
+    Amount, AnalysisResult, Attributed, Cascades, Cause, ElementId, Figures, GroupedBy, Judged,
+    Limit, MainAction, MeasuredPhase, NamedElement, Outcome, Percentile, SampleKind, SampleOf,
+    ScriptElement, SlaVerdict, SlaVerdicts, Slas, TimePoint, TimeWindow, Timestamp,
 };
 use redthread_script::Script;
 
-use crate::run::{BUCKET, down_to_bucket};
+use crate::run::{BUCKET, down_to_bucket, up_to_bucket};
+use crate::slas::inside_actions;
 use crate::{DefaultMethod, Error, Method, Run};
 
 /// The version of our calculation. It grows with every change that can give other rows or another
 /// result for the same files.
-pub const CALCULATION: i32 = 2;
+pub const CALCULATION: i32 = 3;
 
 const PERCENTILES: [Percentile; 2] = [Percentile::P90, Percentile::P95];
 
@@ -27,16 +30,14 @@ impl Run {
         slas: Option<&Slas>,
     ) -> Result<AnalysisResult, Error> {
         let found = self.phases(script).await?;
+        let from_outside = from_outside(script, cascades);
         let mut phases = Vec::new();
         for &phase in &found.phases {
-            let figures = DefaultMethod.figures(self, phase.window, &PERCENTILES);
-            phases.push(MeasuredPhase {
-                phase,
-                figures: figures.await?,
-            });
+            let figures = self.all_figures(phase.window, &from_outside).await?;
+            phases.push(MeasuredPhase { phase, figures });
         }
         let figures = match self.span() {
-            Some(span) => DefaultMethod.figures(self, span, &PERCENTILES).await?,
+            Some(span) => self.all_figures(span, &from_outside).await?,
             None => Vec::new(),
         };
         let judged = match slas {
@@ -61,11 +62,36 @@ impl Run {
         Ok(AnalysisResult {
             grouped_by,
             source: found.source,
+            elements: elements(script, &figures, judged.as_ref()),
             phases,
             figures,
             main,
             judged,
         })
+    }
+
+    /// With the failures that go back to another one.
+    async fn all_figures(
+        &self,
+        part: TimeWindow,
+        from_outside: &[Attributed],
+    ) -> Result<Vec<Figures>, Error> {
+        let mut figures = DefaultMethod.figures(self, part, &PERCENTILES).await?;
+        // The same buckets as those of the figures.
+        let start = down_to_bucket(part.start().as_millis());
+        let end = up_to_bucket(part.end().as_millis());
+        let mut consequences: HashMap<ElementId, u64> = HashMap::new();
+        for one in from_outside {
+            if (start..end).contains(&one.at.as_millis()) {
+                *consequences.entry(one.element).or_default() += one.failures;
+            }
+        }
+        for one in &mut figures {
+            if let SampleOf::Element(element) = &one.of {
+                one.consequences = consequences.get(element).copied().unwrap_or(0);
+            }
+        }
+        Ok(figures)
     }
 
     async fn main(&self, main: &Figures) -> Result<MainAction, Error> {
@@ -89,6 +115,52 @@ impl Run {
             points,
         })
     }
+}
+
+/// Without the failures of a user action that go back to a request in it.
+fn from_outside(script: &Script, cascades: &Cascades) -> Vec<Attributed> {
+    let mut known: HashMap<(ElementId, ElementId), bool> = HashMap::new();
+    let mut is_from_outside = |one: &Attributed| match one.cause {
+        Cause::Request(request) => *known
+            .entry((request, one.element))
+            .or_insert_with(|| !script.is_inside(request, one.element)),
+        Cause::Outage(_) => true,
+    };
+    let attributed = cascades.attributed.iter().copied();
+    attributed.filter(|one| is_from_outside(one)).collect()
+}
+
+/// Everything that has figures or limits, in the order of the script.
+fn elements(script: &Script, figures: &[Figures], judged: Option<&Judged>) -> Vec<NamedElement> {
+    let mut wanted: HashSet<ElementId> = HashSet::new();
+    for one in figures {
+        if let SampleOf::Element(element) = &one.of {
+            wanted.insert(*element);
+        }
+    }
+    if let Some(judged) = judged {
+        wanted.extend(&judged.verdicts.without_samples);
+    }
+    let all = script.elements.iter();
+    let by_id: HashMap<ElementId, &ScriptElement> = all.map(|one| (one.id, one)).collect();
+    let inside = inside_actions(script);
+    let wanted = script
+        .elements
+        .iter()
+        .filter(|one| wanted.contains(&one.id));
+    wanted
+        .map(|one| {
+            let around = |one: &&ScriptElement| by_id.get(&one.parent?).copied();
+            let up = std::iter::successors(Some(one), around);
+            let mut names: Vec<String> = up.map(|one| one.name.clone()).collect();
+            names.reverse();
+            NamedElement {
+                id: one.id,
+                names,
+                is_transaction: !inside.contains(&one.id),
+            }
+        })
+        .collect()
 }
 
 /// What breaks its limit for the whole run most, if anything does.

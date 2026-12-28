@@ -210,15 +210,10 @@ fn check(limit: Limit, figures: &Figures) -> LimitCheck {
 /// actions, and for requests outside any. An override also reaches what is inside, but then only
 /// its own limits count.
 pub(crate) fn covered(script: &Script, slas: &Slas) -> Vec<(ElementId, Limits)> {
-    let mut inside: HashSet<ElementId> = HashSet::new();
+    let inside = inside_actions(script);
     let mut covered = Vec::new();
-    // What is around an element comes before it.
     for (at, one) in script.elements.iter().enumerate() {
-        let is_inside = one.parent.is_some_and(|parent| inside.contains(&parent));
-        let is_action = matches!(one.kind, ElementKind::Transaction { .. });
-        if is_inside || is_action {
-            inside.insert(one.id);
-        }
+        let is_inside = inside.contains(&one.id);
         if !one.enabled || !script.has_rows(at) {
             continue;
         }
@@ -233,6 +228,23 @@ pub(crate) fn covered(script: &Script, slas: &Slas) -> Vec<(ElementId, Limits)> 
     }
     covered.retain(|(_, limits)| !limits.list().is_empty());
     covered
+}
+
+/// Everything that is in a user action.
+pub(crate) fn inside_actions(script: &Script) -> HashSet<ElementId> {
+    let mut inside = HashSet::new();
+    let mut around = HashSet::new();
+    // What is around an element comes before it.
+    for one in &script.elements {
+        let is_inside = one.parent.is_some_and(|parent| around.contains(&parent));
+        if is_inside {
+            inside.insert(one.id);
+        }
+        if is_inside || matches!(one.kind, ElementKind::Transaction { .. }) {
+            around.insert(one.id);
+        }
+    }
+    inside
 }
 
 fn unknown(script: &Script, slas: &Slas) -> Vec<String> {

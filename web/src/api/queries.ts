@@ -4,6 +4,7 @@ import { type Demo, fakeApi, fakeReport } from "./fake";
 import { ApiFailure } from "./client";
 import { api } from "./index";
 import type { Version } from "./report";
+import type { RunAnalysis } from "../generated/RunAnalysis";
 import type { RunWithFiles } from "../generated/RunWithFiles";
 import { PROGRESS_ASKS } from "../theme/times";
 
@@ -80,6 +81,19 @@ export const runQuery = (id: string) =>
     queryKey: ["runs", id],
     queryFn: async () => api.run(id),
     refetchInterval: ({ state }) => (isMoving(state.data) ? PROGRESS_ASKS : false),
+  });
+
+const isWorkedOut = (analysis: RunAnalysis | undefined) =>
+  analysis?.state === "waiting" || analysis?.state === "reading";
+
+/** What a run measured. Its key begins like that of the run, so what changes the run asks for both
+ *  again. So does the choice of a script, and until then there is nothing to ask for. */
+export const analysisQuery = (run: string, waitsForScript = false) =>
+  queryOptions({
+    queryKey: ["runs", run, "analysis"],
+    queryFn: async () => api.analysis(run),
+    refetchInterval: ({ state }) =>
+      !waitsForScript && isWorkedOut(state.data) ? PROGRESS_ASKS : false,
   });
 
 /** The script of a run with its results. Only asked for when it is up to date. */

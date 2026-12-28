@@ -1,24 +1,7 @@
-/* What a run measured, as the page of a read run shows it. Written by hand until the server has it.
-   Times are in milliseconds, and shares go from 0 to 1. */
+/* The made-up run of the demo. What it measured has the type that the server sends for real ones.
+   Times are in milliseconds. */
+import type { AnalysisResult } from "../generated/analysis/AnalysisResult";
 import type { Slas } from "../generated/analysis/Slas";
-
-export type Action = {
-  name: string;
-  average: number;
-  p90: number;
-  failed: number;
-};
-
-export type PhaseKind = "ramp_up" | "steady" | "ramp_down";
-
-/** The same moments for every line. */
-export type Points = {
-  /** Since the start of the run. */
-  at: readonly number[];
-  users: readonly number[];
-  p90: readonly number[];
-  failed: readonly number[];
-};
 
 export type Difference = { sign: "better" | "changed" | "careful"; title: string; why: string };
 
@@ -40,18 +23,14 @@ type Answer = {
 /** What a file didn't say, and the other way to read it. */
 export type Guess = Answer & { other?: Answer };
 
-export type RunResults = {
+export type DemoRun = {
   name: string;
   start: number;
   lasts: number;
-  requests: number;
-  /** The action whose response time is drawn. */
-  main: string;
-  points: Points;
-  phases: readonly PhaseKind[];
   /** Where one phase ends and the next one starts, as guessed. */
   edges: readonly number[];
-  actions: readonly Action[];
+  /** Stands in for the server, which doesn't know this run. */
+  analyze: (sla: Slas | null, edges: readonly number[]) => AnalysisResult;
   files: readonly ReadFile[];
   /** Nothing to compare the first run of a campaign with, and no SLA yet. */
   compared: { run: string; differences: readonly Difference[] } | null;

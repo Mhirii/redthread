@@ -1,18 +1,20 @@
 import { useState } from "react";
 
-import { newRun } from "../src/api/fake/newRun";
+import { measured, newRun } from "../src/api/fake/newRun";
 import type { ReadSla } from "../src/generated/ReadSla";
 import type { Slas as Rules } from "../src/generated/analysis/Slas";
 import { Choice } from "../src/ui/Choice";
-import { PhasesBox } from "../src/ui/PhasesBox";
+import { AnalysisState } from "../src/ui/AnalysisState";
 import { RunChart } from "../src/ui/RunChart";
+import { RunResults } from "../src/ui/RunResults";
 import { type PastRun, RunTimeline } from "../src/ui/RunTimeline";
 import { SlaBars } from "../src/ui/SlaBars";
 import { SlaBox } from "../src/ui/SlaBox";
 import { Stats } from "../src/ui/Stats";
+import { labelResult, stressResult } from "./madeResult";
 
 const run = newRun(false);
-const { at, users, p90, failed } = run.points;
+const { at, users, p90, failed } = measured();
 const start = run.start;
 const DAY = 86_400_000;
 
@@ -49,9 +51,41 @@ export const Charts = () => (
       ]}
       parts={[{ from: 2_400_000, to: 3_000_000, name: "left out", tint: "muted" }]}
     />
-    <PhasesBox run={run} sla={run.sla} />
   </>
 );
+
+const ANALYSES = [
+  { value: "done", name: "Judged", analysis: { state: "read", result: stressResult } },
+  {
+    value: "limits",
+    name: "Without limits",
+    analysis: { state: "read", result: { ...stressResult, judged: null } },
+  },
+  { value: "labels", name: "Without a script", analysis: { state: "read", result: labelResult } },
+  { value: "working", name: "Analyzing", analysis: { state: "reading", result: null } },
+  { value: "again", name: "Again", analysis: { state: "waiting", result: stressResult } },
+  { value: "refused", name: "Refused", analysis: { state: "refused", result: null } },
+  { value: "failed", name: "Failed", analysis: { state: "failed", result: stressResult } },
+] as const;
+
+/** The results of a real run in one state at a time, because they have the same headings. */
+export function Results() {
+  const [state, setState] = useState("done");
+  const analysis = ANALYSES.find(({ value }) => value === state)?.analysis ?? ANALYSES[0].analysis;
+  const { result } = analysis;
+  return (
+    <>
+      <Choice label="State of the analysis" options={ANALYSES} chosen={state} onChoose={setState} />
+      <AnalysisState
+        analysis={analysis}
+        hasLimits={state !== "limits"}
+        waitsForScript={false}
+        hasResults
+      />
+      <RunResults result={result} limits={result ? <SlaBars result={result} /> : null} />
+    </>
+  );
+}
 
 const STATES = [
   { value: "known", name: "Known" },
@@ -89,7 +123,7 @@ export function Slas() {
         onRead={async () => Promise.resolve(REFUSED)}
         {...(state === "last" ? { last: LAST } : {})}
       >
-        {sla ? <SlaBars actions={run.actions} sla={sla} /> : null}
+        {sla ? <SlaBars result={run.analyze(sla, run.edges)} /> : null}
       </SlaBox>
     </>
   );

@@ -116,7 +116,7 @@ async function main() {
     if (interrupted) return 1;
     const scenarios = path.join(folder, "scenarios");
     const generator = ["run", "--release", "--locked", "--package", "redthread-testgen", "--"];
-    for (const one of ["clean-run", "login-cascade"]) {
+    for (const one of ["clean-run", "login-cascade", "load-only"]) {
       await must("cargo", [...generator, one, "--out", path.join(scenarios, one)]);
     }
     await createDatabase(database);

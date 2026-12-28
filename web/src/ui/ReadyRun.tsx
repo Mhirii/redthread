@@ -1,21 +1,17 @@
 import { type ReactNode, useState } from "react";
 
-import type { Difference, Guess, RunResults } from "../api/results";
-import { amountText } from "../board/amounts";
+import type { DemoRun, Difference, Guess } from "../api/results";
 import type { Slas } from "../generated/analysis/Slas";
 import { fill, text } from "../text/en";
-import { amount } from "../text/size";
 import { day, hour } from "../text/when";
 import { boxLook } from "./box";
 import { Button } from "./Button";
 import { List, ListRow } from "./List";
-import { overIn } from "./measured";
 import { PageTitle } from "./PageTitle";
-import { PhasesBox } from "./PhasesBox";
 import { type Decision, ReadRunFiles } from "./ReadRunFiles";
+import { RunResults } from "./RunResults";
 import { SlaBars } from "./SlaBars";
 import { SlaBox } from "./SlaBox";
-import { Stats } from "./Stats";
 import { useKeptFocus } from "./useKeptFocus";
 
 const words = text.results;
@@ -82,7 +78,7 @@ function Guesses({ guesses }: { guesses: readonly Guess[] }) {
 }
 
 type Props = {
-  run: RunResults;
+  run: DemoRun;
   /** Links at the end of the title. */
   end: ReactNode;
   onPut: () => void;
@@ -92,15 +88,13 @@ type Props = {
 export function ReadyRun({ run, end, onPut }: Props) {
   useKeptFocus();
   const [sla, setSla] = useState<Slas | null>(run.sla);
+  const [moved, setMoved] = useState<readonly number[] | null>(null);
   const [decided, setDecided] = useState<ReadonlyMap<string, Decision>>(new Map());
   const [removed, setRemoved] = useState<readonly string[]>([]);
-  const { name, start, lasts, points, actions, compared } = run;
+  const { name, start, lasts, compared } = run;
   const files = run.files.filter((file) => !removed.includes(file.name));
   const undecided = files.find((file) => file.wrong === "broken" && !decided.has(file.name));
-  const failed = points.failed.reduce((sum, share) => sum + share, 0) / points.failed.length;
-  const over = sla
-    ? fill(words.stats.overOf, { over: amount(overIn(actions, sla)), all: amount(actions.length) })
-    : words.stats.noSla;
+  const result = run.analyze(sla, moved ?? run.edges);
   const when = fill(words.when, {
     day: day(start),
     start: hour(start),
@@ -110,11 +104,6 @@ export function ReadyRun({ run, end, onPut }: Props) {
     if (undecided) return fill(words.put.decide, { name: undecided.name });
     return sla ? words.put.ready : words.put.sla;
   };
-  const slaBox = (
-    <SlaBox sla={sla} onChange={setSla}>
-      {sla ? <SlaBars actions={actions} sla={sla} /> : null}
-    </SlaBox>
-  );
   return (
     <div className="flex min-h-dvh flex-col">
       <main className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-6 p-6 pb-8">
@@ -144,24 +133,25 @@ export function ReadyRun({ run, end, onPut }: Props) {
             />
           </div>
           <div className="flex min-w-0 flex-col gap-6 lg:col-span-3">
-            <section aria-label={words.numbers} className={boxLook}>
-              <Stats
-                stats={[
-                  { value: amount(run.requests), name: words.stats.requests },
-                  { value: amount(Math.max(...points.users)), name: words.stats.users },
-                  {
-                    value: amountText({ type: "share", ratio: failed * 1_000_000 }),
-                    name: words.stats.failed,
-                  },
-                  { value: over, name: words.stats.over },
-                ]}
-              />
-            </section>
-            {/* Without an SLA nothing can be judged, so the first run asks for it first. */}
-            {run.sla ? null : slaBox}
-            <PhasesBox run={run} sla={sla} />
-            {compared ? <Differences {...compared} /> : null}
-            {run.sla ? slaBox : null}
+            <RunResults
+              result={result}
+              limits={
+                <SlaBox sla={sla} onChange={setSla}>
+                  {sla ? <SlaBars result={result} /> : null}
+                </SlaBox>
+              }
+              // The first run asks for it first.
+              limitsFirst={run.sla === null}
+              edges={{
+                areMoved: moved !== null,
+                onMove: setMoved,
+                onBack: () => {
+                  setMoved(null);
+                },
+              }}
+            >
+              {compared ? <Differences {...compared} /> : null}
+            </RunResults>
             <Guesses guesses={run.guesses} />
           </div>
         </div>

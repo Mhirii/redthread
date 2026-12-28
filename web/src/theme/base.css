@@ -126,3 +126,9 @@
   scrollbar-width: none;
   mask-image: linear-gradient(to right, black calc(100% - 24px), transparent);
 }
+/* A name, a bar and its value. The widest value sets the room for all of them, so that the bars can be
+   compared. */
+@utility bar-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+}

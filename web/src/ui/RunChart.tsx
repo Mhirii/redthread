@@ -20,8 +20,8 @@ export type ChartLine = {
   what: keyof typeof LOOKS;
   name: string;
   side: "left" | "right";
-  /** Response times are in milliseconds. */
-  values: readonly number[];
+  /** Response times are in milliseconds. Null when nothing was measured. */
+  values: readonly (number | null)[];
 };
 
 /** A phase, or a time that is left out of the numbers. */
@@ -49,20 +49,30 @@ const QUARTERS = [0, 0.25, 0.5, 0.75, 1];
 const HALVES = [0, 0.5, 1];
 
 const whole = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
-const written = (what: ChartLine["what"], value: number) =>
-  what === "time" ? amountText({ type: "time", millis: value }) : whole.format(value);
+function written(what: ChartLine["what"], value: number | null) {
+  if (value === null) return words.none;
+  return what === "time" ? amountText({ type: "time", millis: value }) : whole.format(value);
+}
 
 const share = (part: number, all: number) => `${((part / all) * 100).toFixed(2)}%`;
-/** Less than one of something in a second is close to none, and looks like it. */
+/** Less than one of something in a second is close to none, and looks like it. Files that lie weeks
+ *  apart have more values than one call can take. */
 const mostOf = ({ what, values }: ChartLine) =>
-  roundUp(Math.max(what === "time" ? 0 : 1, ...values));
+  roundUp(
+    values.reduce<number>((most, value) => Math.max(most, value ?? 0), what === "time" ? 0 : 1),
+  );
 
 function pathOf({ values }: ChartLine, at: readonly number[], lasts: number, most: number) {
-  const places = values.map((value, index) => {
+  const places = values.flatMap((value, index) => {
+    // The line goes on to the next value, or rare ones wouldn't show at all.
+    if (value === null) return [];
     const x = (((at[index] ?? 0) / lasts) * WIDTH).toFixed(1);
-    return `${x} ${(HEIGHT - (value / most) * HEIGHT).toFixed(2)}`;
+    return [{ x, y: (HEIGHT - (value / most) * HEIGHT).toFixed(2) }];
   });
-  return places.length > 0 ? `M${places.join("L")}` : "";
+  const [first] = places;
+  if (!first) return null;
+  const line = `M${places.map(({ x, y }) => `${x} ${y}`).join("L")}`;
+  return { line, area: `${line}V${HEIGHT}H${first.x}Z` };
 }
 
 function Axis({ line }: { line: ChartLine }) {
@@ -95,7 +105,7 @@ export function RunChart({ label, start, lasts, at, lines, parts, still, childre
   const last = Math.max(0, at.length - 1);
   const says = (place: number) => [
     moment(start + (at[place] ?? 0)),
-    ...lines.map(({ what, values }) => written(what, values[place] ?? 0)),
+    ...lines.map(({ what, values }) => written(what, values[place] ?? null)),
   ];
   const inWords = (place: number) => {
     const [time = "", ...values] = says(place);
@@ -137,7 +147,7 @@ export function RunChart({ label, start, lasts, at, lines, parts, still, childre
             <div aria-hidden="true" className="relative h-8 text-sm font-semibold">
               {parts?.map(({ from, to, name }) => (
                 <span
-                  key={name}
+                  key={from}
                   // A name without enough room goes to the second line, which is cut off.
                   className="absolute flex h-5 flex-wrap justify-center overflow-hidden"
                   style={{ left: share(from, lasts), width: share(to - from, lasts) }}
@@ -156,9 +166,9 @@ export function RunChart({ label, start, lasts, at, lines, parts, still, childre
                 look(null);
               }}
             >
-              {parts?.map(({ from, to, name, tint }) => (
+              {parts?.map(({ from, to, tint }) => (
                 <div
-                  key={name}
+                  key={from}
                   className={`absolute inset-y-0 opacity-15 ${TINTS[tint]}`}
                   style={{ left: share(from, lasts), width: share(to - from, lasts) }}
                 />
@@ -179,16 +189,14 @@ export function RunChart({ label, start, lasts, at, lines, parts, still, childre
                 ))}
                 {lines.map((line) => {
                   const path = pathOf(line, at, lasts, mostOf(line));
+                  if (!path) return null;
                   return (
                     <g key={line.what} className={LOOKS[line.what].stroke}>
-                      {line.what === "users" && path ? (
-                        <path
-                          d={`${path}V${HEIGHT}H0Z`}
-                          className="fill-hypothesis stroke-none opacity-10"
-                        />
+                      {line.what === "users" ? (
+                        <path d={path.area} className="fill-hypothesis stroke-none opacity-10" />
                       ) : null}
                       <path
-                        d={path}
+                        d={path.line}
                         strokeWidth={line.what === "hits" ? 1.5 : 2}
                         strokeLinejoin="round"
                         vectorEffect="non-scaling-stroke"

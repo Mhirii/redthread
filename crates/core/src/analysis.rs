@@ -72,6 +72,10 @@ pub struct Figures {
     /// Never 0.
     pub samples: u64,
     pub failures: u64,
+    /// The failures that go back to a request outside this element, or to an outage. Only the
+    /// result of a run says it.
+    #[serde(default)]
+    pub consequences: u64,
     /// All response times added up.
     pub total: Millis,
     /// How long the test ran in this part.
@@ -195,6 +199,17 @@ pub struct Judged {
     pub detected: Detected,
 }
 
+/// An element of the script that a result is about.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct NamedElement {
+    pub id: ElementId,
+    /// From the thread group down to its own.
+    pub names: Vec<String>,
+    /// A user action that is in no other one, or a request in none.
+    pub is_transaction: bool,
+}
+
 /// What the analysis of a run shows. It is stored, so a new field needs a default for older ones.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -210,6 +225,9 @@ pub struct AnalysisResult {
     pub main: Option<MainAction>,
     /// `None` until a person confirmed the limits.
     pub judged: Option<Judged>,
+    /// What has figures or limits, in the order of the script.
+    #[serde(default)]
+    pub elements: Vec<NamedElement>,
 }
 
 /// A time in which nearly everything failed, so nothing says that one request took others along.

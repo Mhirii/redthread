@@ -284,8 +284,21 @@ One session: 1 to 10. Two sessions: the second takes 5 while the first builds 1 
 | The hourly job leaves alone a run without a JTL and one that failed | `the_hourly_job_finds_old_and_missing_analyses` |
 | The main action (section 2) | `the_main_action_breaks_its_limit_most` |
 
+**Section 4, the run page.** The browser tests are in `web/e2e/run-results.spec.mjs`. They are written but have not run yet, so nothing is ticked.
+
+| Done when | Tests |
+|---|---|
+| Login cascade and a test with three steps, against their expected files | "a login cascade shows the numbers of its expected file", "a test with three steps shows each of them" |
+| Analyzing, limits missing, failed, and the rest without a reload | "the page says that a run is analyzed and that limits are missing, and shows the rest without a reload", "an analysis that failed keeps the numbers from before", "results that can't be read give no numbers, and the page says so", and `web/src/ui/readResult.test.tsx` |
+| No script, so no limit is checked | "without a script the page says that no limit was checked, until there is one" |
+| A choice between two scripts, and results that are left out | "the numbers come after the choice of a script", "leaving out the only results says so" |
+| Rounding, limits that only a phase breaks, too few samples | `web/src/ui/against.test.ts` and `web/src/ui/readResult.test.tsx` |
+| Accessibility, and the demo | `expectAccessible` in each of these, "every state of RunResults is accessible" in `web/e2e/components.spec.mjs`, and `web/e2e/ready-run.spec.mjs` |
+| Names, and failures that go back to another element, in the result | `every_scenario_gives_its_broken_limits_and_incidents` in `tests/analyses.rs` |
+
 ## Noticed, not done
 
 - **A killed worker leaves its folder** `redthread-analysis-…` in `TEMP_FOLDER`. In a container it goes away with the container.
 - **What a given-up analysis wrote to S3** stays until something changes in its run.
 - **A YAML file with a limit of 0 ms** fills the form, which then asks for a number above 0.
+- **Rows that don't say whether they are a request or a user action** count as requests on the run page. When they are user actions, their requests count twice.

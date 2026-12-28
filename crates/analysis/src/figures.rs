@@ -208,6 +208,7 @@ impl Counted {
             kind: self.kind,
             samples: self.samples,
             failures: self.failures,
+            consequences: 0,
             total: Millis(self.total),
             length,
         }

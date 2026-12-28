@@ -1,5 +1,14 @@
 /* The limits of a campaign: typed, read from a file, and taken over by the next campaign. */
-import { button, expect, expectAccessible, heading, openRun, test, text } from "./fixtures.mjs";
+import {
+  button,
+  expect,
+  expectAccessible,
+  fillFrom,
+  heading,
+  openRun,
+  test,
+  text,
+} from "./fixtures.mjs";
 import { fill } from "../src/text/en.ts";
 
 const words = text.results.sla;
@@ -9,13 +18,6 @@ const yaml = (lines) => ({
   mimeType: "text/plain",
   buffer: Buffer.from(`${lines.join("\n")}\n`),
 });
-
-/** Picks a file as someone would, because the files of the run are chosen on the same page. */
-async function fillFrom(page, file) {
-  const picker = page.waitForEvent("filechooser");
-  await button(page, words.file).click();
-  await (await picker).setFiles([file]);
-}
 
 test("limits come from a file, and count for the next campaign after one click", async ({
   page,

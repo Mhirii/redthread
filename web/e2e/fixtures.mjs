@@ -141,6 +141,14 @@ export const jtl = (name, lines) => ({
 export const choose = (page, ...files) =>
   page.locator("input[type=file][multiple]").setInputFiles(files);
 
+/** Fills in the limits from a YAML file. Picks it as someone would, because the files of the run are
+ *  chosen on the same page. */
+export async function fillFrom(page, file) {
+  const picker = page.waitForEvent("filechooser");
+  await button(page, text.results.sla.file).click();
+  await (await picker).setFiles([file]);
+}
+
 /** Lands on a run without files. */
 export async function openRun(page, email) {
   const workspace = `Team ${randomUUID()}`;

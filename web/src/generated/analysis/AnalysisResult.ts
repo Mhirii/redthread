@@ -4,6 +4,7 @@ import type { GroupedBy } from "./GroupedBy";
 import type { Judged } from "./Judged";
 import type { MainAction } from "./MainAction";
 import type { MeasuredPhase } from "./MeasuredPhase";
+import type { NamedElement } from "./NamedElement";
 import type { PhaseSource } from "./PhaseSource";
 
 /**
@@ -29,4 +30,8 @@ main: MainAction | null,
 /**
  * `None` until a person confirmed the limits.
  */
-judged: Judged | null, };
+judged: Judged | null, 
+/**
+ * What has figures or limits, in the order of the script.
+ */
+elements: Array<NamedElement>, };
