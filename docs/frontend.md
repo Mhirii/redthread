@@ -175,6 +175,13 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 - `/demo/checkout` and `/demo/incidents` show made-up boards from a backend inside the browser, linked from the projects and the sessions page. The first is the one in the drawings. The second has forty problems and long names. Both need a login, and nothing on them is saved.
 - That backend applies changes by the rules of `core`. A test runs both on the same changes, made by `core`, and compares every step.
 
+**A run that is read**
+
+- `RunChart` draws users, response time, hits and errors. Each has one colour everywhere. It is SVG, stretched to its room, and its colours are the tokens.
+- One moment of the chart is a slider, so the arrow keys and the mouse both say its values. That doesn't go through React.
+- The edges of the phases are a slider too, on top of the chart. A phase's numbers are averages of the very points that are drawn. The server will send them for real runs, because percentiles can't be averaged.
+- Until the server has results, only the demo shows this page: `/demo/checkout/new-run`. The page of a real run shows none of it.
+
 ## Keyboard and accessibility
 
 - Everything works without a mouse. The board is one Tab stop, and the arrow keys move inside it. [KEYBOARD.md](../design/KEYBOARD.md) lists the keys, where the focus goes and what a screen reader hears. It leaves out redo, which is Ctrl+Shift+Z.
@@ -196,7 +203,7 @@ Locked. This exact set was built together and run in Chromium, with 200 cards on
 | Client state | Zustand | 5.1 |
 | Styling | Tailwind CSS, with our tokens as CSS variables | 4.3 |
 | Dialogs, menus, tooltips | Base UI: accessible and unstyled, so the theme is ours | 1.10 |
-| Charts | uPlot | 1.6 |
+| Charts | Plain SVG. uPlot once a chart has too many points for it | none, 1.6 |
 | Long lists and the script tree | TanStack Virtual | 3.15 |
 | Markdown preview | react-markdown | 10.1 |
 | Lint and format | Oxlint (type-aware) and Oxfmt | 1.99, 0.84 |

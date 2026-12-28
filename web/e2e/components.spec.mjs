@@ -19,7 +19,7 @@ test("no state has an accessibility problem", async ({ page }) => {
 });
 
 test("every state of what is asked, reviewed and reconciled is accessible", async ({ page }) => {
-  for (const name of ["Asking", "Reviewing", "Reconcile"]) {
+  for (const name of ["Asking", "Reviewing", "Reconcile", "SlaBox"]) {
     const states = part(page, name).getByRole("group").first().getByRole("button");
     // oxlint-disable-next-line no-await-in-loop -- one state shows at a time
     for (const state of await states.all()) {

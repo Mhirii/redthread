@@ -8,6 +8,18 @@ import { PROGRESS_ASKS } from "../theme/times";
 
 export const sessionsQuery = queryOptions({ queryKey: ["sessions"], queryFn: api.sessions });
 
+/** The made-up run, as the first one of its campaign or as a later one. */
+export const newRunQuery = (first: boolean) =>
+  queryOptions({
+    queryKey: ["demo", "new-run", first],
+    queryFn: async () => {
+      // As for the demo boards.
+      await api.sessions();
+      const { newRun } = await import("./fake/newRun");
+      return newRun(first);
+    },
+  });
+
 export const demoQuery = (demo: Demo) =>
   queryOptions({
     queryKey: ["demo", demo],

@@ -1,0 +1,85 @@
+import { useState } from "react";
+
+import type { Sla } from "../src/api/results";
+import { newRun } from "../src/api/fake/newRun";
+import { Choice } from "../src/ui/Choice";
+import { PhasesBox } from "../src/ui/PhasesBox";
+import { RunChart } from "../src/ui/RunChart";
+import { type PastRun, RunTimeline } from "../src/ui/RunTimeline";
+import { SlaBox } from "../src/ui/SlaBox";
+import { Stats } from "../src/ui/Stats";
+
+const run = newRun(false);
+const { at, users, p90, failed } = run.points;
+const start = run.start;
+const DAY = 86_400_000;
+
+const past: PastRun[] = [
+  { id: "1", name: "Baseline", start: start - 7 * DAY, load: "50 users", over: 0 },
+  { id: "2", name: "Average 1", start: start - 6 * DAY, load: "400 users", over: 0 },
+  { id: "3", name: "Average 2", start: start - 5 * DAY, load: "800 users", over: 2 },
+  { id: "4", name: "Stress", start: start - 4 * DAY, load: "1,500 users", over: 5 },
+  { id: "5", name: "Endurance", start: start - 2 * DAY, load: "400 users, 8 h", over: 0 },
+  { id: "6", name: "Stress 2", start, load: "1,500 users", over: null },
+];
+
+/** A chart with every line, and with a time that is left out of the numbers. */
+export const Charts = () => (
+  <>
+    <Stats
+      stats={[
+        { value: "3,214,880", name: "requests" },
+        { value: "1,500", name: "users at most" },
+        { value: "0.3%", name: "failed" },
+      ]}
+    />
+    <RunTimeline runs={past} />
+    <RunChart
+      label="Users, response time, hits and errors from 14:00 to 15:00"
+      start={start}
+      lasts={run.lasts}
+      at={at}
+      lines={[
+        { what: "time", name: "Average response time", side: "left", values: p90 },
+        { what: "hits", name: "Hits", side: "left", values: users.map((count) => count * 0.6) },
+        { what: "users", name: "Users", side: "right", values: users },
+        { what: "errors", name: "Errors", side: "right", values: failed.map((one) => one * 900) },
+      ]}
+      parts={[{ from: 2_400_000, to: 3_000_000, name: "left out", tint: "muted" }]}
+    />
+    <PhasesBox run={run} sla={run.sla} />
+  </>
+);
+
+const STATES = [
+  { value: "known", name: "Known" },
+  { value: "first", name: "First run" },
+  { value: "last", name: "From the last campaign" },
+];
+const LAST = { campaign: "Checkout Q2", sla: { average: 800, p90: 1_500, failed: 0.005 } };
+
+/** The SLA in one state at a time, because their fields have the same names. */
+export function Slas() {
+  const [state, setState] = useState("known");
+  const [sla, setSla] = useState<Sla | null>(run.sla);
+  return (
+    <>
+      <Choice
+        label="State of the SLA"
+        options={STATES}
+        chosen={state}
+        onChoose={(next) => {
+          setState(next);
+          setSla(next === "known" ? run.sla : null);
+        }}
+      />
+      <SlaBox
+        key={state}
+        sla={sla}
+        actions={run.actions}
+        onChange={setSla}
+        {...(state === "last" ? { last: LAST } : {})}
+      />
+    </>
+  );
+}

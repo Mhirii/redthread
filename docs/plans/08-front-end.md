@@ -206,10 +206,10 @@ The first run of a campaign asks once for the SLAs, because `pipeline.md` requir
 
 Done when:
 
-- [ ] Empty and ready match their screenshots, and reading matches the prototype, which has no screenshot of it.
-- [ ] A broken file says what is wrong and offers a way on.
-- [ ] Phases can be moved by keyboard, and the results follow.
-- [ ] The averages in the chart and the table match.
+- [x] Empty and ready match their screenshots, and reading matches the prototype, which has no screenshot of it.
+- [x] A broken file says what is wrong and offers a way on.
+- [x] Phases can be moved by keyboard, and the results follow.
+- [x] The averages in the chart and the table match.
 
 ### 9. Report, internal version
 
@@ -266,7 +266,7 @@ There is no limit ([decision 3](#decisions)). The build prints the sizes, and ea
 
 After pull request 3 the first load is 175.6 kB, or 275.7 kB with the board.
 
-The opened card, forms, Reconcile and uPlot (22 kB) load when first used. Pull request 3 adds the board to the sizes the build prints.
+The opened card, forms and Reconcile load when first used. Pull request 3 adds the board to the sizes the build prints.
 
 ## Out of scope
 
@@ -398,7 +398,7 @@ Redo is in `domain.md` but missing from `KEYBOARD.md`. The rules on focus and on
 
 ## Libraries
 
-Already chosen in `docs/`, added when first used: Base UI (1), React Flow, Zustand and Motion (3), PixiJS (4), uPlot (8), react-markdown (10). TanStack Virtual isn't needed by any drawn screen; it waits for the script tree in task 6.
+Already chosen in `docs/`, added when first used: Base UI (1), React Flow, Zustand and Motion (3), PixiJS (4), react-markdown (10). uPlot isn't needed: `RunChart` is SVG, which `COMPONENTS.md` allows too. TanStack Virtual isn't needed by any drawn screen; it waits for the script tree in task 6.
 
 All are MIT, checked on npm. Current docs are read again before each one is used.
 
@@ -561,13 +561,36 @@ The backend in the browser now refuses links that `core` refuses, and a hypothes
 - In the review, `A`, `D` and `S` first come back to the suggestion if someone went to another card.
 - Undo gives back the title, the text and the measurement of a card separately, and refuses what was changed again since.
 
+**8. New run, the ready page.** Checked on 2026-12-28 on macOS. The browser tests are in `web/e2e/ready-run.spec.mjs`, and run in three browsers. The empty and the reading page are in [plan 6](06-upload.md).
+
+| Criterion | How it was shown |
+|---|---|
+| Looks like `casebook-new-run.png` | Compared by eye, screenshots with the pull request. What differs is listed below |
+| A broken file | "a broken file has to be decided about, and an unknown one offers a way on" |
+| Phases by keyboard | "the phases are moved by keyboard, and the results follow", and "an edge is dragged with the mouse" |
+| Over the SLA | "changing the SLA changes what is over it". A phase over it is red in the table |
+| Averages in the chart and the table | "the numbers of a phase are the averages of its points", in `web/src/ui/measured.test.ts`. The chart draws the same points |
+| SLA of a first run | "the first run of a campaign asks for the SLA once" |
+
+**Decided for Ahmed** while building:
+
+- `RunChart` is SVG and uPlot isn't added. The design allows both, and SVG takes its colours from the theme by itself.
+- Users are purple and response time is teal, as in the report. The drawing of New run has other colours, but `COMPONENTS.md` says that a colour never changes its meaning.
+- The names of the lines stand under the chart, where the values of one moment show too.
+- A first run shows the empty SLA form first, above the phases. With a last campaign in the project, its SLA is filled in, to confirm or change. That state is only in the gallery.
+- "See it as a first run" exists only in the demo.
+- Moved phases can go back to the guess with one button.
+- "Put it on the board" leads to the board, where Reconcile already waits with the files of this run. The demo keeps nothing that was changed on the page.
+- `RunTimeline` is only in the gallery until the report uses it.
+- `LineWork` comes with the report, the first page that shows it.
+
 ## Noticed, not done
 
 - New measurements make older suggestions about the same cards out of date. In the demo the AI reads them again during Reconcile. The server needs a way to do that.
 - "Take it all back" takes back the measurements and every decision on them. The server has no such action yet.
 - A new problem from Reconcile comes first and moves all the others.
 - A problem that Reconcile connects to a known cause gets its thread, but its line under the name doesn't say what explains it.
-- With several runs and the longest words on the AI and Reconcile buttons, the project's name is cut.
+- On windows narrower than 1024 pixels, the project's name on the board is cut.
 - On a Mac, turning a mouse's wheel slowly may move the board instead of zooming. Only a real mouse can tell.
 - A search that finds nothing fades every card and says nothing more. The drawings have no words for it.
 - The React Compiler skips `Card`, `Button`, `Icon`, `List`, `Password` and `TextField`, because it can't read a default value inside braces. It does no harm so far, and the build doesn't say it.
