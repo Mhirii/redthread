@@ -2,22 +2,27 @@
 //! Not part of the product.
 #![allow(clippy::unwrap_used, reason = "only tests use this crate")]
 
+pub mod desk;
 mod objects;
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::time::Duration;
 
+use jiff::SignedDuration;
 use redthread_api::{PublicUrl, ReplacedText, WebSettings};
 use redthread_core::{Role, WorkspaceId};
-use redthread_service::{Files, Health, JwtKey, Operator, Service};
+use redthread_service::{Files, Health, JwtKey, Limits, Operator, Reading, Service, WorkerJobs};
 use redthread_storage::Store;
+use redthread_storage::queue::{WorkerSettings, run_worker};
 use serde_json::Value;
 use sqlx::ConnectOptions;
 use sqlx::postgres::PgConnectOptions;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::watch;
 
 pub use objects::MemoryObjects;
 
@@ -51,6 +56,8 @@ pub struct TestServer {
     pub service: Service,
     pub store: Store,
     pub objects: MemoryObjects,
+    /// Send true to stop the worker's jobs.
+    pub stop: watch::Sender<bool>,
 }
 
 pub async fn store(database: &PgConnectOptions) -> Store {
@@ -108,7 +115,42 @@ impl TestServer {
             service,
             store,
             objects,
+            stop: watch::Sender::new(false),
         }
+    }
+
+    /// The code behind the jobs, to call without a queue.
+    pub fn jobs(&self) -> WorkerJobs {
+        WorkerJobs {
+            store: self.store.clone(),
+            session_retention: SignedDuration::from_hours(24),
+            objects: Arc::new(self.objects.clone()),
+            upload_retention: SignedDuration::from_hours(7 * 24),
+            reading: Reading {
+                folder: std::env::temp_dir(),
+                jtl: Limits::JTL,
+                jmx: Limits::JMX,
+            },
+            stop: self.stop.subscribe(),
+        }
+    }
+
+    /// Runs a worker until no file waits any more, and the last one is read.
+    pub async fn work(&self) {
+        let settings = WorkerSettings {
+            concurrency: 4,
+            recovery: Duration::from_secs(60),
+            grace: Duration::from_secs(60),
+        };
+        let store = self.store.clone();
+        let idle = async move {
+            while store.files_waiting().await.unwrap() > 0 {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        };
+        run_worker(&self.store, settings, self.jobs(), idle)
+            .await
+            .unwrap();
     }
 
     pub fn client(&self) -> Client {

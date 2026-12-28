@@ -108,6 +108,25 @@ pub struct Work {
     #[arg(long, env = "UPLOAD_RETENTION_DAYS", default_value_t = 7,
           value_parser = clap::value_parser!(u16).range(1..))]
     pub upload_retention_days: u16,
+    /// Holds each file while it is read, up to 4 at once. The system's own folder when unset.
+    #[arg(long, env = "TEMP_FOLDER")]
+    pub temp_folder: Option<PathBuf>,
+    /// The biggest JTL once it is unpacked, in GB.
+    #[arg(long, env = "UNPACKED_LIMIT_GB", default_value_t = 20,
+          value_parser = clap::value_parser!(u32).range(1..))]
+    pub unpacked_limit_gb: u32,
+    /// The biggest script once it is unpacked, in MB.
+    #[arg(long, env = "SCRIPT_LIMIT_MB", default_value_t = 50,
+          value_parser = clap::value_parser!(u32).range(1..))]
+    pub script_limit_mb: u32,
+    /// How deep the XML of a file can be nested.
+    #[arg(long, env = "NESTING_LIMIT", default_value_t = 100,
+          value_parser = clap::value_parser!(u16).range(1..))]
+    pub nesting_limit: u16,
+    /// The longest single value in a file, in MB.
+    #[arg(long, env = "VALUE_LIMIT_MB", default_value_t = 10,
+          value_parser = clap::value_parser!(u16).range(1..))]
+    pub value_limit_mb: u16,
     /// How long a worker can stay silent before another one takes its jobs.
     #[arg(long, env = "WORKER_RECOVERY_SECONDS", default_value_t = 300,
           value_parser = clap::value_parser!(u32).range(5..))]

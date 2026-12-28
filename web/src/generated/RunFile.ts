@@ -18,4 +18,16 @@ part_size: number,
 /**
  * The numbers of the parts still to send. They start at 1.
  */
-missing: Array<number>, };
+missing: Array<number>, 
+/**
+ * How far reading it is.
+ */
+bytes_read: number, settings: import("./reading/ReadSettings").ReadSettings, 
+/**
+ * It stays stored, and counts for nothing.
+ */
+left_out: boolean, 
+/**
+ * Once it is read or refused.
+ */
+outcome: import("./reading/ReadOutcome").ReadOutcome | null, };

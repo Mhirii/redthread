@@ -8,20 +8,27 @@ use std::time::{Duration, Instant};
 
 use graphile_worker::{
     IntoTaskHandlerResult, TaskHandler, WorkerContext, WorkerOptions, WorkerRecoveryConfig,
+    WorkerUtils,
 };
-use opentelemetry::trace::TraceContextExt;
-use opentelemetry::{KeyValue, global};
+use opentelemetry::trace::{SpanContext, SpanId, TraceContextExt, TraceFlags, TraceId, TraceState};
+use opentelemetry::{Context, KeyValue, global};
+use redthread_core::FileId;
 use serde::{Deserialize, Serialize};
+use sqlx::types::Json;
+use sqlx::{PgConnection, PgPool};
 use tracing::Instrument;
 use tracing::field::Empty;
 use tracing_opentelemetry::OpenTelemetrySpanExt;
+use uuid::Uuid;
 
-use crate::{Result, StorageError, Store};
+use crate::{ReadingId, Result, StorageError, Store};
 
 /// The work behind each job. Every job must be safe to run twice.
 pub trait Jobs: Send + Sync + 'static {
     /// Runs every hour, once for all replicas.
     fn clean_up(&self) -> impl Future<Output = Result<()>> + Send;
+
+    fn read_file(&self, id: ReadingId) -> impl Future<Output = Result<()>> + Send;
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -57,13 +64,100 @@ impl TaskHandler for CleanUp {
         let Some(work) = context.get_ext::<CleanUpWork>() else {
             return Err("the job has no code".to_owned());
         };
-        observed(Self::IDENTIFIER, (work.0)()).await
+        observed(Self::IDENTIFIER, None, (work.0)()).await
     }
 }
 
+#[derive(Clone)]
+struct ReadFileWork(Arc<dyn Fn(ReadingId) -> Work + Send + Sync>);
+
+impl fmt::Debug for ReadFileWork {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ReadFileWork")
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct ReadFile {
+    file: Uuid,
+    version: i32,
+    /// The span that asked for it, as a `traceparent`.
+    trace: Option<String>,
+}
+
+impl TaskHandler for ReadFile {
+    const IDENTIFIER: &'static str = "read_file";
+
+    async fn run(self, context: WorkerContext) -> impl IntoTaskHandlerResult {
+        let Some(work) = context.get_ext::<ReadFileWork>() else {
+            return Err("the job has no code".to_owned());
+        };
+        let id = ReadingId {
+            file: FileId(self.file.as_u128()),
+            version: self.version,
+        };
+        let parent = self.trace.as_deref().and_then(read_trace);
+        observed(Self::IDENTIFIER, parent, (work.0)(id)).await
+    }
+}
+
+/// Asks for a file to be read, once the transaction is committed. Takes the place of a job for the
+/// same file that hasn't started.
+pub(crate) async fn add_reading(connection: &mut PgConnection, id: ReadingId) -> Result<()> {
+    let job = ReadFile {
+        file: Uuid::from_u128(id.file.0),
+        version: id.version,
+        trace: write_trace(),
+    };
+    sqlx::query(
+        "SELECT graphile_worker.add_job(identifier => $1, payload => $2::json, job_key => $3)",
+    )
+    .bind(ReadFile::IDENTIFIER)
+    .bind(Json(&job))
+    .bind(format!("read {}", id.file))
+    .execute(connection)
+    .await?;
+    Ok(())
+}
+
+/// The current span, in the form of the W3C.
+fn write_trace() -> Option<String> {
+    let context = tracing::Span::current().context();
+    let span = context.span().span_context().clone();
+    span.is_valid().then(|| {
+        let flags = span.trace_flags().to_u8();
+        format!("00-{}-{}-{flags:02x}", span.trace_id(), span.span_id())
+    })
+}
+
+fn read_trace(text: &str) -> Option<Context> {
+    let mut parts = text.split('-').skip(1);
+    let span = SpanContext::new(
+        TraceId::from_hex(parts.next()?).ok()?,
+        SpanId::from_hex(parts.next()?).ok()?,
+        TraceFlags::new(u8::from_str_radix(parts.next()?, 16).ok()?),
+        true,
+        TraceState::default(),
+    );
+    span.is_valid()
+        .then(|| Context::new().with_remote_span_context(span))
+}
+
+/// Creates the queue's own tables. Safe to run from several replicas at once.
+pub(crate) async fn migrate(pool: &PgPool) -> Result<()> {
+    WorkerUtils::new(pool.clone(), "graphile_worker")
+        .migrate()
+        .await
+        .map_err(|error| StorageError::Queue(error.to_string()))
+}
+
 /// Gives a job its span, its metrics and a log line when it fails.
-async fn observed(job: &'static str, work: Work) -> Result<(), String> {
+async fn observed(job: &'static str, parent: Option<Context>, work: Work) -> Result<(), String> {
     let span = tracing::info_span!("job", otel.name = job, job, trace_id = Empty);
+    if let Some(parent) = parent {
+        // Only fails when nothing collects traces.
+        let _ = span.set_parent(parent);
+    }
     let trace = span.context().span().span_context().trace_id();
     span.record("trace_id", trace.to_string());
     let started = Instant::now();
@@ -98,9 +192,14 @@ pub async fn run_worker(
 ) -> Result<()> {
     let queue_error = |error: &dyn fmt::Display| StorageError::Queue(error.to_string());
     let jobs = Arc::new(jobs);
+    let cleaner = Arc::clone(&jobs);
     let clean_up = CleanUpWork(Arc::new(move || {
-        let jobs = Arc::clone(&jobs);
+        let jobs = Arc::clone(&cleaner);
         Box::pin(async move { jobs.clean_up().await })
+    }));
+    let read_file = ReadFileWork(Arc::new(move |id| {
+        let jobs = Arc::clone(&jobs);
+        Box::pin(async move { jobs.read_file(id).await })
     }));
     // Recovery is off by default. Without it, a crashed worker keeps its jobs for hours.
     let recovery = WorkerRecoveryConfig::default()
@@ -117,7 +216,9 @@ pub async fn run_worker(
         .shutdown_signal(stop)
         .shutdown_grace_period(settings.grace)
         .add_extension(clean_up)
+        .add_extension(read_file)
         .define_job::<CleanUp>()
+        .define_job::<ReadFile>()
         .with_cron(SCHEDULE)
         .map_err(|error| queue_error(&error))?
         .init()

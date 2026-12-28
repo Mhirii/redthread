@@ -1,11 +1,10 @@
 //! Uploading files in parts, and downloading them.
 
-use jiff::SignedDuration;
 use redthread_core::{PART_SIZE, Role};
-use redthread_service::CleanUpJobs;
 use redthread_storage::queue::Jobs;
-use redthread_tests::{Client, JTL_LIMIT, PASSWORD, TestServer};
-use serde_json::{Value, json};
+use redthread_tests::desk::{Desk, as_it_comes, part, path_of, send};
+use redthread_tests::{JTL_LIMIT, PASSWORD, TestServer};
+use serde_json::json;
 use sqlx::PgPool;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use tokio::task::JoinSet;
@@ -14,77 +13,6 @@ use tokio::task::JoinSet;
 fn sample() -> Vec<u8> {
     let size = usize::try_from(2 * PART_SIZE).unwrap() + 1234;
     (0..size).map(|n| (n % 251) as u8).collect()
-}
-
-fn part(data: &[u8], number: usize) -> &[u8] {
-    data.chunks(PART_SIZE.try_into().unwrap())
-        .nth(number - 1)
-        .unwrap()
-}
-
-struct Desk {
-    server: TestServer,
-    editor: Client,
-    run: String,
-}
-
-impl Desk {
-    async fn new(database: &PgConnectOptions) -> Self {
-        let server = TestServer::start(database).await;
-        let workspace = server.add_person("editor").await;
-        let mut editor = server.client();
-        editor.log_in("editor@example.com", PASSWORD).await;
-        let mut create = async |path: String, body: Value| {
-            let reply = editor.send("POST", &path, Some(body)).await;
-            assert_eq!(reply.status, 201, "{}", reply.body);
-            reply.json()["id"].as_str().unwrap().to_owned()
-        };
-        let name = json!({ "name": "Checkout" });
-        let path = format!("/api/workspaces/{workspace}/projects");
-        let project = create(path, name.clone()).await;
-        let campaign = create(format!("/api/projects/{project}/campaigns"), name).await;
-        let body = json!({ "name": null, "kind": null });
-        let run = create(format!("/api/campaigns/{campaign}/runs"), body).await;
-        Self {
-            server,
-            editor,
-            run: format!("/api/runs/{run}"),
-        }
-    }
-
-    async fn announce(&mut self, name: &str, size: usize) -> Value {
-        let body = json!({ "name": name, "size": size, "injector": null });
-        let path = format!("{}/files", self.run);
-        let reply = self.editor.send("POST", &path, Some(body)).await;
-        assert_eq!(reply.status, 201, "{}", reply.body);
-        reply.json()
-    }
-
-    /// Announces a file and sends all of it.
-    async fn upload(&mut self, name: &str, data: &[u8]) -> String {
-        let file = path_of(&self.announce(name, data.len()).await);
-        for number in 1..=data.len().div_ceil(PART_SIZE.try_into().unwrap()) {
-            send(&mut self.editor, &file, number, part(data, number)).await;
-        }
-        let reply = self.editor.post(&format!("{file}/complete")).await;
-        assert_eq!(reply.status, 200, "{}", reply.body);
-        assert_eq!(reply.json()["state"], "uploaded");
-        file
-    }
-
-    async fn files(&mut self) -> Value {
-        self.editor.get(&self.run).await.json()["files"].clone()
-    }
-}
-
-fn path_of(file: &Value) -> String {
-    format!("/api/files/{}", file["id"].as_str().unwrap())
-}
-
-async fn send(client: &mut Client, file: &str, number: usize, data: &[u8]) {
-    let path = format!("{file}/parts/{number}");
-    let reply = client.send_bytes("PUT", &path, data).await;
-    assert_eq!(reply.status, 204, "part {number}: {}", reply.body);
 }
 
 #[sqlx::test(migrations = false)]
@@ -200,7 +128,7 @@ async fn finishing_again_gives_one_file(_: PgPoolOptions, database: PgConnectOpt
     }
     for reply in together.join_all().await {
         assert_eq!(reply.status, 200, "{}", reply.body);
-        assert_eq!(reply.json()["state"], "uploaded");
+        assert_eq!(reply.json()["state"], "waiting");
     }
     assert_eq!(desk.server.objects.held(), (0, 1));
     assert_eq!(desk.files().await.as_array().unwrap().len(), 1);
@@ -237,13 +165,14 @@ async fn limits_hold_even_when_the_size_was_a_lie(_: PgPoolOptions, database: Pg
         ("", 10, 422, "bad_name"),
         ("two\nlines.jtl", 10, 422, "bad_name"),
     ] {
-        let body = json!({ "name": name, "size": size, "injector": null });
+        let body =
+            json!({ "name": name, "size": size, "injector": null, "settings": as_it_comes() });
         let reply = desk.editor.send("POST", &path, Some(body)).await;
         assert_eq!(reply.status, status, "{name:?} of {size}: {}", reply.body);
         assert!(status == 201 || reply.error() == error, "{}", reply.body);
     }
     for body in [
-        json!({ "name": "a.jtl", "size": -1, "injector": null }),
+        json!({ "name": "a.jtl", "size": -1, "injector": null, "settings": as_it_comes() }),
         json!({ "name": "a.jtl", "size": 1 }),
     ] {
         assert_eq!(
@@ -297,13 +226,7 @@ async fn a_download_is_never_a_page(_: PgPoolOptions, database: PgConnectOptions
 }
 
 async fn clean_up(server: &TestServer) {
-    let jobs = CleanUpJobs {
-        store: server.store.clone(),
-        objects: std::sync::Arc::new(server.objects.clone()),
-        session_retention: SignedDuration::from_hours(24),
-        upload_retention: SignedDuration::from_hours(7 * 24),
-    };
-    jobs.clean_up().await.unwrap();
+    server.jobs().clean_up().await.unwrap();
 }
 
 async fn age(pool: &PgPool, days: i32) {
@@ -370,7 +293,7 @@ async fn without_s3_the_rest_keeps_working(_: PgPoolOptions, database: PgConnect
             (503, "files_unavailable".into())
         );
     };
-    let body = json!({ "name": "new.jtl", "size": 4, "injector": null });
+    let body = json!({ "name": "new.jtl", "size": 4, "injector": null, "settings": as_it_comes() });
     let path = format!("{}/files", desk.run);
     down(desk.editor.send("POST", &path, Some(body)).await);
     let first = format!("{open}/parts/1");
@@ -414,7 +337,7 @@ async fn a_viewer_never_learns_about_files(_: PgPoolOptions, database: PgConnect
     let file = desk.upload("MARKER.jtl", b"MARKER").await;
     let unknown = format!("/api/files/{}", uuid::Uuid::new_v4());
 
-    let body = json!({ "name": "a.jtl", "size": 1, "injector": null });
+    let body = json!({ "name": "a.jtl", "size": 1, "injector": null, "settings": as_it_comes() });
     let nothing = |reply: redthread_tests::Reply| {
         assert_eq!((reply.status, reply.error()), (404, "not_found".into()));
     };

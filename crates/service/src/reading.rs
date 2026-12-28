@@ -1,0 +1,476 @@
+//! Reads an uploaded file: from S3 to a temporary file without a name, then through the parser,
+//! off the async threads.
+
+use std::fs::File;
+use std::io::{self, Read, Seek, SeekFrom, Write};
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::{Duration, Instant};
+
+use jiff::tz::TimeZone;
+use opentelemetry::{KeyValue, global};
+use redthread_core::{
+    DateOrder, FileKind, JmxReport, JtlReport, Layout, MissingColumn, Packing, ReadOutcome,
+    ReadSettings, Refusal, RowTime, TimeFormat, Timestamp,
+};
+use redthread_ingest::{Compression, Encoding, Error, Limits, jmx, jtl};
+use redthread_storage::{ObjectError, ReadingId, ReadingRow, StorageError};
+use sha2::{Digest, Sha256};
+use tokio::sync::watch;
+use tracing::Instrument;
+
+use crate::operator::WorkerJobs;
+
+/// A file that was started this often without an end is given up.
+const MOST_STARTS: i32 = 5;
+/// How much of a file is in memory while it comes from S3.
+const PIECE: u64 = 8 * 1024 * 1024;
+/// How often the front end can see progress.
+const PROGRESS: Duration = Duration::from_secs(2);
+/// How often the number of waiting files is reported.
+const REPORT: Duration = Duration::from_secs(15);
+
+/// Everything about reading that the operator can set.
+#[derive(Clone, Debug)]
+pub struct Reading {
+    /// Holds one file per job while it is read.
+    pub folder: PathBuf,
+    pub jtl: Limits,
+    pub jmx: Limits,
+}
+
+/// Shared with the thread that reads. Says how far it is, and tells it to stop.
+#[derive(Clone, Debug, Default)]
+struct Signals {
+    read: Arc<AtomicU64>,
+    stop: Arc<AtomicBool>,
+    /// The temporary file itself couldn't be read, which isn't the fault of its content.
+    broken: Arc<AtomicBool>,
+}
+
+impl Signals {
+    fn stopped(&self) -> bool {
+        self.stop.load(Ordering::Relaxed)
+    }
+}
+
+/// Also stops the thread when the job itself is dropped.
+struct StopWhenDropped(Signals);
+
+impl Drop for StopWhenDropped {
+    fn drop(&mut self) {
+        self.0.stop.store(true, Ordering::Relaxed);
+    }
+}
+
+struct Watched {
+    file: File,
+    signals: Signals,
+}
+
+impl Read for Watched {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        if self.signals.stopped() {
+            return Err(io::Error::other("stopped"));
+        }
+        match self.file.read(buffer) {
+            Ok(read) => {
+                self.signals.read.fetch_add(read as u64, Ordering::Relaxed);
+                Ok(read)
+            }
+            Err(error) => {
+                if error.kind() != io::ErrorKind::Interrupted {
+                    self.signals.broken.store(true, Ordering::Relaxed);
+                }
+                Err(error)
+            }
+        }
+    }
+}
+
+impl Seek for Watched {
+    fn seek(&mut self, position: SeekFrom) -> io::Result<u64> {
+        self.file.seek(position)
+    }
+}
+
+/// What went wrong on our side. The text ends up in the log, so it names no file.
+#[derive(Debug, thiserror::Error)]
+enum Trouble {
+    #[error("{0}")]
+    Objects(#[from] ObjectError),
+    #[error("the temporary file: {0}")]
+    Disk(io::ErrorKind),
+    #[error("the reader panicked")]
+    Panicked,
+}
+
+impl From<io::Error> for Trouble {
+    fn from(error: io::Error) -> Self {
+        Self::Disk(error.kind())
+    }
+}
+
+impl From<tokio::task::JoinError> for Trouble {
+    fn from(_: tokio::task::JoinError) -> Self {
+        Self::Panicked
+    }
+}
+
+struct Done {
+    hash: Vec<u8>,
+    outcome: ReadOutcome,
+}
+
+enum End {
+    Done(Result<Option<Done>, Trouble>),
+    /// This worker is stopping.
+    Stopped,
+    /// The file is to be read with other settings, by another job.
+    Outdated,
+}
+
+impl WorkerJobs {
+    pub(crate) async fn read(&self, id: ReadingId) -> Result<(), StorageError> {
+        let Some(row) = self.store.begin_reading(id, MOST_STARTS).await? else {
+            return Ok(());
+        };
+        tracing::info!(file = %id.file, start = row.starts, "reading started");
+        let began = Instant::now();
+        let signals = Signals::default();
+        let end = self.read_until_stopped(&row, &signals).await?;
+        let trouble = match end {
+            End::Outdated => return Ok(()),
+            // `None` is only possible once something asked it to stop.
+            End::Stopped | End::Done(Ok(None)) => {
+                tracing::info!(file = %id.file, "reading handed back");
+                return self.store.hand_back_reading(id).await;
+            }
+            End::Done(Ok(Some(done))) => return self.store_result(&row, done, began).await,
+            End::Done(Err(trouble)) => trouble,
+        };
+        if self.store.fail_reading(id, MOST_STARTS).await? {
+            count_file(row.kind, "tried again");
+            // The queue tries again, a little later each time.
+            return Err(StorageError::Unreadable(trouble.to_string()));
+        }
+        count_file(row.kind, "failed");
+        tracing::error!(file = %id.file, error = %trouble, "gave up reading a file");
+        Ok(())
+    }
+
+    async fn read_until_stopped(
+        &self,
+        row: &ReadingRow,
+        signals: &Signals,
+    ) -> Result<End, StorageError> {
+        let _guard = StopWhenDropped(signals.clone());
+        let mut stop = self.stop.clone();
+        let work = self.fetch_and_parse(row, signals);
+        tokio::pin!(work);
+        let mut progress = tokio::time::interval(PROGRESS);
+        loop {
+            tokio::select! {
+                done = &mut work => return Ok(End::Done(done)),
+                () = stopped(&mut stop) => return Ok(End::Stopped),
+                _ = progress.tick() => {
+                    let read = signals.read.load(Ordering::Relaxed);
+                    if !self.store.note_progress(row.id, read).await? {
+                        return Ok(End::Outdated);
+                    }
+                }
+            }
+        }
+    }
+
+    /// `None` when it was asked to stop.
+    async fn fetch_and_parse(
+        &self,
+        row: &ReadingRow,
+        signals: &Signals,
+    ) -> Result<Option<Done>, Trouble> {
+        let fetching = self
+            .fetch(row)
+            .instrument(tracing::info_span!("fetch file"));
+        let (file, hash) = fetching.await?;
+        let kind = row.kind;
+        let settings = row.settings.clone();
+        let limits = match kind {
+            FileKind::Jtl => self.reading.jtl,
+            FileKind::Jmx => self.reading.jmx,
+        };
+        let watched = Watched {
+            file,
+            signals: signals.clone(),
+        };
+        let span = tracing::info_span!("read file");
+        let read = tokio::task::spawn_blocking(move || {
+            span.in_scope(|| parse(watched, kind, &settings, limits))
+        })
+        .await?;
+        if signals.stopped() {
+            return Ok(None);
+        }
+        if signals.broken.load(Ordering::Relaxed) {
+            return Err(Trouble::Disk(io::ErrorKind::Other));
+        }
+        let outcome = match read {
+            Ok(outcome) => outcome,
+            Err(error) => ReadOutcome::Refused(refusal(error)?),
+        };
+        Ok(Some(Done { hash, outcome }))
+    }
+
+    /// Copies the file from S3, and returns it at its start with its hash.
+    async fn fetch(&self, row: &ReadingRow) -> Result<(File, Vec<u8>), Trouble> {
+        let folder = self.reading.folder.clone();
+        // It has no name, so it is gone with the process, however that ends.
+        let mut file = tokio::task::spawn_blocking(move || tempfile::tempfile_in(folder)).await??;
+        let mut hasher = Sha256::new();
+        let mut key = row.object_key.clone();
+        let mut at = 0;
+        while at < row.size {
+            let range = at..row.size.min(at + PIECE);
+            let length = range.end - range.start;
+            let data = match self.objects.read(&key, range.clone()).await {
+                // Its object may just have been replaced by one with the same content.
+                Err(ObjectError::Refused) => {
+                    let now = self.store.file(row.id.file).await.ok().flatten();
+                    key = now.map_or(key, |now| now.object_key);
+                    self.objects.read(&key, range).await?
+                }
+                data => data?,
+            };
+            if data.len() as u64 != length {
+                return Err(ObjectError::Refused.into());
+            }
+            at += length;
+            (file, hasher) = tokio::task::spawn_blocking(move || {
+                hasher.update(&data);
+                file.write_all(&data)?;
+                Ok::<_, io::Error>((file, hasher))
+            })
+            .await??;
+        }
+        file.seek(SeekFrom::Start(0))?;
+        Ok((file, hasher.finalize().to_vec()))
+    }
+
+    async fn store_result(
+        &self,
+        row: &ReadingRow,
+        done: Done,
+        began: Instant,
+    ) -> Result<(), StorageError> {
+        let storing = self
+            .store
+            .finish_reading(row.id, &done.hash, done.outcome)
+            .instrument(tracing::info_span!("store result"));
+        let Some(finished) = storing.await? else {
+            return Ok(());
+        };
+        let file = row.id.file;
+        let took = began.elapsed().as_secs_f64();
+        let meter = global::meter("redthread");
+        let kind = KeyValue::new("kind", row.kind.as_str());
+        meter
+            .u64_counter("redthread.read.bytes")
+            .with_unit("By")
+            .build()
+            .add(row.size, std::slice::from_ref(&kind));
+        match &finished.outcome {
+            ReadOutcome::Refused(refusal) => {
+                count_file(row.kind, "refused");
+                tracing::info!(%file, reason = refusal.code(), "file refused");
+            }
+            ReadOutcome::Jmx(_) => {
+                count_file(row.kind, "read");
+                tracing::info!(%file, "file read");
+            }
+            ReadOutcome::Jtl(report) => {
+                count_file(row.kind, "read");
+                let lines = report.rows + report.nested + report.broken;
+                #[expect(clippy::cast_precision_loss, reason = "a metric")]
+                let speed = lines as f64 / took.max(0.001);
+                meter
+                    .f64_histogram("redthread.read.lines_per_second")
+                    .build()
+                    .record(speed, &[]);
+                tracing::info!(%file, lines, "file read");
+            }
+        }
+        if let Some(unused) = finished.unused_object
+            && let Err(error) = self.objects.delete(&unused).await
+        {
+            tracing::warn!(%file, %error, "a second copy of a file is left in S3");
+        }
+        Ok(())
+    }
+
+    /// Reports how many files wait, for as long as it is polled.
+    pub async fn report_waiting(&self) -> ! {
+        let gauge = global::meter("redthread")
+            .i64_gauge("redthread.files.waiting")
+            .build();
+        loop {
+            // Without Postgres there is nothing to say.
+            if let Ok(waiting) = self.store.files_waiting().await {
+                gauge.record(waiting, &[]);
+            }
+            tokio::time::sleep(REPORT).await;
+        }
+    }
+}
+
+async fn stopped(stop: &mut watch::Receiver<bool>) {
+    let _ = stop.wait_for(|stop| *stop).await;
+}
+
+fn count_file(kind: FileKind, outcome: &'static str) {
+    global::meter("redthread")
+        .u64_counter("redthread.files.read")
+        .build()
+        .add(
+            1,
+            &[
+                KeyValue::new("kind", kind.as_str()),
+                KeyValue::new("outcome", outcome),
+            ],
+        );
+}
+
+/// The settings are checked when they are saved, so an unknown timezone only happens after the
+/// server's own list changed. It then counts as not given.
+fn parse(
+    input: Watched,
+    kind: FileKind,
+    settings: &ReadSettings,
+    limits: Limits,
+) -> Result<ReadOutcome, Error> {
+    if kind == FileKind::Jmx {
+        let script = jmx::read(input, &limits)?;
+        return Ok(ReadOutcome::Jmx(JmxReport {
+            elements: script.elements.iter().map(count_elements).sum(),
+        }));
+    }
+    let settings = jtl::Settings {
+        zone: settings
+            .timezone
+            .as_deref()
+            .and_then(|name| TimeZone::get(name).ok()),
+        date_order: settings.date_order.map(|order| match order {
+            DateOrder::YearFirst => jtl::DateOrder::YearFirst,
+            DateOrder::DayFirst => jtl::DateOrder::DayFirst,
+            DateOrder::MonthFirst => jtl::DateOrder::MonthFirst,
+        }),
+        stamp: match settings.row_time {
+            RowTime::Start => jtl::Stamp::Start,
+            RowTime::End => jtl::Stamp::End,
+        },
+        accept_broken: settings.accept_broken,
+        limits,
+    };
+    let mut first = None;
+    let mut last = None;
+    let summary = jtl::read(input, &settings, |row| {
+        let start = row.start.as_millisecond();
+        let end = start.saturating_add(i64::try_from(row.elapsed.as_millis()).unwrap_or(0));
+        first = Some(first.map_or(start, |first: i64| first.min(start)));
+        last = Some(last.map_or(end, |last: i64| last.max(end)));
+    })?;
+    Ok(ReadOutcome::Jtl(report(summary, first, last)))
+}
+
+fn count_elements(element: &jmx::Element) -> u64 {
+    1 + element.children.iter().map(count_elements).sum::<u64>()
+}
+
+fn report(summary: jtl::Summary, first: Option<i64>, last: Option<i64>) -> JtlReport {
+    JtlReport {
+        rows: summary.rows,
+        nested: summary.nested,
+        broken: summary.broken,
+        broken_lines: summary.broken_lines,
+        cut_off: summary.cut_off,
+        missing: summary
+            .missing
+            .into_iter()
+            .map(|column| MissingColumn {
+                column: column.name().to_owned(),
+                setting: column.setting().to_owned(),
+            })
+            .collect(),
+        layout: match summary.layout {
+            jtl::Layout::Csv { delimiter, header } => Layout::Csv { delimiter, header },
+            jtl::Layout::Xml => Layout::Xml,
+        },
+        packing: match summary.compression {
+            Compression::None => Packing::None,
+            Compression::Gzip => Packing::Gzip,
+            Compression::Zip => Packing::Zip,
+        },
+        encoding: match summary.encoding {
+            Encoding::Utf8 => "UTF-8",
+            Encoding::Utf16 => "UTF-16",
+            Encoding::Declared(name) => name,
+        }
+        .to_owned(),
+        time: match summary.time {
+            jtl::TimeFormat::Milliseconds => TimeFormat::Milliseconds,
+            jtl::TimeFormat::Text(jtl::DateOrder::YearFirst) => TimeFormat::YearFirst,
+            jtl::TimeFormat::Text(jtl::DateOrder::DayFirst) => TimeFormat::DayFirst,
+            jtl::TimeFormat::Text(jtl::DateOrder::MonthFirst) => TimeFormat::MonthFirst,
+        },
+        zone_guessed: summary.zone_guessed,
+        first: first.map(Timestamp::from_millis),
+        last: last.map(Timestamp::from_millis),
+    }
+}
+
+/// An error of the parser is about the file, except when it couldn't read our own copy.
+fn refusal(error: Error) -> Result<Refusal, Trouble> {
+    Ok(match error {
+        Error::Io(kind) => return Err(Trouble::Disk(kind)),
+        Error::Empty => Refusal::Empty,
+        Error::NotText => Refusal::NotText,
+        Error::DamagedArchive => Refusal::DamagedArchive,
+        Error::ArchiveFiles(files) => Refusal::ArchiveFiles {
+            files: files as u64,
+        },
+        Error::ArchiveKind => Refusal::ArchiveKind,
+        Error::TooLarge { limit } => Refusal::TooLarge { limit },
+        Error::Doctype { line } => Refusal::Doctype { line },
+        Error::TooDeep { line, limit } => Refusal::TooDeep {
+            line,
+            limit: limit as u64,
+        },
+        Error::TooManyElements { limit } => Refusal::TooManyElements {
+            limit: limit as u64,
+        },
+        Error::ValueTooLong { line, limit } => Refusal::ValueTooLong {
+            line,
+            limit: limit as u64,
+        },
+        Error::BrokenXml { line } => Refusal::BrokenXml { line },
+        Error::NotAJmx { line } => Refusal::NotAJmx { line },
+        Error::NotAJtl { line } => Refusal::NotAJtl { line },
+        Error::MissingColumn { line, column } => Refusal::MissingColumn {
+            line,
+            column: column.name().to_owned(),
+            setting: column.setting().to_owned(),
+        },
+        Error::UnknownTime { line } => Refusal::UnknownTime { line },
+        Error::AmbiguousDate { line } => Refusal::AmbiguousDate { line },
+        Error::Averages { line } => Refusal::Averages { line },
+        Error::TooManyBroken {
+            broken,
+            total,
+            first,
+        } => Refusal::TooManyBroken {
+            broken,
+            total,
+            first,
+        },
+    })
+}

@@ -3,6 +3,7 @@
 use redthread_api::{Access, route_list};
 use redthread_service::Health;
 use redthread_storage::Store;
+use redthread_tests::desk::as_it_comes;
 use redthread_tests::{Client, PASSWORD, TestServer};
 use serde_json::{Value, json};
 use sqlx::ConnectOptions;
@@ -81,7 +82,8 @@ async fn closed_routes_show_nothing_of_another_workspace(
     let project = create(format!("/api/workspaces/{workspace}/projects"), &name).await;
     let campaign = create(format!("/api/projects/{project}/campaigns"), &name).await;
     let run = create(format!("/api/campaigns/{campaign}/runs"), &about_run).await;
-    let about_file = json!({ "name": "victim's.jtl", "size": 4, "injector": null });
+    let about_file =
+        json!({ "name": "victim's.jtl", "size": 4, "injector": null, "settings": as_it_comes() });
     let file = create(format!("/api/runs/{run}/files"), &about_file).await;
     let fresh = server.person("intruder").await;
 
@@ -125,6 +127,10 @@ async fn closed_routes_show_nothing_of_another_workspace(
             ) => {
                 let path = path.replace("{number}", "1");
                 same_as_unknown(&mut intruder, &method, &path, &file, None).await;
+            }
+            ("PUT", "/api/files/{id}/settings") => {
+                let body = json!({ "settings": as_it_comes(), "left_out": true });
+                same_as_unknown(&mut intruder, &method, path, &file, Some(&body)).await;
             }
             ("PUT", "/api/runs/{id}") => {
                 same_as_unknown(&mut intruder, &method, path, &run, Some(&about_run)).await;

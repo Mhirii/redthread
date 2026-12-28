@@ -7,7 +7,7 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use collector::Collector;
-use redthread_tests::{Client, JWT_KEY, PASSWORD, PUBLIC_URL};
+use redthread_tests::{Client, JWT_KEY, PASSWORD, PUBLIC_URL, desk};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::{ConnectOptions, PgPool};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -541,7 +541,7 @@ async fn a_file_goes_through_two_servers_and_s3(_: PgPoolOptions, database: PgCo
         .cycle()
         .take(2 * part + 77)
         .collect();
-    let about = serde_json::json!({ "name": "marked-name.jtl", "size": content.len(), "injector": "marked-injector" });
+    let about = serde_json::json!({ "name": "marked-name.jtl", "size": content.len(), "injector": "marked-injector", "settings": desk::as_it_comes() });
     let file = one.client.send("POST", &parent, Some(about)).await.json();
     let file = format!("/api/files/{}", file["id"].as_str().unwrap());
     for (index, piece) in content.chunks(part).enumerate().rev() {
@@ -560,10 +560,66 @@ async fn a_file_goes_through_two_servers_and_s3(_: PgPoolOptions, database: PgCo
     assert_eq!(reply.status, 200);
     assert!(back == content, "the copy differs");
 
+    let results = "timeStamp,elapsed,label,responseCode,success,URL\n\
+                   1772528400000,12,marked-label,200,true,https://marked-host.example.com/\n";
+    let about = serde_json::json!({ "name": "marked-results.jtl", "size": results.len(),
+        "injector": null, "settings": desk::as_it_comes() });
+    let second = one.client.send("POST", &parent, Some(about)).await.json();
+    let second = format!("/api/files/{}", second["id"].as_str().unwrap());
+    let path = format!("{second}/parts/1");
+    let reply = one
+        .client
+        .send_bytes("PUT", &path, results.as_bytes())
+        .await;
+    assert_eq!(reply.status, 204);
+    let reply = one.client.post(&format!("{second}/complete")).await;
+    assert_eq!(reply.status, 200);
+
+    let worker = Running::start(&database, "worker", &settings).await;
+    let run = parent.trim_end_matches("/files");
+    eventually("the worker has read both", async || {
+        let files = one.client.get(run).await.json()["files"].clone();
+        let states: Vec<_> = files
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|f| &f["state"])
+            .collect();
+        states == ["refused", "read"]
+    })
+    .await;
+
     let bucket = &storage[1].1;
-    let logs = one.stop().await + &two.stop().await;
+    let requests = one.stop().await + &two.stop().await;
+    let work = worker.stop().await;
+    for wanted in [&*second, &*file] {
+        let id = wanted.rsplit('/').next().unwrap();
+        let trace = |log: &str, message: &str| {
+            let line = log
+                .lines()
+                .find(|line| line.contains(message) && line.contains(id))
+                .unwrap_or_else(|| panic!("no {message:?} for {id} in {log}"));
+            let entry: serde_json::Value = serde_json::from_str(line).unwrap();
+            entry["span"]["trace_id"].as_str().unwrap().to_owned()
+        };
+        let asked = trace(&requests, "upload finished");
+        assert_eq!(trace(&work, "reading started"), asked, "one trace");
+        assert!(asked.contains(|c| c != '0'));
+    }
+    let logs = requests + &work;
     let sent = collector.received();
-    assert!(sent.contains("send part"), "no span for S3");
+    for span in ["send part", "fetch file", "read file", "store result"] {
+        assert!(sent.contains(span), "no span {span}");
+    }
+    for metric in [
+        "redthread.read.lines_per_second",
+        "redthread.read.bytes",
+        "redthread.files.read",
+        "redthread.files.waiting",
+        "redthread.s3.duration",
+    ] {
+        assert!(sent.contains(metric), "no metric {metric}");
+    }
     for (place, text) in [("the log", &logs), ("the telemetry", &sent)] {
         for hidden in ["marked-", "/files/", bucket, &storage[2].1, &storage[3].1] {
             // The routes themselves hold /files/ too.
