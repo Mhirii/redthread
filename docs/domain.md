@@ -31,9 +31,11 @@ Every node, link, conversation and file has one of three levels:
 
 The app says "Client" where the docs and the code say "public". It is the same level.
 
-- **New items start as internal**, including symptoms the algorithms put on the board. Notes are the exception: they start private. Nothing reaches a viewer until an editor makes it public (see Making something public).
+- **New items start as internal**, including symptoms the algorithms put on the board and problems. Notes are the exception: they start private. Nothing reaches a viewer until an editor makes it public (see Making something public).
 - Clients only ever get the view role.
-- Only the owner can change a private item. Editors can switch the rest between public and internal.
+- Only the owner can change a private item. Editors can switch the rest between public and internal. Only the person who added an item can make it private.
+- A problem's name is published like a card. A problem that holds only cards you can't see doesn't exist for you.
+- Suggestions and discussions take the level of what they are about, except that those about a public card stay internal. Otherwise clients would read text nobody checked. One about something private is only for its owner.
 - A link is never more visible than the two nodes it joins, and a file never more than the item it belongs to.
 
 **Making something public**
@@ -43,7 +45,7 @@ An item becomes public only when both are true, and the server refuses otherwise
 1. **It is verified.** A person checked it and marked it so; the item records who and when. Hypotheses and root causes must also be confirmed. A link counts as verified once a person accepted it.
 2. **An engineer chose to publish it.** Never an algorithm, an AI or a default. No token permission changes this, not even `approve`.
 
-If the content of a public item changes, a person has to verify the change before viewers see it. Until then they keep seeing the last verified version.
+If the content of a public item changes, a person has to verify the change before viewers see it. Until then they keep seeing the last verified version, which is stored next to the new one.
 
 Everyone above viewer is told this rule where it matters: a short line next to the visibility switch, and in the publish dialog. The dialog shows what the client will see, including links and red threads that become visible with it, and warns that something already seen can't be taken back. Several items can be published in one go, with one dialog.
 
@@ -76,8 +78,10 @@ The AI gives this in the chat and files it as a request. The engineer publishes 
 - Ctrl+Z and Ctrl+Shift+Z, plus buttons. It covers every board change: moves, edits, links, statuses, accepting and denying.
 - Undo adds a new op that reverses the old one. History is never erased, so undo shows in it too.
 - You undo your own changes only, including what your AI did for you. A batch accepted together is undone together.
-- If someone changed the same item since, undo stops and says who changed what, instead of overwriting them.
-- Making something public is not undoable this way, because someone may have read it. Ctrl+Z skips it, and the item has to be made internal on purpose.
+- If someone changed the same part of an item since, undo stops and says who changed what, instead of overwriting them. The parts are its content with its check, its place, and its level, so a colleague moving a card doesn't stop you from undoing its title. If the item is hidden from you now, it doesn't say who.
+- It also stops when the board would no longer be valid, for example when someone linked to the card you are about to undo.
+- Making something public is not undoable this way, because someone may have read it. Ctrl+Z skips it, and the item has to be made internal on purpose. Undo never makes anything public: a public card that was removed comes back internal.
+- A suggestion leaves nothing to undo. You take it back by denying it. After an undone yes or no it waits again, except a yes to a publish request.
 
 ## Deleting a project
 
@@ -124,7 +128,7 @@ If the deletion fails: "Not everything could be deleted. The project stays hidde
 | Type | Meaning | Runs | Colour and icon |
 |---|---|---|---|
 | Symptom | Something observed: SLA breach, spike, error burst | Exactly one | Orange, a pulse |
-| Evidence | Chart, metric, trace, screenshot, log | Exactly one | No card of its own, see below |
+| Evidence | Chart, metric, trace, screenshot, log | One, or none until someone works it out | No card of its own, see below |
 | Hypothesis | Possible explanation | One or more | Purple, a light bulb |
 | Root cause | The confirmed origin | One or more | Red, a pin |
 | Recommendation | What to fix | Any | Green, a check |
@@ -132,7 +136,9 @@ If the deletion fails: "Not everything could be deleted. The project stays hidde
 | Open question | Something only a person or an agent can answer, or missing evidence to fetch. A dashed card on the board ([script-model.md](script-model.md#asking-the-user)) | Any | Yellow, a question mark |
 | Note | Anything else | Any | Grey, lines of text |
 
-Hypothesis status: `open`, `confirmed`, `ruled_out`.
+Hypothesis status: `open`, `confirmed`, `ruled_out`. Ruling out needs a reason. A root cause is open or confirmed. A card never starts confirmed, and a hypothesis that becomes a root cause, or the other way round, is open again.
+
+**Time left out of the numbers.** A hypothesis or root cause can name a run and a time range whose results can't be trusted. It counts only while the card is confirmed. A person sets it: an AI or algorithm can only suggest it, and no permission lets an AI accept it, because it changes numbers a client reads.
 
 **Evidence** is a node in the data. On the board it is a file, stacked under each card it is linked to. The app draws it from a short spec, which names the file and the lines, columns or time range to read. The app reads the values itself, so a drawing can't show something the file doesn't say. A screenshot is shown as it is.
 
@@ -142,13 +148,18 @@ Hypothesis status: `open`, `confirmed`, `ruled_out`.
 |---|---|---|
 | supports | evidence | symptom, hypothesis, root cause |
 | contradicts | evidence | hypothesis, root cause |
+| about | evidence that takes no side | symptom, hypothesis, root cause, open question |
 | causes | hypothesis, root cause | symptom, hypothesis |
 | fixes | recommendation | root cause |
 | answers | evidence | open question (closes it) |
 | recurs | symptom | symptom in another run |
 | affects | change | symptom, evidence, hypothesis |
 
-Validate these pairs in `core`. Always store `causes` as cause to effect, and reject cycles.
+`core` validates these pairs. `causes` is always stored as cause to effect, and circles are refused, as are links from a card to itself and doubles. Two evidence links between the same card and file are doubles even when they take different sides.
+
+A person is only told about links they can see. So a private link can still close a circle or repeat another for its owner, and code that follows links must not loop on one.
+
+Links to a ruled out card are allowed in the data. The screen refuses them.
 
 ## Red thread
 
@@ -166,174 +177,68 @@ A problem is a named group of cards about one thing that went wrong.
 - Creating, renaming, moving and merging problems are ops like any other. A new incident starts a problem or joins an existing one.
 - **Position:** a card's place is relative to its problem, and optional. Empty means the board arranges it, set means a person placed it. Arranging therefore writes nothing to the op log, and never moves a card that someone placed.
 
-The board also records more than the schema below shows:
+- Merging keeps the name of the problem you merge into and clears the places of the cards that move.
 
-- what an AI filled in, per field, until a person confirms or changes it
-- on evidence, whether it speaks for a card, against it, or neither
-- on a recommendation, whether it is open, done or worked, the effort, and the values before and after
-- on a question, the answer, who gave it, and the answer an AI suggests
+## What an AI or algorithm may do
 
-A report paragraph records its text, the cards it rests on, the version of the board it was written from, and whether a person edited it.
+Everything they want to change is a suggestion, except this:
 
-Task 7 settles the types.
+| Who | Without asking | Accepts suggestions |
+|---|---|---|
+| AI, for a person | Add a note, which starts private. Make something less visible. Fill in a sentence, side or time that is still open. Write report text. Deny a suggestion, with the `approve` permission. | Only with the `approve` permission. It can then confirm a hypothesis or root cause, so that v0 works through MCP alone. Never one that publishes or that leaves time out. |
+| Algorithm | Add symptoms and the problems they go in. Update a symptom's measurements. Write report text. | Never |
+
+**Neither ever replaces or removes what a person entered,** whatever the permission: not a title, a text, a value, a decision, an answer, a place, a link or a report paragraph. An AI suggests it, and a person accepts. The board remembers this per field, and saving a value again is how a person confirms what an AI filled in.
+
+- Whoever accepts a suggestion is the author of the change and can undo it. The item also names who suggested it.
+- A suggestion can hold several changes. All of them happen or none.
+- It can't confirm or rule out a card it adds.
+- It goes stale when something it touches is removed or its content changes. Moving a card doesn't count. A stale one has to be made again.
+- Only a person can undo and redo.
 
 ## Time
 
-- Every symptom and evidence node belongs to one run and has a time window.
+- Every symptom belongs to one run, and evidence to one or none yet. Both have a time range, or none yet.
 - A screenshot's time can come from, in order: a human, the card it was dropped on, the file name, or AI reading the image. It can also stay empty.
 - A node without a time stays on the board with a small "no time" tag, and correlation treats it as weaker.
 - AI can fill an empty time or flag a wrong one. It never overwrites a time set by a human.
 
 ## Core schema
 
-A starting sketch for the `core` crate. `Timestamp` comes from `jiff`. IDs are 128 bits, written the way UUIDs are, with a small type of our own in `core`: the `uuid` crate declares dependencies that do I/O. Add the derives.
+The types are in `crates/core/src/`, and TypeScript gets them in `web/src/generated/board/`. They aren't repeated here.
+
+| What | Where |
+|---|---|
+| Problems, cards, links, report paragraphs, suggestions | `item.rs`, `node.rs`, `link.rs`, `paragraph.rs` and `proposal.rs` in `board/` |
+| Every change that can be made, and how it is stored | `board/op.rs`, `board/record.rs` |
+| Who may do what | `board/who.rs` |
+| The other rules | `board/rules.rs` |
+| Messages and requests to an AI | `board/conversation.rs` |
+| IDs, time, amounts | `access.rs`, `time.rs`, `board/ids.rs`, `board/amount.rs` |
+
+IDs are 128 bits, written the way UUIDs are. `core` has small types of its own for them and for time, because `uuid` and `jiff` declare dependencies that do I/O. `service` converts. No fractions are stored: reading them back can change the last digit, and a replayed board would no longer equal the stored one.
+
+**How a change works**
+
+- `change(board, batch, action)` checks every rule, and makes all the changes of a batch or none. It gives the new board and the records to store.
+- `apply(board, record)` replays one record without checking the rules again, so a stricter rule later never breaks an old board.
+- `undo` works for every kind of change, because each record holds the parts it replaced. Those never leave the server. Redo is the undo of an undo.
+- `core` fills in who, when and every mark itself. What the caller sends there is ignored, except that it may say a time comes from the data, a file name or another card.
+- `visible_to(board, viewer)`, also a pure function in `core`, comes with task 9. Every read goes through it.
+- `core` believes that `Actor::Person` is a person signed in to the app. Only build one from a browser session, never from an MCP token.
+- Store the current board next to the op log, so loading never replays everything.
+
+**The stored format**
+
+- Records are JSON and are never rewritten. Names in them are never changed or reused.
+- Each record carries its format number, now 1. Once the first format is in use, any change raises it, even a new optional field.
+- `read_record` upgrades older records as it reads them, and refuses one that is newer than it knows. So a release first learns to read a new format, and the next one writes it.
+- `crates/core/tests/format/` keeps one file per format, with every kind of record and the board they give. A file there is never edited, only a new one added.
+
+**The script types**, still a sketch until tasks 3 and 4 build them:
 
 ```rust
-pub struct NodeId(pub u128);
-pub struct LinkId(pub u128);
-pub struct RunId(pub u128);
-pub struct CampaignId(pub u128);
-pub struct UserId(pub u128);
-pub struct FileId(pub u128);
-pub struct ProposalId(pub u128);
-
-pub struct Millis(pub u64);
-pub struct Ratio(pub f64); // 0.0..=1.0, never a percentage
-
-pub struct TimeWindow {
-    pub start: Timestamp,
-    pub end: Timestamp,
-}
-
-pub enum TimeSource { Data, Human, InheritedFromCard, FileName, Ai }
-
-pub struct ObservedTime {
-    pub window: TimeWindow,
-    pub source: TimeSource,
-}
-
-pub enum HypothesisStatus { Open, Confirmed, RuledOut { reason: String } }
-
-pub enum NodeKind {
-    Symptom { run: RunId, time: Option<ObservedTime>, consequences: Vec<Consequence> },
-    Evidence { run: RunId, time: Option<ObservedTime>, content: EvidenceContent },
-    Hypothesis { runs: Vec<RunId>, status: HypothesisStatus },
-    RootCause { runs: Vec<RunId>, confirmed: bool },
-    Recommendation,
-    Change { after: Option<RunId>, before: Option<RunId> },
-    OpenQuestion { closed: bool, impact: f32 }, // sorts the question tray
-    Note,
-}
-
-pub enum EvidenceContent {
-    File(FileId),
-    Query { sql: String }, // re-runnable, drawn as a chart or table
-    Text(String),
-}
-
-pub enum Visibility { Public, Internal, Private { owner: UserId } }
-
-pub struct Verification { pub by: UserId, pub at: Timestamp } // always a person
-
-pub struct Node {
-    pub id: NodeId,
-    pub visibility: Visibility, // Internal by default
-    pub verified: Option<Verification>, // required before Public
-    pub kind: NodeKind,
-    pub title: String,
-    pub body: String, // Markdown
-    pub position: (f32, f32),
-}
-
-/// Failures explained by this symptom, stacked under its card.
-pub struct Consequence {
-    pub element: ElementId,
-    pub failed_samples: u64,
-    pub via: Vec<DependencyId>,
-}
-
-pub enum LinkKind { Supports, Contradicts, Causes, Fixes, Answers, Recurs, Affects }
-
-pub struct Link {
-    pub id: LinkId,
-    pub visibility: Visibility, // capped by the two nodes
-    pub kind: LinkKind,
-    pub from: NodeId,
-    pub to: NodeId,
-    pub rationale: String,
-}
-
-pub enum ActorKind {
-    Human,
-    Agent { name: String },
-    Algorithm { name: String, version: String },
-}
-
-/// "Ahmed" is Human + on_behalf_of Ahmed.
-/// "Claude, for Ahmed" is Agent + on_behalf_of Ahmed.
-pub struct Actor {
-    pub kind: ActorKind,
-    pub on_behalf_of: Option<UserId>, // None only for algorithms
-}
-
-pub enum Op {
-    AddNode(Node),
-    EditNode { id: NodeId, title: Option<String>, body: Option<String> },
-    MoveNode { id: NodeId, position: (f32, f32) },
-    SetNodeKind { id: NodeId, kind: NodeKind }, // status, time, promotion
-    RemoveNode { id: NodeId },
-    VerifyNode { id: NodeId },
-    SetNodeVisibility { id: NodeId, visibility: Visibility },
-    SetLinkVisibility { id: LinkId, visibility: Visibility },
-    AddLink(Link),
-    RemoveLink { id: LinkId },
-}
-
-/// Append-only history. The board is the result of replaying it.
-pub struct OpRecord {
-    pub seq: u64, // per campaign, strictly increasing
-    pub campaign: CampaignId,
-    pub at: Timestamp,
-    pub actor: Actor,
-    pub from_proposal: Option<ProposalId>,
-    pub op: Op,
-}
-
-pub enum ProposalStatus { Pending, Accepted, Denied, Stale }
-
-/// Suggested by an algorithm or an AI. Not on the board until accepted.
-pub struct Proposal {
-    pub id: ProposalId,
-    pub campaign: CampaignId,
-    pub actor: Actor,
-    pub base_seq: u64,
-    pub op: Op,
-    pub reason: String,
-    pub publish_case: Option<PublishCase>, // required when the op makes something public
-    pub status: ProposalStatus,
-}
-
-pub struct PublishCase {
-    pub impact: String,
-    pub if_hidden: String,
-}
-
-pub enum Target { Node(NodeId), Link(LinkId), Proposal(ProposalId) }
-
-pub struct Message {
-    pub target: Target,
-    pub actor: Actor,
-    pub at: Timestamp,
-    pub body: String,
-}
-
-pub enum RequestKind { Ask, Reverify, Reconcile }
-pub enum RequestStatus { Queued, Claimed, Done, Failed }
-
 /// What the JMX says will happen. Belongs to one JMX file, not to a run.
-pub struct ElementId(pub u128);
-pub struct DependencyId(pub u128);
-
 pub enum ElementKind { ThreadGroup, Transaction { parent_sample: bool }, Controller, Sampler }
 
 pub struct ScriptElement {
@@ -367,25 +272,4 @@ pub struct ScriptGap {
     pub content_hash: String, // cache key for the answer
     pub excerpt: String,      // secrets already scrubbed
 }
-
-/// Work waiting for an AI. An MCP client or the built-in AI picks it up.
-pub struct AgentRequest {
-    pub kind: RequestKind,
-    pub target: Option<Target>, // None means the whole board
-    pub prompt: String,
-    pub requested_by: UserId,
-    pub status: RequestStatus,
-}
 ```
-
-**Rules**
-
-- `apply(board, op) -> Result<Board, OpError>` is a pure function in `core`. All validation lives there.
-- `visible_to(board, viewer) -> Board` is also a pure function in `core`. Every read goes through it.
-- `VerifyNode`, and any op that makes something public, are refused unless the actor is a person signed in to the app. MCP tokens can't do either.
-- Proposals and messages take the visibility of what they are about.
-- Pending proposals stay proposals in the data. The board only draws them, as dashed cards.
-- Algorithms may add symptoms directly, since those are measurements. Everything else from an algorithm or an AI is a proposal.
-- Accepting a proposal writes an op with the accepting human as actor and `from_proposal` set, so history shows both.
-- A proposal whose target changed since `base_seq` becomes `Stale` and has to be proposed again.
-- Store the current board as a projection next to the op log, so loading never replays everything.

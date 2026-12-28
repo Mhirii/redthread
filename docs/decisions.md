@@ -21,6 +21,11 @@ One line per decision, and why. Read this before proposing an alternative. To ch
 | Code first, AI only for the gaps | Cheaper, repeatable, works without AI |
 | AI proposes, a person decides | Trust in the board and the report |
 | New items are internal, and notes private; a person must verify and publish | Nothing reaches a client by accident |
+| Suggestions and discussions about a public card stay internal | Clients would read text nobody checked |
+| Undo stops only when the same part of an item changed since, and never makes anything public | Moving a card shouldn't block undoing its title, and what a client read can't be taken back |
+| An AI with the `approve` permission may confirm a hypothesis or root cause | v0 must work through MCP alone, and the report only holds confirmed things |
+| An AI never replaces what a person entered, in any field and with any permission | A person's work is only changed by a person |
+| Time left out of the numbers is set by a person | It changes numbers a client reads |
 | Publishing only by a click in the app, never through MCP | The server can't tell the user's yes from the agent claiming it |
 | SLAs required once per campaign, no built-in values | A verdict against invented limits means nothing |
 | Ramp-up is analysed, never excluded | Real problems have shown up only there |
@@ -71,6 +76,10 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | `@axe-core/playwright` for the accessibility check | MPL-2.0, used as a tool only |
 | Oxlint and Oxfmt, not Biome | Real type-aware checks |
 | `jiff` for time, never `chrono` | Works with sqlx and `ts-rs`, and one time library is enough |
+| `core` has its own small types for IDs and time | `uuid` and `jiff` declare dependencies that do I/O |
+| Rules are checked when a change is made, not when old history is replayed | A stricter rule later must not break an old board |
+| Suggestions are in the op log, and hold a list of changes | Only what is in the log can be undone, and "add this and connect it" is one decision |
+| Undo puts back the parts each record replaced | It works the same for every change, also future ones |
 | Types from `ts-rs`, not OpenAPI | `openapi-typescript` breaks on TypeScript 7 |
 | proptest, not Hegel | Hegel is still in beta |
 | Default linker, not Wild or mold | The gain is milliseconds |

@@ -564,7 +564,24 @@ After the design docs job is merged, because it changes the same files.
 
 ## Evidence
 
-Test counts, checks and the review are filled in at the end.
+Checked on 2026-12-28, on macOS. The tests are in `crates/core/tests/board/`, unless another file is named.
+
+| Criterion | How it was shown |
+|---|---|
+| Replay gives the same board | `replaying_the_log_gives_the_same_board`, directly and through JSON |
+| Undo then redo gives the same board | `undoing_and_redoing_a_sequence_gives_back_the_board` |
+| Undoing a batch gives the board before | `undo_gives_back_the_board_before` |
+| No undo or redo publishes | `undo_and_redo_never_publish`, `what_is_public_is_not_undone` |
+| A refused batch changes nothing | `change` gets the board by reference and returns a new one, so it can't. `refused` in `rules.rs` compares it too. |
+| The state is valid after any sequence | `the_rules_hold_after_every_step` |
+| Every rule and refusal has a test | `rules.rs` and `proposals.rs`, one test per group, and the full table of links in `links_join_only_allowed_pairs` |
+| Who may do what, for every op | `every_op_is_allowed_to_the_right_actors`, with and without a proposal |
+| A new op needs a row and a record | That test's `match` has no catch-all, and `the_first_format_still_reads` compares the file with the list of ops |
+| Private looks like missing | `a_private_item_looks_missing_to_others`, `a_problem_is_hidden_with_its_last_visible_card`, `what_is_hidden_is_not_given_away` |
+| Undo names who, unless hidden | `undo.rs`: `it_stops_only_on_the_same_part`, `it_says_nothing_about_hidden_items` |
+| A newer format is refused | `a_newer_format_is_refused_by_name` |
+| TypeScript compiles and stays up to date | `tsc`, and `the_committed_board_types_are_up_to_date` in `crates/core/typescript.rs` |
+| Architecture test unchanged | `tests/architecture.rs` passes and isn't in the diff |
 
 **What differs from the plan, all small**
 
@@ -577,6 +594,8 @@ Test counts, checks and the review are filled in at the end.
 | `Proposal.rewrites` | Without it, accepting an old proposal could bring back a paragraph someone removed |
 | A proposal is tried out when it is written | One that nobody could ever accept is refused at once |
 | A proposal about something that is gone can only be decided by its author | Nobody can tell any more whether that was private |
+| An AI never replaces what a person entered, in any field, also by accepting. The card, the link's reason and the problem's name got marks for it. | Decided while building: the plan only named a time and a paragraph. One check on what an op replaced covers every op, in `entered.rs`. |
+| It can't remove a card or link a person added, or move a card that was placed, either | `product.md` says so: never overwrites, moves or deletes |
 | An AI with `approve` can't accept time left out | The addition says a person sets it |
 | An AI with `approve` can also say no | `mcp.md` gives `resolve_proposal` both answers |
 | A paragraph can't rest on a private card | Everyone on the team reads it |
@@ -584,14 +603,12 @@ Test counts, checks and the review are filled in at the end.
 | `proptest` without its default features | They put a crate in the lock file that made the architecture test fail |
 | `MessageId` and `RequestId` | The types need them |
 
-**Bug hunt.** Eight Haiku agents gave 40 findings, 14 of them different. Two Sonnet agents judged each one. Four were real: two about who decides on a proposal for a private card, time left out, and problems that hold only other people's private cards. One of the two found a fifth, removed paragraphs. All five are fixed, each with a test. The others are what the plan asks for, or [open questions](#open-questions).
+**Bug hunt.** Eight Haiku agents gave 40 findings, 14 of them different. Two Sonnet agents judged each one. Four were real: two about who decides on a proposal for a private card, time left out, and problems that hold only other people's private cards. One of the two found a fifth, removed paragraphs. All five are fixed, each with a test. One more, about what a person wrote, was a gap in the plan. It is decided and in the table above. The others are what the plan asks for.
 
 **Planted bugs.** Of 433 small bugs planted in the rules, 99 didn't compile, 312 were caught by the named tests, and 22 were not. Tests were added for those that matter.
 
-### Open questions
-
-- Can an AI with `approve` accept a proposal that replaces a sentence or side a person wrote? The plan only forbids it for a time and a paragraph. `product.md` says an AI never overwrites what a person entered. Today it can.
-
 ## Noticed, not done
 
-- No task in `tasks.md` builds banishing and obliterating a project, though `product.md` has both in v0. The task 1 plan only gave its test to task 9.
+- `pipeline.md` says "internal by default, like everything else". Notes are the exception.
+- `pipeline.md` lets Reconcile suggest "nodes to merge". No op merges two cards, only problems. Task 11 can suggest removing one and moving its links, or ask for an op.
+- An AI with `approve` can accept moving a card to another problem when nobody placed it by hand. The board doesn't record who chose the problem.
