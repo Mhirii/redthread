@@ -228,6 +228,7 @@ The types are in `crates/core/src/`, and TypeScript gets them in `web/src/genera
 | Every change that can be made, and how it is stored | `board/op.rs`, `board/record.rs` |
 | Who may do what | `board/who.rs` |
 | The other rules | `board/rules.rs` |
+| What each person sees, and what changed for them | `board/visible.rs` |
 | Messages and requests to an AI | `board/conversation.rs` |
 | IDs, time, amounts | `access.rs`, `time.rs`, `board/ids.rs`, `board/amount.rs` |
 
@@ -239,7 +240,8 @@ IDs are 128 bits, written the way UUIDs are. `core` has small types of its own f
 - `apply(board, record)` replays one record without checking the rules again, so a stricter rule later never breaks an old board.
 - `undo` works for every kind of change, because each record holds the parts it replaced. Those never leave the server. Redo is the undo of an undo.
 - `core` fills in who, when and every mark itself. What the caller sends there is ignored, except that it may say a time comes from the data, a file name or another card.
-- `visible_to(board, viewer)`, also a pure function in `core`, comes with task 9. Every read goes through it.
+- `visible_to(board, viewer)`, also a pure function in `core`, gives the board as one person may see it. Every read goes through it. `changes` compares two of those boards, for the open pages.
+- A client gets an item as it was last checked, without what tells how it was made: which AI, whether something was a guess, positions in the log, the file or query behind a drawing, and values of runs that no public card is about. A problem without a public name comes with an empty one.
 - `core` believes that `Actor::Person` is a person signed in to the app. Only build one from a browser session, never from an MCP token.
 - Store the current board next to the op log, so loading never replays everything.
 

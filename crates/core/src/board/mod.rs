@@ -23,6 +23,7 @@ mod rules;
 mod sight;
 mod stale;
 mod undo;
+mod visible;
 mod who;
 
 pub use actor::*;
@@ -44,3 +45,4 @@ pub use record::*;
 pub use sight::Subject;
 pub use stale::is_stale;
 pub use undo::{UndoError, next_redo, next_undo, undo};
+pub use visible::{Changes, Viewer, changes, visible_to};

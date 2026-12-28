@@ -64,9 +64,9 @@ Touches `crates/core/src/board/` (new `visible.rs`), `crates/core/tests/`, gener
 
 Done when:
 
-- [ ] For any board, applying `changes` to the old visible board gives the new one.
-- [ ] On random boards, a marker in every text of hidden items, unchecked edits and suggestions, and in every AI's name, is nowhere in what a client gets. The same for private items of others, as an admin.
-- [ ] A change that a viewer can't see gives empty changes.
+- [x] For any board, applying `changes` to the old visible board gives the new one.
+- [x] On random boards, a marker in every text of hidden items, unchecked edits and suggestions, and in every AI's name, is nowhere in what a client gets. The same for private items of others, as an admin.
+- [x] A change that a viewer can't see gives empty changes.
 
 ### 3. Storing changes
 
@@ -308,5 +308,19 @@ One session: 1 to 9, then 10 to 12. Two sessions: the second takes 6 while the f
 - What an AI fills in on a colleague's file, without a change of one's own before it, is an undo step of its own.
 - Redo ends only up to the change that the AI's part touched. Later ones can still be redone.
 - The demo's story shows the new link where the prototype draws it.
+
+**2. What each person sees.** Checked on 2026-12-28. The tests are in `crates/core/tests/board/visible.rs`.
+
+| Criterion | How it was shown |
+|---|---|
+| Applying `changes` gives the new board | `changes_turn_one_visible_board_into_the_next`, for three editors and a client after every step |
+| Markers for a client, and for the private items of others | `a_client_gets_nothing_hidden` and `nobody_gets_what_is_private_to_others`, on random boards. `a_public_card_tells_nothing_of_how_it_was_made` for each kind of card |
+| A change that a viewer can't see is empty | `a_change_that_someone_cant_see_is_empty_for_them` |
+
+**Decided for Ahmed** while building:
+
+- Until the name of a problem is public, a client gets it as internal and without a check, because there is no check to name.
+- A suggestion also goes when it changes a report paragraph that this person can't see.
+- A card that is gone doesn't hide the paragraphs that rest on it. They say that it changed. So a paragraph that went with a private card is back for everyone once that card is removed.
 
 ## Noticed, not done

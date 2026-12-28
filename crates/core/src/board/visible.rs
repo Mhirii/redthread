@@ -1,0 +1,338 @@
+//! What each person gets of a board, and what differs between two of those.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::{Deserialize, Serialize};
+
+use super::rules::joins;
+use super::sight::Subject;
+use super::stale::Need;
+use super::{
+    Actor, Board, EvidenceContent, FileId, Filled, HypothesisStatus, Link, LinkContent, LinkId,
+    Node, NodeContent, NodeId, NodeKind, ObservedTime, Op, Paragraph, ParagraphId, Problem,
+    ProblemId, ProblemName, Proposal, ProposalId, ProposalStatus, RunId, Seq, Source, Stamp,
+    TimeSource, Verification, Visibility,
+};
+use crate::UserId;
+
+/// Who a board is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Viewer {
+    /// An editor or an admin.
+    Team(UserId),
+    /// Anyone with the view role.
+    Client,
+}
+
+/// The board as this person may see it. Whatever leaves the server goes through here.
+pub fn visible_to(board: &Board, viewer: Viewer) -> Board {
+    match viewer {
+        Viewer::Team(user) => for_team(board, user),
+        Viewer::Client => for_client(board),
+    }
+}
+
+fn kept<I: Copy + Ord, T: Clone>(
+    all: &BTreeMap<I, T>,
+    keep: impl Fn(I, &T) -> bool,
+) -> BTreeMap<I, T> {
+    let kept = all.iter().filter(|(id, item)| keep(**id, item));
+    kept.map(|(id, item)| (*id, item.clone())).collect()
+}
+
+fn for_team(board: &Board, user: UserId) -> Board {
+    let user = Some(user);
+    let shows = |paragraph: &Paragraph| {
+        let cards = paragraph.rests_on.iter().copied();
+        let mut cards = cards.chain(paragraph.section.card());
+        // One that is gone hides nothing: the text only says that it changed since.
+        cards.all(|id| !board.nodes.contains_key(&id) || board.node_for(user, id).is_ok())
+    };
+    let suggests = |id: ProposalId, proposal: &Proposal| {
+        let sees = |(subject, need)| match subject {
+            Subject::Paragraph(id) => board.paragraphs.get(&id).is_none_or(shows),
+            // Nobody is left to say whether it was private.
+            _ if proposal.actor.user().is_none() => need == Need::SameIfThere || board.has(subject),
+            _ => true,
+        };
+        // What it added can have become private since. Once that is gone, nobody can tell.
+        let accepted = proposal.status == ProposalStatus::Accepted;
+        let shows_added = |added| {
+            if board.has(added) {
+                board.sees(user, added)
+            } else {
+                !accepted || proposal.actor.user() == user
+            }
+        };
+        board.proposal_for(user, id).is_ok()
+            && proposal.touches().into_iter().all(sees)
+            && proposal.ops.iter().filter_map(Op::adds).all(shows_added)
+    };
+    Board {
+        seq: board.seq,
+        problems: kept(&board.problems, |id, _| board.problem_for(user, id).is_ok()),
+        nodes: kept(&board.nodes, |id, _| board.node_for(user, id).is_ok()),
+        links: kept(&board.links, |_, link| board.sees_link(user, link)),
+        paragraphs: kept(&board.paragraphs, |_, paragraph| shows(paragraph)),
+        proposals: kept(&board.proposals, suggests),
+    }
+}
+
+/// Only what is public, as it was last checked. Nothing in it tells of an AI, a guess, a position
+/// in the log or anything the client doesn't see.
+fn for_client(board: &Board) -> Board {
+    let public = board.nodes.values().filter_map(|node| {
+        let (content, verified) = published(&node.visibility)?;
+        Some((node, content, verified))
+    });
+    let runs: BTreeSet<RunId> = public
+        .clone()
+        .flat_map(|(_, content, _)| content.kind.about_runs())
+        .collect();
+    let nodes: BTreeMap<NodeId, Node> = public
+        .map(|(node, content, verified)| {
+            let content = card_for_client(content, verified, &runs);
+            let node = Node {
+                id: node.id,
+                added: stamp_for_client(&node.added, verified),
+                suggested_by: None,
+                home: node.home,
+                visibility: Visibility::Public {
+                    shown: content.clone(),
+                    verified,
+                },
+                verified: Some(verified),
+                was_checked: true,
+                content,
+                content_seq: Seq(0),
+            };
+            (node.id, node)
+        })
+        .collect();
+
+    let links = board.links.values().filter_map(|link| {
+        let (content, verified) = published(&link.visibility)?;
+        let (from, to) = (nodes.get(&link.from)?, nodes.get(&link.to)?);
+        // The kind of a card can have changed since someone last checked it.
+        if !joins(content.kind, &from.content.kind, &to.content.kind) {
+            return None;
+        }
+        let content = LinkContent {
+            kind: content.kind,
+            rationale: content.rationale.clone(),
+            rationale_by: Filled::Person,
+            side_by: Filled::Person,
+        };
+        let link = Link {
+            id: link.id,
+            added: stamp_for_client(&link.added, verified),
+            suggested_by: None,
+            from: link.from,
+            to: link.to,
+            visibility: Visibility::Public {
+                shown: content.clone(),
+                verified,
+            },
+            verified: Some(verified),
+            was_checked: true,
+            content,
+            content_seq: Seq(0),
+        };
+        Some((link.id, link))
+    });
+
+    let homes: BTreeSet<ProblemId> = nodes
+        .values()
+        .filter_map(|node| node.home.map(|home| home.problem))
+        .collect();
+    let problems = homes.iter().filter_map(|id| {
+        let problem = board.problems.get(id)?;
+        Some((*id, problem_for_client(problem)))
+    });
+
+    Board {
+        seq: Seq(0),
+        problems: problems.collect(),
+        links: links.collect(),
+        nodes,
+        paragraphs: BTreeMap::new(),
+        proposals: BTreeMap::new(),
+    }
+}
+
+fn published<T>(visibility: &Visibility<T>) -> Option<(&T, Verification)> {
+    match visibility {
+        Visibility::Public { shown, verified } => Some((shown, *verified)),
+        Visibility::Private { .. } | Visibility::Internal => None,
+    }
+}
+
+/// It holds a card that the client sees, so it shows even while its name isn't public.
+fn problem_for_client(problem: &Problem) -> Problem {
+    let public = published(&problem.visibility);
+    let name = ProblemName {
+        text: public.map_or_else(String::new, |(name, _)| name.text.clone()),
+        by: Filled::Person,
+    };
+    let verified = public.map(|(_, verified)| verified);
+    Problem {
+        id: problem.id,
+        name: name.clone(),
+        place: problem.place,
+        visibility: match verified {
+            Some(verified) => Visibility::Public {
+                shown: name,
+                verified,
+            },
+            None => Visibility::Internal,
+        },
+        verified,
+        was_checked: true,
+        content_seq: Seq(0),
+    }
+}
+
+/// The person behind it, or else the one who checked it.
+fn stamp_for_client(stamp: &Stamp, verified: Verification) -> Stamp {
+    Stamp {
+        by: Actor::Person {
+            user: stamp.by.user().unwrap_or(verified.by),
+        },
+        at: stamp.at,
+        seq: Seq(0),
+    }
+}
+
+fn card_for_client(
+    content: &NodeContent,
+    verified: Verification,
+    runs: &BTreeSet<RunId>,
+) -> NodeContent {
+    let mut content = content.clone();
+    content.by_person.clear();
+    let by_a_person = |stamp: &mut Stamp| *stamp = stamp_for_client(stamp, verified);
+    let sure = |time: &mut Option<ObservedTime>| {
+        if let Some(time) = time {
+            time.source = TimeSource::Human;
+        }
+    };
+    // Every kind is named, so that a new one can't be forgotten here.
+    match &mut content.kind {
+        NodeKind::Symptom {
+            run: _,
+            time,
+            measured,
+            consequences,
+        } => {
+            sure(time);
+            if let Some(measured) = measured {
+                measured.per_run.retain(|(run, _)| runs.contains(run));
+            }
+            for consequence in consequences {
+                consequence.via.clear();
+            }
+        }
+        NodeKind::Evidence {
+            run: _,
+            time,
+            content,
+            strokes: _,
+            body_by,
+        } => {
+            sure(time);
+            *body_by = Filled::Person;
+            match content {
+                EvidenceContent::File { file } => *file = FileId(0),
+                EvidenceContent::Drawing { kind: _, source } => {
+                    *source = Source::Query { sql: String::new() };
+                }
+                EvidenceContent::Text { text: _ } => {}
+            }
+        }
+        NodeKind::Hypothesis {
+            runs: _,
+            status,
+            would_settle: _,
+            left_out: _,
+        } => match status {
+            HypothesisStatus::Open => {}
+            HypothesisStatus::Confirmed { by } | HypothesisStatus::RuledOut { reason: _, by } => {
+                by_a_person(by);
+            }
+        },
+        NodeKind::RootCause {
+            runs: _,
+            confirmed,
+            left_out: _,
+        } => {
+            if let Some(by) = confirmed {
+                by_a_person(by);
+            }
+        }
+        NodeKind::OpenQuestion { impact: _, answer } => {
+            if let Some(answer) = answer {
+                by_a_person(&mut answer.by);
+            }
+        }
+        NodeKind::Recommendation { .. } | NodeKind::Change { .. } | NodeKind::Note => {}
+    }
+    content
+}
+
+impl NodeKind {
+    /// The runs a card is about. The values of other runs beside a symptom's number don't count.
+    fn about_runs(&self) -> Vec<RunId> {
+        match self {
+            Self::Symptom { run, .. } => vec![*run],
+            Self::Evidence { run, .. } => run.iter().copied().collect(),
+            Self::Hypothesis { runs, left_out, .. } | Self::RootCause { runs, left_out, .. } => {
+                let left_out = left_out.map(|left_out| left_out.run);
+                runs.iter().copied().chain(left_out).collect()
+            }
+            Self::Change { after, before, .. } => after.iter().chain(before).copied().collect(),
+            Self::Recommendation { .. } | Self::OpenQuestion { .. } | Self::Note => Vec::new(),
+        }
+    }
+}
+
+/// What turns one visible board into the next: whole items that are new or different, and nothing
+/// for each that is gone.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Changes {
+    pub problems: BTreeMap<ProblemId, Option<Problem>>,
+    pub nodes: BTreeMap<NodeId, Option<Node>>,
+    pub links: BTreeMap<LinkId, Option<Link>>,
+    pub paragraphs: BTreeMap<ParagraphId, Option<Paragraph>>,
+    pub proposals: BTreeMap<ProposalId, Option<Proposal>>,
+}
+
+impl Changes {
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// Compares two boards that went through `visible_to` for the same person. Another position alone
+/// is no difference: it would tell that something hidden changed.
+pub fn changes(before: &Board, after: &Board) -> Changes {
+    Changes {
+        problems: differing(&before.problems, &after.problems),
+        nodes: differing(&before.nodes, &after.nodes),
+        links: differing(&before.links, &after.links),
+        paragraphs: differing(&before.paragraphs, &after.paragraphs),
+        proposals: differing(&before.proposals, &after.proposals),
+    }
+}
+
+fn differing<I: Copy + Ord, T: Clone + PartialEq>(
+    before: &BTreeMap<I, T>,
+    after: &BTreeMap<I, T>,
+) -> BTreeMap<I, Option<T>> {
+    let new = after
+        .iter()
+        .filter(|(id, item)| before.get(id) != Some(item));
+    let new = new.map(|(id, item)| (*id, Some(item.clone())));
+    let gone = before.keys().filter(|id| !after.contains_key(id));
+    new.chain(gone.map(|id| (*id, None))).collect()
+}
