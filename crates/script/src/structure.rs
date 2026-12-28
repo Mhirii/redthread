@@ -8,6 +8,7 @@ use sha2::{Digest, Sha256};
 
 use crate::Error;
 use crate::assertions::{check, is_assertion, results};
+use crate::flow::{Flow, flow};
 use crate::load::load;
 use crate::uses::{Attached, Found, Given, Use, uses};
 use crate::variables::Variables;
@@ -38,6 +39,8 @@ pub struct Script {
     /// The scripts that couldn't be fully understood.
     pub gaps: Vec<ScriptGap>,
     pub problems: Vec<Problem>,
+    /// How each element runs what is in it, in the order of `elements`.
+    pub(crate) flows: Vec<Flow>,
 }
 
 /// Part of the script that couldn't be followed.
@@ -84,6 +87,7 @@ impl Script {
                 uses: Vec::new(),
                 given: Vec::new(),
                 gaps: Vec::new(),
+                flows: Vec::new(),
                 problems: Vec::new(),
             },
         };
@@ -184,6 +188,8 @@ impl<'a> Builder<'a> {
                 check: check(element, &self.variables),
             });
         }
+        let flows = self.nodes.iter().map(|node| flow(node, &self.variables));
+        script.flows = flows.collect();
         let found = uses(
             &script.elements,
             &self.nodes,

@@ -4,79 +4,13 @@ mod common;
 
 use std::collections::BTreeMap;
 
-use common::{controller, element, group, jmx, module, paths, read, script};
+use common::{
+    arguments, code, controller, element, get, group, jmx, list, module, object, paths, read,
+    regex, script, sent, text, texts,
+};
 use redthread_core::{ElementId, ScriptGap};
 use redthread_script::{ProblemKind, Script, Set};
 use redthread_testgen::{Scenario, generate, samples, secrets};
-
-fn escaped(text: &str) -> String {
-    text.replace('&', "&amp;").replace('<', "&lt;")
-}
-
-fn text(name: &str, value: &str) -> String {
-    format!(
-        "<stringProp name=\"{name}\">{}</stringProp>",
-        escaped(value)
-    )
-}
-
-fn texts(list: &[(&str, &str)]) -> String {
-    list.iter().map(|(name, value)| text(name, value)).collect()
-}
-
-fn list(name: &str, items: &[String]) -> String {
-    format!(
-        "<collectionProp name=\"{name}\">{}</collectionProp>",
-        items.concat()
-    )
-}
-
-fn object(class: &str, properties: &[(&str, &str)]) -> String {
-    format!(
-        "<elementProp name=\"\" elementType=\"{class}\">{}</elementProp>",
-        texts(properties)
-    )
-}
-
-fn arguments(values: &[(&str, &str)]) -> String {
-    let one = |(name, value): &(&str, &str)| {
-        object(
-            "Argument",
-            &[("Argument.name", name), ("Argument.value", value)],
-        )
-    };
-    let items: Vec<String> = values.iter().map(one).collect();
-    list("Arguments.arguments", &items)
-}
-
-fn sent(values: &[(&str, &str)]) -> String {
-    format!(
-        "<elementProp name=\"HTTPsampler.Arguments\" elementType=\"Arguments\">{}</elementProp>",
-        arguments(values)
-    )
-}
-
-/// An HTTP request to this path, with what is attached to it.
-fn get(name: &str, path: &str, attached: &[String]) -> String {
-    let path = text("HTTPSampler.path", path);
-    element("HTTPSamplerProxy", name, &path, attached)
-}
-
-fn regex(name: &str, more: &[(&str, &str)]) -> String {
-    let mut properties = text("RegexExtractor.refname", name);
-    if !more.iter().any(|(name, _)| name.ends_with(".default")) {
-        properties += &text("RegexExtractor.default", "none");
-    }
-    if !more.iter().any(|(name, _)| name.ends_with("match_number")) {
-        properties += &text("RegexExtractor.match_number", "1");
-    }
-    properties += &texts(more);
-    element("RegexExtractor", "Extract", &properties, &[])
-}
-
-fn code(class: &str, script: &str) -> String {
-    element(class, "Script", &text("script", script), &[])
-}
 
 fn headers(values: &[(&str, &str)]) -> String {
     let one = |(name, value): &(&str, &str)| {
