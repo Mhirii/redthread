@@ -95,6 +95,10 @@ export async function addFiles(
   onChange: () => Promise<void>,
 ) {
   const started = new Set<string>();
+  // One that wasn't taken is tried again now.
+  const isAgain = (old: NotTaken) =>
+    old.run === run && files.some(({ name, size }) => name === old.name && size === old.size);
+  useUploads.setState(({ notTaken }) => ({ notTaken: notTaken.filter((old) => !isAgain(old)) }));
   const add = async (data: File) => {
     const half = there.find(
       ({ id, name, size, state }) =>

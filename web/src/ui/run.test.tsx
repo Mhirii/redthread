@@ -94,6 +94,7 @@ test("a refused file says what is wrong and offers what helps", () => {
   expect(large.join(" ")).toContain("larger than 20 GB");
   const date = refused({ kind: "refused", code: "ambiguous_date", line: 2 });
   expect(date).toContain(text.files.dayFirst);
+  expect(date).toContain(text.files.leaveOut);
 });
 
 const named = (...names: string[]) => guessRun(names.map((name) => ({ name, kind: "jtl" })));

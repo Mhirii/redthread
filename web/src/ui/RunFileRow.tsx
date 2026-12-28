@@ -159,6 +159,7 @@ export function RunFileRow({ file, files }: { file: RunFile; files: readonly Run
         <>
           {press(words.dayFirst, settings({ date_order: "day_first" }))}
           {press(words.monthFirst, settings({ date_order: "month_first" }))}
+          {leaveOut}
         </>
       );
     }

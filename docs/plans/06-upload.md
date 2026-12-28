@@ -579,6 +579,8 @@ Fourteen faults were planted by hand, one at a time. The tests caught eight at f
 
 The code review found two serious mistakes, both fixed and tested: **"Send the rest" sent parts again that the server already had,** and **what someone typed about a run was gone when the first file arrived.** It also doubted the login test, which only used a tiny file. With whole parts it did fail in Safari's engine: the server refuses a part before it has read all of it, and Safari then waited ten minutes for the rest of that refusal. Fixed too: a small file waited behind all of a big one, a half-sent file couldn't be left out, someone else's upload was called stopped, and nothing showed which script is the main one. Four faults planted in these fixes were all caught.
 
+QA in a browser sent all 37 refused files of `testgen`, a file of 900 MB, uploads with a break in the connection, and the page at 390 px. It found nothing that loses results. Fixed: a file with an unclear date couldn't be left out, an empty ZIP got the wrong advice, a file that wasn't taken stayed listed after it was chosen again, and a run with files didn't show that more can be dropped on it.
+
 **Decided for Ahmed** while building:
 
 - **The form about the run shows before the first file too,** so a run can be named early. The drawing only has the drop area there.
@@ -588,6 +590,10 @@ The code review found two serious mistakes, both fixed and tested: **"Send the r
 
 ## Noticed, not done
 
+- **The bar of an upload** only moves when a part of 8 MiB has arrived, so on a slow line it stands still for a while. The bar of the reading mostly jumps from 0 to the end, because a worker rarely says how far it is.
+- **The campaign page doesn't follow** files that are being uploaded or read until its tab is looked at again, and calls a half-sent file "on its way".
+- **Someone else's page doesn't follow an upload** either. It says that not all of the file is here yet.
+- **A JTL with a header and no requests** counts as read, with 0 requests and no warning.
 - **A server that dies, or a browser that hangs up, between starting an upload in S3 and saving its row** leaves an empty upload in S3 that the cleanup can't see. A rule in the storage itself can delete those.
 - **Two names can still look the same**, with "é" typed in two ways or a zero-width character in the middle. Catching that needs a Unicode library.
 - **An address with broken text instead of an ID**, such as `/api/workspaces/%FF`, gets a plain 400 in English and not our 404. Older routes do it too. It reveals nothing.

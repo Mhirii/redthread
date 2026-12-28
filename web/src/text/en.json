@@ -218,7 +218,7 @@
     "empty": "This file holds nothing. Export it again.",
     "not_text": "This isn't a text file. Choose the JTL or JMX that JMeter wrote.",
     "damaged_archive": "This archive is damaged. Pack the file again, or send it as it is.",
-    "archive_files": "This ZIP holds {files} files, but only one fits in each. Send them one by one.",
+    "archive_files": "A ZIP has to hold exactly one file, and this one holds {files}. Zip each file on its own.",
     "archive_kind": "This kind of archive can't be opened. Use a plain ZIP or GZ without a password.",
     "too_large": "Unpacked, this is larger than {limit}. Split the test, or ask your administrator to raise the limit.",
     "doctype": "Line {line} holds a DOCTYPE, which JMeter never writes and which can be harmful. Export the file from JMeter again.",

@@ -97,3 +97,12 @@ test("the browser asks before the page closes, but only during an upload", async
     listen.mock.invocationCallOrder.at(-1) ?? Infinity,
   );
 });
+
+test("a file that wasn't taken is only listed until it is chosen again", async () => {
+  const data = new File(["abcdef"], "again.jtl");
+  announceFile.mockRejectedValue(new ApiFailure("unreachable"));
+  await addFiles("r", [data, new File(["ab"], "other.jtl")], [], async () => {});
+  await addFiles("r", [data], [], async () => {});
+  const names = useUploads.getState().notTaken.map(({ name }) => name);
+  expect(names.toSorted()).toEqual(["again.jtl", "other.jtl"]);
+});

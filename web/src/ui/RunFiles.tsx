@@ -31,7 +31,10 @@ export function RunFiles({ run, files }: { run: string; files: readonly RunFile[
   const add = useAddFiles(run, files);
   const notTaken = useNotTaken(run);
   return (
-    <section aria-labelledby="files" className={`flex flex-col gap-4 ${boxLook}`}>
+    <section
+      aria-labelledby="files"
+      className={`flex flex-col gap-4 ${boxLook} in-data-over:border-focus`}
+    >
       <h2 id="files" className="title text-xl">
         {words.title}
       </h2>
