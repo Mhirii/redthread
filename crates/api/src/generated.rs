@@ -6,7 +6,9 @@ use std::path::PathBuf;
 
 use ts_rs::{Config, TS};
 
-use crate::campaigns::{Campaign, DescribeRun, NewName, Project, ProjectWorkspace, Run};
+use crate::campaigns::{
+    Campaign, DescribeRun, ListedRun, NewName, Project, ProjectWorkspace, Run, RunFileCounts,
+};
 use crate::error::{ErrorBody, ErrorCode};
 use crate::files::{
     FileSettings, NewUpload, RunFile, RunFileKind, RunFileState, RunScript, RunWithFiles,
@@ -28,6 +30,7 @@ fn files() -> Vec<(String, String)> {
         file::<Campaign>(),
         file::<ChangePassword>(),
         file::<DescribeRun>(),
+        file::<ListedRun>(),
         file::<ErrorBody>(),
         file::<ErrorCode>(),
         file::<LoginRequest>(),
@@ -38,6 +41,7 @@ fn files() -> Vec<(String, String)> {
         file::<Project>(),
         file::<ProjectWorkspace>(),
         file::<Run>(),
+        file::<RunFileCounts>(),
         file::<RunFile>(),
         file::<RunScript>(),
         file::<RunFileKind>(),

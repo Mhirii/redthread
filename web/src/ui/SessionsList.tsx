@@ -3,16 +3,14 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { sessionsQuery } from "../api/queries";
 import type { Session } from "../generated/Session";
-import { fill, LOCALE, text } from "../text/en";
+import { fill, text } from "../text/en";
+import { when } from "../text/when";
 import { Button } from "./Button";
 import { useConfirm } from "./Confirm";
 import { Icon } from "./Icon";
 import { List, ListRow } from "./List";
 import { ErrorNotice } from "./Notice";
 import { toast } from "./toast";
-
-const dateTime = new Intl.DateTimeFormat(LOCALE, { dateStyle: "medium", timeStyle: "short" });
-const when = (at: string) => dateTime.format(new Date(at));
 
 const words = text.sessions;
 

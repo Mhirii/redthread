@@ -21,7 +21,7 @@ use sqlx::postgres::PgPoolOptions;
 pub use accounts::{Account, NewAccountError};
 pub use attempts::{AttemptId, AttemptLimits};
 pub use bytes::Bytes;
-pub use campaigns::{CampaignRow, RunRow};
+pub use campaigns::{CampaignRow, RunFiles, RunRow};
 pub use files::{AbandonedFile, FileRow, NewFile};
 pub use objects::{ObjectError, ObjectWork, Objects};
 pub use projects::{NewProjectError, ProjectRow};

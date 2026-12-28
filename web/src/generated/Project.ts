@@ -9,4 +9,8 @@ role: "view" | "edit" | "admin",
 /**
  * Null for someone with a role on the project only.
  */
-workspace: ProjectWorkspace | null, };
+workspace: ProjectWorkspace | null, campaigns: number, 
+/**
+ * When the last run was made. Null for a viewer, and without a run.
+ */
+last_run: string | null, };

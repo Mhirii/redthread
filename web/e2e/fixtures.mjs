@@ -116,5 +116,15 @@ export async function submitLogin(page, email, secret) {
 export async function logIn(page, email) {
   await page.goto("/login");
   await submitLogin(page, email, password);
-  await expect(heading(page, text.sessions.title)).toBeVisible();
+  await expect(heading(page, text.projects.title)).toBeVisible();
+}
+
+export async function openSessions(page) {
+  await page.getByRole("link", { name: text.more.sessions }).click();
+  await expect(heading(page, text.sessions.title)).toBeFocused();
+}
+
+export async function logInToSessions(page, email) {
+  await logIn(page, email);
+  await openSessions(page);
 }

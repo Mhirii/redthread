@@ -1,5 +1,6 @@
 import "./gallery.css";
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -9,6 +10,7 @@ import {
 import { type ReactNode, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 
+import { ApiFailure } from "../src/api/client";
 import { BoardLink } from "../src/ui/BoardLink";
 import { Button } from "../src/ui/Button";
 import { useConfirm } from "../src/ui/Confirm";
@@ -16,9 +18,12 @@ import { Icon } from "../src/ui/Icon";
 import { IconButton } from "../src/ui/IconButton";
 import { List, ListRow } from "../src/ui/List";
 import { Loading } from "../src/ui/Loading";
+import { NamedRow } from "../src/ui/NamedRow";
+import { NameForm } from "../src/ui/NameForm";
 import { Notice } from "../src/ui/Notice";
 import { Password } from "../src/ui/Password";
 import { Busy, ProgressBar } from "../src/ui/Progress";
+import { RowLink } from "../src/ui/RowLink";
 import { TextField } from "../src/ui/TextField";
 import { toast } from "../src/ui/toast";
 import { Toaster } from "../src/ui/Toaster";
@@ -95,6 +100,46 @@ function Dialogs() {
       </Button>
       {dialog}
     </Row>
+  );
+}
+
+const queries = new QueryClient();
+
+/** Projects and campaigns in their list, and the form for a new one. */
+function Names() {
+  const [name, setName] = useState("Checkout Q3");
+  return (
+    <QueryClientProvider client={queries}>
+      <RouterContextProvider router={router}>
+        <List label="Campaigns">
+          <NamedRow
+            name={name}
+            title={<RowLink to="/about">{name}</RowLink>}
+            detail="Someone may rename it"
+            rename={async (next) => {
+              await Promise.resolve();
+              setName(next);
+            }}
+          />
+          <NamedRow name="Black Friday" title="Black Friday" detail="Someone may only look" />
+        </List>
+      </RouterContextProvider>
+      <NameForm
+        label="Name of the campaign"
+        submit="Create the campaign"
+        working={false}
+        error={null}
+        onName={() => {}}
+      />
+      <NameForm
+        label="Name of the project"
+        submit="Create the project"
+        now="Webshop"
+        working={false}
+        error={new ApiFailure("name_taken")}
+        onName={() => {}}
+      />
+    </QueryClientProvider>
   );
 }
 
@@ -207,6 +252,9 @@ function Gallery() {
           <ListRow title="old.jtl" detail="Replaced" end="Left out" past />
           <ListRow title="checkout.jmx" end={<Button size="s">Open</Button>} />
         </List>
+      </Part>
+      <Part name="Names">
+        <Names />
       </Part>
       <Part name="Dialog">
         <Dialogs />

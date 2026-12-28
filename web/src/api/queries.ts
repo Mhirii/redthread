@@ -1,6 +1,7 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, type UseQueryResult } from "@tanstack/react-query";
 
 import { type Demo, fakeApi } from "./fake";
+import { ApiFailure } from "./client";
 import { api } from "./index";
 
 export const sessionsQuery = queryOptions({ queryKey: ["sessions"], queryFn: api.sessions });
@@ -17,3 +18,50 @@ export const demoQuery = (demo: Demo) =>
     // It never changes, and working it out again would throw away what was done to it.
     staleTime: Infinity,
   });
+
+export const workspacesQuery = queryOptions({ queryKey: ["workspaces"], queryFn: api.workspaces });
+
+export const projectsQuery = queryOptions({ queryKey: ["projects"], queryFn: api.projects });
+
+export const projectQuery = (id: string) =>
+  queryOptions({ queryKey: ["projects", id], queryFn: async () => api.project(id) });
+
+export const campaignsQuery = (project: string) =>
+  queryOptions({
+    queryKey: ["projects", project, "campaigns"],
+    queryFn: async () => api.campaigns(project),
+  });
+
+export const campaignQuery = (id: string) =>
+  queryOptions({ queryKey: ["campaigns", id], queryFn: async () => api.campaign(id) });
+
+export const runsQuery = (campaign: string) =>
+  queryOptions({
+    queryKey: ["campaigns", campaign, "runs"],
+    queryFn: async () => api.runs(campaign),
+  });
+
+export const runQuery = (id: string) =>
+  queryOptions({ queryKey: ["runs", id], queryFn: async () => api.run(id) });
+
+type Asked = Pick<UseQueryResult, "data" | "error" | "isFetching" | "refetch">;
+
+/** This person may not see it, or not any more. It doesn't say which, as the server doesn't. */
+export const isHidden = (error: Error | null) =>
+  error instanceof ApiFailure && ["not_found", "forbidden"].includes(error.code);
+
+/** The answers that a page can't do without and that failed to come, asked for again together. One
+ *  that came before still counts when asking again fails, or a short break in the network would
+ *  throw away what someone types. */
+export function whatIsMissing(...asked: Asked[]) {
+  const missing = asked.filter(
+    ({ data, error }) => error && (data === undefined || isHidden(error)),
+  );
+  const [first] = missing;
+  if (!first) return null;
+  return {
+    error: first.error,
+    isFetching: missing.some(({ isFetching }) => isFetching),
+    refetch: async () => Promise.all(missing.map(async ({ refetch }) => refetch())),
+  };
+}

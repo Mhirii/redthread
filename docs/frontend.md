@@ -147,7 +147,7 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 
 **The demo boards**
 
-- `/demo/checkout` and `/demo/incidents` show made-up boards from a backend inside the browser, linked from the sessions page. The first is the one in the drawings. The second has forty problems and long names. Both need a login, and nothing on them is saved.
+- `/demo/checkout` and `/demo/incidents` show made-up boards from a backend inside the browser, linked from the projects and the sessions page. The first is the one in the drawings. The second has forty problems and long names. Both need a login, and nothing on them is saved.
 - That backend applies changes by the rules of `core`. A test runs both on the same changes, made by `core`, and compares every step.
 
 ## Keyboard and accessibility

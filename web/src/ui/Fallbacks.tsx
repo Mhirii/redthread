@@ -8,7 +8,7 @@ export function NotFound() {
   return (
     <main className="flex flex-col items-start gap-3 p-6 on-board">
       <PageTitle tab={text.notFound.tab}>{text.notFound.title}</PageTitle>
-      <BoardLink to="/sessions">{text.notFound.back}</BoardLink>
+      <BoardLink to="/projects">{text.notFound.back}</BoardLink>
     </main>
   );
 }

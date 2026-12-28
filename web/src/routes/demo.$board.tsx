@@ -5,11 +5,8 @@ import { DEMOS } from "../api/fake";
 import { demoQuery } from "../api/queries";
 import { BoardPage } from "../board/BoardPage";
 import { text } from "../text/en";
-import { BoardLink } from "../ui/BoardLink";
-import { Button } from "../ui/Button";
+import { CantShow } from "../ui/CantShow";
 import { LoadingScreen } from "../ui/LoadingScreen";
-import { ErrorNotice } from "../ui/Notice";
-import { PageTitle } from "../ui/PageTitle";
 
 type Looking = { run?: number; me?: true };
 
@@ -34,20 +31,7 @@ function DemoBoard() {
   const { run, me } = Route.useSearch();
   const navigate = Route.useNavigate();
   const campaign = useQuery(demoQuery(board));
-  if (campaign.error) {
-    return (
-      <main className="mx-auto flex max-w-200 flex-col gap-4 p-6 on-board">
-        <PageTitle tab={text.broken.tab}>{text.board.broken}</PageTitle>
-        <ErrorNotice error={campaign.error} />
-        <div>
-          <Button working={campaign.isFetching} onClick={() => void campaign.refetch()}>
-            {text.loading.retry}
-          </Button>
-        </div>
-        <BoardLink to="/sessions">{text.notFound.back}</BoardLink>
-      </main>
-    );
-  }
+  if (campaign.error) return <CantShow title={text.board.broken} what={campaign} />;
   if (!campaign.data) return <LoadingScreen now={text.board.loading} />;
   return (
     <BoardPage

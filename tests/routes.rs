@@ -104,11 +104,14 @@ async fn closed_routes_show_nothing_of_another_workspace(
             ("GET", "/api/projects/{id}" | "/api/projects/{id}/campaigns") => {
                 same_as_unknown(&mut intruder, &method, path, &project, None).await;
             }
-            ("POST", "/api/projects/{id}/campaigns") => {
+            ("PUT", "/api/projects/{id}") | ("POST", "/api/projects/{id}/campaigns") => {
                 same_as_unknown(&mut intruder, &method, path, &project, Some(&name)).await;
             }
             ("GET", "/api/campaigns/{id}" | "/api/campaigns/{id}/runs") => {
                 same_as_unknown(&mut intruder, &method, path, &campaign, None).await;
+            }
+            ("PUT", "/api/campaigns/{id}") => {
+                same_as_unknown(&mut intruder, &method, path, &campaign, Some(&name)).await;
             }
             ("POST", "/api/campaigns/{id}/runs") => {
                 same_as_unknown(&mut intruder, &method, path, &campaign, Some(&about_run)).await;

@@ -6,7 +6,9 @@ import {
   expectAccessible,
   heading,
   logIn,
+  logInToSessions,
   manage,
+  openSessions,
   password,
   submitLogin,
   test,
@@ -31,7 +33,8 @@ test("a wrong password is refused, and the right one logs in", async ({ page, em
   await expectAccessible(page);
 
   await submitLogin(page, email, password);
-  await expect(heading(page, text.sessions.title)).toBeVisible();
+  await expect(heading(page, text.projects.title)).toBeVisible();
+  await openSessions(page);
   await expect(page.getByText(text.sessions.current, { exact: true })).toBeVisible();
 });
 
@@ -55,13 +58,13 @@ test("logging in works with the keyboard alone", async ({ page, email }) => {
   await page.keyboard.type(password);
   await page.keyboard.press("Enter");
 
-  await expect(heading(page, text.sessions.title)).toBeFocused();
-  await expect(page).toHaveTitle(text.sessions.tab);
+  await expect(heading(page, text.projects.title)).toBeFocused();
+  await expect(page).toHaveTitle(text.projects.tab);
 });
 
 test("sessions are managed with the keyboard alone", async ({ page, email, elsewhere }) => {
   const other = await elsewhere();
-  await logIn(page, email);
+  await logInToSessions(page, email);
   await expect(revokeButtons(page)).toHaveCount(1);
   const dialog = dialogOf(page);
 
@@ -91,7 +94,7 @@ test("sessions are managed with the keyboard alone", async ({ page, email, elsew
 
 test("everything is logged out with the keyboard alone", async ({ page, email, elsewhere }) => {
   const other = await elsewhere();
-  await logIn(page, email);
+  await logInToSessions(page, email);
   await expect(revokeButtons(page)).toHaveCount(1);
   const others = button(page, text.sessions.logOutOthers);
 
@@ -122,7 +125,7 @@ test("on a slow network the focus isn't lost after a revoke", async ({
   elsewhere,
 }) => {
   await elsewhere();
-  await logIn(page, email);
+  await logInToSessions(page, email);
   await expect(revokeButtons(page)).toHaveCount(1);
   await page.route("**/api/sessions", async (route) => {
     // Long after the dialog has faded out.
@@ -146,7 +149,7 @@ test("a revoke that fails says so, also when another one works", async ({
 }) => {
   await elsewhere();
   await elsewhere();
-  await logIn(page, email);
+  await logInToSessions(page, email);
   await expect(revokeButtons(page)).toHaveCount(2);
   let fail;
   const failing = new Promise((resolve) => {
@@ -184,7 +187,7 @@ test("the focus stays in the row when its session ends behind the dialog", async
   elsewhere,
 }) => {
   const other = await elsewhere();
-  await logIn(page, email);
+  await logInToSessions(page, email);
   await revokeButtons(page).click();
   await expect(dialogOf(page)).toBeVisible();
 
@@ -202,7 +205,7 @@ test("the sessions page says when it can't load, and loads again", async ({ page
   await page.route("**/api/sessions", (route) =>
     route.fulfill({ status: 500, json: { error: "internal" } }),
   );
-  await logIn(page, email);
+  await logInToSessions(page, email);
   await expect(page.getByRole("alert")).toHaveText(text.errors.internal);
   await expectAccessible(page);
 
@@ -215,7 +218,7 @@ test("the sessions page says when it can't load, and loads again", async ({ page
 
 test("one session is revoked", async ({ page, email, elsewhere }) => {
   const other = await elsewhere();
-  await logIn(page, email);
+  await logInToSessions(page, email);
   await expect(revokeButtons(page)).toHaveCount(1);
   await expectAccessible(page);
 
@@ -240,7 +243,7 @@ test("one session is revoked", async ({ page, email, elsewhere }) => {
 
 test("everything else is logged out, after a confirmation", async ({ page, email, elsewhere }) => {
   const others = [await elsewhere(), await elsewhere()];
-  await logIn(page, email);
+  await logInToSessions(page, email);
   const dialog = dialogOf(page);
 
   await button(page, text.sessions.logOutOthers).click();
@@ -262,7 +265,7 @@ test("everything else is logged out, after a confirmation", async ({ page, email
 test("the password is changed", async ({ page, email, elsewhere }) => {
   const other = await elsewhere();
   const replacement = "a different long password";
-  await logIn(page, email);
+  await logInToSessions(page, email);
   const current = page.getByLabel(text.password.current, { exact: true });
   const next = page.getByLabel(text.password.new, { exact: true });
 
@@ -291,11 +294,11 @@ test("the password is changed", async ({ page, email, elsewhere }) => {
   await submitLogin(page, email, password);
   await expect(page.getByRole("alert")).toHaveText(text.errors.wrong_credentials);
   await submitLogin(page, email, replacement);
-  await expect(heading(page, text.sessions.title)).toBeVisible();
+  await expect(heading(page, text.projects.title)).toBeVisible();
 });
 
 test("logging out works after the access token has expired", async ({ page, context, email }) => {
-  await logIn(page, email);
+  await logInToSessions(page, email);
   // What the browser does by itself after 10 minutes.
   await context.clearCookies({ name: "redthread_access" });
 
@@ -307,7 +310,7 @@ test("logging out works after the access token has expired", async ({ page, cont
 });
 
 test("a refresh that fails shows the error and stays", async ({ page, context, email }) => {
-  await logIn(page, email);
+  await logInToSessions(page, email);
   await context.clearCookies({ name: "redthread_access" });
   await page.route("**/api/auth/refresh", (route) =>
     route.fulfill({ status: 500, json: { error: "internal" } }),
@@ -328,7 +331,7 @@ test("a toast doesn't cover the field someone types in, in a small window", asyn
   elsewhere,
 }) => {
   await elsewhere();
-  await logIn(page, email);
+  await logInToSessions(page, email);
   await page.setViewportSize({ width: 900, height: 420 });
   const field = page.getByLabel(text.password.new, { exact: true });
   await revokeButtons(page).click();

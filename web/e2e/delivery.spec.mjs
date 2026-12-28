@@ -76,7 +76,7 @@ test("a missing chunk reloads the page once", async ({ page, email }) => {
     if (request.resourceType() === "document") loads += 1;
   });
   // As after an update, when an old page asks for a file the new version doesn't have.
-  await page.route("**/assets/sessions-*.js", (route) => route.fulfill({ status: 404 }));
+  await page.route("**/assets/projects.index-*.js", (route) => route.fulfill({ status: 404 }));
   await page.goto("/login");
 
   await submitLogin(page, email, password);
@@ -86,12 +86,12 @@ test("a missing chunk reloads the page once", async ({ page, email }) => {
   await expect(page.getByRole("alert")).toHaveText(text.broken.what);
   await expect(heading(page, text.broken.title)).toBeFocused();
   expect(loads).toBe(2);
-  await expect(button(page, text.sessions.logOut)).toBeHidden();
+  await expect(page.getByRole("link", { name: text.more.sessions })).toBeHidden();
   await expectAccessible(page);
 
-  await page.unroute("**/assets/sessions-*.js");
+  await page.unroute("**/assets/projects.index-*.js");
   await button(page, text.loading.retry).click();
-  await expect(heading(page, text.sessions.title)).toBeVisible();
+  await expect(heading(page, text.projects.title)).toBeVisible();
 });
 
 test("a page that doesn't exist says so", async ({ page }) => {
@@ -171,12 +171,12 @@ test("the loading screen stands still with reduced motion", async ({ page }) => 
 });
 
 test("the next page's loading screen gives way to it", async ({ page, email }) => {
-  const release = await held(page, "**/assets/sessions-*.js");
+  const release = await held(page, "**/assets/projects.index-*.js");
   await page.goto("/login");
   await submitLogin(page, email, password);
   await expect(page.getByRole("status").filter({ hasText: text.loading.page })).toBeVisible();
   release();
-  await expect(heading(page, text.sessions.title)).toBeFocused();
+  await expect(heading(page, text.projects.title)).toBeFocused();
   await expect(page.getByText(text.loading.page)).toHaveCount(0);
 });
 

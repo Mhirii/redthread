@@ -1,6 +1,6 @@
 use jiff::Timestamp;
 use redthread_core::{CampaignId, ProjectId, Role, RunId, RunKind, clean_name};
-use redthread_storage::{CampaignRow, RunRow};
+use redthread_storage::{CampaignRow, RunFiles, RunRow};
 
 use crate::{AuthContext, Result, Service, ServiceError};
 
@@ -120,12 +120,33 @@ impl Service {
         Ok(created)
     }
 
+    pub async fn rename_campaign(
+        &self,
+        context: &AuthContext,
+        campaign: CampaignId,
+        name: &str,
+    ) -> Result<Campaign> {
+        self.require_campaign_role(context, campaign, Role::Edit)
+            .await?;
+        let name = clean_name(name)?;
+        let row = self.store.rename_campaign(campaign, name).await?;
+        tracing::info!(user = %context.user(), %campaign, "campaign renamed");
+        Ok(row.ok_or(ServiceError::NotFound)?.into())
+    }
+
     /// Only for editors, until publishing says which runs a viewer may know.
-    pub async fn runs(&self, context: &AuthContext, campaign: CampaignId) -> Result<Vec<Run>> {
+    pub async fn runs(
+        &self,
+        context: &AuthContext,
+        campaign: CampaignId,
+    ) -> Result<Vec<(Run, RunFiles)>> {
         self.require_campaign_role(context, campaign, Role::Edit)
             .await?;
         let rows = self.store.runs(campaign).await?;
-        Ok(rows.into_iter().map(Run::from).collect())
+        Ok(rows
+            .into_iter()
+            .map(|(run, files)| (run.into(), files))
+            .collect())
     }
 
     pub async fn create_run(

@@ -46,7 +46,6 @@
     "tab": "Sessions – Redthread",
     "title": "Sessions",
     "intro": "Everywhere your account is logged in.",
-    "more": "More pages",
     "loading": "Loading sessions…",
     "retry": "Try again",
     "detail": "{kind}. Last used {lastUsed}, logged in {created}.",
@@ -72,6 +71,86 @@
     "othersKeep": "Keep them",
     "othersConfirm": "Log them out",
     "othersDone": "Logged out everywhere else"
+  },
+  "more": {
+    "label": "More pages",
+    "sessions": "Sessions and password"
+  },
+  "names": {
+    "newName": "New name",
+    "rename": "Rename",
+    "renameWhat": "Rename {name}",
+    "save": "Save the name",
+    "keep": "Keep the old one",
+    "renamed": "Renamed"
+  },
+  "projects": {
+    "tab": "Projects – Redthread",
+    "title": "Projects",
+    "loading": "Looking through the cabinets.",
+    "broken": "Your projects can't be shown.",
+    "campaigns": {
+      "one": "1 campaign.",
+      "many": "{count} campaigns."
+    },
+    "lastRun": "Last run on {date}.",
+    "inWorkspace": "In {name}.",
+    "empty": "No projects yet. One project is usually one application under test.",
+    "nothingForYou": "Nobody has shared a project with you yet.",
+    "new": "New project",
+    "name": "Name of the project",
+    "workspace": "Workspace",
+    "create": "Create the project"
+  },
+  "campaigns": {
+    "tab": "{name} – Redthread",
+    "title": "Campaigns",
+    "loading": "Pulling the campaigns of this project.",
+    "broken": "This project can't be shown.",
+    "empty": "No campaigns yet. A campaign holds the runs that belong together, such as all tests before one release.",
+    "nothingYet": "No campaigns yet.",
+    "notPublished": "What is in a campaign shows up here once it is published.",
+    "new": "New campaign",
+    "name": "Name of the campaign",
+    "create": "Create the campaign"
+  },
+  "runs": {
+    "tab": "{name} – Redthread",
+    "title": "Runs",
+    "loading": "Lining up the runs.",
+    "loadingOne": "Opening the file on this run.",
+    "broken": "This campaign can't be shown.",
+    "brokenOne": "This run can't be shown.",
+    "new": "New run",
+    "empty": "No runs yet. Start one and drop its files.",
+    "unnamed": "Run {number}",
+    "made": "Made on {created}.",
+    "kinds": {
+      "baseline": "Baseline",
+      "load": "Load",
+      "stress": "Stress",
+      "scalability": "Scalability",
+      "other": "Other"
+    },
+    "noKind": "Not said",
+    "noFiles": "No files",
+    "filesRead": {
+      "one": "1 file read",
+      "many": "{count} files read"
+    },
+    "filesWorking": {
+      "one": "1 file on its way",
+      "many": "{count} files on their way"
+    },
+    "filesStopped": {
+      "one": "1 file needs you",
+      "many": "{count} files need you"
+    },
+    "about": "About this run",
+    "name": "Name",
+    "kind": "Type",
+    "save": "Save",
+    "saved": "Saved"
   },
   "password": {
     "title": "Change password",
@@ -190,7 +269,7 @@
   "notFound": {
     "tab": "No page here – Redthread",
     "title": "There is no page here.",
-    "back": "Go to your sessions"
+    "back": "Go to your projects"
   },
   "broken": {
     "tab": "Something went wrong – Redthread",

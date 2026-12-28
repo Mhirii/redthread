@@ -55,6 +55,10 @@ async fn edit_creates_and_view_does_not(_: PgPoolOptions, database: PgConnectOpt
     assert_eq!(project["name"], "Checkout");
     assert_eq!(project["role"], "edit");
     assert_eq!(
+        (&project["campaigns"], &project["last_run"]),
+        (&json!(0), &Value::Null)
+    );
+    assert_eq!(
         project["workspace"],
         json!({ "id": workspace.to_string(), "name": "owner's workspace" })
     );
@@ -83,15 +87,24 @@ async fn edit_creates_and_view_does_not(_: PgPoolOptions, database: PgConnectOpt
         (&json!(1), &run["name"])
     );
     assert_eq!(created["kind"], "stress");
-    assert_eq!(editor.get(&runs).await.json(), json!([created]));
+    let listed = json!([{ "run": created, "files": { "working": 0, "read": 0, "stopped": 0 } }]);
+    assert_eq!(editor.get(&runs).await.json(), listed);
+    let mut project = project;
+    project["campaigns"] = json!(1);
+    project["last_run"] = created["created_at"].clone();
 
     for (path, body) in [(&projects, name), (&campaigns, body), (&runs, run)] {
         let reply = viewer.send("POST", path, Some(body)).await;
         assert_eq!((reply.status, reply.error()), (403, "forbidden".to_owned()));
     }
     assert_eq!(editor.get("/api/projects").await.json(), json!([project]));
+    let unnamed = json!({ "name": null, "kind": null });
+    let newest = editor.send("POST", &runs, Some(unnamed)).await.json();
+    project["last_run"] = newest["created_at"].clone();
+    assert_eq!(editor.get(&project_path).await.json(), project);
+    let listed = json!([listed[0], { "run": newest, "files": listed[0]["files"] }]);
     assert_eq!(editor.get(&campaigns).await.json(), json!([expected]));
-    assert_eq!(editor.get(&runs).await.json(), json!([created]));
+    assert_eq!(editor.get(&runs).await.json(), listed);
 }
 
 #[sqlx::test(migrations = false)]
@@ -112,7 +125,8 @@ async fn a_role_on_one_project_shows_only_that_project(
     assert_eq!(guest.get("/api/projects").await.json(), json!([]));
     set_project_role(&server, "guest", "Open", Role::Edit).await;
 
-    let expected = json!({ "id": open, "name": "Open", "role": "edit", "workspace": null });
+    let expected = json!({ "id": open, "name": "Open", "role": "edit",
+        "workspace": null, "campaigns": 0, "last_run": null });
     assert_eq!(guest.get("/api/projects").await.json(), json!([expected]));
     let reply = guest.get(&format!("/api/projects/{open}")).await;
     assert_eq!(reply.json(), expected);
@@ -158,6 +172,9 @@ async fn the_higher_of_the_two_roles_counts(_: PgPoolOptions, database: PgConnec
             let found = ada.get(&path).await.json();
             assert_eq!(found["role"], higher.as_str());
             assert_eq!(ada.get("/api/projects").await.json(), json!([found]));
+            let renamed = json!({ "name": "Checkout" });
+            let rename = ada.send("PUT", &path, Some(renamed)).await.status;
+            assert_eq!(rename, if higher == Role::View { 403 } else { 200 });
             let body = Some(json!({ "name": "A campaign" }));
             let status = ada.send("POST", &campaigns, body).await.status;
             let expected = if higher == Role::View { 403 } else { 201 };
@@ -276,6 +293,10 @@ async fn names_are_checked_and_runs_can_be_described_later(
     let campaigns = format!("/api/projects/{project}/campaigns");
     let campaign = create(&mut editor, &campaigns, json!({ "name": "Spring" })).await;
     let runs = format!("/api/campaigns/{campaign}/runs");
+    let (project_path, campaign_path) = (
+        format!("/api/projects/{project}"),
+        format!("/api/campaigns/{campaign}"),
+    );
     let unnamed = json!({ "name": null, "kind": null });
     let run = format!("/api/runs/{}", create(&mut editor, &runs, unnamed).await);
 
@@ -286,6 +307,8 @@ async fn names_are_checked_and_runs_can_be_described_later(
             ("POST", &campaigns),
             ("POST", &runs),
             ("PUT", &run),
+            ("PUT", &project_path),
+            ("PUT", &campaign_path),
         ] {
             let body = json!({ "name": name, "kind": null });
             let reply = editor.send(method, path, Some(body)).await;
@@ -330,5 +353,40 @@ async fn names_are_checked_and_runs_can_be_described_later(
             (400, "bad_request".to_owned())
         );
     }
-    assert_eq!(editor.get(&runs).await.json(), json!([changed]));
+    assert_eq!(editor.get(&runs).await.json()[0]["run"], changed);
+}
+
+#[sqlx::test(migrations = false)]
+async fn projects_and_campaigns_are_renamed(_: PgPoolOptions, database: PgConnectOptions) {
+    let server = TestServer::start(&database).await;
+    let workspace = server.add_person("owner").await;
+    let mut editor = member(&server, "editor", Some(Role::Edit)).await;
+    let mut viewer = member(&server, "viewer", Some(Role::View)).await;
+    let projects = format!("/api/workspaces/{workspace}/projects");
+    let project = create(&mut editor, &projects, json!({ "name": "Checkout" })).await;
+    create(&mut editor, &projects, json!({ "name": "Search" })).await;
+    let project = format!("/api/projects/{project}");
+    let campaigns = format!("{project}/campaigns");
+    let campaign = create(&mut editor, &campaigns, json!({ "name": "Spring" })).await;
+    let campaign = format!("/api/campaigns/{campaign}");
+
+    for (path, list) in [(&project, "/api/projects"), (&campaign, &*campaigns)] {
+        let before = editor.get(path).await.json();
+        let body = json!({ "name": "  Basket " });
+        let reply = viewer.send("PUT", path, Some(body.clone())).await;
+        assert_eq!((reply.status, reply.error()), (403, "forbidden".to_owned()));
+        let reply = editor.send("PUT", path, Some(body)).await;
+        assert_eq!(reply.status, 200);
+        let mut expected = before;
+        expected["name"] = json!("Basket");
+        assert_eq!(reply.json(), expected);
+        assert_eq!(editor.get(path).await.json(), expected);
+        let listed = editor.get(list).await.json();
+        assert!(listed.as_array().unwrap().contains(&expected), "{listed}");
+    }
+
+    let taken = Some(json!({ "name": "Search" }));
+    let reply = editor.send("PUT", &project, taken).await;
+    let answer = (reply.status, reply.error());
+    assert_eq!(answer, (409, "name_taken".to_owned()));
 }
