@@ -112,7 +112,7 @@ test("low effects loads neither PixiJS nor WASM, and is remembered", async ({ pa
   expect(heavy()).toEqual([]);
 
   await button(page, words.keysList.open).click();
-  const low = page.getByRole("switch", { name: effects.name });
+  const low = page.getByRole("switch", { name: effects.name, exact: true });
   await expect(low).toBeChecked();
   await expectAccessible(page);
   await low.focus();
@@ -149,7 +149,7 @@ test("without WebGL the threads are plain curves", async ({ page, email }) => {
   await goTo(page, "Connection pool exhausted");
   await expect(over(page).first()).toBeVisible();
   await button(page, words.keysList.open).click();
-  await expect(page.getByRole("switch", { name: effects.name })).toBeDisabled();
+  await expect(page.getByRole("switch", { name: effects.name, exact: true })).toBeDisabled();
   await expect(page.getByText(effects.unable)).toBeVisible();
 });
 
@@ -178,6 +178,43 @@ test("a picked card shows its links and fades what isn't connected", async ({ pa
   await page.locator(".problem-name").first().click();
   await expect(faded(page)).toHaveCount(0);
   await expect(links(page)).toHaveCount(0);
+});
+
+test("asking for something else lets go of the picked card", async ({ page, email }) => {
+  await choose(page, "on");
+  await open(page, email);
+  const forYou = page.getByRole("button", { name: words.forYou.replace("{count}", "10") });
+  const others = [
+    () => forYou.click(),
+    () => page.getByRole("searchbox", { name: words.find }).fill("memory"),
+  ];
+  for (const ask of others) {
+    // oxlint-disable-next-line no-await-in-loop -- one after another
+    await page.keyboard.press("0");
+    // oxlint-disable-next-line no-await-in-loop -- one after another
+    await goTo(page, "Connection pool exhausted");
+    // oxlint-disable-next-line no-await-in-loop -- one after another
+    await ask();
+    // oxlint-disable-next-line no-await-in-loop -- one after another
+    await page.locator("[role=application]").press("0");
+    // oxlint-disable-next-line no-await-in-loop -- one after another
+    await expect(page.locator(".react-flow .card")).toHaveCount(63);
+    // oxlint-disable-next-line no-await-in-loop -- one after another
+    await expect.poll(() => faded(page).count()).toBeLessThan(63);
+    // oxlint-disable-next-line no-await-in-loop -- one after another
+    await expect(faded(page)).not.toHaveCount(0);
+    // oxlint-disable-next-line no-await-in-loop -- one after another
+    if (ask === others[0]) await forYou.click();
+  }
+
+  // A problem that is clicked from far away isn't faded when the board gets there.
+  await page.getByRole("searchbox", { name: words.find }).fill("");
+  await card(page, "Connection pool exhausted").click();
+  await page.keyboard.press("-");
+  await page.keyboard.press("-");
+  await expect(page.locator(".board")).toHaveAttribute("data-level", "mid");
+  await page.locator(".problem-name").filter({ hasText: "The test itself" }).click();
+  await expect(faded(page)).toHaveCount(0);
 });
 
 test("far out, threads end at the edges of their cards at every zoom", async ({ page, email }) => {

@@ -70,6 +70,8 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
   const all = around(placed.problems.map(({ box }) => box));
   const links = linksOf(campaign);
   const { wires, host, low } = useWires(sceneOf(placed, links, current));
+  // Taken apart as well, or the compiler takes all of `wires` for a ref.
+  const { under, over } = wires;
   const camera = useCamera(all, (view) => {
     wires.look(view);
   });
@@ -86,6 +88,11 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
     ? new Set([...left, ...placed.cards.flatMap(({ id }) => (beside.has(id) ? [] : [id]))])
     : left;
   const here = placed.cards.find(({ id }) => id === current);
+  /** What someone asks for next takes the place of the picked card. */
+  const showOnly = (next: Shown) => {
+    pick(null);
+    onShow(next);
+  };
   const waiting = placed.cards.filter(({ card }) => card.forYou).length;
 
   const cardWith = (id: string | undefined) => placed.cards.find((spot) => spot.id === id);
@@ -175,8 +182,8 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
   const onNodeClick = (event: MouseEvent, node: BoardNode) => {
     if (event.detail > 1) camera.goOn();
     else if (node.type === "problem") {
-      if (level === "near") goTo(null);
-      else camera.showBox(node.data.box);
+      goTo(null);
+      if (level !== "near") camera.showBox(node.data.box);
     } else if (level === "near") pick(node.id);
     else read(node.id, true);
   };
@@ -208,7 +215,7 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
               count={waiting}
               on={shown.forYou}
               onChange={(forYou) => {
-                onShow({ ...shown, forYou });
+                showOnly({ ...shown, forYou });
                 if (forYou) camera.showAll();
               }}
             />
@@ -223,7 +230,7 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
           ]}
           chosen={run ? String(run.number) : ALL_RUNS}
           onChoose={(value) => {
-            onShow({ ...shown, run: value === ALL_RUNS ? null : Number(value) });
+            showOnly({ ...shown, run: value === ALL_RUNS ? null : Number(value) });
           }}
         />
       </TopBar>
@@ -282,8 +289,8 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
                 proOptions={{ hideAttribution: true }}
               >
                 <ViewportPortal>
-                  <svg ref={wires.under} aria-hidden="true" className="wires wires-under" />
-                  <svg ref={wires.over} aria-hidden="true" className="wires wires-over" />
+                  <svg ref={under} aria-hidden="true" className="wires wires-under" />
+                  <svg ref={over} aria-hidden="true" className="wires wires-over" />
                 </ViewportPortal>
               </ReactFlow>
             </FadedCards>

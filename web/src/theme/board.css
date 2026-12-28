@@ -84,6 +84,20 @@
   }
 
   /* --x and --y are where the card stands in its problem, without a unit. */
+  .card-spot {
+    position: relative;
+    isolation: isolate;
+    height: 100%;
+  }
+  /* Keeps links that run under a card out of its text, also when the card is faded. */
+  .card-spot::before {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: var(--radius-m);
+    background-color: color-mix(in srgb, var(--on-board) 5%, var(--surface-board));
+    content: "";
+  }
   .board[data-level="far"] .card-spot {
     transform: translate(
         calc((var(--x) - 36) * (var(--shrink) - 1) * 1px),

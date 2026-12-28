@@ -244,6 +244,7 @@ export function Threads() {
     quiet: CHAIN.quiet,
     current,
   });
+  const { under, over } = wires;
   return (
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -272,7 +273,7 @@ export function Threads() {
         <Toggle label="Always on" hint="It can't be turned off" on disabled onChange={choose} />
       </div>
       <div className="board relative h-125 w-258" data-level="near" data-low={low || undefined}>
-        <svg ref={wires.under} aria-hidden="true" className="wires wires-under" />
+        <svg ref={under} aria-hidden="true" className="wires wires-under" />
         {CHAINED.map((card) => (
           <div key={card.id} className="absolute" style={{ left: card.x, top: topOf(card) }}>
             <Card
@@ -282,7 +283,7 @@ export function Threads() {
             />
           </div>
         ))}
-        <svg ref={wires.over} aria-hidden="true" className="wires wires-over" />
+        <svg ref={over} aria-hidden="true" className="wires wires-over" />
         <div ref={host} className="pointer-events-none absolute inset-0" />
       </div>
     </div>

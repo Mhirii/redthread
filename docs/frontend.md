@@ -71,7 +71,7 @@ From back to front:
 
 Other links, and a thread into another problem, run under the cards, so that they never cross a text. They are SVG on the board itself. So are all red threads below 34%, where they are plain curves, and in low effects.
 
-- The canvas ignores the mouse. Clicks on links go to invisible, wider React Flow edges beneath.
+- The canvas and the lines ignore the mouse. Once links can be clicked, clicks go to invisible, wider React Flow edges beneath.
 - In Casebook and Detective, pins sit at the top edge of cards. Threads avoid crossing a card's text where they can.
 - Thread physics and drawing run outside React's render loop.
 

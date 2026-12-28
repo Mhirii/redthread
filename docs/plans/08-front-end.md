@@ -136,7 +136,7 @@ Done when:
 
 - [x] A thread appears only when every card on its way is confirmed.
 - [x] An idle board asks for no frames for five seconds, with threads and in low effects.
-- [x] With 200 cards and 50 threads, dragging and panning run at 60 fps on this machine, and at 30 fps or more in low effects with the CPU slowed four times. Measured by hand. The old laptop is checked before a release, as `quality.md` says.
+- [x] With 200 cards and 50 threads, panning and zooming run at 60 fps on this machine, and at 30 fps or more in low effects with the CPU slowed four times. Measured by hand. Dragging a card is measured in 5, which brings it. The old laptop is checked before a release, as `quality.md` says.
 - [x] Low effects loads neither PixiJS nor WASM, and every feature still works.
 
 ### 5. Opened card, evidence, the fan and undo
@@ -152,13 +152,13 @@ Done when:
 
 Done when:
 
-- [x] The panel and the fan match their screenshots, and the board stays usable beside them.
-- [x] A drawing shows only values read from its file. A spec that points at missing lines gives a sentence, not a drawing.
-- [x] Every link of a card is also a row in the panel.
-- [x] An unchecked card can't be set to Client, and the panel says why.
-- [x] Undoing then redoing any series of changes gives the same board. Showing something to the client is skipped.
-- [x] Setting a card to Client asks first and offers no Undo.
-- [x] Opened with a key, the panel takes focus. Opened with the mouse, focus stays.
+- [ ] The panel and the fan match their screenshots, and the board stays usable beside them.
+- [ ] A drawing shows only values read from its file. A spec that points at missing lines gives a sentence, not a drawing.
+- [ ] Every link of a card is also a row in the panel.
+- [ ] An unchecked card can't be set to Client, and the panel says why.
+- [ ] Undoing then redoing any series of changes gives the same board. Showing something to the client is skipped.
+- [ ] Setting a card to Client asks first and offers no Undo.
+- [ ] Opened with a key, the panel takes focus. Opened with the mouse, focus stays.
 
 ### 6. Moving, connecting and adding
 
@@ -171,11 +171,11 @@ Done when:
 
 Done when:
 
-- [x] Move, connect, add and undo each work with the mouse and by keyboard alone.
-- [x] Each of them is undone in one step.
-- [x] A card a person placed moves only when a person moves it, or accepts it in "Tidy up".
-- [x] A card dropped outside every problem goes back, and a toast says why.
-- [x] `Enter` adds a file with nothing filled in, and what was guessed is marked until someone checks it.
+- [ ] Move, connect, add and undo each work with the mouse and by keyboard alone.
+- [ ] Each of them is undone in one step.
+- [ ] A card a person placed moves only when a person moves it, or accepts it in "Tidy up".
+- [ ] A card dropped outside every problem goes back, and a toast says why.
+- [ ] `Enter` adds a file with nothing filled in, and what was guessed is marked until someone checks it.
 
 ### 7. Suggestions, questions and Reconcile
 
@@ -188,11 +188,11 @@ Done when:
 
 Done when:
 
-- [x] Accepting a suggestion puts it on the board as open, never as confirmed.
-- [x] AskToShow with one of its four parts missing is refused.
-- [x] Accept, deny, "accept the rest" and "undo everything" leave the board as expected, by keyboard alone.
-- [x] An answer cites its files, or says what it would need. Without an AI the question waits in line.
-- [x] Nothing blocks while a job runs, and Stop stops it.
+- [ ] Accepting a suggestion puts it on the board as open, never as confirmed.
+- [ ] AskToShow with one of its four parts missing is refused.
+- [ ] Accept, deny, "accept the rest" and "undo everything" leave the board as expected, by keyboard alone.
+- [ ] An answer cites its files, or says what it would need. Without an AI the question waits in line.
+- [ ] Nothing blocks while a job runs, and Stop stops it.
 
 ### 8. New run
 
@@ -204,10 +204,10 @@ The first run of a campaign asks once for the SLAs, because `pipeline.md` requir
 
 Done when:
 
-- [x] Empty and ready match their screenshots, and reading matches the prototype, which has no screenshot of it.
-- [x] A broken file says what is wrong and offers a way on.
-- [x] Phases can be moved by keyboard, and the results follow.
-- [x] The averages in the chart and the table match.
+- [ ] Empty and ready match their screenshots, and reading matches the prototype, which has no screenshot of it.
+- [ ] A broken file says what is wrong and offers a way on.
+- [ ] Phases can be moved by keyboard, and the results follow.
+- [ ] The averages in the chart and the table match.
 
 ### 9. Report, internal version
 
@@ -217,10 +217,10 @@ Done when:
 
 Done when:
 
-- [x] The filled report matches its screenshots, and the empty one the prototype.
-- [x] A marker placed in open, ruled out and question cards is found nowhere in it.
-- [x] Every chart's averages match the table under it.
-- [x] "Update" leaves edited paragraphs alone. Reopening a card marks every sentence that rests on it.
+- [ ] The filled report matches its screenshots, and the empty one the prototype.
+- [ ] A marker placed in open, ruled out and question cards is found nowhere in it.
+- [ ] Every chart's averages match the table under it.
+- [ ] "Update" leaves edited paragraphs alone. Reopening a card marks every sentence that rests on it.
 
 ### 10. Client version and export preview
 
@@ -232,11 +232,11 @@ Download is disabled and says why: Markdown files come with task 12, PowerPoint 
 
 Done when:
 
-- [x] Nothing shows in the client version until ticked, and only checked items can be ticked.
-- [x] A marker in hidden, open, ruled out and question cards is found in neither the client version as the client gets it nor any preview. The editor's dashed lines are the only place that names a hidden item.
-- [x] Ticking one item or "Show the 5 checked ones" uses the publish dialog from 5, once for all of them, without Undo.
-- [x] Slides come in the order `HANDOFF.md` gives, for every run or only what matters.
-- [x] A gap in a chart that nothing explains is reported before sending.
+- [ ] Nothing shows in the client version until ticked, and only checked items can be ticked.
+- [ ] A marker in hidden, open, ruled out and question cards is found in neither the client version as the client gets it nor any preview. The editor's dashed lines are the only place that names a hidden item.
+- [ ] Ticking one item or "Show the 5 checked ones" uses the publish dialog from 5, once for all of them, without Undo.
+- [ ] Slides come in the order `HANDOFF.md` gives, for every run or only what matters.
+- [ ] A gap in a chart that nothing explains is reported before sending.
 
 ## Size
 
@@ -517,4 +517,5 @@ Nothing on the demo boards can be confirmed or moved yet. Until pull requests 5 
 - No task builds the Settings page.
 - The italic of Old Standard TT is in `design/fonts/`, but no style there uses it.
 - With "reduce motion" on in the system, the board starts in low effects. Switched off there, threads hang but still don't move.
+- A thread over a hidden step runs between the visible cards, says `domain.md`. The browser never hears of a hidden step, so the server has to say it.
 - `HANDOFF.md` draws a link between a question and a hypothesis. The rules of `core` have no such link.

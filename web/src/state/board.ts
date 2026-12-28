@@ -28,7 +28,7 @@ export const useBoardState = create<BoardState>()((set) => ({
     set(card === null ? { picked: false } : { current: card, picked: true });
   },
   find: (search) => {
-    set({ search });
+    set(search ? { search, picked: false } : { search });
   },
   reset: () => {
     set(START);

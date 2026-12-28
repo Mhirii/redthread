@@ -99,10 +99,12 @@ export async function hang(host: HTMLElement, calm: boolean, onSlow: () => void)
   const ropes = new Map<string, Rope>();
   let view: View = { x: 0, y: 0, zoom: 1 };
   let shown = false;
-  host.hidden = true;
+  renderer.canvas.hidden = true;
   let drawing: Drawing | null = null;
   let asked = 0;
-  let changed = false;
+  /** The picture is behind, or something happened that may go on. */
+  let stale = false;
+  let watching = false;
   let last: number | null = null;
   let slowFrames = 0;
 
@@ -138,9 +140,9 @@ export async function hang(host: HTMLElement, calm: boolean, onSlow: () => void)
 
   function disc({ x, y }: Point, radius: number, color: string, alpha = 1) {
     pins.circle(x, y, radius);
-    const paint = { color, alpha };
+    const ink = { color, alpha };
     // oxlint-disable-next-line unicorn/no-array-fill-with-reference-type -- paints, and is no array
-    pins.fill(paint);
+    pins.fill(ink);
   }
 
   /** A pin is there once the thread gets to it. */
@@ -153,8 +155,9 @@ export async function hang(host: HTMLElement, calm: boolean, onSlow: () => void)
       const leaves = all.filter(({ thread }) => thread.ends[0] === card);
       const { left, right } = places;
       if (left && right) {
-        const from = Math.max(...arrives.map(({ to }) => to), 0);
-        const to = Math.max(...leaves.map((rope) => rope.from), 0);
+        // With more than one thread to a side, the first one brings it.
+        const from = Math.max(0, Math.min(...arrives.map(({ to }) => to)));
+        const to = Math.max(0, Math.min(...leaves.map((rope) => rope.from)));
         const share = to > from ? between(now, from, to) : 1;
         const comesLeft = arrives.some(({ thread }) => thread.hanging.sides[1] === "left");
         const [start, end] = comesLeft ? [left, right] : [right, left];
@@ -204,6 +207,12 @@ export async function hang(host: HTMLElement, calm: boolean, onSlow: () => void)
     }
   }
 
+  function paint() {
+    board.position.set(view.x, view.y);
+    board.scale.set(view.zoom);
+    renderer.render(board);
+  }
+
   function watchSpeed(time: number) {
     const took = last === null ? 0 : time - last;
     if (took > SLOW_FRAMES.pause || took < SLOW_FRAMES.each) slowFrames = 0;
@@ -218,7 +227,8 @@ export async function hang(host: HTMLElement, calm: boolean, onSlow: () => void)
     const moving = [...ropes.values()].filter(({ number }) => physics.moves(number));
     const more = physics.pass(passed) !== 0;
     if (drawing) {
-      const now = (time - drawing.since) / THREAD_DRAWS;
+      // A frame can carry a time from just before.
+      const now = Math.max(0, time - drawing.since) / THREAD_DRAWS;
       if (now >= DONE) finish();
       else {
         for (const id of drawing.ids) {
@@ -229,27 +239,27 @@ export async function hang(host: HTMLElement, calm: boolean, onSlow: () => void)
       }
     }
     for (const rope of moving) if (!drawing?.ids.has(rope.thread.id)) drawRope(rope, DONE);
-    const goesOn = changed || more || drawing !== null;
-    changed = false;
+    if (stale || more || drawing) paint();
+    const goesOn = watching || stale || more || drawing !== null;
+    stale = false;
+    watching = false;
     if (!goesOn) {
       last = null;
       return;
     }
-    board.position.set(view.x, view.y);
-    board.scale.set(view.zoom);
-    renderer.render(board);
     // The next one may have nothing to draw. It still tells how long this one took.
     last = time;
     asked = requestAnimationFrame(frame);
   }
   function redraw() {
-    changed = true;
+    stale = true;
     if (!asked) asked = requestAnimationFrame(frame);
   }
 
   /** All of it is there. */
   function finish() {
     drawing = null;
+    stale = true;
     for (const rope of ropes.values()) {
       Object.assign(rope, { from: -1, to: 0 });
       drawRope(rope, DONE);
@@ -273,7 +283,8 @@ export async function hang(host: HTMLElement, calm: boolean, onSlow: () => void)
   const resized = new ResizeObserver(() => {
     renderer.resize(host.clientWidth, host.clientHeight, devicePixelRatio);
     lookForRopes();
-    redraw();
+    // That emptied it, and the next frame would be too late.
+    paint();
   });
   resized.observe(host);
 
@@ -293,7 +304,8 @@ export async function hang(host: HTMLElement, calm: boolean, onSlow: () => void)
         if (drawing) finish();
         drawing = { ids: new Set(starting.map(({ id }) => id)), since: performance.now() };
       }
-      const steps = Math.max(0, ...starting.map(({ step }) => step)) + 1;
+      const first = Math.min(...starting.map(({ step }) => step));
+      const steps = Math.max(...starting.map(({ step }) => step)) - first + 1;
       for (const thread of threads) {
         const { start, end } = thread.hanging;
         const place = [start.x, start.y, end.x, end.y, lengthOf(thread.hanging)] as const;
@@ -308,8 +320,8 @@ export async function hang(host: HTMLElement, calm: boolean, onSlow: () => void)
         const line = new Graphics();
         lines.addChild(line);
         const starts = drawing?.ids.has(thread.id) ?? false;
-        const from = starts ? thread.step / steps : -1;
-        const to = starts ? (thread.step + HANGING_SHARE) / steps : 0;
+        const from = starts ? (thread.step - first) / steps : -1;
+        const to = starts ? (thread.step - first + HANGING_SHARE) / steps : 0;
         const number = physics.add(...place);
         // The others are where they belong. Only what is drawn now still falls.
         ropes.set(thread.id, { number, line, thread, from, to, unsettled: !starts });
@@ -321,13 +333,16 @@ export async function hang(host: HTMLElement, calm: boolean, onSlow: () => void)
     look(now: View) {
       view = now;
       lookForRopes();
-      redraw();
+      // At once, or the threads would follow the cards one frame behind.
+      paint();
+      watching = true;
+      if (!asked) asked = requestAnimationFrame(frame);
     },
     /** Far out they are plain curves, which this doesn't draw. */
     show(on: boolean) {
       if (shown === on) return;
       shown = on;
-      host.hidden = !on;
+      renderer.canvas.hidden = !on;
       lookForRopes();
       redraw();
     },
