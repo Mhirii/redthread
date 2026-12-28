@@ -84,7 +84,8 @@ export const text = {
     title: "There is no page here.",
     back: "Go to your sessions",
   },
-  broken: "Something went wrong. Reload the page.",
+  brokenTitle: "Something went wrong",
+  broken: "This page can't be shown.",
 };
 
 export function fill(line: string, values: Record<string, string>): string {

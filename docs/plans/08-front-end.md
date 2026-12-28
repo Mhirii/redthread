@@ -247,8 +247,8 @@ There is no limit ([decision 3](#decisions)). The build prints the sizes, and ea
 |---|---|
 | Today, sessions page | 134.5 |
 | Of which React, Router and Query | 103 |
-| Measured after pull request 1 | 131.5 |
-| Of which before the loading screen can show | 9.1 |
+| After pull request 1, with the dialog and the toasts loaded up front | 169.5 |
+| Of which before the loading screen can show | 9.2 |
 
 | Typefaces of Casebook | kB |
 |---|---|

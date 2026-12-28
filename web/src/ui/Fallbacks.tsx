@@ -17,7 +17,8 @@ export function NotFound() {
 
 export function Broken() {
   return (
-    <main className="mx-auto max-w-200 p-6">
+    <main className="mx-auto flex max-w-200 flex-col gap-4 p-6 text-on-board">
+      <h1 className="title text-2xl">{text.brokenTitle}</h1>
       <Notice
         tone="stopped"
         title={text.broken}

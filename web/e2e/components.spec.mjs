@@ -35,6 +35,8 @@ test("a control that has the focus shows it", async ({ page }) => {
 
 test("a working button keeps its focus and width, and does nothing", async ({ page }) => {
   const save = part(page, "Working").getByRole("button", { name: "Save it" });
+  // Another typeface would have another width.
+  await page.evaluate(() => document.fonts.ready.then(() => null));
   const { width } = await save.boundingBox();
 
   await save.focus();

@@ -5,9 +5,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 
-const theme = path.resolve(import.meta.dirname, "../web/src/theme");
-const css = readFileSync(path.join(theme, "theme.css"), "utf8");
-const pairs = JSON.parse(readFileSync(path.join(theme, "contrast.json"), "utf8"));
+const root = path.resolve(import.meta.dirname, "..");
+const css = readFileSync(path.join(root, "web/src/theme/theme.css"), "utf8");
+const pairs = JSON.parse(readFileSync(path.join(root, "design/contrast.json"), "utf8"));
 const values = new Map(
   [...css.matchAll(/--([\w-]+):\s*(#[0-9a-f]{6});/g)].map(([, name, value]) => [name, value]),
 );
