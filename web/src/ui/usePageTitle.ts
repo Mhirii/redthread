@@ -6,7 +6,9 @@ export function usePageTitle(tab: string) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     document.title = tab;
-    heading.current?.focus();
   }, [tab]);
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
   return heading;
 }

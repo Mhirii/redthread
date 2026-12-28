@@ -1,6 +1,7 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, type UseQueryResult } from "@tanstack/react-query";
 
 import { type Demo, fakeApi } from "./fake";
+import { ApiFailure } from "./client";
 import { api } from "./index";
 
 export const sessionsQuery = queryOptions({ queryKey: ["sessions"], queryFn: api.sessions });
@@ -42,3 +43,14 @@ export const runsQuery = (campaign: string) =>
 
 export const runQuery = (id: string) =>
   queryOptions({ queryKey: ["runs", id], queryFn: async () => api.run(id) });
+
+type Asked = Pick<UseQueryResult, "data" | "error" | "isFetching" | "refetch">;
+
+/** This person may not see it, or not any more. It doesn't say which, as the server doesn't. */
+export const isHidden = (error: Error | null) =>
+  error instanceof ApiFailure && ["not_found", "forbidden"].includes(error.code);
+
+/** The first answer that a page can't do without. One that came before still counts when asking
+ *  again fails, or a short break in the network would throw away what someone types. */
+export const whatIsMissing = (...asked: Asked[]) =>
+  asked.find(({ data, error }) => error && (data === undefined || isHidden(error)));

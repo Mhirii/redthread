@@ -26,13 +26,18 @@ const OPTIONS = [
 /** The name and the type of a run. Both can wait. */
 export function AboutRun({ run }: { run: Run }) {
   const queries = useQueryClient();
-  const [chosen, setChosen] = useState<string>(run.kind ?? NO_KIND);
+  // Null until it is touched. Saving sends both, and mustn't undo what someone else said meanwhile.
+  const [typed, setTyped] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const chosen = picked ?? run.kind ?? NO_KIND;
   const save = useMutation({
     mutationFn: async (form: FormData) =>
       api.describeRun(run.id, runDescription(form, KINDS.find((kind) => kind === chosen) ?? null)),
     onSuccess: async () => {
       void queries.invalidateQueries(runsQuery(run.campaign));
       await queries.invalidateQueries(runQuery(run.id));
+      setTyped(null);
+      setPicked(null);
       toast({ message: words.saved });
     },
   });
@@ -53,7 +58,10 @@ export function AboutRun({ run }: { run: Run }) {
         <TextField
           label={words.name}
           name="name"
-          defaultValue={run.name ?? ""}
+          value={typed ?? run.name ?? ""}
+          onChange={(event) => {
+            setTyped(event.currentTarget.value);
+          }}
           placeholder={fill(words.unnamed, { number: String(run.number) })}
           error={save.error && wrong ? whatWentWrong(save.error) : null}
           autoComplete="off"
@@ -64,7 +72,7 @@ export function AboutRun({ run }: { run: Run }) {
         <p aria-hidden="true" className="font-medium">
           {words.kind}
         </p>
-        <Choice label={words.kind} options={OPTIONS} chosen={chosen} onChoose={setChosen} />
+        <Choice label={words.kind} options={OPTIONS} chosen={chosen} onChoose={setPicked} />
       </div>
       <ErrorNotice error={wrong ? null : save.error} />
       <div>

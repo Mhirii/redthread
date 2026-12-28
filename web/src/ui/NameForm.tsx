@@ -70,7 +70,7 @@ export function NameForm({
           {submit}
         </Button>
         {onCancel ? (
-          <Button look="quiet" onClick={onCancel}>
+          <Button look="quiet" disabled={working} onClick={onCancel}>
             {text.names.keep}
           </Button>
         ) : null}

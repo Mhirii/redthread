@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { campaignQuery, runQuery } from "../api/queries";
+import { campaignQuery, runQuery, whatIsMissing } from "../api/queries";
 import { fill, text } from "../text/en";
+import { LOADING_WAITS } from "../theme/times";
 import { AboutRun } from "./AboutRun";
 import { BoardLink } from "./BoardLink";
 import { CantShow } from "./CantShow";
@@ -17,9 +18,10 @@ export function RunPage({ run: id }: { run: string }) {
     ...campaignQuery(found.data?.run.campaign ?? ""),
     enabled: found.data !== undefined,
   });
-  const broken = found.error ? found : campaign.error ? campaign : null;
+  const broken = whatIsMissing(found, campaign);
   if (broken) return <CantShow title={words.brokenOne} what={broken} />;
-  if (!found.data || !campaign.data) return <LoadingScreen now={words.loadingOne} />;
+  if (!found.data || !campaign.data)
+    return <LoadingScreen now={words.loadingOne} wait={LOADING_WAITS} />;
   const { run } = found.data;
   const name = runName(run);
   return (

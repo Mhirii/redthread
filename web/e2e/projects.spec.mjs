@@ -64,19 +64,22 @@ test("a project, a campaign and a run are made with the keyboard alone", async (
   await button(page, text.runs.save).focus();
   await page.keyboard.press("Enter");
   await expect(heading(page, "Before the index")).toBeVisible();
+  // The new name also names the tab, and the focus stays on the button.
+  await expect(page).toHaveTitle(text.runs.tab.replace("{name}", "Before the index"));
+  await expect(button(page, text.runs.save)).toBeFocused();
 
   await page.reload();
   await expect(field(page, text.runs.name)).toHaveValue("Before the index");
   await expect(button(page, text.runs.kinds.baseline)).toHaveAttribute("aria-pressed", "true");
 
-  await link(page, "Checkout Q3").click();
+  await link(page, "Checkout Q3").press("Enter");
   await expect(link(page, "Before the index")).toBeVisible();
   await expect(page.getByText(text.runs.noFiles)).toBeVisible();
   await expect(page.getByText(/^Run 1, Baseline\. Made on /)).toBeVisible();
   await expectAccessible(page);
 
-  await link(page, "Webshop").click();
-  await link(page, text.projects.title).click();
+  await link(page, "Webshop").press("Enter");
+  await link(page, text.projects.title).press("Enter");
   await expect(page.getByText(/^1 campaign\. Last run on /)).toBeVisible();
   await expectAccessible(page);
 });
@@ -127,6 +130,9 @@ test("a viewer sees names and can change nothing", async ({ page, email }) => {
   await button(page, text.runs.new).click();
   await expect(heading(page, "Run 1")).toBeVisible();
   const run = page.url();
+  await link(page, "Checkout Q3").click();
+  await expect(link(page, "Run 1")).toBeVisible();
+  const campaign = page.url();
   manage(["user", "set-role", email, workspace, "view"]);
 
   await page.goto("/projects");
@@ -141,8 +147,12 @@ test("a viewer sees names and can change nothing", async ({ page, email }) => {
   await expect(page.getByText(text.campaigns.notPublished)).toBeVisible();
   await expectAccessible(page);
 
-  await page.goto(run);
-  await expect(heading(page, text.notFound.title)).toBeVisible();
+  for (const address of [run, campaign]) {
+    // oxlint-disable-next-line no-await-in-loop -- one page after the other
+    await page.goto(address);
+    // oxlint-disable-next-line no-await-in-loop -- one page after the other
+    await expect(heading(page, text.notFound.title)).toBeVisible();
+  }
 });
 
 test("someone without any role is told so", async ({ page, email }) => {
@@ -163,4 +173,40 @@ test("a project is made in the workspace that was chosen", async ({ page, email 
   await link(page, text.projects.title).click();
   await expect(page.getByText(`0 campaigns. In ${other}.`, { exact: true })).toBeVisible();
   await expect(page.getByText(`In ${one}.`)).toHaveCount(0);
+});
+
+/** What the browser does when someone comes back to the page. */
+const comeBack = (page) =>
+  page.evaluate(() => document.dispatchEvent(new Event("visibilitychange", { bubbles: true })));
+
+test("what is typed survives a break in the network, and a colleague's change", async ({
+  page,
+  email,
+}) => {
+  workspaceFor(email, "edit");
+  await logIn(page, email);
+  await nameIt(page, text.projects.name, "Webshop");
+  await expect(heading(page, "Webshop")).toBeVisible();
+  await field(page, text.campaigns.name).fill("Checkout");
+  const failed = page.waitForEvent("requestfailed");
+  await page.route("**/api/projects/*", (route) => route.abort());
+  await comeBack(page);
+  await failed;
+  await expect(field(page, text.campaigns.name)).toHaveValue("Checkout");
+  await page.unroute("**/api/projects/*");
+  await button(page, text.campaigns.create).click();
+  await expect(heading(page, "Checkout")).toBeVisible();
+
+  await button(page, text.runs.new).click();
+  await expect(heading(page, "Run 1")).toBeVisible();
+  await field(page, text.runs.name).fill("Before the index");
+  const run = new URL(page.url()).pathname;
+  const headers = { Origin: new URL(page.url()).origin };
+  const data = { name: null, kind: "load" };
+  expect((await page.request.put(`/api${run}`, { data, headers })).status()).toBe(200);
+  await comeBack(page);
+  await expect(button(page, text.runs.kinds.load)).toHaveAttribute("aria-pressed", "true");
+  await button(page, text.runs.save).click();
+  await expect(heading(page, "Before the index")).toBeVisible();
+  await expect(page.getByText(/^Run 1, Load\. Made on /)).toBeVisible();
 });

@@ -1,6 +1,6 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 
-import { ApiFailure } from "../api/client";
+import { isHidden } from "../api/queries";
 import { text } from "../text/en";
 import { BoardLink } from "./BoardLink";
 import { Button } from "./Button";
@@ -16,7 +16,7 @@ export function CantShow({
   title: string;
   what: Pick<UseQueryResult, "error" | "isFetching" | "refetch">;
 }) {
-  if (what.error instanceof ApiFailure && what.error.code === "not_found") return <NotFound />;
+  if (isHidden(what.error)) return <NotFound />;
   return (
     <main className="mx-auto flex max-w-200 flex-col gap-4 p-6 on-board">
       <PageTitle tab={text.broken.tab}>{title}</PageTitle>

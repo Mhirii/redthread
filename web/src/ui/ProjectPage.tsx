@@ -1,9 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "../api";
-import { campaignsQuery, projectQuery, projectsQuery } from "../api/queries";
+import {
+  campaignQuery,
+  campaignsQuery,
+  projectQuery,
+  projectsQuery,
+  whatIsMissing,
+} from "../api/queries";
 import { fill, text } from "../text/en";
 import { BoardLink } from "./BoardLink";
+import { LOADING_WAITS } from "../theme/times";
 import { boxLook } from "./box";
 import { CantShow } from "./CantShow";
 import { List } from "./List";
@@ -60,9 +67,10 @@ export function ProjectPage({
   const queries = useQueryClient();
   const project = useQuery(projectQuery(id));
   const campaigns = useQuery(campaignsQuery(id));
-  const broken = project.error ? project : campaigns.error ? campaigns : null;
+  const broken = whatIsMissing(project, campaigns);
   if (broken) return <CantShow title={words.broken} what={broken} />;
-  if (!project.data || !campaigns.data) return <LoadingScreen now={words.loading} />;
+  if (!project.data || !campaigns.data)
+    return <LoadingScreen now={words.loading} wait={LOADING_WAITS} />;
   const { name, role } = project.data;
   const editor = role !== "view";
   return (
@@ -91,7 +99,8 @@ export function ProjectPage({
                 rename={
                   editor
                     ? async (next) => {
-                        await api.renameCampaign(campaign.id, next);
+                        const renamed = await api.renameCampaign(campaign.id, next);
+                        queries.setQueryData(campaignQuery(campaign.id).queryKey, renamed);
                         await queries.invalidateQueries(campaignsQuery(id));
                       }
                     : undefined

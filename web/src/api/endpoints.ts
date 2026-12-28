@@ -26,15 +26,15 @@ export function createApi(client: Client) {
     project: async (id: string) => read<Project>(await client("GET", `/api/projects/${of(id)}`)),
     createProject: async (workspace: string, name: string) =>
       read<Project>(await client("POST", `/api/workspaces/${of(workspace)}/projects`, { name })),
-    renameProject: (id: string, name: string) =>
-      client("PUT", `/api/projects/${of(id)}`, { name } satisfies NewName),
+    renameProject: async (id: string, name: string) =>
+      read<Project>(await client("PUT", `/api/projects/${of(id)}`, { name } satisfies NewName)),
     campaigns: async (project: string) =>
       read<Campaign[]>(await client("GET", `/api/projects/${of(project)}/campaigns`)),
     campaign: async (id: string) => read<Campaign>(await client("GET", `/api/campaigns/${of(id)}`)),
     createCampaign: async (project: string, name: string) =>
       read<Campaign>(await client("POST", `/api/projects/${of(project)}/campaigns`, { name })),
-    renameCampaign: (id: string, name: string) =>
-      client("PUT", `/api/campaigns/${of(id)}`, { name } satisfies NewName),
+    renameCampaign: async (id: string, name: string) =>
+      read<Campaign>(await client("PUT", `/api/campaigns/${of(id)}`, { name } satisfies NewName)),
     runs: async (campaign: string) =>
       read<ListedRun[]>(await client("GET", `/api/campaigns/${of(campaign)}/runs`)),
     run: async (id: string) => read<RunWithFiles>(await client("GET", `/api/runs/${of(id)}`)),

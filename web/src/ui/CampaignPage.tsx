@@ -1,11 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "../api";
-import { campaignQuery, projectQuery, projectsQuery, runsQuery } from "../api/queries";
+import {
+  campaignQuery,
+  projectQuery,
+  projectsQuery,
+  runsQuery,
+  whatIsMissing,
+} from "../api/queries";
 import type { ListedRun } from "../generated/ListedRun";
 import { fill, text } from "../text/en";
 import { counted } from "../text/when";
 import { BoardLink } from "./BoardLink";
+import { LOADING_WAITS } from "../theme/times";
 import { boxLook } from "./box";
 import { Button } from "./Button";
 import { CantShow } from "./CantShow";
@@ -56,9 +63,10 @@ export function CampaignPage({
       onCreated(run);
     },
   });
-  const broken = campaign.error ? campaign : runs.error ? runs : project.error ? project : null;
+  const broken = whatIsMissing(campaign, runs, project);
   if (broken) return <CantShow title={words.broken} what={broken} />;
-  if (!campaign.data || !runs.data || !project.data) return <LoadingScreen now={words.loading} />;
+  if (!campaign.data || !runs.data || !project.data)
+    return <LoadingScreen now={words.loading} wait={LOADING_WAITS} />;
   const { name } = campaign.data;
   return (
     <main className="mx-auto flex max-w-200 flex-col gap-6 p-6 pb-20">

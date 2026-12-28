@@ -2,11 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api } from "../api";
-import { projectsQuery, workspacesQuery } from "../api/queries";
+import { projectQuery, projectsQuery, whatIsMissing, workspacesQuery } from "../api/queries";
 import type { Project } from "../generated/Project";
 import type { Workspace } from "../generated/Workspace";
 import { fill, text } from "../text/en";
 import { counted, day } from "../text/when";
+import { LOADING_WAITS } from "../theme/times";
 import { boxLook } from "./box";
 import { CantShow } from "./CantShow";
 import { Choice } from "./Choice";
@@ -81,9 +82,10 @@ export function ProjectsPage({ onCreated }: { onCreated: (project: string) => vo
   const queries = useQueryClient();
   const projects = useQuery(projectsQuery);
   const workspaces = useQuery(workspacesQuery);
-  const broken = projects.error ? projects : workspaces.error ? workspaces : null;
+  const broken = whatIsMissing(projects, workspaces);
   if (broken) return <CantShow title={words.broken} what={broken} />;
-  if (!projects.data || !workspaces.data) return <LoadingScreen now={words.loading} />;
+  if (!projects.data || !workspaces.data)
+    return <LoadingScreen now={words.loading} wait={LOADING_WAITS} />;
   const [first, ...others] = workspaces.data.filter(({ role }) => role !== "view");
   const several = workspaces.data.length > 1;
   return (
@@ -108,7 +110,8 @@ export function ProjectsPage({ onCreated }: { onCreated: (project: string) => vo
                   project.role === "view"
                     ? undefined
                     : async (name) => {
-                        await api.renameProject(project.id, name);
+                        const renamed = await api.renameProject(project.id, name);
+                        queries.setQueryData(projectQuery(project.id).queryKey, renamed);
                         await queries.invalidateQueries(projectsQuery);
                       }
                 }
