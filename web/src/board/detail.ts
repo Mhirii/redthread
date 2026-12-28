@@ -187,6 +187,8 @@ function relationOf(kind: LinkKind, outgoing: boolean, states: State[]): string 
       return outgoing ? relation.fixedByThis : relation.fixesThis;
     case "affects":
       return outgoing ? relation.affectedByThis : relation.affectsThis;
+    case "needs":
+      return outgoing ? relation.neededForThis : relation.needsThis;
     case "recurs":
       return relation.sameProblem;
     default:

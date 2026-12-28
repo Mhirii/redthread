@@ -1216,6 +1216,8 @@
         "fixesThis": "fixes this",
         "affectedByThis": "changed by this",
         "affectsThis": "changed before this",
+        "neededForThis": "needed for this",
+        "needsThis": "depends on the answer",
         "sameProblem": "same problem in another run",
         "related": "related",
         "suggested": "{relation}, suggested"

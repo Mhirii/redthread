@@ -1,6 +1,9 @@
 //! Undo puts back the parts a batch replaced. Redo is the undo of an undo.
+//!
+//! What an AI filled in is undone with the change it belongs to: the newest one of the same person
+//! that still counts and touched the same content or the whole item.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::rules::{joins, tangle};
 use super::sight::Subject;
@@ -39,38 +42,130 @@ pub enum UndoError {
 /// The batch that undo takes back next for this user. Give it the campaign's recent records,
 /// oldest first.
 pub fn next_undo(records: &[OpRecord], user: UserId) -> Option<BatchId> {
-    stacks(records, user).0.pop()
+    let mut undo = Steps::of(records).undo.into_iter().rev();
+    undo.find(|step| step.user == user).map(|step| step.batch)
 }
 
 /// The undo that redo takes back next, until the user changes something else.
 pub fn next_redo(records: &[OpRecord], user: UserId) -> Option<BatchId> {
-    stacks(records, user).1.pop()
+    let mut redo = Steps::of(records).redo.into_iter().rev();
+    redo.find(|step| step.user == user).map(|step| step.batch)
 }
 
-fn stacks(records: &[OpRecord], user: UserId) -> (Vec<BatchId>, Vec<BatchId>) {
-    let (mut undo, mut redo) = (Vec::new(), Vec::new());
-    for batch in records.chunk_by(|a, b| a.batch == b.batch) {
-        let first = &batch[0];
-        let nothing = batch.iter().all(|record| record.before.is_empty());
-        if nothing || first.actor.user() != Some(user) {
-            continue;
+/// A change with what was filled in after it. Both are undone together.
+struct Step {
+    user: UserId,
+    batch: BatchId,
+    fills: BTreeSet<BatchId>,
+    touches: Vec<Touch>,
+}
+
+/// What everyone can undo and redo after these records, oldest first.
+#[derive(Default)]
+struct Steps {
+    undo: Vec<Step>,
+    redo: Vec<Step>,
+    /// The fills that were undone with a change.
+    taken: BTreeMap<BatchId, BTreeSet<BatchId>>,
+}
+
+impl Steps {
+    fn of(records: &[OpRecord]) -> Self {
+        let mut steps = Self::default();
+        for batch in records.chunk_by(|a, b| a.batch == b.batch) {
+            steps.add(batch);
         }
+        steps
+    }
+
+    fn add(&mut self, records: &[OpRecord]) {
+        let first = &records[0];
+        let touches: Vec<Touch> = records
+            .iter()
+            .flat_map(|it| &it.before)
+            .map(Part::touch)
+            .collect();
+        let Some(user) = first.actor.user().filter(|_| !touches.is_empty()) else {
+            return;
+        };
+        let step = Step {
+            user,
+            batch: first.batch,
+            fills: BTreeSet::new(),
+            touches,
+        };
         match first.batch_kind {
+            BatchKind::Change if is_fill(records) => self.fill_in(step),
             BatchKind::Change => {
-                redo.clear();
-                undo.push(first.batch);
+                self.redo.retain(|it| it.user != user);
+                self.undo.push(step);
             }
             BatchKind::Undo { of } => {
-                undo.retain(|id| *id != of);
-                redo.push(first.batch);
+                self.take_back(of);
+                self.redo.push(step);
             }
             BatchKind::Redo { of } => {
-                redo.retain(|id| *id != of);
-                undo.push(first.batch);
+                self.redo.retain(|it| it.batch != of);
+                self.undo.push(step);
             }
         }
     }
-    (undo, redo)
+
+    fn fill_in(&mut self, fill: Step) {
+        let same = |it: &Step| it.user == fill.user && it.meets(&fill);
+        // Redo would put back what the AI just filled in, so it ends there.
+        if let Some(last) = self.redo.iter().rposition(same) {
+            let newer = self.redo.split_off(last + 1);
+            self.redo.retain(|it| it.user != fill.user);
+            self.redo.extend(newer);
+        }
+        match self.undo.iter_mut().rev().find(|it| same(it)) {
+            Some(step) => {
+                step.fills.insert(fill.batch);
+                step.touches.extend(fill.touches);
+            }
+            None => self.undo.push(fill),
+        }
+    }
+
+    fn take_back(&mut self, batch: BatchId) {
+        if let Some(at) = self.undo.iter().position(|it| it.batch == batch) {
+            let step = self.undo.remove(at);
+            self.taken.insert(batch, step.fills);
+        }
+        // A fill can also be undone by itself.
+        for step in &mut self.undo {
+            step.fills.remove(&batch);
+        }
+    }
+}
+
+impl Step {
+    fn meets(&self, other: &Self) -> bool {
+        let meets = |touch: &Touch| other.touches.iter().any(|it| overlaps(*touch, *it));
+        self.touches.iter().any(meets)
+    }
+}
+
+/// Whether an AI only filled in what was open. `who.rs` lets it do these to nothing else, and what
+/// it accepts comes from a proposal.
+fn is_fill(records: &[OpRecord]) -> bool {
+    records.iter().all(|record| {
+        let fills = matches!(
+            record.op,
+            Op::EditNode { .. } | Op::SetTime { .. } | Op::SetSide { .. }
+        );
+        let agent = matches!(record.actor, Actor::Agent { .. });
+        fills && agent && record.from_proposal.is_none()
+    })
+}
+
+/// What was filled in after a batch and belongs to it.
+fn fills_of(batch: BatchId, records: &[OpRecord], later: &[OpRecord]) -> BTreeSet<BatchId> {
+    let steps = Steps::of(&[records, later].concat());
+    let mut undo = steps.undo.into_iter();
+    undo.find(|step| step.batch == batch)
+        .map_or_else(BTreeSet::new, |step| step.fills)
 }
 
 /// Undoes or redoes a batch. `undone` holds its records, and `later` every record after it.
@@ -87,19 +182,22 @@ pub fn undo(
     if first.actor.user() != Some(user) {
         return Err(UndoError::NotYours);
     }
-    let undo = Undo {
-        user,
-        board,
-        later,
-        dead: reversed(later),
-    };
     // After a redo, only the redo can be undone: what this batch replaced may be out of date.
     let reverses = |record: &OpRecord| record.batch_kind.reverses() == Some(first.batch);
     if later.iter().any(reverses) {
         return Err(UndoError::AlreadyUndone);
     }
+    let fills = fills_of(first.batch, undone, later);
+    let undo = Undo {
+        user,
+        board,
+        later,
+        dead: reversed(later).union(&fills).copied().collect(),
+    };
 
-    let parts = undone.iter().rev().flat_map(|it| it.before.iter().rev());
+    let filled = later.iter().filter(|it| fills.contains(&it.batch));
+    let parts = undone.iter().chain(filled).rev();
+    let parts = parts.flat_map(|it| it.before.iter().rev());
     let mut parts: Vec<Part> = parts.cloned().collect();
     if parts.is_empty() {
         return Err(UndoError::Nothing);
@@ -131,15 +229,17 @@ impl BatchKind {
     }
 }
 
-/// The batches in this part of the log that were undone again within it, with their undo. Together
-/// they changed nothing.
+/// The batches in this part of the log that were undone again within it, with their fills and their
+/// undo. Together they changed nothing.
 fn reversed(records: &[OpRecord]) -> BTreeSet<BatchId> {
+    let taken = Steps::of(records).taken;
     let known: BTreeSet<BatchId> = records.iter().map(|record| record.batch).collect();
     let mut dead = BTreeSet::new();
     for record in records.iter().rev() {
         let of = record.batch_kind.reverses().filter(|of| known.contains(of));
         if let Some(of) = of.filter(|_| !dead.contains(&record.batch)) {
             dead.extend([record.batch, of]);
+            dead.extend(taken.get(&of).into_iter().flatten());
         }
     }
     dead

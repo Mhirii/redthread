@@ -8,6 +8,8 @@ use crate::who::all_names;
 
 /// One record of each op, then the board they give.
 const V1: &str = include_str!("../format/v1.jsonl");
+/// The same with the link `needs`.
+const V2: &str = include_str!("../format/v2.jsonl");
 
 fn names_in(value: &serde_json::Value, found: &mut BTreeSet<String>) {
     for part in value.as_array().unwrap() {
@@ -16,18 +18,28 @@ fn names_in(value: &serde_json::Value, found: &mut BTreeSet<String>) {
 }
 
 #[test]
-fn the_first_format_still_reads() {
-    let (records, last) = V1.trim_end().rsplit_once('\n').unwrap();
+fn every_format_still_reads() {
+    for (format, file) in [(1, V1), (2, V2)] {
+        reads(format, file);
+    }
+}
+
+fn reads(format: u32, file: &str) {
+    let (records, last) = file.trim_end().rsplit_once('\n').unwrap();
+    let written = format!("{{\"format\":{format},");
+    let current = format!("{{\"format\":{FORMAT},");
     let mut board = Board::default();
     let mut ops = BTreeSet::new();
     let mut parts = BTreeSet::new();
     for line in records.lines() {
         let record = read_record(line).unwrap();
-        // Reading and writing keeps every field.
+        // Reading and writing keeps every field, and brings the record to the current format.
+        assert!(line.starts_with(&written));
+        let line = line.replacen(&written, &current, 1);
         assert_eq!(write_record(&record).unwrap(), line);
         board = apply(&board, &record).unwrap();
         ops.insert(record.op.name().to_owned());
-        let value: serde_json::Value = serde_json::from_str(line).unwrap();
+        let value: serde_json::Value = serde_json::from_str(&line).unwrap();
         names_in(&value["before"], &mut parts);
     }
     assert_eq!(serde_json::to_string(&board).unwrap(), last);
@@ -80,21 +92,21 @@ fn every_stored_name_is_in_the_file() {
         names_of::<Visibility<String>>(r#"{"level":"?"}"#),
     ] {
         for name in names {
-            assert!(V1.contains(&format!("\"{name}\"")), "{name}");
+            assert!(V2.contains(&format!("\"{name}\"")), "{name}");
         }
     }
 }
 
 #[test]
 fn a_newer_format_is_refused_by_name() {
-    let line = V1.lines().next().unwrap();
-    let newer = line.replacen("\"format\":1", "\"format\":2", 1);
+    let line = V2.lines().next().unwrap();
+    let newer = line.replacen("\"format\":2", "\"format\":3", 1);
     assert_ne!(newer, line);
-    assert!(matches!(read_record(&newer), Err(ReadError::Newer(2))));
+    assert!(matches!(read_record(&newer), Err(ReadError::Newer(3))));
     // Even when nothing else about it is known.
-    let unknown = r#"{"format":3,"op":{"type":"something_new"}}"#;
+    let unknown = r#"{"format":4,"op":{"type":"something_new"}}"#;
     let error = read_record(unknown).unwrap_err();
-    assert!(error.to_string().contains("format 3"), "{error}");
+    assert!(error.to_string().contains("format 4"), "{error}");
     let broken = read_record(r#"{"op":{}}"#);
     assert!(matches!(broken, Err(ReadError::Unreadable(_))));
 }

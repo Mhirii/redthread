@@ -16,7 +16,7 @@ pub fn write_record(record: &OpRecord) -> Result<String, serde_json::Error> {
     serde_json::to_string(record)
 }
 
-/// Older records are brought to the current format here. There are none yet.
+/// Older records are brought to the current format here. Format 2 only added the link `needs`.
 pub fn read_record(text: &str) -> Result<OpRecord, ReadError> {
     #[derive(Deserialize)]
     struct Version {
@@ -27,5 +27,7 @@ pub fn read_record(text: &str) -> Result<OpRecord, ReadError> {
     if format > FORMAT {
         return Err(ReadError::Newer(format));
     }
-    Ok(serde_json::from_str(text)?)
+    let mut record: OpRecord = serde_json::from_str(text)?;
+    record.format = FORMAT;
+    Ok(record)
 }

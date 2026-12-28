@@ -61,6 +61,33 @@ test("adding a file with nothing filled in is one step, and the AI fills the res
   expect("campaign" in undone && undone.campaign.board.nodes[id]).toBeUndefined();
 });
 
+test("what the AI fills in is undone with the change it belongs to, and comes back with it", async () => {
+  const api = inMemory(checkoutStart());
+  const before = await api.load();
+  const card = named(before, "Locks on the orders table");
+  const id = newId();
+  await api.change(addOps(before, { id, name: "waits.txt", content: words }, { ...open, card }));
+  const { campaign: filled } = await api.fillIn(id);
+  const taken = await api.undo();
+  expect(taken).toMatchObject({ campaign: { canUndo: false, canRedo: true } });
+  expect("campaign" in taken && taken.campaign.board.nodes[id]).toBeUndefined();
+  const back = await api.redo();
+  const node = "campaign" in back ? back.campaign.board.nodes[id] : undefined;
+  expect(node?.content).toEqual(filled.board.nodes[id]?.content);
+});
+
+test("what the AI fills in ends the redo of what it touched", async () => {
+  const api = inMemory(checkoutStart());
+  const before = await api.load();
+  const card = named(before, "Locks on the orders table");
+  const id = newId();
+  await api.change(addOps(before, { id, name: "waits.txt", content: words }, { ...open, card }));
+  await api.change([{ type: "edit_node", id, title: "Waits", body: null }]);
+  await api.undo();
+  const { campaign } = await api.fillIn(id);
+  expect(campaign).toMatchObject({ canUndo: true, canRedo: false });
+});
+
 test("what a person said is never replaced by the AI", async () => {
   const api = inMemory(checkoutStart());
   const before = await api.load();

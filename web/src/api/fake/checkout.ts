@@ -89,7 +89,7 @@ const SIDES: Record<Side, LinkKind> = { for: "supports", against: "contradicts",
 /** The link that fits between two cards, and which one it starts from. */
 function linkBetween(a: StoryCard, b: StoryCard): [LinkKind, StoryCard, StoryCard] | null {
   // Two symptoms of the same run have no link between them.
-  for (const kind of ["causes", "fixes", "affects"] as const) {
+  for (const kind of ["causes", "fixes", "affects", "needs"] as const) {
     if (joins(kind, a.kind, b.kind)) return [kind, a, b];
     if (joins(kind, b.kind, a.kind)) return [kind, b, a];
   }
@@ -156,7 +156,7 @@ export function checkoutStart(): Start {
     const at = new Date(2026, 8, 21, 9).getTime() + seq * MINUTE;
     const batch_kind = { type: "change" as const };
     const who = { campaign: CAMPAIGN, at, actor, batch, batch_kind, from_proposal };
-    const record: OpRecord = { format: 1, seq, op, ...who };
+    const record: OpRecord = { format: 2, seq, op, ...who };
     log.push(record);
     board = apply(board, record) ?? board;
   };

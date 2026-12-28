@@ -625,6 +625,13 @@ pub(super) fn joins(link: LinkKind, from: &NodeKind, to: &NodeKind) -> bool {
                 Symptom { .. } | Evidence { .. } | Hypothesis { .. }
             )
         ),
+        LinkKind::Needs => matches!(
+            (from, to),
+            (
+                Symptom { .. } | Hypothesis { .. } | RootCause { .. },
+                OpenQuestion { .. }
+            )
+        ),
     }
 }
 

@@ -15,11 +15,11 @@ use crate::properties::{steps, walk};
 use crate::who::all_names;
 
 /// One record of each op, since a few are rare in the random batches.
-const EACH: &str = include_str!("../format/v1.jsonl");
+const EACH: &str = include_str!("../format/v2.jsonl");
 
 const WALKS: usize = 6;
 
-const KINDS: [LinkKind; 8] = [
+const KINDS: [LinkKind; 9] = [
     LinkKind::Supports,
     LinkKind::Contradicts,
     LinkKind::About,
@@ -28,6 +28,7 @@ const KINDS: [LinkKind; 8] = [
     LinkKind::Answers,
     LinkKind::Recurs,
     LinkKind::Affects,
+    LinkKind::Needs,
 ];
 
 /// What differs between two boards, by item. Null for one that is gone.
@@ -141,6 +142,23 @@ fn cases() -> String {
             for to in &symptoms {
                 ask(ANA, LinkKind::Recurs, *from, *to);
             }
+        }
+        // One card of each kind to a question, or the random ones below could miss some.
+        let of = |wanted: fn(&NodeKind) -> bool| {
+            let mut found = board.nodes().values();
+            found
+                .find(|node| wanted(&node.content.kind))
+                .map(|node| node.id)
+        };
+        let question = of(|kind| matches!(kind, NodeKind::OpenQuestion { .. }));
+        let cards = [
+            of(|kind| matches!(kind, NodeKind::Symptom { .. })),
+            of(|kind| matches!(kind, NodeKind::Hypothesis { .. })),
+            of(|kind| matches!(kind, NodeKind::RootCause { .. })),
+            of(|kind| matches!(kind, NodeKind::Recommendation { .. })),
+        ];
+        for (from, to) in cards.into_iter().flatten().zip(question.iter().cycle()) {
+            ask(ANA, LinkKind::Needs, from, *to);
         }
         let some = (
             0..nodes.len(),

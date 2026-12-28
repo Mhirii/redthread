@@ -242,7 +242,7 @@ export function inMemory(given: Start): BoardApi {
     by: Actor = actor,
     from_proposal: string | null = null,
   ): OpRecord => ({
-    format: 1,
+    format: 2,
     campaign: campaignId,
     seq: board.seq + 1,
     at: Date.now(),
@@ -278,6 +278,32 @@ export function inMemory(given: Start): BoardApi {
   function keep(done: Done) {
     undos.push(done);
     redos.length = 0;
+  }
+
+  /** What the AI filled in is taken back with the newest change of the same content, as in `core`. */
+  function keepFill(done: Done) {
+    const ids = changedIds(done.was, done.now);
+    const changedContent = ({ was, now }: Done) =>
+      ids.some((id) =>
+        (["nodes", "links"] as const).some(
+          (kind) => was[kind][id]?.content !== now[kind][id]?.content,
+        ),
+      );
+    // Redo ends where it would put back what the AI just filled in.
+    redos.splice(0, redos.findLastIndex(changedContent) + 1);
+    const at = undos.findLastIndex(changedContent);
+    const step = undos[at];
+    if (!step) {
+      undos.push(done);
+      return;
+    }
+    const now = { ...step.now, nodes: { ...step.now.nodes }, links: { ...step.now.links } };
+    for (const id of ids) {
+      const [node, link] = [done.now.nodes[id], done.now.links[id]];
+      if (node) now.nodes[id] = { ...(now.nodes[id] ?? node), content: node.content };
+      if (link) now.links[id] = { ...(now.links[id] ?? link), content: link.content };
+    }
+    undos[at] = { ...step, now };
   }
 
   function propose({ reason, ops }: Suggested): string {
@@ -515,12 +541,8 @@ export function inMemory(given: Start): BoardApi {
       await new Promise((done) => {
         setTimeout(done, READING);
       });
-      const batch = newId();
-      for (const op of guessesFor(id)) {
-        const entry = record(op, batch, { type: "change" }, assistant(me));
-        board = apply(board, entry) ?? board;
-        records.push(entry);
-      }
+      const filled = guessesFor(id).map((op) => ({ op, from: null }));
+      if (filled.length > 0) keepFill(run(filled, assistant(me)).done);
       const on = Object.values(board.links).find((link) => link?.from === id)?.to;
       const fits = guesses[id]?.card;
       return { campaign: look(), better: fits && fits !== on ? fits : null };

@@ -343,6 +343,44 @@ impl Dice<'_> {
         op
     }
 
+    /// What an AI fills in on one file: some of what is still open.
+    fn fills(&mut self, board: &Board, user: UserId) -> Vec<Op> {
+        let open = |it: &&Node| match (&it.content.kind, &it.visibility) {
+            (_, Visibility::Private { owner }) if *owner != user => false,
+            (NodeKind::Evidence { time, body_by, .. }, _) => {
+                time.is_none() && *body_by == Filled::Open && it.verified.is_none()
+            }
+            _ => false,
+        };
+        let files: Vec<NodeId> = board
+            .nodes()
+            .values()
+            .filter(open)
+            .map(|it| it.id)
+            .collect();
+        if files.is_empty() {
+            return Vec::new();
+        }
+        let id = self.pick(&files);
+        let mut ops = vec![Op::EditNode {
+            id,
+            title: None,
+            body: Some("filled".to_owned()),
+        }];
+        if self.one_in(2) {
+            let time = time(TimeSource::Ai);
+            ops.push(Op::SetTime { id, time });
+        }
+        let open = |it: &&Link| it.from == id && it.content.side_by == Filled::Open;
+        let link = board.links().values().filter(open);
+        let mut link = link.filter(|it| it.content.kind == LinkKind::About);
+        if let Some(link) = link.next().filter(|_| self.one_in(2)) {
+            let side = Side::Neither;
+            ops.push(Op::SetSide { id: link.id, side });
+        }
+        ops
+    }
+
     /// Mostly between two cards that this kind of link can join.
     fn new_link(&mut self, board: &Board, next: &mut u128) -> Op {
         use LinkKind::*;
@@ -357,6 +395,7 @@ impl Dice<'_> {
             Answers,
             Recurs,
             Affects,
+            Needs,
         ]);
         let from = self.node(board, |card| match kind {
             Supports | Contradicts | About | Answers => matches!(card, NodeKind::Evidence { .. }),
@@ -367,13 +406,17 @@ impl Dice<'_> {
             Fixes => matches!(card, NodeKind::Recommendation { .. }),
             Recurs => matches!(card, NodeKind::Symptom { .. }),
             Affects => matches!(card, NodeKind::Change { .. }),
+            Needs => matches!(
+                card,
+                NodeKind::Symptom { .. } | NodeKind::Hypothesis { .. } | NodeKind::RootCause { .. }
+            ),
         });
         let to = self.node(board, |card| match kind {
             Supports | Contradicts | About | Causes | Affects => {
                 matches!(card, NodeKind::Hypothesis { .. })
             }
             Fixes => matches!(card, NodeKind::RootCause { .. }),
-            Answers => matches!(card, NodeKind::OpenQuestion { .. }),
+            Answers | Needs => matches!(card, NodeKind::OpenQuestion { .. }),
             Recurs => matches!(card, NodeKind::Symptom { .. }),
         });
         Op::AddLink {
@@ -393,7 +436,7 @@ impl Dice<'_> {
 
 const CARL: UserId = UserId(3);
 
-/// One step: a batch of changes, an acceptance, an undo or a redo.
+/// One step: a batch of changes, an acceptance, what an AI fills in, an undo or a redo.
 fn step(campaign: &mut Campaign, numbers: &[u16], next: &mut u128) -> Result<(), String> {
     let mut dice = Dice(numbers.iter());
     let user = dice.pick(&[ANA, ANA, BEN, CARL]);
@@ -401,6 +444,14 @@ fn step(campaign: &mut Campaign, numbers: &[u16], next: &mut u128) -> Result<(),
     let mut actor = person(user);
     let board = campaign.board.clone();
     let action = match what {
+        0..=5 if dice.one_in(6) => {
+            actor = agent(user);
+            let ops = dice.fills(&board, user);
+            if ops.is_empty() {
+                return Ok(());
+            }
+            Action::Do(ops)
+        }
         0..=5 => {
             if dice.one_in(5) {
                 actor =
@@ -650,6 +701,7 @@ fn may_join(link: LinkKind, from: &NodeKind, to: &NodeKind) -> bool {
         LinkKind::Answers => (&["evidence"], &["open_question"]),
         LinkKind::Recurs => (&["symptom"], &["symptom"]),
         LinkKind::Affects => (&["change"], &["symptom", "evidence", "hypothesis"]),
+        LinkKind::Needs => (&["symptom", "hypothesis", "root_cause"], &["open_question"]),
     };
     starts.contains(&from.as_str()) && ends.contains(&to.as_str())
 }
@@ -883,10 +935,15 @@ fn the_random_batches_reach_every_op() {
     let mut runner = TestRunner::new_with_rng(Config::default(), rng);
     let mut done = BTreeMap::<&str, u32>::new();
     let mut kinds = BTreeMap::<&str, u32>::new();
+    let mut filled = 0;
     for _ in 0..200 {
         let steps = steps().new_tree(&mut runner).unwrap().current();
         for record in walk(&steps, |_, _| {}).log {
             *done.entry(record.op.name()).or_default() += 1;
+            let agent = matches!(record.actor, Actor::Agent { .. });
+            if agent && matches!(record.op, Op::EditNode { .. }) && record.from_proposal.is_none() {
+                filled += 1;
+            }
             let kind = match record.batch_kind {
                 BatchKind::Change if record.from_proposal.is_some() => "accepted",
                 BatchKind::Change => "change",
@@ -896,7 +953,8 @@ fn the_random_batches_reach_every_op() {
             *kinds.entry(kind).or_default() += 1;
         }
     }
-    println!("{done:?} {kinds:?}");
+    println!("{done:?} {kinds:?} {filled}");
+    assert!(filled >= 50, "{filled}");
     assert_eq!(done.len(), 32, "{done:?}");
     assert!(done.values().all(|count| *count >= 5), "{done:?}");
     assert!(
