@@ -1,6 +1,6 @@
 # After 12. The report in the app, and an agent that writes it
 
-Status: draft
+Status: approved
 
 ## Goal
 
@@ -25,11 +25,11 @@ Someone who has to deliver a performance report writes it, corrects it and downl
 
 - **At the same time:** 1 to 6 (the report), 7 to 9 (the board) and 12 (the script) share no files of their own. 10 fits beside 3 to 6. Inside a row, one follows the other. Only 7 and 8 can be written side by side.
 - All of them add lines to the same lists: `routes.rs`, `lib.rs`, `crates/mcp/src/tools.rs`, `endpoints.ts`, `en.json`, `tests/routes.rs`, `tests/leaks.rs` and the next migration number. Whoever merges second rebases.
-- **With two sessions:** 1 beside 7, because both are mostly written. Then 2 to 6 beside 8 and 9, and last 10, 11 and 12.
-- **Already written, on local branches of this Mac:** 1 (`parts/report-update`, unfinished, with tests on the server) and 7 (`parts/queries`, with tests on the server and in the browser). 8 is a copy (`m117`) that is going to `parts/reconcile`, with tests of its rules only. Take over what the part changed, and nothing else: the rest of `parts/queries` and of the copy is older than `main`.
+- **Two tracks:** A writes 1, 2, 3, 4, 5, then 6. B writes 7, 8, 9, 10, then 11. Part 12 comes last, for whichever is free first.
+- **Already written, on this Mac only:** 1 (branch `parts/report-update`, unfinished, with tests on the server), 7 (branch `parts/queries`, with tests on the server and in the browser) and 8 (`reconcile.patch` in the shared notes, folder `unfinished-on-0e6b60f`, with tests of its rules only). From `parts/queries`, take over only what the part changed: the rest is older than `main`.
 - **The details behind each part,** such as the limits of a query, are in the old text: `git show 5af32ac:docs/plans/11-mcp-server.md`, and the same for plan 12. Where the two differ, this plan counts.
-- **Checks:** `just check` and the browser tests in Chromium run on the Mac before each pull request is opened, and `just merge-check` before the merge.
-- **To know before approving:** part 6 was put off until a client gets a login. It is here because the client's text is what gets delivered, and it opens nothing for clients. Everything else works without it.
+- **Checks:** `just check` and the browser tests in Chromium run on the Mac before each pull request is opened. The storage tests, those with several servers and the worktrees run once, after the last part.
+- **Decided for Ahmed:** part 6 was put off until a client gets a login. It is here because the client's text is what gets delivered, and it opens nothing for clients. Everything else works without it.
 
 ## In scope
 
