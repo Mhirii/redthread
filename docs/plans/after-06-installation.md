@@ -79,7 +79,7 @@ Done when:
 
 - [x] A test compares the file with what `cargo tree` and `pnpm list --prod --depth Infinity` name, and fails when one is missing or has no text.
 - [x] `proptest` and `vitest`, which are only for testing, aren't in it. `tailwindcss` is.
-- [ ] The link on the About page opens the text in the browser, by keyboard too, and the accessibility check finds nothing.
+- [x] The link on the About page opens the text in the browser, by keyboard too, and the accessibility check finds nothing.
 
 ### 4. Smoke test and tag workflow
 
@@ -95,7 +95,7 @@ Done when:
 - [x] The smoke test passes here from a clean checkout, also while another Redthread runs, and leaves no container, volume or network.
 - [x] It fails when Redthread can't reach S3, and says at which step.
 - [x] The workflow runs the same script, before the push. The first real tag proves the workflow itself.
-- [ ] `node scripts/replicas.mjs` still passes.
+- [x] `node scripts/replicas.mjs` still passes.
 
 ### 5. Histogram limits
 
@@ -185,8 +185,8 @@ Run on 28 December 2026 in Docker on an ARM Mac, from a clean copy with a new bu
 |---|---|---|
 | 1 | `docker build --file deploy/Dockerfile --tag redthread:try .`, then `docker run --rm redthread:try --version` answers. The user is 65532. A marker file in `local-data/` is in neither stage. With an empty `web/dist` the build stops and says so. | - |
 | 2 | The commands of the README in their order, with nothing but Docker: Compose, workspace, person, role. The page opens and the login works, both asked for with `curl`. Each of the five required lines left out stops the start and is named. Postgres and RustFS publish no port. Behind a proxy on the host, one person who fails too often is refused, and another one isn't. After `docker compose down` and `up`, the old login still sees its file. | - |
-| 3 | `node --test scripts/licences.test.mjs`: 434 packages, none missing, each with a text. A small build with only this plugin gives a file with a hash in its name. | `node scripts/e2e.mjs text.spec.mjs` |
-| 4 | `node scripts/smoke.mjs` passes while another Redthread runs, and leaves nothing. With `S3_ENDPOINT=http://rustfs:1` it fails at "upload the results and the script". `tag.yml` runs the script before the push. | `node scripts/replicas.mjs` |
+| 3 | `node --test scripts/licences.test.mjs`: 434 packages, none missing, each with a text. A small build with only this plugin gives a file with a hash in its name. `text.spec.mjs` passes in Chromium. | - |
+| 4 | `node scripts/smoke.mjs` passes while another Redthread runs, and leaves nothing. With `S3_ENDPOINT=http://rustfs:1` it fails at "upload the results and the script". `tag.yml` runs the script before the push. `node scripts/replicas.mjs` passes. | - |
 | 5 | `cargo test -p redthread --bin redthread a_short_and_a_long_request` passes: 20 ms and 2 s fall into different steps, and so do 60,000 and 600,000 lines per second | - |
 | 6 | A unit test: the settings name Grafana and the worktree only while it runs. `docker compose config` only lists Grafana with its profile. | `just grafana`, `just dev-stop`, `just dev`, an upload, and a look at each panel. A second worktree. A log line to its trace. |
 
