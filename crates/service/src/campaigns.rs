@@ -1,0 +1,150 @@
+use jiff::Timestamp;
+use redthread_core::{CampaignId, ProjectId, Role, RunId, RunKind, clean_name};
+use redthread_storage::{CampaignRow, RunRow};
+
+use crate::{AuthContext, Result, Service, ServiceError};
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct Campaign {
+    pub id: CampaignId,
+    pub project: ProjectId,
+    pub name: String,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct Run {
+    pub id: RunId,
+    pub campaign: CampaignId,
+    /// Its place in the campaign, starting at 1.
+    pub number: i32,
+    pub name: Option<String>,
+    pub kind: Option<RunKind>,
+    pub created_at: Timestamp,
+}
+
+impl From<CampaignRow> for Campaign {
+    fn from(row: CampaignRow) -> Self {
+        Self {
+            id: row.id,
+            project: row.project,
+            name: row.name,
+        }
+    }
+}
+
+impl From<RunRow> for Run {
+    fn from(row: RunRow) -> Self {
+        Self {
+            id: row.id,
+            campaign: row.campaign,
+            number: row.number,
+            name: row.name,
+            kind: row.kind,
+            created_at: row.created_at,
+        }
+    }
+}
+
+impl Service {
+    async fn require_campaign_role(
+        &self,
+        context: &AuthContext,
+        campaign: CampaignId,
+        needed: Role,
+    ) -> Result<Campaign> {
+        let row = self.store.campaign(campaign).await?;
+        let found = row.ok_or(ServiceError::NotFound)?;
+        self.require_project_role(context, found.project, needed)
+            .await?;
+        Ok(found.into())
+    }
+
+    /// A viewer may not know that a run exists, so for them a role that is too low also answers
+    /// "not found".
+    async fn require_run_role(&self, context: &AuthContext, run: RunId) -> Result<()> {
+        let project = self.store.project_of_run(run).await?;
+        let project = project.ok_or(ServiceError::NotFound)?;
+        match self
+            .require_project_role(context, project, Role::Edit)
+            .await
+        {
+            Err(ServiceError::Forbidden) => Err(ServiceError::NotFound),
+            other => other.map(drop),
+        }
+    }
+
+    pub async fn campaigns(
+        &self,
+        context: &AuthContext,
+        project: ProjectId,
+    ) -> Result<Vec<Campaign>> {
+        self.require_project_role(context, project, Role::View)
+            .await?;
+        let rows = self.store.campaigns(project).await?;
+        Ok(rows.into_iter().map(Campaign::from).collect())
+    }
+
+    pub async fn campaign(&self, context: &AuthContext, campaign: CampaignId) -> Result<Campaign> {
+        self.require_campaign_role(context, campaign, Role::View)
+            .await
+    }
+
+    pub async fn create_campaign(
+        &self,
+        context: &AuthContext,
+        project: ProjectId,
+        name: &str,
+    ) -> Result<Campaign> {
+        self.require_project_role(context, project, Role::Edit)
+            .await?;
+        let name = clean_name(name)?;
+        let row = self
+            .store
+            .add_campaign(project, name, context.user())
+            .await?;
+        let created = Campaign::from(row.ok_or(ServiceError::NotFound)?);
+        tracing::info!(user = %context.user(), campaign = %created.id, "campaign created");
+        Ok(created)
+    }
+
+    /// Only for editors, until publishing says which runs a viewer may know.
+    pub async fn runs(&self, context: &AuthContext, campaign: CampaignId) -> Result<Vec<Run>> {
+        self.require_campaign_role(context, campaign, Role::Edit)
+            .await?;
+        let rows = self.store.runs(campaign).await?;
+        Ok(rows.into_iter().map(Run::from).collect())
+    }
+
+    pub async fn create_run(
+        &self,
+        context: &AuthContext,
+        campaign: CampaignId,
+        name: Option<&str>,
+        kind: Option<RunKind>,
+    ) -> Result<Run> {
+        self.require_campaign_role(context, campaign, Role::Edit)
+            .await?;
+        let name = name.map(clean_name).transpose()?;
+        let row = self
+            .store
+            .add_run(campaign, name, kind, context.user())
+            .await?;
+        let created = Run::from(row.ok_or(ServiceError::NotFound)?);
+        tracing::info!(user = %context.user(), run = %created.id, "run created");
+        Ok(created)
+    }
+
+    /// Replaces the name and the type of a run.
+    pub async fn describe_run(
+        &self,
+        context: &AuthContext,
+        run: RunId,
+        name: Option<&str>,
+        kind: Option<RunKind>,
+    ) -> Result<Run> {
+        self.require_run_role(context, run).await?;
+        let name = name.map(clean_name).transpose()?;
+        let row = self.store.describe_run(run, name, kind).await?;
+        Ok(row.ok_or(ServiceError::NotFound)?.into())
+    }
+}

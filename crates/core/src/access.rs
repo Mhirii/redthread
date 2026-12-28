@@ -88,8 +88,9 @@ pub(crate) use id;
 id!(UserId);
 id!(SessionId);
 id!(WorkspaceId);
+id!(ProjectId);
 
-/// What someone may do in a workspace. Each role includes the ones before it.
+/// What someone may do in a workspace or a project. Each role includes the ones before it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Role {

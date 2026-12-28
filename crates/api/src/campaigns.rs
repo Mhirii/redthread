@@ -1,0 +1,216 @@
+//! Projects, campaigns and runs.
+
+use axum::extract::{Path, State};
+use axum::http::StatusCode;
+use axum::{Extension, Json};
+use jiff::Timestamp;
+use redthread_core::{CampaignId, ProjectId, Role, RunId, RunKind, WorkspaceId};
+use redthread_service::AuthContext;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::AppState;
+use crate::handlers::{Body, Result, id, read};
+
+#[derive(Serialize, TS)]
+pub(crate) struct ProjectWorkspace {
+    #[ts(type = "string")]
+    id: WorkspaceId,
+    name: String,
+}
+
+#[derive(Serialize, TS)]
+pub(crate) struct Project {
+    #[ts(type = "string")]
+    id: ProjectId,
+    name: String,
+    /// The higher of the role on the project and the one on its workspace.
+    #[ts(type = r#""view" | "edit" | "admin""#)]
+    role: Role,
+    /// Null for someone with a role on the project only.
+    workspace: Option<ProjectWorkspace>,
+}
+
+impl From<redthread_service::Project> for Project {
+    fn from(found: redthread_service::Project) -> Self {
+        Self {
+            id: found.id,
+            name: found.name,
+            role: found.role,
+            workspace: found
+                .workspace
+                .map(|(id, name)| ProjectWorkspace { id, name }),
+        }
+    }
+}
+
+#[derive(Serialize, TS)]
+pub(crate) struct Campaign {
+    #[ts(type = "string")]
+    id: CampaignId,
+    #[ts(type = "string")]
+    project: ProjectId,
+    name: String,
+}
+
+impl From<redthread_service::Campaign> for Campaign {
+    fn from(found: redthread_service::Campaign) -> Self {
+        Self {
+            id: found.id,
+            project: found.project,
+            name: found.name,
+        }
+    }
+}
+
+#[derive(Serialize, TS)]
+pub(crate) struct Run {
+    #[ts(type = "string")]
+    id: RunId,
+    #[ts(type = "string")]
+    campaign: CampaignId,
+    /// Its place in the campaign, starting at 1.
+    number: i32,
+    name: Option<String>,
+    #[ts(type = r#""baseline" | "load" | "stress" | "scalability" | "other" | null"#)]
+    kind: Option<RunKind>,
+    #[ts(type = "string")]
+    created_at: Timestamp,
+}
+
+impl From<redthread_service::Run> for Run {
+    fn from(found: redthread_service::Run) -> Self {
+        Self {
+            id: found.id,
+            campaign: found.campaign,
+            number: found.number,
+            name: found.name,
+            kind: found.kind,
+            created_at: found.created_at,
+        }
+    }
+}
+
+/// For a new project and a new campaign.
+#[derive(Deserialize, TS)]
+pub(crate) struct NewName {
+    name: String,
+}
+
+/// Both fields must be there, even when null, so that a change can't erase one by leaving it out.
+#[derive(Deserialize, TS)]
+pub(crate) struct DescribeRun {
+    #[serde(deserialize_with = "Option::deserialize")]
+    name: Option<String>,
+    #[serde(deserialize_with = "Option::deserialize")]
+    #[ts(type = r#""baseline" | "load" | "stress" | "scalability" | "other" | null"#)]
+    kind: Option<RunKind>,
+}
+
+pub(crate) async fn projects(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+) -> Result<Json<Vec<Project>>> {
+    let found = state.service.projects(&context).await?;
+    Ok(Json(found.into_iter().map(Project::from).collect()))
+}
+
+pub(crate) async fn create_project(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+    Path(workspace): Path<String>,
+    body: Body<NewName>,
+) -> Result<(StatusCode, Json<Project>)> {
+    let workspace = id(&workspace)?;
+    let body = read(body)?;
+    let created = state
+        .service
+        .create_project(&context, workspace, &body.name)
+        .await?;
+    Ok((StatusCode::CREATED, Json(created.into())))
+}
+
+pub(crate) async fn project(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+    Path(project): Path<String>,
+) -> Result<Json<Project>> {
+    let project = id(&project)?;
+    let found = state.service.project(&context, project).await?;
+    Ok(Json(found.into()))
+}
+
+pub(crate) async fn campaigns(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+    Path(project): Path<String>,
+) -> Result<Json<Vec<Campaign>>> {
+    let project = id(&project)?;
+    let found = state.service.campaigns(&context, project).await?;
+    Ok(Json(found.into_iter().map(Campaign::from).collect()))
+}
+
+pub(crate) async fn create_campaign(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+    Path(project): Path<String>,
+    body: Body<NewName>,
+) -> Result<(StatusCode, Json<Campaign>)> {
+    let project = id(&project)?;
+    let body = read(body)?;
+    let created = state
+        .service
+        .create_campaign(&context, project, &body.name)
+        .await?;
+    Ok((StatusCode::CREATED, Json(created.into())))
+}
+
+pub(crate) async fn campaign(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+    Path(campaign): Path<String>,
+) -> Result<Json<Campaign>> {
+    let campaign = id(&campaign)?;
+    let found = state.service.campaign(&context, campaign).await?;
+    Ok(Json(found.into()))
+}
+
+pub(crate) async fn runs(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+    Path(campaign): Path<String>,
+) -> Result<Json<Vec<Run>>> {
+    let campaign = id(&campaign)?;
+    let found = state.service.runs(&context, campaign).await?;
+    Ok(Json(found.into_iter().map(Run::from).collect()))
+}
+
+pub(crate) async fn create_run(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+    Path(campaign): Path<String>,
+    body: Body<DescribeRun>,
+) -> Result<(StatusCode, Json<Run>)> {
+    let campaign = id(&campaign)?;
+    let body = read(body)?;
+    let created = state
+        .service
+        .create_run(&context, campaign, body.name.as_deref(), body.kind)
+        .await?;
+    Ok((StatusCode::CREATED, Json(created.into())))
+}
+
+pub(crate) async fn describe_run(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+    Path(run): Path<String>,
+    body: Body<DescribeRun>,
+) -> Result<Json<Run>> {
+    let run = id(&run)?;
+    let body = read(body)?;
+    let changed = state
+        .service
+        .describe_run(&context, run, body.name.as_deref(), body.kind)
+        .await?;
+    Ok(Json(changed.into()))
+}

@@ -15,15 +15,16 @@ Login first, so nothing is ever built without it. Then the parser, then a check 
 | 3 | JTL and JMX parsing: user actions, nesting, label matching | P1 | 1 | to do |
 | 4 | Script model: variables, dependencies, self-check | P1 | 3 | to do |
 | 5 | Reality check: `anonymize`, detection on real runs with text output only, and a Heimr trial | P1 | 4 | to do |
-| 6 | Upload and parse results view | P1 | 2, 3, 4 | to do |
+| 6 | Upload and parse results view | P1 | 2, 3, 4 | in progress |
+| After 6 | Installation and dashboard: the container image, production Compose, licences file, smoke test, and the local Grafana with its dashboard | P1 | 6 | to do |
 | 7 | Board types and op log format | P1 | 1 | done |
-| 8 | Full front end on the fake backend | P1 | 6, 7 | to do |
+| 8 | Full front end on the fake backend | P1 | 7. The upload pages also need 6. | to do |
 | 9 | Real board storage: nodes, links, accept and deny, visibility with `visible_to`. Banishing and obliterating a project. | P1 | 2, 7, 8 | to do |
 | 10 | Incidents and cascades on the board, with the SLA settings | P1 | 4, 9 | to do |
 | 11 | MCP server, script gaps and reconcile | P1 | 9, 10 | to do |
 | 12 | Red threads from confirmed chains, then the Markdown report, client and internal | P1 | 9, 10 | to do |
 | After 12 | Clean and Detective, and the theme picker | P1 | 8, 12 | to do |
-| 13 | Full run on real data | P1 | 1 to 12, and the row above | to do |
+| 13 | Full run on real data | P1 | 1 to 12, and both rows named "After" | to do |
 | 14 | JMeter logs and injector problems | P2 | 10 | to do |
 | 15 | Metrics CSV upload | P2 | 10 | to do |
 | 16 | Screenshots as evidence | P2 | 9 | to do |
@@ -42,8 +43,11 @@ Task 7 can run in parallel with 3 to 6. The phases below give the detail.
 
 | Task | Also brings |
 |---|---|
-| 6 | Projects, campaigns and runs, and roles on a project; the S3 client and its storage tests; the container image, production Compose, licences file and smoke test; the full multi-replica test; a trace that follows a job through the queue; the local Grafana stack and dashboard; the check that migrations apply to the previous version |
+| 6 | Projects, campaigns and runs, and roles on a project; the S3 client and its storage tests; the multi-replica test, for uploading and reading; a trace that follows a job through the queue; the check that migrations apply to the previous version |
+| After 6 | The container image, production Compose, licences file, smoke test, and the local Grafana with its dashboard |
 | 8 | As its first pull request, which doesn't wait for tasks 6 and 7: the theme file, the typefaces, and the final look of the login and sessions pages with the components they need. Then the operator's text file, About page, automated contrast check. |
+| 9 | The part of the multi-replica test where two people edit one board |
+| 10 | Moved out of task 6: writing the rows as Parquet to S3, because nothing before task 10 reads them on the server |
 | 11 | MCP tokens on the sessions page, and telling people from agents |
 | 22 | The page to manage people |
 

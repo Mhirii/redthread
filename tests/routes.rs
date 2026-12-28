@@ -4,6 +4,7 @@ use redthread_api::{Access, route_list};
 use redthread_service::Health;
 use redthread_storage::Store;
 use redthread_tests::{Client, PASSWORD, TestServer};
+use serde_json::{Value, json};
 use sqlx::ConnectOptions;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use uuid::Uuid;
@@ -71,22 +72,51 @@ async fn closed_routes_show_nothing_of_another_workspace(
     victim.log_in("victim@example.com", PASSWORD).await;
     let sessions = victim.get("/api/sessions").await.json();
     let session = sessions[0]["id"].as_str().unwrap().to_owned();
+    let name = json!({ "name": "victim's own" });
+    let about_run = json!({ "name": "victim's own", "kind": "load" });
+    let mut create = async |path: String, body: &Value| {
+        let reply = victim.send("POST", &path, Some(body.clone())).await;
+        reply.json()["id"].as_str().unwrap().to_owned()
+    };
+    let project = create(format!("/api/workspaces/{workspace}/projects"), &name).await;
+    let campaign = create(format!("/api/projects/{project}/campaigns"), &name).await;
+    let run = create(format!("/api/campaigns/{campaign}/runs"), &about_run).await;
     let fresh = server.person("intruder").await;
 
     for (method, path) in closed_and_public().0 {
         let mut intruder = fresh.clone();
         match (method.as_str(), path) {
             ("GET", "/api/workspaces/{id}") => {
-                same_as_unknown(&mut intruder, &method, path, &workspace.to_string()).await;
+                let real = workspace.to_string();
+                same_as_unknown(&mut intruder, &method, path, &real, None).await;
             }
             ("POST", "/api/sessions/{id}/revoke") => {
-                same_as_unknown(&mut intruder, &method, path, &session).await;
+                same_as_unknown(&mut intruder, &method, path, &session, None).await;
+            }
+            ("POST", "/api/workspaces/{id}/projects") => {
+                let real = workspace.to_string();
+                same_as_unknown(&mut intruder, &method, path, &real, Some(&name)).await;
+            }
+            ("GET", "/api/projects/{id}" | "/api/projects/{id}/campaigns") => {
+                same_as_unknown(&mut intruder, &method, path, &project, None).await;
+            }
+            ("POST", "/api/projects/{id}/campaigns") => {
+                same_as_unknown(&mut intruder, &method, path, &project, Some(&name)).await;
+            }
+            ("GET", "/api/campaigns/{id}" | "/api/campaigns/{id}/runs") => {
+                same_as_unknown(&mut intruder, &method, path, &campaign, None).await;
+            }
+            ("POST", "/api/campaigns/{id}/runs") => {
+                same_as_unknown(&mut intruder, &method, path, &campaign, Some(&about_run)).await;
+            }
+            ("PUT", "/api/runs/{id}") => {
+                same_as_unknown(&mut intruder, &method, path, &run, Some(&about_run)).await;
             }
             // Only ever about the person asking.
-            ("GET", "/api/me" | "/api/sessions" | "/api/workspaces") => {
+            ("GET", "/api/me" | "/api/sessions" | "/api/workspaces" | "/api/projects") => {
                 let reply = intruder.get(path).await;
                 assert_eq!(reply.status, 200, "{path}");
-                for secret in ["victim", &session, &workspace.to_string()] {
+                for secret in ["victim", &session, &workspace.to_string(), &project] {
                     assert!(!reply.body.contains(secret), "{path} shows {secret}");
                 }
             }
@@ -94,7 +124,7 @@ async fn closed_routes_show_nothing_of_another_workspace(
                 assert_eq!(intruder.post(path).await.status, 204);
             }
             ("PUT", "/api/me/password") => {
-                let body = serde_json::json!({
+                let body = json!({
                     "current": PASSWORD, "new": "another long password"
                 });
                 assert_eq!(intruder.send(&method, path, Some(body)).await.status, 204);
@@ -111,9 +141,16 @@ async fn closed_routes_show_nothing_of_another_workspace(
     assert_eq!(reply.status, 204, "the victim's password still works");
 }
 
-async fn same_as_unknown(client: &mut Client, method: &str, path: &str, real: &str) {
+async fn same_as_unknown(
+    client: &mut Client,
+    method: &str,
+    path: &str,
+    real: &str,
+    body: Option<&Value>,
+) {
     let mut ask = async |id: &str| {
-        let reply = client.send(method, &path.replace("{id}", id), None).await;
+        let path = path.replace("{id}", id);
+        let reply = client.send(method, &path, body.cloned()).await;
         (reply.status, reply.body)
     };
     let found = ask(real).await;

@@ -99,8 +99,8 @@ The pages use addresses of the front end, which the server already answers. The 
 - **Names:** 1 to 200 characters. A project's name is unique in its workspace, because the command below and "type the name to confirm" in task 9 need that.
 - **A run** has a number in its campaign, an optional name, and an optional type: baseline, load, stress, scalability or other. Two people creating one at once get different numbers.
 - **Roles on a project:** `redthread user set-role <email> <workspace> <role> --project <name>`. By command, like all roles in v0.
-- **IDs:** `ProjectId`, `CampaignId`, `RunId`, `FileId`. Task 7 already has the last three on its branch. Whichever merges second drops its copy.
-- **Migrations:** a test takes the migrations on `origin/main`, checks that this branch changed none of them, fills every table, then applies the new ones and finds every row again.
+- **IDs:** `ProjectId`, `CampaignId`, `RunId`. `FileId` comes with the files, in pull request 2. Task 7 already has the last three on its branch. Whichever merges second drops its copy.
+- **Migrations:** a test compares the migrations with those on `origin/main` and checks that this branch changed none of them. Another applies them one by one, fills every new table after each, and finds every row again after the next.
 
 Done when:
 
