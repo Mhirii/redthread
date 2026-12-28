@@ -76,7 +76,7 @@ pub(crate) struct Run {
     id: RunId,
     #[ts(type = "string")]
     campaign: CampaignId,
-    /// Its place in the campaign, starting at 1.
+    /// Its place in the campaign, starting at 1. Below zero for a client when it has a name.
     number: i32,
     name: Option<String>,
     #[ts(type = r#""baseline" | "load" | "stress" | "scalability" | "other" | null"#)]

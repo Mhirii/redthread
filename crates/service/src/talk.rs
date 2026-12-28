@@ -59,10 +59,20 @@ impl Service {
         campaign: CampaignId,
         card: NodeId,
     ) -> Result<Vec<HistoryEntry>> {
-        self.require_campaign_role(context, campaign, Role::Edit)
-            .await?;
+        let project = self
+            .require_campaign_role(context, campaign, Role::View)
+            .await?
+            .project;
+        let role = self
+            .require_project_role(context, project, Role::View)
+            .await?
+            .role;
+        let viewer = if role == Role::View {
+            Viewer::Client
+        } else {
+            Viewer::Team(context.user())
+        };
         let records = self.store.records(campaign).await?;
-        let viewer = Viewer::Team(context.user());
         // It goes through the whole log.
         let made = tokio::task::spawn_blocking(move || history(&records, viewer, card));
         let made = made.await.map_err(|_| unreadable())?;

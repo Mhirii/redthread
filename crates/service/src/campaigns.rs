@@ -22,6 +22,22 @@ pub struct Run {
     pub created_at: Timestamp,
 }
 
+impl Run {
+    /// Only its name and kind, and its number when it has no name. The number of any other would
+    /// tell how many runs there are, so it is the place among those they know, below zero.
+    pub(crate) fn for_client(self, at: i32) -> Self {
+        Self {
+            number: if self.name.is_some() {
+                -at
+            } else {
+                self.number
+            },
+            created_at: Timestamp::UNIX_EPOCH,
+            ..self
+        }
+    }
+}
+
 impl From<CampaignRow> for Campaign {
     fn from(row: CampaignRow) -> Self {
         Self {
@@ -134,7 +150,7 @@ impl Service {
         Ok(row.ok_or(ServiceError::NotFound)?.into())
     }
 
-    /// Only for editors, until publishing says which runs a viewer may know.
+    /// Only for editors. A client gets the runs of public cards with the board.
     pub async fn runs(
         &self,
         context: &AuthContext,

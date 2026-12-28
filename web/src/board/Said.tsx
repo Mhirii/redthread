@@ -1,10 +1,11 @@
 /* What a board says about itself, in one line over it. */
 import { text } from "../text/en";
 
+/** Someone who can't add anything is a client. */
 export function EmptyBoard({ canAdd }: { canAdd: boolean }) {
   return (
     <div className="pointer-events-none absolute inset-x-0 top-1/3 px-6 text-center text-lg on-board">
-      <p>{text.board.empty}</p>
+      <p>{canAdd ? text.board.empty : text.board.nothingShared}</p>
       {canAdd ? <p>{text.board.addFirst}</p> : null}
     </div>
   );

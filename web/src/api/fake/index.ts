@@ -8,7 +8,7 @@ export const DEMOS = ["checkout", "incidents"] as const;
 export type Demo = (typeof DEMOS)[number];
 
 /** The demo has all of it. */
-export const DEMO_PARTS: Parts = { change: true, files: true, ai: true, talk: true };
+export const DEMO_PARTS: Parts = { change: true, files: true, ai: true, talk: true, history: true };
 
 const demos: Record<Demo, () => Promise<BoardApi>> = {
   checkout: async () => {

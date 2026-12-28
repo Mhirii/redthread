@@ -250,8 +250,9 @@ async fn a_page_ends_with_its_role_and_with_its_server(
     let end = tokio::time::timeout(Duration::from_secs(5), lost.next());
     assert_eq!(end.await.unwrap(), None);
     own.soon().await;
-    let reply = ben.clone().get(&format!("{}/board", desk.campaign)).await;
-    assert_eq!((reply.status, reply.error()), (403, "forbidden".to_owned()));
+    // The next one is that of a client, without anything internal.
+    let (_, page) = open(&ben, &desk.campaign).await;
+    assert_eq!(page["board"]["problems"], json!({}));
 
     desk.server.close.send(true).unwrap();
     let end = tokio::time::timeout(Duration::from_secs(5), own.next());

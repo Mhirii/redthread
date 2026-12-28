@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
-import { BOARD_PARTS, boardQuery, openBoard } from "../api/boardApi";
+import { boardQuery, openBoard, partsFor } from "../api/boardApi";
 import { BoardBackend } from "../board/backend";
 import { BoardPage } from "../board/BoardPage";
 import { text } from "../text/en";
@@ -56,16 +56,26 @@ function CampaignBoard({ campaign, onRetry }: Props) {
       value={{
         api: () => Promise.resolve(open.api),
         key: boardQuery(campaign).queryKey,
-        parts: BOARD_PARTS,
+        parts: partsFor(board.data),
       }}
     >
       <BoardPage
         campaign={board.data}
         live={error === null}
         newRun={
-          <BarLink look="quiet" to="/campaigns/$campaign" params={{ campaign }}>
-            {text.board.toRuns}
-          </BarLink>
+          board.data.project.role === "view" ? (
+            <BarLink
+              look="quiet"
+              to="/projects/$project"
+              params={{ project: board.data.project.id }}
+            >
+              {text.board.toCampaigns}
+            </BarLink>
+          ) : (
+            <BarLink look="quiet" to="/campaigns/$campaign" params={{ campaign }}>
+              {text.board.toRuns}
+            </BarLink>
+          )
         }
         shown={{ run: run ?? null, forYou: me ?? false }}
         onShow={(shown) => {

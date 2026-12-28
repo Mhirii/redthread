@@ -71,10 +71,11 @@ The AI gives this in the chat and files it as a request. The engineer publishes 
 
 - Counts on evidence stacks, on problems and in "For you" only count what that person can see.
 - The history of a card says who, when and what kind of change, never the change itself. Only the team also reads the reason for ruling it out. It starts with "appeared" for whoever couldn't see the card before.
-- History and live updates skip hidden changes. Viewers get their own position numbers, so there are no gaps to notice.
+- History and live updates skip hidden changes. Viewers get no position numbers of the board, so there are no gaps to notice.
 - A viewer asking for a hidden item gets the same "not found" as for one that never existed.
 - Red threads are drawn per person from the items they can see. If a step is hidden, the thread runs between the visible ones.
-- Until publishing exists (task 9), a viewer sees the names of projects and campaigns only. No run, not even its number or how many there are, because a run's name can already give something away.
+- Of a campaign, a viewer gets its name and what is public on its board. They learn of a run only through a public card: its name and type, and its number only when it has no name. The number of any other run would tell how many there are.
+- Whoever stands behind something public, as its author or by checking it, is named to viewers too. So is the day it was added.
 - Viewers get no raw files, SQL or run-wide data, only what is on public cards. Otherwise they could find a hidden problem in the data itself.
 
 ## Undo and redo

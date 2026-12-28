@@ -119,7 +119,8 @@ fn for_client(board: &Board) -> Board {
         }
         let content = LinkContent {
             kind: content.kind,
-            rationale: content.rationale.clone(),
+            // No screen shows it to whoever makes the card public.
+            rationale: String::new(),
             rationale_by: Filled::Person,
             side_by: Filled::Person,
         };
@@ -252,11 +253,13 @@ fn card_for_client(
         NodeKind::Hypothesis {
             runs: _,
             status,
-            would_settle: _,
+            would_settle,
             left_out: _,
         } => match status {
             HypothesisStatus::Open => {}
             HypothesisStatus::Confirmed { by } | HypothesisStatus::RuledOut { reason: _, by } => {
+                // The board shows it only while the question is open.
+                would_settle.clear();
                 by_a_person(by);
             }
         },
@@ -277,6 +280,39 @@ fn card_for_client(
         NodeKind::Recommendation { .. } | NodeKind::Change { .. } | NodeKind::Note => {}
     }
     content
+}
+
+impl Board {
+    /// The runs its cards are about.
+    pub fn runs(&self) -> BTreeSet<RunId> {
+        let kinds = self.nodes.values().map(|node| &node.content.kind);
+        kinds.flat_map(NodeKind::about_runs).collect()
+    }
+
+    /// Everyone behind something on it.
+    pub fn people(&self) -> BTreeSet<UserId> {
+        let said = |stamp: &Stamp| stamp.by.user();
+        let checked = |check: Option<Verification>| check.map(|check| check.by);
+        let cards = self.nodes.values().flat_map(|node| {
+            let decided = match &node.content.kind {
+                NodeKind::Hypothesis {
+                    status:
+                        HypothesisStatus::Confirmed { by } | HypothesisStatus::RuledOut { by, .. },
+                    ..
+                } => said(by),
+                NodeKind::RootCause { confirmed, .. } => confirmed.as_ref().and_then(said),
+                NodeKind::OpenQuestion { answer, .. } => {
+                    answer.as_ref().and_then(|answer| said(&answer.by))
+                }
+                _ => None,
+            };
+            [said(&node.added), checked(node.verified), decided]
+        });
+        let links = self.links.values();
+        let links = links.flat_map(|link| [said(&link.added), checked(link.verified)]);
+        let problems = self.problems.values().map(|it| checked(it.verified));
+        cards.chain(links).chain(problems).flatten().collect()
+    }
 }
 
 impl NodeKind {

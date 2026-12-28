@@ -88,13 +88,9 @@ export function ProjectPage({
                 key={campaign.id}
                 name={campaign.name}
                 title={
-                  editor ? (
-                    <RowLink to="/campaigns/$campaign" params={{ campaign: campaign.id }}>
-                      {campaign.name}
-                    </RowLink>
-                  ) : (
-                    campaign.name
-                  )
+                  <RowLink to="/campaigns/$campaign" params={{ campaign: campaign.id }}>
+                    {campaign.name}
+                  </RowLink>
                 }
                 rename={
                   editor
@@ -111,7 +107,6 @@ export function ProjectPage({
         ) : (
           <p>{editor ? words.empty : words.nothingYet}</p>
         )}
-        {editor ? null : <p className="text-sm text-ink-muted">{words.notPublished}</p>}
       </section>
       {editor ? <NewCampaign project={id} onCreated={onCreated} /> : null}
     </main>

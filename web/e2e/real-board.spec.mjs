@@ -488,14 +488,58 @@ test("what the board can't do yet is not there", async ({ page, email }) => {
   }
 });
 
-test("someone who may only look doesn't get the board", async ({ page, email, browser }) => {
-  const { campaign } = await boardOf(page, email);
+const item = (id) => ({ type: "node", id });
+
+test("someone who may only look sees what is shared, and nothing to change it", async ({
+  page,
+  email,
+  browser,
+}) => {
+  const { run, campaign, change } = await boardOf(page, email);
+  const [home, shown] = [randomUUID(), randomUUID()];
+  await change(
+    problem(home, "Slow checkout"),
+    symptom(shown, home, run, "Checkout is slow"),
+    hypothesis(randomUUID(), home, run, "The pool is too small"),
+  );
   const viewer = `e2e-${randomUUID()}@example.com`;
   await add(page, campaign, viewer, "view");
-  const context = await browser.newContext();
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const theirs = await context.newPage();
   await logIn(theirs, viewer);
-  await theirs.goto(`/campaigns/${campaign}/board`);
-  await expect(theirs.getByRole("heading", { name: text.notFound.title })).toBeVisible();
+  await theirs.goto(`/campaigns/${campaign}`);
+  await expect(theirs.getByText(words.nothingShared)).toBeVisible();
+  await expect(theirs).toHaveURL(new RegExp(`/campaigns/${campaign}/board$`, "u"));
+  await expectAccessible(theirs);
+
+  // It shows up on their open page, alone.
+  await change({ type: "verify", item: item(shown) }, { type: "publish", item: item(shown) });
+  await expect(card(theirs, "Checkout is slow")).toBeVisible();
+  await expect(theirs.locator(".react-flow .card")).toHaveCount(1);
+  await goTo(theirs, "Checkout is slow");
+  for (const key of ["n", "p", "c", "e", "Delete", "Control+z"]) await theirs.keyboard.press(key);
+  await expect(theirs.getByRole("dialog")).toHaveCount(0);
+  await expect(theirs.locator("textarea")).toHaveCount(0);
+
+  await canvas(theirs).press("Enter");
+  const panel = theirs.locator(".side-panel");
+  const { tab, level } = words.panel;
+  await expect(panel).toContainText("Every request waits for one.");
+  await expect(panel.getByRole("tab", { name: tab.discussion })).toHaveCount(0);
+  await expect(panel.getByRole("textbox")).toHaveCount(0);
+  await expect(panel.getByText(level.client, { exact: true })).toHaveCount(0);
+  await panel.getByRole("tab", { name: tab.history }).click();
+  await expect(panel.getByRole("listitem")).not.toHaveCount(0);
+  await expectAccessible(theirs);
+
+  // What changes stays hidden until someone checks it.
+  await change({ type: "edit_node", id: shown, title: null, body: "Twenty connections." });
+  await change({ type: "add_problem", id: randomUUID(), name: "Login fails", place: null });
+  await expect(panel).not.toContainText("Twenty connections.");
+  await change({ type: "verify", item: item(shown) });
+  await panel.getByRole("tab", { name: tab.evidence }).click();
+  await expect(panel).toContainText("Twenty connections.");
+  await change({ type: "set_level", item: item(shown), level: "internal" });
+  await expect(theirs.getByText(words.nothingShared)).toBeVisible();
   await context.close();
 });

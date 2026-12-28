@@ -139,12 +139,11 @@ pub fn history(
     Ok(seen.map(|_| entries))
 }
 
-/// A client only hears of people.
+/// A client only hears of whoever checked it, who is named with the card too.
 fn who(record: &OpRecord, viewer: Viewer, now: &Seen) -> Actor {
     let checked_by = now.node.as_ref().and_then(|node| node.verified);
-    match (viewer, record.actor.user(), checked_by) {
-        (Viewer::Client, Some(user), _) => Actor::Person { user },
-        (Viewer::Client, None, Some(check)) => Actor::Person { user: check.by },
+    match (viewer, checked_by) {
+        (Viewer::Client, Some(check)) => Actor::Person { user: check.by },
         _ => record.actor.clone(),
     }
 }

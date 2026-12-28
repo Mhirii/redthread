@@ -14,8 +14,11 @@ import { ApiFailure, type Failure } from "./client";
 import { api } from "./index";
 import { isHidden } from "./queries";
 
-/** What the server has so far. */
-export const BOARD_PARTS: Parts = { change: true, files: false, ai: false, talk: true };
+/** What the server has so far. A client only looks. */
+export const partsFor = ({ project }: CampaignBoard): Parts => {
+  const isTeam = project.role !== "view";
+  return { change: isTeam, files: false, ai: false, talk: isTeam, history: true };
+};
 
 /** Nothing asks for it. `openBoard` writes it. */
 export const boardQuery = (campaign: string) =>
@@ -96,9 +99,7 @@ const listen = (campaign: string, signal: AbortSignal, hear: Hear): Promise<bool
 
 /** Renews the login if it has to, and says who this is. Fails when the board isn't theirs. */
 async function ask(campaign: string): Promise<string> {
-  const { project } = await api.campaign(campaign);
-  const [{ role }, { id }] = await Promise.all([api.project(project), api.me()]);
-  if (role === "view") throw new ApiFailure("forbidden");
+  const [{ id }] = await Promise.all([api.me(), api.campaign(campaign)]);
   return id;
 }
 
@@ -113,7 +114,7 @@ const sleep = (time: number, signal?: AbortSignal) =>
     signal?.addEventListener("abort", end);
   });
 
-/** No button leads to these yet, since `BOARD_PARTS` leaves them out. */
+/** No button leads to these yet, since `partsFor` leaves them out. */
 const notYet = () => Promise.reject(new ApiFailure("not_found"));
 
 const UNDO_REFUSALS: Partial<Record<Failure, UndoRefusal>> = {

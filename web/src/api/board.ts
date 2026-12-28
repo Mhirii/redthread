@@ -97,8 +97,10 @@ export type Parts = {
   files: boolean;
   /** Asking the AI, and Reconcile. */
   ai: boolean;
-  /** The discussion and the history of a card. */
+  /** The discussion of a card. */
   talk: boolean;
+  /** What happened to a card. */
+  history: boolean;
 };
 
 export type BoardApi = {

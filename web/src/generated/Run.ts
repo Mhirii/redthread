@@ -2,6 +2,6 @@
 
 export type Run = { id: string, campaign: string, 
 /**
- * Its place in the campaign, starting at 1.
+ * Its place in the campaign, starting at 1. Below zero for a client when it has a name.
  */
 number: number, name: string | null, kind: "baseline" | "load" | "stress" | "scalability" | "other" | null, created_at: string, };

@@ -7,11 +7,14 @@ import { Facts } from "./PanelEvidence";
 const words = text.board.panel.publish;
 
 function Read({ detail, several }: { detail: Detail; several?: boolean }) {
-  const { amount, title, body } = detail;
+  const { amount, title, body, runs } = detail;
   return (
     <div className="mt-4 rounded-m border border-border-control bg-surface-card px-4 py-3 wrap-anywhere">
       <p className="text-lg font-semibold">{[amount, title].filter(Boolean).join(" ")}</p>
       {body ? <p className="mt-1 mb-3 text-ink-muted">{body}</p> : null}
+      {runs.length > 0 ? (
+        <p className="mb-3 text-sm text-ink-muted">{fill(words.runs, { runs: runs.join(", ") })}</p>
+      ) : null}
       <Facts detail={detail} {...(several ? { several } : {})} />
     </div>
   );

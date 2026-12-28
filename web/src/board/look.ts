@@ -96,7 +96,7 @@ function whenOf({ kind }: NodeContent, names: RunNames): CardLook["when"] {
   return kind.before ? between(words.card.afterRun, kind.before) : null;
 }
 
-function runsOf({ kind }: NodeContent): RunId[] | null {
+export function runsOf({ kind }: NodeContent): RunId[] | null {
   switch (kind.type) {
     case "symptom":
       return [kind.run];

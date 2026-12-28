@@ -180,9 +180,9 @@ Touches `crates/service/`, `crates/api/`, `web/src/board/`, `web/src/ui/Campaign
 
 Done when:
 
-- [ ] Both tests pass, and fail when a filter is taken out on purpose.
-- [ ] A hidden card and one that never existed give a client the same answer.
-- [ ] An edit of a public card shows a client the old text until someone checks it. Making it internal takes it off their open page.
+- [x] Both tests pass, and fail when a filter is taken out on purpose.
+- [x] A hidden card and one that never existed give a client the same answer.
+- [x] An edit of a public card shows a client the old text until someone checks it. Making it internal takes it off their open page.
 
 ### 10. Banish and bring back
 
@@ -329,6 +329,7 @@ One session: 1 to 9, then 10 to 12. Two sessions: the second takes 6 while the f
 |---|---|
 | The stored board equals the replayed records | `after_random_changes_the_stored_board_is_the_replayed_one`, after each of 150 batches, and once more after a stored board of an older format |
 | Twenty changes at once on two servers | `changes_at_once_on_two_servers_get_their_own_positions` |
+| The same change twice at once, a lost answer, a page opened during a change | `tests/at_once.rs` |
 | What is refused stores nothing | `what_isnt_allowed_stores_nothing`: a run and a file of another campaign, also inside a suggestion, a viewer, a stranger, and a batch whose last op is bad |
 | The metric after a yes and a no | `a_yes_and_a_no_are_counted` |
 
@@ -423,5 +424,24 @@ The history of one card took 1.2 s in a release build, for 3,200 changes of a bo
 - Messages are about cards only. Links and suggestions have no discussion on the board.
 - The history gives the team the reason for ruling out, also after that was undone.
 - What is said can't be changed or taken back, and undo leaves it alone, as on the demo.
+
+**9. What a client sees.** Checked on 2026-12-28.
+
+| Criterion | How it was shown |
+|---|---|
+| Both tests pass, and fail when a filter is taken out | `tests/leaks.rs`. Each of the five filters taken out alone made at least one test fail: people and runs of a client's page, the stand-in for runs, the history of a card, and events about nothing. |
+| A hidden card and one that never existed | The same status and the same answer for a public card that went back to internal, an internal and a private one, in `nothing_hidden_gets_to_a_client` |
+| An edit shows the old text until someone checks it, and an internal card leaves the open page | The same test for the stream, and `someone who may only look sees what is shared, and nothing to change it` in `web/e2e/real-board.spec.mjs` |
+
+**Decided for Ahmed** while building:
+
+- A client sees the emails of those who added or checked something public. Accounts have no other name yet.
+- A run with a name goes to a client with a number below zero and without its date, because the real number tells how many runs there are.
+- A campaign leads a client straight to its board. The line "What is in a campaign shows up here once it is published" is gone from the project page, because it does now.
+- A client gets the history of a public card, and no discussion.
+- In that history, a client reads only the name of whoever checked the card, also when someone else moved or published it.
+- The question before publishing names the runs of a card, because a client then reads their names.
+- What would settle a confirmed card, and the reason of a link, stay with the team. No screen shows them before publishing.
+- The day a card was added goes to the client with it.
 
 ## Noticed, not done

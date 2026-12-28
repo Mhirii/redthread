@@ -154,12 +154,12 @@ async fn what_is_said_reaches_whoever_sees_the_card(_: PgPoolOptions, database: 
         assert_eq!(reply.error(), error);
     }
 
-    // Never for someone who may only look.
+    // Never for someone who may only look, whose history only has what is public.
     set_role(&desk, "ben", Role::View).await;
-    for what in ["messages", "history"] {
-        let reply = ben.get(&about(&desk.campaign, &card, what)).await;
-        assert_eq!((reply.status, reply.error()), (403, "forbidden".to_owned()));
-    }
+    let reply = ben.get(&about(&desk.campaign, &card, "messages")).await;
+    assert_eq!((reply.status, reply.error()), (403, "forbidden".to_owned()));
+    let reply = ben.get(&about(&desk.campaign, &card, "history")).await;
+    assert_eq!(reply.error(), "item_not_found");
 }
 
 #[sqlx::test(migrations = false)]

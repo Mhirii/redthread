@@ -348,7 +348,6 @@ export function CardPanel({
   };
 
   const { level: levels } = words;
-  const levelNames = { private: levels.private, internal: levels.internal, public: levels.client };
   const blockedWhy =
     detail.blocked === "unconfirmed"
       ? words.check.confirmFirst
@@ -376,9 +375,7 @@ export function CardPanel({
         </>
       }
       end={
-        suggested ? null : fixed ? (
-          <span className="text-ink-muted">{levelNames[level]}</span>
-        ) : (
+        fixed ? null : (
           <span data-level="">
             <Select
               label={levels.label}
@@ -571,7 +568,9 @@ export function CardPanel({
             name: words.tab.history,
             content: <PanelHistory campaign={campaign} card={id} />,
           },
-        ].filter(({ value }) => value === "evidence" || parts.talk)}
+        ].filter(
+          ({ value }) => value === "evidence" || parts[value === "history" ? value : "talk"],
+        )}
       />
       {dialog}
     </SidePanel>

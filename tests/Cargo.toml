@@ -7,6 +7,10 @@ publish.workspace = true
 autotests = false
 
 [[test]]
+name = "at_once"
+path = "at_once.rs"
+
+[[test]]
 name = "architecture"
 path = "architecture.rs"
 
@@ -21,6 +25,10 @@ path = "files.rs"
 [[test]]
 name = "front_end"
 path = "front_end.rs"
+
+[[test]]
+name = "leaks"
+path = "leaks.rs"
 
 [[test]]
 name = "live"

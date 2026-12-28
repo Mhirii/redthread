@@ -63,9 +63,14 @@ export function Bar() {
 /** What a board says about itself. */
 export function Said() {
   return (
-    <div className="relative h-40">
-      <NotLive />
-      <EmptyBoard canAdd />
+    <div className="flex flex-col gap-4">
+      <div className="relative h-40">
+        <NotLive />
+        <EmptyBoard canAdd />
+      </div>
+      <div className="relative h-24">
+        <EmptyBoard canAdd={false} />
+      </div>
     </div>
   );
 }

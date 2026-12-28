@@ -164,12 +164,15 @@ impl Service {
     ) -> Result<(BoardPage, u64)> {
         let user = context.user();
         let project = self
-            .require_campaign_role(context, campaign, Role::Edit)
+            .require_campaign_role(context, campaign, Role::View)
             .await?
             .project;
         let project = self
-            .require_project_role(context, project, Role::Edit)
+            .require_project_role(context, project, Role::View)
             .await?;
+        if project.role == Role::View {
+            return Ok((self.page_for_client(project, campaign).await?, 0));
+        }
         let board = self.store.board(campaign).await?;
         let seq = board.seq();
         let own = self.store.records_of(campaign, user).await?;
@@ -190,6 +193,29 @@ impl Service {
             talk,
         };
         Ok((page, newest))
+    }
+
+    /// Runs and people are only those that something public tells of.
+    async fn page_for_client(&self, project: Project, campaign: CampaignId) -> Result<BoardPage> {
+        let board = visible_to(&self.store.board(campaign).await?, Viewer::Client);
+        let (about, seen) = (board.runs(), board.people());
+        let runs = self.store.runs(campaign).await?;
+        let runs = runs.into_iter().map(|(run, _)| Run::from(run));
+        let runs = runs.filter(|run| about.contains(&run.id));
+        let mut people = self.store.people_of(campaign).await?;
+        people.retain(|user, _| seen.contains(user));
+        Ok(BoardPage {
+            project,
+            runs: (1..)
+                .zip(runs)
+                .map(|(at, run)| run.for_client(at))
+                .collect(),
+            people,
+            can_undo: false,
+            can_redo: false,
+            board,
+            talk: BTreeMap::new(),
+        })
     }
 }
 
