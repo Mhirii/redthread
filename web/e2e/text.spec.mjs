@@ -102,10 +102,21 @@ test("the About page shows the version and the licences, by keyboard alone", asy
   await expect(licences.first()).toBeVisible();
   await expectAccessible(page);
 
-  await tab(page, 2);
+  await tab(page, 3);
   await expect(page.getByRole("link", { name: text.about.back })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(heading(page, text.login.title)).toBeVisible();
+});
+
+test("the licences of the packages open in the browser, by keyboard too", async ({ page }) => {
+  await page.goto("/about");
+  await page.getByRole("link", { name: text.about.packageLicences }).focus();
+  const opened = page.waitForResponse(/\/assets\/licences-[^/]+\.txt$/);
+  await page.keyboard.press("Enter");
+  expect((await opened).headers()["content-type"]).toBe("text/plain; charset=utf-8");
+  await expect(page.locator("body")).toContainText("tailwindcss");
+  await page.goBack();
+  await expect(heading(page, text.about.title)).toBeVisible();
 });
 
 test("the projects page leads to the About page and back", async ({ page, email }) => {

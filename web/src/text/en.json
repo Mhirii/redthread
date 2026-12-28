@@ -1117,6 +1117,8 @@
     "version": "Version {version}",
     "typefaces": "Typefaces",
     "licence": "Read the licence of {name}",
+    "packages": "Open-source packages",
+    "packageLicences": "Read their licences",
     "back": "Back to Redthread"
   },
   "board": {

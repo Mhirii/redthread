@@ -37,7 +37,7 @@ Redthread must be sellable with no licence to buy and no third-party logo or "ma
 - React Flow shows a small link by default. Hide it with `proOptions={{ hideAttribution: true }}`; MIT allows that.
 - tldraw is ruled out, because commercial use needs a paid licence or a watermark.
 - Fonts, textures and icons follow the same rule: OFL, CC0 or made by us. Typefaces may also be Apache-2.0. No stock images with unclear terms.
-- MIT and Apache still require shipping their notices. Generate a third-party licences file at build time and link it from the About page.
+- MIT and Apache still require shipping their notices. `web/scripts/notices.mjs` makes one text file with all of them in each build, and the About page links to it. It takes the crates that `cargo tree` names for Linux on x86-64, the npm packages that ship, Tailwind's base styles and the typefaces, and what they carry inside. Macros and tools that only run while building are left out. A package without a licence file gets the standard text from `web/scripts/licences/`, and without one the build fails.
 - CI fails on any licence outside the allowed list, for Rust (cargo-deny) and npm packages alike.
 
 ## File storage

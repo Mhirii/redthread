@@ -36,7 +36,11 @@ const CHECKS = {
     after: "packages",
   },
   "npm licences": { run: "pnpm --dir web run licences", after: "packages" },
-  "script tests": { run: "node --test 'scripts/*.test.mjs' 'scripts/dev/unit.test.mjs'" },
+  "script tests": {
+    run: "node --test 'scripts/*.test.mjs' 'scripts/dev/unit.test.mjs'",
+    // The licences test reads the npm packages.
+    after: "packages",
+  },
   "worktree environments": {
     run: "node --test scripts/dev/environment.test.mjs",
     // It builds the server too, so it waits for the others to finish with cargo.

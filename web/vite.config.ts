@@ -4,6 +4,7 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
+import { licences } from "./scripts/notices.mjs";
 import { physics } from "./scripts/physics.mjs";
 import { version } from "./scripts/version.mjs";
 
@@ -20,6 +21,7 @@ export default defineConfig({
     babel({ presets: [reactCompilerPreset()] }),
     tailwindcss(),
     physics(),
+    licences(),
   ],
   build: { manifest: true },
   test: { include: ["src/**/*.test.{ts,tsx}"] },
