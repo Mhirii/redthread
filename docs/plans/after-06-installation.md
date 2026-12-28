@@ -77,8 +77,8 @@ Touches `web/scripts/`, `web/vite.config.ts`, `web/src/vite-env.d.ts`, `web/src/
 
 Done when:
 
-- [ ] A test compares the file with what `cargo tree` and `pnpm list --prod --depth Infinity` name, and fails when one is missing or has no text.
-- [ ] `proptest` and `vitest`, which are only for testing, aren't in it. `tailwindcss` is.
+- [x] A test compares the file with what `cargo tree` and `pnpm list --prod --depth Infinity` name, and fails when one is missing or has no text.
+- [x] `proptest` and `vitest`, which are only for testing, aren't in it. `tailwindcss` is.
 - [ ] The link on the About page opens the text in the browser, by keyboard too, and the accessibility check finds nothing.
 
 ### 4. Smoke test and tag workflow
@@ -94,7 +94,7 @@ Done when:
 
 - [ ] The smoke test passes here from a clean checkout, also while another Redthread runs, and leaves no container, volume or network.
 - [ ] It fails when Redthread can't reach S3, and says at which step.
-- [ ] The workflow runs the same script, before the push. The first real tag proves the workflow itself.
+- [x] The workflow runs the same script, before the push. The first real tag proves the workflow itself.
 - [ ] `node scripts/replicas.mjs` still passes.
 
 ### 5. Histogram limits
@@ -105,7 +105,7 @@ The defaults start at 5, so every request under 5 seconds falls into one bar. Du
 
 Done when:
 
-- [ ] A test records 20 ms and 2 s, and they fall into different steps.
+- [x] A test records 20 ms and 2 s, and they fall into different steps.
 
 ### 6. Local Grafana
 
@@ -113,7 +113,7 @@ Touches `deploy/dev/`, `scripts/dev/`, `justfile`.
 
 - One container, `grafana/otel-lgtm` 0.44.0, in the development Compose file under a profile of its own, both ports on `127.0.0.1`: 17703 for the page, 17704 for what Redthread sends over gRPC.
 - `just grafana` starts it, prints its address, and says to run `just dev-stop` and `just dev`, because a running environment keeps its settings. `just grafana-stop` stops it.
-- When it runs, `just dev` writes its address into `.dev/env`, and the name of the worktree as `OTEL_RESOURCE_ATTRIBUTES=service.instance.id=...`. The dashboard has a choice of worktree. Otherwise it writes neither, and nothing is sent.
+- When it runs, `just dev` writes its address into `.dev/env`, and the name of the worktree as `service.namespace` in `OTEL_RESOURCE_ATTRIBUTES`, with a new `service.instance.id` at each start. The dashboard has a choice of worktree. Otherwise it writes neither, and nothing is sent.
 - One dashboard as a JSON file, loaded at start: requests, errors and duration per route, files waiting, time and outcome of jobs, lines per second, S3 calls and their duration. All of these are measured today.
 
 Done when:
@@ -179,6 +179,18 @@ Each pull request changes only its own section of a file.
 
 ## Evidence
 
+Written on 28 December 2026 without starting a container or building an image, because the computer was busy. A box without a tick still has to be shown.
+
+| Part | Shown | Still to run |
+|---|---|---|
+| 1 | Docker's own check of the Dockerfile finds nothing | `docker build --file deploy/Dockerfile --tag redthread:try .`, then `docker run --rm redthread:try --version`. The user of the image, the marker file and the empty `web/dist`. |
+| 2 | `docker compose config` accepts the file. With each of the five required lines empty, it stops and names the line. | The README from start to login, the ports from outside, a proxy on the host, stopping and starting again |
+| 3 | `node --test scripts/licences.test.mjs`: 434 packages, none missing, each with a text. A small build with only this plugin gives a file with a hash in its name. | `node scripts/e2e.mjs text.spec.mjs` |
+| 4 | Lint and syntax. `tag.yml` runs the script before the push. | `node scripts/smoke.mjs`, the same with `S3_ENDPOINT=http://rustfs:1`, which has to fail at the upload, and `node scripts/replicas.mjs` |
+| 5 | `cargo test -p redthread --bin redthread a_short_and_a_long_request` passes: 20 ms and 2 s fall into different steps, and so do 60,000 and 600,000 lines per second | - |
+| 6 | A unit test: the settings name Grafana and the worktree only while it runs. `docker compose config` only lists Grafana with its profile. | `just grafana`, `just dev-stop`, `just dev`, an upload, and a look at each panel. A second worktree. A log line to its trace. |
+
 ## Noticed, not done
 
 - **The version stays 0.0.0.** `scripts/release.mjs` makes a tag but doesn't change `Cargo.toml`, so the About page of a release would show 0.0.0.
+- **Montserrat** is used on exported slides, but the About page only lists the other two typefaces. The licences file has all three.

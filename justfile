@@ -35,3 +35,11 @@ dev-stop *flags:
 # List the environments of all worktrees
 dev-list:
     @node scripts/dev/dev.mjs list
+
+# Start the local Grafana, one for all worktrees
+grafana:
+    @node scripts/dev/dev.mjs grafana
+
+# Stop it. What it holds is lost.
+grafana-stop:
+    @node scripts/dev/dev.mjs grafana --stop

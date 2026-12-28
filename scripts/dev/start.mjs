@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { addTestUser, buildBinary, testUser } from "./binary.mjs";
 import { addRoute, buildRoute, findForeignHost, removeRoute, requireCaddy } from "./caddy.mjs";
 import { address, caddyPort } from "./config.mjs";
-import { ensureContainers } from "./docker.mjs";
+import { ensureContainers, grafanaRuns } from "./docker.mjs";
 import { DevError, warn } from "./errors.mjs";
 import { worktree } from "./git.mjs";
 import { environmentLock, withLock } from "./lock.mjs";
@@ -115,7 +115,7 @@ async function startNew(root, name, previous, undo) {
   await undo.check();
 
   undo.add(() => rmSync(join(logDir(root), "env"), { force: true }));
-  const settings = writeEnvFile(entry);
+  const settings = writeEnvFile(entry, { telemetry: await grafanaRuns() });
   await addTestUser(entry, settings);
   await undo.check();
   const children = await startServers(entry, settings, (side, record) => {

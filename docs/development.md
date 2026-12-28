@@ -51,6 +51,13 @@ Each git worktree gets its own running copy of Redthread at `http://<name>.local
 - When a worktree is removed, stop its servers, remove its route, and drop its database and bucket. The next start also cleans up after worktrees deleted by hand.
 - Caddy forgets routes added this way when it restarts without its saved config, so starting again registers them again.
 
+## Dashboard
+
+`just grafana` starts one local Grafana for all worktrees and prints its address. A running environment keeps its settings, so run `just dev-stop` and `just dev` after it. From then on, that worktree sends its logs, metrics and traces there. New numbers take up to a minute to show.
+
+- The dashboard has a choice of worktree. A log line leads to its trace: open it and follow `trace_id`.
+- `just grafana-stop` stops it, and everything it held is gone. Restart the environments after it too, or they keep trying to send.
+
 ## Git
 
 - **Commit titles** are short and direct. Add a description only when the title isn't enough, and keep it very short.

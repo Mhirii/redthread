@@ -1,12 +1,12 @@
 // The two servers of a worktree and its watcher.
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
 import { binaryPath, testUser } from "./binary.mjs";
-import { address, caddyPort, postgres, s3, stateDir, testPassword } from "./config.mjs";
+import { address, caddyPort, grafana, postgres, s3, stateDir, testPassword } from "./config.mjs";
 import { DevError } from "./errors.mjs";
 import { exec, lastLines, logTail } from "./exec.mjs";
 import { httpRequest } from "./http.mjs";
@@ -44,8 +44,8 @@ export async function installPackages(root) {
   writeFileSync(stamp, "");
 }
 
-// Writes the server's settings and returns them.
-export function writeEnvFile(entry) {
+// Writes the server's settings and returns them. With telemetry, the server sends to Grafana.
+export function writeEnvFile(entry, { telemetry }) {
   const lines = {
     DATABASE_URL: `postgres://${postgres.user}:${postgres.password}@${postgres.host}:${postgres.port}/${entry.database}`,
     S3_ENDPOINT: s3.endpoint,
@@ -63,6 +63,11 @@ export function writeEnvFile(entry) {
     TRUSTED_PROXIES: "127.0.0.1,::1",
     DEV_USER: testUser(entry.name),
     DEV_PASSWORD: testPassword,
+    ...(telemetry && {
+      OTEL_EXPORTER_OTLP_ENDPOINT: grafana.endpoint,
+      // A new instance at each start, or the counters would seem to go on from the last one.
+      OTEL_RESOURCE_ATTRIBUTES: `service.namespace=${entry.name},service.instance.id=${randomUUID()}`,
+    }),
   };
   const text = Object.entries(lines)
     .map(([key, value]) => `${key}=${value}\n`)
