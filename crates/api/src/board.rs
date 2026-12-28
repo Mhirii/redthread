@@ -8,7 +8,7 @@ use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::{Extension, Json};
 use futures_util::{Stream, StreamExt, stream};
 use redthread_core::{Action, BatchId, Board, CampaignId, Changes, Op, ProposalId, UserId};
-use redthread_service::{AuthContext, BoardEvent};
+use redthread_service::{AuthContext, BoardEvent, Step};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -146,4 +146,53 @@ pub(crate) async fn change(
     Ok(Json(Changed {
         seq: changed.await?,
     }))
+}
+
+#[derive(Deserialize, TS)]
+pub(crate) struct StepOnBoard {
+    /// Made by the browser. Sent again after a lost answer, it takes back one step, not two.
+    #[ts(type = "string")]
+    batch: BatchId,
+}
+
+/// The board's position after a step, and what this person sees that is different. A second answer
+/// to the same batch has no differences.
+#[derive(Serialize, TS)]
+pub(crate) struct Stepped {
+    #[ts(type = "number")]
+    seq: u64,
+    #[ts(type = "import(\"./board/Changes\").Changes")]
+    changes: Changes,
+}
+
+pub(crate) async fn undo(
+    state: State<AppState>,
+    context: Extension<AuthContext>,
+    campaign: Path<String>,
+    body: Body<StepOnBoard>,
+) -> Result<Json<Stepped>> {
+    step(state, context, campaign, body, Step::Undo).await
+}
+
+pub(crate) async fn redo(
+    state: State<AppState>,
+    context: Extension<AuthContext>,
+    campaign: Path<String>,
+    body: Body<StepOnBoard>,
+) -> Result<Json<Stepped>> {
+    step(state, context, campaign, body, Step::Redo).await
+}
+
+async fn step(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+    Path(campaign): Path<String>,
+    body: Body<StepOnBoard>,
+    step: Step,
+) -> Result<Json<Stepped>> {
+    let campaign: CampaignId = id(&campaign)?;
+    let batch = read(body)?.batch;
+    let done = state.service.step_on_board(&context, campaign, batch, step);
+    let (seq, changes) = done.await?;
+    Ok(Json(Stepped { seq, changes }))
 }

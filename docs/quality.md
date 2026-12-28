@@ -87,7 +87,7 @@ A new push cancels the run still going for the same pull request. Changes to doc
 - Playwright on Chromium, Firefox and WebKit, in every theme that is built. Playwright's WebKit covers Safari's engine without a Mac.
 - The multi-replica test
 - The storage tests against both S3 implementations, RustFS and SeaweedFS (`node scripts/storage.mjs`)
-- Two servers behind round-robin and two workers, one of them killed while it reads (`node scripts/replicas.mjs`)
+- Two servers behind round-robin and two workers, one of them killed while it reads, and two people on one board while one server stops (`node scripts/replicas.mjs`)
 - The idle board test
 - Benchmarks (warning only, see below)
 

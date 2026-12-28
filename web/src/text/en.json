@@ -58,6 +58,11 @@
     "already_decided_proposal": "Someone already answered this suggestion.",
     "stale": "Something changed since this was suggested. Look at it again.",
     "unproven_card": "A report can only rest on what is proven and seen by its readers.",
+    "nothing_to_undo": "There is nothing to take back.",
+    "changed_since": "It was changed again since, so it stays.",
+    "needed_by": "Someone built on it since, so it stays.",
+    "hidden_in_the_way": "Something that you can't see is in the way.",
+    "public_now": "The client can see it. Make it internal first.",
     "unreachable": "The server can't be reached. Check your connection and try again."
   },
   "toasts": "What just happened",

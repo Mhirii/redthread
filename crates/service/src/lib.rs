@@ -19,10 +19,11 @@ mod sessions;
 mod token;
 mod workspaces;
 
-use redthread_core::{BadName, OpError};
+use redthread_core::{BadName, OpError, UndoError};
 use redthread_storage::{StorageError, Store};
 
 pub use auth::{AuthContext, LOGIN_WINDOW, Login, Tokens};
+pub use board::Step;
 pub use campaigns::{Campaign, Run};
 pub use files::{Download, File, Files, RunScript};
 pub use live::{BoardChange, BoardEvent, BoardPage, OpenPage};
@@ -79,6 +80,8 @@ pub enum ServiceError {
     /// The board refused a change.
     #[error(transparent)]
     Board(#[from] OpError),
+    #[error(transparent)]
+    Undo(#[from] UndoError),
     #[error(transparent)]
     Files(#[from] ObjectError),
     #[error(transparent)]

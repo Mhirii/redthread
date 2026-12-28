@@ -18,8 +18,6 @@ use crate::{AuthContext, Project, Result, Run, Service, ServiceError};
 const RETRY: Duration = Duration::from_secs(1);
 /// A page that falls further behind gets the whole board again.
 const BEHIND: usize = 256;
-/// How far back a person can undo.
-const UNDO_RECORDS: i64 = 500;
 
 #[derive(Clone, Copy, Debug)]
 enum News {
@@ -169,7 +167,7 @@ impl Service {
             .await?;
         let board = self.store.board(campaign).await?;
         let seq = board.seq();
-        let own = self.store.records_of(campaign, user, UNDO_RECORDS).await?;
+        let own = self.store.records_of(campaign, user).await?;
         let newest = own.iter().rev().find(|record| record.seq <= seq);
         let newest = newest.map_or(0, |record| record.seq.0);
         let runs = self.store.runs(campaign).await?;

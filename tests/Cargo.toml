@@ -62,6 +62,10 @@ path = "sessions.rs"
 name = "storage"
 path = "storage.rs"
 
+[[test]]
+name = "undo"
+path = "undo.rs"
+
 [dependencies]
 jiff.workspace = true
 redthread-api.workspace = true

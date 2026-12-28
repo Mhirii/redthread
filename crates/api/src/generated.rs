@@ -6,12 +6,14 @@ use std::path::PathBuf;
 
 use ts_rs::{Config, TS};
 
-use crate::board::{BoardAction, BoardNews, ChangeBoard, Changed, WholeBoard};
+use crate::board::{
+    BoardAction, BoardNews, ChangeBoard, Changed, StepOnBoard, Stepped, WholeBoard,
+};
 use crate::campaigns::{
     Campaign, DescribeRun, ListedRun, NewName, Project, ProjectWorkspace, Run, RunFileCounts,
 };
 use crate::corrections::{AnswerDependency, ChooseLabel};
-use crate::error::{ErrorBody, ErrorCode};
+use crate::error::{ErrorBody, ErrorCode, InTheWay};
 use crate::files::{
     FileSettings, NewUpload, RunFile, RunFileKind, RunFileState, RunScript, RunWithFiles,
 };
@@ -33,6 +35,8 @@ fn files() -> Vec<(String, String)> {
         file::<BoardAction>(),
         file::<BoardNews>(),
         file::<WholeBoard>(),
+        file::<StepOnBoard>(),
+        file::<Stepped>(),
         file::<Campaign>(),
         file::<ChangeBoard>(),
         file::<Changed>(),
@@ -42,6 +46,7 @@ fn files() -> Vec<(String, String)> {
         file::<ListedRun>(),
         file::<ErrorBody>(),
         file::<ErrorCode>(),
+        file::<InTheWay>(),
         file::<LoginRequest>(),
         file::<Me>(),
         file::<FileSettings>(),

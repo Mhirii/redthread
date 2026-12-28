@@ -20,6 +20,9 @@ pub struct OpenBoard {
     pub board: Board,
 }
 
+/// How far back a person can undo.
+const UNDO_RECORDS: i64 = 500;
+
 fn damaged(what: &str) -> StorageError {
     // Never with the reason, which can quote the board.
     StorageError::Unavailable(format!("a stored {what} can't be read"))
@@ -40,6 +43,31 @@ async fn replayed(connection: &mut PgConnection, campaign: Uuid) -> Result<Board
         let record = read_record(text).map_err(|_| damaged("change"))?;
         apply(&board, &record).map_err(|_| damaged("change"))
     })
+}
+
+fn read_records(records: &[String]) -> Result<Vec<OpRecord>> {
+    let records = records.iter().map(|text| read_record(text));
+    records
+        .collect::<Result<_, _>>()
+        .map_err(|_| damaged("change"))
+}
+
+async fn records_of(
+    connection: &mut PgConnection,
+    campaign: Uuid,
+    user: UserId,
+) -> Result<Vec<OpRecord>> {
+    let mut records: Vec<String> = sqlx::query_scalar(
+        "SELECT record::text FROM board_records WHERE campaign_id = $1 AND user_id = $2
+         ORDER BY seq DESC LIMIT $3",
+    )
+    .bind(campaign)
+    .bind(Uuid::from_u128(user.0))
+    .bind(UNDO_RECORDS)
+    .fetch_all(connection)
+    .await?;
+    records.reverse();
+    read_records(&records)
 }
 
 async fn stored(connection: &mut PgConnection, campaign: Uuid) -> Result<Board> {
@@ -88,26 +116,9 @@ impl Store {
     }
 
     /// The newest changes of one person, and of an AI for them, oldest first.
-    pub async fn records_of(
-        &self,
-        campaign: CampaignId,
-        user: UserId,
-        most: i64,
-    ) -> Result<Vec<OpRecord>> {
-        let mut records: Vec<String> = sqlx::query_scalar(
-            "SELECT record::text FROM board_records WHERE campaign_id = $1 AND user_id = $2
-             ORDER BY seq DESC LIMIT $3",
-        )
-        .bind(Uuid::from_u128(campaign.0))
-        .bind(Uuid::from_u128(user.0))
-        .bind(most)
-        .fetch_all(&self.pool)
-        .await?;
-        records.reverse();
-        let records = records.iter().map(|text| read_record(text));
-        records
-            .collect::<Result<_, _>>()
-            .map_err(|_| damaged("change"))
+    pub async fn records_of(&self, campaign: CampaignId, user: UserId) -> Result<Vec<OpRecord>> {
+        let mut connection = self.pool.acquire().await?;
+        records_of(&mut connection, Uuid::from_u128(campaign.0), user).await
     }
 
     /// The emails of everyone who can edit in this campaign's project, and of those who once
@@ -181,6 +192,25 @@ impl OpenBoard {
             Ok((seq, user.map(|user| UserId(user.as_u128()))))
         })
         .transpose()
+    }
+
+    /// The newest changes of one person, and of an AI for them, oldest first.
+    pub async fn records_of(&mut self, user: UserId) -> Result<Vec<OpRecord>> {
+        records_of(&mut self.transaction, self.campaign, user).await
+    }
+
+    /// The records of a batch and every one after it.
+    pub async fn records_from(&mut self, batch: BatchId) -> Result<Vec<OpRecord>> {
+        let records: Vec<String> = sqlx::query_scalar(
+            "SELECT record::text FROM board_records WHERE campaign_id = $1 AND seq >= (
+                 SELECT min(seq) FROM board_records WHERE campaign_id = $1 AND batch_id = $2
+             ) ORDER BY seq",
+        )
+        .bind(self.campaign)
+        .bind(Uuid::from_u128(batch.0))
+        .fetch_all(&mut *self.transaction)
+        .await?;
+        read_records(&records)
     }
 
     /// Stores the board and the records that led to it, and lets the next change in.

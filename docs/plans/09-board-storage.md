@@ -117,8 +117,8 @@ Touches `crates/storage/src/board.rs`, `crates/service/src/board.rs`, `crates/ap
 
 Done when:
 
-- [ ] Every case of `UndoError` that a person can reach has a test through the API. The one for hidden things names nobody. `NotYours` and `AlreadyUndone` stay tested in `core`.
-- [ ] Two people, two hundred changes and undos: both pages end up the same as the stored board, and nothing is lost or done twice.
+- [x] Every case of `UndoError` that a person can reach has a test through the API. The one for hidden things names nobody. `NotYours` and `AlreadyUndone` stay tested in `core`.
+- [x] Two people, two hundred changes and undos: both pages end up the same as the stored board, and nothing is lost or done twice.
 
 ### 6. The real board, to look at
 
@@ -357,5 +357,20 @@ One session: 1 to 9, then 10 to 12. Two sessions: the second takes 6 while the f
 - The metric is `redthread.board.pages`.
 - A problem that gets a private card as its only one disappears for the others, as `core` had it before. It is the one thing about a private card that others can notice.
 - A new colleague or a renamed project shows on an open page with the next change that this person can see. By itself it would tell that something hidden had changed.
+
+**5. Undo and two editors.** Checked on 2026-12-28. The tests are in `tests/undo.rs`, against real servers and Postgres.
+
+| Criterion | How it was shown |
+|---|---|
+| Every case of `UndoError` that a person can reach | `what_stops_an_undo_is_named` for nothing left, changed since, built on and public. `something_hidden_in_the_way_names_nobody`. `an_undo_that_breaks_a_rule_says_which` |
+| A second try does nothing more | `a_step_answers_with_what_is_different` |
+| Two people, two hundred changes and undos | `two_people_and_two_hundred_changes` on two servers: both pages equal what each may see of the stored board, that board equals its replayed records, and every batch that was answered is stored once. Both work on the same cards and get in each other's way |
+| A server that stops on the way | `node scripts/replicas.mjs` |
+
+**Decided for Ahmed** while building:
+
+- The answer to a second try has the position but no differences. The page has them already through its live updates.
+- A refusal names the item, who and when only for something that this person can see.
+- Something built on is named with who did it, but without a time, because `core` doesn't keep one there.
 
 ## Noticed, not done
