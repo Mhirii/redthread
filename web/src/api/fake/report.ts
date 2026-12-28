@@ -148,7 +148,7 @@ function write(campaign: CampaignBoard, { board, proven, says: saysWhy, version 
   const named = (names: readonly string[]) => names.map((name) => story.get(name)?.id ?? "");
   const sentences: Record<string, Sentence> = {};
   const say = (id: string, text: string, rests_on: NodeId[], measured = false) => {
-    sentences[id] = { id, text, rests_on, measured, edited: false, changed: [] };
+    sentences[id] = { id, text, rests_on, measured, edited: false, changed: [], instead: null };
     return id;
   };
   /** Says it only while everything behind it is proven. */
@@ -239,13 +239,18 @@ function write(campaign: CampaignBoard, { board, proven, says: saysWhy, version 
   for (const [run, { views, leftOut }] of runs.entries()) {
     for (const [index, view] of views.entries()) {
       const id = `${run}.${index}`;
-      for (const [place, text] of view.observed.entries()) {
+      view.says = view.observed.map((text, place) => {
         const name = shownBy(text);
         const cards = name ? named([name]).filter(isOn) : [];
-        say(`${id}.seen.${place}`, text, cards, true);
-      }
+        return say(`${id}.seen.${place}`, text, cards, true);
+      });
       // It may also say why some of it is left out.
-      say(`${id}.verdict`, view.verdict, leftOut ? named(["d4"]).filter(isOn) : [], true);
+      view.concludes = say(
+        `${id}.verdict`,
+        view.verdict,
+        leftOut ? named(["d4"]).filter(isOn) : [],
+        true,
+      );
     }
   }
 
@@ -313,7 +318,7 @@ function write(campaign: CampaignBoard, { board, proven, says: saysWhy, version 
     const { kind, title, body } = content;
     if (kind.type !== "recommendation" || !isOn(id)) return [];
     const fixed = linked(board, id, "fixes", "from").filter((cause) => isOn(cause));
-    const says = body ? say(`${id}.fix`, body, [id, ...fixed]) : null;
+    const says = body ? [say(`${id}.fix`, body, [id, ...fixed])] : [];
     return [{ card: id, title, status: kind.status, effort: kind.effort, says }];
   });
 
@@ -344,9 +349,10 @@ function write(campaign: CampaignBoard, { board, proven, says: saysWhy, version 
     stats,
     summary,
     how: {
-      says: say("how", HOW, []),
-      limits: say("limits", LIMITS, []),
+      says: [say("how", HOW, [])],
+      limits: [say("limits", LIMITS, [])],
       scenarios: scenariosUntil(runs.length - 1),
+      tables: [],
     },
     runs,
     compared,
@@ -371,7 +377,7 @@ function aboutBoard(campaign: CampaignBoard, versions: ReadonlyMap<NodeId, numbe
   const latest = runs.length > STRESS_2 ? STRESS_2 : STRESS;
   const stress = measuredIn({ id: "", name: "", day: 0 }, STRESS, false, "why");
   const times = stress?.views[0]?.time.filter((_, place) => place % 2 === 0) ?? [];
-  const most = Math.max(...times);
+  const most = Math.max(...times.map((time) => time ?? 0));
   return {
     board: {
       causes: count(isKind("root_cause")),
@@ -387,7 +393,7 @@ function aboutBoard(campaign: CampaignBoard, versions: ReadonlyMap<NodeId, numbe
       ruledOut: hypotheses("ruled_out"),
       questions: count(({ content: { kind } }) => kind.type === "open_question" && !kind.answer),
     },
-    spokes: times.map((time) => time / most),
+    spokes: times.map((time) => (time ?? 0) / most),
   };
 }
 
@@ -442,7 +448,7 @@ function aboutClient(
     whole.findings.flatMap(({ card, says }) => says.map((id) => [id, card] as const)),
   );
   // The dialog shows a recommendation as it is on its card.
-  const onCard = new Set(whole.fixes.map(({ says }) => says));
+  const onCard = new Set(whole.fixes.flatMap(({ says }) => says));
   const unsaid = Object.values(whole.sentences).flatMap(({ id, text, rests_on }): Unsaid[] => {
     const mine = own.get(id);
     if (onCard.has(id) || (said[id] && (mine || said[id].text === text))) return [];

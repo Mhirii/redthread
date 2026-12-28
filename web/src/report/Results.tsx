@@ -6,6 +6,7 @@ import { PickOne } from "../ui/PickOne";
 import { RunChart } from "../ui/RunChart";
 import { RunTimeline } from "../ui/RunTimeline";
 import { Table } from "../ui/Table";
+import { MeasuredTable } from "./MeasuredTable";
 import { type Editing, ReportParagraph } from "./ReportParagraph";
 
 const words = text.report.results;
@@ -33,7 +34,7 @@ function cellsOf(row: ResultRow) {
 type ChartProps = { run: RunReport; view: View; still?: boolean };
 
 export function ViewChart({ run, view, still }: ChartProps) {
-  const { start, lasts, leftOut } = run;
+  const { start, lasts, gaps } = run;
   const label = fill(words.chart, { start: hour(start), end: hour(start + lasts) });
   return (
     <RunChart
@@ -48,7 +49,7 @@ export function ViewChart({ run, view, still }: ChartProps) {
         { what: "errors", name: words.errors, side: "right", values: view.errors },
       ]}
       {...(still ? { still } : {})}
-      parts={leftOut ? [{ ...leftOut, name: words.leftOut, tint: "muted" }] : []}
+      parts={gaps.map(({ from, to }) => ({ from, to, name: words.leftOut, tint: "muted" }))}
     />
   );
 }
@@ -65,7 +66,7 @@ export function Results({ written, looking, onLook, editing }: Props) {
   const { runs, sentences } = written;
   // The run that broke the most limits says the most.
   const worst = runs.reduce((most, { over }, index) => {
-    return over > (runs[most]?.over ?? 0) ? index : most;
+    return (over ?? 0) > (runs[most]?.over ?? 0) ? index : most;
   }, 0);
   const at = looking.run !== null && runs[looking.run] ? looking.run : worst;
   const run = runs[at];
@@ -99,40 +100,40 @@ export function Results({ written, looking, onLook, editing }: Props) {
           }}
         />
       </div>
-      <p aria-live="polite" className="mt-4 mb-3 text-ink-muted">
-        {view.ran}
-      </p>
+      {view.ran ? (
+        <p aria-live="polite" className="mt-4 mb-3 text-ink-muted">
+          {view.ran}
+        </p>
+      ) : (
+        <div className="h-5" />
+      )}
       {/* Each one starts without a moment that was looked at in another. */}
-      <ViewChart key={said} run={run} view={view} />
+      {view.at.length > 0 ? <ViewChart key={said} run={run} view={view} /> : null}
       <div className="my-2">
-        {view.observed.map((_, index) => (
-          <ReportParagraph
-            // oxlint-disable-next-line react/no-array-index-key -- their order is part of their name
-            key={`${said}.seen.${index}`}
-            sentence={sentences[`${said}.seen.${index}`]}
-            {...editing}
-          />
+        {view.says.map((id) => (
+          <ReportParagraph key={id} sentence={sentences[id]} {...editing} />
         ))}
       </div>
-      <Table
-        label={label}
-        columns={[
-          isWhole ? words.action : words.step,
-          words.failed,
-          words.requests,
-          words.average,
-          words.p90,
-          words.p95,
-          words.p99,
-        ]}
-        rows={view.rows.map((row) => ({ id: row.name, name: row.name, cells: cellsOf(row) }))}
-      />
-      <div className="mt-2">
-        <ReportParagraph
-          key={`${said}.verdict`}
-          sentence={sentences[`${said}.verdict`]}
-          {...editing}
+      {view.rows.length > 0 ? (
+        <Table
+          label={label}
+          columns={[
+            isWhole ? words.action : words.step,
+            words.failed,
+            words.requests,
+            words.average,
+            words.p90,
+            words.p95,
+            words.p99,
+          ]}
+          rows={view.rows.map((row) => ({ id: row.name, name: row.name, cells: cellsOf(row) }))}
         />
+      ) : null}
+      {view.table ? <MeasuredTable label={label} table={view.table} /> : null}
+      <div className="mt-2">
+        {view.concludes ? (
+          <ReportParagraph key={view.concludes} sentence={sentences[view.concludes]} {...editing} />
+        ) : null}
       </div>
     </>
   );

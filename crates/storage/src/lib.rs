@@ -16,6 +16,7 @@ mod phases;
 mod projects;
 pub mod queue;
 mod reading;
+mod reports;
 mod requests;
 mod s3;
 mod scripts;

@@ -34,25 +34,30 @@ type Props = { sentence: Sentence | undefined; lead?: boolean } & Editing;
 export function ReportParagraph(props: Props) {
   const { sentence, lead, campaign, current, sources, onEnter, onLeave, onEdit, onSource } = props;
   const box = useRef<HTMLDivElement>(null);
-  const save = useEffectEvent(() => {
+  /** What went out last, which may not be back yet. */
+  const sent = useRef<string | null>(null);
+  const save = useEffectEvent((isGoing: boolean) => {
     const field = box.current?.querySelector<HTMLElement>("[contenteditable]");
     if (!field || !sentence) return;
     const next = field.innerText.trim();
     // A paragraph without words would only be a gap.
     if (next === "") field.textContent = sentence.text;
-    else if (next !== sentence.text) onEdit(sentence.id, next);
+    else if (next !== sentence.text && !(isGoing && next === sent.current)) {
+      sent.current = next;
+      onEdit(sentence.id, next);
+    }
   });
   // Nobody hears a field lose the focus when its page goes away.
   useLayoutEffect(
     () => () => {
-      save();
+      save(true);
     },
     [],
   );
   if (!sentence) return null;
-  const { id, text: written, rests_on, changed } = sentence;
+  const { id, text: written, rests_on, changed, instead } = sentence;
   const [first] = changed;
-  const isMarked = first !== undefined;
+  const isMarked = first !== undefined || instead !== null;
   const leave = (event: KeyboardEvent) => {
     if (event.key !== "Escape") return;
     event.preventDefault();
@@ -86,7 +91,10 @@ export function ReportParagraph(props: Props) {
         onFocus={() => {
           onEnter(id);
         }}
-        onBlur={save}
+        onBlur={() => {
+          save(false);
+        }}
+        data-empty={written === "" ? words.missing : undefined}
         className="whitespace-pre-line outline-none"
       >
         {written}
@@ -111,9 +119,11 @@ export function ReportParagraph(props: Props) {
       })}
       {isMarked ? (
         <p className="mt-1 font-ui text-sm font-medium text-symptom">
-          {kindOf(campaign, first)
-            ? fill(words.changed, { card: titleOf(campaign, first) })
-            : words.gone}
+          {first === undefined
+            ? words.moved
+            : kindOf(campaign, first)
+              ? fill(words.changed, { card: titleOf(campaign, first) })
+              : words.gone}
         </p>
       ) : null}
     </div>

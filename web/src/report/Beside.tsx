@@ -2,8 +2,9 @@ import { type ReactNode, type RefObject } from "react";
 
 import type { CampaignBoard } from "../api/board";
 import type { Report, Sentence } from "../api/report";
-import { detailOf, titleOf } from "../board/detail";
+import { type Detail, detailOf, titleOf } from "../board/detail";
 import { EvidenceFile } from "../board/EvidenceFile";
+import { Facts } from "../board/PanelEvidence";
 import { fill, text } from "../text/en";
 import { counted } from "../text/when";
 import { Button } from "../ui/Button";
@@ -34,7 +35,7 @@ function Lines({ lines }: { lines: readonly Line[] }) {
             {onOpen ? (
               <button
                 type="button"
-                // Or Safari\'s Tab key skips it.
+                // Or Safari's Tab key skips it.
                 tabIndex={0}
                 onClick={onOpen}
                 className={`cursor-pointer rounded-s hover:tint-hover ${look}`}
@@ -61,7 +62,7 @@ function Asked({
   children,
   button,
 }: {
-  title?: string;
+  title?: string | undefined;
   children: string;
   button: ReactNode;
 }) {
@@ -107,7 +108,7 @@ function News({ report, onUpdate }: { report: Report; onUpdate: () => void }) {
   if (changed > 0) {
     return (
       <Asked title={words.moved} button={button}>
-        {counted(words.movedBy, changed)}
+        {words.movedBy}
       </Asked>
     );
   }
@@ -121,26 +122,32 @@ function News({ report, onUpdate }: { report: Report; onUpdate: () => void }) {
   );
 }
 
+/** How many sentences an update leaves alone. */
+function Own({ report: { written } }: { report: Report }) {
+  const own = Object.values(written?.sentences ?? {}).filter(({ edited }) => edited).length;
+  if (own === 0) return null;
+  return (
+    <p className="flex gap-2 border-t border-border-soft py-2">
+      <span className="mt-0.5 text-ink-muted">
+        <Icon name="person" />
+      </span>
+      {counted(words.own, own)}
+    </p>
+  );
+}
+
 function Overview({
   campaign,
   report,
   onUpdate,
   onSource,
 }: { campaign: CampaignBoard; report: Report } & Actions) {
-  const { written, withoutCause, left } = report;
-  const own = Object.values(written?.sentences ?? {}).filter(({ edited }) => edited).length;
+  const { withoutCause, left } = report;
   return (
     <>
       <Quiet>{words.how}</Quiet>
       <News report={report} onUpdate={onUpdate} />
-      {own > 0 ? (
-        <p className="flex gap-2 border-t border-border-soft py-2">
-          <span className="mt-0.5 text-ink-muted">
-            <Icon name="person" />
-          </span>
-          {counted(words.own, own)}
-        </p>
-      ) : null}
+      <Own report={report} />
       <div className="mt-6">
         {withoutCause.length > 0 ? (
           <PanelPart title={words.noCause}>
@@ -177,11 +184,14 @@ function AboutParagraph({
   sentence,
   ...actions
 }: { campaign: CampaignBoard; sentence: Sentence } & Actions) {
-  const { id, rests_on, measured: isMeasured, changed, edited } = sentence;
+  const { id, rests_on, measured: isMeasured, changed, edited, instead } = sentence;
+  const [only] = rests_on.length === 1 ? rests_on : [];
+  const detail = only ? detailOf(campaign, only) : null;
   return (
     <>
-      {changed.length > 0 ? (
+      {changed.length > 0 || instead !== null ? (
         <Asked
+          title={instead === null ? undefined : words.instead}
           button={
             <Button
               onClick={() => {
@@ -192,17 +202,17 @@ function AboutParagraph({
             </Button>
           }
         >
-          {counted(words.restsOnChanged, changed.length)}
+          {instead ?? counted(words.restsOnChanged, changed.length)}
         </Asked>
       ) : null}
       <Quiet>{edited ? words.yours : words.click}</Quiet>
-      {edited ? (
+      {edited || instead !== null ? (
         <Button
           onClick={() => {
             actions.onUndo(id);
           }}
         >
-          {words.undo}
+          {edited ? words.undo : words.takeOver}
         </Button>
       ) : null}
       <div className="mt-6">
@@ -218,12 +228,37 @@ function AboutParagraph({
                 return [{ id: card, kind, name: titleOf(campaign, card), onOpen }];
               })}
             />
+            {/* Several would push each other away, so those are looked at one by one. */}
+            {detail ? (
+              <div className="mt-3">
+                <Evidence detail={detail} />
+              </div>
+            ) : null}
           </PanelPart>
         ) : (
           <PanelPart title={isMeasured ? words.measured : words.noCard}>
             <Quiet>{isMeasured ? words.measuredWhy : words.noCardWhy}</Quiet>
           </PanelPart>
         )}
+      </div>
+    </>
+  );
+}
+
+/** What a card says, and what was measured for it. */
+function Evidence({ detail }: { detail: Detail }) {
+  const { body, files } = detail;
+  const file = files.find(({ side }) => side === "for") ?? files[0];
+  return (
+    <>
+      <Quiet>{body}</Quiet>
+      {file ? (
+        <div className="my-3 rounded-m border border-border-control bg-surface-file p-3">
+          <EvidenceFile file={file} number={files.indexOf(file) + 1} small />
+        </div>
+      ) : null}
+      <div className="mt-4">
+        <Facts detail={detail} />
       </div>
     </>
   );
@@ -236,16 +271,9 @@ function AboutCard({
 }: { campaign: CampaignBoard; card: string } & Actions) {
   const detail = detailOf(campaign, card);
   if (!detail) return <Quiet>{words.goneCard}</Quiet>;
-  const { body, files } = detail;
-  const file = files.find(({ side }) => side === "for") ?? files[0];
   return (
     <>
-      <Quiet>{body}</Quiet>
-      {file ? (
-        <div className="my-3 rounded-m border border-border-control bg-surface-file p-3">
-          <EvidenceFile file={file} number={files.indexOf(file) + 1} small />
-        </div>
-      ) : null}
+      <Evidence detail={detail} />
       <Button
         look="main"
         onClick={() => {
@@ -268,6 +296,17 @@ function titleFor(
   }
   if (sentence) return words.paragraph;
   return report.client ? text.report.client.title : words.title;
+}
+
+/** Beside the client's text when the board decides what they see. */
+function TheirText({ report, onUpdate }: { report: Report; onUpdate: () => void }) {
+  return (
+    <>
+      <Quiet>{text.report.client.onBoard}</Quiet>
+      <News report={report} onUpdate={onUpdate} />
+      <Own report={report} />
+    </>
+  );
 }
 
 type Props = {
@@ -310,6 +349,8 @@ export function Beside(props: Props) {
         <AboutCard campaign={campaign} card={card} {...actions} />
       ) : chosen ? (
         <AboutParagraph key={chosen.id} campaign={campaign} sentence={chosen} {...actions} />
+      ) : report.client?.onBoard ? (
+        <TheirText report={report} onUpdate={actions.onUpdate} />
       ) : report.client ? (
         <>
           {report.newRuns.length > 0 ? <News report={report} onUpdate={actions.onUpdate} /> : null}

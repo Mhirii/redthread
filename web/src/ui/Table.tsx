@@ -6,7 +6,7 @@ type Props = {
   label: string;
   /** The first one names the rows. */
   columns: readonly string[];
-  rows: readonly { id: string; name: string; cells: readonly Cell[] }[];
+  rows: readonly { id: string; name: string; wrong?: boolean; cells: readonly Cell[] }[];
   /** Words instead of numbers. */
   words?: boolean;
 };
@@ -31,9 +31,12 @@ export function Table({ label, columns, rows, words = false }: Props) {
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ id, name, cells }) => (
+          {rows.map(({ id, name, wrong: isWrong = false, cells }) => (
             <tr key={id} className="border-t border-border-soft">
-              <th scope="row" className="py-2 pr-3 text-left font-normal wrap-anywhere">
+              <th
+                scope="row"
+                className={`py-2 pr-3 text-left wrap-anywhere ${isWrong ? "font-semibold text-cause" : "font-normal"}`}
+              >
                 {name}
               </th>
               {cells.map(({ value, wrong = false, strong = false }, index) => (

@@ -460,7 +460,10 @@ function viewOf(
       : `The test ran ${when}, with up to ${count(users)} users.`,
     ...linesOf(run, scenario, leftOut, sum),
     observed,
+    says: [],
+    concludes: null,
     rows,
+    table: null,
     verdict: verdictOf(rows, known ? "steps" : "actions", leftOut ? LEFT_OUT[says] : ""),
   };
 }
@@ -489,6 +492,7 @@ export function measuredIn(
     load: `${count(seen.users)} users${seen.minutes ? ", 8 h" : ""}`,
     over: brokenIn(index).length,
     leftOut,
+    gaps: leftOut ? [leftOut] : [],
     views: [null, ...SCENARIOS.keys()].map((scenario) =>
       viewOf(index, scenario, when, { leftOut, says }),
     ),

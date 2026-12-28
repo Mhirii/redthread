@@ -238,6 +238,21 @@ pub(crate) fn routes() -> Vec<Route<AppState>> {
             get(reports::file),
         ),
         closed(
+            Method::POST,
+            "/api/campaigns/{id}/report",
+            post(reports::write),
+        ),
+        closed(
+            Method::GET,
+            "/api/campaigns/{id}/report",
+            get(reports::page),
+        ),
+        closed(
+            Method::PUT,
+            "/api/campaigns/{id}/report/sentences/{sentence}",
+            put(reports::word),
+        ),
+        closed(
             Method::GET,
             "/api/campaigns/{id}/report/unexplained",
             get(reports::unexplained),

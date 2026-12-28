@@ -4,8 +4,8 @@ use std::collections::BTreeSet;
 
 use redthread_core::{
     Amount, AnalysisResult, Difference, Figures, Incident, Limit, Measure, Millis, NoteKind,
-    Outcome, Percentile, PhaseKind, Ratio, SampleKind, SampleOf, Scenario, ScenarioRow, Sign,
-    TimeWindow, Totals,
+    Outcome, Percentile, Ratio, ReportVersion, SampleKind, SampleOf, Scenario, ScenarioRow, Sign,
+    Signal, TimeWindow, Totals,
 };
 
 use crate::facts::{Facts, ReportRun};
@@ -13,7 +13,7 @@ use crate::names::Names;
 use crate::numbers::{Clock, beside, count, metric, percent, seconds};
 use crate::summary::MOST_NAMES;
 use crate::words::{Words, fill};
-use crate::{Cell, Column, Place, Section, Sentence, Table};
+use crate::{About, Cell, Column, Place, Section, Sentence, Table};
 
 /// How many incidents, and how many comparisons, a run or scenario tells of.
 const MOST: usize = 3;
@@ -47,6 +47,8 @@ struct Writer<'a> {
     result: &'a AnalysisResult,
     names: Names<'a>,
     baseline: Option<String>,
+    /// A client gets a row for each user action, and none for the requests inside.
+    only_actions: bool,
     clock: Clock<'a>,
     words: &'a Words,
 }
@@ -55,6 +57,7 @@ impl<'a> Writer<'a> {
     fn new(facts: &'a Facts<'a>, run: &'a ReportRun, words: &'a Words) -> Self {
         let result = &run.result;
         let against = result.judged.as_ref().and_then(|it| it.against.as_ref());
+        let names = Names::of(result);
         let baseline = against.and_then(|against| {
             let mut runs = facts.runs.iter();
             runs.find(|it| it.id == against.baseline)
@@ -62,7 +65,8 @@ impl<'a> Writer<'a> {
         Self {
             run,
             result,
-            names: Names::of(result),
+            only_actions: facts.sight.version == ReportVersion::Client && names.has_actions(),
+            names,
             baseline: baseline.map(|it| it.called(words)),
             clock: facts.clock(),
             words,
@@ -95,9 +99,9 @@ impl<'a> Writer<'a> {
     }
 
     fn section(&self, scenario: Option<String>, scope: &Scope, table: Option<Table>) -> Section {
-        let mut texts = self.sentences(scope);
+        let mut sentences = self.sentences(scope);
         if scenario.is_none() {
-            texts.extend(self.left_out());
+            sentences.extend(self.left_out());
         }
         Section {
             heading: scenario
@@ -107,7 +111,7 @@ impl<'a> Writer<'a> {
                 run: self.run.id,
                 scenario,
             },
-            sentences: texts.into_iter().map(Sentence::measured).collect(),
+            sentences,
             tables: table.into_iter().collect(),
         }
     }
@@ -122,15 +126,22 @@ impl<'a> Writer<'a> {
     }
 
     /// The time that a person took out of the numbers of this run.
-    fn left_out(&self) -> impl Iterator<Item = String> {
+    fn left_out(&self) -> impl Iterator<Item = Sentence> {
         let line = &self.words.report.written.results.left_out;
         self.result.left_out.iter().map(move |window| {
             let (start, end) = self.clock.hours(*window);
-            fill(line, &[("start", &start), ("end", &end)])
+            let about = About::kind("left_out").with(window.start().as_millis());
+            Sentence::measured(about, fill(line, &[("start", &start), ("end", &end)]))
         })
     }
 
-    fn sentences(&self, scope: &Scope) -> Vec<String> {
+    /// This kind of sentence about one request or user action.
+    fn about(&self, kind: &str, of: &SampleOf) -> About {
+        let path = self.names.path(of).into_iter();
+        path.fold(About::kind(kind), About::with)
+    }
+
+    fn sentences(&self, scope: &Scope) -> Vec<Sentence> {
         let Some(judged) = &self.result.judged else {
             return Vec::new();
         };
@@ -145,10 +156,12 @@ impl<'a> Writer<'a> {
             if note.kind == NoteKind::WarmUp {
                 continue;
             }
-            let names = self.named(note.signs.iter().map(|it| &it.of), scope);
-            if names.is_empty() {
+            let mut signs = note.signs.iter().map(|it| &it.of);
+            let names = self.named(signs.clone(), scope);
+            let first = signs.find(|of| scope.has(of) && self.name(of).is_some());
+            let Some(first) = first else {
                 continue;
-            }
+            };
             let users = count(note.users);
             let line = match note.users {
                 0 => &lines.slower_unknown,
@@ -158,7 +171,9 @@ impl<'a> Writer<'a> {
             let values = values
                 .each_ref()
                 .map(|(name, value)| (*name, value.as_str()));
-            texts.push(fill(line, &values));
+            let start = note.window.start().as_millis();
+            let about = self.about("slower_with_users", first).with(start);
+            texts.push(Sentence::measured(about, fill(line, &values)));
         }
         texts.extend(self.compared(scope));
         let verdicts = judged.verdicts.verdicts.iter();
@@ -166,7 +181,8 @@ impl<'a> Writer<'a> {
         let few: Vec<SampleOf> = few.map(|it| SampleOf::Element(it.element)).collect();
         let few = self.named(few.iter(), scope);
         if !few.is_empty() {
-            texts.push(fill(&lines.too_few, &[("action", &self.list(&few))]));
+            let text = fill(&lines.too_few, &[("action", &self.list(&few))]);
+            texts.push(Sentence::measured(About::kind("too_few"), text));
         }
         texts
     }
@@ -185,7 +201,7 @@ impl<'a> Writer<'a> {
         names
     }
 
-    fn incident(&self, incident: &Incident, scope: &Scope) -> Option<Vec<String>> {
+    fn incident(&self, incident: &Incident, scope: &Scope) -> Option<Vec<Sentence>> {
         let written = &self.words.report.written;
         let lines = &written.results;
         let is_limit = |it: &&Sign| matches!(it.measure, Measure::Limit(_));
@@ -204,7 +220,7 @@ impl<'a> Writer<'a> {
             Measure::Throughput => &lines.fell,
             _ => &lines.reached,
         };
-        let when = self.when(sign.window, &incident.phases);
+        let when = self.when(sign.window);
         let metric = metric(sign.measure, &written.metrics);
         let values = [
             ("when", when.as_str()),
@@ -216,7 +232,13 @@ impl<'a> Writer<'a> {
         if is_limit(&sign) {
             text = format!("{text} {}", fill(&lines.allowed, &[("limit", &limit)]));
         }
-        let mut texts = vec![text];
+        // By what the incident is about, and not by the limit that is told, which can change.
+        let about = |kind| {
+            let start = incident.window.start().as_millis();
+            let about = self.about(kind, &main.of);
+            about.with(word(incident.signal)).with(start)
+        };
+        let mut texts = vec![Sentence::measured(about("incident"), text)];
         // Those of user actions are the same failures once more.
         let failed = incident.consequences.iter();
         let failed = failed.filter(|(id, _)| self.names.is_request(&SampleOf::Element(**id)));
@@ -225,46 +247,21 @@ impl<'a> Writer<'a> {
             let line = lines
                 .failed
                 .of(usize::try_from(failed).unwrap_or(usize::MAX));
-            texts.push(fill(line, &[("count", &count(failed))]));
+            let text = fill(line, &[("count", &count(failed))]);
+            texts.push(Sentence::measured(about("failed"), text));
         }
         Some(texts)
     }
 
-    fn when(&self, window: TimeWindow, phases: &[usize]) -> String {
-        let written = &self.words.report.written;
+    fn when(&self, window: TimeWindow) -> String {
         let (start, end) = self.clock.hours(window);
-        let names: Vec<String> = phases.iter().filter_map(|at| self.phase(*at)).collect();
-        let phase = self.list(&names);
-        let line = if names.is_empty() {
-            &written.results.when
-        } else {
-            &written.results.during
-        };
-        fill(line, &[("start", &start), ("end", &end), ("phase", &phase)])
-    }
-
-    /// `None` when the whole run is one phase, which says nothing.
-    fn phase(&self, at: usize) -> Option<String> {
-        let words = &self.words.report.written.phases;
-        let phases = &self.result.phases;
-        if phases.len() < 2 {
-            return None;
-        }
-        let kind = phases.get(at)?.phase.kind;
-        let before = phases[..=at].iter();
-        let steps = before.filter(|it| it.phase.kind == PhaseKind::Step).count();
-        Some(match kind {
-            PhaseKind::RampUp => words.ramp_up.clone(),
-            PhaseKind::Steady => words.steady.clone(),
-            PhaseKind::Step => fill(&words.step, &[("number", &steps.to_string())]),
-            PhaseKind::Climb => words.climb.clone(),
-            PhaseKind::RampDown => words.ramp_down.clone(),
-        })
+        let line = &self.words.report.written.results.when;
+        fill(line, &[("start", &start), ("end", &end)])
     }
 
     /// With other load, being slower says little, so then there is nothing. User actions, or
     /// requests when no user action differs.
-    fn compared(&self, scope: &Scope) -> Vec<String> {
+    fn compared(&self, scope: &Scope) -> Vec<Sentence> {
         let judged = self.result.judged.as_ref();
         let against = judged.and_then(|it| it.against.as_ref());
         let (Some(against), Some(baseline)) = (against, &self.baseline) else {
@@ -304,7 +301,8 @@ impl<'a> Writer<'a> {
                 ("action", &name),
                 ("percent", &percent),
             ];
-            texts.push(fill(line, &values));
+            let about = self.about("compared", &difference.of);
+            texts.push(Sentence::measured(about, fill(line, &values)));
         }
         texts
     }
@@ -372,6 +370,10 @@ impl<'a> Writer<'a> {
         ]
     }
 
+    fn is_shown(&self, kind: SampleKind) -> bool {
+        !self.only_actions || kind == SampleKind::UserAction
+    }
+
     /// What the totals of these rows count: requests only where there is no user action.
     fn all_of(&self, rows: &[ScenarioRow]) -> &str {
         let written = &self.words.report.written.results;
@@ -385,7 +387,8 @@ impl<'a> Writer<'a> {
     fn table(&self, all: Option<&Totals>, rows: &[ScenarioRow]) -> Option<Table> {
         let written = &self.words.report.written.results;
         let all = all.map(|it| self.row(self.all_of(rows).to_owned(), &it.into(), &[]));
-        let rows = rows.iter().filter_map(|row| {
+        let rows = rows.iter().filter(|it| self.is_shown(it.kind));
+        let rows = rows.filter_map(|row| {
             let name = self.names.long(&row.of, &written.within)?;
             Some(self.row(name, &(&row.totals).into(), &row.broke))
         });
@@ -398,7 +401,8 @@ impl<'a> Writer<'a> {
         let written = &self.words.report.written.results;
         let judged = self.result.judged.iter();
         let verdicts: Vec<_> = judged.flat_map(|it| &it.verdicts.verdicts).collect();
-        let mut figures: Vec<&Figures> = self.result.figures.iter().collect();
+        let figures = self.result.figures.iter();
+        let mut figures: Vec<&Figures> = figures.filter(|it| self.is_shown(it.kind)).collect();
         figures.sort_by_key(|it| self.names.place(&it.of));
         let rows = figures.into_iter().filter_map(|figures| {
             let name = self.names.long(&figures.of, &written.within)?;
@@ -418,6 +422,16 @@ impl<'a> Writer<'a> {
             Some(self.row(name.to_owned(), &it.all.as_ref()?.into(), &[]))
         });
         self.finished(&self.words.report.how.scenario, rows.collect())
+    }
+}
+
+/// Part of an ID, so it never changes.
+fn word(signal: Signal) -> &'static str {
+    match signal {
+        Signal::Errors => "errors",
+        Signal::Sla => "sla",
+        Signal::Latency => "latency",
+        Signal::Throughput => "throughput",
     }
 }
 
@@ -462,7 +476,7 @@ impl From<&Figures> for Shown {
     }
 }
 
-fn share(failures: u64, samples: u64) -> Ratio {
+pub(crate) fn share(failures: u64, samples: u64) -> Ratio {
     let millionths = u128::from(failures) * 1_000_000 / u128::from(samples.max(1));
     let millionths = u32::try_from(millionths).unwrap_or(u32::MAX);
     // More failures than samples can't be.

@@ -3,12 +3,13 @@
 
 mod help;
 mod leaks;
+mod paragraphs;
 
 use std::path::PathBuf;
 
 use redthread_core::ReportVersion::{Client, Internal};
 use redthread_core::*;
-use redthread_report::{Sight, Unexplained, what_matters};
+use redthread_report::{ReportRun, Sight, Unexplained, what_matters};
 
 use help::*;
 
@@ -167,6 +168,85 @@ fn only_what_matters_leaves_out_the_other_runs() {
     // Nothing is over a limit, nothing was found and there is no baseline.
     let quiet = &all[2..];
     assert_eq!(what_matters(quiet, &desk.sight(Client, &[])).len(), 1);
+}
+
+/// A load test in which the login fails, and the same one again without any failure.
+fn cascade_and_clean_run() -> Vec<ReportRun> {
+    let (all, clean) = (runs(true), runs(true));
+    let (mut cascade, mut clean) = (all[1].clone(), clean[0].clone());
+    cascade.name = Some("Login cascade".to_owned());
+    (clean.id, clean.name) = (RunId(3), Some("Clean run".to_owned()));
+    clean.kind = Some(RunKind::Load);
+    vec![cascade, clean]
+}
+
+#[test]
+fn the_summary_says_how_each_run_went_and_what_changed() {
+    let desk = Desk::default();
+    let mut runs = cascade_and_clean_run();
+    let of = |runs: &[_]| file(&desk.sight(Internal, &[]), runs, Some(&limits()), Internal);
+    let text = of(&runs);
+    let summary = part(&text, "## Summary");
+    // 600 of 2,600 requests. The user actions around them don't count again.
+    in_order(
+        summary,
+        &[
+            "Login cascade: 0 of 2 user actions kept their limits and 23.08% of requests failed.",
+            "Clean run: 2 of 2 user actions kept their limits and 0% of requests failed.",
+            "From Login cascade to Clean run, failed requests fell from 23.08% to 0% and user \
+             actions over a limit fell from 2 to 0.",
+        ],
+    );
+    assert!(!summary.contains("users"));
+
+    for phase in &mut runs[1].result.phases {
+        phase.phase.users = 1_400;
+    }
+    assert!(of(&runs).contains(" and users rose from 200 to 1,400."));
+    // Without limits there is only the other half.
+    runs[1].result.judged = None;
+    let text = of(&runs);
+    assert!(text.contains("Clean run: 0% of requests failed."));
+    assert!(!text.contains("over a limit fell"));
+    // Nothing changed, so nothing is said.
+    let same = vec![runs[0].clone(), runs[0].clone()];
+    assert!(!of(&same).contains("From Login cascade to"));
+}
+
+#[test]
+fn a_client_gets_rows_of_user_actions_only() {
+    let desk = Desk::default();
+    let mut runs = cascade_and_clean_run();
+    let of = |version, runs: &[_]| file(&desk.sight(version, &[]), runs, Some(&limits()), version);
+    let row = "| Login \\> POST /api/session |";
+    assert!(of(Internal, &runs).contains(row));
+    let theirs = of(Client, &runs);
+    assert!(theirs.contains("| Login |") && theirs.contains("| Pay |"));
+    let is_request = |line: &&str| line.starts_with('|') && line.contains("POST");
+    assert_eq!(theirs.lines().find(is_request), None);
+    // A run without user actions would have no rows at all.
+    for run in &mut runs {
+        let figures = &mut run.result.figures;
+        figures.retain(|it| it.kind == SampleKind::Request);
+    }
+    assert!(of(Client, &runs).lines().any(|line| is_request(&line)));
+}
+
+#[test]
+fn no_sentence_names_a_phase() {
+    let desk = login_cascade();
+    for version in [Internal, Client] {
+        let text = file(
+            &desk.sight(version, &CHAIN),
+            &runs(true),
+            Some(&limits()),
+            version,
+        );
+        assert!(text.contains("From 10:08 to 10:13, the error rate of"));
+        for phase in ["steady", "ramp", "during", "phase", "climb"] {
+            assert!(!text.contains(phase), "{phase} in {text}");
+        }
+    }
 }
 
 #[test]

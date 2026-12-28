@@ -59,6 +59,12 @@ fn body_for(method: &str, path: &str) -> Option<Value> {
         ("POST", "/api/campaigns/{id}/board/requests") => {
             json!({ "id": id, "kind": "ask", "card": id, "prompt": "Why?" })
         }
+        ("POST", "/api/campaigns/{id}/report") => {
+            json!({ "batch": id, "version": "client", "timezone": "UTC" })
+        }
+        ("PUT", "/api/campaigns/{id}/report/sentences/{sentence}") => {
+            json!({ "batch": id, "version": "client", "wording": { "type": "written" } })
+        }
         ("POST", "/api/runs/{id}/files") => {
             json!({ "name": "a.jtl", "size": 4, "injector": null, "settings": as_it_comes() })
         }
@@ -107,11 +113,13 @@ async fn a_banished_project_is_there_for_nobody(_: PgPoolOptions, database: PgCo
         let path = route.replace("{id}", id).replace("{card}", &card);
         let path = path
             .replace("{number}", "1")
+            .replace("{sentence}", &Uuid::new_v4().to_string())
             .replace("{request}", &Uuid::new_v4().to_string());
         let path = match route {
             "/api/campaigns/{id}/report.md" => {
-                format!("{path}?version=client&runs=every&timezone=UTC")
+                format!("{path}?version=client&timezone=UTC")
             }
+            "/api/campaigns/{id}/report" if method == "GET" => format!("{path}?version=client"),
             _ => path,
         };
         let mut body = body_for(method, route);

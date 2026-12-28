@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { Sentence } from "../src/api/report";
 import { checkoutStart, storyCards } from "../src/api/fake/checkout";
 import { type Editing, ReportParagraph } from "../src/report/ReportParagraph";
+import type { Unexplained } from "../src/generated/Unexplained";
 import { LineWork } from "../src/ui/LineWork";
 import { Button } from "../src/ui/Button";
 import { PickOne } from "../src/ui/PickOne";
@@ -19,9 +20,11 @@ const PLAIN: Sentence = {
   measured: false,
   edited: false,
   changed: [],
+  instead: null,
 };
 
-/** A sentence that rests on cards, chosen, without a card, after a change, and after one is gone. */
+/** A sentence that rests on cards, chosen, without a card, after a change, after one is gone,
+ *  one that would say something else now, one that nobody has written. */
 export function Paragraphs() {
   const editing: Editing = {
     campaign,
@@ -46,6 +49,11 @@ export function Paragraphs() {
       <ReportParagraph
         {...editing}
         sentence={{ ...PLAIN, id: "gone", rests_on: [gone], changed: [gone] }}
+      />
+      <ReportParagraph {...editing} sentence={{ ...PLAIN, id: "moved", instead: "It took 5 s." }} />
+      <ReportParagraph
+        {...editing}
+        sentence={{ ...PLAIN, id: "missing", text: "", rests_on: [] }}
       />
     </>
   );
@@ -76,7 +84,11 @@ export function Picking() {
   );
 }
 
-const FACTS = { causes: 1, limits: 3, waiting: 1 };
+const FILE_RUNS: Unexplained["runs"] = [
+  { id: "baseline", name: "Baseline", number: 1, matters_to: ["internal", "client"] },
+  { id: "second", name: null, number: 2, matters_to: ["internal"] },
+];
+const FACTS = { causes: 1, limits: 3, waiting: 1, runs: FILE_RUNS };
 
 /** What someone reads before a file goes out, and the dialog around it. */
 export function ReportFiles() {

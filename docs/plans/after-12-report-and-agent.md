@@ -37,49 +37,49 @@ Someone who has to deliver a performance report writes it, corrects it and downl
 
 **In:** `POST /api/campaigns/{id}/report` writes one version of the report as paragraphs, or updates it, as one step for undo. The time zone of the first time stays. **Out:** changing a sentence, the page, and the file, which stays as it is. **Files:** `crates/report/src/paragraphs.rs`, `reports.rs` in `service`, `api` and `storage`, a migration, `tests/reports.rs`. **Done when these tests in `tests/reports.rs` pass:**
 
-- [ ] An update leaves a sentence that a person edited as it is.
-- [ ] A second update without new facts writes nothing.
-- [ ] One undo gives the report from before the update.
+- [x] An update leaves a sentence that a person edited as it is.
+- [x] A second update without new facts writes nothing.
+- [x] One undo gives the report from before the update.
 
 ### 2. Edits and marks
 
 **In:** a route that gives the report with its marks, and one that stores a person's sentence, gives it back to the writer, or says "still true". A sentence is marked when the writer would say something else now. The file takes the stored sentences, or the writer's when nothing is stored. **Out:** the page, and a list of edited sentences that show nowhere any more. **Files:** `reports.rs` in `service` and `api`, `crates/report/`, `tests/reports.rs`. **Done when these tests in `tests/reports.rs` pass:**
 
-- [ ] An edited sentence is in the downloaded file.
-- [ ] A changed measured value marks the sentence that names it, and no other.
-- [ ] A finding whose cause was reopened is not in the file, without an update before.
-- [ ] A new card before an edited sentence on the thread leaves the text at its own card.
+- [x] An edited sentence is in the downloaded file.
+- [x] A changed measured value marks the sentence that names it, and no other.
+- [x] A finding whose cause was reopened is not in the file, without an update before.
+- [x] A new card before an edited sentence on the thread leaves the text at its own card.
 
 ### 3. Report page
 
 **In:** "Write report" on the real board, and `/campaigns/{id}/report` with the look of the demo: summary, how we tested, findings and recommendations as sentences, with their evidence and the limits without a cause beside them. The download button of today stands on it. The route of part 2 gets what the page needs for this. **Out:** charts, tables, editing, the client's version, slides, PowerPoint and PDF. **Files:** `reports.rs` in `service` and `api`, a new file in `web/src/routes/`, `web/src/report/`, `web/src/api/`, the button on the board's route, `en.json`, a new `web/e2e/report-page.spec.mjs`. **Done when the new browser test shows, on the login cascade:**
 
-- [ ] "Write report" on the board opens a page with the login as a finding.
-- [ ] Pressing the sentence of that finding shows its evidence beside it.
+- [x] "Write report" on the board opens a page with the login as a finding.
+- [x] Pressing the sentence of that finding shows its evidence beside it.
 
 ### 4. Numbers on the page
 
 **In:** the chart and the table of each run and scenario, the three numbers under the title, and the outline. **Out:** a before and after of the fixes. Each run is compared with the baseline, as in the file. **Files:** `reports.rs` in `service` and `api`, `crates/report/`, `web/src/report/` (`Results.tsx`, `Outline.tsx`), `web/src/api/`, `web/e2e/report-page.spec.mjs`. **Done when the browser test shows:**
 
-- [ ] The table of a run has the same values as the downloaded file.
-- [ ] Each run has a chart with its response times.
-- [ ] The accessibility check finds nothing on the page.
+- [x] The table of a run has the same values as the downloaded file.
+- [x] Each run has a chart with its response times.
+- [x] The accessibility check finds nothing on the page.
 
 ### 5. Editing on the page
 
 **In:** changing a sentence, "Back to the written text", "Still true", the marks, and "Update" when there is something new. **Out:** "Shorter and simpler" (task 21). **Files:** `web/src/report/`, `web/src/api/`, `en.json`, `web/e2e/report-page.spec.mjs`. **Done when the browser test shows:**
 
-- [ ] An edited sentence is still there after a reload and after "Update".
-- [ ] After a card's measured value changes, its sentence is marked, and "Still true" takes the mark away.
-- [ ] After a second run, the page offers "Update", and the update adds that run.
+- [x] An edited sentence is still there after a reload and after "Update".
+- [x] After a card's measured value changes, its sentence is marked, and "Still true" takes the mark away.
+- [x] After a second run, the page offers "Update", and the update adds that run.
 
 ### 6. Client's text
 
 **In:** the switch to the client's version on the page, with sentences and edits of its own, and dashed lines for hidden findings and recommendations, seen only by the editor. The route names these for the editor. Publishing stays on the board, as today. **Out:** publishing from the page, warnings about hidden words, and a login for clients. **Files:** `reports.rs` in `service` and `api`, `web/src/report/`, `web/src/api/`, `en.json`, `web/e2e/report-page.spec.mjs`. **Done when the browser test shows:**
 
-- [ ] A confirmed finding that isn't published is a dashed line on the page, and isn't in the client's file.
-- [ ] Once published on the board, and after "Update", it is in the client's file.
-- [ ] A sentence edited in the client's version is unchanged in ours.
+- [x] A confirmed finding that isn't published is a dashed line on the page, and isn't in the client's file.
+- [x] Once published on the board, and after "Update", it is in the client's file.
+- [x] A sentence edited in the client's version is unchanged in ours.
 
 ### 7. Drawings
 

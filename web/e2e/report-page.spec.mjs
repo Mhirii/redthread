@@ -1,0 +1,261 @@
+/* The report of a real campaign as a page, from the login cascade. */
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+
+import {
+  button,
+  choose,
+  expect,
+  expectAccessible,
+  heading,
+  openRun,
+  test,
+  text,
+} from "./fixtures.mjs";
+
+const words = text.report;
+const { put, sla } = text.results;
+const scenario = (what) =>
+  readFileSync(path.join(process.env.E2E_SCENARIOS, "login-cascade", what));
+const file = (name) => ({ name, mimeType: "text/plain", buffer: scenario(name) });
+
+const CAUSE = "The session store is full";
+const WHY = "Every login waits for a free place in the session store.";
+
+test.use({ viewport: { width: 1440, height: 900 }, contextOptions: { reducedMotion: "reduce" } });
+
+/** The board with the login that fails, and the cause that someone confirmed for it. */
+async function explained(page, email) {
+  const run = await openRun(page, email);
+  await choose(page, file("script.jmx"), file("results.jtl"));
+  await expect(page.getByText(put.sla)).toBeVisible({ timeout: 20_000 });
+  await page.getByLabel(sla.fields.average).fill("1000");
+  await page.getByLabel(sla.fields.p90).fill("2000");
+  await page.getByLabel(sla.fields.failed).fill("1");
+  await button(page, sla.save).click();
+  await expect(page.getByText(put.ready)).toBeVisible({ timeout: 20_000 });
+  await button(page, put.button).click();
+  await expect(page).toHaveURL(/\/campaigns\/[^/]+\/board/u);
+  const cards = page.locator(".react-flow .card");
+  await expect(cards).toHaveCount(1);
+
+  const [, campaign] = /campaigns\/([^/]+)\/board/u.exec(page.url());
+  const change = async (...ops) => {
+    const reply = await page.request.post(`/api/campaigns/${campaign}/board/changes`, {
+      data: { batch: randomUUID(), ops },
+      headers: { Origin: new URL(page.url()).origin },
+    });
+    expect(reply.status(), await reply.text()).toBe(200);
+  };
+  const symptom = await cards.locator("xpath=ancestor::*[@data-id][1]").getAttribute("data-id");
+  const [home, cause] = [randomUUID(), randomUUID()];
+  const person = { type: "person" };
+  await change(
+    { type: "add_problem", id: home, name: "Login", place: null },
+    {
+      type: "add_node",
+      id: cause,
+      home: { problem: home, place: null },
+      level: "internal",
+      content: {
+        title: CAUSE,
+        body: WHY,
+        by_person: [],
+        kind: { type: "root_cause", runs: [run], confirmed: null, left_out: null },
+      },
+    },
+    {
+      type: "add_link",
+      id: randomUUID(),
+      from: cause,
+      to: symptom,
+      level: "internal",
+      content: { kind: "causes", rationale: "", rationale_by: person, side_by: person },
+    },
+    { type: "set_cause", id: cause, confirmed: true },
+  );
+  return { run, campaign, change, symptom, cause };
+}
+
+const sentence = (page, said) =>
+  page.getByRole("article").getByRole("textbox").filter({ hasText: said }).first();
+
+test("a report is written from the board, and a sentence shows what it rests on", async ({
+  page,
+  email,
+}) => {
+  await explained(page, email);
+  await page.getByRole("link", { name: words.open, exact: true }).click();
+  await expect(page).toHaveURL(/\/campaigns\/[^/]+\/report/u);
+  await button(page, words.empty.write).click();
+
+  await expect(heading(page, words.parts.findings)).toBeVisible();
+  await expect(page.getByRole("heading", { name: CAUSE })).toBeVisible();
+  await expectAccessible(page);
+
+  await sentence(page, WHY).click();
+  const beside = page.getByRole("complementary", { name: words.beside.label });
+  await expect(beside.getByRole("button", { name: CAUSE })).toBeVisible();
+  await expect(beside).toContainText(WHY);
+  await expectAccessible(page);
+
+  // The symptom's own sentence shows what was measured for it.
+  await sentence(page, "Login fails:").click();
+  await expect(beside.getByRole("button", { name: "Login fails" })).toBeVisible();
+  await expect(beside.getByRole("table").first()).toBeVisible();
+
+  // Each run has its chart, and the numbers of the downloaded file.
+  const report = page.getByRole("article");
+  await expect(report.getByRole("slider", { name: /average response time/iu })).toBeVisible();
+  const downloaded = page.waitForEvent("download");
+  await button(page, words.file.open).click();
+  await button(page, words.file.download).click();
+  const got = await readFile(await (await downloaded).path(), "utf8");
+  const table = report.getByRole("table", { name: "Run 1, in seconds" });
+  const shown = await table
+    .getByRole("row")
+    .evaluateAll((rows) => rows.map((row) => [...row.children].map((cell) => cell.textContent)));
+  expect(shown.length).toBeGreaterThan(3);
+  const [, results] = got.split(`## ${words.parts.results}`);
+  const written = results
+    .split("\n")
+    .filter((line) => line.startsWith("|") && !/^\|[\s|:-]+$/u.test(line))
+    .map((line) =>
+      line
+        .slice(1, -1)
+        .split(/(?<!\\)\|/u)
+        .map((cell) => cell.replaceAll(/\*\*|\\/gu, "").trim()),
+    );
+  expect(written.slice(0, shown.length)).toEqual(shown);
+  await expectAccessible(page);
+
+  // It is still there after a reload, and the board says that it's written.
+  await page.reload();
+  await expect(page.getByRole("heading", { name: CAUSE })).toBeVisible();
+  await page.getByRole("link", { name: words.back }).click();
+  await expect(page.getByRole("link", { name: words.title, exact: true })).toBeVisible();
+});
+
+test("own words stay after an update, and what changed is marked until someone says it's still true", async ({
+  page,
+  email,
+}) => {
+  test.slow();
+  const { campaign, change, symptom } = await explained(page, email);
+  await page.goto(`/campaigns/${campaign}/report`);
+  await button(page, words.empty.write).click();
+  const report = page.getByRole("article");
+  const beside = page.getByRole("complementary", { name: words.beside.label });
+  const field = (said) => report.getByRole("textbox").filter({ hasText: said });
+  const mine = "Nobody could log in, because the session store was full.";
+
+  await field(WHY).focus();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type(mine);
+  await page.keyboard.press("Escape");
+  await expect(beside).toContainText(words.beside.yours);
+  await page.reload();
+  await expect(field(mine)).toBeVisible();
+
+  // Another analysis measures something else.
+  const measured = {
+    metric: "error_rate",
+    value: { type: "share", ratio: 123_000 },
+    limit: { type: "share", ratio: 10_000 },
+    per_run: [],
+  };
+  await change({ type: "set_findings", id: symptom, measured, consequences: [] });
+  const marks = report.getByText(words.moved);
+  await expect(marks).toHaveCount(1);
+  await field("Login fails:").focus();
+  await expect(beside).toContainText("12.3%");
+  await expectAccessible(page);
+  await button(page, words.beside.stillTrue).click();
+  await expect(marks).toHaveCount(0);
+
+  const made = await page.request.post(`/api/campaigns/${campaign}/runs`, {
+    data: { name: null, kind: null },
+    headers: { Origin: new URL(page.url()).origin },
+  });
+  const { id: second } = await made.json();
+  await page.goto(`/runs/${second}`);
+  await choose(page, {
+    name: "results.jtl",
+    mimeType: "text/plain",
+    buffer: readFileSync(path.join(process.env.E2E_SCENARIOS, "clean-run", "results.jtl")),
+  });
+  const analysis = async () => (await page.request.get(`/api/runs/${second}/analysis`)).json();
+  await expect.poll(async () => (await analysis()).result, { timeout: 60_000 }).toBeTruthy();
+
+  await page.goto(`/campaigns/${campaign}/report`);
+  await expect(beside).toContainText(words.beside.newRun.replace("{run}", "Run 2"));
+  await expect(report.getByText("Run 2")).toHaveCount(0);
+  await button(page, words.beside.update).click();
+  await expect(beside).toContainText(words.beside.upToDate);
+  await expect(report.getByText("Run 2").first()).toBeVisible();
+  await expect(field(mine)).toBeVisible();
+  await expectAccessible(page);
+});
+
+test("the client's version has its own words, and a dashed line for what is hidden", async ({
+  page,
+  email,
+}) => {
+  test.slow();
+  const { campaign, change, symptom, cause } = await explained(page, email);
+  const report = page.getByRole("article");
+  const beside = page.getByRole("complementary", { name: words.beside.label });
+  const field = (said) => report.getByRole("textbox").filter({ hasText: said });
+  const which = page.getByRole("group", { name: words.client.which });
+  const { level } = text.board.panel;
+  const theirFile = async () => {
+    await button(page, words.file.open).click();
+    await expect(button(page, words.export.client)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("group", { name: words.file.runs })).toBeVisible();
+    const got = page.waitForEvent("download");
+    await button(page, words.file.download).click();
+    return readFile(await (await got).path(), "utf8");
+  };
+
+  await page.goto(`/campaigns/${campaign}/report`);
+  await button(page, words.empty.write).click();
+  await expect(field(WHY)).toBeVisible();
+  await which.getByText(level.client).click();
+  await expect(report).toHaveCount(0);
+  await button(page, words.empty.write).click();
+  await expect(report).toContainText(words.client.version);
+  const dashed = report.getByText(words.client.hidden.replace("{name}", CAUSE));
+  await expect(dashed).toBeVisible();
+  await expect(field(WHY)).toHaveCount(0);
+  await expect(beside).toContainText(words.client.onBoard);
+  await expectAccessible(page);
+  expect(await theirFile()).not.toContain(CAUSE);
+
+  await change(
+    ...[symptom, cause].flatMap((id) => [
+      { type: "verify", item: { type: "node", id } },
+      { type: "publish", item: { type: "node", id } },
+    ]),
+  );
+  await button(page, words.beside.update).click();
+  await expect(field(WHY)).toBeVisible();
+  await expect(dashed).toHaveCount(0);
+
+  const theirs = "Too many people were logged in at the same time.";
+  await field(WHY).focus();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type(theirs);
+  await page.keyboard.press("Escape");
+  await expect(beside).toContainText(words.beside.yours);
+  await expectAccessible(page);
+  const sent = await theirFile();
+  expect(sent).toContain(`### 1. ${CAUSE}`);
+  expect(sent).toContain(theirs);
+
+  await which.getByText(level.internal).click();
+  await expect(report).toContainText(words.version);
+  await expect(field(WHY)).toBeVisible();
+  await expect(field(theirs)).toHaveCount(0);
+});

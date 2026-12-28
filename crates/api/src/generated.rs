@@ -26,7 +26,11 @@ use crate::files::{
 use crate::handlers::{
     ChangePassword, LoginRequest, Me, Session, SessionKind, SessionState, Workspace,
 };
-use crate::reports::{ReportChoices, ReportRuns, Unexplained};
+use crate::reports::{
+    FileRun, HiddenPart, LimitWithoutCause, ReportCell, ReportChoices, ReportLines, ReportPage,
+    ReportSection, ReportSentence, ReportStat, ReportTable, ReportedRun, SentenceWording,
+    Unexplained, WordSentence, WriteReport,
+};
 use crate::requests::{AgentJob, AgentWork, AskAgent};
 use crate::tokens::{CreatedToken, NewToken, TokenSettings};
 
@@ -60,6 +64,7 @@ fn files() -> Vec<(String, String)> {
         file::<ChangePassword>(),
         file::<ChooseLabel>(),
         file::<DescribeRun>(),
+        file::<LimitWithoutCause>(),
         file::<ListedRun>(),
         file::<ErrorBody>(),
         file::<ErrorCode>(),
@@ -77,8 +82,17 @@ fn files() -> Vec<(String, String)> {
         file::<ProjectContents>(),
         file::<ProjectWorkspace>(),
         file::<ReadSla>(),
+        file::<ReportCell>(),
+        file::<FileRun>(),
+        file::<HiddenPart>(),
         file::<ReportChoices>(),
-        file::<ReportRuns>(),
+        file::<ReportLines>(),
+        file::<ReportPage>(),
+        file::<ReportSection>(),
+        file::<ReportSentence>(),
+        file::<ReportStat>(),
+        file::<ReportTable>(),
+        file::<ReportedRun>(),
         file::<Run>(),
         file::<RunAnalysis>(),
         file::<RunFileCounts>(),
@@ -87,6 +101,7 @@ fn files() -> Vec<(String, String)> {
         file::<RunFileKind>(),
         file::<RunFileState>(),
         file::<RunWithFiles>(),
+        file::<SentenceWording>(),
         file::<Session>(),
         file::<SessionKind>(),
         file::<SessionState>(),
@@ -95,7 +110,9 @@ fn files() -> Vec<(String, String)> {
         file::<NewToken>(),
         file::<TokenSettings>(),
         file::<Unexplained>(),
+        file::<WordSentence>(),
         file::<Workspace>(),
+        file::<WriteReport>(),
     ]
 }
 

@@ -23,7 +23,7 @@ Markdown is the single source.
 
 Written from the board, section by section:
 
-1. **Summary**, with the verdict against the SLAs
+1. **Summary**, with the verdict against the SLAs, one line for each run, and what changed from each run to the next
 2. **How we tested:** runs, load model, environment
 3. **Results**, per run and per scenario, compared with the baseline
 4. **Findings**, one per confirmed cause, from symptom to root cause
@@ -41,14 +41,29 @@ How each part looks and behaves is under "Report" in [HANDOFF.md](../design/HAND
 
 - Pick a run and a scenario. The chart comes first (users, response time, hits, errors), then what stands out, then the table with broken limits in red.
 - The averages in the chart and the table must match.
+- The client's tables have user actions only, or requests when a run has no user actions. Ours have both.
+- A sentence about a time gives the time and no phase.
 - Time left out of the numbers is shaded, and the report says so. Only time that a confirmed card marks as invalid can be left out, never ramp-up. It is left out in whole buckets of 10 s, and cut where it reaches into the ramp-up. This is the only exception to "Nothing is excluded" in [pipeline.md](pipeline.md).
 
 **Text**
 
+- The page of a campaign's report has both versions, and is for people who can edit. In the client's, a dashed line names each finding and recommendation that the client doesn't see. Publishing one happens on the board, and an update then brings it in. A sentence that only a person can write, such as what was tested on, asks for it there and stays out of the file until then. The board leads there with "Write report", and with "Report" once it is written.
+- The page also has up to three numbers under its title, and for each run and scenario its chart and the table of the file. They are of the runs that the report covers, and always as they are now.
 - On screen, each sentence shows the cards it rests on, and pressing one opens the evidence beside the text. The client version and exports show none.
 - Every paragraph can be edited in place. Once edited it belongs to the person, and an update leaves it alone.
 - If a card behind a sentence changes, the sentence is marked. A new run offers an update.
 - Without AI, the report is filled from fixed sentences. An agent can then improve the wording through MCP.
+
+**Write and update**
+
+- "Write report" and "Update" do the same, for one version at a time and from every run with current results. They store the sentences as paragraphs of the board.
+- An update writes new and changed sentences, also over an agent's wording. It never touches one that a person edited, and without a difference it writes nothing.
+- A paragraph belongs to its card, or to the kind of sentence with what it is about. So a new card in between moves nothing.
+- A sentence that the report no longer has stays stored and shows nowhere. It is back when its cause is confirmed again.
+- One undo of the person who asked takes the whole update back.
+- **A sentence is marked** when it would be written differently now. A person can write their own, take the written one back, or say that it is still true. A sentence that is still true counts as theirs from then on.
+- **The file** has the stored sentences, and the written one where nothing is stored, or where a card behind the stored one no longer counts, such as a cause that was reopened. A file without some of the runs has the written sentences about the measurements too, so that they count only its own runs. Tables, titles and what is proven are always as they are now.
+- **The timezone** of whoever writes the report first stays that of the campaign, for both versions.
 
 **Client version**
 
@@ -61,9 +76,9 @@ How each part looks and behaves is under "Report" in [HANDOFF.md](../design/HAND
 
 Exports always use the team's own style, whatever theme someone uses. The formats, and which version brings them, are at the top of this page.
 
-- **Choices:** for us or for the client, and every run or only what matters.
+- **Choices:** for us or for the client, and which runs. "Every run" and "Only what matters" tick them, and each can then be ticked by hand.
 - **What matters** is a run that broke a limit, one that a finding is about, and the baseline. When that is none, it is every run. For a client it is the first choice.
-- **Times** are in the timezone of whoever downloads the file, which names it once.
+- **Times** in a file are in the timezone of the stored report, or else of whoever downloads it. The file names it once.
 - A run without current results is left out, and the app says so before the download.
 - For slides, a preview shows every one.
 - **Order of the slides:** title, content, summary, design, test overview. Then for each run a divider, and a chart and table for the whole run and for every scenario. Then before and after, observations, conclusion, recommendations.

@@ -5,9 +5,11 @@ import { api } from "../api";
 import { unexplainedQuery } from "../api/queries";
 import type { Campaign } from "../generated/Campaign";
 import type { ReportChoices } from "../generated/ReportChoices";
+import type { Unexplained } from "../generated/Unexplained";
 import { text } from "../text/en";
 import { Button } from "./Button";
-import { ReportFileDialog } from "./ReportFileDialog";
+import type { ButtonLook } from "./buttonLook";
+import { ReportFileDialog, runsOf } from "./ReportFileDialog";
 
 /** Hands a file to the browser, which puts it where downloads go. */
 function save(file: Blob, name: string) {
@@ -19,7 +21,9 @@ function save(file: Blob, name: string) {
   URL.revokeObjectURL(address);
 }
 
-function OpenDialog({ campaign, onClose }: { campaign: Campaign; onClose: () => void }) {
+type DialogProps = { campaign: Campaign; first: ReportChoices["version"]; onClose: () => void };
+
+function OpenDialog({ campaign, first, onClose }: DialogProps) {
   const facts = useQuery(unexplainedQuery(campaign.id));
   const known = facts.isFetching ? null : (facts.data ?? null);
   const download = useMutation({
@@ -31,16 +35,23 @@ function OpenDialog({ campaign, onClose }: { campaign: Campaign; onClose: () => 
   });
   return (
     <ReportFileDialog
+      first={first}
       facts={known}
       error={download.error ?? (facts.isFetching ? null : facts.error)}
       onDownload={(version, runs) => {
         if (download.isPending) return;
-        if (version === "client" && !known) {
-          void facts.refetch();
+        const { timeZone: timezone } = Intl.DateTimeFormat().resolvedOptions();
+        const start = (from: Unexplained) => {
+          download.mutate({ version, runs: runsOf(from, version, runs).join(","), timezone });
+        };
+        if (known) {
+          start(known);
           return;
         }
-        const { timeZone: timezone } = Intl.DateTimeFormat().resolvedOptions();
-        download.mutate({ version, runs, timezone });
+        // The runs aren't known yet. A client's file also waits for a look at its facts.
+        void facts.refetch({ cancelRefetch: false }).then(({ data }) => {
+          if (data && version === "internal") start(data);
+        });
       }}
       onClose={onClose}
     />
@@ -48,11 +59,19 @@ function OpenDialog({ campaign, onClose }: { campaign: Campaign; onClose: () => 
 }
 
 /** Only for someone who can edit. */
-export function DownloadReport({ campaign }: { campaign: Campaign }) {
+type Props = {
+  campaign: Campaign;
+  look?: ButtonLook;
+  /** Which one is chosen at first. */
+  version?: ReportChoices["version"];
+};
+
+export function DownloadReport({ campaign, look = "plain", version = "internal" }: Props) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button
+        look={look}
         onClick={() => {
           setOpen(true);
         }}
@@ -62,6 +81,7 @@ export function DownloadReport({ campaign }: { campaign: Campaign }) {
       {open ? (
         <OpenDialog
           campaign={campaign}
+          first={version}
           onClose={() => {
             setOpen(false);
           }}

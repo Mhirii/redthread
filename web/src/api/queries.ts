@@ -64,6 +64,14 @@ export const campaignsQuery = (project: string) =>
 export const campaignQuery = (id: string) =>
   queryOptions({ queryKey: ["campaigns", id], queryFn: async () => api.campaign(id) });
 
+/** It says which version it is, because the other one stays in sight until it is there. `seq` is
+ *  how far the board has come. */
+export const campaignReportQuery = (campaign: string, version: Version, seq: number) =>
+  queryOptions({
+    queryKey: ["campaigns", campaign, "report", version, seq],
+    queryFn: async () => ({ version, page: await api.report(campaign, version) }),
+  });
+
 /** What a client's file leaves without a reason. It changes with the board, so it is never kept. */
 export const unexplainedQuery = (campaign: string) =>
   queryOptions({

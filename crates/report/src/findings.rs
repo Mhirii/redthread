@@ -8,7 +8,7 @@ use crate::facts::Facts;
 use crate::numbers::{amount, beside};
 use crate::sight::Sight;
 use crate::words::{Words, fill};
-use crate::{Cell, Column, Place, Section, Sentence, Table};
+use crate::{About, Cell, Column, Place, Section, Sentence, Table};
 
 /// Without a full stop, because it goes into the middle of a sentence.
 pub(crate) fn title_of(node: &Node) -> String {
@@ -57,19 +57,25 @@ fn finding(sight: &Sight, cause: &Node, words: &Words) -> Section {
     let chain = sight.chain(cause.id);
     let symptoms = symptoms(sight, &chain);
     let mut sentences = Vec::new();
-    let mut say = |text: String, rests_on: BTreeSet<NodeId>| {
+    let mut say = |about: About, text: String, rests_on: BTreeSet<NodeId>| {
         if !text.trim().is_empty() {
-            sentences.push(Sentence { text, rests_on });
+            sentences.push(Sentence {
+                text,
+                rests_on,
+                about,
+            });
         }
     };
     if let Some((first, others)) = symptoms.split_first() {
-        say(symptom(first, words), BTreeSet::from([first.id]));
+        let own = BTreeSet::from([first.id]);
+        say(About::card(first.id), symptom(first, words), own);
         if !others.is_empty() {
             let titles: Vec<String> = others.iter().map(title_of).collect();
             let written = &words.report.written;
             let titles = written.list.of(&titles, usize::MAX);
             let text = fill(&written.finding.others, &[("titles", &titles)]);
-            say(text, others.iter().map(|it| it.id).collect());
+            let others = others.iter().map(|it| it.id).collect();
+            say(About::kind("others"), text, others);
         }
     }
     // What is closest to a symptom comes first.
@@ -82,7 +88,8 @@ fn finding(sight: &Sight, cause: &Node, words: &Words) -> Section {
     let mut between: Vec<&Node> = between.collect();
     between.sort_by_key(|it| (steps(it.id), it.added.at, it.id));
     for card in between.into_iter().chain([cause]) {
-        say(card.content.body.clone(), BTreeSet::from([card.id]));
+        let own = BTreeSet::from([card.id]);
+        say(About::card(card.id), card.content.body.clone(), own);
     }
     Section {
         place: Place::Finding { cause: cause.id },
@@ -175,6 +182,7 @@ fn recommendation(card: &Node, fixed: &[&Node], words: &Words) -> Option<Section
         sentences.push(Sentence {
             text: card.content.body.clone(),
             rests_on: own.clone(),
+            about: About::card(card.id),
         });
     }
     let status = match status {
@@ -185,6 +193,7 @@ fn recommendation(card: &Node, fixed: &[&Node], words: &Words) -> Option<Section
     sentences.push(Sentence {
         text: fill(&lines.status, &[("status", status)]),
         rests_on: own.clone(),
+        about: About::kind("status"),
     });
     let effort = effort.trim();
     if !effort.is_empty() {
@@ -192,6 +201,7 @@ fn recommendation(card: &Node, fixed: &[&Node], words: &Words) -> Option<Section
         sentences.push(Sentence {
             text: fill(&lines.effort, &[("effort", effort)]),
             rests_on: own.clone(),
+            about: About::kind("effort"),
         });
     }
     let titles: Vec<String> = fixed.iter().map(|it| title_of(it)).collect();
@@ -202,6 +212,7 @@ fn recommendation(card: &Node, fixed: &[&Node], words: &Words) -> Option<Section
             .into_iter()
             .chain(fixed.iter().map(|it| it.id))
             .collect(),
+        about: About::kind("fixes"),
     });
     let columns = [&lines.what, &lines.before, &lines.after].map(|name| Column {
         name: name.clone(),

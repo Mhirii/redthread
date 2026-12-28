@@ -2,8 +2,10 @@ import { useState } from "react";
 
 import type { ReportChoices } from "../generated/ReportChoices";
 import type { Unexplained } from "../generated/Unexplained";
-import { text } from "../text/en";
+import { fill, text } from "../text/en";
+
 import { counted } from "../text/when";
+import { Checkbox } from "./Checkbox";
 import { FormDialog } from "./FormDialog";
 import { ErrorNotice, Notice } from "./Notice";
 import { PickOne } from "./PickOne";
@@ -12,10 +14,44 @@ const words = text.report.file;
 const choices = text.report.export;
 
 type Version = ReportChoices["version"];
-type Runs = ReportChoices["runs"];
+/** One of the two lengths, or the IDs that someone ticked. */
+type Runs = "every" | "what_matters" | string[];
+type Known = Pick<Unexplained, "runs">;
+
+/** The runs that a file with this choice has. */
+export function runsOf({ runs }: Known, version: Version, chosen: Runs): string[] {
+  if (Array.isArray(chosen)) return chosen;
+  const those =
+    chosen === "every" ? runs : runs.filter(({ matters_to }) => matters_to.includes(version));
+  return those.map(({ id }) => id);
+}
+
+type TicksProps = { facts: Known; ticked: string[]; onChange: (ticked: string[]) => void };
+
+function RunTicks({ facts, ticked, onChange }: TicksProps) {
+  return (
+    <fieldset className="grid gap-1.5">
+      <legend className="mb-1.5 font-medium">{words.runs}</legend>
+      <div className="max-h-60 overflow-y-auto rounded-m border border-border-control px-3">
+        {facts.runs.map(({ id, name, number }) => (
+          <Checkbox
+            key={id}
+            label={name ?? fill(text.runs.unnamed, { number: String(number) })}
+            ticked={ticked.includes(id)}
+            onChange={(on) => {
+              onChange(on ? [...ticked, id] : ticked.filter((it) => it !== id));
+            }}
+          />
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+type BeforeProps = { version: Version; facts: Omit<Unexplained, "runs"> };
 
 /** What to know before the file goes out. A client's file says none of it. */
-export function BeforeDownload({ version, facts }: { version: Version; facts: Unexplained }) {
+export function BeforeDownload({ version, facts }: BeforeProps) {
   const { causes, limits, waiting } = facts;
   const hidden = [
     causes > 0 ? counted(words.causes, causes) : null,
@@ -39,6 +75,8 @@ export function BeforeDownload({ version, facts }: { version: Version; facts: Un
 }
 
 type Props = {
+  /** Which one is chosen at first. */
+  first?: Version;
   /** Null until it is known. */
   facts: Unexplained | null;
   error: Error | null;
@@ -48,8 +86,8 @@ type Props = {
 };
 
 /** For whom, and how much. */
-export function ReportFileDialog({ facts, error, onDownload, onClose }: Props) {
-  const [version, setVersion] = useState<Version>("internal");
+export function ReportFileDialog({ first = "internal", facts, error, onDownload, onClose }: Props) {
+  const [version, setVersion] = useState<Version>(first);
   const [chosen, setChosen] = useState<Runs | null>(null);
   const runs = chosen ?? (version === "client" ? "what_matters" : "every");
   return (
@@ -86,12 +124,15 @@ export function ReportFileDialog({ facts, error, onDownload, onClose }: Props) {
               { value: "every", name: choices.every },
               { value: "what_matters", name: choices.few },
             ]}
-            chosen={runs}
+            chosen={Array.isArray(runs) ? "" : runs}
             onChoose={(value) => {
               setChosen(value === "every" ? "every" : "what_matters");
             }}
           />
         </div>
+        {facts && facts.runs.length > 0 ? (
+          <RunTicks facts={facts} ticked={runsOf(facts, version, runs)} onChange={setChosen} />
+        ) : null}
         {facts ? <BeforeDownload version={version} facts={facts} /> : null}
         {!facts && !error && version === "client" ? <output>{words.counting}</output> : null}
         <ErrorNotice error={error} />

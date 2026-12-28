@@ -22,6 +22,7 @@ import { Beside } from "./Beside";
 import { Findings, Fixes } from "./Findings";
 import { forClient } from "./clientSees";
 import { HiddenLines } from "./HiddenLine";
+import { MeasuredTable } from "./MeasuredTable";
 import { Outline, useOutline } from "./Outline";
 import { type Editing, ReportParagraph } from "./ReportParagraph";
 import { comparedTitle } from "./exported";
@@ -97,6 +98,7 @@ type DocumentProps = {
 
 function Document({ written, client, spokes, looking, onLook, editing }: DocumentProps) {
   const { title, from, to, runs, lead, stats, summary, how, sentences } = written;
+  const which = client ? words.client.version : words.version;
   const paragraph = (id: string) => (
     <ReportParagraph key={id} sentence={sentences[id]} {...editing} />
   );
@@ -114,33 +116,43 @@ function Document({ written, client, spokes, looking, onLook, editing }: Documen
         {title}
       </h2>
       <p className="mt-2 text-ink-muted">
-        {fill(words.about, {
-          tests: counted(words.tests, runs.length),
-          from: dayAndMonth(from),
-          to: day(to),
-          version: client ? words.client.version : words.version,
-        })}
+        {from === null || to === null
+          ? which
+          : fill(day(from) === day(to) ? words.aboutDay : words.about, {
+              tests: counted(words.tests, runs.length),
+              from: dayAndMonth(from),
+              to: day(to),
+              version: which,
+            })}
       </p>
       <div className="mt-6 mb-6">
         <ReportParagraph sentence={sentences[lead]} lead {...editing} />
       </div>
-      <div className="mb-4 border-y border-border-soft py-4">
-        <Stats stats={stats} />
-      </div>
+      {stats.length > 0 ? (
+        <div className="mb-4 border-y border-border-soft py-4">
+          <Stats stats={stats} />
+        </div>
+      ) : null}
       {summary.map(paragraph)}
       <HiddenLines client={client} at="summary" />
       <Part id="how" title={words.parts.how}>
-        <div className="mb-3">{paragraph(how.says)}</div>
-        <Table
-          label={words.how.label}
-          columns={[words.how.scenario, words.how.steps, words.how.share]}
-          rows={how.scenarios.map(({ name, steps, share }) => ({
-            id: name,
-            name,
-            cells: [{ value: amount(steps) }, { value: `${Math.round(share * 100)}%` }],
-          }))}
-        />
-        {paragraph(how.limits)}
+        <div className="mb-3">{how.says.map(paragraph)}</div>
+        {how.scenarios.length > 0 ? (
+          <Table
+            label={words.how.label}
+            columns={[words.how.scenario, words.how.steps, words.how.share]}
+            rows={how.scenarios.map(({ name, steps, share }) => ({
+              id: name,
+              name,
+              cells: [{ value: amount(steps) }, { value: `${Math.round(share * 100)}%` }],
+            }))}
+          />
+        ) : null}
+        {how.tables.map((table, index) => (
+          // oxlint-disable-next-line react/no-array-index-key -- the server gives a table no name
+          <MeasuredTable key={index} label={words.how.label} table={table} />
+        ))}
+        {how.limits.map(paragraph)}
       </Part>
       <Part id="results" title={words.parts.results}>
         <Results written={written} looking={looking} onLook={onLook} editing={editing} />
@@ -160,7 +172,8 @@ type Props = {
   campaign: CampaignBoard;
   report: Report;
   version: Version;
-  onVersion: (version: Version) => void;
+  /** Null while there is only one. */
+  onVersion: ((version: Version) => void) | null;
   /** What the client may see has changed. */
   onShown: () => void;
   onNameGap: (named: boolean) => void;
@@ -317,7 +330,8 @@ export function ReportPage(props: Props) {
           </>
         }
       >
-        {written ? (
+        {/* The way back from a version that nobody has written yet. */}
+        {onVersion && (written || version === "client") ? (
           <Choice
             label={words.client.which}
             options={[

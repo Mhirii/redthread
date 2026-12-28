@@ -167,6 +167,12 @@ proptest! {
         for version in [Internal, Client] {
             let sight = desk.sight(version, &threads);
             let text = file(&sight, &runs(true), Some(&limits()), version);
+            // The board takes all of it, and a second time there is nothing to do.
+            let written = report(&sight, &runs(true), Some(&limits()));
+            let paragraphs = desk.update(&written, version);
+            prop_assert!(!paragraphs.is_empty());
+            prop_assert_eq!(desk.update(&written, version), []);
+            let paragraphs = format!("{paragraphs:?}");
             let mut hidden = vec![OPEN, RULED_OUT, QUESTION, PRIVATE, EVIDENCE];
             if version == Client {
                 hidden.extend([INTERNAL, NOT_CHECKED]);
@@ -174,6 +180,8 @@ proptest! {
             for word in hidden {
                 let is_told = text.contains(&format!("marker{word}"));
                 prop_assert!(!is_told, "{word} in the {version:?} version: {text}");
+                let is_told = paragraphs.contains(&format!("marker{word}"));
+                prop_assert!(!is_told, "{word} in {version:?}: {paragraphs}");
             }
             // Or the test would pass with an empty report.
             for cause in sight.board.nodes().values() {

@@ -12,4 +12,9 @@
       grid-template-columns: 218px minmax(0, 1fr) 340px;
     }
   }
+  /* What a sentence asks for, until someone writes it. */
+  [data-sentence] [data-empty]:empty::before {
+    content: attr(data-empty);
+    color: var(--ink-muted);
+  }
 }

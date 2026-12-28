@@ -46,6 +46,21 @@ impl<'a> Names<'a> {
         self.order.get(id).copied().unwrap_or(usize::MAX)
     }
 
+    /// The names from the thread group down, which stay when the script is edited. The ID doesn't.
+    pub fn path(&self, of: &SampleOf) -> Vec<String> {
+        match of {
+            SampleOf::Label(label) => vec![label.clone()],
+            SampleOf::Element(id) => match self.paths.get(id) {
+                Some(path) => path.to_vec(),
+                None => vec![id.to_string()],
+            },
+        }
+    }
+
+    pub fn has_actions(&self) -> bool {
+        !self.actions.is_empty()
+    }
+
     pub fn is_request(&self, of: &SampleOf) -> bool {
         self.kinds.get(of) == Some(&SampleKind::Request)
     }

@@ -45,11 +45,11 @@ They are in the order of what stops people most. Each is one pull request.
 
 **In:** in the summary, one line for each run: how many user actions kept their limits, and the share of failed requests. After it, what changed from each run to the next: failed requests, actions over a limit, and the users of both when they differ. The client's tables have user actions only, or requests when a run has no user actions. Sentences about time give the time and no phase. The dialog lists the runs with a tick for each, those of today's choice ticked at first. So the call behind the dialog also gives the runs, with that choice for each version, and the file is asked for with the IDs in one text. **Out:** charts in the file, other sentences, and the incidents of cards that the client doesn't see. **Files:** `crates/report/src/` (`summary.rs`, `results.rs`, `facts.rs`, `words.rs`) with its tests, `reports.rs` in `service` and `api`, `web/src/ui/` (`ReportFileDialog.tsx`, `DownloadReport.tsx`), `endpoints.ts`, `en.json`, `docs/report.md`, `web/e2e/report-file.spec.mjs`. **Done when:**
 
-- [ ] The report of a login cascade and a clean run after it has one line for each run, with its kept limits and failed requests (`crates/report/tests/writer/`).
-- [ ] It says that failed requests fell, with both values (same place).
-- [ ] The client's file has no row for a single request, and ours has (same place).
-- [ ] No sentence in either file names a phase (same place).
-- [ ] A run without a tick in the dialog isn't in the file (`report-file.spec.mjs`).
+- [x] The report of a login cascade and a clean run after it has one line for each run, with its kept limits and failed requests (`crates/report/tests/writer/`).
+- [x] It says that failed requests fell, with both values (same place).
+- [x] The client's file has no row for a single request, and ours has (same place).
+- [x] No sentence in either file names a phase (same place).
+- [x] A run without a tick in the dialog isn't in the file (`report-file.spec.mjs`).
 
 ### 4. Fewer problems on the board
 
