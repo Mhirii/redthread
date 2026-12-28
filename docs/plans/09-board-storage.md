@@ -23,9 +23,9 @@ The board is real. Two people work on one board and see each other's changes, a 
 | 11 | [Obliterate](#11-obliterate) | Nothing | 9, 10 | - |
 | 12 | [The obliterate dialog](#12-the-obliterate-dialog) | New calls in `endpoints.ts` | 11 | - |
 
-- **Never swapped here:** `fillIn`, `work`, `ask`, `stop` and `takeBackReconcile` (task 11), `read` (11, 14, 15, 16), `upload` (14, 15, 16). `connect` exists only in the demo.
+- **Never swapped here:** `fillIn` (14, 15, 16), `work`, `ask`, `stop` and `takeBackReconcile` (11), `read` (11, 14, 15, 16), `upload` (14, 15, 16). `connect` exists only in the demo.
 - **Pull request 10 shares a few files with the others:** `routes.rs`, `tests/routes.rs`, the generated types, `en.json` and the next migration number. Whoever merges second rebases.
-- **Beside other tasks:** 1 to 5 beside tasks 5 and 8, and "After 6". 6 to 9 wait for task 8's pull request 7, and don't run beside its 9 and 10, which use the same panel and dialog. 5 waits for "After 6", pull request 4, which also changes `scripts/replicas.mjs`.
+- **Beside other tasks:** 1 to 5 beside tasks 5 and 8, and "After 6". 6 to 9 wait for task 8's pull request 7, and don't run beside its 9 and 10, which use the same panel and dialog. 5 and pull request 4 of "After 6" both change `scripts/replicas.mjs`. Neither waits for the other: whoever merges second rebases.
 
 ## In scope
 
@@ -82,10 +82,10 @@ Touches `crates/storage/` (new `board.rs`, a migration), `crates/service/src/` (
 
 Done when:
 
-- [ ] After random changes, the stored board equals the replayed records.
-- [ ] Twenty changes sent at once to two servers get twenty different positions without a gap.
-- [ ] A run of another campaign and a viewer are refused, and a stranger gets "not found". A batch with one bad op stores nothing.
-- [ ] A test reads the metric after a yes and a no.
+- [x] After random changes, the stored board equals the replayed records.
+- [x] Twenty changes sent at once to two servers get twenty different positions without a gap.
+- [x] A run of another campaign and a viewer are refused, and a stranger gets "not found". A batch with one bad op stores nothing.
+- [x] A test reads the metric after a yes and a no.
 
 ### 4. Live updates
 
@@ -235,7 +235,7 @@ Done when:
 | Not here | Done in |
 |---|---|
 | Names of script elements on cards, moving phases, time left out of the numbers | 10 |
-| MCP, asking the AI, filling in, Reconcile with "Take it all back", reading run data for a drawing | 11 |
+| MCP, asking the AI, Reconcile with "Take it all back", reading run data for a drawing | 11 |
 | Adding files to a board, and that a file is never more visible than its item. Until then clients get no file at all. | 14, 15, 16 |
 | Red threads for a client over a hidden step, report paragraphs for a client | 12. Until then, a client sees a thread only when every step is public. |
 | Four facts in the history: AI model, how sure, why denied, what a suggestion rests on | 11 |
@@ -322,5 +322,21 @@ One session: 1 to 9, then 10 to 12. Two sessions: the second takes 6 while the f
 - Until the name of a problem is public, a client gets it as internal and without a check, because there is no check to name.
 - A suggestion also goes when it changes a report paragraph that this person can't see.
 - A card that is gone doesn't hide the paragraphs that rest on it. They say that it changed. So a paragraph that went with a private card is back for everyone once that card is removed.
+
+**3. Storing changes.** Checked on 2026-12-28. The tests are in `tests/board.rs`, against a real server and Postgres.
+
+| Criterion | How it was shown |
+|---|---|
+| The stored board equals the replayed records | `after_random_changes_the_stored_board_is_the_replayed_one`, after each of 150 batches, and once more after a stored board of an older format |
+| Twenty changes at once on two servers | `changes_at_once_on_two_servers_get_their_own_positions` |
+| What is refused stores nothing | `what_isnt_allowed_stores_nothing`: a run and a file of another campaign, also inside a suggestion, a viewer, a stranger, and a batch whose last op is bad |
+| The metric after a yes and a no | `a_yes_and_a_no_are_counted` |
+
+**Decided for Ahmed** while building:
+
+- A run or file of another campaign gets the same answer as one that doesn't exist.
+- An ID of a batch that someone else used is refused.
+- The metric is `redthread.board.suggestions`, with who suggested it and what was decided.
+- Every refusal of the board answers with 422 and its own code. A missing card isn't a 404, because the page would take that for a missing campaign.
 
 ## Noticed, not done

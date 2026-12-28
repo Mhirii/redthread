@@ -11,6 +11,10 @@ name = "architecture"
 path = "architecture.rs"
 
 [[test]]
+name = "board"
+path = "board.rs"
+
+[[test]]
 name = "files"
 path = "files.rs"
 
@@ -67,6 +71,8 @@ uuid.workspace = true
 
 [dev-dependencies]
 flate2.workspace = true
+opentelemetry.workspace = true
+opentelemetry_sdk = { workspace = true, features = ["testing"] }
 redthread-testgen.workspace = true
 zip.workspace = true
 

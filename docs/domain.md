@@ -243,7 +243,9 @@ IDs are 128 bits, written the way UUIDs are. `core` has small types of its own f
 - `visible_to(board, viewer)`, also a pure function in `core`, gives the board as one person may see it. Every read goes through it. `changes` compares two of those boards, for the open pages.
 - A client gets an item as it was last checked, without what tells how it was made: which AI, whether something was a guess, positions in the log, the file or query behind a drawing, and values of runs that no public card is about. A problem without a public name comes with an empty one.
 - `core` believes that `Actor::Person` is a person signed in to the app. Only build one from a browser session, never from an MCP token.
-- Store the current board next to the op log, so loading never replays everything.
+- The current board is stored next to the op log, in `boards` and `board_records`, so loading never replays everything. One that an older format wrote is replayed from its records.
+- `service` checks what `core` can't know: that the runs and files a change names are in this campaign. A person can't name parts of a script, only algorithms can.
+- Every batch has an ID that its sender makes. The same batch sent again is done once.
 
 **The stored format**
 

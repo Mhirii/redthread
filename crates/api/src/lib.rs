@@ -1,5 +1,6 @@
 //! HTTP and live updates. Calls `service`, never `storage`.
 
+mod board;
 mod campaigns;
 mod cookies;
 mod corrections;
@@ -29,7 +30,8 @@ pub use origin::{BadPublicUrl, PublicUrl};
 pub use routes::{Access, route_list};
 pub use text::{BadTextFile, ReplacedText};
 
-/// No request to the API is bigger than this. A part of a file is read with its own limit.
+/// No request to the API is bigger than this. A part of a file and a change of a board have their
+/// own limits.
 const BODY_LIMIT: usize = 16 * 1024;
 
 #[derive(Clone)]

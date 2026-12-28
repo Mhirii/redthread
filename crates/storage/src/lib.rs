@@ -2,6 +2,7 @@
 
 mod accounts;
 mod attempts;
+mod board;
 mod campaigns;
 mod corrections;
 mod files;
@@ -21,6 +22,7 @@ use sqlx::postgres::PgPoolOptions;
 
 pub use accounts::{Account, NewAccountError};
 pub use attempts::{AttemptId, AttemptLimits};
+pub use board::OpenBoard;
 pub use bytes::Bytes;
 pub use campaigns::{CampaignRow, RunFiles, RunRow};
 pub use corrections::Corrections;

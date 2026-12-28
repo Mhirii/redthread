@@ -147,6 +147,12 @@ async fn closed_routes_show_nothing_of_another_workspace(
                     json!({ "settings": as_it_comes(), "left_out": true, "main_script": false });
                 same_as_unknown(&mut intruder, &method, path, &file, Some(&body)).await;
             }
+            ("POST", "/api/campaigns/{id}/board/changes") => {
+                let op =
+                    json!({ "type": "add_problem", "id": session, "name": "p", "place": null });
+                let body = json!({ "batch": session, "ops": [op] });
+                same_as_unknown(&mut intruder, &method, path, &campaign, Some(&body)).await;
+            }
             ("PUT", "/api/runs/{id}") => {
                 same_as_unknown(&mut intruder, &method, path, &run, Some(&about_run)).await;
             }

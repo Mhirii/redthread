@@ -46,7 +46,7 @@ impl From<RunRow> for Run {
 }
 
 impl Service {
-    async fn require_campaign_role(
+    pub(crate) async fn require_campaign_role(
         &self,
         context: &AuthContext,
         campaign: CampaignId,

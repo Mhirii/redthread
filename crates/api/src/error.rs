@@ -1,6 +1,7 @@
 use axum::Json;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use redthread_core::OpError;
 use redthread_service::{LOGIN_WINDOW, ServiceError};
 use serde::Serialize;
 use ts_rs::TS;
@@ -35,6 +36,44 @@ pub(crate) enum ErrorCode {
     TooSlow,
     FilesUnavailable,
     Internal,
+    // Why a board refused a change.
+    ItemNotFound,
+    ChangeNotAllowed,
+    EnteredByAPerson,
+    NothingToDo,
+    IdInUse,
+    WrongKind,
+    EmptyText,
+    TextTooLong,
+    ImpactTooHigh,
+    WrongLines,
+    PointOutside,
+    TooManyPoints,
+    QueryWithoutRun,
+    WrongHome,
+    NoRun,
+    LeftOutOfAnotherRun,
+    AlreadyDecided,
+    MergedIntoItself,
+    PrivateProblem,
+    PrivateWithoutOwner,
+    AddedBySomeoneElse,
+    NotVerified,
+    NotConfirmed,
+    CardsNotPublic,
+    AlreadyPublic,
+    PairNotAllowed,
+    LinkToItself,
+    DuplicateLink,
+    Circle,
+    SameRun,
+    NotInAProposal,
+    DecidesItsOwnCard,
+    IncompletePublishRequest,
+    FromTheFuture,
+    AlreadyDecidedProposal,
+    Stale,
+    UnprovenCard,
 }
 
 #[derive(Debug)]
@@ -97,6 +136,13 @@ impl IntoResponse for ApiError {
                     tracing::error!(%error, "request failed");
                     (StatusCode::SERVICE_UNAVAILABLE, ErrorCode::FilesUnavailable)
                 }
+                ServiceError::Board(error) => match refusal(*error) {
+                    Some(code) => (StatusCode::UNPROCESSABLE_ENTITY, code),
+                    None => {
+                        tracing::error!(%error, "request failed");
+                        (StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::Internal)
+                    }
+                },
                 ServiceError::Storage(_) | ServiceError::Internal(_) => {
                     tracing::error!(%error, "request failed");
                     (StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::Internal)
@@ -117,4 +163,48 @@ impl IntoResponse for ApiError {
 
 pub(crate) async fn unknown_path() -> ApiError {
     ApiError::UnknownPath
+}
+
+/// Nothing for a damaged board, which nobody can do anything about.
+fn refusal(error: OpError) -> Option<ErrorCode> {
+    Some(match error {
+        OpError::NotFound => ErrorCode::ItemNotFound,
+        OpError::NotAllowed => ErrorCode::ChangeNotAllowed,
+        OpError::EnteredByAPerson => ErrorCode::EnteredByAPerson,
+        OpError::Empty => ErrorCode::NothingToDo,
+        OpError::IdInUse => ErrorCode::IdInUse,
+        OpError::WrongKind => ErrorCode::WrongKind,
+        OpError::EmptyText => ErrorCode::EmptyText,
+        OpError::TextTooLong => ErrorCode::TextTooLong,
+        OpError::ImpactTooHigh => ErrorCode::ImpactTooHigh,
+        OpError::WrongLines => ErrorCode::WrongLines,
+        OpError::PointOutside => ErrorCode::PointOutside,
+        OpError::TooManyPoints => ErrorCode::TooManyPoints,
+        OpError::QueryWithoutRun => ErrorCode::QueryWithoutRun,
+        OpError::WrongHome => ErrorCode::WrongHome,
+        OpError::NoRun => ErrorCode::NoRun,
+        OpError::LeftOutOfAnotherRun => ErrorCode::LeftOutOfAnotherRun,
+        OpError::AlreadyDecided => ErrorCode::AlreadyDecided,
+        OpError::MergedIntoItself => ErrorCode::MergedIntoItself,
+        OpError::PrivateProblem => ErrorCode::PrivateProblem,
+        OpError::PrivateWithoutOwner => ErrorCode::PrivateWithoutOwner,
+        OpError::AddedBySomeoneElse => ErrorCode::AddedBySomeoneElse,
+        OpError::NotVerified => ErrorCode::NotVerified,
+        OpError::NotConfirmed => ErrorCode::NotConfirmed,
+        OpError::CardsNotPublic => ErrorCode::CardsNotPublic,
+        OpError::AlreadyPublic => ErrorCode::AlreadyPublic,
+        OpError::PairNotAllowed => ErrorCode::PairNotAllowed,
+        OpError::LinkToItself => ErrorCode::LinkToItself,
+        OpError::DuplicateLink => ErrorCode::DuplicateLink,
+        OpError::Circle => ErrorCode::Circle,
+        OpError::SameRun => ErrorCode::SameRun,
+        OpError::NotInAProposal => ErrorCode::NotInAProposal,
+        OpError::DecidesItsOwnCard => ErrorCode::DecidesItsOwnCard,
+        OpError::IncompletePublishRequest => ErrorCode::IncompletePublishRequest,
+        OpError::FromTheFuture => ErrorCode::FromTheFuture,
+        OpError::AlreadyDecidedProposal => ErrorCode::AlreadyDecidedProposal,
+        OpError::Stale => ErrorCode::Stale,
+        OpError::UnprovenCard => ErrorCode::UnprovenCard,
+        OpError::Damaged(_) => return None,
+    })
 }
