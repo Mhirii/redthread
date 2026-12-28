@@ -1,5 +1,5 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
-import { type RefObject, useRef } from "react";
+import { useRef } from "react";
 
 import { Button } from "./Button";
 
@@ -17,14 +17,14 @@ export type Question = {
 type Props = {
   question: Question;
   open: boolean;
-  /** Gets the focus after it. Safari doesn't focus a button that is clicked, so it can't be guessed. */
-  focusAfter: RefObject<HTMLElement | null>;
+  /** Has to move the focus. Safari doesn't focus a button that is clicked, so it can't be guessed. */
+  onClosed: () => void;
   onKeep: () => void;
   onConfirm: () => void;
 };
 
 /** Asks before something that can't be undone. */
-export function ConfirmDialog({ question, open, focusAfter, onKeep, onConfirm }: Props) {
+export function ConfirmDialog({ question, open, onClosed, onKeep, onConfirm }: Props) {
   const safest = useRef<HTMLButtonElement>(null);
   return (
     <AlertDialog.Root
@@ -39,8 +39,7 @@ export function ConfirmDialog({ question, open, focusAfter, onKeep, onConfirm }:
           <AlertDialog.Popup
             initialFocus={safest}
             finalFocus={() => {
-              // Returning it would put the focus on the first control inside it.
-              focusAfter.current?.focus();
+              onClosed();
               return false;
             }}
             className={`w-full max-w-140 rounded-l border border-border-control bg-surface-panel px-6 py-5 text-ink shadow-float ${fade}`}

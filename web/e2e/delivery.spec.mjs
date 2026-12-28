@@ -83,7 +83,8 @@ test("a missing chunk reloads the page once", async ({ page, email }) => {
 
   // The words also show for a moment just before the reload.
   await expect.poll(() => loads).toBe(2);
-  await expect(page.getByRole("alert")).toHaveText(text.broken);
+  await expect(page.getByRole("alert")).toHaveText(text.broken.what);
+  await expect(heading(page, text.broken.title)).toBeFocused();
   expect(loads).toBe(2);
   await expect(button(page, text.sessions.logOut)).toBeHidden();
   await expectAccessible(page);
@@ -140,16 +141,23 @@ test("while the app loads, a screen says so, and then admits that it is slow", a
   await expect(page.getByText(text.loading.app)).toHaveCount(0);
 });
 
-test("a page that loads quickly never shows the loading screen", async ({ page }) => {
-  await page.addInitScript((words) => {
-    globalThis.seen = false;
-    new MutationObserver(() => {
-      if (document.body?.textContent.includes(words)) globalThis.seen = true;
-    }).observe(document, { childList: true, subtree: true });
-  }, text.loading.app);
-  await page.goto("/login");
+test("the loading screen waits a moment before it shows", async ({ page }) => {
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(1000);
+  const release = await held(page, "**/assets/main-*.js");
+  await page.goto("/login", { waitUntil: "commit" });
+  const status = page.getByRole("status");
+  await expect(status).toBeAttached();
+
+  await page.clock.runFor(299);
+  await expect(status).toHaveText("");
+  await page.clock.runFor(1);
+  await expect(status).toHaveText(text.loading.app);
+
+  // It goes at once, with the clock still standing.
+  release();
   await expect(heading(page, text.login.title)).toBeVisible();
-  expect(await page.evaluate(() => globalThis.seen)).toBe(false);
+  await expect(page.getByText(text.loading.app)).toHaveCount(0);
 });
 
 test("the loading screen stands still with reduced motion", async ({ page }) => {

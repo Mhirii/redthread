@@ -4,7 +4,7 @@ import { globSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 const PALETTE =
-  "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose";
+  "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|taupe|mauve|mist|olive";
 
 const RULES = [
   ["a hex colour", /(?<![\w&/])#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\b/gi],
@@ -14,9 +14,17 @@ const RULES = [
     "an arbitrary value",
     /(?<=[\s"'`:!-])(?:[a-z][\w-]*-\[[^\]\s"'`]+\]|\[[a-z-]+:[^\]\s"'`]+\])(?=[\s"'`/!]|$)/gm,
   ],
-  ["a time of Tailwind's own", /\b(?:duration|delay)-\d+\b/g],
+  ["a written size", /(?<![\w.-])\d*\.?\d+(?:px|rem|em|pt|ch|v[hw]|dv[hw])\b/g],
+  [
+    "a colour by its name",
+    /(?<=color: ?|fill=|stroke=)["'](?:white|black|[a-z]*(?:red|blue|green|gray|grey|yellow|orange|purple|pink|brown))["']/gi,
+  ],
+  ["a time of Tailwind's own", /\b(?:(?:duration|delay)-\d+|animate-[a-z]+)\b/g],
   // Without one of our times it takes Tailwind's.
-  ["a transition without a time", /\btransition-[a-z]+\b(?!.*\bduration-\()/g],
+  [
+    "a transition without a time",
+    /(?:\btransition-[a-z]+\b|(?<=["'`][^"'`]*)(?<![\w-])transition(?=[ "'`])(?=[^"'`]*["'`]))(?!.*\bduration-\()/g,
+  ],
   [
     "a colour of Tailwind's own",
     new RegExp(`\\b[a-z-]+-(?:(?:${PALETTE})-\\d{2,3}|white|black)\\b`, "g"),
@@ -24,11 +32,9 @@ const RULES = [
 ];
 
 /** What is wrong in a source file, one line each. */
-export function untokened(source, { css = false } = {}) {
+export function untokened(source) {
   const problems = [];
   for (const [index, line] of source.split("\n").entries()) {
-    // In code, only class names and styles hold looks, and those are always inside quotes.
-    if (!css && !/["'`]/.test(line)) continue;
     for (const [what, rule] of RULES) {
       for (const [found] of line.matchAll(rule)) problems.push(`${index + 1}: ${what}, ${found}`);
     }
@@ -43,9 +49,7 @@ if (process.argv[1] === import.meta.filename) {
     exclude: (name) => ["src/generated", "src/theme"].includes(name),
   });
   const problems = files.flatMap((file) =>
-    untokened(readFileSync(path.join(root, file), "utf8"), { css: file.endsWith(".css") }).map(
-      (problem) => `${file}:${problem}`,
-    ),
+    untokened(readFileSync(path.join(root, file), "utf8")).map((problem) => `${file}:${problem}`),
   );
   if (problems.length > 0) {
     console.error(`Use a token from src/theme/ instead:\n  ${problems.join("\n  ")}`);

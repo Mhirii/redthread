@@ -84,7 +84,7 @@ export function showLoading(now: string, wait: number = LOADING_WAITS) {
   timers = [
     setTimeout(() => {
       box.className =
-        "fixed inset-0 grid content-center justify-items-center gap-6 bg-surface-board p-6 text-on-board";
+        "fixed inset-0 grid content-center justify-items-center gap-6 bg-surface-board p-6 on-board";
       box.prepend(drawing());
       words.append(paragraph(now, "title text-xl"));
     }, wait),
@@ -105,7 +105,7 @@ export function failLoading() {
   hideLoading();
   const box = document.createElement("main");
   box.className =
-    "fixed inset-0 grid content-center justify-items-center gap-6 bg-surface-board p-6 text-on-board";
+    "fixed inset-0 grid content-center justify-items-center gap-6 bg-surface-board p-6 on-board";
   const words = document.createElement("div");
   words.role = "alert";
   words.className = "grid gap-1 text-center";

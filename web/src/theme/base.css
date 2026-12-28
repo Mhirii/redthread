@@ -29,6 +29,12 @@
   font-weight: var(--weight-title);
 }
 
+/* For what stands directly on the page's background. */
+@utility on-board {
+  --focus: var(--focus-on-board);
+  color: var(--on-board);
+}
+
 /* A lighter or darker version of whatever a control stands on. */
 @utility tint-hover {
   background-color: color-mix(in srgb, currentColor 9%, transparent);

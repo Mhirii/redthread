@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 
 export function List({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <ul aria-label={label} className="flex flex-col">
+    // oxlint-disable-next-line jsx-a11y/no-redundant-roles -- without its dots, Safari takes it for no list
+    <ul role="list" aria-label={label} className="flex flex-col">
       {children}
     </ul>
   );
@@ -14,16 +15,18 @@ type Props = {
   detail?: ReactNode;
   /** What state it is in, or what can be done with it. */
   end?: ReactNode;
+  /** What went wrong with it. */
+  below?: ReactNode;
   /** It is over, and only kept to be looked at. */
   past?: boolean;
 };
 
-export function ListRow({ title, detail, end, past = false }: Props) {
+export function ListRow({ title, detail, end, below, past = false }: Props) {
   return (
     <li
       // For when what had the focus in it goes away.
       tabIndex={-1}
-      className={`flex items-center gap-3 border-t border-border-soft px-2 py-3 ${past ? "text-ink-muted" : ""}`}
+      className={`flex flex-wrap items-center gap-3 border-t border-border-soft px-2 py-3 ${past ? "text-ink-muted" : ""}`}
     >
       <div className="min-w-0 flex-1">
         <div className="font-semibold wrap-anywhere">{title}</div>
@@ -34,6 +37,7 @@ export function ListRow({ title, detail, end, past = false }: Props) {
           {typeof end === "string" ? <span className="text-sm text-ink-muted">{end}</span> : end}
         </div>
       ) : null}
+      {below ? <div className="basis-full">{below}</div> : null}
     </li>
   );
 }

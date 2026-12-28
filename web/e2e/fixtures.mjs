@@ -73,6 +73,7 @@ export const test = base.extend({
       return {
         /** 204 while the session lives, 401 once it has ended. */
         refresh: async () => (await session.post("/api/auth/refresh")).status(),
+        logOut: () => session.post("/api/auth/logout"),
       };
     });
     await Promise.all(opened.map((session) => session.dispose()));

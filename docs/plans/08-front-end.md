@@ -78,17 +78,17 @@ Ten pull requests. Each leaves a working app and can be reviewed alone. They are
 - Button, IconButton, TextField, Password, Notice, Toast, Tooltip, Progress, List, Dialog, Icon
 - Login and sessions rebuilt from them, as "Not designed yet" in `HANDOFF.md` says: one box on the login page, sessions as a List, a Dialog before revoking
 - Components read tokens and never ask which theme is on. Nothing else is built ahead for the other themes.
-- The loading screen: a stopwatch around an eye, with a line that says what is being fetched. `design/` has no drawing of it.
+- The loading screen: a stopwatch around an eye, with a line that says what is being fetched. `design/` has no drawing of it, so [this is how it looks](08-loading-screen.png).
 - Checks: contrast, accessibility and the lint rule. Sizes are printed.
 
 Done when:
 
-- [ ] Login, logging out, changing the password, and revoking one or all other sessions work as before, by keyboard alone.
-- [ ] Revoking a session asks first. Esc cancels, and focus returns to the button.
-- [ ] Every colour pair in `contrast.json` for Casebook meets its value, computed from the real token file.
-- [ ] The accessibility check finds nothing on any state of both pages.
-- [ ] A hex colour, an arbitrary size or a Tailwind default colour in a component fails `just check`.
-- [ ] The loading screen shows only when loading takes a noticeable moment, goes as soon as the page is ready, and offers a retry when loading fails.
+- [x] Login, logging out, changing the password, and revoking one or all other sessions work as before, by keyboard alone.
+- [x] Revoking a session asks first. Esc cancels, and focus returns to the button.
+- [x] Every colour pair in `contrast.json` for Casebook meets its value, computed from the real token file.
+- [x] The accessibility check finds nothing on any state of both pages.
+- [x] A hex colour, an arbitrary size or a Tailwind default colour in a component fails `just check`.
+- [x] The loading screen shows only when loading takes a noticeable moment, goes as soon as the page is ready, and offers a retry when loading fails.
 
 **Existing tests that change because the behaviour does:** `sessions.spec.mjs` and `pages.test.tsx`, since revoking now asks first and sessions are no longer a table. The browser tests run in Casebook instead of light and dark.
 
@@ -444,7 +444,18 @@ Never cut: keyboard, accessibility, undo, the marker tests, and the rule on plac
 
 ## Evidence
 
-Filled in per pull request.
+**1. Casebook, base components, login and sessions.** Checked on 2026-12-28 on macOS. Browser tests are in `web/e2e/` and run the real release binary in Chromium, Firefox and WebKit.
+
+| Criterion | How it was shown |
+|---|---|
+| Everything works as before, by keyboard alone | "logging in works with the keyboard alone", "sessions are managed with the keyboard alone" and "everything is logged out with the keyboard alone" |
+| Revoking asks first, Esc cancels, focus returns | "one session is revoked", "on a slow network the focus isn't lost after a revoke" and "the focus stays in the row when its session ends behind the dialog" |
+| Colour pairs | `scripts/contrast.test.mjs`, 135 pairs, against `web/src/theme/theme.css` |
+| Accessibility check | It runs on both pages in each state, on the error pages, on the loading screen, and on `web/gallery` with every component |
+| Colours, sizes and times outside the theme | `scripts/tokens.test.mjs`, and `web/scripts/tokens.mjs` in the lint check |
+| Loading screen | "the loading screen waits a moment before it shows", "the next page's loading screen gives way to it" and "an app that can't load says so, and loads on a second try" |
+
+If the very first script doesn't arrive, the page stays empty: it is the one that would say so, and text may only stand in the text files. It weighs 9 kB, so this is accepted.
 
 ## Noticed, not done
 

@@ -81,11 +81,15 @@ export const text = {
     done: "Password changed, and logged out everywhere else",
   },
   notFound: {
+    tab: "No page here – Redthread",
     title: "There is no page here.",
     back: "Go to your sessions",
   },
-  brokenTitle: "Something went wrong",
-  broken: "This page can't be shown.",
+  broken: {
+    tab: "Something went wrong – Redthread",
+    title: "Something went wrong",
+    what: "This page can't be shown.",
+  },
 };
 
 export function fill(line: string, values: Record<string, string>): string {

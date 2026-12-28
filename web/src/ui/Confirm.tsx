@@ -1,4 +1,4 @@
-import { type RefObject, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { ConfirmDialog, type Question } from "./ConfirmDialog";
 
@@ -9,7 +9,7 @@ type Asked = { question: Question; onConfirm: () => void; focusAfter: HTMLElemen
 export function useConfirm() {
   const [asked, setAsked] = useState<Asked | null>(null);
   const [open, setOpen] = useState(false);
-  const focus: RefObject<HTMLElement | null> = useRef(null);
+  const focus = useRef<(HTMLElement | null)[]>([]);
   return {
     ask: (
       by: HTMLElement,
@@ -17,7 +17,7 @@ export function useConfirm() {
       onConfirm: () => void,
       focusAfter: HTMLElement | null = by,
     ) => {
-      focus.current = by;
+      focus.current = [by, focusAfter];
       setAsked({ question, onConfirm, focusAfter });
       setOpen(true);
     },
@@ -26,14 +26,17 @@ export function useConfirm() {
       <ConfirmDialog
         question={asked.question}
         open={open}
-        focusAfter={focus}
+        onClosed={() => {
+          // While it was open, `by` can have gone by itself.
+          focus.current.find((element) => element?.isConnected)?.focus();
+        }}
         onKeep={() => {
           setOpen(false);
         }}
         onConfirm={() => {
           // Enter pressed twice, while it fades out.
           if (!open) return;
-          focus.current = asked.focusAfter;
+          focus.current = [asked.focusAfter];
           setOpen(false);
           asked.onConfirm();
         }}

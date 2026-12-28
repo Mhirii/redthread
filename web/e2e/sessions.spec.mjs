@@ -139,6 +139,65 @@ test("on a slow network the focus isn't lost after a revoke", async ({
   await expectAccessible(page);
 });
 
+test("a revoke that fails says so, also when another one works", async ({
+  page,
+  email,
+  elsewhere,
+}) => {
+  await elsewhere();
+  await elsewhere();
+  await logIn(page, email);
+  await expect(revokeButtons(page)).toHaveCount(2);
+  let fail;
+  const failing = new Promise((resolve) => {
+    fail = resolve;
+  });
+  // Only the first one.
+  await page.route(
+    "**/api/sessions/*/revoke",
+    async (route) => {
+      await failing;
+      await route.fulfill({ status: 500, json: { error: "internal" } });
+    },
+    { times: 1 },
+  );
+  const confirm = dialogOf(page).getByRole("button", { name: text.sessions.revoke, exact: true });
+
+  await revokeButtons(page).first().click();
+  await confirm.click();
+  await expect(dialogOf(page)).toBeHidden();
+  await revokeButtons(page).nth(1).click();
+  await confirm.click();
+  await expect(revoked(page)).toHaveCount(1);
+  fail();
+
+  await expect(rowOf(page, text.sessions.revoke).getByRole("alert")).toHaveText(
+    text.errors.internal,
+  );
+  await expect(revokeButtons(page)).toHaveCount(1);
+  await expectAccessible(page);
+});
+
+test("the focus stays in the row when its session ends behind the dialog", async ({
+  page,
+  email,
+  elsewhere,
+}) => {
+  const other = await elsewhere();
+  await logIn(page, email);
+  await revokeButtons(page).click();
+  await expect(dialogOf(page)).toBeVisible();
+
+  await other.logOut();
+  // The page looks again when someone comes back to it.
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true })),
+  );
+  await expect(page.locator("li", { hasText: text.sessions.states.revoked })).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(rowOf(page, text.sessions.states.revoked)).toBeFocused();
+});
+
 test("the sessions page says when it can't load, and loads again", async ({ page, email }) => {
   await page.route("**/api/sessions", (route) =>
     route.fulfill({ status: 500, json: { error: "internal" } }),

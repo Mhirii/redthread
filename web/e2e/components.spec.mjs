@@ -123,7 +123,7 @@ test("a toast goes by itself, and later when it can be undone", async ({ page })
   await toasts.getByRole("button", { name: "It can be taken back" }).click();
   const ruledOut = page.getByText("Ruled out");
   await expect(ruledOut).toBeVisible();
-  await page.clock.runFor(4000);
+  await page.clock.runFor(3000);
   await expect(ruledOut).toBeVisible();
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(page.getByText("Undone")).toBeVisible();

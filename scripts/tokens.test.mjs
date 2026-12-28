@@ -20,6 +20,17 @@ test("a look that isn't a token is refused", () => {
     `className="hover:text-slate-50"`,
     `className="transition-opacity duration-300"`,
     `className="delay-75"`,
+    `className="flex transition hover:p-2"`,
+    `className="animate-spin"`,
+    `className="bg-taupe-500"`,
+    `style={{ width: "37px" }}`,
+    `style={{ margin: "1.5rem" }}`,
+    `style={{ color: "white" }}`,
+    `fill="red"`,
+    // A line of a longer template string has no quotes of its own.
+    `  bg-[#fff] w-[37px]`,
+    `  text-red-500`,
+    `  padding: 13px;`,
     `className="opacity-0 transition-opacity"`,
   ]) {
     assert.ok(refused(look), look);
@@ -27,7 +38,7 @@ test("a look that isn't a token is refused", () => {
 });
 
 test("a stylesheet outside the theme can't hold a colour either", () => {
-  assert.deepEqual(untokened("  color: #fff;", { css: true }), ["1: a hex colour, #fff"]);
+  assert.deepEqual(untokened("  color: #fff;"), ["1: a hex colour, #fff"]);
 });
 
 test("tokens, conditions and ordinary code are fine", () => {

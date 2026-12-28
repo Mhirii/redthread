@@ -29,7 +29,7 @@ Each person picks one of three themes. It is saved per user, and Casebook is the
 - Casebook is built first. Clean and Detective come once most of the project works ([tasks.md](tasks.md)). A light version comes later still.
 - **The detective idea lives on the board.** Other pages only take its typefaces and colours.
 - **One set of components, with tokens per theme.** A component never asks which theme is on. Only cards, evidence files and the thread have rules per theme. The PixiJS canvas and the charts read the same tokens.
-- No colour, size, corner, shadow, duration or typeface is written directly in a component. [theme.css](../design/theme.css) holds all tokens and their values, until task 8 moves it to `web/src/theme/`.
+- No colour, size, corner, shadow, duration or typeface is written directly in a component. [theme.css](../web/src/theme/theme.css) holds the tokens and Casebook's values. Those of Clean and Detective wait in [design/theme.css](../design/theme.css) until they are built.
 - Spacing keeps Tailwind's scale, where 1 is 4 px. `STYLE.md` names the same steps in pixels.
 - Tables, forms, numbers and errors stay in a plain readable font, buttons look like buttons, and contrast meets WCAG AA. Handwriting fonts are for titles and short labels only.
 - The report on screen follows the theme. [Exports](report.md#export) always use the team's style.
@@ -45,6 +45,9 @@ Motion shows what changed or where something went. The more often something happ
 | `speed-slow` | Things that move on the board |
 | `speed-thread` | The thread being drawn |
 | `speed-loop` | Signs of waiting, such as the moving line on a card that an AI is reading |
+| `speed-wait` | How long something takes before it shows that it is waiting |
+| `speed-spin` | One turn of the spinner in a button |
+| `speed-sweep` | One turn of the stopwatch on the loading screen |
 
 - Animations never block input. The action happens at once and the animation follows it.
 - The only milestone animation is the red thread drawing itself. Any click or key skips it, and it never replays by itself.
