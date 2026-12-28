@@ -101,6 +101,10 @@ export function ReviewBar({ campaign, asked, at, all, showButton, ...props }: Pr
           <div ref={showButton}>
             <Button
               look="main"
+              onMouseDown={(event) => {
+                // In Safari it would also take the focus from the board.
+                if (event.detail > 1) event.preventDefault();
+              }}
               onClick={({ detail: clicks }) => {
                 // The rest of a double click on the one before.
                 if (clicks <= 1) onDecide(true);
