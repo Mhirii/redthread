@@ -26,7 +26,11 @@ export function Choice({ label, options, chosen, onChoose }: Props) {
         <Toggle
           key={value}
           value={value}
-          className="min-h-(--control-s) max-w-60 flex-none cursor-pointer truncate rounded-m px-3 text-on-bar-muted transition-colors duration-(--speed-fast) hover:tint-hover aria-pressed:bg-surface-selected aria-pressed:font-semibold aria-pressed:text-on-selected"
+          // Chrome leaves one that is half in view where it is.
+          onFocus={(event) => {
+            event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+          }}
+          className="min-h-(--control-s) max-w-50 flex-none cursor-pointer truncate rounded-m px-3 text-on-bar-muted transition-colors duration-(--speed-fast) hover:tint-hover aria-pressed:bg-surface-selected aria-pressed:font-semibold aria-pressed:text-on-selected"
         >
           {name}
         </Toggle>

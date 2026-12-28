@@ -26,7 +26,7 @@ export function Bar() {
   const [words, setWords] = useState("");
   const [went, setWent] = useState("");
   return (
-    <div className="grid gap-2">
+    <div className="grid grid-cols-1 gap-2">
       <TopBar
         title="A campaign with a name that is far too long for the bar"
         tab="Components"
