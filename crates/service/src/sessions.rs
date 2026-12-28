@@ -1,5 +1,5 @@
 use jiff::Timestamp;
-use redthread_core::SessionId;
+use redthread_core::{SessionId, Theme};
 
 use crate::password::check_strength;
 use crate::{AuthContext, Result, Service, ServiceError};
@@ -17,9 +17,20 @@ pub struct Session {
 }
 
 impl Service {
-    pub async fn email(&self, context: &AuthContext) -> Result<String> {
-        let account = self.store.account(context.user()).await?;
-        Ok(account.ok_or(ServiceError::NotLoggedIn)?.0)
+    /// The email of whoever is asking, and how Redthread looks for them.
+    pub async fn me(&self, context: &AuthContext) -> Result<(String, Theme)> {
+        let person = self.store.person(context.user()).await?;
+        person.ok_or(ServiceError::NotLoggedIn)
+    }
+
+    pub async fn choose_theme(&self, context: &AuthContext, theme: Theme) -> Result<()> {
+        // It is how a person sees Redthread, so an agent has no say in it.
+        context.session()?;
+        if self.store.set_theme(context.user(), theme).await? {
+            Ok(())
+        } else {
+            Err(ServiceError::NotLoggedIn)
+        }
     }
 
     /// Everything logged in as this user, ended sessions included until they are cleaned up.

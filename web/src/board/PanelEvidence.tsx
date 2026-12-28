@@ -12,7 +12,7 @@ import { useBackend } from "./backend";
 import { Clock } from "./Clock";
 import type { Detail, FileLook, Neighbour } from "./detail";
 import { EvidenceFile, FileSide } from "./EvidenceFile";
-import { numeral } from "./numeral";
+import { useNumeral } from "./numeral";
 
 const words = text.board.panel;
 const number = new Intl.NumberFormat(LOCALE);
@@ -104,6 +104,7 @@ type FilesProps = {
 };
 
 function Files({ files, shown, onShow, edit }: FilesProps) {
+  const numeral = useNumeral();
   const at = Math.max(
     0,
     files.findIndex(({ id }) => id === shown),

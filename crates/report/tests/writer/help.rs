@@ -298,7 +298,7 @@ fn sign(of: ElementId, measure: Measure, normal: Amount, worst: Amount) -> Sign 
     }
 }
 
-fn result(from: i64, failures: u64) -> AnalysisResult {
+pub fn result(from: i64, failures: u64) -> AnalysisResult {
     use SampleKind::{Request, UserAction};
     let named = |id, names: &[&str]| NamedElement {
         id,

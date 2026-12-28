@@ -24,7 +24,7 @@ use crate::files::{
     RunWithFiles,
 };
 use crate::handlers::{
-    ChangePassword, LoginRequest, Me, Session, SessionKind, SessionState, Workspace,
+    ChangePassword, ChooseTheme, LoginRequest, Me, Session, SessionKind, SessionState, Workspace,
 };
 use crate::reports::{
     FileRun, HiddenPart, LimitWithoutCause, ReportCell, ReportChoices, ReportLines, ReportPage,
@@ -63,6 +63,7 @@ fn files() -> Vec<(String, String)> {
         file::<Changed>(),
         file::<ChangePassword>(),
         file::<ChooseLabel>(),
+        file::<ChooseTheme>(),
         file::<DescribeRun>(),
         file::<LimitWithoutCause>(),
         file::<ListedRun>(),

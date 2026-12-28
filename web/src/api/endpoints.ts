@@ -10,6 +10,7 @@ import type { ChangeBoard } from "../generated/ChangeBoard";
 import type { Changed } from "../generated/Changed";
 import type { ChangePassword } from "../generated/ChangePassword";
 import type { ChooseLabel } from "../generated/ChooseLabel";
+import type { ChooseTheme } from "../generated/ChooseTheme";
 import type { CreatedToken } from "../generated/CreatedToken";
 import type { DescribeRun } from "../generated/DescribeRun";
 import type { FileSettings } from "../generated/FileSettings";
@@ -80,6 +81,8 @@ export function createApi(client: Client) {
     /** Costs next to nothing, and renews the login when it has expired. */
     checkLogin: () => client("GET", "/api/me"),
     me: async () => read<Me>(await client("GET", "/api/me")),
+    chooseTheme: (theme: Me["theme"]) =>
+      client("PUT", "/api/me/theme", { theme } satisfies ChooseTheme),
     sessions: async () => read<Session[]>(await client("GET", "/api/sessions")),
     revokeSession: (id: string) => client("POST", `/api/sessions/${of(id)}/revoke`),
     revokeOtherSessions: () => client("POST", "/api/sessions/revoke-others"),

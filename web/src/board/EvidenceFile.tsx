@@ -9,7 +9,7 @@ import { Busy } from "../ui/Progress";
 import { useBackend, useReading } from "./backend";
 import type { FileLook } from "./detail";
 import { Drawing, leftOut } from "./Drawing";
-import { numeral } from "./numeral";
+import { useNumeral } from "./numeral";
 import { Strokes } from "./Sketch";
 
 const words = text.board.panel.files;
@@ -130,6 +130,7 @@ type Props = {
 
 /** One file, with what it shows. */
 export function EvidenceFile({ file, number, small = false }: Props) {
+  const numeral = useNumeral();
   const { parts } = useBackend();
   return (
     <>

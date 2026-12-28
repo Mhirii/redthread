@@ -1,3 +1,7 @@
+import { useStore } from "zustand";
+
+import { themeStore } from "../state/theme";
+
 const PARTS = [
   ["X", 10],
   ["IX", 9],
@@ -6,8 +10,7 @@ const PARTS = [
   ["I", 1],
 ] as const;
 
-/** A file's number, as "VIII". */
-export function numeral(number: number): string {
+function roman(number: number): string {
   let left = number;
   let result = "";
   for (const [letters, worth] of PARTS) {
@@ -17,4 +20,9 @@ export function numeral(number: number): string {
     }
   }
   return result;
+}
+
+/** Writes the number of a file: as "VIII", or as "8" where the board has no decoration. */
+export function useNumeral(): (number: number) => string {
+  return useStore(themeStore, ({ theme }) => (theme === "clean" ? String : roman));
 }

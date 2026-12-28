@@ -9,6 +9,7 @@ mod file;
 mod reading;
 mod script;
 mod script_results;
+mod theme;
 mod time;
 #[cfg(test)]
 #[path = "../typescript.rs"]
@@ -44,4 +45,5 @@ pub use script_results::{
     ScriptProblemKind, ScriptRefusal, ScriptResults, UnmatchedLabel, UnmatchedReason,
     WithoutSource,
 };
+pub use theme::{Theme, UnknownTheme};
 pub use time::{EndBeforeStart, Millis, TimeWindow, Timestamp};

@@ -1,7 +1,9 @@
 /* Ties the threads and links to what React knows. */
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { useStore } from "zustand";
 
 import { isLow, useEffects } from "../state/effects";
+import { themeStore } from "../state/theme";
 import type { Hangs } from "./hanging";
 import type { Scene, Wires } from "./wires";
 
@@ -10,12 +12,17 @@ export function useWires(wires: Wires, scene: Scene) {
   const host = useRef<HTMLDivElement>(null);
   const low = useEffects(isLow);
   const calm = useEffects((state) => state.calm);
+  const theme = useStore(themeStore, (state) => state.theme);
+  const plain = theme === "clean";
+  useLayoutEffect(() => {
+    wires.pinless(plain);
+  }, [wires, plain]);
   useLayoutEffect(() => {
     wires.set(scene);
   }, [wires, scene]);
   useEffect(() => {
     const place = host.current;
-    if (low || !place) return undefined;
+    if (low || plain || !place) return undefined;
     const { foundSlow, foundUnable } = useEffects.getState();
     let gone = false;
     let hangs: Hangs | null = null;
@@ -37,6 +44,7 @@ export function useWires(wires: Wires, scene: Scene) {
       wires.hangOn(null);
       hangs?.destroy();
     };
-  }, [wires, low, calm]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- the canvas keeps the colours of the theme it was made in
+  }, [wires, low, calm, plain, theme]);
   return { host, low };
 }

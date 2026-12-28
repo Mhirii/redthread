@@ -46,6 +46,11 @@
   font-weight: var(--weight-title);
 }
 
+/* What the board lies on. */
+@utility board-ground {
+  background: var(--board-ground);
+}
+
 /* For what stands directly on the page's background. */
 @utility on-board {
   --focus: var(--focus-on-board);

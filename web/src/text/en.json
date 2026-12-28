@@ -1361,6 +1361,15 @@
       }
     }
   },
+  "theme": {
+    "title": "Theme",
+    "intro": "How Redthread looks for you, on every computer.",
+    "names": {
+      "casebook": "Casebook",
+      "clean": "Clean",
+      "detective": "Detective"
+    }
+  },
   "password": {
     "title": "Change password",
     "current": "Current password",
