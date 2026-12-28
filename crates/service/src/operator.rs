@@ -2,7 +2,7 @@
 //! ever holds a [`Service`](crate::Service), so no route can reach these.
 
 use jiff::SignedDuration;
-use redthread_core::{Role, UserId, WorkspaceId};
+use redthread_core::{Role, UserId, WorkspaceId, clean_name};
 use redthread_storage::queue::Jobs;
 use redthread_storage::{NewAccountError, StorageError, Store, WorkspaceError};
 
@@ -16,6 +16,8 @@ pub enum OperatorError {
     UnknownUser,
     #[error("there is no workspace with this name")]
     UnknownWorkspace,
+    #[error("there is no project with this name in this workspace")]
+    UnknownProject,
     #[error("this isn't an email address")]
     NotAnEmail,
     #[error("a workspace needs a name")]
@@ -70,12 +72,30 @@ impl Operator {
 
     pub async fn set_role(&self, email: &str, workspace: &str, role: Role) -> Result<()> {
         let user = self.user(email).await?;
-        let workspace = self
-            .store
-            .workspace_by_name(workspace.trim())
-            .await?
-            .ok_or(OperatorError::UnknownWorkspace)?;
+        let workspace = self.workspace(workspace).await?;
         Ok(self.store.set_role(workspace, user, role).await?)
+    }
+
+    /// Next to the role on the workspace, if there is one. The higher one counts.
+    pub async fn set_project_role(
+        &self,
+        email: &str,
+        workspace: &str,
+        project: &str,
+        role: Role,
+    ) -> Result<()> {
+        let user = self.user(email).await?;
+        let workspace = self.workspace(workspace).await?;
+        let project = clean_name(project).map_err(|_| OperatorError::UnknownProject)?;
+        if self
+            .store
+            .set_project_role(workspace, project, user, role)
+            .await?
+        {
+            Ok(())
+        } else {
+            Err(OperatorError::UnknownProject)
+        }
     }
 
     /// Also revokes every session of this user.
@@ -85,6 +105,13 @@ impl Operator {
         let hash = self.hasher.hash(password).await?;
         self.store.replace_password(user, &hash, None, None).await?;
         Ok(())
+    }
+
+    async fn workspace(&self, name: &str) -> Result<WorkspaceId> {
+        self.store
+            .workspace_by_name(name.trim())
+            .await?
+            .ok_or(OperatorError::UnknownWorkspace)
     }
 
     async fn user(&self, email: &str) -> Result<UserId> {

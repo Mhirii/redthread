@@ -113,11 +113,14 @@ pub enum WorkspaceCommand {
 pub enum UserCommand {
     /// Add someone. They can log in, but see nothing until they have a role.
     Add { email: String },
-    /// Give someone a role in a workspace: view, edit or admin.
+    /// Give someone a role in a workspace, or in one project of it: view, edit or admin.
     SetRole {
         email: String,
         workspace: String,
         role: Role,
+        /// Only for this project. Without a role on the workspace, they see nothing else in it.
+        #[arg(long)]
+        project: Option<String>,
     },
     /// Set a new password and log the person out everywhere.
     ResetPassword { email: String },

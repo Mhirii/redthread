@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 use ts_rs::{Config, TS};
 
+use crate::campaigns::{Campaign, DescribeRun, NewName, Project, ProjectWorkspace, Run};
 use crate::error::{ErrorBody, ErrorCode};
 use crate::handlers::{
     ChangePassword, LoginRequest, Me, Session, SessionKind, SessionState, Workspace,
@@ -21,11 +22,17 @@ fn file<T: TS + 'static>() -> (String, String) {
 
 fn files() -> Vec<(String, String)> {
     vec![
+        file::<Campaign>(),
         file::<ChangePassword>(),
+        file::<DescribeRun>(),
         file::<ErrorBody>(),
         file::<ErrorCode>(),
         file::<LoginRequest>(),
         file::<Me>(),
+        file::<NewName>(),
+        file::<Project>(),
+        file::<ProjectWorkspace>(),
+        file::<Run>(),
         file::<Session>(),
         file::<SessionKind>(),
         file::<SessionState>(),

@@ -42,9 +42,17 @@ pub async fn user(command: UserCommand) -> Result<()> {
             email,
             workspace,
             role,
+            project,
         } => {
             let operator = operator().await?;
-            operator.set_role(&email, &workspace, role).await?;
+            match project {
+                Some(project) => {
+                    operator
+                        .set_project_role(&email, &workspace, &project, role)
+                        .await?;
+                }
+                None => operator.set_role(&email, &workspace, role).await?,
+            }
             println!("Role set.");
         }
         UserCommand::ResetPassword { email } => {

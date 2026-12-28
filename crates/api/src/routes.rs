@@ -9,7 +9,7 @@ use axum_extra::extract::CookieJar;
 use redthread_service::Health;
 
 use crate::error::ApiError;
-use crate::{AppState, cookies, frontend, handlers};
+use crate::{AppState, campaigns, cookies, frontend, handlers};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Access {
@@ -75,6 +75,35 @@ pub(crate) fn routes() -> Vec<Route<AppState>> {
             "/api/workspaces/{id}",
             get(handlers::workspace),
         ),
+        closed(
+            Method::POST,
+            "/api/workspaces/{id}/projects",
+            post(campaigns::create_project),
+        ),
+        closed(Method::GET, "/api/projects", get(campaigns::projects)),
+        closed(Method::GET, "/api/projects/{id}", get(campaigns::project)),
+        closed(
+            Method::GET,
+            "/api/projects/{id}/campaigns",
+            get(campaigns::campaigns),
+        ),
+        closed(
+            Method::POST,
+            "/api/projects/{id}/campaigns",
+            post(campaigns::create_campaign),
+        ),
+        closed(Method::GET, "/api/campaigns/{id}", get(campaigns::campaign)),
+        closed(
+            Method::GET,
+            "/api/campaigns/{id}/runs",
+            get(campaigns::runs),
+        ),
+        closed(
+            Method::POST,
+            "/api/campaigns/{id}/runs",
+            post(campaigns::create_run),
+        ),
+        closed(Method::PUT, "/api/runs/{id}", put(campaigns::describe_run)),
     ]);
     routes
 }

@@ -4,18 +4,23 @@
 //! login, refresh, the [`Operator`]'s commands and the jobs.
 
 mod auth;
+mod campaigns;
 mod label;
 mod operator;
 mod password;
+mod projects;
 mod sessions;
 mod token;
 mod workspaces;
 
+use redthread_core::BadName;
 use redthread_storage::{StorageError, Store};
 
 pub use auth::{AuthContext, LOGIN_WINDOW, Login, Tokens};
+pub use campaigns::{Campaign, Run};
 pub use operator::{CleanUpJobs, Operator, OperatorError};
 pub use password::{MIN_PASSWORD_LENGTH, WeakPassword};
+pub use projects::Project;
 pub use sessions::Session;
 pub use token::{ACCESS_LIFETIME, JwtKey, REFRESH_LIFETIME, ShortKey};
 pub use workspaces::Workspace;
@@ -38,6 +43,10 @@ pub enum ServiceError {
     WrongPassword,
     #[error(transparent)]
     WeakPassword(#[from] WeakPassword),
+    #[error(transparent)]
+    BadName(#[from] BadName),
+    #[error("this name is taken")]
+    NameTaken,
     #[error(transparent)]
     Storage(#[from] StorageError),
     #[error("{0}")]

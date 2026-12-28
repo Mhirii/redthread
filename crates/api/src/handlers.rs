@@ -15,17 +15,17 @@ use crate::error::ApiError;
 use crate::origin::client_address;
 use crate::{AppState, cookies};
 
-type Result<T> = std::result::Result<T, ApiError>;
-type Body<T> = std::result::Result<Json<T>, JsonRejection>;
+pub(crate) type Result<T> = std::result::Result<T, ApiError>;
+pub(crate) type Body<T> = std::result::Result<Json<T>, JsonRejection>;
 
-fn read<T>(body: Body<T>) -> Result<T> {
+pub(crate) fn read<T>(body: Body<T>) -> Result<T> {
     // The reason can quote the body, so it is dropped.
     body.map(|Json(body)| body)
         .map_err(|_| ApiError::BadRequest)
 }
 
 /// An ID that isn't one gets the same answer as an unknown one.
-fn id<T: std::str::FromStr>(text: &str) -> Result<T> {
+pub(crate) fn id<T: std::str::FromStr>(text: &str) -> Result<T> {
     text.parse()
         .map_err(|_| ApiError::Service(ServiceError::NotFound))
 }

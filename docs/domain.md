@@ -16,7 +16,9 @@ Workspace
 - The baseline is the reference for comparing the other runs.
 - **Each run keeps its own JMX**, because scripts change during a campaign. Identical files are stored once. If two runs being compared have different JMX files, the comparison says so. In v1, the difference becomes a Change card, and renamed labels can be mapped to each other.
 - **A run can hold several JTLs and logs**, for distributed tests. Each file records which injector it came from and a clock offset, zero by default. Measuring and correcting the offset waits for v1.
-- Roles are view, edit and admin, granted on a workspace or a project. v0 stores the role and checks it in the service layer; the management UI can wait.
+- **A run has a number in its campaign**, given once and never again. Its name and type can come later, because files can be dropped before anyone says what the run is.
+- A project's name is unique in its workspace.
+- Roles are view, edit and admin, granted on a workspace or a project. **Someone with both gets the higher one.** A role on a project alone shows that project and nothing else: not the workspace, not even its name. Creating projects, campaigns and runs takes edit. v0 stores the role and checks it in the service layer; the management UI can wait.
 - Every table holding workspace data carries `workspace_id`, so a workspace can become a tenant later.
 
 ## Visibility
@@ -71,6 +73,7 @@ The AI gives this in the chat and files it as a request. The engineer publishes 
 - History and live updates skip hidden changes. Viewers get their own position numbers, so there are no gaps to notice.
 - A viewer asking for a hidden item gets the same "not found" as for one that never existed.
 - Red threads are drawn per person from the items they can see. If a step is hidden, the thread runs between the visible ones.
+- Until publishing exists (task 9), a viewer sees the names of projects and campaigns only. No run, not even its number or how many there are, because a run's name can already give something away.
 - Viewers get no raw files, SQL or run-wide data, only what is on public cards. Otherwise they could find a hidden problem in the data itself.
 
 ## Undo and redo

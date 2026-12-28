@@ -1,5 +1,6 @@
 //! HTTP and live updates. Calls `service`, never `storage`.
 
+mod campaigns;
 mod cookies;
 mod error;
 mod frontend;

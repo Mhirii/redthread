@@ -23,6 +23,8 @@ pub(crate) enum ErrorCode {
     Forbidden,
     WrongPassword,
     WeakPassword,
+    BadName,
+    NameTaken,
     Internal,
 }
 
@@ -62,6 +64,8 @@ impl IntoResponse for ApiError {
                 ServiceError::WeakPassword(_) => {
                     (StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::WeakPassword)
                 }
+                ServiceError::BadName(_) => (StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::BadName),
+                ServiceError::NameTaken => (StatusCode::CONFLICT, ErrorCode::NameTaken),
                 ServiceError::Storage(_) | ServiceError::Internal(_) => {
                     tracing::error!(%error, "request failed");
                     (StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::Internal)

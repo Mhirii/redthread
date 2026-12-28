@@ -124,7 +124,7 @@ Built first, so no feature is written without it and patched later.
   - If an already replaced refresh token is used again, treat it as stolen and revoke that session. The previous token keeps working for 10 seconds, so two browser tabs refreshing at once don't trigger it. The row only knows the last two tokens, so any other secret counts as an old one: knowing a session ID is enough to end that session, but never to get in.
   - **Cleanup:** an hourly worker job deletes sessions that expired or were revoked longer ago than the retention period. The default is 90 days, set in config. Index the columns it filters on.
   - Users only see their own sessions. When someone leaves, resetting their password revokes all their sessions and keeps them out.
-- No open sign-up. In v0, people are managed with commands on the server: `workspace create`, `user add`, `user set-role` and `user reset-password`. A page comes with role management.
+- No open sign-up. In v0, people are managed with commands on the server: `workspace create`, `user add`, `user set-role` and `user reset-password`. `user set-role --project` gives a role on one project only. A page comes with role management.
 - **HTTPS** is handled by the operator's own proxy, whose address goes in config so that rate limits see the real client. Plain HTTP only works on `localhost`, unless a setting allows it. Cookies are `Secure` when the public address is HTTPS.
 - Password reset by email, SSO and two-factor wait.
 

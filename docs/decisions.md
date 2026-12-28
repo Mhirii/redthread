@@ -33,6 +33,10 @@ One line per decision, and why. Read this before proposing an alternative. To ch
 | Detection always uses the default method | Changing how numbers are shown must not change what is found |
 | No AI scan of uploads | Costs money, sends potentially sensitive files to a model, and still misses things |
 | Ask the user only when the answer changes the result | People hate being interrogated |
+| Creating projects, campaigns and runs takes edit, not admin | Whoever runs the tests sets up the campaign |
+| Someone with a role on the workspace and on the project gets the higher one | A role on a project adds access. It never takes any away. |
+| Until publishing exists, a viewer sees no run at all | A name like "Retest after the crash" already says too much |
+| A run starts as a number, its name and type can come later | Files can be dropped at once |
 
 ## Front end, board and report
 
@@ -89,6 +93,7 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | Decision | Why |
 |---|---|
 | People are managed by commands on the server in v0, not in the app | No extra page, routes or second kind of admin. The catch: adding a colleague takes access to the server. |
+| Installation leaves task 6 for a row of its own, and Parquet in S3 goes to task 10 | Nothing needs either sooner, and task 6 was too big |
 | `just check` needs Docker | Login is tested on a real Postgres |
 | A written and approved plan before any code | Keeps scope tight |
 | Heavy checks run locally, GitHub runs a short set | Limited free CI minutes |

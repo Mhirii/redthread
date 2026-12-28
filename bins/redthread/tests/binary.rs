@@ -204,6 +204,19 @@ async fn the_commands_create_an_admin_on_an_empty_database(
             "",
             "view, edit or admin",
         ),
+        (
+            &[
+                "user",
+                "set-role",
+                "ada@example.com",
+                "Team",
+                "view",
+                "--project",
+                "Checkout",
+            ],
+            "",
+            "no project",
+        ),
     ] {
         let (done, text) = manage(&database, arguments, password).await;
         assert!(!done && text.contains(reason), "{arguments:?}: {text}");
@@ -408,4 +421,38 @@ async fn telemetry_holds_no_secrets(_: PgPoolOptions, database: PgConnectOptions
         let trace = entry["span"]["trace_id"].as_str().unwrap();
         assert!(trace.len() == 32 && trace.contains(|c| c != '0'), "{line}");
     }
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_command_gives_a_role_on_one_project(_: PgPoolOptions, database: PgConnectOptions) {
+    add_ada(&database).await;
+    must(&database, &["user", "add", "bob@example.com"], PASSWORD).await;
+    let mut server = Running::start(&database, "server", &[]).await;
+    let client = &mut server.client;
+    client.log_in("ada@example.com", PASSWORD).await;
+    let team = client.get("/api/workspaces").await.json();
+    let projects = format!(
+        "/api/workspaces/{}/projects",
+        team[0]["id"].as_str().unwrap()
+    );
+    let body = serde_json::json!({ "name": "Checkout" });
+    assert_eq!(client.send("POST", &projects, Some(body)).await.status, 201);
+
+    client.log_in("bob@example.com", PASSWORD).await;
+    assert_eq!(client.get("/api/projects").await.body, "[]");
+    let command = [
+        "user",
+        "set-role",
+        "bob@example.com",
+        "Team",
+        "edit",
+        "--project",
+        "Checkout",
+    ];
+    must(&database, &command, "").await;
+    let found = client.get("/api/projects").await.json();
+    assert_eq!(found[0]["name"], "Checkout");
+    assert_eq!(found[0]["role"], "edit");
+    assert_eq!(client.get("/api/workspaces").await.body, "[]");
+    server.stop().await;
 }

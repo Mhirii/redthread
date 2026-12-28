@@ -8,6 +8,8 @@ const errors: Record<Failure, string> = {
   too_many_attempts: "Too many failed attempts. Wait 15 minutes, then try again.",
   wrong_password: "The current password is wrong.",
   weak_password: "The new password needs at least 12 characters.",
+  bad_name: "A name needs 1 to 200 characters, on one line.",
+  name_taken: "That name is already used here.",
   not_logged_in: "You are no longer logged in. Log in again.",
   forbidden: "You aren't allowed to do that.",
   not_found: "That no longer exists.",
