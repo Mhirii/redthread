@@ -165,8 +165,11 @@ test("the board works by keyboard alone", async ({ page, email }) => {
   await open(page, email, "checkout");
   await page.keyboard.press("/");
   await expect(page.getByRole("searchbox", { name: words.find })).toBeFocused();
-  await page.keyboard.press("Tab");
-  await page.keyboard.press("Tab");
+  // "For you", the AI and Reconcile stand between them.
+  for (let presses = 0; presses < 4; presses += 1) {
+    // oxlint-disable-next-line no-await-in-loop -- keys are pressed one after another
+    await page.keyboard.press("Tab");
+  }
   await expect(canvas(page)).toBeFocused();
   // It starts at the first card.
   await expect(current(page)).toHaveCount(1);

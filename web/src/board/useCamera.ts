@@ -158,9 +158,11 @@ export function useCamera(all: Box, onLook: (view: View) => void) {
     showBox: (box: Box) => {
       fly(fit(box, screen()));
     },
-    /** Close enough to read it. */
-    read: (box: Box) => {
-      fly(centreOn(middleOf(box), Math.max(ZOOM_TO_READ, now()?.zoom ?? 0), screen()));
+    /** Close enough to read it, above whatever covers that much of the bottom. */
+    read: (box: Box, covered = 0) => {
+      const { width, height } = screen();
+      const free = { width, height: Math.max(box.height, height - covered) };
+      fly(centreOn(middleOf(box), Math.max(ZOOM_TO_READ, now()?.zoom ?? 0), free));
     },
     /** Close enough to read it, with room for the card it leads to. Moves only when it has to. */
     reveal: (box: Box) => {

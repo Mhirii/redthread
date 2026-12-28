@@ -47,7 +47,7 @@ export function Toaster() {
       <Toast.Portal>
         <Toast.Viewport
           aria-label={text.toasts}
-          className="pointer-events-none fixed bottom-18 left-1/2 z-(--layer-toast) flex w-max max-w-full -translate-x-1/2 flex-col items-center gap-2 px-4"
+          className="pointer-events-none fixed toast-spot left-1/2 z-(--layer-toast) flex w-max max-w-full -translate-x-1/2 flex-col items-center gap-2 px-4"
         >
           <Toasts />
         </Toast.Viewport>

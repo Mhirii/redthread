@@ -40,7 +40,7 @@ export function Tabs<T extends string>({ label, tabs, chosen, onChoose }: Props<
         <BaseTabs.Panel
           key={value}
           value={value}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-20 focus-visible:-outline-offset-2"
+          className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-20 focus-visible:-outline-offset-2"
         >
           {content}
         </BaseTabs.Panel>

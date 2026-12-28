@@ -154,6 +154,16 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 - Every change says what happened in a toast, with Undo. Undo and redo are also keys and two buttons. Something that was shown to the client offers none.
 - A drawing is made from what the server read, in one of eight kinds. If the file doesn't have the lines, there is a sentence instead.
 
+**Suggestions, the AI and Reconcile**
+
+- The AI button says what the AI is doing. It opens a list of its jobs with their steps, what it found, and how many suggestions wait. Every job can be stopped, also while it waits in line.
+- "Review them one by one" goes from card to card, with a bar that says why. A accepts, D denies and S leaves it for later. The keys do nothing while someone types.
+- A request to show something to the client comes last. It has four parts: what they will read, why, what it means for us, and what happens if it stays hidden. No single key accepts it, and it can't be undone.
+- A suggestion about something that changed since can only be denied.
+- The card that the AI reads has a label with the current step, and a light along its top edge. In low effects the light stands still.
+- Reconcile opens beside the board. What was measured is listed as added. What changes a conclusion waits for a yes or a no, with the old and the new sentence. The same keys work there. "Accept the rest" and "Take it all back" are one step each.
+- Without an AI, Reconcile still measures. The rest waits in line.
+
 **Authorship**
 
 - A person or robot icon on each card shows who made it. An AI is always the robot, whichever one it is. No vendor logos.

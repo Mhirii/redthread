@@ -38,6 +38,7 @@ const shapes = {
   ),
   recommendation: <path d="M2.5 8.5 6.5 12.5 13.5 4" />,
   redo: <path d="M13 6.5H6a3.5 3.5 0 0 0 0 7h4M10 3.5l3 3-3 3" />,
+  right: <path d="M2.5 8h11M9.5 4l4 4-4 4" />,
   robot: (
     <>
       <rect x="3" y="5" width="10" height="8" rx="2" />
@@ -50,6 +51,7 @@ const shapes = {
       <path d="M8 9v5.5" />
     </>
   ),
+  runs: <path d="M3 13V8M6.5 13V4M10 13V7M13.5 13V2.5" />,
   symptom: <path d="M1.5 8h3l2-5 3 10 2-5h3" />,
   undo: <path d="M3 6.5h7a3.5 3.5 0 0 1 0 7H6M6 3.5l-3 3 3 3" />,
   warning: <path d="M8 2.5 14.5 13.5H1.5ZM8 6.5V10M8 11.8v.2" />,

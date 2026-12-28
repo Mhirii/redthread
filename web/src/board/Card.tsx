@@ -3,6 +3,7 @@ import "../theme/board.css";
 import { fill, text } from "../text/en";
 import { RUNS_LINE, SHORT_TITLE } from "../theme/sizes";
 import { Icon } from "../ui/Icon";
+import { Tag, type TagTone } from "../ui/Tag";
 import type { CardLook } from "./look";
 import { Seal } from "./Seal";
 
@@ -107,6 +108,9 @@ function Stack({ name, count, size }: NonNullable<CardLook["stack"]>) {
   );
 }
 
+/** What waits for a decision on it, or what the AI reads right now. */
+export type CardTag = { text: string; tone: TagTone; reading?: boolean };
+
 type Props = {
   card: CardLook;
   /** Without the files under it. Unknown until it was measured. */
@@ -115,9 +119,10 @@ type Props = {
   faded?: boolean;
   /** For what points at it. */
   id?: string;
+  tag?: CardTag | undefined;
 };
 
-export function Card({ card, height, current = false, faded = false, id }: Props) {
+export function Card({ card, height, current = false, faded = false, id, tag }: Props) {
   const { kind, state, title, body, when, value, runsLine, stack, author } = card;
   const sealed = kind === "root_cause" && state === "confirmed";
   // At the bottom when there is one with room for it.
@@ -127,7 +132,7 @@ export function Card({ card, height, current = false, faded = false, id }: Props
     <article
       id={id}
       aria-roledescription={words.card.type}
-      aria-label={card.sentence}
+      aria-label={tag ? `${card.sentence} ${tag.text}.` : card.sentence}
       className="card"
       data-kind={kind}
       data-state={state}
@@ -135,6 +140,12 @@ export function Card({ card, height, current = false, faded = false, id }: Props
       data-faded={faded || undefined}
       style={height === undefined ? undefined : { height }}
     >
+      {tag?.reading ? <span className="card-reading" /> : null}
+      {tag ? (
+        <Tag tone={tag.tone} reading={tag.reading}>
+          {tag.text}
+        </Tag>
+      ) : null}
       <div className="card-top">
         <span className="card-kind">
           <Icon name={kind} />

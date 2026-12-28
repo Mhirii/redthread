@@ -7,7 +7,7 @@ import { text } from "../text/en";
 import { LIFTED } from "../theme/sizes";
 import { Icon } from "../ui/Icon";
 import type { Box } from "./arrange";
-import { Card } from "./Card";
+import { Card, type CardTag } from "./Card";
 import type { Placed } from "./layout";
 import type { CardLook } from "./look";
 import { Problem } from "./Problem";
@@ -23,6 +23,9 @@ export type BoardNode = CardNode | ProblemNode;
 /** Kept out of the nodes, so that typing in the search field doesn't make them all anew. */
 export const FadedCards = createContext<ReadonlySet<string>>(new Set());
 
+/** Kept out of the nodes too: what the AI reads changes every second. */
+export const CardTags = createContext<ReadonlyMap<string, CardTag>>(new Map());
+
 /** Opens the form to rename or merge one. */
 export const EditProblem = createContext<(problem: string) => void>(() => {});
 
@@ -31,6 +34,7 @@ export const cardElementId = (id: string) => `card-${id}`;
 function CardSpot({ id, data }: NodeProps<CardNode>) {
   const current = useBoardState((state) => state.current === id);
   const faded = use(FadedCards).has(id);
+  const tag = use(CardTags).get(id);
   const { card, height, inProblem, problemHeight } = data;
   const spotElement = useRef<HTMLDivElement>(null);
   // The board points at the current card, and only while it is drawn.
@@ -50,7 +54,14 @@ function CardSpot({ id, data }: NodeProps<CardNode>) {
   };
   return (
     <div ref={spotElement} data-card={id} className="card-spot" style={spot}>
-      <Card card={card} height={height} current={current} faded={faded} id={cardElementId(id)} />
+      <Card
+        card={card}
+        height={height}
+        current={current}
+        faded={faded}
+        id={cardElementId(id)}
+        tag={tag}
+      />
       {card.state === "suggested" ? null : <span aria-hidden="true" className="link-dot" />}
     </div>
   );

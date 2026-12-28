@@ -1,17 +1,17 @@
-const tones = {
-  plain: "bg-on-board",
-  good: "bg-good",
-  look: "bg-symptom",
-  news: "bg-info",
-} as const;
+import { Icon } from "./Icon";
 
-/** A label on the corner of a card, while something about it is under review. */
-export function Tag({ tone = "plain", children }: { tone?: keyof typeof tones; children: string }) {
-  return (
-    <span
-      className={`absolute -top-3 right-3 rounded-full px-2 py-0.5 text-sm font-semibold text-on-tag shadow-card ${tones[tone]}`}
-    >
-      {children}
-    </span>
-  );
-}
+export type TagTone = "plain" | "good" | "look" | "news";
+type Props = {
+  tone: TagTone;
+  /** The AI is on it right now. */
+  reading?: boolean | undefined;
+  children: string;
+};
+
+/** A label on the edge of a card, while something about it is under review. */
+export const Tag = ({ tone, reading, children }: Props) => (
+  <span className="card-tag" data-tone={tone}>
+    {reading ? <Icon name="robot" size={13} /> : null}
+    <span>{children}</span>
+  </span>
+);

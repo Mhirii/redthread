@@ -19,6 +19,18 @@
     }
   }
 
+  .review-bar {
+    width: min(620px, 100% - 24px);
+    /* A card fits above it. */
+    max-height: calc(100% - 300px);
+    animation: review-in var(--speed-base) var(--ease-out);
+  }
+  @keyframes review-in {
+    from {
+      opacity: 0;
+    }
+  }
+
   /* The colour of a kind of card. */
   [data-kind-colour="symptom"] {
     --kind: var(--symptom);
