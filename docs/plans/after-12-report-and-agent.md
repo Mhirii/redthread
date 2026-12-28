@@ -54,24 +54,24 @@ Someone who has to deliver a performance report writes it, corrects it and downl
 
 **In:** "Write report" on the real board, and `/campaigns/{id}/report` with the look of the demo: summary, how we tested, findings and recommendations as sentences, with their evidence and the limits without a cause beside them. The download button of today stands on it. The route of part 2 gets what the page needs for this. **Out:** charts, tables, editing, the client's version, slides, PowerPoint and PDF. **Files:** `reports.rs` in `service` and `api`, a new file in `web/src/routes/`, `web/src/report/`, `web/src/api/`, the button on the board's route, `en.json`, a new `web/e2e/report-page.spec.mjs`. **Done when the new browser test shows, on the login cascade:**
 
-- [ ] "Write report" on the board opens a page with the login as a finding.
-- [ ] Pressing the sentence of that finding shows its evidence beside it.
+- [x] "Write report" on the board opens a page with the login as a finding.
+- [x] Pressing the sentence of that finding shows its evidence beside it.
 
 ### 4. Numbers on the page
 
 **In:** the chart and the table of each run and scenario, the three numbers under the title, and the outline. **Out:** a before and after of the fixes. Each run is compared with the baseline, as in the file. **Files:** `reports.rs` in `service` and `api`, `crates/report/`, `web/src/report/` (`Results.tsx`, `Outline.tsx`), `web/src/api/`, `web/e2e/report-page.spec.mjs`. **Done when the browser test shows:**
 
-- [ ] The table of a run has the same values as the downloaded file.
-- [ ] Each run has a chart with its response times.
-- [ ] The accessibility check finds nothing on the page.
+- [x] The table of a run has the same values as the downloaded file.
+- [x] Each run has a chart with its response times.
+- [x] The accessibility check finds nothing on the page.
 
 ### 5. Editing on the page
 
 **In:** changing a sentence, "Back to the written text", "Still true", the marks, and "Update" when there is something new. **Out:** "Shorter and simpler" (task 21). **Files:** `web/src/report/`, `web/src/api/`, `en.json`, `web/e2e/report-page.spec.mjs`. **Done when the browser test shows:**
 
-- [ ] An edited sentence is still there after a reload and after "Update".
-- [ ] After a card's measured value changes, its sentence is marked, and "Still true" takes the mark away.
-- [ ] After a second run, the page offers "Update", and the update adds that run.
+- [x] An edited sentence is still there after a reload and after "Update".
+- [x] After a card's measured value changes, its sentence is marked, and "Still true" takes the mark away.
+- [x] After a second run, the page offers "Update", and the update adds that run.
 
 ### 6. Client's text
 
