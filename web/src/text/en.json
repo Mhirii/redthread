@@ -12,6 +12,7 @@
     "bad_part": "The file changed while it was being sent. Upload it again.",
     "part_busy": "This part of the file is already being sent. Try again in a moment.",
     "parts_missing": "The file isn't completely uploaded yet.",
+    "unknown_timezone": "That timezone isn't known.",
     "too_slow": "The connection stopped sending. Try again.",
     "files_unavailable": "The file storage can't be reached. Try again in a moment.",
     "not_logged_in": "You are no longer logged in. Log in again.",

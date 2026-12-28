@@ -1,8 +1,11 @@
 use jiff::SignedDuration;
-use redthread_core::{FileId, FileKind, FileState, ProjectId, RunId, UserId};
+use redthread_core::{
+    FileId, FileKind, FileState, ProjectId, ReadOutcome, ReadSettings, ReadingState, RunId, UserId,
+};
+use sqlx::types::Json;
 use uuid::Uuid;
 
-use crate::{Result, StorageError, Store};
+use crate::{ReadingId, Result, StorageError, Store, queue};
 
 #[derive(Debug)]
 pub struct NewFile<'a> {
@@ -14,6 +17,7 @@ pub struct NewFile<'a> {
     pub injector: Option<&'a str>,
     pub object_key: &'a str,
     pub upload_id: &'a str,
+    pub settings: &'a ReadSettings,
 }
 
 #[derive(Debug)]
@@ -30,6 +34,12 @@ pub struct FileRow {
     pub upload_id: String,
     /// The numbers of the parts that arrived, in order. Empty once the file is complete.
     pub parts: Vec<u32>,
+    /// Only means something once the file is complete.
+    pub reading: ReadingState,
+    pub bytes_read: u64,
+    pub settings: ReadSettings,
+    pub left_out: bool,
+    pub outcome: Option<ReadOutcome>,
 }
 
 /// An upload nobody continued, whose data can go.
@@ -53,9 +63,14 @@ struct Row {
     object_key: String,
     upload_id: String,
     parts: Vec<i32>,
+    reading: String,
+    bytes_read: i64,
+    read_settings: Json<ReadSettings>,
+    left_out: bool,
+    outcome: Option<Json<ReadOutcome>>,
 }
 
-fn broken() -> StorageError {
+pub(crate) fn broken() -> StorageError {
     StorageError::Unavailable("a file's row makes no sense".to_owned())
 }
 
@@ -76,12 +91,18 @@ fn read(row: Row) -> Result<FileRow> {
             .into_iter()
             .map(|number| number.try_into().map_err(|_| broken()))
             .collect::<Result<_>>()?,
+        reading: row.reading.parse().map_err(|_| broken())?,
+        bytes_read: row.bytes_read.try_into().map_err(|_| broken())?,
+        settings: row.read_settings.0,
+        left_out: row.left_out,
+        outcome: row.outcome.map(|outcome| outcome.0),
     })
 }
 
 /// One file (`$1`) or all those of a run (`$2`).
 const FILES: &str = "SELECT f.id, f.run_id, c.project_id, f.name, f.kind, f.size, f.injector,
-            f.state, f.object_key, f.upload_id,
+            f.state, f.object_key, f.upload_id, f.reading, f.bytes_read, f.read_settings,
+            f.left_out, f.outcome,
             ARRAY(SELECT number FROM file_parts
                   WHERE file_id = f.id AND tag IS NOT NULL ORDER BY number) AS parts
      FROM files f JOIN runs r ON r.id = f.run_id JOIN campaigns c ON c.id = r.campaign_id
@@ -95,8 +116,8 @@ impl Store {
         let size = i64::try_from(file.size).map_err(|_| broken())?;
         let done = sqlx::query(
             "INSERT INTO files (id, workspace_id, run_id, name, kind, size, injector, state,
-                                object_key, upload_id, created_by)
-             SELECT $1, workspace_id, id, $3, $4, $5, $6, 'uploading', $7, $8, $9
+                                object_key, upload_id, created_by, read_settings)
+             SELECT $1, workspace_id, id, $3, $4, $5, $6, 'uploading', $7, $8, $9, $10
              FROM runs WHERE id = $2",
         )
         .bind(Uuid::from_u128(file.id.0))
@@ -108,6 +129,7 @@ impl Store {
         .bind(file.object_key)
         .bind(file.upload_id)
         .bind(Uuid::from_u128(by.0))
+        .bind(Json(file.settings))
         .execute(&self.pool)
         .await?;
         Ok(done.rows_affected() == 1)
@@ -198,25 +220,32 @@ impl Store {
             .collect()
     }
 
-    /// Marks a file as complete. False when it already was, or was abandoned.
+    /// Marks a file as complete, and asks for it to be read. False when it already was, or was
+    /// abandoned.
     pub async fn finish_file(&self, file: FileId) -> Result<bool> {
         let id = Uuid::from_u128(file.0);
         let mut transaction = self.pool.begin().await?;
-        let done = sqlx::query(
-            "UPDATE files SET state = 'uploaded' WHERE id = $1 AND state = 'uploading'",
+        let version: Option<i32> = sqlx::query_scalar(
+            "UPDATE files SET state = 'uploaded' WHERE id = $1 AND state = 'uploading'
+             RETURNING reading_version",
         )
         .bind(id)
-        .execute(&mut *transaction)
+        .fetch_optional(&mut *transaction)
         .await?;
-        let first = done.rows_affected() == 1;
-        if first {
+        if let Some(version) = version {
+            queue::add_reading(
+                &mut transaction,
+                ReadingId { file, version },
+                SignedDuration::ZERO,
+            )
+            .await?;
             sqlx::query("DELETE FROM file_parts WHERE file_id = $1")
                 .bind(id)
                 .execute(&mut *transaction)
                 .await?;
         }
         transaction.commit().await?;
-        Ok(first)
+        Ok(version.is_some())
     }
 
     /// Hides the uploads without a new part for this long, and returns them with those an earlier

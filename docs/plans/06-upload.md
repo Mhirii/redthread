@@ -168,18 +168,18 @@ Done when:
 
 Done when:
 
-- [ ] Both scenarios of `testgen`, uploaded over HTTP, end as read, with the row counts `testgen` wrote.
-- [ ] Every messy and hostile file of `testgen` ends as read or refused with its own code, and never as failed.
-- [ ] A file with 2% broken lines is refused, and read after "use it anyway".
-- [ ] Changing the timezone moves the first and last time, and removes the guessed mark.
-- [ ] A killed worker's file is read by another one, with the same result, and exactly once in the totals.
-- [ ] A file whose job kills its worker 5 times shows as failed, and isn't tried again.
-- [ ] A worker stopped while it reads a plain, gzip or ZIP file leaves the file waiting, never refused.
-- [ ] Changing the settings during a reading ends with the result of the new settings.
-- [ ] While a 2 GB file is read, `/readyz` answers within 1 second and the job isn't taken by another worker.
-- [ ] Two identical files in a project leave one object in S3, and both can be downloaded.
-- [ ] One trace covers the request and the whole job, across two processes.
-- [ ] A planted secret, label, address and file name appear in no log, metric or trace.
+- [x] Both scenarios of `testgen`, uploaded over HTTP, end as read, with the row counts `testgen` wrote.
+- [x] Every messy and hostile file of `testgen` ends as read or refused with its own code, and never as failed.
+- [x] A file with 2% broken lines is refused, and read after "use it anyway".
+- [x] Changing the timezone moves the first and last time, and removes the guessed mark.
+- [x] A killed worker's file is read by another one, with the same result, and exactly once in the totals.
+- [x] A file whose job kills its worker 5 times shows as failed, and isn't tried again.
+- [x] A worker stopped while it reads a plain, gzip or ZIP file leaves the file waiting, never refused.
+- [x] Changing the settings during a reading ends with the result of the new settings.
+- [x] While a 2 GB file is read, `/readyz` answers within 1 second and the job isn't taken by another worker.
+- [x] Two identical files in a project leave one object in S3, and both can be downloaded.
+- [x] One trace covers the request and the whole job, across two processes.
+- [x] A planted secret, label, address and file name appear in no log, metric or trace.
 
 ### 4. Installation and dashboard
 
@@ -464,6 +464,38 @@ QA on the real program found one serious mistake: **the hourly cleanup never ran
 - **The S3 settings are required to start,** for all three modes. The bucket must exist.
 - **S3 gets two minutes per request and three more tries.** When it is down, the answer comes within seconds.
 - **Path-style addresses are the default,** because RustFS and SeaweedFS use them.
+
+**Pull request 3**
+
+| Done when | Proven by |
+|---|---|
+| Both scenarios are read, with the right number of rows | `reading.rs`: `both_scenarios_are_read_whole` |
+| Every messy and hostile file is read, or refused with its own code | `reading.rs`, two tests over all files of `testgen` |
+| 2% broken lines: refused, then read anyway | `reading.rs` |
+| The timezone moves both times and removes the guessed mark | `reading.rs` |
+| A killed worker's file is read by another one, once, with the same result | `node scripts/replicas.mjs`, in the heavy set |
+| A file that kills its worker 5 times is failed | `reading.rs` |
+| A stopped worker leaves a plain, gzip or ZIP file waiting | `reading.rs` |
+| New settings during a reading win | `reading.rs`: `a_late_result_never_replaces_a_newer_one` |
+| `/readyz` answers within a second during a 2 GB file, and the job stays | Measured by hand on 28 December 2026, release build, RustFS: 84 ms at worst, 17.8 s for 2 GB. Peak memory 111 MiB for 200 MB and 119 MiB for 2 GB, so it doesn't grow with the file. |
+| Two identical files leave one object, and both can be downloaded | `reading.rs` |
+| One trace over the request and the job, in two processes | `binary.rs`: `a_file_goes_through_two_servers_and_s3` |
+| No planted secret, label, address or name in telemetry | `binary.rs`, same test |
+
+Twelve faults were planted by hand, one at a time, and the tests caught ten. One missed fault showed that nothing checked the last time of a run: a test now does. The other removed a check that could never matter, and the check is gone.
+
+The code review found one serious mistake: **a refused file blocked its own correct copy.** JTL results sent as `.jmx` were refused, and the same file sent again as `.jtl` was then refused as a duplicate. Fixed, with a test. Also fixed: a file that kills its worker 5 times is now in the log and in the metrics, and a `TEMP_FOLDER` that can't be written to stops the start.
+
+QA on the real program found no failure in twenty kinds of files, killed and stopped workers, S3 away and back, and settings changed halfway. Fixed: the pauses of a transaction at the very end were missing from the last time.
+
+**Decided for Ahmed** while building:
+
+- **A file is first copied to the worker's disk,** then read. ZIP needs that, and a slow S3 then can't stall the reader.
+- **A copy in another run of the same project is fine** and shares the stored file. A copy in the same run is refused.
+- **When S3 is down, a file is tried again after 10 seconds, then 1, 5 and 30 minutes.** The queue's own waits would have given up after 90 seconds, and someone would have had to save the settings of each file.
+- **A copy of a refused file is read.** A copy of a file that was left out is still refused, because that one can count again at any time.
+- **Saving the settings of a failed file tries again,** also when nothing changed. A separate button needs no route of its own.
+- **The server also creates the queue's tables,** because it adds jobs before any worker has run.
 
 ## Noticed, not done
 

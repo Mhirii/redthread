@@ -2,13 +2,14 @@
 
 use std::fmt;
 use std::ops::Range;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use bytes::Bytes;
 use object_store::aws::{AmazonS3, AmazonS3Builder, AmazonS3ConfigKey};
 use object_store::multipart::{MultipartStore, PartId};
 use object_store::path::Path;
 use object_store::{ClientOptions, Error, ObjectStoreExt, RetryConfig};
+use opentelemetry::{KeyValue, global};
 use tracing::Instrument;
 
 use crate::{ObjectError, ObjectWork, Objects};
@@ -111,10 +112,28 @@ fn fine_when_gone(result: Result<(), Error>) -> Result<(), ObjectError> {
     }
 }
 
-fn traced<'a, T>(
+/// Gives a call its span and its metric.
+fn traced<'a, T: Send + 'a>(
     operation: &'static str,
     work: impl Future<Output = Result<T, ObjectError>> + Send + 'a,
 ) -> ObjectWork<'a, T> {
+    let work = async move {
+        let started = Instant::now();
+        let result = work.await;
+        let outcome = if result.is_ok() { "done" } else { "failed" };
+        global::meter("redthread")
+            .f64_histogram("redthread.s3.duration")
+            .with_unit("s")
+            .build()
+            .record(
+                started.elapsed().as_secs_f64(),
+                &[
+                    KeyValue::new("operation", operation),
+                    KeyValue::new("outcome", outcome),
+                ],
+            );
+        result
+    };
     Box::pin(work.instrument(tracing::info_span!("s3", operation)))
 }
 

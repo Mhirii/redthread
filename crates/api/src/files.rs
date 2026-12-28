@@ -10,7 +10,7 @@ use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 use futures_util::StreamExt;
 use futures_util::stream::try_unfold;
-use redthread_core::{FileId, FileKind, FileState, PART_SIZE, RunId};
+use redthread_core::{FileId, FileKind, PART_SIZE, ReadOutcome, ReadSettings, ReadingState, RunId};
 use redthread_service::{AuthContext, ServiceError};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -35,8 +35,16 @@ pub(crate) enum RunFileKind {
 #[derive(Serialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum RunFileState {
+    /// Parts are still missing, or nobody asked to put them together.
     Uploading,
-    Uploaded,
+    /// For a worker.
+    Waiting,
+    Reading,
+    Read,
+    /// The file is the problem, and `outcome` says why.
+    Refused,
+    /// We are the problem. Saving the settings tries again.
+    Failed,
 }
 
 #[derive(Serialize, TS)]
@@ -58,6 +66,16 @@ pub(crate) struct RunFile {
     part_size: u64,
     /// The numbers of the parts still to send. They start at 1.
     missing: Vec<u32>,
+    /// How far reading it is.
+    #[ts(type = "number")]
+    bytes_read: u64,
+    #[ts(type = "import(\"./reading/ReadSettings\").ReadSettings")]
+    settings: ReadSettings,
+    /// It stays stored, and counts for nothing.
+    left_out: bool,
+    /// Once it is read or refused.
+    #[ts(type = "import(\"./reading/ReadOutcome\").ReadOutcome | null")]
+    outcome: Option<ReadOutcome>,
 }
 
 impl From<redthread_service::File> for RunFile {
@@ -72,12 +90,20 @@ impl From<redthread_service::File> for RunFile {
             },
             size: found.size,
             injector: found.injector,
-            state: match found.state {
-                FileState::Uploading => RunFileState::Uploading,
-                FileState::Uploaded => RunFileState::Uploaded,
+            state: match found.reading {
+                None => RunFileState::Uploading,
+                Some(ReadingState::Waiting) => RunFileState::Waiting,
+                Some(ReadingState::Reading) => RunFileState::Reading,
+                Some(ReadingState::Read) => RunFileState::Read,
+                Some(ReadingState::Refused) => RunFileState::Refused,
+                Some(ReadingState::Failed) => RunFileState::Failed,
             },
             part_size: PART_SIZE,
             missing: found.missing,
+            bytes_read: found.bytes_read,
+            settings: found.settings,
+            left_out: found.left_out,
+            outcome: found.outcome,
         }
     }
 }
@@ -95,6 +121,15 @@ pub(crate) struct NewUpload {
     size: u64,
     #[serde(deserialize_with = "Option::deserialize")]
     injector: Option<String>,
+    #[ts(type = "import(\"./reading/ReadSettings\").ReadSettings")]
+    settings: ReadSettings,
+}
+
+#[derive(Deserialize, TS)]
+pub(crate) struct FileSettings {
+    #[ts(type = "import(\"./reading/ReadSettings\").ReadSettings")]
+    settings: ReadSettings,
+    left_out: bool,
 }
 
 pub(crate) async fn run(
@@ -126,6 +161,7 @@ pub(crate) async fn start_upload(
             &body.name,
             body.size,
             body.injector.as_deref(),
+            &body.settings,
         )
         .await?;
     Ok((StatusCode::CREATED, Json(started.into())))
@@ -183,6 +219,21 @@ pub(crate) async fn finish_upload(
     let file = id(&file)?;
     let finished = state.service.finish_upload(&context, file).await?;
     Ok(Json(finished.into()))
+}
+
+pub(crate) async fn set_read_settings(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+    Path(file): Path<String>,
+    body: Body<FileSettings>,
+) -> Result<Json<RunFile>> {
+    let file = id(&file)?;
+    let body = read(body)?;
+    let changed = state
+        .service
+        .set_read_settings(&context, file, &body.settings, body.left_out)
+        .await?;
+    Ok(Json(changed.into()))
 }
 
 /// Always a file to save, never a page, whatever its name or content.
