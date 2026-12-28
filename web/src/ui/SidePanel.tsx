@@ -55,10 +55,17 @@ export function SidePanel({ top, end, title, head, children, close, onClose, ref
 }
 
 /** A part of it, under its own small title. */
-export function PanelPart({ title, children }: { title: string; children: ReactNode }) {
+type PartProps = {
+  title: string;
+  /** Others beside it have the same title, so it isn't a place to go to. */
+  repeats?: boolean | undefined;
+  children: ReactNode;
+};
+
+export function PanelPart({ title, repeats, children }: PartProps) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="mb-6">
+    <section aria-labelledby={repeats ? undefined : id} className="mb-6">
       <h3 id={id} className="mb-2 font-semibold">
         {title}
       </h3>

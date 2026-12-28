@@ -3,6 +3,7 @@ import { queryOptions, type UseQueryResult } from "@tanstack/react-query";
 import { type Demo, fakeApi, fakeReport } from "./fake";
 import { ApiFailure } from "./client";
 import { api } from "./index";
+import type { Version } from "./report";
 import type { RunWithFiles } from "../generated/RunWithFiles";
 import { PROGRESS_ASKS } from "../theme/times";
 
@@ -34,15 +35,16 @@ export const demoQuery = (demo: Demo) =>
   });
 
 /** Looks again each time, because the board may have changed since. */
-export const reportQuery = queryOptions({
-  queryKey: ["demo", "checkout", "report"],
-  queryFn: async () => {
-    // As for the demo boards.
-    await api.sessions();
-    const report = await fakeReport();
-    return report.load();
-  },
-});
+export const reportQuery = (version: Version) =>
+  queryOptions({
+    queryKey: ["demo", "checkout", "report", version],
+    queryFn: async () => {
+      // As for the demo boards.
+      await api.sessions();
+      const report = await fakeReport();
+      return report.load(version);
+    },
+  });
 
 export const workspacesQuery = queryOptions({ queryKey: ["workspaces"], queryFn: api.workspaces });
 

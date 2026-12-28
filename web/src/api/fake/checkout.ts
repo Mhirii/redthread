@@ -36,6 +36,11 @@ type StoryFile = {
   /** Someone drew around where it jumps. */
   circle?: boolean;
 };
+/** What someone has read again since. One recommendation is still missing. */
+const CHECKED = new Set(
+  ["a6", "a10", "a11", "c1", "c3", "c5", "c6"].concat(["f1", "f3", "f4", "d1", "d3", "d4", "d5"]),
+);
+
 type StoryCard = {
   id: string;
   kind: Exclude<Kind, "evidence">;
@@ -333,6 +338,7 @@ export function checkoutStart(): Start {
     } else if (card.state === "confirmed") {
       change({ type: "set_hypothesis", id, verdict: { type: "confirmed" } }, person);
     }
+    if (CHECKED.has(card.id)) change({ type: "verify", item: { type: "node", id } }, person);
   }
 
   for (const { name, cards } of problems) {
@@ -370,8 +376,6 @@ export function checkoutStart(): Start {
       if_hidden:
         "The report says that checkout is slow, but not why. The client may look for the reason in their own network.",
     };
-    // Whoever confirmed it has read it.
-    change({ type: "verify", item }, person);
     const { seq: base_seq } = board;
     const ops: Op[] = [{ type: "publish", item }];
     change({ type: "propose", id: newId(), base_seq, ops, reason, publish_case }, assistant);

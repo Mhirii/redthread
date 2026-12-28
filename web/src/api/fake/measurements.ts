@@ -119,6 +119,13 @@ const FAILED_LATE =
   "Errors started at 11:02, 90 s after all users were running, and lasted until the end.";
 const BY_STEP = "Response times climbed with every step of users. Search passed 2 s at 10:12.";
 
+/** The same without what only that card says. */
+export const measuredOnly = (observed: string) =>
+  observed.replace(
+    /^The error spike at (?<at>\S+) is (?<seconds>\d+) s in which nobody could log in\.$/u,
+    "Errors peaked at $<at>, for $<seconds> s.",
+  );
+
 /** The card that shows what stands out, as it is named in `checkout.json`. */
 export function shownBy(observed: string): string | null {
   if (observed.startsWith("The error spike")) return "c1";
@@ -390,10 +397,17 @@ function linesOf(
 export const isLeftOut = (at: number, leftOut: RunReport["leftOut"]) =>
   leftOut !== null && at >= leftOut.from && at <= leftOut.to;
 
-function verdictOf(rows: readonly ResultRow[], what: "actions" | "steps", leftOut: boolean) {
+/** What is said about the time that is left out. */
+export const LEFT_OUT = {
+  why: " 14:50 to 15:02 is left out, because one load generator was down.",
+  that: " 14:50 to 15:02 is not part of these numbers.",
+  nothing: "",
+};
+export type Says = keyof typeof LEFT_OUT;
+
+function verdictOf(rows: readonly ResultRow[], what: "actions" | "steps", left: string) {
   const own = rows.filter(({ sum }) => !sum);
   const over = overIn(own);
-  const left = leftOut ? " 14:50 to 15:02 is left out, because one load generator was down." : "";
   const limit = ({ name }: ResultRow) => (name === EXPORT ? EXPORT_LIMITS.p90 : SLA.p90);
   const farOver = (row: ResultRow) => (row.p90 ?? 0) / limit(row);
   const [worst] = over.toSorted((a, b) => farOver(b) - farOver(a));
@@ -409,7 +423,7 @@ function viewOf(
   run: number,
   scenario: number | null,
   when: string,
-  leftOut: RunReport["leftOut"],
+  { leftOut, says }: { leftOut: RunReport["leftOut"]; says: Says },
 ): View {
   const seen = RUNS[run];
   const rows = rowsOf(run, scenario);
@@ -430,7 +444,7 @@ function viewOf(
     ...linesOf(run, scenario, leftOut, sum),
     observed,
     rows,
-    verdict: verdictOf(rows, known ? "steps" : "actions", leftOut !== null),
+    verdict: verdictOf(rows, known ? "steps" : "actions", leftOut ? LEFT_OUT[says] : ""),
   };
 }
 
@@ -442,6 +456,7 @@ export function measuredIn(
   run: { id: string; name: string; day: number },
   index: number,
   leaveOut: boolean,
+  says: Says,
 ): RunReport | null {
   const seen = RUNS[index];
   if (!seen) return null;
@@ -457,6 +472,8 @@ export function measuredIn(
     load: `${count(seen.users)} users${seen.minutes ? ", 8 h" : ""}`,
     over: brokenIn(index).length,
     leftOut,
-    views: [null, ...SCENARIOS.keys()].map((scenario) => viewOf(index, scenario, when, leftOut)),
+    views: [null, ...SCENARIOS.keys()].map((scenario) =>
+      viewOf(index, scenario, when, { leftOut, says }),
+    ),
   };
 }

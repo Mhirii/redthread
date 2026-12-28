@@ -23,7 +23,9 @@ export function Paragraphs() {
   const editing: Editing = {
     campaign,
     current: "chosen",
+    sources: true,
     onEnter: () => {},
+    onLeave: () => {},
     onEdit: () => {},
     onSource: () => {},
   };

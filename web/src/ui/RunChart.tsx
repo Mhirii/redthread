@@ -36,6 +36,8 @@ type Props = {
   at: readonly number[];
   lines: readonly ChartLine[];
   parts?: readonly ChartPart[];
+  /** A picture, such as on a slide. Nothing in it can be pressed. */
+  still?: boolean;
   /** Lies over the lines, such as the edges of the phases. */
   children?: ReactNode;
 };
@@ -88,7 +90,7 @@ function Axis({ line }: { line: ChartLine }) {
 }
 
 /** Users, response time, hits and errors over the time of a run. */
-export function RunChart({ label, start, lasts, at, lines, parts, children }: Props) {
+export function RunChart({ label, start, lasts, at, lines, parts, still, children }: Props) {
   const chart = useRef<HTMLElement>(null);
   const last = Math.max(0, at.length - 1);
   const says = (place: number) => [
@@ -196,27 +198,29 @@ export function RunChart({ label, start, lasts, at, lines, parts, children }: Pr
                 })}
               </svg>
               {/* Says and shows the values at one moment, for the mouse and for the arrow keys. */}
-              <input
-                type="range"
-                min={0}
-                max={last}
-                // Or Safari's Tab key skips it.
-                tabIndex={0}
-                // It would aim beside the mouse, by the width of its hidden thumb.
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                }}
-                defaultValue={0}
-                aria-label={label}
-                aria-valuetext={inWords(0)}
-                className="absolute inset-0 m-0 size-full cursor-default opacity-0"
-                onChange={({ currentTarget }) => {
-                  look(Number(currentTarget.value));
-                }}
-                onBlur={() => {
-                  look(null);
-                }}
-              />
+              {still ? null : (
+                <input
+                  type="range"
+                  min={0}
+                  max={last}
+                  // Or Safari's Tab key skips it.
+                  tabIndex={0}
+                  // It would aim beside the mouse, by the width of its hidden thumb.
+                  onMouseDown={(event) => {
+                    event.preventDefault();
+                  }}
+                  defaultValue={0}
+                  aria-label={label}
+                  aria-valuetext={inWords(0)}
+                  className="absolute inset-0 m-0 size-full cursor-default opacity-0"
+                  onChange={({ currentTarget }) => {
+                    look(Number(currentTarget.value));
+                  }}
+                  onBlur={() => {
+                    look(null);
+                  }}
+                />
+              )}
               <div
                 data-cursor
                 hidden

@@ -14,7 +14,11 @@ export type Editing = {
   campaign: CampaignBoard;
   /** The paragraph that is shown beside the report. */
   current: string | null;
+  /** The client version shows no sources. */
+  sources: boolean;
   onEnter: (sentence: string) => void;
+  /** From the paragraph to what stands beside the report. */
+  onLeave: () => void;
   onEdit: (sentence: string, text: string) => void;
   /** Shows a card beside the text. */
   onSource: (card: string) => void;
@@ -28,7 +32,7 @@ type Props = { sentence: Sentence | undefined; lead?: boolean } & Editing;
 
 /** A sentence or two, tied to the cards behind it, and edited where it stands. */
 export function ReportParagraph(props: Props) {
-  const { sentence, lead, campaign, current, onEnter, onEdit, onSource } = props;
+  const { sentence, lead, campaign, current, sources, onEnter, onLeave, onEdit, onSource } = props;
   const box = useRef<HTMLDivElement>(null);
   const save = useEffectEvent(() => {
     const field = box.current?.querySelector<HTMLElement>("[contenteditable]");
@@ -49,16 +53,22 @@ export function ReportParagraph(props: Props) {
   const { id, text: written, rests_on, changed } = sentence;
   const [first] = changed;
   const isMarked = first !== undefined;
-  const leave = (event: KeyboardEvent<HTMLSpanElement>) => {
+  const leave = (event: KeyboardEvent) => {
     if (event.key !== "Escape") return;
     event.preventDefault();
+    if (event.target === box.current) {
+      onLeave();
+      return;
+    }
     // So that the Tab key goes on from here.
     box.current?.focus();
   };
   return (
+    // oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- Esc leaves it from anywhere inside
     <div
       ref={box}
       tabIndex={-1}
+      onKeyDown={leave}
       data-sentence={id}
       className={`-mx-4 rounded-m px-4 py-2 wrap-anywhere outline-none has-[[contenteditable]:focus-visible]:outline-3 has-[[contenteditable]:focus-visible]:outline-solid has-[[contenteditable]:focus-visible]:outline-focus ${
         lead ? "title text-2xl" : "text-lg"
@@ -76,13 +86,12 @@ export function ReportParagraph(props: Props) {
         onFocus={() => {
           onEnter(id);
         }}
-        onKeyDown={leave}
         onBlur={save}
         className="whitespace-pre-line outline-none"
       >
         {written}
       </span>
-      {rests_on.slice(0, MOST_SOURCES).map((card) => {
+      {(sources ? rests_on : []).slice(0, MOST_SOURCES).map((card) => {
         const kind = kindOf(campaign, card);
         if (!kind || kind === "evidence") return null;
         const name = fill(words.source, {

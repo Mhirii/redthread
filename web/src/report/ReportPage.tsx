@@ -4,21 +4,28 @@ import "../theme/report.css";
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import type { CampaignBoard } from "../api/board";
-import type { Report, Written } from "../api/report";
-import { useFollowWork } from "../board/backend";
+import { useActions, useFollowWork } from "../board/backend";
+import type { Choosable, ForClient, Report, Version, Written } from "../api/report";
+import type { Op } from "../generated/board/Op";
 import { fill, text } from "../text/en";
 import { amount } from "../text/size";
 import { counted, dayAndMonth, day } from "../text/when";
 import { Button } from "../ui/Button";
+import { Choice } from "../ui/Choice";
+import { useConfirm } from "../ui/Confirm";
 import { LineWork } from "../ui/LineWork";
 import { Stats } from "../ui/Stats";
 import { Table } from "../ui/Table";
 import { TopBar } from "../ui/TopBar";
 import { Beside } from "./Beside";
 import { Findings, Fixes } from "./Findings";
+import { forClient } from "./clientSees";
+import { HiddenLines } from "./HiddenLine";
 import { Outline, useOutline } from "./Outline";
 import { type Editing, ReportParagraph } from "./ReportParagraph";
+import { comparedTitle } from "./exported";
 import { type Looking, Results } from "./Results";
+import { hiding, showing } from "./showing";
 
 const words = text.report;
 
@@ -63,9 +70,9 @@ function Before({ written, editing }: { written: Written; editing: Editing }) {
   if (!compared) return null;
   return (
     <>
-      <h4 className="mt-8 mb-2 title text-xl">{words.compared.title}</h4>
+      <h4 className="mt-8 mb-2 title text-xl">{comparedTitle(compared)}</h4>
       <Table
-        label={words.compared.title}
+        label={comparedTitle(compared)}
         columns={[words.compared.what, ...compared.names]}
         rows={compared.rows.map(({ name, before, after }) => ({
           id: name,
@@ -80,13 +87,14 @@ function Before({ written, editing }: { written: Written; editing: Editing }) {
 
 type DocumentProps = {
   written: Written;
+  client: ForClient | null;
   spokes: readonly number[];
   looking: Looking;
   onLook: (looking: Looking) => void;
   editing: Editing;
 };
 
-function Document({ written, spokes, looking, onLook, editing }: DocumentProps) {
+function Document({ written, client, spokes, looking, onLook, editing }: DocumentProps) {
   const { title, from, to, runs, lead, stats, summary, how, sentences } = written;
   const paragraph = (id: string) => (
     <ReportParagraph key={id} sentence={sentences[id]} {...editing} />
@@ -109,7 +117,7 @@ function Document({ written, spokes, looking, onLook, editing }: DocumentProps) 
           tests: counted(words.tests, runs.length),
           from: dayAndMonth(from),
           to: day(to),
-          version: words.version,
+          version: client ? words.client.version : words.version,
         })}
       </p>
       <div className="mt-6 mb-6">
@@ -119,6 +127,7 @@ function Document({ written, spokes, looking, onLook, editing }: DocumentProps) 
         <Stats stats={stats} />
       </div>
       {summary.map(paragraph)}
+      <HiddenLines client={client} at="summary" />
       <Part id="how" title={words.parts.how}>
         <div className="mb-3">{paragraph(how.says)}</div>
         <Table
@@ -137,10 +146,10 @@ function Document({ written, spokes, looking, onLook, editing }: DocumentProps) 
         <Before written={written} editing={editing} />
       </Part>
       <Part id="findings" title={words.parts.findings}>
-        <Findings written={written} editing={editing} />
+        <Findings written={written} client={client} editing={editing} />
       </Part>
       <Part id="fixes" title={words.parts.fixes}>
-        <Fixes written={written} editing={editing} />
+        <Fixes written={written} client={client} editing={editing} />
       </Part>
     </article>
   );
@@ -149,6 +158,11 @@ function Document({ written, spokes, looking, onLook, editing }: DocumentProps) 
 type Props = {
   campaign: CampaignBoard;
   report: Report;
+  version: Version;
+  onVersion: (version: Version) => void;
+  /** What the client may see has changed. */
+  onShown: () => void;
+  onNameGap: (named: boolean) => void;
   looking: Looking;
   onLook: (looking: Looking) => void;
   /** Writes it, or brings it up to date. */
@@ -160,11 +174,17 @@ type Props = {
   onOpen: (card: string) => void;
   /** The way back to the board. */
   end: ReactNode;
+  /** The way on, once it is written. */
+  next: ReactNode;
 };
+
+const { level, saved } = text.board.panel;
+const isVersion = (value: string): value is Version => value === "internal" || value === "client";
 
 /** The report as its editor sees it, with the board behind every sentence. */
 export function ReportPage(props: Props) {
-  const { campaign, report, looking, onLook, onWrite, onEdit, onKeep, onOpen, end } = props;
+  const { campaign, report, looking, onLook, onWrite, onEdit, onKeep, onOpen, end, next } = props;
+  const { version, onVersion, onShown, onNameGap } = props;
   const { written, spokes, newRuns, changed } = report;
   useFollowWork(campaign.board.seq);
   const [sentence, setSentence] = useState<string | null>(null);
@@ -173,13 +193,15 @@ export function ReportPage(props: Props) {
   /** What the focus goes back to. */
   const from = useRef<HTMLElement | null>(null);
   const { scroller, at, onScroll, goTo } = useOutline();
+  const { change, decide } = useActions();
+  const { ask, dialog } = useConfirm();
   const isOld = newRuns.length > 0 || changed > 0;
   const toHeading = () => {
     heading.current?.focus();
   };
-  const show = (next: string) => {
+  const show = (id: string) => {
     if (document.activeElement instanceof HTMLElement) from.current = document.activeElement;
-    setCard(next);
+    setCard(id);
     toHeading();
   };
   const isWritten = written !== null;
@@ -192,12 +214,78 @@ export function ReportPage(props: Props) {
   useEffect(() => {
     if (isWritten) onWritten();
   }, [isWritten]);
+  const act = async (ops: readonly Op[], message: string) => {
+    if (await change(ops, message, false)) onShown();
+  };
+  const onClient = {
+    onShow: (choices: readonly Choosable[], by: HTMLElement) => {
+      const { ops, details } = showing(campaign, choices, report.client?.unsaid ?? []);
+      const { publish } = text.board.panel;
+      const [first] = choices;
+      const isOne = choices.length === 1;
+      const title = isOne
+        ? publish.title
+        : fill(words.client.showAll, { count: String(choices.length) });
+      const message =
+        isOne && first ? saved.public : fill(words.client.shown, { count: String(choices.length) });
+      ask(
+        by,
+        {
+          title,
+          consequence: publish.consequence,
+          details,
+          keep: publish.keep,
+          confirm: publish.confirm,
+        },
+        () => void act(ops, message),
+        // The button for all of them goes away.
+        isOne ? by : heading.current,
+      );
+    },
+    onHide: (choice: Choosable) => {
+      void act(hiding(report.client?.choices ?? [], choice), saved.wasPublic);
+    },
+    onAnswer: (proposal: string, yes: boolean, id: string, by: HTMLElement) => {
+      const answer = async (more: readonly Op[]) => {
+        const said = yes ? saved.public : text.board.review.denied;
+        if (!(await decide([proposal], yes, said, !yes))) return;
+        // The way to it comes along, as when someone ticks it.
+        if (more.length > 0) await change(more, said, false);
+        onShown();
+        toHeading();
+      };
+      const choice = report.client?.choices.find((one) => one.card === id);
+      if (!yes || !choice) {
+        void answer([]);
+        return;
+      }
+      const { ops, details } = showing(campaign, [choice], report.client?.unsaid ?? []);
+      const more = ops.filter(({ item }) => item.id !== id);
+      const { title, consequence, keep, confirm } = text.board.panel.publish;
+      const question = { title, consequence, keep, confirm, details };
+      ask(by, question, () => void answer(more), heading.current);
+    },
+    onNameGap: (named: boolean) => {
+      onNameGap(named);
+      toHeading();
+    },
+    onGoTo: (id: string) => {
+      const found = scroller.current?.querySelector(`[data-sentence="${CSS.escape(id)}"]`);
+      found?.scrollIntoView({ block: "center" });
+      found?.querySelector<HTMLElement>("[contenteditable]")?.focus({ preventScroll: true });
+    },
+  };
   const editing: Editing = {
-    campaign,
+    campaign: version === "client" ? forClient(campaign) : campaign,
     current: sentence,
+    sources: version === "internal",
     onEnter: (id) => {
       setSentence(id);
       setCard(null);
+    },
+    onLeave: () => {
+      setSentence(null);
+      toHeading();
     },
     onEdit,
     onSource: show,
@@ -220,10 +308,25 @@ export function ReportPage(props: Props) {
                 {words.update}
               </Button>
             ) : null}
+            {written ? next : null}
           </>
         }
       >
-        {null}
+        {written ? (
+          <Choice
+            label={words.client.which}
+            options={[
+              { value: "internal", name: level.internal },
+              { value: "client", name: level.client },
+            ]}
+            chosen={version}
+            onChoose={(value) => {
+              setSentence(null);
+              setCard(null);
+              if (isVersion(value)) onVersion(value);
+            }}
+          />
+        ) : null}
       </TopBar>
       {written ? (
         <div
@@ -237,7 +340,9 @@ export function ReportPage(props: Props) {
             className="relative scroll-smooth p-2 motion-reduce:scroll-auto lg:overflow-y-auto lg:px-5 lg:pt-6 lg:pb-20"
           >
             <Document
+              key={version}
               written={written}
+              client={report.client}
               spokes={spokes}
               looking={looking}
               onLook={onLook}
@@ -250,6 +355,7 @@ export function ReportPage(props: Props) {
             card={card}
             sentence={sentence}
             heading={heading}
+            onClient={onClient}
             onUpdate={() => {
               onWrite();
               toHeading();
@@ -276,6 +382,7 @@ export function ReportPage(props: Props) {
       ) : (
         <Empty report={report} onWrite={onWrite} />
       )}
+      {dialog}
     </div>
   );
 }

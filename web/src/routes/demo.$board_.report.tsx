@@ -3,7 +3,7 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 
 import { fakeApi, fakeReport } from "../api/fake";
 import { demoQuery, reportQuery } from "../api/queries";
-import type { Report, ReportApi } from "../api/report";
+import type { Report, ReportApi, Version } from "../api/report";
 import { BoardBackend } from "../board/backend";
 import { ReportPage } from "../report/ReportPage";
 import { useBoardState } from "../state/board";
@@ -16,7 +16,7 @@ import { whatWentWrong } from "../ui/Notice";
 import { toast } from "../ui/toast";
 
 const words = text.report;
-type Search = { run?: number; scenario?: number };
+type Search = { version?: "client"; run?: number; scenario?: number };
 const isPlace = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= 0;
 
@@ -29,7 +29,8 @@ export const Route = createFileRoute("/demo/$board_/report")({
     },
     stringify: ({ board }) => ({ board }),
   },
-  validateSearch: ({ run, scenario }): Search => ({
+  validateSearch: ({ version, run, scenario }): Search => ({
+    ...(version === "client" ? { version } : {}),
     ...(isPlace(run) ? { run } : {}),
     ...(isPlace(scenario) ? { scenario } : {}),
   }),
@@ -41,15 +42,21 @@ const ownIn = ({ written }: Report) =>
 
 function DemoReport() {
   const { board } = Route.useParams();
-  const { run, scenario } = Route.useSearch();
+  const search = Route.useSearch();
+  const { run, scenario } = search;
+  const version: Version = search.version ?? "internal";
   const navigate = Route.useNavigate();
   const client = useQueryClient();
   const campaign = useQuery(demoQuery(board));
-  const report = useQuery(reportQuery);
+  const report = useQuery(reportQuery(version));
+  // The other version too, so that changing to it needs no wait and keeps the focus.
+  useQuery(reportQuery(version === "client" ? "internal" : "client"));
   const act = useMutation({
     mutationFn: async (work: (api: ReportApi) => Promise<Report>) => work(await fakeReport()),
     onSuccess: (next) => {
-      client.setQueryData(reportQuery.queryKey, next);
+      client.setQueryData(reportQuery(version).queryKey, next);
+      const other = version === "client" ? "internal" : "client";
+      void client.invalidateQueries({ queryKey: reportQuery(other).queryKey });
     },
     onError: (error) => {
       toast({ message: whatWentWrong(error) });
@@ -64,16 +71,31 @@ function DemoReport() {
       <ReportPage
         campaign={campaign.data}
         report={report.data}
+        version={version}
+        onVersion={(chosen) => {
+          const { version: _, ...rest } = search;
+          void navigate({
+            search: chosen === "client" ? { ...rest, version: chosen } : rest,
+            replace: true,
+          });
+        }}
+        onShown={() => {
+          void client.invalidateQueries({ queryKey: ["demo", board, "report"] });
+        }}
+        onNameGap={(named) => {
+          act.mutate(async (api) => api.nameGap(named));
+        }}
         looking={{ run: run ?? null, scenario: scenario ?? null }}
-        onLook={({ run: nextRun, scenario: next }) => {
-          const search = {
+        onLook={({ run: nextRun, scenario: nextScenario }) => {
+          const next = {
+            ...(version === "client" ? { version } : {}),
             ...(nextRun === null ? {} : { run: nextRun }),
-            ...(next === null ? {} : { scenario: next }),
+            ...(nextScenario === null ? {} : { scenario: nextScenario }),
           };
-          void navigate({ search, replace: true, resetScroll: false });
+          void navigate({ search: next, replace: true, resetScroll: false });
         }}
         onWrite={() => {
-          act.mutate(async (api) => api.write(), {
+          act.mutate(async (api) => api.write(version), {
             onSuccess: (next) => {
               const own = ownIn(next);
               if (!isUpdate) return;
@@ -82,10 +104,10 @@ function DemoReport() {
           });
         }}
         onEdit={(sentence, next) => {
-          act.mutate(async (api) => api.edit(sentence, next));
+          act.mutate(async (api) => api.edit(version, sentence, next));
         }}
         onKeep={(sentence) => {
-          act.mutate(async (api) => api.keep(sentence));
+          act.mutate(async (api) => api.keep(version, sentence));
         }}
         onOpen={(card) => {
           void navigate({ to: "/demo/$board", params: { board } }).then(() => {
@@ -95,6 +117,16 @@ function DemoReport() {
         end={
           <BarLink to="/demo/$board" params={{ board }}>
             {words.back}
+          </BarLink>
+        }
+        next={
+          <BarLink
+            to="/demo/$board/export"
+            params={{ board }}
+            search={version === "client" ? { version } : {}}
+            look="main"
+          >
+            {words.export.open}
           </BarLink>
         }
       />
