@@ -243,6 +243,9 @@ test("a pasted screenshot is shown before and after it is added", async ({ page 
   const title = "Locks on the orders table";
   await goTo(page, title);
   await page.keyboard.press("Enter");
+  const listed = page.locator("[data-file]");
+  await expect(listed.first()).toBeVisible();
+  const before = await listed.count();
   await page.evaluate(async () => {
     const sheet = new OffscreenCanvas(40, 20);
     const pen = sheet.getContext("2d");
@@ -262,8 +265,9 @@ test("a pasted screenshot is shown before and after it is added", async ({ page 
     picture.evaluate((sheet) => [...sheet.getContext("2d").getImageData(20, 10, 1, 1).data]);
   await expect.poll(middle).toEqual([255, 0, 0, 255]);
   await page.keyboard.press("Enter");
-  await expect(formOf(page)).toHaveCount(0);
-  await page.locator("[data-file]").last().click();
+  // The form closes first, and then the file is on the card.
+  await expect(listed).toHaveCount(before + 1);
+  await listed.last().click();
   await expect.poll(middle).toEqual([255, 0, 0, 255]);
 });
 

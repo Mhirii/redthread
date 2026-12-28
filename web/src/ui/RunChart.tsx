@@ -1,0 +1,257 @@
+import { type PointerEvent, type ReactNode, useRef } from "react";
+
+import { amountText } from "../board/amounts";
+import { LOCALE, text } from "../text/en";
+import { hour, moment } from "../text/when";
+import { roundUp } from "./measured";
+
+const words = text.results.chart;
+
+/** Which colour means what never changes. */
+const LOOKS = {
+  users: { ink: "text-hypothesis", stroke: "stroke-hypothesis", mark: "bg-hypothesis" },
+  time: { ink: "text-change", stroke: "stroke-change", mark: "bg-change" },
+  hits: { ink: "text-info", stroke: "stroke-info", mark: "bg-info" },
+  errors: { ink: "text-cause", stroke: "stroke-cause", mark: "bg-cause" },
+} as const;
+const TINTS = { change: "bg-change", good: "bg-good", muted: "bg-ink-muted" } as const;
+
+export type ChartLine = {
+  what: keyof typeof LOOKS;
+  name: string;
+  side: "left" | "right";
+  /** Response times are in milliseconds. */
+  values: readonly number[];
+};
+
+/** A phase, or a time that is left out of the numbers. */
+export type ChartPart = { from: number; to: number; name: string; tint: keyof typeof TINTS };
+
+type Props = {
+  /** One sentence that says what the chart shows. */
+  label: string;
+  start: number;
+  lasts: number;
+  /** When each value was measured, in milliseconds since the start. */
+  at: readonly number[];
+  lines: readonly ChartLine[];
+  parts?: readonly ChartPart[];
+  /** Lies over the lines, such as the edges of the phases. */
+  children?: ReactNode;
+};
+
+/** The drawing is stretched to the room there is, so these are parts of the whole. */
+const WIDTH = 1000;
+const HEIGHT = 100;
+const QUARTERS = [0, 0.25, 0.5, 0.75, 1];
+const HALVES = [0, 0.5, 1];
+
+const whole = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
+const written = (what: ChartLine["what"], value: number) =>
+  what === "time" ? amountText({ type: "time", millis: value }) : whole.format(value);
+
+const share = (part: number, all: number) => `${((part / all) * 100).toFixed(2)}%`;
+const mostOf = ({ values }: ChartLine) => roundUp(Math.max(0, ...values));
+
+function pathOf({ values }: ChartLine, at: readonly number[], lasts: number, most: number) {
+  const places = values.map((value, index) => {
+    const x = (((at[index] ?? 0) / lasts) * WIDTH).toFixed(1);
+    return `${x} ${(HEIGHT - (value / most) * HEIGHT).toFixed(2)}`;
+  });
+  return places.length > 0 ? `M${places.join("L")}` : "";
+}
+
+function Axis({ line }: { line: ChartLine }) {
+  const most = mostOf(line);
+  const left = line.side === "left";
+  return (
+    <div
+      aria-hidden="true"
+      className={`w-15 flex-none text-sm ${LOOKS[line.what].ink} ${left ? "pr-1.5 text-right" : "pl-1.5"}`}
+    >
+      <div className="h-8 font-semibold whitespace-nowrap">{words.axes[line.what]}</div>
+      <div className="relative h-40">
+        {HALVES.map((part) => (
+          <span
+            key={part}
+            className={`absolute -translate-y-1/2 whitespace-nowrap ${left ? "right-0" : "left-0"}`}
+            style={{ top: share(1 - part, 1) }}
+          >
+            {part === 0 ? "0" : written(line.what, most * part)}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Users, response time, hits and errors over the time of a run. */
+export function RunChart({ label, start, lasts, at, lines, parts, children }: Props) {
+  const chart = useRef<HTMLElement>(null);
+  const last = Math.max(0, at.length - 1);
+  const says = (place: number) => [
+    moment(start + (at[place] ?? 0)),
+    ...lines.map(({ what, values }) => written(what, values[place] ?? 0)),
+  ];
+  const inWords = (place: number) => {
+    const [time = "", ...values] = says(place);
+    const said = lines.map(({ name }, index) => `${name} ${values[index]}`);
+    return `${time}. ${said.join(", ")}`;
+  };
+  // Follows the mouse, so it doesn't go through React.
+  const look = (place: number | null) => {
+    if (!chart.current) return;
+    const cursor = chart.current.querySelector<HTMLElement>("[data-cursor]");
+    const slider = chart.current.querySelector<HTMLInputElement>("input[type=range]");
+    if (!cursor || !slider) return;
+    const values = place === null ? [] : says(place);
+    for (const [index, shown] of [...chart.current.querySelectorAll("[data-value]")].entries()) {
+      shown.textContent = values[index] ?? "";
+    }
+    cursor.hidden = place === null;
+    if (place === null) return;
+    cursor.style.left = share(at[place] ?? 0, lasts);
+    slider.value = String(place);
+    slider.setAttribute("aria-valuetext", inWords(place));
+  };
+  const follow = ({ clientX, currentTarget }: PointerEvent<HTMLElement>) => {
+    const { left: from, width } = currentTarget.getBoundingClientRect();
+    const time = ((clientX - from) / width) * lasts;
+    const next = at.findIndex((one) => one >= time);
+    look(next === -1 ? last : next);
+  };
+  const left = lines.filter(({ side }) => side === "left");
+  const right = lines.filter(({ side }) => side === "right");
+  return (
+    <figure ref={chart} className="flex flex-col gap-2">
+      <div className="overflow-x-auto">
+        <div className={`flex ${lines.length > 2 ? "min-w-140" : "min-w-70"}`}>
+          {left.map((line) => (
+            <Axis key={line.what} line={line} />
+          ))}
+          <div className="min-w-0 flex-1">
+            <div aria-hidden="true" className="relative h-8 text-sm font-semibold">
+              {parts?.map(({ from, to, name }) => (
+                <span
+                  key={name}
+                  // A name without enough room goes to the second line, which is cut off.
+                  className="absolute flex h-5 flex-wrap justify-center overflow-hidden"
+                  style={{ left: share(from, lasts), width: share(to - from, lasts) }}
+                >
+                  <span className="h-5 w-px" />
+                  <span className="whitespace-nowrap">{name}</span>
+                </span>
+              ))}
+            </div>
+            <div
+              // Around the edges of the phases too, which lie on top.
+              className="relative h-40 rounded-s has-[>input:focus-visible]:outline-3 has-[>input:focus-visible]:outline-offset-2 has-[>input:focus-visible]:outline-focus"
+              onPointerDown={follow}
+              onPointerMove={follow}
+              onPointerLeave={() => {
+                look(null);
+              }}
+            >
+              {parts?.map(({ from, to, name, tint }) => (
+                <div
+                  key={name}
+                  className={`absolute inset-y-0 opacity-15 ${TINTS[tint]}`}
+                  style={{ left: share(from, lasts), width: share(to - from, lasts) }}
+                />
+              ))}
+              <svg
+                aria-hidden="true"
+                viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+                preserveAspectRatio="none"
+                className="absolute inset-0 size-full overflow-visible fill-none"
+              >
+                {QUARTERS.map((part) => (
+                  <path
+                    key={part}
+                    d={`M0 ${part * HEIGHT}H${WIDTH}`}
+                    className={part === 1 ? "stroke-border-field" : "stroke-border-soft"}
+                    vectorEffect="non-scaling-stroke"
+                  />
+                ))}
+                {lines.map((line) => {
+                  const path = pathOf(line, at, lasts, mostOf(line));
+                  return (
+                    <g key={line.what} className={LOOKS[line.what].stroke}>
+                      {line.what === "users" && path ? (
+                        <path
+                          d={`${path}V${HEIGHT}H0Z`}
+                          className="fill-hypothesis stroke-none opacity-10"
+                        />
+                      ) : null}
+                      <path
+                        d={path}
+                        strokeWidth={line.what === "hits" ? 1.5 : 2}
+                        strokeLinejoin="round"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    </g>
+                  );
+                })}
+              </svg>
+              {/* Says and shows the values at one moment, for the mouse and for the arrow keys. */}
+              <input
+                type="range"
+                min={0}
+                max={last}
+                // Or Safari's Tab key skips it.
+                tabIndex={0}
+                // It would aim beside the mouse, by the width of its hidden thumb.
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                }}
+                defaultValue={0}
+                aria-label={label}
+                aria-valuetext={inWords(0)}
+                className="absolute inset-0 m-0 size-full cursor-default opacity-0"
+                onChange={({ currentTarget }) => {
+                  look(Number(currentTarget.value));
+                }}
+                onBlur={() => {
+                  look(null);
+                }}
+              />
+              <div
+                data-cursor
+                hidden
+                className="pointer-events-none absolute inset-y-0 w-px bg-ink"
+              />
+              {children}
+            </div>
+            <div aria-hidden="true" className="relative h-6 pt-1.5 text-sm text-ink-muted">
+              {QUARTERS.map((part) => (
+                <span
+                  key={part}
+                  className="absolute -translate-x-1/2"
+                  style={{ left: share(part, 1) }}
+                >
+                  {hour(start + lasts * part)}
+                </span>
+              ))}
+            </div>
+          </div>
+          {right.map((line) => (
+            <Axis key={line.what} line={line} />
+          ))}
+        </div>
+      </div>
+      <figcaption
+        aria-hidden="true"
+        className="flex min-h-5 flex-wrap gap-x-5 gap-y-1 text-sm text-ink-muted"
+      >
+        <span data-value className="order-last font-semibold text-ink tabular-nums" />
+        {lines.map(({ what, name }) => (
+          <span key={what} className="flex items-center gap-1.5">
+            <span className={`h-0.75 w-4 rounded-full ${LOOKS[what].mark}`} />
+            {name}
+            <span data-value className="min-w-11 font-semibold text-ink tabular-nums" />
+          </span>
+        ))}
+      </figcaption>
+    </figure>
+  );
+}

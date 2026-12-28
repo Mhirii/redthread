@@ -249,6 +249,103 @@
     "useDayFirst": "The day comes first",
     "useMonthFirst": "The month comes first"
   },
+  "results": {
+    "tab": "{name} – Redthread",
+    "when": "{day}, {start} to {end}.",
+    "comparedWith": "Compared with {run}, because the script and load match.",
+    "firstRun": "The first run of this campaign, so there is nothing to compare it with yet.",
+    "back": "Back to the board",
+    "seeFirst": "See it as a first run",
+    "seeLater": "See it with earlier runs",
+    "stats": {
+      "requests": "requests",
+      "users": "users at most",
+      "failed": "failed",
+      "over": "actions over the SLA",
+      "overOf": "{over} of {all}",
+      "noSla": "–"
+    },
+    "chart": {
+      "axes": {
+        "users": "Users",
+        "time": "Time",
+        "hits": "Hits/s",
+        "errors": "Errors/s"
+      }
+    },
+    "timeline": {
+      "label": "Runs of this campaign",
+      "clean": "Clean",
+      "over": "{count} over",
+      "noSla": "No SLA yet"
+    },
+    "phases": {
+      "title": "Phases",
+      "guessed": "Guessed from the script and the users. Drag an edge if it's off.",
+      "moved": "You moved them.",
+      "back": "Back to the guess",
+      "chart": "Users and {action} p90 from {start} to {end}, with the phases of the run",
+      "users": "Users",
+      "p90": "{action} p90",
+      "edge": "Where {before} ends and {after} starts",
+      "kinds": {
+        "ramp_up": "Ramp-up",
+        "steady": "Steady load",
+        "ramp_down": "Ramp-down"
+      },
+      "columns": {
+        "phase": "Phase",
+        "from": "From",
+        "failed": "Failed"
+      },
+      "none": "–"
+    },
+    "different": {
+      "title": "Different from {run}",
+      "how": "Found by comparing the two scripts."
+    },
+    "sla": {
+      "title": "SLA",
+      "change": "Change",
+      "changeSla": "Change the SLA",
+      "fromCampaign": "Taken from this campaign. It counts for all its runs.",
+      "ask": "What is allowed? This is asked once, and counts for every run of this campaign.",
+      "confirm": "Taken from {name}, the last campaign of this project. Change what is different, or save it as it is.",
+      "guess": "from the last campaign",
+      "allowed": "Average {average}, p90 {p90}, errors {failed}.",
+      "own": "{name} may take {limit}.",
+      "fields": {
+        "average": "Average, ms",
+        "p90": "p90, ms",
+        "failed": "Errors, %"
+      },
+      "wrong": {
+        "average": "Write a number above 0, such as 1000.",
+        "p90": "Write a number above 0, such as 2000.",
+        "failed": "Write a number from 0 to 100."
+      },
+      "save": "Save",
+      "cancel": "Cancel",
+      "actions": "p90 of each action",
+      "of": "{value} of {limit} s",
+      "over": "over the SLA",
+      "brokenAverage": "average {average}",
+      "brokenFailed": "{failed} errors"
+    },
+    "files": {
+      "usedAnyway": "Used anyway. The report will say so.",
+      "change": "Change"
+    },
+    "put": {
+      "label": "Put this run on the board",
+      "decide": "Decide about {name} first",
+      "sla": "Say first what the SLA is",
+      "ready": "The board stays as it is until you reconcile.",
+      "button": "Put it on the board",
+      "done": "{name} is ready. Reconcile to bring it onto the board."
+    },
+    "numbers": "The run in numbers"
+  },
   "script": {
     "failed": "The script couldn't be put together with the results because of a problem on our side.",
     "chooseMain": "Which script did the test run?",
@@ -585,6 +682,7 @@
     "keys": "Board. Arrow keys move between cards, question mark lists all keys.",
     "runs": "Show run",
     "allRuns": "All runs",
+    "newRun": "+ New run",
     "run": "Run {number}",
     "find": "Find a card",
     "forYou": "{count} for you",

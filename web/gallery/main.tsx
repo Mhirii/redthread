@@ -31,6 +31,7 @@ import { Toaster } from "../src/ui/Toaster";
 import { Drawings, Fanned, Files, PanelParts } from "./panel";
 import { Asking, Reconciling, Reviewing, Suggested } from "./suggestions";
 import { Adding, Bar, Cards, Problems, SmallParts, Threads } from "./board";
+import { Charts, Slas } from "./results";
 import { FileRows, Guesses, Scripts } from "./run";
 import { Tree, WhatWasRead } from "./script";
 
@@ -343,6 +344,12 @@ function Gallery() {
       </Part>
       <Part name="ScriptState">
         <Scripts />
+      </Part>
+      <Part name="RunChart, RunTimeline and Stats">
+        <Charts />
+      </Part>
+      <Part name="SlaBox">
+        <Slas />
       </Part>
       <section aria-label="TopBar" className="min-w-0">
         <Bar />

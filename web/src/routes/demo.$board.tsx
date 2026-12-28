@@ -6,6 +6,7 @@ import { demoQuery } from "../api/queries";
 import { BoardBackend } from "../board/backend";
 import { BoardPage } from "../board/BoardPage";
 import { text } from "../text/en";
+import { BarLink } from "../ui/BarLink";
 import { CantShow } from "../ui/CantShow";
 import { LoadingScreen } from "../ui/LoadingScreen";
 
@@ -27,6 +28,12 @@ export const Route = createFileRoute("/demo/$board")({
   component: DemoBoard,
 });
 
+const NewRun = () => (
+  <BarLink look="quiet" to="/demo/$board/new-run" params={{ board: "checkout" }}>
+    {text.board.newRun}
+  </BarLink>
+);
+
 function DemoBoard() {
   const { board } = Route.useParams();
   const { run, me } = Route.useSearch();
@@ -40,6 +47,7 @@ function DemoBoard() {
         key={board}
         campaign={campaign.data}
         mark={text.board.demo}
+        {...(board === "checkout" ? { newRun: <NewRun /> } : {})}
         shown={{ run: run ?? null, forYou: me ?? false }}
         onShow={(shown) => {
           const search: Looking = {

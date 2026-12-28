@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import type { CampaignBoard } from "../api/board";
 import { useBoardState } from "../state/board";
@@ -46,6 +46,7 @@ function Measuring({
 type Props = {
   campaign: CampaignBoard;
   mark?: string;
+  newRun?: ReactNode;
   shown: Shown;
   onShow: (shown: Shown) => void;
 };

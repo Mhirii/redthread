@@ -7,6 +7,7 @@ import {
   type DragEvent,
   type KeyboardEvent,
   type MouseEvent,
+  type ReactNode,
   useEffect,
   useEffectEvent,
   useRef,
@@ -91,6 +92,8 @@ type Props = {
   heights: Heights;
   /** A word beside the project's name. */
   mark?: string;
+  /** Stands behind the runs: the way to a new one. */
+  newRun?: ReactNode;
   shown: Shown;
   onShow: (shown: Shown) => void;
 };
@@ -103,7 +106,7 @@ const cardUnder = (target: EventTarget | null) =>
 const typing = (target: EventTarget | null) =>
   target instanceof Element && target.matches("input, textarea, select, [contenteditable]");
 
-export function BoardScreen({ campaign, problems, heights, mark, shown, onShow }: Props) {
+export function BoardScreen({ campaign, problems, heights, mark, newRun, shown, onShow }: Props) {
   const { current, opened, fan, search, goTo, open, close, spread, find, linking, link } =
     useBoardState();
   const { review, startReview, putOff, stopReview, reconciling, reconcile } = useBoardState();
@@ -756,6 +759,7 @@ export function BoardScreen({ campaign, problems, heights, mark, shown, onShow }
         }
       >
         <Runs {...runChoice} />
+        {newRun}
       </TopBar>
       <main className="relative flex min-h-0 flex-1">
         <div ref={area} className="relative min-w-0 flex-1" {...hover}>

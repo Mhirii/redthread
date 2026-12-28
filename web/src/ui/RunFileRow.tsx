@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { ReactNode } from "react";
 
 import { api } from "../api";
 import { ApiFailure } from "../api/client";
@@ -13,7 +12,7 @@ import { whyRefused } from "../text/refusal";
 import { size } from "../text/size";
 import { counted } from "../text/when";
 import { Button } from "./Button";
-import { Icon } from "./Icon";
+import { FileLine } from "./FileLine";
 import { ListRow } from "./List";
 import { ErrorNotice, whatWentWrong } from "./Notice";
 import { ProgressBar } from "./Progress";
@@ -22,25 +21,10 @@ import { RowLink } from "./RowLink";
 const words = text.files;
 const delimiters: Record<string, string> = words.delimiters;
 
-function Line({ sign, children }: { sign?: "good" | "look"; children: ReactNode }) {
-  return (
-    <p
-      className={`flex items-start gap-1.5 text-sm ${sign === "look" ? "text-symptom" : "text-ink-muted"}`}
-    >
-      {sign ? (
-        <span className={`mt-0.5 ${sign === "good" ? "text-good" : ""}`}>
-          <Icon name={sign === "good" ? "check" : "warning"} />
-        </span>
-      ) : null}
-      <span>{children}</span>
-    </p>
-  );
-}
-
 /** What was found in a file that could be read. */
 function Found({ outcome }: { outcome: Exclude<ReadOutcome, { kind: "refused" }> }) {
   if (outcome.kind === "jmx") {
-    return <Line sign="good">{counted(words.elements, outcome.elements)}</Line>;
+    return <FileLine sign="good">{counted(words.elements, outcome.elements)}</FileLine>;
   }
   const { rows, layout, broken, cut_off, missing } = outcome;
   const how =
@@ -53,12 +37,12 @@ function Found({ outcome }: { outcome: Exclude<ReadOutcome, { kind: "refused" }>
   const others = broken - (cut_off ? 1 : 0);
   return (
     <>
-      <Line sign="good">
+      <FileLine sign="good">
         {counted(words.requests, rows)} {how}
-      </Line>
-      {cut_off ? <Line>{words.cutOff}</Line> : null}
-      {others > 0 ? <Line sign="look">{counted(words.broken, others)}</Line> : null}
-      {missing.length > 0 ? <Line>{counted(words.missing, missing.length)}</Line> : null}
+      </FileLine>
+      {cut_off ? <FileLine>{words.cutOff}</FileLine> : null}
+      {others > 0 ? <FileLine sign="look">{counted(words.broken, others)}</FileLine> : null}
+      {missing.length > 0 ? <FileLine>{counted(words.missing, missing.length)}</FileLine> : null}
     </>
   );
 }
@@ -94,26 +78,26 @@ export function RunFileRow({ file, files }: { file: RunFile; files: readonly Run
   });
 
   const state = () => {
-    if (file.left_out) return <Line>{words.leftOut}</Line>;
+    if (file.left_out) return <FileLine>{words.leftOut}</FileLine>;
     if (file.state === "uploading") {
       if (sending?.failure)
-        return <Line sign="look">{whatWentWrong(new ApiFailure(sending.failure))}</Line>;
-      if (!sending) return <Line sign="look">{words.half}</Line>;
+        return <FileLine sign="look">{whatWentWrong(new ApiFailure(sending.failure))}</FileLine>;
+      if (!sending) return <FileLine sign="look">{words.half}</FileLine>;
       return <ProgressBar label={words.sending} percent={percentOf(sending.sent, file.size)} />;
     }
-    if (file.state === "waiting") return <Line>{words.waiting}</Line>;
+    if (file.state === "waiting") return <FileLine>{words.waiting}</FileLine>;
     if (file.state === "reading") {
       return <ProgressBar label={words.reading} percent={percentOf(file.bytes_read, file.size)} />;
     }
-    if (file.state === "failed") return <Line sign="look">{words.failed}</Line>;
+    if (file.state === "failed") return <FileLine sign="look">{words.failed}</FileLine>;
     if (!file.outcome) return null;
     if (file.outcome.kind === "refused") {
-      return <Line sign="look">{whyRefused(file.outcome, files)}</Line>;
+      return <FileLine sign="look">{whyRefused(file.outcome, files)}</FileLine>;
     }
     return (
       <>
         <Found outcome={file.outcome} />
-        {file.main_script ? <Line>{words.main}</Line> : null}
+        {file.main_script ? <FileLine>{words.main}</FileLine> : null}
       </>
     );
   };
