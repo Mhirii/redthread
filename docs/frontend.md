@@ -185,11 +185,13 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 
 - `RunChart` draws users, response time, hits and errors. Each has one colour everywhere. It is SVG, stretched to its room, and its colours are the tokens.
 - One moment of the chart is a slider, so the arrow keys and the mouse both say its values. That doesn't go through React.
-- The edges of the phases are a slider too, on top of the chart. They can only be moved on the demo so far.
+- The edges of the phases are a slider too, on top of the chart, so the mouse and the arrow keys move them the same way. On a real run they move in steps of 10 s, and Page Up and Page Down in steps of 100 s.
+- An edge is saved when it is let go, and by keyboard after each key. The phases move at once. Their figures stay as they were until the server has the new ones, and the page says so. If the server refuses, the edge goes back and the page says why.
+- The page says when edges were moved by hand, and when they are set aside because the files or settings changed. Both have a way back to the guess. An edge that is let go where it was saves nothing.
 - `RunResults` shows the numbers, the phases and the limits, on the page of a real run and on the demo, `/demo/checkout/new-run`. The pages around it stay apart, because only one has real files.
 - Figures and verdicts come from the server. The browser never averages a percentile and never judges. The demo has no server, so its made-up run works them out itself, in the same type.
 - The page asks every 2 seconds while a run is analyzed. Until then it shows the last result, and says what is still missing: the analysis, the limits, or a script. Without a script no limit is checked, and the page says that too.
-- When the result has a comparison, it asks every 10 seconds for a finished one too, because another baseline or new limits can come from another page or person. The baseline itself and a campaign without one don't ask. They show such a change when someone comes back to the window.
+- When the result has a comparison, it asks every 10 seconds for a finished one too, because another baseline, its phases or new limits can come from another page or person. The baseline itself and a campaign without one don't ask. They show such a change when someone comes back to the window.
 - With a new result, it asks for the limits again, because they can be new as well.
 - "Against the baseline" names the run it was compared with, and lists what is clearly better or worse, phase by phase. It names the phases that couldn't be compared, or says that nothing could. It has one line when the scripts differ, and one when the load does. The baseline itself doesn't have it.
 - Slowness that is no incident, such as "Slower with more users", stands under the phases.

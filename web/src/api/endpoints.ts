@@ -12,6 +12,7 @@ import type { FileSettings } from "../generated/FileSettings";
 import type { ListedRun } from "../generated/ListedRun";
 import type { LoginRequest } from "../generated/LoginRequest";
 import type { Me } from "../generated/Me";
+import type { MovedEdges } from "../generated/analysis/MovedEdges";
 import type { NewName } from "../generated/NewName";
 import type { NewUpload } from "../generated/NewUpload";
 import type { Project } from "../generated/Project";
@@ -41,6 +42,16 @@ const whole = ({ guesses, chosen, dependencies, ...others }: ScriptResults): Scr
   guesses: guesses ?? [],
   chosen: chosen ?? [],
   dependencies: dependencies.map((one) => ({ ...one, said: one.said ?? null })),
+});
+
+/** The same for results from before the edges of the phases could be moved. */
+const withGuess = ({ result, ...others }: RunAnalysis): RunAnalysis => ({
+  ...others,
+  result: result && {
+    ...result,
+    edges: result.edges ?? "guessed",
+    guess: result.guess ?? result.phases.map(({ phase }) => phase),
+  },
 });
 
 export function createApi(client: Client) {
@@ -78,7 +89,11 @@ export function createApi(client: Client) {
     createRun: async (campaign: string, body: DescribeRun) =>
       read<Run>(await client("POST", `/api/campaigns/${of(campaign)}/runs`, body)),
     analysis: async (run: string) =>
-      read<RunAnalysis>(await client("GET", `/api/runs/${of(run)}/analysis`)),
+      withGuess(await read<RunAnalysis>(await client("GET", `/api/runs/${of(run)}/analysis`))),
+    movePhases: (run: string, body: MovedEdges) =>
+      client("PUT", `/api/runs/${of(run)}/phases`, body),
+    /** Goes back to the guess. */
+    resetPhases: (run: string) => client("DELETE", `/api/runs/${of(run)}/phases`),
     describeRun: (id: string, body: DescribeRun) => client("PUT", `/api/runs/${of(id)}`, body),
     script: async (run: string) =>
       whole(await read<ScriptResults>(await client("GET", `/api/runs/${of(run)}/script`))),

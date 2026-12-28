@@ -1,11 +1,14 @@
 import { useState } from "react";
 
 import { measured, newRun } from "../src/api/fake/newRun";
+import { ApiFailure } from "../src/api/client";
 import type { ReadSla } from "../src/generated/ReadSla";
 import type { Slas as Rules } from "../src/generated/analysis/Slas";
+import { text } from "../src/text/en";
 import { Choice } from "../src/ui/Choice";
 import { AgainstBaseline } from "../src/ui/AgainstBaseline";
 import { AnalysisState } from "../src/ui/AnalysisState";
+import type { MovableEdges } from "../src/ui/PhasesBox";
 import { RunChart } from "../src/ui/RunChart";
 import { RunResults } from "../src/ui/RunResults";
 import { type PastRun, RunTimeline } from "../src/ui/RunTimeline";
@@ -56,19 +59,51 @@ export const Charts = () => (
 );
 
 const ANALYSES = [
-  { value: "done", name: "Judged", analysis: { state: "read", result: stressResult } },
-  { value: "compared", name: "Compared", analysis: { state: "read", result: comparedResult } },
+  { value: "done", name: "Judged", analysis: { state: "read", result: stressResult, edges: null } },
+  {
+    value: "compared",
+    name: "Compared",
+    analysis: { state: "read", result: comparedResult, edges: null },
+  },
+  { value: "moved", name: "Moved", analysis: { state: "read", result: stressResult, edges: null } },
   {
     value: "limits",
     name: "Without limits",
-    analysis: { state: "read", result: { ...stressResult, judged: null } },
+    analysis: { state: "read", result: { ...stressResult, judged: null }, edges: null },
   },
-  { value: "labels", name: "Without a script", analysis: { state: "read", result: labelResult } },
-  { value: "working", name: "Analyzing", analysis: { state: "reading", result: null } },
-  { value: "again", name: "Again", analysis: { state: "waiting", result: stressResult } },
-  { value: "refused", name: "Refused", analysis: { state: "refused", result: null } },
-  { value: "failed", name: "Failed", analysis: { state: "failed", result: stressResult } },
+  {
+    value: "labels",
+    name: "Without a script",
+    analysis: { state: "read", result: labelResult, edges: null },
+  },
+  {
+    value: "working",
+    name: "Analyzing",
+    analysis: { state: "reading", result: null, edges: null },
+  },
+  {
+    value: "again",
+    name: "Again",
+    analysis: { state: "waiting", result: stressResult, edges: null },
+  },
+  { value: "refused", name: "Refused", analysis: { state: "refused", result: null, edges: null } },
+  {
+    value: "failed",
+    name: "Failed",
+    analysis: { state: "failed", result: stressResult, edges: null },
+  },
 ] as const;
+
+/** They stay where they are here. */
+const MOVED: MovableEdges = {
+  said: [text.results.phases.byHand],
+  canGoBack: true,
+  step: 10_000,
+  apart: 1,
+  error: new ApiFailure("phases_changed"),
+  onMove: () => {},
+  onBack: () => {},
+};
 
 /** The results of a real run in one state at a time, because they have the same headings. */
 export function Results() {
@@ -85,7 +120,11 @@ export function Results() {
         waitsForScript={false}
         hasResults
       />
-      <RunResults result={result} limits={result ? <SlaBars result={result} /> : null}>
+      <RunResults
+        result={result}
+        limits={result ? <SlaBars result={result} /> : null}
+        {...(state === "moved" ? { edges: MOVED } : {})}
+      >
         {result && compared ? (
           <AgainstBaseline result={result} compared={compared} baseline="Average 1" />
         ) : null}

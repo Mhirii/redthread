@@ -159,9 +159,15 @@ test("labels that fit no step are only mentioned when there are some", () => {
   expect(mixed.replaceAll("&#x27;", "'")).toContain(noStep);
 });
 
-const state = (analysis: RunAnalysis, more = {}) =>
+const state = (analysis: Omit<RunAnalysis, "edges">, more = {}) =>
   lines(
-    <AnalysisState analysis={analysis} hasLimits waitsForScript={false} hasResults {...more} />,
+    <AnalysisState
+      analysis={{ ...analysis, edges: null }}
+      hasLimits
+      waitsForScript={false}
+      hasResults
+      {...more}
+    />,
   );
 const words = text.results.state;
 
@@ -266,10 +272,13 @@ test("notes stand under the phases", () => {
   );
 });
 
+const asks = (now: RunAnalysis["state"], result = stressResult, waits = false) =>
+  asksAfter({ state: now, result, edges: null }, waits);
+
 test("a finished result is asked for again, because another run can change it", () => {
-  expect(asksAfter({ state: "reading", result: stressResult }, false)).toBe(PROGRESS_ASKS);
-  expect(asksAfter({ state: "read", result: comparedResult }, false)).toBe(RESULT_ASKS);
+  expect(asks("reading")).toBe(PROGRESS_ASKS);
+  expect(asks("read", comparedResult)).toBe(RESULT_ASKS);
   // The baseline itself, or a campaign without one.
-  expect(asksAfter({ state: "read", result: stressResult }, false)).toBe(false);
-  expect(asksAfter({ state: "waiting", result: stressResult }, true)).toBe(false);
+  expect(asks("read")).toBe(false);
+  expect(asks("waiting", stressResult, true)).toBe(false);
 });

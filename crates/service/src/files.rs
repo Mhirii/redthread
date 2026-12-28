@@ -6,7 +6,7 @@ use jiff::SignedDuration;
 use jiff::tz::TimeZone;
 use redthread_core::{
     FileId, FileKind, FileState, ReadOutcome, ReadSettings, ReadingState, RunId, ScriptRefusal,
-    clean_name, part_count, part_length,
+    Timestamp, clean_name, part_count, part_length,
 };
 use redthread_storage::{Bytes, FileRow, NewFile, ObjectError, Objects};
 use serde_json::Value;
@@ -38,6 +38,18 @@ pub struct RunScript {
     pub state: ReadingState,
     /// Why there are none.
     pub refusal: Option<ScriptRefusal>,
+}
+
+/// What is known about the results of a run.
+#[derive(Debug, Default)]
+pub struct RunAnalysis {
+    /// Whether the last result is up to date. `None` when the run has no results.
+    pub state: Option<ReadingState>,
+    /// The last `AnalysisResult`. It goes out as it was stored, also when an older version wrote it.
+    pub result: Option<Value>,
+    /// Edges between phases that a person moved for the files and settings there are now. While
+    /// the state is waiting, the result can still be without them.
+    pub edges: Option<Vec<Timestamp>>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -372,29 +384,27 @@ impl Service {
         Err(ServiceError::NotFound)
     }
 
-    /// Whether the analysis of a run is up to date, and the last result, which is an
-    /// `AnalysisResult`. It goes out as it was stored, also when an older version wrote it. No
-    /// state when the run has no results.
-    pub async fn analysis(
-        &self,
-        context: &AuthContext,
-        run: RunId,
-    ) -> Result<(Option<ReadingState>, Option<Value>)> {
+    pub async fn analysis(&self, context: &AuthContext, run: RunId) -> Result<RunAnalysis> {
         self.require_run_role(context, run).await?;
         let objects = &self.files.objects;
         // A newer result can replace the object between the two questions.
         for _ in 0..2 {
             let Some(found) = self.store.analysis_state(run).await? else {
-                return Ok((None, None));
+                return Ok(RunAnalysis::default());
+            };
+            let mut answer = RunAnalysis {
+                state: Some(found.state),
+                result: None,
+                edges: found.edges,
             };
             let Some(key) = found.object_key else {
-                return Ok((Some(found.state), None));
+                return Ok(answer);
             };
             if let Some(size) = objects.size(&key).await? {
                 let text = objects.read(&key, 0..size).await?;
-                let result = serde_json::from_slice(&text)
+                answer.result = serde_json::from_slice(&text)
                     .map_err(|_| ServiceError::Internal("a stored result can't be read"))?;
-                return Ok((Some(found.state), Some(result)));
+                return Ok(answer);
             }
         }
         Err(ServiceError::NotFound)

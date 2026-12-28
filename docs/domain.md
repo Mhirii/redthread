@@ -396,6 +396,12 @@ pub struct Phases {
     pub source: PhaseSource,
 }
 
+/// What a person sends and we store: all edges between the phases, and the guess they are for.
+pub struct MovedEdges { pub edges: Vec<Timestamp>, pub guess: Vec<Phase> }
+
+/// Set aside when they were moved for other files, settings or kinds of phases.
+pub enum Edges { Guessed, Moved, SetAside }
+
 /// By label when there is no script that can be used.
 pub enum GroupedBy { Script, Label }
 
@@ -430,6 +436,8 @@ pub struct AnalysisResult {
     pub grouped_by: GroupedBy,
     pub source: PhaseSource,
     pub phases: Vec<MeasuredPhase>,
+    pub edges: Edges,
+    pub guess: Vec<Phase>, // the phases without what a person moved
     pub figures: Vec<Figures>, // of the whole run
     pub main: Option<MainAction>,
     pub judged: Option<Judged>, // `None` until a person confirmed the limits

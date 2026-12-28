@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
+import { fill } from "../src/text/en.ts";
 import {
   button,
   choose,
@@ -136,8 +137,7 @@ test("a test with three steps shows each of them", async ({ page, email }) => {
     await expect(phaseRows(page).filter({ hasText: name })).toHaveCount(1);
   }
   await expect(page.getByText(phases.sources.plan, { exact: true })).toBeVisible();
-  // Edges are only moved on the demo, for now.
-  await expect(page.getByText(phases.guessed)).toHaveCount(0);
+  await expect(page.getByText(phases.drag, { exact: true })).toBeVisible();
   await expectAccessible(page);
 });
 
@@ -338,4 +338,215 @@ test("another baseline changes the comparison without a reload", async ({ page, 
   await expect(comparison(page)).toContainText(isBaseline("Slow"), WORKED_OUT);
   await expect(comparison(page)).toContainText(words.against.same);
   await expectNoReload(page);
+});
+
+const { ramp_up: rampUp, steady } = phases.kinds;
+const firstEdge = (page) =>
+  page.getByRole("slider", {
+    name: fill(phases.edge, { before: rampUp, after: steady }),
+    exact: true,
+  });
+const byHand = (page) => page.getByText(phases.byHand, { exact: true });
+/** When the second phase starts, such as 2:00. */
+const secondStart = (page) => phaseRows(page).nth(1).getByRole("cell").first();
+
+/** A login cascade with its numbers. Login fails from the 10th to the 13th minute, long after the
+ *  ramp-up. */
+async function openCascade(page, email) {
+  const run = await openRun(page, email);
+  await saveLimits(page, "login-cascade");
+  await choose(page, file("login-cascade", "results.jtl"), file("login-cascade", "script.jmx"));
+  await expect(stat(page, stats.over)).toHaveText(/^3 of \d+$/u, WORKED_OUT);
+  return run;
+}
+
+test("an edge moved by keyboard changes the figures per phase, and stays after a reload and new limits", async ({
+  page,
+  email,
+}) => {
+  test.slow();
+  const run = await openCascade(page, email);
+  await markPage(page);
+  const guessed = await secondStart(page).textContent();
+  const before = await phaseRows(page).allTextContents();
+
+  // The new result is held back, to see what the page says until then.
+  const answer = `**/api/runs/${run}/analysis`;
+  const old = await (await page.request.get(`/api/runs/${run}/analysis`)).json();
+  let edges = null;
+  await page.route(answer, (route) =>
+    route.fulfill({ json: edges ? { ...old, state: "waiting", edges } : old }),
+  );
+  await page.route(`**/api/runs/${run}/phases`, async (route) => {
+    // The way back sends none.
+    edges = route.request().postDataJSON()?.edges ?? null;
+    await route.continue();
+  });
+  await firstEdge(page).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(secondStart(page)).not.toHaveText(guessed);
+  for (let press = 0; press < 9; press += 1) {
+    // oxlint-disable-next-line no-await-in-loop -- one key after the other
+    await page.keyboard.press("PageUp");
+  }
+  // 10 s and 9 times 100 s.
+  const [minutes, seconds] = guessed.split(":").map(Number);
+  const moved = minutes * 60 + seconds + 910;
+  const start = `${Math.floor(moved / 60)}:${String(moved % 60).padStart(2, "0")}`;
+  await expect(secondStart(page)).toHaveText(start);
+  await expect(page.getByText(state.again)).toBeVisible();
+  await expect(byHand(page)).toBeVisible();
+  await expect(phaseRows(page).first()).toHaveText(before[0]);
+  await expect(firstEdge(page)).toBeFocused();
+  await expectAccessible(page);
+
+  await page.unroute(answer);
+  // Now the logins fail during the ramp-up.
+  await expect(phaseRows(page).first()).toContainText(sla.over, WORKED_OUT);
+  await expect(phaseRows(page).last()).not.toContainText(sla.over);
+  await expect(secondStart(page)).toHaveText(start);
+  await expectNoReload(page);
+
+  await page.reload();
+  await expect(secondStart(page)).toHaveText(start);
+  await expect(phaseRows(page).first()).toContainText(sla.over);
+  await button(page, sla.changeSla).click();
+  const all = page.getByRole("group", { name: sla.all, exact: true });
+  await all.getByLabel(sla.fields.p90).fill("1");
+  await button(page, sla.save).click();
+  await expect(stat(page, stats.over)).not.toHaveText(/^3 of/u, WORKED_OUT);
+  await expect(secondStart(page)).toHaveText(start);
+  await expect(byHand(page)).toBeVisible();
+
+  await button(page, phases.back).click();
+  await expect(heading(page, phases.title)).toBeFocused();
+  await expect(secondStart(page)).toHaveText(guessed);
+  await expect(page.getByText(phases.drag, { exact: true })).toBeVisible();
+  await expect(page.getByText(state.again)).toHaveCount(0, WORKED_OUT);
+  await expect(secondStart(page)).toHaveText(guessed);
+  await expect(byHand(page)).toHaveCount(0);
+});
+
+test("an edge of a real run is dragged with the mouse, and only counts for its files", async ({
+  page,
+  email,
+}) => {
+  test.slow();
+  const run = await openCascade(page, email);
+  const guessed = await secondStart(page).textContent();
+  let saved = 0;
+  page.on("requestfinished", (request) => {
+    if (request.method() === "PUT" && request.url().endsWith(`/runs/${run}/phases`)) saved += 1;
+  });
+  const handle = firstEdge(page).locator("..");
+  await handle.scrollIntoViewIfNeeded();
+  const box = await handle.boundingBox();
+  const [x, y] = [box.x + box.width / 2, box.y + 30];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 120, y, { steps: 6 });
+  await expect(secondStart(page)).not.toHaveText(guessed);
+  expect(saved, "it is saved when it is let go").toBe(0);
+  await page.mouse.up();
+  await expect(byHand(page)).toBeVisible();
+  const moved = await secondStart(page).textContent();
+  await expect.poll(() => saved).toBe(1);
+  await expect(page.getByText(state.again)).toHaveCount(0, WORKED_OUT);
+  await page.reload();
+  await expect(secondStart(page)).toHaveText(moved);
+
+  // Away and back again is no move.
+  await handle.scrollIntoViewIfNeeded();
+  const there = await handle.boundingBox();
+  const [at, height] = [there.x + there.width / 2, there.y + 30];
+  await page.mouse.move(at, height);
+  await page.mouse.down();
+  await page.mouse.move(at + 60, height, { steps: 3 });
+  await expect(secondStart(page)).not.toHaveText(moved);
+  await page.mouse.move(at, height, { steps: 3 });
+  await expect(secondStart(page)).toHaveText(moved);
+  await page.mouse.up();
+  await page.reload();
+  await expect(secondStart(page)).toHaveText(moved);
+  expect(saved).toBe(1);
+
+  const script = (action) =>
+    button(page, fill(text.files.aboutFile, { action, name: "script.jmx" }));
+  await script(text.files.leaveOut).click();
+  await expect(page.getByText(phases.setAside)).toBeVisible(WORKED_OUT);
+  await expect(byHand(page)).toHaveCount(0);
+  await expect(button(page, phases.back)).toBeVisible();
+  await expectAccessible(page);
+  await script(text.files.useIt).click();
+  await expect(byHand(page)).toBeVisible(WORKED_OUT);
+  await expect(secondStart(page)).toHaveText(moved);
+});
+
+test("an edge that is refused goes back, and the page says why", async ({ page, email }) => {
+  test.slow();
+  const run = await openCascade(page, email);
+  const guessed = await secondStart(page).textContent();
+  await page.route(`**/api/runs/${run}/phases`, (route) =>
+    route.fulfill({ status: 409, json: { error: "phases_changed" } }),
+  );
+  await firstEdge(page).focus();
+  await page.keyboard.press("PageUp");
+  await expect(page.getByRole("alert")).toHaveText(text.errors.phases_changed);
+  await expect(secondStart(page)).toHaveText(guessed);
+  await expect(byHand(page)).toHaveCount(0);
+  await expectAccessible(page);
+});
+
+test("edges close together don't cross, and each says its time", async ({ page, email }) => {
+  test.slow();
+  const run = await openRun(page, email);
+  await saveLimits(page, "load-only");
+  await choose(page, file("load-only", "results.jtl"), file("load-only", "script.jmx"));
+  await expect(stat(page, stats.over)).toHaveText(/^0 of \d+$/u, WORKED_OUT);
+  const edges = page.getByRole("slider", {
+    name: new RegExp(`^${phases.edge.split("{")[0]}`, "u"),
+  });
+  await expect(edges).toHaveCount(5);
+  /** What a screen reader hears, such as 14:07:20, in seconds. */
+  const at = async (place) => {
+    const said = await edges.nth(place).getAttribute("aria-valuetext");
+    expect(said).toMatch(/^\d\d:\d\d:\d\d$/u);
+    const [hours, minutes, seconds] = said.split(":").map(Number);
+    return (hours * 60 + minutes) * 60 + seconds;
+  };
+  const second = await at(1);
+
+  await edges.nth(0).focus();
+  await page.keyboard.press("End");
+  await expect.poll(() => at(0)).toBe(second - BUCKET);
+  await page.keyboard.press("ArrowRight");
+  await edges.nth(1).focus();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => at(1)).toBe(second + BUCKET);
+  expect(await at(0)).toBe(second - BUCKET);
+
+  // Their grips overlap now, and the mouse takes the one it points at.
+  const handle = edges.nth(0).locator("..");
+  await handle.scrollIntoViewIfNeeded();
+  const box = await handle.boundingBox();
+  const [x, y] = [box.x + box.width / 2, box.y + 30];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 60, y, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(() => at(0)).toBeLessThan(second - BUCKET);
+  expect(await at(1)).toBe(second + BUCKET);
+  const first = await at(0);
+
+  const saved = async () => {
+    const reply = await page.request.get(`/api/runs/${run}/analysis`);
+    const { edges: kept } = await reply.json();
+    return kept && (kept[1] - kept[0]) / 1000;
+  };
+  await expect.poll(saved).toBe(second + BUCKET - first);
+  await page.reload();
+  await expect(edges).toHaveCount(5);
+  expect([await at(0), await at(1)]).toEqual([first, second + BUCKET]);
+  await expectAccessible(page);
 });

@@ -12,4 +12,9 @@ state: RunFileState | null,
 /**
  * The last one, also while a newer one is worked out.
  */
-result: import("./analysis/AnalysisResult").AnalysisResult | null, };
+result: import("./analysis/AnalysisResult").AnalysisResult | null, 
+/**
+ * Where a person moved the edges between the phases, for the files and settings there are now.
+ * While a newer result is worked out, the last one can still be without them.
+ */
+edges: Array<import("./analysis/Timestamp").Timestamp> | null, };

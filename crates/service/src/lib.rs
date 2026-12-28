@@ -14,6 +14,7 @@ mod live;
 mod matching;
 mod operator;
 mod password;
+mod phases;
 mod projects;
 mod reading;
 mod sessions;
@@ -21,14 +22,14 @@ mod talk;
 mod token;
 mod workspaces;
 
-use redthread_core::{BadName, OpError, UndoError};
+use redthread_core::{BadEdges, BadName, OpError, UndoError};
 use redthread_storage::{StorageError, Store};
 
 pub use analyzing::Queries;
 pub use auth::{AuthContext, LOGIN_WINDOW, Login, Tokens};
 pub use board::Step;
 pub use campaigns::{Campaign, CampaignSla, Run};
-pub use files::{Download, File, Files, RunScript};
+pub use files::{Download, File, Files, RunAnalysis, RunScript};
 pub use live::{BoardChange, BoardEvent, BoardPage, OpenPage};
 pub use operator::{Operator, OperatorError, WorkerJobs};
 pub use password::{MIN_PASSWORD_LENGTH, WeakPassword};
@@ -88,6 +89,10 @@ pub enum ServiceError {
     Undo(#[from] UndoError),
     #[error("these can't be the limits of a campaign")]
     BadLimits,
+    #[error(transparent)]
+    BadEdges(#[from] BadEdges),
+    #[error("the phases were guessed again since, or are about to be")]
+    PhasesChanged,
     #[error(transparent)]
     Files(#[from] ObjectError),
     #[error(transparent)]

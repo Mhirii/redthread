@@ -9,8 +9,8 @@ use std::path::PathBuf;
 use ts_rs::{Config, TS, TypeVisitor};
 
 use crate::{
-    AgentRequest, AnalysisResult, Board, Changes, HistoryEntry, Message, Op, OpRecord, Proposal,
-    ReadOutcome, ReadSettings, ScriptRefusal, ScriptResults, Slas,
+    AgentRequest, AnalysisResult, Board, Changes, HistoryEntry, Message, MovedEdges, Op, OpRecord,
+    Proposal, ReadOutcome, ReadSettings, ScriptRefusal, ScriptResults, Slas,
 };
 
 /// The first line ts-rs writes, which tells its files from the others in the folder.
@@ -71,6 +71,7 @@ fn script(files: &mut Files) {
 fn analysis(files: &mut Files) {
     files.visit::<Slas>();
     files.visit::<AnalysisResult>();
+    files.visit::<MovedEdges>();
 }
 
 #[test]

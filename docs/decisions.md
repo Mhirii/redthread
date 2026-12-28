@@ -81,6 +81,9 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | The cascades of a run are stored next to its rows | They need what only the results say, and new limits must not read those again |
 | What runs are compared by is stored in Postgres, for every run | It is small, any run can become the baseline, and one transaction can see that it changed and ask for the other runs |
 | New limits don't make the baseline ask for the other runs | Only a summary that differs does. Otherwise each run would be analyzed twice. |
+| Moved phases are kept when the files of their run change, but don't count | Leaving a file out and taking it back must not lose them |
+| Edges come with the guess they were made for, and another one is refused | Otherwise edges for an older guess would count as if they fitted |
+| Detection goes by the moved phases too | A person who moves an edge says when the level began, and an incident must name a phase that the page shows |
 | With several baselines, the one with the lowest number counts | It is the same one every time, and nobody has to choose |
 | S3 API only, RustFS by default, not MinIO | MinIO is no longer maintained. Azure Blob is out because it doesn't speak S3. |
 | The binary serves the front end; no Nginx or Caddy in production | One thing to deploy |

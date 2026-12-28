@@ -15,6 +15,9 @@ import { SlaBox } from "./SlaBox";
 import { useKeptFocus } from "./useKeptFocus";
 
 const words = text.results;
+/** An edge moves in this many steps over the whole run, and this many stay between two edges. */
+const EDGE_STEPS = 300;
+const EDGES_APART = 10;
 const SIGNS = { better: "text-good", changed: "", careful: "text-symptom" } as const;
 
 function Differences({ run, differences }: { run: string; differences: readonly Difference[] }) {
@@ -143,7 +146,10 @@ export function ReadyRun({ run, end, onPut }: Props) {
               // The first run asks for it first.
               limitsFirst={run.sla === null}
               edges={{
-                areMoved: moved !== null,
+                said: [moved ? words.phases.moved : words.phases.guessed],
+                canGoBack: moved !== null,
+                step: lasts / EDGE_STEPS,
+                apart: EDGES_APART,
                 onMove: setMoved,
                 onBack: () => {
                   setMoved(null);

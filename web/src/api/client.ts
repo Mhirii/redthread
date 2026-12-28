@@ -23,7 +23,7 @@ export class ApiFailure extends Error {
 export type Send = (path: string, init: RequestInit) => Promise<Response>;
 
 export type Client = (
-  method: "GET" | "POST" | "PUT",
+  method: "GET" | "POST" | "PUT" | "DELETE",
   path: string,
   /** A part of a file is sent as it is and gets more time, and anything else is sent as JSON. */
   body?: Blob | object,

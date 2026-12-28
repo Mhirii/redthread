@@ -205,25 +205,29 @@ function verdictsOf(action: Action, sla: Slas, phases: readonly PhaseNumbers[]):
 function analyze(points: Points, sla: Slas | null, edges: readonly number[]): AnalysisResult {
   const numbers = numbersOf(points, edges, LASTS);
   const all = { name: "All requests", average: 0, p90: 0, failed: mean(points.failed) ?? 0 };
+  const phases = numbers.map(({ from, to, p90: slow, failed: part }, index) => ({
+    phase: {
+      kind: PHASES[index] ?? "steady",
+      window: { start: START + from, end: START + to },
+      users: USERS,
+    },
+    figures:
+      slow === null || part === null
+        ? []
+        : [
+            figuresOf(
+              { name: MAIN, average: 0, p90: Math.round(slow / 10) * 10, failed: part },
+              MILLION,
+            ),
+          ],
+  }));
   return {
     grouped_by: "script",
     source: "plan",
-    phases: numbers.map(({ from, to, p90: slow, failed: part }, index) => ({
-      phase: {
-        kind: PHASES[index] ?? "steady",
-        window: { start: START + from, end: START + to },
-        users: USERS,
-      },
-      figures:
-        slow === null || part === null
-          ? []
-          : [
-              figuresOf(
-                { name: MAIN, average: 0, p90: Math.round(slow / 10) * 10, failed: part },
-                MILLION,
-              ),
-            ],
-    })),
+    phases,
+    // The page of the demo knows by itself what was moved.
+    edges: "guessed",
+    guess: phases.map(({ phase }) => phase),
     figures: [
       ...ACTIONS.map((action) => figuresOf(action, MILLION)),
       { ...figuresOf(all, REQUESTS), kind: "request" },

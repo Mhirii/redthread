@@ -86,6 +86,8 @@ pub(crate) enum ErrorCode {
     PartBusy,
     PartsMissing,
     UnknownTimezone,
+    BadEdges,
+    PhasesChanged,
     TooSlow,
     FilesUnavailable,
     Internal,
@@ -188,6 +190,10 @@ impl IntoResponse for ApiError {
                 ServiceError::UnknownTimezone => {
                     (StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::UnknownTimezone)
                 }
+                ServiceError::BadEdges(_) => {
+                    (StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::BadEdges)
+                }
+                ServiceError::PhasesChanged => (StatusCode::CONFLICT, ErrorCode::PhasesChanged),
                 ServiceError::PartBusy => (StatusCode::CONFLICT, ErrorCode::PartBusy),
                 ServiceError::PartsMissing => (StatusCode::CONFLICT, ErrorCode::PartsMissing),
                 ServiceError::Files(_) => {

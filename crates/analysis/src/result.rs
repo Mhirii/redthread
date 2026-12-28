@@ -3,9 +3,10 @@
 use std::collections::{HashMap, HashSet};
 
 use redthread_core::{
-    Amount, AnalysisResult, Attributed, Cascades, Cause, ElementId, Figures, GroupedBy, Judged,
-    Limit, MainAction, MeasuredPhase, NamedElement, Outcome, Percentile, SampleKind, SampleOf,
-    ScriptElement, SlaVerdict, SlaVerdicts, Slas, TimePoint, TimeWindow, Timestamp,
+    Amount, AnalysisResult, Attributed, Cascades, Cause, Edges, ElementId, Figures, GroupedBy,
+    Judged, Limit, MainAction, MeasuredPhase, MovedEdges, NamedElement, Outcome, Percentile,
+    SampleKind, SampleOf, ScriptElement, SlaVerdict, SlaVerdicts, Slas, TimePoint, TimeWindow,
+    Timestamp,
 };
 use redthread_script::Script;
 
@@ -15,26 +16,34 @@ use crate::{DefaultMethod, Error, Method, Run};
 
 /// The version of our calculation. It grows with every change that can give other rows or another
 /// result for the same files.
-pub const CALCULATION: i32 = 4;
+pub const CALCULATION: i32 = 5;
 
 const PERCENTILES: [Percentile; 2] = [Percentile::P90, Percentile::P95];
 
 impl Run {
     /// `grouped_by` says whether `script` is the one of the run, or an empty one. Without limits,
-    /// it stops after the figures. The comparison with the baseline is left to the caller.
+    /// it stops after the figures. Everything goes by the edges that a person moved, when they fit
+    /// the guess. The comparison with the baseline is left to the caller.
     pub async fn result(
         &self,
         script: &Script,
         grouped_by: GroupedBy,
         cascades: &Cascades,
         slas: Option<&Slas>,
+        edges: Option<&MovedEdges>,
     ) -> Result<AnalysisResult, Error> {
-        let found = self.phases(script).await?;
+        let (guess, moved) = self.phases_with(script, edges).await?;
+        let edges = if moved.is_some() {
+            Edges::Moved
+        } else {
+            Edges::Guessed
+        };
+        let phases = moved.unwrap_or_else(|| guess.phases.clone());
         let from_outside = from_outside(script, cascades);
-        let mut phases = Vec::new();
-        for &phase in &found.phases {
+        let mut measured = Vec::new();
+        for &phase in &phases {
             let figures = self.all_figures(phase.window, &from_outside).await?;
-            phases.push(MeasuredPhase { phase, figures });
+            measured.push(MeasuredPhase { phase, figures });
         }
         let figures = match self.span() {
             Some(span) => self.all_figures(span, &from_outside).await?,
@@ -42,9 +51,8 @@ impl Run {
         };
         let judged = match slas {
             Some(slas) => {
-                let phases = &found.phases;
-                let verdicts = self.verdicts(script, slas, &DefaultMethod, phases).await?;
-                let detected = self.incidents(script, slas, phases, cascades, &verdicts);
+                let verdicts = self.verdicts(script, slas, &DefaultMethod, &phases).await?;
+                let detected = self.incidents(script, slas, &phases, cascades, &verdicts);
                 Some(Judged {
                     detected: detected.await?,
                     verdicts,
@@ -62,9 +70,11 @@ impl Run {
         };
         Ok(AnalysisResult {
             grouped_by,
-            source: found.source,
+            source: guess.source,
             elements: elements(script, &figures, judged.as_ref()),
-            phases,
+            phases: measured,
+            edges,
+            guess: guess.phases,
             figures,
             main,
             judged,

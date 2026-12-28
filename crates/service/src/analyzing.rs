@@ -1,5 +1,6 @@
 //! Works out what the results of a run show. First the rows go to S3 as Parquet, then the result.
-//! New limits and another baseline change nothing in the rows, so then they come from S3.
+//! New limits, another baseline and moved phases change nothing in the rows, so then they come from
+//! S3.
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom, Write};
@@ -10,7 +11,7 @@ use std::time::Duration;
 use opentelemetry::global;
 use redthread_analysis::{CALCULATION, FileRead, Resources, Run, RunWriter, Summary};
 use redthread_core::{
-    AnalysisResult, Cascades, Compared, ElementId, FileKind, GroupedBy, PART_SIZE, Phase,
+    AnalysisResult, Cascades, Compared, Edges, ElementId, FileKind, GroupedBy, PART_SIZE, Phase,
 };
 use redthread_ingest::jmx::Jmx;
 use redthread_script::{Dependencies, Script};
@@ -50,6 +51,8 @@ struct Findings {
     has_new_rows: bool,
     /// The [`Reference`], as it is stored.
     reference: Value,
+    /// The phases without what a person moved.
+    guess: Vec<Phase>,
 }
 
 /// What the other runs of the campaign are compared with when this one is the baseline.
@@ -144,11 +147,12 @@ impl WorkerJobs {
                     tracing::info!(%run, "analysis handed back");
                     return self.store.hand_back_analysis(id).await;
                 }
-                End::Done(Ok((keys, reference))) => {
+                End::Done(Ok((keys, reference, guess))) => {
                     let done = FinishedAnalysis {
                         keys: &keys,
                         calculation: CALCULATION,
                         summary: &reference,
+                        guess: &guess,
                     };
                     let unused = self.store.finish_analysis(id, Some(done)).await?;
                     tracing::info!(%run, "analysis done");
@@ -176,11 +180,11 @@ impl WorkerJobs {
         Ok(())
     }
 
-    /// Returns where everything is, and what other runs can be compared with.
+    /// Returns where everything is, what other runs can be compared with, and the guessed phases.
     async fn find_and_store(
         &self,
         analysis: &Arc<Analysis>,
-    ) -> Result<End<(AnalysisKeys, Value)>, StorageError> {
+    ) -> Result<End<(AnalysisKeys, Value, Vec<Phase>)>, StorageError> {
         let signals = Signals::default();
         let work = self.find(analysis, &signals);
         let wanted = || self.store.analysis_is_wanted(analysis.id);
@@ -194,7 +198,9 @@ impl WorkerJobs {
         let sending = self.send_files(analysis, &findings);
         let end = sending.instrument(info_span!("store analysis")).await?;
         Ok(match end {
-            End::Done(done) => End::Done(done.map(|()| (findings.keys, findings.reference))),
+            End::Done(done) => {
+                End::Done(done.map(|()| (findings.keys, findings.reference, findings.guess)))
+            }
             End::Stopped => End::Stopped,
             End::Outdated => End::Outdated,
         })
@@ -334,6 +340,7 @@ impl WorkerJobs {
             keys,
             has_new_rows,
             reference,
+            guess: result.guess,
         })
     }
 
@@ -461,7 +468,14 @@ impl WorkerJobs {
                     }
                 };
                 let slas = analysis.slas.as_ref();
-                let mut result = run.result(script, known.by, &cascades, slas).await?;
+                let edges = analysis.edges.as_ref();
+                let fitting = edges.filter(|edges| edges.same_files);
+                let fitting = fitting.map(|edges| &edges.moved);
+                let result = run.result(script, known.by, &cascades, slas, fitting);
+                let mut result = result.await?;
+                if edges.is_some() && result.edges == Edges::Guessed {
+                    result.edges = Edges::SetAside;
+                }
                 let phases: Vec<Phase> = result.phases.iter().map(|one| one.phase).collect();
                 let summary = run.summary(script, &phases, &cascades).await?;
                 let reference = Reference::new(analysis, summary);

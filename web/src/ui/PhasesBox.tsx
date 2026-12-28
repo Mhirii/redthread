@@ -8,6 +8,7 @@ import { hour } from "../text/when";
 import { measuredText, shareInTable, timeText } from "./against";
 import { boxLook } from "./box";
 import { Button } from "./Button";
+import { ErrorNotice } from "./Notice";
 import { PhaseEdges } from "./PhaseEdges";
 import {
   isOf,
@@ -54,9 +55,19 @@ const cellOf = (parts: readonly Part[]): Cell => ({
 });
 
 export type MovableEdges = {
-  areMoved: boolean;
+  /** Where the edges come from, one sentence each. */
+  said: readonly string[];
+  /** Someone moved them, also when that is set aside. */
+  canGoBack: boolean;
+  /** How far an edge moves at once in milliseconds, and how many of these stay between two. */
+  step: number;
+  apart: number;
+  /** Why the last move wasn't kept. */
+  error?: Error | null;
   /** In milliseconds since the start. */
   onMove: (edges: readonly number[]) => void;
+  /** The edge stays there. */
+  onLetGo?: (edges: readonly number[]) => void;
   onBack: () => void;
 };
 
@@ -126,15 +137,19 @@ export function PhasesBox({ result, main, edges }: Props) {
       ]),
     ];
   };
-  const moved = edges?.areMoved ? words.moved : words.guessed;
   return (
     <section aria-labelledby="phases" className={`flex flex-col gap-3 ${boxLook}`}>
       <h2 ref={title} id="phases" tabIndex={-1} className="title text-xl outline-none">
         {words.title}
       </h2>
       <div className="flex min-h-(--control-s) flex-wrap items-center gap-x-3 text-sm text-ink-muted">
-        <p>{edges ? moved : sourceOf(result)}</p>
-        {edges?.areMoved ? (
+        {/* It changes without a reload, so a screen reader has to be told. */}
+        <div aria-live="polite" className="flex flex-wrap gap-x-3">
+          {(edges?.said ?? [sourceOf(result)]).map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+        {edges?.canGoBack ? (
           <Button
             size="s"
             onClick={() => {
@@ -147,6 +162,7 @@ export function PhasesBox({ result, main, edges }: Props) {
           </Button>
         ) : null}
       </div>
+      <ErrorNotice error={edges?.error ?? null} />
       <RunChart
         label={fill(words.chart, { action, start: hour(start), end: hour(end) })}
         start={start}
@@ -173,13 +189,16 @@ export function PhasesBox({ result, main, edges }: Props) {
           tint: TINTS[kind],
         }))}
       >
-        {edges ? (
+        {edges && phases.length > 1 ? (
           <PhaseEdges
             start={start}
             lasts={lasts}
             edges={phases.slice(1).map(({ phase }) => phase.window.start - start)}
             names={names.map(({ long }) => long)}
+            step={edges.step}
+            apart={edges.apart}
             onMove={edges.onMove}
+            onLetGo={edges.onLetGo}
           />
         ) : null}
       </RunChart>

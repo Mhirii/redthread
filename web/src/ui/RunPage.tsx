@@ -22,6 +22,7 @@ import { RunResults } from "./RunResults";
 import { ScriptState } from "./ScriptState";
 import { SlaBars } from "./SlaBars";
 import { useKeptFocus } from "./useKeptFocus";
+import { useMovedEdges } from "./useMovedEdges";
 
 const words = text.runs;
 
@@ -68,6 +69,7 @@ export function RunPage({ run: id }: { run: string }) {
     ...runQuery(compared?.baseline ?? ""),
     enabled: Boolean(compared),
   });
+  const { result, edges } = useMovedEdges(id, analysis.data);
   const files = found.data?.files ?? [];
   const add = useAddFiles(id, files);
   const notTaken = useNotTaken(id);
@@ -77,7 +79,6 @@ export function RunPage({ run: id }: { run: string }) {
     return <LoadingScreen now={words.loadingOne} wait={LOADING_WAITS} />;
   const { run, script } = found.data;
   const name = runName(run);
-  const { result } = analysis.data;
   const isJudged = (result?.judged?.verdicts.verdicts.length ?? 0) > 0;
   const empty = files.length === 0 && notTaken.length === 0;
   return (
@@ -105,6 +106,7 @@ export function RunPage({ run: id }: { run: string }) {
             />
             <RunResults
               result={result}
+              {...(edges ? { edges } : {})}
               limits={
                 <CampaignSla campaign={campaign.data}>
                   {result && isJudged ? <SlaBars result={result} /> : null}

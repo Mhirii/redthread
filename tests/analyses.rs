@@ -6,8 +6,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use redthread_core::{
-    Amount, AnalysisResult, Breaks, Compared, ElementId, Figures, FileId, GroupedBy, Judged, Limit,
-    Measure, Millis, Outcome, Percentile, PhaseKind, Role, RunId, SampleKind, SampleOf, Signal,
+    Amount, AnalysisResult, Breaks, Compared, Edges, ElementId, Figures, FileId, GroupedBy, Judged,
+    Limit, Measure, MeasuredPhase, Millis, Outcome, Percentile, PhaseKind, Role, RunId, SampleKind,
+    SampleOf, Signal,
 };
 use redthread_storage::queue::Jobs;
 use redthread_storage::{
@@ -103,6 +104,18 @@ fn check_figures<'a>(
     }
 }
 
+/// Each phase has the figures of what starts in it.
+fn check_phases(phases: &[MeasuredPhase], name: impl Fn(&Figures) -> String + Copy, rows: &[Row]) {
+    for phase in phases {
+        let window = phase.phase.window;
+        // Figures are of whole buckets.
+        let start = window.start().as_millis().div_euclid(BUCKET) * BUCKET;
+        let end = -(-window.end().as_millis()).div_euclid(BUCKET) * BUCKET;
+        let inside = rows.iter().filter(|row| (start..end).contains(&row.start));
+        check_figures(&phase.figures, name, inside);
+    }
+}
+
 /// The result of an analysis that is up to date.
 async fn result(desk: &mut Desk) -> AnalysisResult {
     let found = desk.analysis().await;
@@ -182,6 +195,7 @@ fn finished(keys: &AnalysisKeys) -> Option<FinishedAnalysis<'_>> {
         keys,
         calculation: 1,
         summary: &NOTHING,
+        guess: &[],
     })
 }
 
@@ -227,14 +241,7 @@ async fn every_scenario_gives_its_phases_and_figures(_: PgPoolOptions, database:
         };
         let rows = rows(&data.results, Some(elements(scenario, 1).unwrap()));
         check_figures(&found.figures, name, rows.iter());
-        for phase in &found.phases {
-            let window = phase.phase.window;
-            // Figures are of whole buckets.
-            let start = window.start().as_millis().div_euclid(BUCKET) * BUCKET;
-            let end = -(-window.end().as_millis()).div_euclid(BUCKET) * BUCKET;
-            let inside = rows.iter().filter(|row| (start..end).contains(&row.start));
-            check_figures(&phase.figures, name, inside);
-        }
+        check_phases(&found.phases, name, &rows);
 
         let main = found.main.unwrap();
         assert_eq!(main.kind, SampleKind::UserAction);
@@ -269,7 +276,7 @@ async fn every_scenario_gives_its_phases_and_figures(_: PgPoolOptions, database:
 #[sqlx::test(migrations = false)]
 async fn results_alone_are_grouped_by_label(_: PgPoolOptions, database: PgConnectOptions) {
     let mut desk = Desk::new(&database).await;
-    let nothing = json!({ "state": null, "result": null });
+    let nothing = json!({ "state": null, "result": null, "edges": null });
     assert_eq!(desk.analysis().await, nothing);
     let data = generate(Scenario::LoginCascade, 1).unwrap();
     desk.upload("results.jtl", &data.results).await;
@@ -315,7 +322,7 @@ async fn files_that_finish_together_give_one_result(
     // Without any, there is nothing to show, and nothing is kept.
     desk.set(&first, as_it_comes(), true).await;
     desk.server.work().await;
-    let none = json!({ "state": "refused", "result": null });
+    let none = json!({ "state": "refused", "result": null, "edges": null });
     assert_eq!(desk.analysis().await, none);
     assert_eq!(stored(&desk), (0, 0));
 }
@@ -373,7 +380,7 @@ async fn it_waits_for_the_choice_between_two_scripts(_: PgPoolOptions, database:
     let script = desk.upload("one.jmx", &data.script).await;
     desk.upload("two.jmx", samples::SCRIPT).await;
     desk.server.work().await;
-    let waiting = json!({ "state": "waiting", "result": null });
+    let waiting = json!({ "state": "waiting", "result": null, "edges": null });
     assert_eq!(desk.analysis().await, waiting);
     desk.choose(&script).await;
     desk.server.work().await;
@@ -1468,4 +1475,353 @@ async fn path_of_results(desk: &mut Desk) -> String {
     let mut files = files.as_array().unwrap().iter();
     let results = files.find(|file| file["name"] == "results.jtl").unwrap();
     path_of(results)
+}
+
+/// Where the phases of a result begin and end, in milliseconds.
+fn edges_of(found: &AnalysisResult) -> Vec<i64> {
+    let mut windows = found.phases.iter().map(|one| one.phase.window);
+    let starts = windows.clone().map(|one| one.start().as_millis());
+    let end = windows.next_back().unwrap().end().as_millis();
+    starts.chain([end]).collect()
+}
+
+/// Asks for other edges between the phases of the desk's run, and returns the status and the code.
+async fn move_to(desk: &mut Desk, guess: &Value, edges: &[i64]) -> (u16, String) {
+    let body = json!({ "edges": edges, "guess": guess });
+    let path = format!("{}/phases", desk.run);
+    let reply = desk.editor.send("PUT", &path, Some(body)).await;
+    let code = if reply.status == 204 {
+        String::new()
+    } else {
+        reply.error()
+    };
+    (reply.status, code)
+}
+
+/// Moves one edge between the phases of the desk's run, counted from 0, as the page does with the
+/// result that it shows. Returns where it is then.
+async fn move_edge(desk: &mut Desk, which: usize, by: Duration) -> i64 {
+    let shown = desk.analysis().await["result"].clone();
+    let result: AnalysisResult = serde_json::from_value(shown.clone()).unwrap();
+    let mut all = edges_of(&result);
+    let [_, edges @ .., _] = &mut all[..] else {
+        panic!("{:?}", result.guess);
+    };
+    edges[which] += i64::try_from(by.as_millis()).unwrap();
+    let moved = move_to(desk, &shown["guess"], edges).await;
+    assert_eq!(moved, (204, String::new()));
+    edges[which]
+}
+
+async fn back_to_the_guess(desk: &mut Desk) {
+    let path = format!("{}/phases", desk.run);
+    let reply = desk.editor.send("DELETE", &path, None).await;
+    assert_eq!(reply.status, 204, "{}", reply.body);
+}
+
+const MINUTE: Duration = Duration::from_secs(60);
+
+#[sqlx::test(migrations = false)]
+async fn a_moved_edge_changes_the_figures_per_phase(
+    options: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut desk = Desk::new(&database).await;
+    let pool: PgPool = options.connect_with(database).await.unwrap();
+    let data = generate(Scenario::CleanRun, 1).unwrap();
+    desk.upload("results.jtl", &data.results).await;
+    desk.upload("script.jmx", &data.script).await;
+    desk.server.work().await;
+    let guessed = result(&mut desk).await;
+    assert_eq!(guessed.edges, Edges::Guessed);
+    let phases: Vec<_> = guessed.phases.iter().map(|one| one.phase).collect();
+    assert_eq!(guessed.guess, phases);
+    // Only the stored rows can say anything from here on.
+    lose_results(&desk, &pool).await;
+
+    let before = versions(&pool).await;
+    let edge = move_edge(&mut desk, 0, 5 * MINUTE).await;
+    // The last result stays, and says where the edge is going.
+    let waiting = desk.analysis().await;
+    assert_eq!(waiting["state"], "waiting");
+    assert_eq!(waiting["result"]["edges"], "guessed");
+    assert_eq!(waiting["edges"], json!([edge]));
+    desk.server.work().await;
+    analyzed_from_the_rows(&pool, &before, 1).await;
+    let moved = result(&mut desk).await;
+    assert_eq!(moved.edges, Edges::Moved);
+    assert_eq!(moved.guess, guessed.guess);
+    let [start, _, end] = edges_of(&guessed)[..] else {
+        panic!("{phases:?}");
+    };
+    assert_eq!(edges_of(&moved), [start, edge, end]);
+    for (moved, guessed) in moved.phases.iter().zip(&phases) {
+        assert_eq!(moved.phase.kind, guessed.kind);
+        assert_eq!(moved.phase.users, 35, "everyone is there in both now");
+    }
+    let paths = paths(&mut desk).await;
+    let name = |one: &Figures| match &one.of {
+        SampleOf::Element(id) => paths[id].clone(),
+        SampleOf::Label(label) => panic!("{label} is in the script"),
+    };
+    let elements = elements(Scenario::CleanRun, 1).unwrap();
+    check_phases(&moved.phases, name, &rows(&data.results, Some(elements)));
+    assert_eq!(moved.figures, guessed.figures);
+
+    // New limits don't take them back.
+    confirm_yaml(&mut desk, data.slas).await;
+    desk.server.work().await;
+    let judged = result(&mut desk).await;
+    assert_eq!(
+        (judged.edges, &judged.phases),
+        (Edges::Moved, &moved.phases)
+    );
+    assert!(judged.judged.is_some());
+
+    back_to_the_guess(&mut desk).await;
+    assert_eq!(desk.analysis().await["edges"], Value::Null);
+    desk.server.work().await;
+    let back = result(&mut desk).await;
+    assert_eq!((back.edges, back.phases), (Edges::Guessed, guessed.phases));
+    // Once more has nothing to do.
+    let before = versions(&pool).await;
+    back_to_the_guess(&mut desk).await;
+    assert_eq!(versions(&pool).await, before);
+}
+
+#[sqlx::test(migrations = false)]
+async fn the_login_incident_names_its_new_phase(_: PgPoolOptions, database: PgConnectOptions) {
+    let mut desk = Desk::new(&database).await;
+    let data = generate(Scenario::LoginCascade, 1).unwrap();
+    confirm_yaml(&mut desk, data.slas).await;
+    desk.upload("results.jtl", &data.results).await;
+    desk.upload("script.jmx", &data.script).await;
+    desk.server.work().await;
+    let guessed = result(&mut desk).await.judged.unwrap();
+    // Login fails from the 10th to the 13th minute, and now the ramp-up lasts for 16.
+    move_edge(&mut desk, 0, 14 * MINUTE).await;
+    desk.server.work().await;
+    let found = result(&mut desk).await;
+    assert_eq!(found.edges, Edges::Moved);
+    let moved = found.judged.unwrap();
+
+    let ([before], [after]) = (
+        &guessed.detected.incidents[..],
+        &moved.detected.incidents[..],
+    ) else {
+        panic!("{:#?}", moved.detected.incidents);
+    };
+    assert_eq!(
+        (&before.phases[..], &after.phases[..]),
+        (&[1][..], &[0][..])
+    );
+    assert_eq!(after.signal, before.signal);
+    assert_eq!(after.breaks, before.breaks);
+    assert_eq!(after.course, before.course);
+    assert_eq!(after.window, before.window);
+    // It is over while the ramp-up still lasts, so it now counts as a warm-up.
+    assert_eq!(
+        (before.ramp, after.ramp),
+        (None, Some(redthread_core::Ramp::WarmUp))
+    );
+    assert_eq!(after.samples, before.samples);
+    assert_eq!(after.consequences, before.consequences);
+    // Requests per thread are only looked at on a level, so these can go.
+    let signs = |incident: &redthread_core::Incident| {
+        let signs = incident.signs.iter().cloned();
+        let signs = signs.filter(|one| one.measure != Measure::Throughput);
+        signs.collect::<Vec<_>>()
+    };
+    assert_eq!(signs(after), signs(before));
+
+    // The verdict of the run is the same, and the limits break in the other phase.
+    let (before, after) = (&guessed.verdicts.verdicts, &moved.verdicts.verdicts);
+    assert_eq!(before.len(), after.len());
+    let outcome = |phase: &Option<redthread_core::LimitCheck>| phase.map(|one| one.outcome);
+    let mut broken = 0;
+    for (before, after) in before.iter().zip(after) {
+        assert_eq!((before.element, before.run), (after.element, after.run));
+        if before.run.outcome == Outcome::Broken {
+            broken += 1;
+            assert_eq!(outcome(&before.phases[1]), Some(Outcome::Broken));
+            assert_eq!(outcome(&after.phases[0]), Some(Outcome::Broken));
+            assert_ne!(outcome(&after.phases[1]), Some(Outcome::Broken));
+        }
+    }
+    assert_eq!(broken, 3);
+}
+
+#[sqlx::test(migrations = false)]
+async fn edges_that_do_not_fit_are_refused(options: PgPoolOptions, database: PgConnectOptions) {
+    let mut desk = Desk::new(&database).await;
+    let pool: PgPool = options.connect_with(database).await.unwrap();
+    let changed = (409, "phases_changed".to_owned());
+    let data = generate(Scenario::CleanRun, 1).unwrap();
+    let file = desk.upload("results.jtl", &data.results).await;
+    desk.server.work().await;
+    let found = result(&mut desk).await;
+    let guess = json!(found.guess);
+    let [start, edge, end] = edges_of(&found)[..] else {
+        panic!("{:?}", found.guess);
+    };
+    let before = versions(&pool).await;
+    for wrong in [
+        &[][..],
+        &[edge, edge + BUCKET],
+        &[start],
+        &[end],
+        &[start - BUCKET],
+        &[end + BUCKET],
+        &[edge + 1],
+        &[i64::MIN],
+        &[i64::MAX],
+    ] {
+        let refused = move_to(&mut desk, &guess, wrong).await;
+        assert_eq!(refused, (422, "bad_edges".to_owned()), "{wrong:?}");
+    }
+    // They fit the guess that they come with, but that isn't the one of the run.
+    let mut other = guess.clone();
+    other[0]["users"] = json!(1);
+    assert_eq!(move_to(&mut desk, &other, &[edge]).await, changed);
+    let path = format!("{}/phases", desk.run);
+    let body = json!({ "edges": [edge] });
+    let reply = desk.editor.send("PUT", &path, Some(body)).await;
+    assert_eq!((reply.status, reply.error()), (400, "bad_request".into()));
+
+    // Whoever may not know the run gets nothing from it.
+    let outsider = desk.server.person("outsider").await;
+    let viewer = desk.server.person("viewer").await;
+    let operator = &desk.server.operator;
+    let role = operator.set_role("viewer@example.com", "editor's workspace", Role::View);
+    role.await.unwrap();
+    for mut person in [outsider, viewer] {
+        let body = json!({ "edges": [edge], "guess": guess });
+        for (method, body) in [("PUT", Some(body)), ("DELETE", None)] {
+            let reply = person.send(method, &path, body).await;
+            assert_eq!((reply.status, reply.error()), (404, "not_found".into()));
+        }
+    }
+    assert_eq!(versions(&pool).await, before, "nothing was asked for");
+
+    // Another file is on its way, so the guess is about to change.
+    desk.upload("more.jtl", SMALL_RESULTS.as_bytes()).await;
+    assert_eq!(move_to(&mut desk, &guess, &[edge]).await, changed);
+    // A run without results has no phases.
+    desk.set(&file, as_it_comes(), true).await;
+    desk.next_run().await;
+    assert_eq!(move_to(&mut desk, &guess, &[edge]).await, changed);
+}
+
+#[sqlx::test(migrations = false)]
+async fn moved_edges_only_count_for_their_files(_: PgPoolOptions, database: PgConnectOptions) {
+    let mut desk = Desk::new(&database).await;
+    let data = generate(Scenario::CleanRun, 1).unwrap();
+    desk.upload("results.jtl", &data.results).await;
+    let script = desk.upload("script.jmx", &data.script).await;
+    desk.server.work().await;
+    let edge = move_edge(&mut desk, 0, MINUTE).await;
+    desk.server.work().await;
+    let moved = result(&mut desk).await;
+    assert_eq!(moved.edges, Edges::Moved);
+
+    // A correction is no other file.
+    let labels = format!("{}/script/labels", desk.run);
+    let body = json!({ "label": "Nothing has it", "element": null });
+    let reply = desk.editor.send("PUT", &labels, Some(body)).await;
+    assert_eq!(reply.status, 204);
+    desk.server.work().await;
+    assert_eq!(result(&mut desk).await, moved);
+
+    desk.set(&script, as_it_comes(), true).await;
+    desk.server.work().await;
+    let other = result(&mut desk).await;
+    assert_eq!(other.edges, Edges::SetAside);
+    let phases: Vec<_> = other.phases.iter().map(|one| one.phase).collect();
+    assert_eq!(other.guess, phases);
+    assert_eq!(desk.analysis().await["edges"], Value::Null);
+
+    // The same files again, so they count again.
+    desk.set(&script, as_it_comes(), false).await;
+    desk.server.work().await;
+    assert_eq!(result(&mut desk).await, moved);
+    assert_eq!(desk.analysis().await["edges"], json!([edge]));
+
+    // Moved for the other files, they take the place of the first ones.
+    desk.set(&script, as_it_comes(), true).await;
+    desk.server.work().await;
+    move_edge(&mut desk, 0, 2 * MINUTE).await;
+    desk.server.work().await;
+    assert_eq!(result(&mut desk).await.edges, Edges::Moved);
+    desk.set(&script, as_it_comes(), false).await;
+    desk.server.work().await;
+    assert_eq!(result(&mut desk).await.edges, Edges::SetAside);
+    back_to_the_guess(&mut desk).await;
+    desk.server.work().await;
+    let guessed = result(&mut desk).await;
+    assert_eq!(guessed.edges, Edges::Guessed);
+    assert_eq!(guessed.guess, moved.guess);
+}
+
+#[sqlx::test(migrations = false)]
+async fn moved_edges_of_the_baseline_compare_the_others_again(
+    options: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut desk = Desk::new(&database).await;
+    let pool: PgPool = options.connect_with(database).await.unwrap();
+    let baseline = desk.run.clone();
+    set_kind(&mut desk, Some("baseline")).await;
+    for scenario in [Scenario::CleanRun, Scenario::Regression] {
+        if scenario != Scenario::CleanRun {
+            desk.next_run().await;
+        }
+        let data = generate(scenario, 1).unwrap();
+        desk.upload("results.jtl", &data.results).await;
+        desk.upload("script.jmx", &data.script).await;
+    }
+    let other = desk.run.clone();
+    confirm_average(&mut desk, 600_000).await;
+    desk.server.work().await;
+
+    // An analysis that began before the edge moved comes too late.
+    desk.run.clone_from(&baseline);
+    confirm_average(&mut desk, 500_000).await;
+    let store = desk.server.store.clone();
+    let late = asked(&desk, &pool).await;
+    let begun = store.begin_analysis(late, 5).await.unwrap().unwrap();
+    assert!(begun.edges.is_none());
+    // While it waits, the guess on the page is still the right one.
+    let edge = move_edge(&mut desk, 0, MINUTE).await;
+    let keys = begun.stored.unwrap().keys;
+    let unused = store.finish_analysis(late, finished(&keys)).await.unwrap();
+    assert_eq!(unused, [keys.result]);
+    desk.server.work().await;
+    let found = result(&mut desk).await;
+    assert_eq!((found.edges, edges_of(&found)[1]), (Edges::Moved, edge));
+    let paths = paths(&mut desk).await;
+    let name = |one: &Figures| match &one.of {
+        SampleOf::Element(id) => paths[id].clone(),
+        SampleOf::Label(label) => panic!("{label} is in the script"),
+    };
+    let data = generate(Scenario::CleanRun, 1).unwrap();
+    let elements = elements(Scenario::CleanRun, 1).unwrap();
+    check_phases(&found.phases, name, &rows(&data.results, Some(elements)));
+
+    let before = versions(&pool).await;
+    move_edge(&mut desk, 0, MINUTE).await;
+    let own = BTreeSet::from([id_of(&baseline)]);
+    assert_eq!(asked_since(&pool, &before).await, own, "it comes first");
+    desk.server.work().await;
+    analyzed_from_the_rows(&pool, &before, 1).await;
+    let compared = against(&mut desk, &other).await.unwrap();
+    assert_eq!(compared.baseline, RunId(id_of(&baseline)));
+    assert!(compared.comparison.phases.contains(&1));
+    assert!(!compared.comparison.incidents.is_empty());
+
+    // Its own edges count too. Now its last phase is too short to be compared.
+    move_edge(&mut desk, 0, 17 * MINUTE).await;
+    desk.server.work().await;
+    let comparison = against(&mut desk, &other).await.unwrap().comparison;
+    assert!(!comparison.phases.contains(&1));
+    assert!(comparison.differences.iter().all(|one| one.phase == 0));
 }

@@ -150,6 +150,68 @@ pub struct Phases {
     pub source: PhaseSource,
 }
 
+/// Edges are on whole buckets, which everything over time is counted in. In milliseconds.
+const STEP: i64 = 10_000;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("these edges don't fit the phases of the run")]
+pub struct BadEdges;
+
+/// The edges between the phases of a run after a person moved them.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct MovedEdges {
+    /// All of them in the order of time, also those that stayed. One less than there are phases.
+    pub edges: Vec<Timestamp>,
+    /// The guess that they were made for, as the result had it.
+    pub guess: Vec<Phase>,
+}
+
+impl MovedEdges {
+    /// The window that each phase of a guess gets. It needs the same kinds of phases as the one they
+    /// were made for. The run still starts and ends where it did, and every phase keeps 10 s or
+    /// more.
+    pub fn on(&self, guess: &[Phase]) -> Result<Vec<TimeWindow>, BadEdges> {
+        let kinds = |phases: &[Phase]| -> Vec<PhaseKind> {
+            phases.iter().map(|phase| phase.kind).collect()
+        };
+        let (Some(first), Some(last)) = (guess.first(), guess.last()) else {
+            return Err(BadEdges);
+        };
+        let is_other = kinds(guess) != kinds(&self.guess);
+        if is_other || self.edges.is_empty() || self.edges.len() + 1 != guess.len() {
+            return Err(BadEdges);
+        }
+        let edges = self.edges.iter().copied();
+        let starts = [first.window.start()].into_iter().chain(edges.clone());
+        let ends = edges.chain([last.window.end()]);
+        let window = |(start, end): (Timestamp, Timestamp)| {
+            // They come from outside, so they can be any numbers.
+            let length = end.as_millis().checked_sub(start.as_millis());
+            match length {
+                Some(length) if length > 0 && length % STEP == 0 => {
+                    TimeWindow::new(start, end).map_err(|_| BadEdges)
+                }
+                _ => Err(BadEdges),
+            }
+        };
+        starts.zip(ends).map(window).collect()
+    }
+}
+
+/// Where the edges between the phases come from.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Edges {
+    #[default]
+    Guessed,
+    /// A person moved them.
+    Moved,
+    /// The guess counts. A person moved them for other files or settings, or for other phases.
+    SetAside,
+}
+
 /// What the rows of a run are grouped by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -219,8 +281,13 @@ pub struct AnalysisResult {
     pub grouped_by: GroupedBy,
     /// What the phases go by.
     pub source: PhaseSource,
-    /// One after the other, over the whole run.
+    /// One after the other, over the whole run. Everything else goes by these.
     pub phases: Vec<MeasuredPhase>,
+    #[serde(default)]
+    pub edges: Edges,
+    /// The phases as they were guessed. The same ones, unless a person moved their edges.
+    #[serde(default)]
+    pub guess: Vec<Phase>,
     /// Of the whole run.
     pub figures: Vec<Figures>,
     /// `None` without rows.
@@ -570,7 +637,79 @@ pub struct Compared {
 
 #[cfg(test)]
 mod tests {
-    use super::{Limits, Millis, Percentile, Ratio, Slas};
+    use super::{
+        BadEdges, Limits, Millis, MovedEdges, Percentile, Phase, PhaseKind, Ratio, Slas,
+        TimeWindow, Timestamp,
+    };
+
+    fn phases(kinds: &[PhaseKind], edges: &[i64]) -> Vec<Phase> {
+        let windows = edges.windows(2).map(|pair| {
+            let at = Timestamp::from_millis;
+            TimeWindow::new(at(pair[0]), at(pair[1])).unwrap()
+        });
+        let phase = |(&kind, window)| Phase {
+            kind,
+            window,
+            users: 5,
+        };
+        kinds.iter().zip(windows).map(phase).collect()
+    }
+
+    #[test]
+    fn edges_only_go_where_every_phase_keeps_10_s() {
+        use PhaseKind::{Climb, RampDown, RampUp, Steady};
+        let guess = phases(
+            &[RampUp, Steady, RampDown],
+            &[20_000, 50_000, 90_000, 120_000],
+        );
+        let on = |edges: &[i64], other: &[Phase]| {
+            let moved = MovedEdges {
+                edges: edges.iter().copied().map(Timestamp::from_millis).collect(),
+                guess: guess.clone(),
+            };
+            let windows = moved.on(other)?;
+            let ends = windows.iter().map(|one| one.end().as_millis());
+            Ok::<_, BadEdges>(ends.collect::<Vec<_>>())
+        };
+        assert_eq!(
+            on(&[30_000, 40_000], &guess),
+            Ok(vec![30_000, 40_000, 120_000])
+        );
+        assert_eq!(
+            on(&[100_000, 110_000], &guess),
+            Ok(vec![100_000, 110_000, 120_000])
+        );
+        for wrong in [
+            &[][..],
+            &[50_000],
+            &[50_000, 60_000, 70_000],
+            &[20_000, 90_000],
+            &[50_000, 120_000],
+            &[50_000, 50_000],
+            &[90_000, 50_000],
+            &[50_001, 90_000],
+            &[50_000, 130_000],
+            &[i64::MIN, 90_000],
+            &[50_000, i64::MAX],
+        ] {
+            assert_eq!(on(wrong, &guess), Err(BadEdges), "{wrong:?}");
+        }
+
+        // Another guess of the same kinds is fine, as long as the run reaches that far.
+        let longer = phases(&[RampUp, Steady, RampDown], &[0, 10_000, 20_000, 200_000]);
+        assert_eq!(
+            on(&[50_000, 90_000], &longer),
+            Ok(vec![50_000, 90_000, 200_000])
+        );
+        let shorter = phases(
+            &[RampUp, Steady, RampDown],
+            &[20_000, 30_000, 40_000, 90_000],
+        );
+        assert_eq!(on(&[50_000, 90_000], &shorter), Err(BadEdges));
+        let other = phases(&[RampUp, Steady, Climb], &[20_000, 50_000, 90_000, 120_000]);
+        assert_eq!(on(&[50_000, 90_000], &other), Err(BadEdges));
+        assert_eq!(on(&[50_000, 90_000], &[]), Err(BadEdges));
+    }
 
     #[test]
     fn limits_read_back_as_written() {

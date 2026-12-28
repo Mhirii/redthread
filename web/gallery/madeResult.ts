@@ -2,6 +2,7 @@
 import type { AnalysisResult } from "../src/generated/analysis/AnalysisResult";
 import type { Figures } from "../src/generated/analysis/Figures";
 import type { LimitCheck } from "../src/generated/analysis/LimitCheck";
+import type { Phase } from "../src/generated/analysis/Phase";
 import type { SampleOf } from "../src/generated/analysis/SampleOf";
 
 const START = new Date(2026, 8, 21, 14).getTime();
@@ -44,18 +45,18 @@ const PHASES = [
   },
 ] as const;
 
+const phases = PHASES.map(({ kind, from, to, users, figures: some }) => ({
+  phase: { kind, window: { start: START + from * MINUTE, end: START + to * MINUTE }, users },
+  figures: [...some],
+}));
+
 /** Two steps. Pay breaks two limits, Report hardly ran, and both groups have an Export. */
 export const stressResult: AnalysisResult = {
   grouped_by: "script",
   source: "off_plan",
-  phases: PHASES.map(({ kind, from, to, users, figures: some }) => ({
-    phase: {
-      kind,
-      window: { start: START + from * MINUTE, end: START + to * MINUTE },
-      users,
-    },
-    figures: [...some],
-  })),
+  phases,
+  edges: "guessed",
+  guess: phases.map(({ phase }) => phase),
   figures: [
     figures(pay, 1_800, { samples: 2_000, failures: 80, consequences: 60 }),
     figures({ element: "report" }, 7_000, { samples: 12 }),
@@ -127,21 +128,19 @@ export const stressResult: AnalysisResult = {
   ],
 };
 
+const steady: Phase = {
+  kind: "steady",
+  window: { start: START, end: START + 20 * MINUTE },
+  users: 800,
+};
+
 /** The same without a script, in one phase, by the active threads. */
 export const labelResult: AnalysisResult = {
   ...stressResult,
   grouped_by: "label",
   source: "threads",
-  phases: [
-    {
-      phase: {
-        kind: "steady",
-        window: { start: START, end: START + 20 * MINUTE },
-        users: 800,
-      },
-      figures: [figures({ label: "Pay" }, 1_800)],
-    },
-  ],
+  phases: [{ phase: steady, figures: [figures({ label: "Pay" }, 1_800)] }],
+  guess: [steady],
   figures: [
     figures({ label: "Pay" }, 1_800),
     figures({ label: "POST /pay" }, 400, { kind: "request" }),

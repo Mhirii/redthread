@@ -5,8 +5,8 @@ use std::ops::Range;
 use std::time::Duration;
 
 use redthread_core::{
-    GroupLoad, LoadShape, Loops, Phase, PhaseKind, PhaseSource, Phases, Stage, TimeWindow,
-    Timestamp,
+    GroupLoad, LoadShape, Loops, MovedEdges, Phase, PhaseKind, PhaseSource, Phases, Stage,
+    TimeWindow, Timestamp,
 };
 use redthread_script::Script;
 
@@ -27,11 +27,38 @@ impl Run {
     /// them. The active threads win when they are more than 30 s off plan, and decide alone when
     /// the script doesn't say enough. Empty without rows.
     pub async fn phases(&self, script: &Script) -> Result<Phases, Error> {
+        Ok(self.phases_with(script, None).await?.0)
+    }
+
+    /// The same, and next to them the phases with the edges that a person moved. `None` without
+    /// any, and when they don't fit.
+    pub async fn phases_with(
+        &self,
+        script: &Script,
+        edges: Option<&MovedEdges>,
+    ) -> Result<(Phases, Option<Vec<Phase>>), Error> {
+        let (guess, users) = self.guess(script).await?;
+        let windows = edges.and_then(|edges| edges.on(&guess.phases).ok());
+        let moved = windows.and_then(|windows| {
+            let phases = guess.phases.iter().zip(windows);
+            let phases = phases.map(|(phase, window)| users.between(phase.kind, window));
+            phases.collect()
+        });
+        Ok((guess, moved))
+    }
+
+    /// Also returns the users that were seen.
+    async fn guess(&self, script: &Script) -> Result<(Phases, Users), Error> {
         let Some(span) = self.span() else {
-            return Ok(Phases {
+            let phases = Phases {
                 phases: Vec::new(),
                 source: PhaseSource::Unknown,
-            });
+            };
+            let nobody = Users {
+                start: 0,
+                counts: Vec::new(),
+            };
+            return Ok((phases, nobody));
         };
         let mut main = Vec::new();
         for load in script.load.iter().filter(|load| load.stage == Stage::Main) {
@@ -204,6 +231,11 @@ impl Users {
         phases
     }
 
+    fn between(&self, kind: PhaseKind, window: TimeWindow) -> Option<Phase> {
+        let bucket = |at: Timestamp| usize::try_from((at.as_millis() - self.start) / BUCKET).ok();
+        self.phase(kind, bucket(window.start())?..bucket(window.end())?)
+    }
+
     fn phase(&self, kind: PhaseKind, buckets: Range<usize>) -> Option<Phase> {
         let at = |bucket: usize| Timestamp::from_millis(self.start + bucket as i64 * BUCKET);
         let window = TimeWindow::new(at(buckets.start), at(buckets.end)).ok()?;
@@ -285,7 +317,7 @@ fn ends_by_loops(shape: &LoadShape) -> bool {
     }
 }
 
-fn find(span: TimeWindow, main: &[Group], active: &BTreeMap<Timestamp, u64>) -> Phases {
+fn find(span: TimeWindow, main: &[Group], active: &BTreeMap<Timestamp, u64>) -> (Phases, Users) {
     let start = down_to_bucket(span.start().as_millis());
     let end = up_to_bucket(span.end().as_millis()).max(start + BUCKET);
     let buckets = usize::try_from((end - start) / BUCKET).unwrap_or(0);
@@ -299,16 +331,16 @@ fn find(span: TimeWindow, main: &[Group], active: &BTreeMap<Timestamp, u64>) -> 
     }
     let mut shapes = main.iter().filter_map(|(load, _)| load.shape.as_ref());
     let has_an_end = !shapes.any(ends_by_loops);
-    let (phases, source) = match planned {
-        Some((plan, _)) if !is_seen => (plan.phases(&plan), PhaseSource::Plan),
+    let (phases, source, users) = match planned {
+        Some((plan, _)) if !is_seen => (plan.phases(&plan), PhaseSource::Plan, plan),
         Some((plan, most)) if has_an_end && same_levels(&most, &seen) => {
-            (plan.phases(&seen), PhaseSource::Plan)
+            (plan.phases(&seen), PhaseSource::Plan, seen)
         }
-        Some(_) if has_an_end => (seen.phases(&seen), PhaseSource::OffPlan),
-        _ if is_seen => (seen.phases(&seen), PhaseSource::Threads),
-        _ => (seen.phases(&seen), PhaseSource::Unknown),
+        Some(_) if has_an_end => (seen.phases(&seen), PhaseSource::OffPlan, seen),
+        _ if is_seen => (seen.phases(&seen), PhaseSource::Threads, seen),
+        _ => (seen.phases(&seen), PhaseSource::Unknown, seen),
     };
-    Phases { phases, source }
+    (Phases { phases, source }, users)
 }
 
 /// Both with the most users in each bucket.

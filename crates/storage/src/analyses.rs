@@ -1,13 +1,14 @@
 //! The analysis of a run: whether it is up to date, and where its rows and its result are.
 
 use jiff::SignedDuration;
-use redthread_core::{ProjectId, ReadingState, RunId, Slas};
+use redthread_core::{MovedEdges, Phase, ProjectId, ReadingState, RunId, Slas, Timestamp};
 use sqlx::PgConnection;
 use sqlx::types::{Json, JsonValue};
 use uuid::Uuid;
 
 use crate::corrections::{Corrections, corrections};
 use crate::files::broken;
+use crate::phases::{StoredEdges, edges_of, files_of_run};
 use crate::scripts::{MatchingFile, project_of, usable_files};
 use crate::{Result, Store, queue};
 
@@ -39,6 +40,8 @@ pub struct Analysis {
     pub slas: Option<Slas>,
     /// `None` when this run is the baseline, or there is none with figures.
     pub baseline: Option<Baseline>,
+    /// `None` when nobody moved any.
+    pub edges: Option<StoredEdges>,
 }
 
 /// The run that the others of its campaign are compared with.
@@ -57,6 +60,8 @@ pub struct FinishedAnalysis<'a> {
     pub calculation: i32,
     /// What other runs are compared with. Only `service` knows what is in it.
     pub summary: &'a JsonValue,
+    /// The phases without what a person moved.
+    pub guess: &'a [Phase],
 }
 
 #[derive(Debug)]
@@ -119,6 +124,8 @@ impl AnalysisKeys {
 pub struct AnalysisState {
     pub state: ReadingState,
     pub object_key: Option<String>,
+    /// The edges that a person moved for the files and settings there are now.
+    pub edges: Option<Vec<Timestamp>>,
 }
 
 /// Whether nothing is being read or matched for a run, and no person has to choose between two
@@ -172,16 +179,26 @@ pub(crate) async fn ask_campaign(
     campaign: Uuid,
     but: Option<Uuid>,
 ) -> Result<()> {
+    let runs: Vec<Uuid> =
+        sqlx::query_scalar("SELECT id FROM runs WHERE campaign_id = $1 AND id IS DISTINCT FROM $2")
+            .bind(campaign)
+            .bind(but)
+            .fetch_all(&mut *connection)
+            .await?;
+    ask_from_rows(connection, &runs).await
+}
+
+/// Asks for the analysis of these runs again, after something changed that their rows don't depend
+/// on. Runs without results that can be read are left out.
+pub(crate) async fn ask_from_rows(connection: &mut PgConnection, runs: &[Uuid]) -> Result<()> {
     // All of them before the first job: who holds one of these rows may wait for the queue.
     let asked: Vec<(Uuid, i32)> = sqlx::query_as(
         "UPDATE analyses SET version = version + 1, state = 'waiting', starts = 0,
              rows_version = CASE WHEN rows_version = version THEN version + 1 END
-         WHERE state <> 'refused' AND run_id IN (SELECT id FROM runs WHERE campaign_id = $1)
-             AND run_id IS DISTINCT FROM $2
+         WHERE state <> 'refused' AND run_id = ANY($1)
          RETURNING run_id, version",
     )
-    .bind(campaign)
-    .bind(but)
+    .bind(runs)
     .fetch_all(&mut *connection)
     .await?;
     for (run, version) in asked {
@@ -322,6 +339,7 @@ impl Store {
         });
         let files = usable_files(&mut transaction, run).await?;
         let corrections = corrections(&mut transaction, run).await?;
+        let edges = edges_of(&mut transaction, run).await?;
         let has_script = sqlx::query_scalar(
             "SELECT EXISTS (SELECT FROM script_results WHERE run_id = $1 AND state = 'read')",
         )
@@ -356,6 +374,7 @@ impl Store {
                 run: RunId(run.as_u128()),
                 summary: summary.0,
             }),
+            edges,
         }))
     }
 
@@ -471,7 +490,7 @@ impl Store {
         written.retain(|key| !kept.contains(key));
         sqlx::query(
             "UPDATE analyses SET state = $2, calculation = $3, rows_key = $4, object_key = $5,
-                 written = $6, summary = $7, rows_version = version
+                 written = $6, summary = $7, guess = $8, rows_version = version
              WHERE run_id = $1",
         )
         .bind(run)
@@ -481,6 +500,7 @@ impl Store {
         .bind(done.map(|done| &done.keys.result))
         .bind(kept)
         .bind(summary)
+        .bind(done.map(|done| Json(done.guess)))
         .execute(&mut *transaction)
         .await?;
         if has_new_summary
@@ -519,15 +539,21 @@ impl Store {
 
     /// `None` when the run has no results.
     pub async fn analysis_state(&self, run: RunId) -> Result<Option<AnalysisState>> {
-        let row: Option<(String, Option<String>)> =
-            sqlx::query_as("SELECT state, object_key FROM analyses WHERE run_id = $1")
-                .bind(Uuid::from_u128(run.0))
-                .fetch_optional(&self.pool)
-                .await?;
-        row.map(|(state, object_key)| {
+        let row: Option<(String, Option<String>, Option<Json<MovedEdges>>)> =
+            sqlx::query_as(concat!(
+                "SELECT state, object_key,
+                     (SELECT moved FROM phase_edges WHERE run_id = $1 AND made_for = ",
+                files_of_run!(),
+                ") FROM analyses WHERE run_id = $1"
+            ))
+            .bind(Uuid::from_u128(run.0))
+            .fetch_optional(&self.pool)
+            .await?;
+        row.map(|(state, object_key, moved)| {
             Ok(AnalysisState {
                 state: state.parse().map_err(|_| broken())?,
                 object_key,
+                edges: moved.map(|moved| moved.0.edges),
             })
         })
         .transpose()

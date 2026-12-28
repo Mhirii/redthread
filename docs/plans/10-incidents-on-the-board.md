@@ -231,12 +231,13 @@ One session: 1 to 10. Two sessions: the second takes 5 while the first builds 1 
 
 | Where | Fix | PR |
 |---|---|---|
-| `pipeline.md` | Unconfirmed limits; what starts an analysis again; which run is the baseline | 1, 3, 8 |
-| `architecture.md` | The job, its settings, and the disk it needs | 2 |
-| `domain.md` | The new fields of a symptom and format 3; private cards don't take time out | 5, 10 |
+| `pipeline.md` | Unconfirmed limits; what starts an analysis again; which run is the baseline; moved phases | 1, 3, 8, 9 |
+| `architecture.md` | The job, its settings, and the disk it needs; moved phases ask for it | 2, 9 |
+| `domain.md` | The new fields of a symptom and format 3; moved edges; private cards don't take time out | 5, 9, 10 |
 | `design/HANDOFF.md` | "Put it on the board" adds new cards | 7 |
 | `report.md` | Time left out: whole buckets, cut at the ramp-up | 10 |
-| `decisions.md` | The choices below | 2, 6, 8 |
+| `decisions.md` | The choices below | 2, 6, 8, 9 |
+| `frontend.md` | The comparison and the notes on the page of a run; how edges are moved there | 8, 9 |
 | `tasks.md` | Status, and what task 11 takes over from here | 7 |
 
 ## Decided for Ahmed
@@ -259,7 +260,14 @@ One session: 1 to 10. Two sessions: the second takes 5 while the first builds 1 
 - **Load only has no notes.** The point in section 8 asked for them, but each of its steps is only 25% slower, and a note needs 50%.
 - **Load only is compared with two result files.** One alone has about 180 samples of each request in a step, and a comparison needs 200.
 - **A finished run asks for its result every 10 seconds only when it has a comparison.** Someone else can change the baseline or the limits. The baseline itself, and a campaign without one, show such a change when someone comes back to the window.
+- **A moved edge can turn an incident into a warm-up.** Slowness that breaks no limit and ends before the ramp-up does becomes the note "slow at first". The incident of the login cascade stays one, but is called a warm-up once the ramp-up lasts longer than it.
+- **When two people move edges at once,** the last move counts, without a warning.
+- **"Back to the guess" also forgets edges that are set aside,** so they don't come back with the old files.
 - **The incidents against the baseline stand next to the others,** in `against`, not among them. When the load differs, they are only for information.
+- **Moved edges stay stored when the files change,** and count again when the list is the same again. A run has one set of them, so moving an edge for the new list replaces the old set.
+- **A corrected label or dependency keeps the moved edges,** unless the kinds of the phases change.
+- **While files are worked on, no edge can be moved.** The page gets `phases_changed`, as for an older guess.
+- **Detection goes by the moved phases.** Throughput is only looked at on a level, so that sign can come or go with an edge.
 
 ## Evidence
 
@@ -315,6 +323,22 @@ One session: 1 to 10. Two sessions: the second takes 5 while the first builds 1 
 | The page: another baseline, without a reload | "another baseline changes the comparison without a reload" in `web/e2e/run-results.spec.mjs` |
 | The page: the reason when nothing could be compared, the phases that were left out, and when it asks again | `web/src/ui/readResult.test.tsx` |
 | The notes under the phases | "notes stand under the phases" in `web/src/ui/readResult.test.tsx`. Load only has none: its response times rise too little, as `more_load_alone_is_none` in `crates/analysis/tests/incidents.rs` says. |
+
+**Section 9, moving phases.** The tests are written but have not run yet, so nothing is ticked. Without another file, they are in `tests/analyses.rs`.
+
+| Done when | Tests |
+|---|---|
+| The figures per phase, a reload, new limits, and the way back | `a_moved_edge_changes_the_figures_per_phase`, and `moved_edges_keep_the_kinds_and_count_the_users_again` in `crates/analysis/tests/phases.rs` |
+| The incident of the login cascade | `the_login_incident_names_its_new_phase` |
+| Other files or settings, and the same ones again | `moved_edges_only_count_for_their_files` |
+| Edges that don't fit, an older guess, and who may move them | `edges_that_do_not_fit_are_refused`, `edges_only_go_where_every_phase_keeps_10_s` in `crates/core/src/analysis.rs`, and `closed_routes_show_nothing_of_another_workspace` in `tests/routes.rs` |
+| A late result, the edges of the baseline, and those of the run that is compared | `moved_edges_of_the_baseline_compare_the_others_again` |
+| The page by keyboard, with the figures from before, a reload, new limits and the way back | "an edge moved by keyboard changes the figures per phase, and stays after a reload and new limits" in `web/e2e/run-results.spec.mjs` |
+| The page by mouse, and other files | "an edge of a real run is dragged with the mouse, and only counts for its files" in `web/e2e/run-results.spec.mjs` |
+| Several edges close together, by keyboard and by mouse, and the time each says | "edges close together don't cross, and each says its time" in `web/e2e/run-results.spec.mjs` |
+| The page after a refusal | "an edge that is refused goes back, and the page says why" in `web/e2e/run-results.spec.mjs` |
+| Where the page puts the edges | `web/src/ui/movedEdges.test.ts` |
+| The demo | `web/e2e/ready-run.spec.mjs`, as before |
 
 ## Noticed, not done
 
