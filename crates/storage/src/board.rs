@@ -1,5 +1,7 @@
 //! The board of a campaign and the log of its changes.
 
+use std::collections::BTreeMap;
+
 use redthread_core::{
     BatchId, Board, CampaignId, FORMAT, FileId, OpRecord, RunId, UserId, apply, read_record,
     write_record,
@@ -7,6 +9,7 @@ use redthread_core::{
 use sqlx::{PgConnection, Postgres, Transaction};
 use uuid::Uuid;
 
+use crate::live::tell;
 use crate::{Result, StorageError, Store};
 
 /// A board that only this change can work on. Dropping it leaves everything as it was.
@@ -76,6 +79,60 @@ impl Store {
             workspace,
             board,
         }))
+    }
+
+    /// As it is now, without waiting for anyone. Empty for a campaign that is gone.
+    pub async fn board(&self, campaign: CampaignId) -> Result<Board> {
+        let mut connection = self.pool.acquire().await?;
+        stored(&mut connection, Uuid::from_u128(campaign.0)).await
+    }
+
+    /// The newest changes of one person, and of an AI for them, oldest first.
+    pub async fn records_of(
+        &self,
+        campaign: CampaignId,
+        user: UserId,
+        most: i64,
+    ) -> Result<Vec<OpRecord>> {
+        let mut records: Vec<String> = sqlx::query_scalar(
+            "SELECT record::text FROM board_records WHERE campaign_id = $1 AND user_id = $2
+             ORDER BY seq DESC LIMIT $3",
+        )
+        .bind(Uuid::from_u128(campaign.0))
+        .bind(Uuid::from_u128(user.0))
+        .bind(most)
+        .fetch_all(&self.pool)
+        .await?;
+        records.reverse();
+        let records = records.iter().map(|text| read_record(text));
+        records
+            .collect::<Result<_, _>>()
+            .map_err(|_| damaged("change"))
+    }
+
+    /// The emails of everyone who can edit in this campaign's project, and of those who once
+    /// changed its board.
+    pub async fn people_of(&self, campaign: CampaignId) -> Result<BTreeMap<UserId, String>> {
+        let rows: Vec<(Uuid, String)> = sqlx::query_as(
+            "SELECT id, email FROM users WHERE id IN (
+                 SELECT r.user_id FROM campaigns c
+                 JOIN workspace_roles r ON r.workspace_id = c.workspace_id
+                 WHERE c.id = $1 AND r.role <> 'view'
+                 UNION
+                 SELECT r.user_id FROM campaigns c
+                 JOIN project_roles r ON r.project_id = c.project_id
+                 WHERE c.id = $1 AND r.role <> 'view'
+                 UNION
+                 SELECT user_id FROM board_records WHERE campaign_id = $1
+             )",
+        )
+        .bind(Uuid::from_u128(campaign.0))
+        .fetch_all(&self.pool)
+        .await?;
+        let people = rows.into_iter();
+        Ok(people
+            .map(|(id, email)| (UserId(id.as_u128()), email))
+            .collect())
     }
 
     /// Whether all of these are in this campaign.
@@ -164,6 +221,8 @@ impl OpenBoard {
         .bind(serde_json::to_string(board).map_err(|_| damaged("board"))?)
         .execute(&mut *self.transaction)
         .await?;
+        let seq = position(board.seq().0)?;
+        tell(&mut self.transaction, self.campaign, Some(seq)).await?;
         self.transaction.commit().await?;
         Ok(())
     }

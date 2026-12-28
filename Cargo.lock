@@ -4234,6 +4234,7 @@ version = "0.0.0"
 dependencies = [
  "flate2",
  "jiff",
+ "jsonwebtoken",
  "opentelemetry",
  "opentelemetry_sdk",
  "redthread-api",

@@ -11,7 +11,7 @@ pub struct Campaign {
     pub name: String,
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Run {
     pub id: RunId,
     pub campaign: CampaignId,

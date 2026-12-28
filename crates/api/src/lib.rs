@@ -23,7 +23,7 @@ use axum::extract::DefaultBodyLimit;
 use axum::middleware::{from_fn, from_fn_with_state};
 use redthread_service::{Health, Service};
 use tokio::net::TcpListener;
-use tokio::sync::Semaphore;
+use tokio::sync::{Semaphore, watch};
 
 pub use frontend::{FrontEnd, built_front_end};
 pub use origin::{BadPublicUrl, PublicUrl};
@@ -52,14 +52,22 @@ struct AppState {
     web: WebSettings,
     /// One permit per part of a file in memory. Each server has its own memory.
     parts: Arc<Semaphore>,
+    stop: watch::Receiver<bool>,
 }
 
-pub fn server(service: Service, health: Health, web: WebSettings) -> Router {
+/// Pages that stay open end when `stop` turns true, or the server would wait for them.
+pub fn server(
+    service: Service,
+    health: Health,
+    web: WebSettings,
+    stop: watch::Receiver<bool>,
+) -> Router {
     let state = AppState {
         service,
         health,
         web,
         parts: Arc::new(Semaphore::new(files::PARTS_AT_ONCE)),
+        stop,
     };
     let mut router = Router::new();
     for route in routes::routes() {

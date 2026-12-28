@@ -4,7 +4,7 @@ use redthread_storage::{NewProjectError, ProjectRow};
 
 use crate::{AuthContext, Result, Service, ServiceError};
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Project {
     pub id: ProjectId,
     pub name: String,

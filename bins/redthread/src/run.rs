@@ -24,7 +24,8 @@ pub type Result<T, E = Box<dyn std::error::Error + Send + Sync>> = std::result::
 const GRACE: Duration = Duration::from_secs(20);
 /// Between two starts of the worker, when Postgres can't be reached.
 const RESTART_DELAY: Duration = Duration::from_secs(2);
-const WEB_CONNECTIONS: u32 = 10;
+/// One of them listens for live updates.
+const WEB_CONNECTIONS: u32 = 11;
 const JOBS_AT_ONCE: u16 = 4;
 /// The queue also listens for new jobs and sends its heartbeats.
 const WORKER_CONNECTIONS: u32 = JOBS_AT_ONCE as u32 + 4;
@@ -121,6 +122,7 @@ async fn serve(
     store.migrate().await?;
 
     let health = Health::new(store.clone());
+    let mut live = None;
     let router = match web {
         Some(web) => {
             web.settings.text.report();
@@ -130,7 +132,8 @@ async fn serve(
             };
             let service = Service::new(store.clone(), web.key, files);
             service.warm_up().await?;
-            redthread_api::server(service, health, web.settings)
+            live = Some(service.clone());
+            redthread_api::server(service, health, web.settings, stop.clone())
         }
         None => redthread_api::worker(health),
     };
@@ -147,6 +150,12 @@ async fn serve(
         }
         Ok(())
     };
+    let news = async {
+        match &live {
+            Some(service) => service.follow_news().await,
+            None => std::future::pending().await,
+        }
+    };
     // Ends when both have finished, or at the first error.
     let both = async { tokio::try_join!(http, jobs).map(drop) };
     let too_long = async {
@@ -155,6 +164,7 @@ async fn serve(
     };
     tokio::select! {
         result = both => result?,
+        () = news => {}
         () = too_long => tracing::warn!("stopped before everything was finished"),
     }
     let _ = tokio::time::timeout(Duration::from_secs(5), store.close()).await;

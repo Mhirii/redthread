@@ -1,6 +1,7 @@
 //! The board of a campaign: who may change it, and that nothing is lost or stored twice.
 
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use opentelemetry::global;
 use opentelemetry_sdk::metrics::data::{AggregatedMetrics, MetricData};
@@ -330,27 +331,40 @@ async fn a_long_text_fits_in_a_change(_: PgPoolOptions, database: PgConnectOptio
     assert_eq!(edit(200_000).await.status, 400);
 }
 
-/// How many suggestions were decided so far, by decision. No other test here decides any.
-fn decided(
+/// A counter as it is now, by the words on it. No other test here moves these two.
+fn counted(
     exporter: &InMemoryMetricExporter,
     provider: &SdkMeterProvider,
-) -> BTreeMap<String, u64> {
+    name: &str,
+) -> BTreeMap<String, i64> {
     exporter.reset();
     provider.force_flush().unwrap();
     let mut found = BTreeMap::new();
+    let mut add = |words: Vec<String>, value: i64| {
+        let mut words = words;
+        words.sort_unstable();
+        found.insert(words.join(" "), value);
+    };
     for resource in exporter.get_finished_metrics().unwrap() {
         let scopes = resource.scope_metrics();
         for metric in scopes.flat_map(|scope| scope.metrics()) {
-            let AggregatedMetrics::U64(MetricData::Sum(sum)) = metric.data() else {
+            if metric.name() != name {
                 continue;
-            };
-            if metric.name() == "redthread.board.suggestions" {
-                for point in sum.data_points() {
-                    let words = point.attributes().map(|pair| pair.value.to_string());
-                    let mut words: Vec<_> = words.collect();
-                    words.sort_unstable();
-                    found.insert(words.join(" "), point.value());
+            }
+            match metric.data() {
+                AggregatedMetrics::U64(MetricData::Sum(sum)) => {
+                    for point in sum.data_points() {
+                        let words = point.attributes().map(|pair| pair.value.to_string());
+                        add(words.collect(), point.value().try_into().unwrap());
+                    }
                 }
+                AggregatedMetrics::I64(MetricData::Sum(sum)) => {
+                    for point in sum.data_points() {
+                        let words = point.attributes().map(|pair| pair.value.to_string());
+                        add(words.collect(), point.value());
+                    }
+                }
+                other => panic!("{other:?}"),
             }
         }
     }
@@ -358,7 +372,7 @@ fn decided(
 }
 
 #[sqlx::test(migrations = false)]
-async fn a_yes_and_a_no_are_counted(_: PgPoolOptions, database: PgConnectOptions) {
+async fn decisions_and_open_pages_are_counted(_: PgPoolOptions, database: PgConnectOptions) {
     let exporter = InMemoryMetricExporter::default();
     let reader = PeriodicReader::builder(exporter.clone()).build();
     let provider = SdkMeterProvider::builder().with_reader(reader).build();
@@ -374,7 +388,8 @@ async fn a_yes_and_a_no_are_counted(_: PgPoolOptions, database: PgConnectOptions
     };
     let ops = json!([suggest(&yes), suggest(&no)]);
     change(&mut desk.editor, &desk.campaign, ops).await;
-    assert_eq!(decided(&exporter, &provider), BTreeMap::new());
+    let decided = || counted(&exporter, &provider, "redthread.board.suggestions");
+    assert_eq!(decided(), BTreeMap::new());
 
     let body = json!({ "batch": new_id(), "accept": [yes] });
     for _ in 0..2 {
@@ -385,5 +400,29 @@ async fn a_yes_and_a_no_are_counted(_: PgPoolOptions, database: PgConnectOptions
     change(&mut desk.editor, &desk.campaign, deny).await;
     let counts = [("accepted person", 1), ("denied person", 1)];
     let counts = counts.map(|(name, count)| (name.to_owned(), count));
-    assert_eq!(decided(&exporter, &provider), BTreeMap::from(counts));
+    assert_eq!(decided(), BTreeMap::from(counts));
+
+    let open = || counted(&exporter, &provider, "redthread.board.pages")[""];
+    let path = format!("{}/board", desk.campaign);
+    let mut first = desk.editor.follow(&path).await;
+    let mut second = desk.editor.follow(&path).await;
+    first.soon().await;
+    second.soon().await;
+    assert_eq!(open(), 2);
+    drop(first);
+    // By then the server has noticed.
+    change(
+        &mut desk.editor,
+        &desk.campaign,
+        json!([problem(&new_id())]),
+    )
+    .await;
+    second.soon().await;
+    for _ in 0..50 {
+        if open() == 1 {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("{} pages are open", open());
 }

@@ -108,6 +108,7 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | A request that doesn't run every time counts with its last run in the thread, even from an earlier iteration | A login in a Once Only Controller serves every later iteration |
 | The self-check needs 5 runs after a failure, half of them failing, and twice as often as otherwise | Fewer could be chance, and a request that fails anyway shows nothing |
 | `vars.get` is recognised like `vars.put`, as a guess | A script that builds a header from the token would break the chain from the login |
+| A page that lost its connection gets the whole board again, not everything since its last position | One path instead of two, and a client has no position to ask from |
 
 ## Process
 

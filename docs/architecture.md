@@ -88,7 +88,7 @@ Redthread runs with one replica or many, without sticky sessions. One binary has
   - A worker that stops hands the file it reads back, and that start doesn't count.
   - It has one maintainer and is still before 1.0. Pin the exact version and keep it behind our own small queue interface, so it can be replaced.
 - **Scheduled work**, such as session cleanup, goes through the same queue, so it runs once and not once per replica.
-- **Live updates:** Postgres `LISTEN`/`NOTIFY` between replicas, then server-sent events to the browser. Notifications carry only the campaign and the op number, because their size is limited. After a reconnect, the client asks for everything after its last op.
+- **Live updates:** Postgres `LISTEN`/`NOTIFY` between replicas, then server-sent events to the browser. Notifications carry only the campaign and the op number, because their size is limited. Each server has one listener for all its open pages. The first event of a page is the whole board, and later ones only what is different for this person. After a lost connection, a page gets the whole board again.
 - **Op order:** the op number is assigned under a lock on the campaign, so two replicas can't write the same one.
 - **Uploads:** parts of 8 MiB go to S3 as a multipart upload, with progress kept in Postgres, so any replica can take the next part and an upload can resume.
   - A server claims a part in Postgres before sending it. Otherwise, two copies sent at once could leave S3 and Postgres with a different one, and the upload could never finish. A claim ends after 2 minutes, in case its server died.

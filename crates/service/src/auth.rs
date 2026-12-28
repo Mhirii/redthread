@@ -28,6 +28,7 @@ const OVERLAP: SignedDuration = SignedDuration::from_secs(10);
 pub struct AuthContext {
     user: UserId,
     session: SessionId,
+    ends: Timestamp,
 }
 
 impl AuthContext {
@@ -37,6 +38,11 @@ impl AuthContext {
 
     pub fn session(&self) -> SessionId {
         self.session
+    }
+
+    /// When the access token runs out. What stays open longer than one answer ends with it.
+    pub fn ends(&self) -> Timestamp {
+        self.ends
     }
 }
 
@@ -125,10 +131,14 @@ impl Service {
 
     /// Turns an access token into the context that every other function asks for.
     pub fn authenticate(&self, access_token: &str) -> Result<AuthContext> {
-        let (user, session) = self
+        let (user, session, ends) = self
             .key
             .read(access_token)
             .ok_or(ServiceError::NotLoggedIn)?;
-        Ok(AuthContext { user, session })
+        Ok(AuthContext {
+            user,
+            session,
+            ends,
+        })
     }
 }

@@ -23,6 +23,10 @@ name = "front_end"
 path = "front_end.rs"
 
 [[test]]
+name = "live"
+path = "live.rs"
+
+[[test]]
 name = "login"
 path = "login.rs"
 
@@ -71,6 +75,7 @@ uuid.workspace = true
 
 [dev-dependencies]
 flate2.workspace = true
+jsonwebtoken.workspace = true
 opentelemetry.workspace = true
 opentelemetry_sdk = { workspace = true, features = ["testing"] }
 redthread-testgen.workspace = true

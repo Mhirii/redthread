@@ -101,11 +101,11 @@ Touches `crates/storage/src/`, `crates/service/src/`, `crates/api/src/`, `bins/r
 
 Done when:
 
-- [ ] A change on one server reaches a page on the other within a second.
-- [ ] A change to a private card sends nothing to anyone but its owner.
-- [ ] After the listener's connection is cut, every page ends up with the current board.
-- [ ] Someone who loses their role gets nothing more. A server with open pages stops within 30 seconds.
-- [ ] The metric goes up and down with the pages.
+- [x] A change on one server reaches a page on the other within a second.
+- [x] A change to a private card sends nothing to anyone but its owner.
+- [x] After the listener's connection is cut, every page ends up with the current board.
+- [x] Someone who loses their role gets nothing more. A server with open pages stops within 30 seconds.
+- [x] The metric goes up and down with the pages.
 
 ### 5. Undo and two editors
 
@@ -338,5 +338,24 @@ One session: 1 to 9, then 10 to 12. Two sessions: the second takes 6 while the f
 - An ID of a batch that someone else used is refused.
 - The metric is `redthread.board.suggestions`, with who suggested it and what was decided.
 - Every refusal of the board answers with 422 and its own code. A missing card isn't a 404, because the page would take that for a missing campaign.
+
+**4. Live updates.** Checked on 2026-12-28. The tests are in `tests/live.rs`, against real servers and Postgres.
+
+| Criterion | How it was shown |
+|---|---|
+| Another server within a second | `a_change_reaches_a_page_on_another_server`, also for a new and a renamed run |
+| Nothing for others about a private card | `a_private_change_is_only_told_to_its_owner` |
+| The current board after a cut connection | `after_a_lost_connection_every_page_is_current`: Postgres ends the listener's connection, and a change follows at once |
+| A lost role, and a server that stops | `a_page_ends_with_its_role_and_with_its_server`. `a_page_ends_with_its_access_token` for a login that runs out |
+| The metric | `decisions_and_open_pages_are_counted` in `tests/board.rs` |
+
+**Decided for Ahmed** while building:
+
+- People are called by their email, because accounts have no name yet. The page gets those who can edit in the project, and those who once changed the board.
+- A person can undo their newest 500 changes to a board.
+- The page is for editors only until section 9.
+- The metric is `redthread.board.pages`.
+- A problem that gets a private card as its only one disappears for the others, as `core` had it before. It is the one thing about a private card that others can notice.
+- A new colleague or a renamed project shows on an open page with the next change that this person can see. By itself it would tell that something hidden had changed.
 
 ## Noticed, not done

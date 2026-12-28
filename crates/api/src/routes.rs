@@ -113,6 +113,7 @@ pub(crate) fn routes() -> Vec<Route<AppState>> {
             "/api/campaigns/{id}/runs",
             post(campaigns::create_run),
         ),
+        closed(Method::GET, "/api/campaigns/{id}/board", get(board::page)),
         closed(
             Method::POST,
             "/api/campaigns/{id}/board/changes",

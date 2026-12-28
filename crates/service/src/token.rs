@@ -62,7 +62,7 @@ impl JwtKey {
             .map_err(|_| ServiceError::Internal("signing a token failed"))
     }
 
-    pub(crate) fn read(&self, token: &str) -> Option<(UserId, SessionId)> {
+    pub(crate) fn read(&self, token: &str) -> Option<(UserId, SessionId, Timestamp)> {
         let mut rules = Validation::new(Algorithm::HS256);
         rules.leeway = 0;
         rules.set_issuer(&[ISSUER]);
@@ -70,7 +70,8 @@ impl JwtKey {
         let claims = jsonwebtoken::decode::<Claims>(token, &self.decoding, &rules)
             .ok()?
             .claims;
-        Some((claims.sub, claims.sid))
+        let ends = Timestamp::from_second(claims.exp).ok()?;
+        Some((claims.sub, claims.sid, ends))
     }
 }
 
@@ -123,7 +124,10 @@ mod tests {
         let (user, session) = (UserId(1), SessionId(2));
         let issued = |age: SignedDuration| key("a").sign(user, session, Timestamp::now() - age);
         let fresh = issued(SignedDuration::from_secs(590)).unwrap();
-        assert_eq!(key("a").read(&fresh), Some((user, session)));
+        let read = key("a").read(&fresh).unwrap();
+        assert_eq!((read.0, read.1), (user, session));
+        let left = read.2.duration_since(Timestamp::now());
+        assert!(left <= SignedDuration::from_secs(10), "{left}");
         let old = issued(SignedDuration::from_secs(601)).unwrap();
         assert_eq!(key("a").read(&old), None);
     }
