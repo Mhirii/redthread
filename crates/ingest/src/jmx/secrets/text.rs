@@ -18,6 +18,9 @@ pub(super) enum Kind {
     Code,
 }
 
+/// How far from a value its name is looked for.
+const FAR: usize = 1_000;
+
 /// References and functions inside each other.
 const DEPTH: usize = 20;
 
@@ -83,8 +86,11 @@ pub(super) struct Cleaner {
 enum Value<'a> {
     /// In quotes, and the quote.
     Quoted(&'a str),
-    /// Between two tags.
-    Element,
+    /// Between two tags, which are `escaped` in XML that stands as text inside other XML. A plain
+    /// one can hold `&lt;` as part of its value.
+    Element {
+        escaped: bool,
+    },
     /// A JSON object or list.
     Structure,
     ToLineEnd,
@@ -215,18 +221,18 @@ impl Cleaner {
                 let end = self.closing_quote(inside, quote).unwrap_or(inside.len());
                 (quote.len(), quote.len() + end)
             }
-            Value::Element => {
+            Value::Element { escaped } => {
                 let blank = rest.len() - rest.trim_start().len();
-                let data = ["<![CDATA[", "&lt;![CDATA["]
-                    .into_iter()
-                    .find(|open| rest[blank..].starts_with(open));
-                match data {
-                    Some(open) => {
-                        let start = blank + open.len();
-                        let inside = &rest[start..];
-                        (start, start + next_of(inside, &["]]>", "]]&gt;"]))
-                    }
-                    None => (0, next_of(rest, &["<", "&lt;"])),
+                let (data, data_end, end): (_, &[&str], &[&str]) = if escaped {
+                    ("&lt;![CDATA[", &["]]&gt;", "]]>"], &["&lt;", "<"])
+                } else {
+                    ("<![CDATA[", &["]]>"], &["<"])
+                };
+                if rest[blank..].starts_with(data) {
+                    let start = blank + data.len();
+                    (start, start + next_of(&rest[start..], data_end))
+                } else {
+                    (0, next_of(rest, end))
                 }
             }
             Value::ToLineEnd => (0, self.line_end(rest)),
@@ -256,8 +262,10 @@ impl Cleaner {
         if before.ends_with('$') || name == "SID" && before.ends_with('(') {
             return None;
         }
-        if opens_tag(before) {
-            return self.opened(after).map(|gap| (gap, Value::Element));
+        if let Some(escaped) = opens_tag(before)
+            && let Some(gap) = self.opened(after, escaped)
+        {
+            return Some((gap, Value::Element { escaped }));
         }
         // `--password hunter2`
         if name.starts_with("--") && after.starts_with(' ') {
@@ -285,8 +293,14 @@ impl Cleaner {
             let attribute = before
                 .strip_suffix(closing)
                 .is_some_and(|before| before.ends_with('='));
-            if attribute && let Some(gap) = self.opened(rest) {
-                return Some((closing.len() + gap, Value::Element));
+            if attribute {
+                // A tag that ends with `>` is taken for a plain one.
+                let end = next_of(rest, &["<", ">"]);
+                self.pay(end);
+                let escaped = !rest[end..].starts_with('>');
+                if let Some(gap) = self.opened(rest, escaped) {
+                    return Some((closing.len() + gap, Value::Element { escaped }));
+                }
             }
         }
         // `map["password"] = `, and `user[password]=` in a form.
@@ -329,8 +343,14 @@ impl Cleaner {
     }
 
     /// Where the text of an element starts, given what follows its name in the tag.
-    fn opened(&self, after: &str) -> Option<usize> {
-        let end = next_of(after, &["<", ">", "&lt;", "&gt;"]);
+    fn opened(&self, after: &str, escaped: bool) -> Option<usize> {
+        // `>` is often left as it is in escaped XML.
+        let marks: &[&str] = if escaped {
+            &["<", "&lt;", ">", "&gt;"]
+        } else {
+            &["<", ">"]
+        };
+        let end = next_of(after, marks);
         self.pay(end);
         let close = [">", "&gt;"]
             .into_iter()
@@ -396,9 +416,7 @@ impl Cleaner {
     }
 
     fn line_end(&self, value: &str) -> usize {
-        let ends = [
-            "\n", "\r", "\"", "'", "<", "\\n", "\\\"", "\\\\\\\"", "&quot;", "&lt;",
-        ];
+        let ends = ["\n", "\r", "\"", "'", "<", "\\n", "\\\"", "\\\\\\\""];
         self.skip(value, |rest| ends.iter().any(|end| rest.starts_with(end)))
     }
 
@@ -476,14 +494,21 @@ impl Cleaner {
     /// `{"value":"...","name":"password"}`, `<add key="password" value="..."/>` or
     /// `<name>password</name><value>...</value>`.
     fn is_value_of_secret(&self, before: &str, after: &str) -> bool {
-        const FAR: usize = 1_000;
-        const NAMES: [&str; 5] = ["name", "key", "id", "field", "param"];
-        let near = before.len().saturating_sub(FAR);
-        let near = (near..=before.len()).find(|&at| before.is_char_boundary(at));
-        let before = &before[near.unwrap_or(before.len())..];
+        let before = &before[before.ceil_char_boundary(before.len().saturating_sub(FAR))..];
         self.pay(before.len());
-        let before = &unescaped(before);
-        if opens_tag(before) {
+        if self.names_secret(before, after) {
+            return true;
+        }
+        if !before.contains('&') {
+            return false;
+        }
+        let after = &after[..after.floor_char_boundary(FAR)];
+        self.names_secret(&unescaped(before), &unescaped(after))
+    }
+
+    fn names_secret(&self, before: &str, after: &str) -> bool {
+        const NAMES: [&str; 5] = ["name", "key", "id", "field", "param"];
+        if opens_tag(before) == Some(false) {
             let sibling = before.rsplit_once('<').map_or("", |(sibling, _)| sibling);
             return sibling
                 .trim_end()
@@ -499,12 +524,9 @@ impl Cleaner {
             return false;
         };
         let end = self.skip(after, |rest| {
-            rest.starts_with(['}', '>'])
-                || rest.starts_with("&gt;")
-                || after.len() - rest.len() > FAR
+            rest.starts_with(['}', '>']) || after.len() - rest.len() > FAR
         });
-        let after = unescaped(&after[..end]);
-        [&before[start..], &after].into_iter().any(|part| {
+        [&before[start..], &after[..end]].into_iter().any(|part| {
             NAMES.iter().any(|name| {
                 part.match_indices(name).any(|(at, _)| {
                     let whole = !part[..at].ends_with(|letter: char| letter.is_alphanumeric());
@@ -672,13 +694,17 @@ pub(super) fn in_name(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.') || byte >= 0x80
 }
 
-/// Whether what comes next is the name of an XML tag, as in `<` or `<wsse:`.
-fn opens_tag(before: &str) -> bool {
-    // Also in XML that stands as text inside other XML.
+/// Whether what comes next is the name of an XML tag, as in `<` or `<wsse:`, and if so, whether
+/// the tag is escaped, as in `&lt;`.
+fn opens_tag(before: &str) -> Option<bool> {
     let before = before.strip_suffix(':').map_or(before, |before| {
         before.trim_end_matches(|letter: char| letter.is_alphanumeric() || "-_.".contains(letter))
     });
-    before.ends_with('<') || before.ends_with("&lt;")
+    if before.ends_with('<') {
+        Some(false)
+    } else {
+        before.ends_with("&lt;").then_some(true)
+    }
 }
 
 /// Where the first of these starts, or the end of the text.
@@ -690,12 +716,9 @@ fn next_of(text: &str, marks: &[&str]) -> usize {
 }
 
 /// XML that stands as text inside other XML, as it was.
-fn unescaped(text: &str) -> Cow<'_, str> {
-    if !text.contains('&') {
-        return Cow::Borrowed(text);
-    }
+fn unescaped(text: &str) -> String {
     let text = text.replace("&lt;", "<").replace("&gt;", ">");
-    Cow::Owned(text.replace("&quot;", "\"").replace("&apos;", "'"))
+    text.replace("&quot;", "\"").replace("&apos;", "'")
 }
 
 /// After `name="password"` in a multipart form, the headers of the part and an empty line.
@@ -970,6 +993,33 @@ mod tests {
                 r#"{"resetPassword":true,"mfaToken":null,"pwd":"x"}"#,
                 r#"{"resetPassword":true,"mfaToken":null,"pwd":"«removed»"}"#,
             ),
+            // An escaped mark inside a plain value is a part of it.
+            (
+                "<password>P&lt;ssw0rd&gt;</password>",
+                "<password>«removed»</password>",
+            ),
+            (
+                "<password><![CDATA[hunt]]&gt;er2]]></password>",
+                "<password><![CDATA[«removed»]]></password>",
+            ),
+            (
+                r#"<password hint="at least &lt;8&gt;">hunter2</password>"#,
+                r#"<password hint="at least &lt;8&gt;">«removed»</password>"#,
+            ),
+            (
+                r#"{"name":"password","label":"&lt;b&gt;Pass&lt;/b&gt;","value":"hunter2"}"#,
+                r#"{"name":"password","label":"&lt;b&gt;Pass&lt;/b&gt;","value":"«removed»"}"#,
+            ),
+            (
+                r#"<add key="password" value="hunt&gt;er2"/>"#,
+                r#"<add key="password" value="«removed»"/>"#,
+            ),
+            ("Cookie: a=&quot;x&quot;; b=hunter2", "Cookie: «removed»"),
+            (
+                "&lt;password>hunter2&lt;/password>",
+                "&lt;password>«removed»&lt;/password>",
+            ),
+            ("<password=hunter2&x=1", "<password=«removed»&x=1"),
             (
                 "/cart;jsessionid=1A2B?item=5",
                 "/cart;jsessionid=«removed»?item=5",
@@ -1200,7 +1250,9 @@ mod tests {
             "%22password%22%3A%20%20",
             "&lt;value",
         ] {
-            let text = piece.repeat(200_000 / piece.len());
+            // Looking for the next slash is quick, so only a long text shows it.
+            let length = if piece == "a/" { 3_000_000 } else { 200_000 };
+            let text = piece.repeat(length / piece.len());
             let started = std::time::Instant::now();
             for kind in [Kind::Text, Kind::Code] {
                 clean(&text, kind);
