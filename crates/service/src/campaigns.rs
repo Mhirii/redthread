@@ -61,9 +61,22 @@ impl Service {
 
     /// A viewer may not know that a run exists, so for them a role that is too low also answers
     /// "not found".
-    async fn require_run_role(&self, context: &AuthContext, run: RunId) -> Result<()> {
+    pub(crate) async fn require_run_role(
+        &self,
+        context: &AuthContext,
+        run: RunId,
+    ) -> Result<ProjectId> {
         let project = self.store.project_of_run(run).await?;
         let project = project.ok_or(ServiceError::NotFound)?;
+        self.hide_unless_editor(context, project).await?;
+        Ok(project)
+    }
+
+    pub(crate) async fn hide_unless_editor(
+        &self,
+        context: &AuthContext,
+        project: ProjectId,
+    ) -> Result<()> {
         match self
             .require_project_role(context, project, Role::Edit)
             .await

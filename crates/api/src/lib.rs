@@ -3,6 +3,7 @@
 mod campaigns;
 mod cookies;
 mod error;
+mod files;
 mod frontend;
 #[cfg(test)]
 mod generated;
@@ -20,13 +21,14 @@ use axum::extract::DefaultBodyLimit;
 use axum::middleware::{from_fn, from_fn_with_state};
 use redthread_service::{Health, Service};
 use tokio::net::TcpListener;
+use tokio::sync::Semaphore;
 
 pub use frontend::{FrontEnd, built_front_end};
 pub use origin::{BadPublicUrl, PublicUrl};
 pub use routes::{Access, route_list};
 pub use text::{BadTextFile, ReplacedText};
 
-/// No request to the API is bigger than this. Uploads will set their own limit.
+/// No request to the API is bigger than this. A part of a file is read with its own limit.
 const BODY_LIMIT: usize = 16 * 1024;
 
 #[derive(Clone)]
@@ -45,6 +47,8 @@ struct AppState {
     service: Service,
     health: Health,
     web: WebSettings,
+    /// One permit per part of a file in memory. Each server has its own memory.
+    parts: Arc<Semaphore>,
 }
 
 pub fn server(service: Service, health: Health, web: WebSettings) -> Router {
@@ -52,6 +56,7 @@ pub fn server(service: Service, health: Health, web: WebSettings) -> Router {
         service,
         health,
         web,
+        parts: Arc::new(Semaphore::new(files::PARTS_AT_ONCE)),
     };
     let mut router = Router::new();
     for route in routes::routes() {

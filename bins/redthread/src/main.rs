@@ -2,6 +2,7 @@
 
 mod config;
 mod manage;
+mod objects;
 mod run;
 mod telemetry;
 

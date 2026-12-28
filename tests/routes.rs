@@ -81,6 +81,8 @@ async fn closed_routes_show_nothing_of_another_workspace(
     let project = create(format!("/api/workspaces/{workspace}/projects"), &name).await;
     let campaign = create(format!("/api/projects/{project}/campaigns"), &name).await;
     let run = create(format!("/api/campaigns/{campaign}/runs"), &about_run).await;
+    let about_file = json!({ "name": "victim's.jtl", "size": 4, "injector": null });
+    let file = create(format!("/api/runs/{run}/files"), &about_file).await;
     let fresh = server.person("intruder").await;
 
     for (method, path) in closed_and_public().0 {
@@ -108,6 +110,21 @@ async fn closed_routes_show_nothing_of_another_workspace(
             }
             ("POST", "/api/campaigns/{id}/runs") => {
                 same_as_unknown(&mut intruder, &method, path, &campaign, Some(&about_run)).await;
+            }
+            ("GET", "/api/runs/{id}") => {
+                same_as_unknown(&mut intruder, &method, path, &run, None).await;
+            }
+            ("POST", "/api/runs/{id}/files") => {
+                same_as_unknown(&mut intruder, &method, path, &run, Some(&about_file)).await;
+            }
+            (
+                "PUT" | "POST" | "GET",
+                "/api/files/{id}/parts/{number}"
+                | "/api/files/{id}/complete"
+                | "/api/files/{id}/download",
+            ) => {
+                let path = path.replace("{number}", "1");
+                same_as_unknown(&mut intruder, &method, &path, &file, None).await;
             }
             ("PUT", "/api/runs/{id}") => {
                 same_as_unknown(&mut intruder, &method, path, &run, Some(&about_run)).await;

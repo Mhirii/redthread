@@ -3,6 +3,8 @@
 mod accounts;
 mod attempts;
 mod campaigns;
+mod files;
+mod objects;
 mod projects;
 pub mod queue;
 mod sessions;
@@ -15,7 +17,10 @@ use sqlx::postgres::PgPoolOptions;
 
 pub use accounts::{Account, NewAccountError};
 pub use attempts::{AttemptId, AttemptLimits};
+pub use bytes::Bytes;
 pub use campaigns::{CampaignRow, RunRow};
+pub use files::{AbandonedFile, FileRow, NewFile};
+pub use objects::{ObjectError, ObjectWork, Objects};
 pub use projects::{NewProjectError, ProjectRow};
 pub use sessions::{NewSession, Rotation, SessionRow};
 pub use workspaces::{WorkspaceError, WorkspaceRow};

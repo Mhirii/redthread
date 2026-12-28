@@ -1,18 +1,20 @@
 //! The three long-running modes.
 
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Duration;
 
 use jiff::SignedDuration;
 use redthread_api::{PublicUrl, ReplacedText, WebSettings};
-use redthread_service::{CleanUpJobs, Health, JwtKey, Service};
-use redthread_storage::Store;
+use redthread_service::{CleanUpJobs, Files, Health, JwtKey, Service};
 use redthread_storage::queue::{WorkerSettings, run_worker};
+use redthread_storage::{Objects, Store};
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::watch;
 
-use crate::config::{AllConfig, Common, ServerConfig, Web, Work, WorkerConfig, secret};
+use crate::config::{AllConfig, Common, GB, ServerConfig, Web, Work, WorkerConfig, secret};
+use crate::objects::NoObjects;
 use crate::telemetry::Telemetry;
 
 pub type Result<T, E = Box<dyn std::error::Error + Send + Sync>> = std::result::Result<T, E>;
@@ -50,7 +52,13 @@ async fn run(common: Common, web: Option<Web>, work: Option<Work>) -> Result<()>
     result
 }
 
-fn read_web(web: Web) -> Result<(JwtKey, WebSettings)> {
+struct WebStart {
+    key: JwtKey,
+    settings: WebSettings,
+    jtl_limit: u64,
+}
+
+fn read_web(web: Web) -> Result<WebStart> {
     let public_url = PublicUrl::parse(&web.public_url, web.allow_http)
         .map_err(|error| format!("PUBLIC_URL can't be used: {error}"))?;
     let key = JwtKey::new(&secret("JWT_KEY")?).map_err(|error| format!("JWT_KEY: {error}"))?;
@@ -60,7 +68,11 @@ fn read_web(web: Web) -> Result<(JwtKey, WebSettings)> {
         front_end: redthread_api::built_front_end,
         text: read_text(web.text_file.as_deref())?,
     };
-    Ok((key, settings))
+    Ok(WebStart {
+        key,
+        settings,
+        jtl_limit: u64::from(web.upload_limit_gb) * GB,
+    })
 }
 
 fn read_text(file: Option<&Path>) -> Result<ReplacedText> {
@@ -74,11 +86,7 @@ fn read_text(file: Option<&Path>) -> Result<ReplacedText> {
     Ok(text)
 }
 
-async fn serve(
-    common: &Common,
-    web: Option<(JwtKey, WebSettings)>,
-    work: Option<Work>,
-) -> Result<()> {
+async fn serve(common: &Common, web: Option<WebStart>, work: Option<Work>) -> Result<()> {
     let stop = stop_signal()?;
     let mut connections = 0;
     if web.is_some() {
@@ -90,13 +98,18 @@ async fn serve(
     let store = Store::connect(&secret("DATABASE_URL")?, connections).await?;
     store.migrate().await?;
 
+    let objects: Arc<dyn Objects> = Arc::new(NoObjects);
     let health = Health::new(store.clone());
     let router = match web {
-        Some((key, settings)) => {
-            settings.text.report();
-            let service = Service::new(store.clone(), key);
+        Some(web) => {
+            web.settings.text.report();
+            let files = Files {
+                objects: Arc::clone(&objects),
+                jtl_limit: web.jtl_limit,
+            };
+            let service = Service::new(store.clone(), web.key, files);
             service.warm_up().await?;
-            redthread_api::server(service, health, settings)
+            redthread_api::server(service, health, web.settings)
         }
         None => redthread_api::worker(health),
     };
@@ -109,7 +122,7 @@ async fn serve(
     };
     let jobs = async {
         if let Some(work) = work {
-            run_jobs(&store, &work, stop.clone()).await;
+            run_jobs(&store, &objects, &work, stop.clone()).await;
         }
         Ok(())
     };
@@ -130,17 +143,25 @@ async fn serve(
 
 /// Runs until `stop` turns true. The queue gives up when it loses Postgres, and that must neither
 /// end the process nor the requests it is answering.
-async fn run_jobs(store: &Store, work: &Work, stop: watch::Receiver<bool>) {
+async fn run_jobs(
+    store: &Store,
+    objects: &Arc<dyn Objects>,
+    work: &Work,
+    stop: watch::Receiver<bool>,
+) {
     let settings = WorkerSettings {
         concurrency: JOBS_AT_ONCE.into(),
         recovery: Duration::from_secs(work.worker_recovery_seconds.into()),
         grace: GRACE,
     };
     let session_retention = SignedDuration::from_hours(24 * i64::from(work.session_retention_days));
+    let upload_retention = SignedDuration::from_hours(24 * i64::from(work.upload_retention_days));
     while !*stop.borrow() {
         let jobs = CleanUpJobs {
             store: store.clone(),
             session_retention,
+            objects: Arc::clone(objects),
+            upload_retention,
         };
         if let Err(error) = run_worker(store, settings, jobs, stopped(stop.clone())).await {
             tracing::error!(%error, "the worker stopped, and starts again shortly");

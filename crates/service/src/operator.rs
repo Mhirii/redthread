@@ -1,10 +1,12 @@
 //! What runs without a user: the commands typed on the server, and the jobs. The HTTP side only
 //! ever holds a [`Service`](crate::Service), so no route can reach these.
 
+use std::sync::Arc;
+
 use jiff::SignedDuration;
 use redthread_core::{Role, UserId, WorkspaceId, clean_name};
 use redthread_storage::queue::Jobs;
-use redthread_storage::{NewAccountError, StorageError, Store, WorkspaceError};
+use redthread_storage::{NewAccountError, Objects, StorageError, Store, WorkspaceError};
 
 use crate::ServiceError;
 use crate::auth::{ATTEMPT_LIMITS, normalise};
@@ -125,6 +127,9 @@ pub struct CleanUpJobs {
     pub store: Store,
     /// How long an ended session stays visible.
     pub session_retention: SignedDuration,
+    pub objects: Arc<dyn Objects>,
+    /// How long an upload can wait for its next part.
+    pub upload_retention: SignedDuration,
 }
 
 impl Jobs for CleanUpJobs {
@@ -137,7 +142,34 @@ impl Jobs for CleanUpJobs {
             .store
             .delete_attempts_older_than(ATTEMPT_LIMITS.window)
             .await?;
-        tracing::info!(sessions, attempts, "cleaned up");
+        let uploads = self.delete_abandoned_uploads().await?;
+        tracing::info!(sessions, attempts, uploads, "cleaned up");
         Ok(())
+    }
+}
+
+impl CleanUpJobs {
+    /// Those that fail stay hidden, and are tried again an hour later.
+    async fn delete_abandoned_uploads(&self) -> Result<u64, StorageError> {
+        let mut deleted = 0;
+        for file in self.store.abandon_uploads(self.upload_retention).await? {
+            // The parts may have been put together without Postgres hearing of it.
+            let gone = async {
+                self.objects
+                    .abandon(&file.object_key, &file.upload_id)
+                    .await?;
+                self.objects.delete(&file.object_key).await
+            };
+            match gone.await {
+                Ok(()) => {
+                    self.store.forget_file(file.id).await?;
+                    deleted += 1;
+                }
+                Err(error) => {
+                    tracing::warn!(file = %file.id, %error, "an abandoned upload stays for now");
+                }
+            }
+        }
+        Ok(deleted)
     }
 }

@@ -2486,6 +2486,7 @@ version = "0.0.0"
 dependencies = [
  "axum",
  "axum-extra",
+ "futures-util",
  "jiff",
  "opentelemetry",
  "redthread-core",
@@ -2575,6 +2576,7 @@ dependencies = [
 name = "redthread-storage"
 version = "0.0.0"
 dependencies = [
+ "bytes",
  "graphile_worker",
  "jiff",
  "jiff-sqlx",

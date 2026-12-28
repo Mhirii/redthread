@@ -25,6 +25,14 @@ pub(crate) enum ErrorCode {
     WeakPassword,
     BadName,
     NameTaken,
+    UnsupportedFile,
+    EmptyFile,
+    FileTooBig,
+    BadPart,
+    PartBusy,
+    PartsMissing,
+    TooSlow,
+    FilesUnavailable,
     Internal,
 }
 
@@ -32,6 +40,7 @@ pub(crate) enum ErrorCode {
 pub(crate) enum ApiError {
     Service(ServiceError),
     BadRequest,
+    TooSlow,
     UnknownPath,
     OtherSite,
 }
@@ -46,6 +55,7 @@ impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
         let (status, code) = match &self {
             Self::BadRequest => (StatusCode::BAD_REQUEST, ErrorCode::BadRequest),
+            Self::TooSlow => (StatusCode::REQUEST_TIMEOUT, ErrorCode::TooSlow),
             Self::UnknownPath => (StatusCode::NOT_FOUND, ErrorCode::NotFound),
             Self::OtherSite => (StatusCode::FORBIDDEN, ErrorCode::OtherSite),
             Self::Service(error) => match error {
@@ -66,6 +76,20 @@ impl IntoResponse for ApiError {
                 }
                 ServiceError::BadName(_) => (StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::BadName),
                 ServiceError::NameTaken => (StatusCode::CONFLICT, ErrorCode::NameTaken),
+                ServiceError::UnsupportedFile => {
+                    (StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::UnsupportedFile)
+                }
+                ServiceError::EmptyFile => (StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::EmptyFile),
+                ServiceError::FileTooBig => {
+                    (StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::FileTooBig)
+                }
+                ServiceError::BadPart => (StatusCode::UNPROCESSABLE_ENTITY, ErrorCode::BadPart),
+                ServiceError::PartBusy => (StatusCode::CONFLICT, ErrorCode::PartBusy),
+                ServiceError::PartsMissing => (StatusCode::CONFLICT, ErrorCode::PartsMissing),
+                ServiceError::Files(_) => {
+                    tracing::error!(%error, "request failed");
+                    (StatusCode::SERVICE_UNAVAILABLE, ErrorCode::FilesUnavailable)
+                }
                 ServiceError::Storage(_) | ServiceError::Internal(_) => {
                     tracing::error!(%error, "request failed");
                     (StatusCode::INTERNAL_SERVER_ERROR, ErrorCode::Internal)

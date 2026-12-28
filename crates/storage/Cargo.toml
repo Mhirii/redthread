@@ -9,6 +9,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+bytes.workspace = true
 graphile_worker.workspace = true
 jiff.workspace = true
 jiff-sqlx.workspace = true

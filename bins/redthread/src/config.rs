@@ -4,7 +4,12 @@ use std::net::IpAddr;
 use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
-use redthread_core::Role;
+use redthread_core::{MAX_PARTS, PART_SIZE, Role};
+
+pub const GB: u64 = 1 << 30;
+/// S3 limits how many parts a file has.
+#[expect(clippy::cast_possible_wrap, reason = "it is 78")]
+const MAX_UPLOAD_GB: i64 = (MAX_PARTS * PART_SIZE / GB) as i64;
 
 #[derive(Parser)]
 #[command(
@@ -68,6 +73,10 @@ pub struct Web {
     /// A JSON file with your own wording for lines of the pages, such as {"login.title": "Welcome"}
     #[arg(long, env = "TEXT_FILE")]
     pub text_file: Option<PathBuf>,
+    /// The biggest JTL file, in GB.
+    #[arg(long, env = "UPLOAD_LIMIT_GB", default_value_t = 5,
+          value_parser = clap::value_parser!(u8).range(1..=MAX_UPLOAD_GB))]
+    pub upload_limit_gb: u8,
 }
 
 #[derive(Args)]
@@ -75,6 +84,10 @@ pub struct Work {
     /// How long ended sessions are kept.
     #[arg(long, env = "SESSION_RETENTION_DAYS", default_value_t = 90)]
     pub session_retention_days: u16,
+    /// How long an unfinished upload waits for its next part before it is deleted.
+    #[arg(long, env = "UPLOAD_RETENTION_DAYS", default_value_t = 7,
+          value_parser = clap::value_parser!(u16).range(1..))]
+    pub upload_retention_days: u16,
     /// How long a worker can stay silent before another one takes its jobs.
     #[arg(long, env = "WORKER_RECOVERY_SECONDS", default_value_t = 300,
           value_parser = clap::value_parser!(u32).range(5..))]

@@ -4,6 +4,7 @@ mod access;
 mod board;
 mod campaign;
 mod dependency;
+mod file;
 mod script;
 mod time;
 #[cfg(test)]
@@ -15,6 +16,9 @@ pub use board::*;
 pub use campaign::{BadName, MAX_NAME_LENGTH, RunKind, UnknownRunKind, clean_name};
 pub use dependency::{
     Dependency, DependencyCheck, JtlCheck, Outcomes, Provenance, ScriptGap, Skipped,
+};
+pub use file::{
+    FileKind, FileState, MAX_PARTS, PART_SIZE, UnknownFileWord, part_count, part_length,
 };
 pub use script::{
     Assertion, Check, CheckedResults, Comparison, ElementKind, Expected, GroupLoad, LoadShape,

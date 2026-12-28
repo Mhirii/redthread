@@ -1,5 +1,7 @@
 //! The sessions page's side of the API, and the cleanup job's work.
 
+use std::sync::Arc;
+
 use jiff::SignedDuration;
 use redthread_service::CleanUpJobs;
 use redthread_storage::queue::Jobs;
@@ -171,6 +173,8 @@ async fn cleanup_deletes_only_what_ended_long_ago(
     let jobs = CleanUpJobs {
         store: server.store.clone(),
         session_retention: SignedDuration::from_hours(90 * 24),
+        objects: Arc::new(server.objects.clone()),
+        upload_retention: SignedDuration::from_hours(7 * 24),
     };
     for _ in 0..2 {
         jobs.clean_up().await.unwrap();

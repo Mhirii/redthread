@@ -133,6 +133,17 @@ impl Store {
         .collect()
     }
 
+    pub async fn run(&self, run: RunId) -> Result<Option<RunRow>> {
+        sqlx::query_as(
+            "SELECT id, campaign_id, number, name, kind, created_at FROM runs WHERE id = $1",
+        )
+        .bind(Uuid::from_u128(run.0))
+        .fetch_optional(&self.pool)
+        .await?
+        .map(read_run)
+        .transpose()
+    }
+
     pub async fn project_of_run(&self, run: RunId) -> Result<Option<ProjectId>> {
         let id = sqlx::query_scalar(
             "SELECT c.project_id FROM runs r JOIN campaigns c ON c.id = r.campaign_id
