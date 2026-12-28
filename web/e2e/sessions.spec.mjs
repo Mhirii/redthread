@@ -15,6 +15,7 @@ import {
 
 const revokeButtons = (page) =>
   page.getByRole("button", { name: new RegExp(`^${text.sessions.revoke} `) });
+const rowOf = (page, words) => page.getByRole("listitem").filter({ hasText: words });
 const dialogOf = (page) => page.getByRole("alertdialog");
 const revoked = (page) => page.getByText(text.sessions.states.revoked, { exact: true });
 
@@ -75,7 +76,7 @@ test("sessions are managed with the keyboard alone", async ({ page, email, elsew
   await expect(revoked(page)).toHaveCount(1);
   expect(await other.refresh()).toBe(401);
 
-  await expect(page.getByRole("region", { name: text.sessions.title })).toBeFocused();
+  await expect(rowOf(page, text.sessions.states.revoked)).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(button(page, text.sessions.logOutOthers)).toBeFocused();
   await page.keyboard.press("Tab");
@@ -134,23 +135,8 @@ test("on a slow network the focus isn't lost after a revoke", async ({
   await revokeButtons(page).click();
   await dialogOf(page).getByRole("button", { name: text.sessions.revoke, exact: true }).click();
   await expect(revoked(page)).toHaveCount(1);
-  await expect(page.getByRole("region", { name: text.sessions.title })).toBeFocused();
+  await expect(rowOf(page, text.sessions.states.revoked)).toBeFocused();
   await expectAccessible(page);
-});
-
-test("without the dialog's file the page stays, and nothing is revoked", async ({
-  page,
-  email,
-  elsewhere,
-}) => {
-  const other = await elsewhere();
-  await page.route("**/assets/ConfirmDialog-*.js", (route) => route.fulfill({ status: 404 }));
-  await logIn(page, email);
-  await revokeButtons(page).click();
-
-  await expect(page.getByRole("alert")).toHaveText(text.broken);
-  await expect(revokeButtons(page)).toBeVisible();
-  expect(await other.refresh()).toBe(204);
 });
 
 test("the sessions page says when it can't load, and loads again", async ({ page, email }) => {
@@ -186,7 +172,7 @@ test("one session is revoked", async ({ page, email, elsewhere }) => {
   await revokeButtons(page).click();
   await dialog.getByRole("button", { name: text.sessions.revoke, exact: true }).click();
   await expect(page.getByText(text.sessions.revokeDone)).toBeVisible();
-  await expect(page.getByRole("region", { name: text.sessions.title })).toBeFocused();
+  await expect(rowOf(page, text.sessions.states.revoked)).toBeFocused();
 
   await expect(revoked(page)).toHaveCount(1);
   await expect(revokeButtons(page)).toHaveCount(0);

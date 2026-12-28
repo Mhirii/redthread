@@ -1,6 +1,6 @@
 import { createRootRoute, Outlet } from "@tanstack/react-router";
 
-import { Toasts } from "../ui/Toasts";
+import { Toaster } from "../ui/Toaster";
 
 export const Route = createRootRoute({ component: Root });
 
@@ -8,7 +8,7 @@ function Root() {
   return (
     <>
       <Outlet />
-      <Toasts />
+      <Toaster />
     </>
   );
 }

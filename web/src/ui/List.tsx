@@ -21,13 +21,19 @@ type Props = {
 export function ListRow({ title, detail, end, past = false }: Props) {
   return (
     <li
+      // For when what had the focus in it goes away.
+      tabIndex={-1}
       className={`flex items-center gap-3 border-t border-border-soft px-2 py-3 ${past ? "text-ink-muted" : ""}`}
     >
       <div className="min-w-0 flex-1">
-        <div className="font-medium wrap-anywhere">{title}</div>
+        <div className="font-semibold wrap-anywhere">{title}</div>
         {detail ? <div className="text-sm text-ink-muted">{detail}</div> : null}
       </div>
-      {end ? <div className="flex items-center gap-2 whitespace-nowrap">{end}</div> : null}
+      {end ? (
+        <div className="flex items-center gap-2 whitespace-nowrap">
+          {typeof end === "string" ? <span className="text-sm text-ink-muted">{end}</span> : end}
+        </div>
+      ) : null}
     </li>
   );
 }

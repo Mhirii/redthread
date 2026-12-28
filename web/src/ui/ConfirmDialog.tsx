@@ -14,7 +14,7 @@ export type Question = {
   confirm: string;
 };
 
-export type Props = {
+type Props = {
   question: Question;
   open: boolean;
   /** Gets the focus after it. Safari doesn't focus a button that is clicked, so it can't be guessed. */
@@ -24,7 +24,7 @@ export type Props = {
 };
 
 /** Asks before something that can't be undone. */
-export default function ConfirmDialog({ question, open, focusAfter, onKeep, onConfirm }: Props) {
+export function ConfirmDialog({ question, open, focusAfter, onKeep, onConfirm }: Props) {
   const safest = useRef<HTMLButtonElement>(null);
   return (
     <AlertDialog.Root

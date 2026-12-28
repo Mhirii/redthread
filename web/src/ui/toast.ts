@@ -1,25 +1,18 @@
-/* Toasts can come from anywhere, also before the part that draws them has loaded. */
+import { Toast } from "@base-ui/react/toast";
+
+import { TOAST_STAYS } from "../theme/times";
+
 export type Action = { label: string; run: () => void };
-export type Note = { message: string; actions?: [Action] | [Action, Action] };
+type Note = { message: string; actions?: [Action] | [Action, Action] };
 
-type Show = (note: Note) => void;
+export const manager = Toast.createToastManager<{ actions: Action[] }>();
 
-let show: Show | null = null;
-let waiting: Note[] = [];
-
-/** Says what happened, in the past tense. */
-export function toast(note: Note) {
-  if (show) show(note);
-  else waiting = [...waiting, note];
-}
-
-/** Hands over what waited, and everything after it. */
-export function drawToasts(draw: Show) {
-  show = draw;
-  const missed = waiting;
-  waiting = [];
-  for (const note of missed) draw(note);
-  return () => {
-    show = null;
-  };
+/** Says what happened, in the past tense. Can be called from anywhere. */
+export function toast({ message, actions }: Note) {
+  const pressable = actions ?? [];
+  manager.add({
+    title: message,
+    timeout: TOAST_STAYS[pressable.length] ?? TOAST_STAYS[0],
+    data: { actions: pressable },
+  });
 }

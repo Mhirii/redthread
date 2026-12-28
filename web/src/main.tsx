@@ -24,8 +24,7 @@ const router = createRouter({
   routeTree,
   defaultNotFoundComponent: NotFound,
   defaultErrorComponent: Broken,
-  // The page before stays until then, and the next one shows as soon as it is there. The loading
-  // screen has already waited its moment by then.
+  // The page before stays until then, and the next one shows as soon as it is there.
   defaultPendingComponent: () => <LoadingScreen now={text.loading.page} />,
   defaultPendingMs: LOADING_WAITS,
   defaultPendingMinMs: 0,

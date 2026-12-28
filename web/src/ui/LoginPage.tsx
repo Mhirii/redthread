@@ -26,7 +26,8 @@ export function LoginPage({ onLoggedIn }: { onLoggedIn: () => void }) {
         className={`flex w-full max-w-100 flex-col gap-5 ${boxLook}`}
         onSubmit={(event) => {
           event.preventDefault();
-          if (!logIn.isPending) logIn.mutate(loginRequest(new FormData(event.currentTarget)));
+          if (!logIn.isPending && !logIn.isSuccess)
+            logIn.mutate(loginRequest(new FormData(event.currentTarget)));
         }}
       >
         <PageTitle tab={text.login.tab}>{text.login.title}</PageTitle>
@@ -44,7 +45,7 @@ export function LoginPage({ onLoggedIn }: { onLoggedIn: () => void }) {
           required
         />
         <ErrorNotice error={logIn.error} />
-        <Button look="main" size="l" type="submit" working={logIn.isPending}>
+        <Button look="main" size="l" type="submit" working={logIn.isPending || logIn.isSuccess}>
           {text.login.submit}
         </Button>
       </form>

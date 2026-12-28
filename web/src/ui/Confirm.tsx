@@ -1,22 +1,8 @@
-import { type ComponentType, lazy, type RefObject, Suspense, useRef, useState } from "react";
+import { type RefObject, useRef, useState } from "react";
 
-import { text } from "../text/en";
-import type { Props, Question } from "./ConfirmDialog";
-import { Notice } from "./Notice";
+import { ConfirmDialog, type Question } from "./ConfirmDialog";
 
-// Few visits need it, and it weighs as much as the page itself. A failed download is no reason to
-// replace the page.
-const ConfirmDialog = lazy((): Promise<{ default: ComponentType<Props> }> =>
-  import("./ConfirmDialog").catch(() => ({
-    default: () => <Notice tone="stopped" title={text.broken} />,
-  })),
-);
-
-type Asked = {
-  question: Question;
-  onConfirm: () => void;
-  focusAfter: RefObject<HTMLElement | null> | undefined;
-};
+type Asked = { question: Question; onConfirm: () => void; focusAfter: HTMLElement | null };
 
 /** `ask` opens the dialog, and `dialog` has to be on the page. The focus goes back to `by`, or to
  *  `focusAfter` once confirmed, for when `by` won't be there any more. */
@@ -29,7 +15,7 @@ export function useConfirm() {
       by: HTMLElement,
       question: Question,
       onConfirm: () => void,
-      focusAfter?: RefObject<HTMLElement | null>,
+      focusAfter: HTMLElement | null = by,
     ) => {
       focus.current = by;
       setAsked({ question, onConfirm, focusAfter });
@@ -37,23 +23,21 @@ export function useConfirm() {
     },
     // It stays after closing, so that it can fade out.
     dialog: asked ? (
-      <Suspense fallback={null}>
-        <ConfirmDialog
-          question={asked.question}
-          open={open}
-          focusAfter={focus}
-          onKeep={() => {
-            setOpen(false);
-          }}
-          onConfirm={() => {
-            // Enter pressed twice, while it fades out.
-            if (!open) return;
-            if (asked.focusAfter) focus.current = asked.focusAfter.current;
-            setOpen(false);
-            asked.onConfirm();
-          }}
-        />
-      </Suspense>
+      <ConfirmDialog
+        question={asked.question}
+        open={open}
+        focusAfter={focus}
+        onKeep={() => {
+          setOpen(false);
+        }}
+        onConfirm={() => {
+          // Enter pressed twice, while it fades out.
+          if (!open) return;
+          focus.current = asked.focusAfter;
+          setOpen(false);
+          asked.onConfirm();
+        }}
+      />
     ) : null,
   };
 }

@@ -77,8 +77,8 @@ export function SessionsPage({ onLoggedOut }: { onLoggedOut: () => void }) {
                 () => {
                   revoke.mutate(session.id);
                 },
-                // The button goes away with the session.
-                list,
+                // The button goes away with the session, and the row stays.
+                button.closest("li"),
               );
             }}
           />

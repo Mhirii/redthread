@@ -66,8 +66,8 @@ const stopTimers = () => {
   timers = [];
 };
 
-/** Says what is being waited for. Work that is quick never shows it. */
-export function showLoading(now: string) {
+/** Says what is being waited for. Work that is quicker than `wait` never shows it. */
+export function showLoading(now: string, wait: number = LOADING_WAITS) {
   if (screen?.words.firstElementChild) {
     screen.words.firstElementChild.textContent = now;
     return;
@@ -87,7 +87,7 @@ export function showLoading(now: string) {
         "fixed inset-0 grid content-center justify-items-center gap-6 bg-surface-board p-6 text-on-board";
       box.prepend(drawing());
       words.append(paragraph(now, "title text-xl"));
-    }, LOADING_WAITS),
+    }, wait),
     setTimeout(() => {
       words.append(paragraph(text.loading.slow, "text-on-board-muted"));
     }, LOADING_IS_SLOW),

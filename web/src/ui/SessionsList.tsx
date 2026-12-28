@@ -20,7 +20,7 @@ export function SessionsList({ sessions, revoking, onRevoke }: Props) {
     // This session is ended with "Log out".
     if (session.current) {
       return (
-        <span className="inline-flex items-center gap-1.5 font-medium text-good">
+        <span className="inline-flex items-center gap-1.5 text-sm font-medium text-good">
           <Icon name="check" />
           {words.current}
         </span>

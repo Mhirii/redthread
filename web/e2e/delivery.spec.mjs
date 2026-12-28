@@ -86,6 +86,11 @@ test("a missing chunk reloads the page once", async ({ page, email }) => {
   await expect(page.getByRole("alert")).toHaveText(text.broken);
   expect(loads).toBe(2);
   await expect(button(page, text.sessions.logOut)).toBeHidden();
+  await expectAccessible(page);
+
+  await page.unroute("**/assets/sessions-*.js");
+  await button(page, text.loading.retry).click();
+  await expect(heading(page, text.sessions.title)).toBeVisible();
 });
 
 test("a page that doesn't exist says so", async ({ page }) => {

@@ -14,7 +14,7 @@ import { Password } from "../src/ui/Password";
 import { Busy, ProgressBar } from "../src/ui/Progress";
 import { TextField } from "../src/ui/TextField";
 import { toast } from "../src/ui/toast";
-import { Toasts } from "../src/ui/Toasts";
+import { Toaster } from "../src/ui/Toaster";
 
 function Part({ name, children }: { name: string; children: ReactNode }) {
   return (
@@ -223,7 +223,7 @@ function Gallery() {
           </Button>
         </Row>
       </Part>
-      <Toasts />
+      <Toaster />
     </main>
   );
 }

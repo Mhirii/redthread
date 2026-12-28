@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { text } from "../text/en";
 import { Icon } from "./Icon";
 import { FieldFrame, type FieldWords, inputLook } from "./TextField";
+import { Tooltip } from "./Tooltip";
 
 type Props = FieldWords & {
   name: string;
@@ -42,16 +43,18 @@ export function Password({ name, autoComplete, required = false, ...words }: Pro
           required={required}
           className={`${inputLook} pr-12`}
         />
-        <Button
-          aria-label={text.fields.showPassword}
-          aria-pressed={shown}
-          className="absolute top-0 right-0 inline-grid size-(--control-m) cursor-pointer place-items-center rounded-m hover:tint-hover"
-          onClick={() => {
-            setShown(!shown);
-          }}
-        >
-          <Icon name="eye" size={18} />
-        </Button>
+        <Tooltip words={text.fields.showPassword}>
+          <Button
+            aria-label={text.fields.showPassword}
+            aria-pressed={shown}
+            className="absolute top-0 right-0 inline-grid size-(--control-m) cursor-pointer place-items-center rounded-m hover:tint-hover"
+            onClick={() => {
+              setShown(!shown);
+            }}
+          >
+            <Icon name="eye" size={18} />
+          </Button>
+        </Tooltip>
       </div>
     </FieldFrame>
   );

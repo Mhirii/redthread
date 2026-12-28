@@ -1,18 +1,12 @@
 // A plain button would be skipped by Safari's Tab key.
 import { Button } from "@base-ui/react/button";
 import { Toast } from "@base-ui/react/toast";
-import { useEffect } from "react";
 
 import { text } from "../text/en";
-import { TOAST_STAYS } from "../theme/times";
-import { type Action, drawToasts } from "./toast";
-
-type Data = { actions: Action[] };
-
-const manager = Toast.createToastManager<Data>();
+import { type Action, manager } from "./toast";
 
 function Toasts() {
-  const { toasts } = Toast.useToastManager<Data>();
+  const { toasts } = Toast.useToastManager<{ actions: Action[] }>();
   return toasts.map((item) => (
     <Toast.Root
       key={item.id}
@@ -38,18 +32,9 @@ function Toasts() {
   ));
 }
 
-export default function Toaster() {
-  useEffect(
-    () =>
-      drawToasts(({ message, actions = [] }) => {
-        manager.add({
-          title: message,
-          timeout: TOAST_STAYS[actions.length] ?? TOAST_STAYS[0],
-          data: { actions },
-        });
-      }),
-    [],
-  );
+/** Has to be on every page. A screen reader only reads what is added to a region it knows, so this is
+ *  there before the first toast. */
+export function Toaster() {
   return (
     <Toast.Provider toastManager={manager}>
       <Toast.Portal>

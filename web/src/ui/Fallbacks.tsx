@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import { text } from "../text/en";
+import { Button } from "./Button";
 import { Notice } from "./Notice";
 
 export function NotFound() {
@@ -16,8 +17,21 @@ export function NotFound() {
 
 export function Broken() {
   return (
-    <main className="flex flex-col items-start p-6">
-      <Notice tone="stopped" title={text.broken} />
+    <main className="mx-auto max-w-200 p-6">
+      <Notice
+        tone="stopped"
+        title={text.broken}
+        actions={
+          <Button
+            size="s"
+            onClick={() => {
+              location.reload();
+            }}
+          >
+            {text.loading.retry}
+          </Button>
+        }
+      />
     </main>
   );
 }
