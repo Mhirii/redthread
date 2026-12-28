@@ -247,7 +247,7 @@ IDs are 128 bits, written the way UUIDs are. `core` has small types of its own f
 - `read_record` upgrades older records as it reads them, and refuses one that is newer than it knows. So a release first learns to read a new format, and the next one writes it.
 - `crates/core/tests/format/` keeps one file per format, with every kind of record and the board they give. A file there is never edited, only a new one added.
 
-**The script types**, still a sketch until tasks 3 and 4 build them:
+**The script types.** Those down to `ResponsePart` are in `script.rs`. The rest is a sketch until task 4 builds it:
 
 ```rust
 /// What the JMX says will happen. Belongs to one JMX file, not to a run.
@@ -261,6 +261,55 @@ pub struct ScriptElement {
     pub enabled: bool,
     pub is_user_action: bool,
 }
+
+/// `value` is what the script gives, following its own variables and the default of
+/// `${__P(threads,10)}`. `None` when only the test itself knew.
+pub struct Setting<T> { pub value: Option<T>, pub written: String }
+
+pub struct GroupLoad {
+    pub element: ElementId,
+    pub stage: Stage,
+    pub on_error: OnError,
+    pub shape: Option<LoadShape>, // None for kinds with a shape of their own, such as plugins
+}
+
+pub enum Stage { SetUp, Main, TearDown }
+pub enum OnError { Continue, StartNextLoop, StopThread, StopTest, StopTestNow }
+
+pub struct LoadShape {
+    pub threads: Setting<u32>,
+    pub ramp_up: Setting<Duration>,
+    pub loops: Setting<Loops>,
+    pub delay: Option<Setting<Duration>>, // both only with a schedule
+    pub duration: Option<Setting<Duration>>,
+}
+
+pub enum Loops { Forever, Times(u32) }
+
+pub struct Assertion {
+    pub name: String,
+    pub on: Option<ElementId>, // every request under it, or None for the whole test plan
+    pub results: CheckedResults,
+    pub check: Check,
+}
+
+/// The nested ones are redirects, embedded resources, or what a parent sample holds.
+pub enum CheckedResults { Own, Nested, Both }
+
+pub enum Check {
+    Response { of: ResponsePart, how: Comparison, negated: bool, any: bool, texts: Vec<String> },
+    Duration { at_most: Setting<Duration> },
+    Size { of: ResponsePart, bytes: Setting<u64>, order: Order },
+    Query { language: QueryLanguage, of: ResponsePart, query: String, expected: Option<Expected>, negated: bool },
+    Script,
+    Other(String),
+}
+
+pub enum QueryLanguage { JsonPath, JmesPath, XPath }
+pub struct Expected { pub how: Comparison, pub text: String }
+pub enum Comparison { Substring, Contains, Matches, Equals } // the middle two are regular expressions
+pub enum Order { Equal, NotEqual, More, Less, AtLeast, AtMost }
+pub enum ResponsePart { Whole, Body, Code, Message, Headers, Url, RequestHeaders, RequestBody, Variable(String) }
 
 /// How we know something. Anything but Static and Human is shown as a guess
 /// until the JTL check or a human confirms it.

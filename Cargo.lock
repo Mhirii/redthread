@@ -2541,6 +2541,16 @@ version = "0.0.0"
 [[package]]
 name = "redthread-script"
 version = "0.0.0"
+dependencies = [
+ "jiff",
+ "memchr",
+ "redthread-core",
+ "redthread-ingest",
+ "redthread-testgen",
+ "sha2",
+ "thiserror",
+ "zip",
+]
 
 [[package]]
 name = "redthread-service"

@@ -106,3 +106,4 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | Only synthetic data in the repo | Potentially sensitive data must never leak |
 | No hook that blocks edits to tests, lint settings or CI files | Such changes are often wanted, and the pull request review catches the bad ones |
 | Worktree ports are 7700 to 7799 | Five-digit ports starting with 77 are above the highest possible port, 65535 |
+| No work against hostile files beyond the limits that exist | It is an internal tool, and the files come from colleagues |

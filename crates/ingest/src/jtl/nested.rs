@@ -111,13 +111,15 @@ impl Nesting {
         if let Some(last) = self.last.get_mut(thread) {
             // Overlap alone isn't enough: merged injectors share thread names. JMeter names what
             // it nests after the request, or by its address when it doesn't rename.
-            if row.start.duration_since(last.start) >= -slack
-                && end.duration_since(last.end) <= slack
-            {
-                if last.next_is(row.label) {
+            if row.start.duration_since(last.start) >= -slack {
+                let inside = end.duration_since(last.end) <= slack;
+                // JMeter corrects the clock for each result on its own (`nanoTimeOffset` in its
+                // `SampleResult`), so a sub-result can seem to end after its request.
+                if (inside || row.start < last.end) && last.next_is(row.label) {
                     return true;
                 }
-                if last.by_address
+                if inside
+                    && last.by_address
                     && row.thread.is_some()
                     && row.kind == RowKind::Request
                     && row.start < last.end
