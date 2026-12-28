@@ -12,6 +12,11 @@ export type Problem = { id: ProblemId, name: ProblemName,
  */
 place: Place | null, visibility: Visibility<ProblemName>, verified: Verification | null, 
 /**
+ * Whether a person ever checked it, as they do before publishing. An edit or an undo doesn't
+ * clear this, and an AI or algorithm can't remove the item any more.
+ */
+was_checked: boolean, 
+/**
  * When the name last changed.
  */
 content_seq: Seq, };
