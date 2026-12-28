@@ -23,8 +23,9 @@ impl Sight {
     /// From the whole board. A report is for more than one person, so not even the private cards
     /// of whoever asks for it are in it.
     pub fn new(board: &Board, version: ReportVersion) -> Self {
+        let now = board.nodes();
         let confirmed = board.nodes().values().filter(|node| is_confirmed(node));
-        let confirmed = confirmed.map(|node| node.id).collect();
+        let mut confirmed: BTreeSet<NodeId> = confirmed.map(|node| node.id).collect();
         let (board, threads) = match version {
             ReportVersion::Internal => {
                 let seen = visible_to(board, Viewer::Team(NOBODY));
@@ -37,6 +38,11 @@ impl Sight {
                 (seen, threads)
             }
         };
+        // A client can still see a cause that is only an idea now.
+        confirmed.retain(|id| {
+            let was_cause = board.nodes().get(id).is_some_and(is_cause);
+            !was_cause || now.get(id).is_some_and(is_cause)
+        });
         Self {
             board,
             threads,
@@ -54,7 +60,7 @@ impl Sight {
 
     pub(crate) fn causes(&self) -> impl Iterator<Item = &Node> {
         let nodes = self.board.nodes().values();
-        let causes = nodes.filter(|node| matches!(node.content.kind, NodeKind::RootCause { .. }));
+        let causes = nodes.filter(|node| is_cause(node));
         causes.filter(|node| self.proven(node.id).is_some())
     }
 
@@ -71,6 +77,10 @@ impl Sight {
         }
         found
     }
+}
+
+fn is_cause(node: &Node) -> bool {
+    matches!(node.content.kind, NodeKind::RootCause { .. })
 }
 
 fn is_confirmed(node: &Node) -> bool {

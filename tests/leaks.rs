@@ -181,6 +181,7 @@ impl Hidden {
                 | "/api/campaigns/{id}/sla"
                 | "/api/campaigns/{id}/sla/read"
                 | "/api/campaigns/{id}/runs"
+                | "/api/campaigns/{id}/report"
                 | "/api/campaigns/{id}/report.md"
                 | "/api/campaigns/{id}/report/unexplained"
                 | "/api/campaigns/{id}/board"

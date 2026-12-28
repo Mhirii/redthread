@@ -415,6 +415,7 @@ impl Store {
                  + (SELECT count(*) FROM board_records WHERE campaign_id IN (SELECT id FROM c))
                  + (SELECT count(*) FROM messages WHERE campaign_id IN (SELECT id FROM c))
                  + (SELECT count(*) FROM incident_cards WHERE campaign_id IN (SELECT id FROM c))
+                 + (SELECT count(*) FROM reports WHERE campaign_id IN (SELECT id FROM c))
                  + (SELECT count(*) FROM file_parts WHERE file_id IN (SELECT id FROM f))
                  + (SELECT count(*) FROM script_results WHERE run_id IN (SELECT id FROM r))
                  + (SELECT count(*) FROM label_choices WHERE run_id IN (SELECT id FROM r))

@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use jiff::tz::TimeZone;
 use redthread_core::*;
-use redthread_report::{Facts, ReportRun, Sight, Words, markdown, write};
+use redthread_report::{Facts, Report, ReportRun, Sight, Words, markdown, updates, write};
 
 pub const ANA: UserId = UserId(1);
 /// 3 March 2026, 09:00 UTC.
@@ -72,6 +72,28 @@ impl Desk {
     pub fn publish(&mut self, item: ItemId) {
         self.act(vec![Op::Verify { item }, Op::Publish { item }])
             .unwrap();
+    }
+
+    /// Brings the report on the board up to date, as the server does. Gives what it wrote.
+    pub fn update(&mut self, report: &Report, version: ReportVersion) -> Vec<Op> {
+        let ops = updates(report, version, &self.board);
+        if ops.is_empty() {
+            return ops;
+        }
+        self.batches += 1;
+        let batch = Batch {
+            id: BatchId(self.batches),
+            campaign: CampaignId(9),
+            actor: Actor::Algorithm {
+                name: "report".to_owned(),
+                version: "1".to_owned(),
+                started_by: Some(ANA),
+            },
+            at: Timestamp::from_millis(START + i64::try_from(self.batches).unwrap()),
+        };
+        let action = Action::Do(ops.clone());
+        self.board = change(&self.board, &batch, action).unwrap().0;
+        ops
     }
 
     /// As the threads of the board would be. They are made up here.
@@ -432,6 +454,11 @@ pub fn file(
     limits: Option<&Slas>,
     version: ReportVersion,
 ) -> String {
+    let report = report(sight, runs, limits);
+    markdown(&report, version == ReportVersion::Internal, &words())
+}
+
+pub fn report(sight: &Sight, runs: &[ReportRun], limits: Option<&Slas>) -> Report {
     let zone = TimeZone::get("Europe/Zurich").unwrap();
     let facts = Facts {
         project: "Web shop",
@@ -442,7 +469,5 @@ pub fn file(
         calculation: 5,
         zone: &zone,
     };
-    let words = words();
-    let report = write(&facts, &words);
-    markdown(&report, version == ReportVersion::Internal, &words)
+    write(&facts, &words())
 }

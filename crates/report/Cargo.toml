@@ -12,6 +12,7 @@ workspace = true
 jiff.workspace = true
 redthread-core.workspace = true
 serde.workspace = true
+sha2.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

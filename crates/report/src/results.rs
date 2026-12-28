@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use redthread_core::{
     Amount, AnalysisResult, Difference, Figures, Incident, Limit, Measure, Millis, NoteKind,
     Outcome, Percentile, PhaseKind, Ratio, SampleKind, SampleOf, Scenario, ScenarioRow, Sign,
-    TimeWindow, Totals,
+    Signal, TimeWindow, Totals,
 };
 
 use crate::facts::{Facts, ReportRun};
@@ -13,7 +13,7 @@ use crate::names::Names;
 use crate::numbers::{Clock, beside, count, metric, percent, seconds};
 use crate::summary::MOST_NAMES;
 use crate::words::{Words, fill};
-use crate::{Cell, Column, Place, Section, Sentence, Table};
+use crate::{About, Cell, Column, Place, Section, Sentence, Table};
 
 /// How many incidents, and how many comparisons, a run or scenario tells of.
 const MOST: usize = 3;
@@ -95,9 +95,9 @@ impl<'a> Writer<'a> {
     }
 
     fn section(&self, scenario: Option<String>, scope: &Scope, table: Option<Table>) -> Section {
-        let mut texts = self.sentences(scope);
+        let mut sentences = self.sentences(scope);
         if scenario.is_none() {
-            texts.extend(self.left_out());
+            sentences.extend(self.left_out());
         }
         Section {
             heading: scenario
@@ -107,7 +107,7 @@ impl<'a> Writer<'a> {
                 run: self.run.id,
                 scenario,
             },
-            sentences: texts.into_iter().map(Sentence::measured).collect(),
+            sentences,
             tables: table.into_iter().collect(),
         }
     }
@@ -122,15 +122,22 @@ impl<'a> Writer<'a> {
     }
 
     /// The time that a person took out of the numbers of this run.
-    fn left_out(&self) -> impl Iterator<Item = String> {
+    fn left_out(&self) -> impl Iterator<Item = Sentence> {
         let line = &self.words.report.written.results.left_out;
         self.result.left_out.iter().map(move |window| {
             let (start, end) = self.clock.hours(*window);
-            fill(line, &[("start", &start), ("end", &end)])
+            let about = About::kind("left_out").with(window.start().as_millis());
+            Sentence::measured(about, fill(line, &[("start", &start), ("end", &end)]))
         })
     }
 
-    fn sentences(&self, scope: &Scope) -> Vec<String> {
+    /// This kind of sentence about one request or user action.
+    fn about(&self, kind: &str, of: &SampleOf) -> About {
+        let path = self.names.path(of).into_iter();
+        path.fold(About::kind(kind), About::with)
+    }
+
+    fn sentences(&self, scope: &Scope) -> Vec<Sentence> {
         let Some(judged) = &self.result.judged else {
             return Vec::new();
         };
@@ -145,10 +152,12 @@ impl<'a> Writer<'a> {
             if note.kind == NoteKind::WarmUp {
                 continue;
             }
-            let names = self.named(note.signs.iter().map(|it| &it.of), scope);
-            if names.is_empty() {
+            let mut signs = note.signs.iter().map(|it| &it.of);
+            let names = self.named(signs.clone(), scope);
+            let first = signs.find(|of| scope.has(of) && self.name(of).is_some());
+            let Some(first) = first else {
                 continue;
-            }
+            };
             let users = count(note.users);
             let line = match note.users {
                 0 => &lines.slower_unknown,
@@ -158,7 +167,9 @@ impl<'a> Writer<'a> {
             let values = values
                 .each_ref()
                 .map(|(name, value)| (*name, value.as_str()));
-            texts.push(fill(line, &values));
+            let start = note.window.start().as_millis();
+            let about = self.about("slower_with_users", first).with(start);
+            texts.push(Sentence::measured(about, fill(line, &values)));
         }
         texts.extend(self.compared(scope));
         let verdicts = judged.verdicts.verdicts.iter();
@@ -166,7 +177,8 @@ impl<'a> Writer<'a> {
         let few: Vec<SampleOf> = few.map(|it| SampleOf::Element(it.element)).collect();
         let few = self.named(few.iter(), scope);
         if !few.is_empty() {
-            texts.push(fill(&lines.too_few, &[("action", &self.list(&few))]));
+            let text = fill(&lines.too_few, &[("action", &self.list(&few))]);
+            texts.push(Sentence::measured(About::kind("too_few"), text));
         }
         texts
     }
@@ -185,7 +197,7 @@ impl<'a> Writer<'a> {
         names
     }
 
-    fn incident(&self, incident: &Incident, scope: &Scope) -> Option<Vec<String>> {
+    fn incident(&self, incident: &Incident, scope: &Scope) -> Option<Vec<Sentence>> {
         let written = &self.words.report.written;
         let lines = &written.results;
         let is_limit = |it: &&Sign| matches!(it.measure, Measure::Limit(_));
@@ -216,7 +228,13 @@ impl<'a> Writer<'a> {
         if is_limit(&sign) {
             text = format!("{text} {}", fill(&lines.allowed, &[("limit", &limit)]));
         }
-        let mut texts = vec![text];
+        // By what the incident is about, and not by the limit that is told, which can change.
+        let about = |kind| {
+            let start = incident.window.start().as_millis();
+            let about = self.about(kind, &main.of);
+            about.with(word(incident.signal)).with(start)
+        };
+        let mut texts = vec![Sentence::measured(about("incident"), text)];
         // Those of user actions are the same failures once more.
         let failed = incident.consequences.iter();
         let failed = failed.filter(|(id, _)| self.names.is_request(&SampleOf::Element(**id)));
@@ -225,7 +243,8 @@ impl<'a> Writer<'a> {
             let line = lines
                 .failed
                 .of(usize::try_from(failed).unwrap_or(usize::MAX));
-            texts.push(fill(line, &[("count", &count(failed))]));
+            let text = fill(line, &[("count", &count(failed))]);
+            texts.push(Sentence::measured(about("failed"), text));
         }
         Some(texts)
     }
@@ -264,7 +283,7 @@ impl<'a> Writer<'a> {
 
     /// With other load, being slower says little, so then there is nothing. User actions, or
     /// requests when no user action differs.
-    fn compared(&self, scope: &Scope) -> Vec<String> {
+    fn compared(&self, scope: &Scope) -> Vec<Sentence> {
         let judged = self.result.judged.as_ref();
         let against = judged.and_then(|it| it.against.as_ref());
         let (Some(against), Some(baseline)) = (against, &self.baseline) else {
@@ -304,7 +323,8 @@ impl<'a> Writer<'a> {
                 ("action", &name),
                 ("percent", &percent),
             ];
-            texts.push(fill(line, &values));
+            let about = self.about("compared", &difference.of);
+            texts.push(Sentence::measured(about, fill(line, &values)));
         }
         texts
     }
@@ -418,6 +438,16 @@ impl<'a> Writer<'a> {
             Some(self.row(name.to_owned(), &it.all.as_ref()?.into(), &[]))
         });
         self.finished(&self.words.report.how.scenario, rows.collect())
+    }
+}
+
+/// Part of an ID, so it never changes.
+fn word(signal: Signal) -> &'static str {
+    match signal {
+        Signal::Errors => "errors",
+        Signal::Sla => "sla",
+        Signal::Latency => "latency",
+        Signal::Throughput => "throughput",
     }
 }
 

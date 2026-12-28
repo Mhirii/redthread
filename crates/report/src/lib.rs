@@ -6,6 +6,7 @@ mod findings;
 mod markdown;
 mod names;
 mod numbers;
+mod paragraphs;
 mod results;
 mod sight;
 mod summary;
@@ -17,6 +18,7 @@ use redthread_core::{NodeId, RunId};
 
 pub use facts::{Facts, ReportRun, Unexplained, what_matters, write};
 pub use markdown::markdown;
+pub use paragraphs::{paragraph_ids, updates};
 pub use sight::Sight;
 pub use words::Words;
 
@@ -82,13 +84,36 @@ pub struct Sentence {
     pub text: String,
     /// The cards behind it. None for what comes straight from the measurements.
     pub rests_on: BTreeSet<NodeId>,
+    pub about: About,
+}
+
+/// What tells a sentence from the others of its section: its card, or its kind with the request,
+/// signal or time it is about. Its paragraph is found by this, so it holds nothing that changes
+/// with the numbers, the wording or the sentences around it.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct About(Vec<String>);
+
+impl About {
+    fn kind(kind: &str) -> Self {
+        Self(vec![kind.to_owned()])
+    }
+
+    fn card(id: NodeId) -> Self {
+        Self::kind("card").with(id)
+    }
+
+    fn with(mut self, what: impl ToString) -> Self {
+        self.0.push(what.to_string());
+        self
+    }
 }
 
 impl Sentence {
-    fn measured(text: String) -> Self {
+    fn measured(about: About, text: String) -> Self {
         Self {
             text,
             rests_on: BTreeSet::new(),
+            about,
         }
     }
 }

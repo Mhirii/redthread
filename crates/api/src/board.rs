@@ -143,7 +143,7 @@ pub(crate) enum BoardAction {
 #[derive(Serialize, TS)]
 pub(crate) struct Changed {
     #[ts(type = "number")]
-    seq: u64,
+    pub seq: u64,
 }
 
 pub(crate) async fn change(

@@ -50,6 +50,15 @@ How each part looks and behaves is under "Report" in [HANDOFF.md](../design/HAND
 - If a card behind a sentence changes, the sentence is marked. A new run offers an update.
 - Without AI, the report is filled from fixed sentences. An agent can then improve the wording through MCP.
 
+**Write and update**
+
+- "Write report" and "Update" do the same, for one version at a time and from every run with current results. They store the sentences as paragraphs of the board.
+- An update writes new and changed sentences, also over an agent's wording. It never touches one that a person edited, and without a difference it writes nothing.
+- A paragraph belongs to its card, or to the kind of sentence with what it is about. So a new card in between moves nothing.
+- A sentence that the report no longer has stays stored and shows nowhere. It is back when its cause is confirmed again.
+- One undo of the person who asked takes the whole update back.
+- **The timezone** of whoever writes the report first stays that of the campaign, for both versions.
+
 **Client version**
 
 - No finding or recommendation shows until someone ticks it, and only checked ones can be ticked. Ticking makes it public, with the dialog and the rules in [domain.md](domain.md#visibility), so it can't be undone with Ctrl+Z.
@@ -63,7 +72,7 @@ Exports always use the team's own style, whatever theme someone uses. The format
 
 - **Choices:** for us or for the client, and every run or only what matters.
 - **What matters** is a run that broke a limit, one that a finding is about, and the baseline. When that is none, it is every run. For a client it is the first choice.
-- **Times** are in the timezone of whoever downloads the file, which names it once.
+- **Times** in a file are in the timezone of whoever downloads it, which the file names once.
 - A run without current results is left out, and the app says so before the download.
 - For slides, a preview shows every one.
 - **Order of the slides:** title, content, summary, design, test overview. Then for each run a divider, and a chart and table for the whole run and for every scenario. Then before and after, observations, conclusion, recommendations.

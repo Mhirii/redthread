@@ -11,15 +11,15 @@ use crate::findings::{by_time, title_of};
 use crate::names::Names;
 use crate::numbers::{allowed, beside, count, limit, metric, percent};
 use crate::words::{Words, fill};
-use crate::{Cell, Column, Place, Section, Sentence, Table};
+use crate::{About, Cell, Column, Place, Section, Sentence, Table};
 
 /// More names than this make a sentence nobody reads.
 pub(crate) const MOST_NAMES: usize = 5;
 
 pub(crate) fn summary(facts: &Facts, words: &Words) -> Section {
     let mut sentences: Vec<Sentence> = Vec::new();
-    sentences.extend(ran(facts, words).map(Sentence::measured));
-    sentences.extend(verdict(facts, words).into_iter().map(Sentence::measured));
+    sentences.extend(ran(facts, words).map(|it| Sentence::measured(About::kind("ran"), it)));
+    sentences.extend(verdict(facts, words));
     sentences.extend(causes(facts, words));
     Section {
         place: Place::Summary,
@@ -72,7 +72,7 @@ fn is_further(one: &SlaVerdict, other: &SlaVerdict) -> bool {
     }
 }
 
-fn verdict(facts: &Facts, words: &Words) -> Vec<String> {
+fn verdict(facts: &Facts, words: &Words) -> Vec<Sentence> {
     let written = &words.report.written;
     let lines = &written.summary;
     let mut checked: BTreeSet<String> = BTreeSet::new();
@@ -114,7 +114,8 @@ fn verdict(facts: &Facts, words: &Words) -> Vec<String> {
     }
     let count = all.to_string();
     let Some(Broken { name, verdict }) = furthest else {
-        return vec![fill(lines.kept.of(all), &[("count", &count)])];
+        let text = fill(lines.kept.of(all), &[("count", &count)]);
+        return vec![Sentence::measured(About::kind("limits"), text)];
     };
     let broken = names.len().to_string();
     let names = written.list.of(&names, MOST_NAMES);
@@ -133,8 +134,8 @@ fn verdict(facts: &Facts, words: &Words) -> Vec<String> {
         ("limit", &most),
     ];
     vec![
-        fill(lines.broke.of(all), &values),
-        fill(&lines.furthest, &furthest),
+        Sentence::measured(About::kind("limits"), fill(lines.broke.of(all), &values)),
+        Sentence::measured(About::kind("furthest"), fill(&lines.furthest, &furthest)),
     ]
 }
 
@@ -152,6 +153,7 @@ fn causes(facts: &Facts, words: &Words) -> Option<Sentence> {
     Some(Sentence {
         text: fill(written.summary.causes.of(causes.len()), &values),
         rests_on,
+        about: About::kind("causes"),
     })
 }
 
@@ -159,9 +161,11 @@ pub(crate) fn how_we_tested(facts: &Facts, words: &Words) -> Section {
     let written = &words.report.written;
     let lines = &written.how;
     let clock = facts.clock();
-    let mut texts = Vec::new();
+    let mut sentences = Vec::new();
+    let mut say = |about, text| sentences.push(Sentence::measured(about, text));
     if let Some(zone) = facts.zone.iana_name() {
-        texts.push(fill(&lines.zone, &[("zone", &zone.replace('_', " "))]));
+        let zone = zone.replace('_', " ");
+        say(About::kind("zone"), fill(&lines.zone, &[("zone", &zone)]));
     }
     for run in facts.runs {
         let Some(window) = run.window() else {
@@ -185,7 +189,7 @@ pub(crate) fn how_we_tested(facts: &Facts, words: &Words) -> Section {
         let values = values
             .each_ref()
             .map(|(name, value)| (*name, value.as_str()));
-        texts.push(fill(line, &values));
+        say(About::kind("run").with(run.id), fill(line, &values));
     }
     if let Some(limits) = facts.limits {
         let list = |limits: &Limits| {
@@ -195,26 +199,29 @@ pub(crate) fn how_we_tested(facts: &Facts, words: &Words) -> Section {
         };
         let of_all = list(&limits.default);
         if !of_all.is_empty() {
-            texts.push(fill(&lines.limits_of_all, &[("limits", &of_all)]));
+            let text = fill(&lines.limits_of_all, &[("limits", &of_all)]);
+            say(About::kind("limits"), text);
         }
         for (name, limits) in &limits.overrides {
             let own = list(limits);
             if !own.is_empty() {
                 let values = [("name", name.as_str()), ("limits", &own)];
-                texts.push(fill(&lines.limits_of_one, &values));
+                let about = About::kind("limits").with(name);
+                say(about, fill(&lines.limits_of_one, &values));
             }
         }
     }
     if !facts.runs.is_empty() {
         let version = facts.calculation.to_string();
-        texts.push(fill(&lines.method, &[("version", &version)]));
+        let text = fill(&lines.method, &[("version", &version)]);
+        say(About::kind("method"), text);
     }
     // What was tested on. Only a person knows, so it is empty until one writes it.
-    texts.push(String::new());
+    say(About::kind("environment"), String::new());
     Section {
         place: Place::HowWeTested,
         heading: String::new(),
-        sentences: texts.into_iter().map(Sentence::measured).collect(),
+        sentences,
         tables: scenarios(facts, words).into_iter().collect(),
     }
 }

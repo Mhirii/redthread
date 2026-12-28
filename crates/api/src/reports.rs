@@ -1,19 +1,20 @@
-//! The report as a file, and what to know before it goes to a client.
+//! Writing the report, the report as a file, and what to know before it goes to a client.
 
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderValue, header};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
-use redthread_core::{CampaignId, ReportVersion};
+use redthread_core::{BatchId, CampaignId, ReportVersion};
 use redthread_service::{AuthContext, ServiceError};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::AppState;
+use crate::board::Changed;
 use crate::error::ApiError;
 use crate::files::attachment;
-use crate::handlers::{Result, id};
+use crate::handlers::{Body, Result, id, read};
 
 #[derive(Clone, Copy, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -65,6 +66,38 @@ pub(crate) async fn file(
         (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
     ];
     Ok((headers, file.text).into_response())
+}
+
+#[derive(Deserialize, TS)]
+pub(crate) struct WriteReport {
+    /// Made by the browser. Sent again after a lost answer, it is done once.
+    #[ts(type = "string")]
+    batch: BatchId,
+    #[ts(type = "\"internal\" | \"client\"")]
+    version: ReportVersion,
+    /// Of whoever asks. It counts the first time, and the campaign keeps it.
+    timezone: String,
+}
+
+/// Both "Write report" and "Update".
+pub(crate) async fn write(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+    Path(campaign): Path<String>,
+    body: Body<WriteReport>,
+) -> Result<Json<Changed>> {
+    let campaign: CampaignId = id(&campaign)?;
+    let WriteReport {
+        batch,
+        version,
+        timezone,
+    } = read(body)?;
+    let words = state.web.text.report_words()?;
+    let seq = state
+        .service
+        .write_report(&context, campaign, batch, version, &timezone, &words)
+        .await?;
+    Ok(Json(Changed { seq }))
 }
 
 /// What the file for the client leaves without a reason.

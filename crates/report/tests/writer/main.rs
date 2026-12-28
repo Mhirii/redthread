@@ -3,6 +3,7 @@
 
 mod help;
 mod leaks;
+mod paragraphs;
 
 use std::path::PathBuf;
 

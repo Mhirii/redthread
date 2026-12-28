@@ -26,7 +26,7 @@ use crate::files::{
 use crate::handlers::{
     ChangePassword, LoginRequest, Me, Session, SessionKind, SessionState, Workspace,
 };
-use crate::reports::{ReportChoices, ReportRuns, Unexplained};
+use crate::reports::{ReportChoices, ReportRuns, Unexplained, WriteReport};
 use crate::requests::{AgentJob, AgentWork, AskAgent};
 use crate::tokens::{CreatedToken, NewToken, TokenSettings};
 
@@ -96,6 +96,7 @@ fn files() -> Vec<(String, String)> {
         file::<TokenSettings>(),
         file::<Unexplained>(),
         file::<Workspace>(),
+        file::<WriteReport>(),
     ]
 }
 
