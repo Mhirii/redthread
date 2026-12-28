@@ -31,6 +31,53 @@
       "kind": "other"
     }
   ],
+  "loose": [
+    {
+      "kind": "heat",
+      "title": "search-nodes.png",
+      "body": "One node is busy all the time from 800 users, and the other three are not.",
+      "side": "for",
+      "card": "b3",
+      "time": {
+        "at": "14:38",
+        "day": 11
+      },
+      "lines": [
+        ",200 users,400 users,600 users,800 users,1000 users,1200 users,1500 users",
+        "node 1,8,14,26,71,92,97,98",
+        "node 2,6,12,20,24,28,30,33",
+        "node 3,7,11,18,22,25,31,30",
+        "node 4,5,9,17,21,26,27,29"
+      ]
+    },
+    {
+      "kind": "curve",
+      "title": "heap-08h.png",
+      "body": "Memory never comes back down after a collection.",
+      "side": "for",
+      "card": "e4",
+      "curve": {
+        "shape": "saw",
+        "most": 100,
+        "limit": null,
+        "to": 3.6,
+        "unit": " GB"
+      }
+    },
+    {
+      "kind": "log",
+      "title": "pool-config.txt",
+      "body": "Production allows 20 connections.",
+      "side": "neither",
+      "card": "a12",
+      "lines": [
+        "spring.datasource.hikari:",
+        "  maximum-pool-size: 20",
+        "  connection-timeout: 5000"
+      ],
+      "red": [2]
+    }
+  ],
   "problems": [
     {
       "name": "Checkout is slow",
@@ -402,7 +449,8 @@
               "body": "Some waiting, but not enough to explain 2 s.",
               "side": "for",
               "lines": ["Longest: 310 ms", "Waiting: 4", "Deadlocks: 0"],
-              "red": [1]
+              "red": [1],
+              "guessed": true
             }
           ]
         },

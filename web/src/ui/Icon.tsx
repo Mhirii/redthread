@@ -16,6 +16,8 @@ const shapes = {
       <circle cx="8" cy="8" r="1.8" />
     </>
   ),
+  edit: <path d="M3 13l.7-3L10.5 3.2a1.6 1.6 0 0 1 2.3 2.3L6 12.3z" />,
+  file: <path d="M4 2h5l3 3v9H4zM9 2v3h3" />,
   hypothesis: (
     <path d="M6 13.5h4M5.8 11.2C4.6 10.3 3.8 9 3.8 7.3a4.2 4.2 0 0 1 8.4 0c0 1.7-.8 3-2 3.9z" />
   ),

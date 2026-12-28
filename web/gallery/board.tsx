@@ -5,18 +5,25 @@ import { Card } from "../src/board/Card";
 import type { CardLook } from "../src/board/look";
 import { Problem } from "../src/board/Problem";
 import { useWires } from "../src/board/useWires";
+import { Wires } from "../src/board/wires";
 import type { Links } from "../src/board/threads";
 import { useEffects } from "../src/state/effects";
 import { Button } from "../src/ui/Button";
 import { Choice } from "../src/ui/Choice";
+import { ChooseFiles } from "../src/ui/DropArea";
+import { FormDialog } from "../src/ui/FormDialog";
 import { KeyHint } from "../src/ui/KeyHint";
 import { Legend } from "../src/ui/Legend";
 import { Menu } from "../src/ui/Menu";
+import { Pick } from "../src/ui/Pick";
 import { Search } from "../src/ui/Search";
+import { Select } from "../src/ui/Select";
 import { Tag } from "../src/ui/Tag";
+import { TextField } from "../src/ui/TextField";
 import { toast } from "../src/ui/toast";
 import { Toggle } from "../src/ui/Toggle";
 import { TopBar } from "../src/ui/TopBar";
+import { Tray } from "../src/ui/Tray";
 
 const RUNS = [
   { value: "all", name: "All runs" },
@@ -49,6 +56,86 @@ export function Bar() {
         <Choice label="Show run" options={RUNS} chosen={run} onChoose={setRun} />
       </TopBar>
       <output>Went to: {went}</output>
+    </div>
+  );
+}
+
+/** The forms and lists for what someone adds. */
+export function Adding() {
+  const [kind, setKind] = useState("hypothesis");
+  const [tray, setTray] = useState(false);
+  const [form, setForm] = useState(false);
+  const [side, setSide] = useState("one");
+  const [saved, setSaved] = useState("");
+  return (
+    <div className="flex flex-wrap items-start gap-6">
+      <div className="w-75">
+        <Pick
+          label="What is it?"
+          chosen={kind}
+          onChoose={setKind}
+          options={[
+            { value: "hypothesis", name: "Hypothesis", icon: "hypothesis" },
+            { value: "note", name: "Note", icon: "note" },
+          ]}
+        />
+      </div>
+      <div className="w-75">
+        <Select
+          field
+          label="Part of"
+          chosen={side}
+          onChoose={setSide}
+          options={[
+            { value: "one", name: "A problem with a name that has no room in its field" },
+            { value: "two", name: "Another problem", hint: "With a line about it" },
+          ]}
+        />
+      </div>
+      <ChooseFiles
+        onFiles={(files) => {
+          setSaved(files.map(({ name }) => name).join(", "));
+        }}
+      >
+        Choose files
+      </ChooseFiles>
+      <Tray
+        title="2 loose files"
+        hint="Drag one onto a card."
+        close="Close the list"
+        open={tray}
+        onOpen={setTray}
+        within={() => document.querySelector("main")}
+        content={<p className="mt-2">heap-08h.png</p>}
+      >
+        <Button>Open the tray</Button>
+      </Tray>
+      <Button
+        onClick={() => {
+          setForm(true);
+        }}
+      >
+        Open the form
+      </Button>
+      <output>Saved: {saved}</output>
+      {form ? (
+        <FormDialog
+          title="Add heap-08h.png"
+          hint="Nothing has to be filled in."
+          submit="Add it"
+          submitKey="Enter"
+          cancel="Cancel"
+          onSubmit={() => {
+            setSaved("heap-08h.png");
+            setForm(false);
+          }}
+          onClose={() => {
+            setForm(false);
+          }}
+        >
+          <TextField label="Time" guess="from the file name" defaultValue="05:52" />
+        </FormDialog>
+      ) : null}
     </div>
   );
 }
@@ -95,6 +182,7 @@ const plain: CardLook = {
   status: "Open",
   value: null,
   runsLine: null,
+  checkAgain: false,
   filesFor: 2,
   filesAgainst: 1,
   author: "ai",
@@ -126,6 +214,7 @@ const cards: Partial<CardLook>[] = [
   },
   {},
   { state: "confirmed", status: "Confirmed", author: "person" },
+  { state: "confirmed", status: "Check again", author: "person", checkAgain: true },
   {
     title: "Garbage collection pauses",
     state: "ruled_out",
@@ -232,7 +321,8 @@ export function Threads() {
   const choose = useEffects((state) => state.choose);
   const around = { x: 0, y: 0, width: 1032, height: 500 };
   const topOf = ({ id, y }: (typeof CHAINED)[number]) => (moved && id === "idea" ? y + 60 : y);
-  const { wires, host, low } = useWires({
+  const [wires] = useState(() => new Wires());
+  const { host, low } = useWires(wires, {
     stands: new Map(
       CHAINED.map((card) => {
         const place = { x: card.x, y: topOf(card) };

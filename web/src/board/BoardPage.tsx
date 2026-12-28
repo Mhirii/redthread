@@ -6,7 +6,7 @@ import { text } from "../text/en";
 import { LoadingScreen } from "../ui/LoadingScreen";
 import { BoardScreen, type Shown } from "./BoardScreen";
 import { Card } from "./Card";
-import { type Heights, layOut } from "./layout";
+import type { Heights } from "./layout";
 import { type CardLook, lookAt } from "./look";
 
 /** Only the browser knows how tall a card is, so all of them are drawn once, out of sight. */
@@ -85,10 +85,9 @@ export function BoardPage({ campaign, ...rest }: Props) {
     );
   }
   const heights: Heights = new Map([...known].map(([id, { height }]) => [id, height]));
-  const placed = layOut(problems, heights);
   return (
     <>
-      <BoardScreen campaign={campaign} problems={problems} placed={placed} {...rest} />
+      <BoardScreen campaign={campaign} problems={problems} heights={heights} {...rest} />
       {measuring}
     </>
   );

@@ -4,6 +4,7 @@ import type { Drawing as Shown } from "../api/evidence";
 import type { Stroke } from "../generated/board/Stroke";
 import { fill, LOCALE, text } from "../text/en";
 import { DRAWING } from "../theme/sizes";
+import { strokePath } from "./Sketch";
 
 const words = text.board.panel.drawing;
 const { width: WIDTH, height: HEIGHT } = DRAWING;
@@ -392,7 +393,7 @@ export function Drawing({ name, drawing, strokes }: Props) {
         <path
           // oxlint-disable-next-line react/no-array-index-key -- drawn once, and never moved
           key={index}
-          d={`M${stroke.map(({ x, y }) => `${x / 10} ${y / 10}`).join("L")}`}
+          d={strokePath(stroke)}
           className="stroke"
         />
       ))}

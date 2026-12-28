@@ -1,9 +1,11 @@
 /* What each card and problem shows, worked out from the board. The components only draw it. */
 import type { CampaignBoard } from "../api/board";
 import type { Actor } from "../generated/board/Actor";
+import type { Board } from "../generated/board/Board";
 import type { NodeContent } from "../generated/board/NodeContent";
 import type { Place } from "../generated/board/Place";
 import type { RunId } from "../generated/board/RunId";
+import type { Timestamp } from "../generated/board/Timestamp";
 import { fill, LOCALE, text } from "../text/en";
 import { againstLimit, amountNumber, amountText } from "./amounts";
 import type { Kind } from "./links";
@@ -33,6 +35,8 @@ export type CardLook = {
   } | null;
   /** One value per run, for the small line. */
   runsLine: { values: number[]; limit: number | null } | null;
+  /** Something newer speaks against what was confirmed. */
+  checkAgain: boolean;
   filesFor: number;
   filesAgainst: number;
   author: "person" | "ai";
@@ -73,6 +77,8 @@ const clock = new Intl.DateTimeFormat(LOCALE, {
   minute: "2-digit",
   hourCycle: "h23",
 });
+
+export const clockText = (time: Timestamp) => clock.format(time);
 
 type RunNames = Map<RunId, string>;
 
@@ -180,6 +186,23 @@ export function matches(card: CardLook, search: string): boolean {
   return all.toLowerCase().includes(search);
 }
 
+/** The name of a file that speaks against a card, and is newer than its confirmation. */
+export function newlyAgainst(board: Board, card: string): string | null {
+  const kind = board.nodes[card]?.content.kind;
+  const confirmed =
+    kind?.type === "root_cause"
+      ? kind.confirmed
+      : kind?.type === "hypothesis" && kind.status.type === "confirmed"
+        ? kind.status.by
+        : null;
+  if (!confirmed) return null;
+  const link = Object.values(board.links).find(
+    (one) =>
+      one?.to === card && one.content.kind === "contradicts" && one.added.seq > confirmed.seq,
+  );
+  return link ? (board.nodes[link.from]?.content.title ?? "") : null;
+}
+
 function filesByCard({ board }: CampaignBoard): Map<string, Files> {
   const files = new Map<string, Files>();
   for (const { from, to, content } of Object.values(board.links).filter((link) => !!link)) {
@@ -259,13 +282,19 @@ function sentenceOf(look: Omit<CardLook, "sentence">): string {
   return parts.flatMap((part) => (part ? [`${part.replace(/[.?!]$/, "")}.`] : [])).join(" ");
 }
 
-function lookAtCard(item: Item, files: Files, names: RunNames): CardLook | null {
+function lookAtCard(
+  item: Item,
+  files: Files,
+  { board, names }: { board: Board; names: RunNames },
+): CardLook | null {
   const { id, content, by, suggested, isPrivate, place } = item;
   const kind = content.kind.type;
   if (kind === "evidence") return null;
-  const [state, status] = suggested
+  const checkAgain = newlyAgainst(board, id) !== null;
+  const [state, said] = suggested
     ? (["suggested", words.states.suggested] as const)
     : stateOf(content);
+  const status = checkAgain ? words.states.checkAgain : said;
   const look = {
     id,
     kind,
@@ -275,6 +304,7 @@ function lookAtCard(item: Item, files: Files, names: RunNames): CardLook | null 
     isPrivate,
     state,
     status,
+    checkAgain,
     place,
     ...measuredBy(content),
     filesFor: files.filter(({ side }) => side === "for").length,
@@ -308,13 +338,16 @@ export function lookAt(campaign: CampaignBoard): ProblemLook[] {
   const names = new Map(campaign.runs.map((run) => [run.id, runName(run)]));
   const files = filesByCard(campaign);
   const items = itemsByProblem(campaign);
-  return Object.values(campaign.board.problems).flatMap((problem) => {
-    if (!problem) return [];
+  // As the server sends them, so that one that comes back after an undo takes its old place.
+  const problems = Object.values(campaign.board.problems)
+    .flatMap((problem) => problem ?? [])
+    .toSorted((a, b) => (a.id < b.id ? -1 : 1));
+  return problems.map((problem) => {
     const cards = (items.get(problem.id) ?? []).flatMap(
-      (item) => lookAtCard(item, files.get(item.id) ?? [], names) ?? [],
+      (item) => lookAtCard(item, files.get(item.id) ?? [], { board: campaign.board, names }) ?? [],
     );
     const { id, name, place } = problem;
-    return [{ id, name: name.text, place, cards, line: problemLine(cards) }];
+    return { id, name: name.text, place, cards, line: problemLine(cards) };
   });
 }
 

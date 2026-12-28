@@ -133,6 +133,21 @@ export function useCamera(all: Box, onLook: (view: View) => void) {
     ready: (instance: ReactFlowInstance<BoardNode>) => {
       flow.current = instance;
     },
+    /** Where this point of the window is on the board. */
+    pointAt: ({ x, y }: Point): Point | null => {
+      const [box, seenNow] = [frame.current?.getBoundingClientRect(), view.current];
+      if (!box || !seenNow) return null;
+      const { x: left, y: top, zoom } = seenNow;
+      return { x: (x - box.left - left) / zoom, y: (y - box.top - top) / zoom };
+    },
+    middle: (): Point | null => {
+      const seenNow = view.current;
+      const { width, height } = screen();
+      if (!seenNow) return null;
+      const { x, y, zoom } = seenNow;
+      return { x: (width / 2 - x) / zoom, y: (height / 2 - y) / zoom };
+    },
+    zoomNow: () => view.current?.zoom ?? 1,
     showAll: () => {
       showAll();
     },

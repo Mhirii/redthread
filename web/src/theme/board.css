@@ -29,6 +29,103 @@
     --shrink: calc((var(--height) - 36 - var(--room)) / (var(--height) - 214));
   }
 
+  /* Where something that is dragged would land. */
+  .lands {
+    position: absolute;
+    /* Around the place, so that the card over it doesn't hide it. */
+    outline: 2px dashed var(--focus);
+    outline-offset: 8px;
+    border-radius: var(--radius-m);
+  }
+  .guide {
+    fill: none;
+    stroke: var(--focus);
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+  }
+  .problem-edit {
+    display: inline-grid;
+    width: 28px;
+    height: 28px;
+    margin-left: 6px;
+    place-items: center;
+    border-radius: var(--radius-m);
+    color: var(--ink-muted);
+    cursor: pointer;
+    opacity: 0;
+    pointer-events: all;
+    vertical-align: middle;
+    transition: opacity var(--speed-fast);
+  }
+  .problem:hover .problem-edit {
+    opacity: 1;
+  }
+  .problem-edit:hover {
+    color: var(--ink);
+  }
+  .board[data-level="far"] .problem-edit {
+    display: none;
+  }
+  /* A file is held over it. */
+  .board .react-flow .card[data-over] {
+    box-shadow: 0 0 0 calc(max(1, var(--pixel, 1)) * 3px) var(--focus-on-board);
+  }
+
+  /* Pulled to another card, it connects them. C does the same. */
+  .link-dot {
+    position: absolute;
+    top: calc(var(--card-height) * 0.5px - 12px);
+    right: -12px;
+    display: grid;
+    width: 24px;
+    height: 24px;
+    place-items: center;
+    cursor: crosshair;
+    pointer-events: all;
+    opacity: 0;
+    touch-action: none;
+    transition: opacity var(--speed-fast);
+  }
+  .link-dot::before {
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--surface-board);
+    border-radius: 50%;
+    background-color: var(--focus);
+    content: "";
+  }
+  .card-spot:hover > .link-dot,
+  .card-spot:has(> .card[data-current]) > .link-dot {
+    opacity: 1;
+  }
+  .board[data-level="far"] .link-dot,
+  .board[data-linking] .link-dot,
+  .board[data-dragging] .link-dot {
+    display: none;
+  }
+  .board[data-linking] .card:not([data-faded]) {
+    cursor: pointer;
+  }
+  .board[data-linking] .card:not([data-faded]):hover {
+    box-shadow: 0 0 0 calc(max(1, var(--pixel, 1)) * 3px) var(--focus-on-board);
+  }
+  .pull {
+    fill: none;
+    stroke: var(--on-board);
+    stroke-width: 3px;
+    stroke-linecap: round;
+  }
+
+  .board[data-dragging] {
+    cursor: grabbing;
+  }
+  .board[data-dragging] .react-flow__node {
+    transition: transform var(--speed-base) var(--ease-out);
+  }
+  .board[data-dragging] [style*="translate:"] .card {
+    box-shadow: var(--shadow-float);
+  }
+
   .problem {
     position: relative;
     height: 100%;
@@ -268,6 +365,7 @@
     font-size: var(--text-sm);
     line-height: var(--text-sm--line-height);
     overflow-wrap: anywhere;
+    white-space: pre-line;
   }
   .card-foot {
     margin-top: 12px;

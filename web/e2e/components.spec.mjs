@@ -190,3 +190,26 @@ test("a menu works by keyboard, and gives the focus back", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(page.getByText("Linked", { exact: true })).toBeVisible();
 });
+
+test("a tray and a form open, take the focus, and give it back", async ({ page }) => {
+  const adding = part(page, "Adding");
+  for (const name of ["Open the tray", "Open the form"]) {
+    const by = adding.getByRole("button", { name });
+    // oxlint-disable-next-line no-await-in-loop -- one after the other
+    await by.focus();
+    // oxlint-disable-next-line no-await-in-loop -- one after the other
+    await page.keyboard.press("Enter");
+    // oxlint-disable-next-line no-await-in-loop -- one after the other
+    await expect(page.getByRole("dialog")).toBeVisible();
+    // oxlint-disable-next-line no-await-in-loop -- one after the other
+    await expectAccessible(page);
+    // oxlint-disable-next-line no-await-in-loop -- one after the other
+    await page.keyboard.press("Escape");
+    // oxlint-disable-next-line no-await-in-loop -- one after the other
+    await expect(by).toBeFocused();
+  }
+  await adding.getByRole("button", { name: "Open the form" }).click();
+  await expect(page.getByRole("button", { name: "Add it" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(adding.getByText("Saved: heap-08h.png")).toBeVisible();
+});

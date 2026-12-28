@@ -37,6 +37,7 @@ export function incidents(): CampaignBoard {
     elements,
     me,
     people: {},
+    maybe: {},
     canUndo: false,
     canRedo: false,
   };

@@ -29,6 +29,10 @@
   }
 }
 
+/* A list that starts under the top bar and ends above the tools. */
+@utility below-bar {
+  max-height: calc(100dvh - 6rem);
+}
 @utility title {
   font-family: var(--font-title);
   font-weight: var(--weight-title);

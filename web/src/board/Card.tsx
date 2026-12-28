@@ -21,8 +21,16 @@ const OPEN_COLOURS: Partial<Record<CardLook["kind"], string>> = {
   recommendation: "text-good",
 };
 
-function State({ card: { kind, state, status } }: { card: CardLook }) {
+function State({ card: { kind, state, status, checkAgain } }: { card: CardLook }) {
   if (!status) return null;
+  if (checkAgain) {
+    return (
+      <span className="card-state text-symptom">
+        <Icon name="warning" size={13} />
+        {status}
+      </span>
+    );
+  }
   const sealed = kind === "root_cause" && state === "confirmed";
   const colour = sealed
     ? "text-cause"

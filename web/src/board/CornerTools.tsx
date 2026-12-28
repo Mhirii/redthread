@@ -16,6 +16,11 @@ type Props = {
   percent: Ref<HTMLSpanElement>;
   onZoom: (closer: boolean) => void;
   onFit: () => void;
+  /** Null while nobody placed anything. */
+  onTidy: (() => void) | null;
+  /** The button of the loose files. */
+  loose: ReactNode;
+  onNewCard: () => void;
   /** With the mouse. The arrow keys should then still move on the board. */
   onClicked: () => void;
 };
@@ -23,7 +28,7 @@ type Props = {
 const panel = "rounded-l border border-border-control bg-surface-panel text-ink shadow-float";
 
 export function CornerTools({ map, keys, percent, onZoom, onFit, onClicked, ...props }: Props) {
-  const { canUndo, canRedo, onUndo, onRedo } = props;
+  const { canUndo, canRedo, onUndo, onRedo, onTidy, loose, onNewCard } = props;
   /** A key's press counts no clicks. */
   const after = (event: MouseEvent, action: () => void) => {
     action();
@@ -85,7 +90,25 @@ export function CornerTools({ map, keys, percent, onZoom, onFit, onClicked, ...p
           }}
         />
       </div>
+      <div className={panel}>{loose}</div>
+      <div className={panel}>
+        <Button look="quiet" onClick={onNewCard}>
+          {words.adding.card.open}
+        </Button>
+      </div>
       <div className={panel}>{keys}</div>
+      {onTidy ? (
+        <div className={panel}>
+          <Button
+            look="quiet"
+            onClick={(event) => {
+              after(event, onTidy);
+            }}
+          >
+            {words.tidy.name}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

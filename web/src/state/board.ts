@@ -20,6 +20,8 @@ type BoardState = {
   opened: Opened | null;
   /** The card whose files are fanned out. */
   fan: { card: string; byKey: boolean } | null;
+  /** The card that is being connected to another one. */
+  linking: string | null;
   /** What is typed in the search field. */
   search: string;
   goTo: (card: string | null) => void;
@@ -30,11 +32,12 @@ type BoardState = {
   showFile: (file: string) => void;
   spread: (fan: BoardState["fan"]) => void;
   find: (search: string) => void;
+  link: (from: string | null) => void;
   /** Another board starts without any of it. */
   reset: () => void;
 };
 
-const START = { current: null, opened: null, fan: null, search: "" };
+const START = { current: null, opened: null, fan: null, linking: null, search: "" };
 
 /** What the person is looking at on the board. The run and "for you" are in the address instead,
  *  because those are worth sharing. */
@@ -64,6 +67,10 @@ export const useBoardState = create<BoardState>()((set) => ({
   },
   find: (search) => {
     set(search ? { search, opened: null } : { search });
+  },
+  link: (linking) => {
+    // Both cards have to be seen.
+    set(linking ? { linking, current: linking, opened: null, fan: null } : { linking });
   },
   reset: () => {
     set(START);

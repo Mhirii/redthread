@@ -12,6 +12,7 @@ import { EvidenceFile } from "../src/board/EvidenceFile";
 import { Fan } from "../src/board/Fan";
 import { lookAt } from "../src/board/look";
 import { cardElementId } from "../src/board/nodes";
+import { Guessed } from "../src/board/PanelEvidence";
 import { Bars } from "../src/ui/Bars";
 import { Button } from "../src/ui/Button";
 import { InPlace } from "../src/ui/InPlace";
@@ -222,6 +223,9 @@ const fileOf = (id: string, side: FileLook["side"]): FileLook => ({
   side,
   drawn: null,
   strokes: [],
+  time: null,
+  link: `link-${id}`,
+  guessed: id === "log" ? ["body", "side"] : [],
   version: 1,
 });
 
@@ -232,12 +236,17 @@ export function Files() {
         {Object.keys(READINGS).map((id, index) => (
           <div key={id} className="rounded-m border border-border-control bg-surface-file p-3">
             <EvidenceFile file={fileOf(id, index === 1 ? "against" : "for")} number={index + 1} />
+            {index === 0 ? (
+              <Guessed file={{ ...fileOf(id, "for"), guessed: ["body"] }} edit={EDIT} />
+            ) : null}
           </div>
         ))}
       </div>
     </BoardBackend>
   );
 }
+
+const EDIT = { onChange: () => {}, onRight: () => {} };
 
 const cards = lookAt(start.campaign).flatMap((problem) => problem.cards);
 const fanned = cards.find(({ title }) => title === "Connection pool exhausted");

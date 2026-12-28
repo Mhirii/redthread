@@ -100,3 +100,16 @@ export const FAN = {
   /** How far the others make room for the one that is lifted. */
   aside: 34,
 } as const;
+
+/** Over every other card. */
+export const LIFTED = 1000;
+
+/** While something is dragged. */
+export const DRAG = {
+  /** How far the mouse goes before a press is a drag. */
+  starts: 4,
+  /** How near an edge pulls, on the board. */
+  snap: 12,
+  /** How far one press of Alt with an arrow moves a card. */
+  step: 20,
+} as const;

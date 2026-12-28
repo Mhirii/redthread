@@ -1,5 +1,6 @@
 /* A board in memory that takes changes, and takes them back. */
 import { apply } from "../../board/apply";
+import { refuseLink } from "../../board/links";
 import type { Actor } from "../../generated/board/Actor";
 import type { BatchKind } from "../../generated/board/BatchKind";
 import type { Board } from "../../generated/board/Board";
@@ -7,18 +8,33 @@ import type { ItemId } from "../../generated/board/ItemId";
 import type { Message } from "../../generated/board/Message";
 import type { Op } from "../../generated/board/Op";
 import type { OpRecord } from "../../generated/board/OpRecord";
+import type { Side } from "../../generated/board/Side";
 import type { Visibility } from "../../generated/board/Visibility";
 import type { BoardApi, CampaignBoard, Undone } from "../board";
 import { readDrawing, sampleFile } from "./files";
 import { idOf } from "./ids";
+
+export type Guess = { card: string; side: Side; body: string };
 
 export type Start = {
   campaign: CampaignBoard;
   /** What is in each file. */
   files?: Record<string, string>;
   talk?: Message[];
+  /** What the AI makes of a file. */
+  guesses?: Record<string, Guess>;
   log?: OpRecord[];
 };
+
+/** Reading takes a moment, and pretends to. */
+const READING = 1600;
+const assistant = (user: string): Actor => ({
+  type: "agent",
+  name: "assistant",
+  on_behalf_of: user,
+});
+/** This backend has no AI, so it says so. */
+const NOT_READ = "The demo doesn't read your own files. The AI would describe it here.";
 
 /** What a batch turned into what. */
 type Done = { batch: string; was: Board; now: Board };
@@ -107,9 +123,25 @@ function touches(op: Op, id: string): boolean {
   return "id" in op && op.id === id;
 }
 
+/** The rules of the server that a new card or link could break. */
+function refuse(board: Board, me: string, op: Op) {
+  if (op.type === "add_link") {
+    const { from, to, content } = op;
+    const refusal = refuseLink(board, me, { kind: content.kind, from, to });
+    if (refusal) throw new Error(refusal);
+  }
+  if (op.type !== "add_node") return;
+  const { kind } = op.content;
+  const seen = kind.type === "hypothesis" || kind.type === "root_cause";
+  if (seen && kind.runs.length === 0) throw new Error("no_run");
+}
+
 const later = <T>(work: () => T): Promise<T> => Promise.resolve().then(work);
 
-export function inMemory({ campaign, files = {}, talk = [], log = [] }: Start): BoardApi {
+export function inMemory(given: Start): BoardApi {
+  const { campaign, talk = [], log = [], guesses = {} } = given;
+  const files = { ...given.files };
+  const pictures = new Map<string, string>();
   const { me } = campaign;
   const actor: Actor = { type: "person", user: me };
   const campaignId = campaign.runs[0]?.campaign ?? idOf(3);
@@ -132,17 +164,35 @@ export function inMemory({ campaign, files = {}, talk = [], log = [] }: Start): 
     canUndo: undos.length > 0,
     canRedo: redos.length > 0,
   });
-  const record = (op: Op, batch: string, batch_kind: BatchKind): OpRecord => ({
+  const record = (op: Op, batch: string, batch_kind: BatchKind, by: Actor = actor): OpRecord => ({
     format: 1,
     campaign: campaignId,
     seq: board.seq + 1,
     at: Date.now(),
-    actor,
+    actor: by,
     batch,
     batch_kind,
     from_proposal: null,
     op,
   });
+
+  /** Only what is still open, and nothing that a person said. */
+  function guessesFor(id: string): Op[] {
+    const node = board.nodes[id];
+    if (node?.content.kind.type !== "evidence") return [];
+    const guess = guesses[id];
+    const ops: Op[] = [];
+    if (!node.content.body) {
+      ops.push({ type: "edit_node", id, title: null, body: guess?.body ?? NOT_READ });
+    }
+    const link = Object.values(board.links).find((one) => one?.from === id);
+    if (link) {
+      const open = link.content.kind !== "answers" && link.content.side_by.type === "open";
+      const side = guess?.card === link.to ? guess.side : "neither";
+      if (open) ops.push({ type: "set_side", id: link.id, side });
+    }
+    return ops;
+  }
 
   function takeBack(from: Done[], to: Done[], type: "undo" | "redo"): Undone {
     const done = from.at(-1);
@@ -182,6 +232,7 @@ export function inMemory({ campaign, files = {}, talk = [], log = [] }: Start): 
         const entries: OpRecord[] = [];
         try {
           for (const op of ops) {
+            refuse(board, me, op);
             kept ||= !leavesNothing(board, op);
             const entry = record(op, batch, { type: "change" });
             board = apply(board, entry) ?? board;
@@ -207,7 +258,10 @@ export function inMemory({ campaign, files = {}, talk = [], log = [] }: Start): 
         if (kind?.type !== "evidence") return { type: "missing" };
         const { content } = kind;
         if (content.type === "text") return content;
-        if (content.type === "file") return { type: "missing" };
+        if (content.type === "file") {
+          const src = pictures.get(content.file);
+          return src ? { type: "picture", src } : { type: "missing" };
+        }
         const { source } = content;
         if (source.type !== "file") return { type: "missing" };
         const file = files[source.file];
@@ -217,6 +271,26 @@ export function inMemory({ campaign, files = {}, talk = [], log = [] }: Start): 
         const whole = { ...source, lines: [] };
         return readDrawing(content.kind, whole, sampleFile(content.kind, id, start));
       }),
+    upload: async (file) => {
+      const id = newId();
+      if (file.type.startsWith("image/")) pictures.set(id, URL.createObjectURL(file));
+      else files[id] = (await file.text()).trimEnd();
+      return id;
+    },
+    fillIn: async (id) => {
+      await new Promise((done) => {
+        setTimeout(done, READING);
+      });
+      const batch = newId();
+      for (const op of guessesFor(id)) {
+        const entry = record(op, batch, { type: "change" }, assistant(me));
+        board = apply(board, entry) ?? board;
+        records.push(entry);
+      }
+      const on = Object.values(board.links).find((link) => link?.from === id)?.to;
+      const fits = guesses[id]?.card;
+      return { campaign: look(), better: fits && fits !== on ? fits : null };
+    },
     talk: (card) => later(() => said.filter(({ target }) => target.id === card)),
     say: (card, body) =>
       later(() => {

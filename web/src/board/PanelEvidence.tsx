@@ -2,9 +2,12 @@
 import type { BeforeAfter } from "../generated/board/BeforeAfter";
 import { fill, LOCALE, text } from "../text/en";
 import { Bars } from "../ui/Bars";
+import { Button } from "../ui/Button";
+import { ChooseFiles } from "../ui/DropArea";
 import { Icon } from "../ui/Icon";
 import { PanelPart } from "../ui/SidePanel";
 import { Table } from "../ui/Table";
+import { takesFiles } from "./adding";
 import { Clock } from "./Clock";
 import type { Detail, FileLook, Neighbour } from "./detail";
 import { EvidenceFile, FileSide } from "./EvidenceFile";
@@ -46,13 +49,54 @@ function filesLine(files: readonly FileLook[]): string {
   return parts.filter(Boolean).join(", ");
 }
 
+export type FileEdit = {
+  onRight: (file: FileLook) => void;
+  onChange: (file: FileLook) => void;
+};
+
+/** What nobody has checked yet, and the two ways to do it. */
+export function Guessed({ file, edit }: { file: FileLook; edit: FileEdit }) {
+  const { file: said } = text.board.adding;
+  const { guessed, time } = file;
+  const change = (
+    <Button
+      size="s"
+      onClick={() => {
+        edit.onChange(file);
+      }}
+    >
+      {said.changeIt}
+    </Button>
+  );
+  if (guessed.length === 0) return <div className="mt-2 flex justify-end">{change}</div>;
+  const onlyName = guessed.every((guess) => guess === "time") && time?.source === "file_name";
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 rounded-m border border-dashed border-border-field px-3 py-2">
+      <span className="flex flex-1 items-center gap-2 text-sm text-ink-muted">
+        <Icon name={onlyName ? "clock" : "robot"} />
+        {onlyName ? said.guessedName : said.guessed}
+      </span>
+      <Button
+        size="s"
+        onClick={() => {
+          edit.onRight(file);
+        }}
+      >
+        {said.right}
+      </Button>
+      {change}
+    </div>
+  );
+}
+
 type FilesProps = {
   files: readonly FileLook[];
   shown: string | null;
   onShow: (file: string) => void;
+  edit: FileEdit;
 };
 
-function Files({ files, shown, onShow }: FilesProps) {
+function Files({ files, shown, onShow, edit }: FilesProps) {
   const at = Math.max(
     0,
     files.findIndex(({ id }) => id === shown),
@@ -64,6 +108,7 @@ function Files({ files, shown, onShow }: FilesProps) {
       <div className="rounded-m border border-border-control bg-surface-file px-3 py-2">
         <EvidenceFile key={large.id} file={large} number={at + 1} />
       </div>
+      <Guessed file={large} edit={edit} />
       <ul className="mt-2">
         {files.map(({ id, title, body, side }, index) => (
           <li key={id} className="border-t border-border-soft">
@@ -92,13 +137,14 @@ function Files({ files, shown, onShow }: FilesProps) {
   );
 }
 
-function Neighbours({
-  neighbours,
-  onOpen,
-}: {
+type NeighboursProps = {
   neighbours: readonly Neighbour[];
   onOpen: (card: string) => void;
-}) {
+  /** Null for a suggestion, which has to be decided on first. */
+  onConnect: (() => void) | null;
+};
+
+function Neighbours({ neighbours, onOpen, onConnect }: NeighboursProps) {
   return (
     <PanelPart title={words.connected}>
       <ul>
@@ -124,6 +170,11 @@ function Neighbours({
           </li>
         ))}
       </ul>
+      {onConnect ? (
+        <div className="mt-2">
+          <Button onClick={onConnect}>{text.board.connect.name}</Button>
+        </div>
+      ) : null}
     </PanelPart>
   );
 }
@@ -170,14 +221,19 @@ type Props = {
   shown: string | null;
   onShow: (file: string) => void;
   onOpen: (card: string) => void;
+  onConnect: () => void;
+  onFiles: (files: File[]) => void;
+  edit: FileEdit;
 };
 
-export function PanelEvidence({ detail, shown, onShow, onOpen }: Props) {
+export function PanelEvidence({ detail, shown, onShow, onOpen, onConnect, ...props }: Props) {
+  const { onFiles, edit } = props;
   const { why, bars, failed, values, files, neighbours } = detail;
   const { kind, settle, ruledOut, answer, effort } = detail;
   const shows = [why, bars, settle, ruledOut, answer, effort].some(Boolean);
   const lists = [failed, values, files, neighbours].some(({ length }) => length > 0);
-  if (!shows && !lists) return <p className="text-ink-muted">{words.files.none}</p>;
+  const canConnect = !detail.suggested && kind !== "note";
+  if (!shows && !lists && !canConnect) return <p className="text-ink-muted">{words.files.none}</p>;
   return (
     <>
       {why ? (
@@ -193,14 +249,25 @@ export function PanelEvidence({ detail, shown, onShow, onOpen }: Props) {
         </PanelPart>
       ) : null}
       <Facts detail={detail} />
-      {files.length > 0 ? <Files files={files} shown={shown} onShow={onShow} /> : null}
+      {files.length > 0 ? <Files files={files} shown={shown} onShow={onShow} edit={edit} /> : null}
+      {!detail.suggested && takesFiles(kind) ? (
+        <div className="mb-6">
+          <ChooseFiles onFiles={onFiles}>{text.board.adding.file.attach}</ChooseFiles>
+        </div>
+      ) : null}
       <Clock files={files} moment={detail.moment} />
       {settle ? (
         <PanelPart title={words.settle}>
           <p className="wrap-anywhere">{settle}</p>
         </PanelPart>
       ) : null}
-      {neighbours.length > 0 ? <Neighbours neighbours={neighbours} onOpen={onOpen} /> : null}
+      {neighbours.length > 0 || canConnect ? (
+        <Neighbours
+          neighbours={neighbours}
+          onOpen={onOpen}
+          onConnect={canConnect ? onConnect : null}
+        />
+      ) : null}
     </>
   );
 }
