@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 
-import { DEMOS, fakeApi } from "../api/fake";
+import { DEMO_PARTS, DEMOS, fakeApi } from "../api/fake";
 import { demoQuery } from "../api/queries";
 import { BoardBackend } from "../board/backend";
 import { BoardPage } from "../board/BoardPage";
@@ -48,7 +48,9 @@ function DemoBoard() {
   if (campaign.error) return <CantShow title={text.board.broken} what={campaign} />;
   if (!campaign.data) return <LoadingScreen now={text.board.loading} />;
   return (
-    <BoardBackend value={{ api: () => fakeApi(board), key: demoQuery(board).queryKey }}>
+    <BoardBackend
+      value={{ api: () => fakeApi(board), key: demoQuery(board).queryKey, parts: DEMO_PARTS }}
+    >
       <BoardPage
         key={board}
         campaign={campaign.data}

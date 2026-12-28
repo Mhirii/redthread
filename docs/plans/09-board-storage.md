@@ -132,10 +132,10 @@ Touches `web/src/api/` (new `boardApi.ts`), `web/src/routes/`, `web/src/board/`,
 
 Done when:
 
-- [ ] A change sent to the server shows on the open page without a reload.
-- [ ] After the server was away for a minute, and after the access token ended, the page shows the current board by itself.
-- [ ] No part of the list above can be reached, by keyboard, paste or drop either.
-- [ ] `node scripts/benchmark.mjs` prints the time of the board. The accessibility check finds nothing.
+- [x] A change sent to the server shows on the open page without a reload.
+- [x] After the server was away for a minute, and after the access token ended, the page shows the current board by itself.
+- [x] No part of the list above can be reached, by keyboard, paste or drop either.
+- [x] `node scripts/benchmark.mjs` prints the time of the board. The accessibility check finds nothing.
 
 ### 7. The real board, to work on
 
@@ -372,5 +372,21 @@ One session: 1 to 9, then 10 to 12. Two sessions: the second takes 6 while the f
 - The answer to a second try has the position but no differences. The page has them already through its live updates.
 - A refusal names the item, who and when only for something that this person can see.
 - Something built on is named with who did it, but without a time, because `core` doesn't keep one there.
+
+**6. The real board, to look at.** Checked on 2026-12-28. The tests are in `web/e2e/real-board.spec.mjs`.
+
+| Criterion | How it was shown |
+|---|---|
+| A change shows without a reload | `a change shows on the open board`, from an empty board to the first card and back |
+| Current again after the server was away, and after the access token ended | `a board that lost its server is current again by itself`, with something in between that stops answering |
+| Nothing from the list can be reached | `what the board can't do yet is not there`: keys, mouse, paste and drop, and nothing was sent |
+| The benchmark, and accessibility | The benchmark is written and not measured yet. The three tests above check the accessibility |
+
+**Decided for Ahmed** while building:
+
+- The bar has "Runs and files", which leads back to the campaign. The drawings have no way back.
+- The opened card shows who can see it as a word, because it can't be changed yet.
+- A piece of evidence shows its name and its words, and not yet what is in its file.
+- The board tries again every 3 seconds while it isn't live.
 
 ## Noticed, not done

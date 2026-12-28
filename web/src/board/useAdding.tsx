@@ -238,11 +238,12 @@ export function useAdding({ campaign, problems, onAdded, onClosed }: Options) {
 
 /** A screenshot pasted anywhere, on the card that is open. */
 export function usePaste(
-  onPaste: (event: ClipboardEvent, card: string | null) => void,
+  /** Null where no file can be added. */
+  onPaste: ((event: ClipboardEvent, card: string | null) => void) | null,
   card: string | null,
 ) {
   const paste = useEffectEvent((event: ClipboardEvent) => {
-    onPaste(event, card);
+    onPaste?.(event, card);
   });
   useEffect(() => {
     const listen = (event: ClipboardEvent) => {

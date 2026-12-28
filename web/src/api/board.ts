@@ -1,4 +1,5 @@
-/* What a board page needs from the server. Until the server has it, only `fake/` gives it. */
+/* What a board page needs from the server. `boardApi.ts` has it for a campaign, as far as `Parts`
+   says, and `fake/` for the demo. */
 import type { AgentRequest } from "../generated/board/AgentRequest";
 import type { Amount } from "../generated/board/Amount";
 import type { Board } from "../generated/board/Board";
@@ -79,6 +80,18 @@ export type Work = {
 export type Question = Pick<AgentRequest, "kind" | "prompt"> & {
   /** Null for the whole board. */
   card: NodeId | null;
+};
+
+/** What can be done on a board. For the rest there is no button and no key. */
+export type Parts = {
+  /** Everything that changes the board, with undo. */
+  change: boolean;
+  /** Adding files, and showing what is in them. */
+  files: boolean;
+  /** Asking the AI, and Reconcile. */
+  ai: boolean;
+  /** The discussion and the history of a card. */
+  talk: boolean;
 };
 
 export type BoardApi = {

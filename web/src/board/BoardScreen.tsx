@@ -30,7 +30,7 @@ import { isFile, looseFiles, takesFiles } from "./adding";
 import { AiTray } from "./AiTray";
 import type { Box, Point } from "./arrange";
 import { BoardMap } from "./BoardMap";
-import { useActions, useFinished, useWork } from "./backend";
+import { useActions, useBackend, useFinished, useWork } from "./backend";
 import { around } from "./camera";
 import { CardPanel } from "./CardPanel";
 import { linkOp, type Way, waysBetween } from "./connect";
@@ -44,6 +44,7 @@ import { decisionsOf, isWaiting, isWorking, tagsOf, withoutFiles } from "./jobs"
 import { withCardAt, withProblemAt } from "./landing";
 import { type Heights, layOut, sceneOf } from "./layout";
 import { LinkingBar, WhichWay } from "./Linking";
+import { EmptyBoard, NotLive } from "./Said";
 import { fadedBy, type ProblemLook, runName } from "./look";
 import { type Direction, nearest, nextProblem } from "./move";
 import { LOOSE_TYPE, LooseFiles } from "./LooseFiles";
@@ -76,6 +77,7 @@ const STEPS: Record<string, Point> = {
   ArrowDown: { x: 0, y: DRAG.step },
 };
 const NO_EDGES: never[] = [];
+const NOWHERE: Box = { x: 0, y: 0, width: 0, height: 0 };
 const ALL_RUNS = "all";
 const MOST_IN_A_ROW = 8;
 const LEGEND = (["symptom", "hypothesis", "root_cause", "recommendation", "change"] as const).map(
@@ -96,6 +98,8 @@ type Props = {
   newRun?: ReactNode;
   /** Stands last: the way to the report. */
   report?: ReactNode;
+  /** False while it can't hear of changes. */
+  live?: boolean;
   shown: Shown;
   onShow: (shown: Shown) => void;
 };
@@ -115,9 +119,11 @@ export function BoardScreen({
   mark,
   newRun,
   report,
+  live,
   shown,
   onShow,
 }: Props) {
+  const { parts } = useBackend();
   const { current, opened, fan, search, goTo, open, close, spread, find, linking, link } =
     useBoardState();
   const { review, startReview, putOff, stopReview, reconciling, reconcile } = useBoardState();
@@ -153,7 +159,8 @@ export function BoardScreen({
   const over = useRef<HTMLElement | null>(null);
   const searchField = useRef<HTMLInputElement>(null);
   const before = layOut(problems, heights);
-  const all = around(before.problems.map(({ box }) => box));
+  const isEmpty = problems.length === 0;
+  const all = isEmpty ? NOWHERE : around(before.problems.map(({ box }) => box));
   const links = linksOf(campaign);
   const [wires] = useState(() => new Wires());
   // Taken apart as well, or the compiler takes all of `wires` for a ref.
@@ -281,7 +288,7 @@ export function BoardScreen({
   });
   // Taken apart, or the compiler takes all of it for a ref.
   const { dialog, asking, addFiles, newCard, putOn, onPaste } = adding;
-  usePaste(onPaste, opened?.card ?? null);
+  usePaste(parts.files ? onPaste : null, opened?.card ?? null);
   const arrive = useEffectEvent(() => {
     if (!added) return;
     close();
@@ -510,7 +517,7 @@ export function BoardScreen({
     if (event.ctrlKey || event.metaKey) return;
     if (event.altKey) {
       const way = STEPS[event.key];
-      if (!way || !here || level === "far") return;
+      if (!parts.change || !way || !here || level === "far") return;
       event.preventDefault();
       nudge(here.id, way);
       return;
@@ -527,7 +534,7 @@ export function BoardScreen({
       if (linking) join(here.id);
       else open(here.id, { byKey: true });
     }
-    if (event.key.toLowerCase() === "c" && here && !linking) {
+    if (parts.change && event.key.toLowerCase() === "c" && here && !linking) {
       event.preventDefault();
       startLink(here.id);
     }
@@ -553,7 +560,7 @@ export function BoardScreen({
     if (event.ctrlKey || event.metaKey) {
       // A dialog that asks something comes first.
       const question = document.querySelector('[role="alertdialog"]');
-      if (event.key.toLowerCase() !== "z" || question) return;
+      if (!parts.change || event.key.toLowerCase() !== "z" || question) return;
       event.preventDefault();
       if (event.shiftKey) redo();
       else undo();
@@ -579,10 +586,12 @@ export function BoardScreen({
         zoom(false);
       },
       "0": camera.showAll,
-      n: () => {
-        addAt(camera.middle());
-      },
     };
+    if (parts.change) {
+      actions["n"] = () => {
+        addAt(camera.middle());
+      };
+    }
     const { activeElement } = document;
     // Nothing has the focus, so nothing else hears it.
     if (activeElement === document.body || activeElement?.closest(".review-bar")) {
@@ -684,7 +693,12 @@ export function BoardScreen({
     <div
       onDragOver={(event) => {
         if (!holdsFile(event)) return;
+        // Also where it can't be dropped, or the browser would leave the page and open the file.
         event.preventDefault();
+        if (!parts.files) {
+          event.dataTransfer.dropEffect = "none";
+          return;
+        }
         setHasFile(true);
         markOver(event.target);
       }}
@@ -700,7 +714,7 @@ export function BoardScreen({
         setHasFile(false);
         markOver(null);
         // A form that is open is about another file.
-        if (asking) return;
+        if (asking || !parts.files) return;
         const { target } = event;
         const onPanel = target instanceof Element && target.closest(".side-panel");
         const found = onPanel ? opened?.card : cardUnder(target)?.dataset["card"];
@@ -786,9 +800,11 @@ export function BoardScreen({
             }}
             data-linking={linking ? true : undefined}
             onPointerDown={(event) => {
-              if (level !== "far" && !pull.onPress(event) && !linking) onPointerDown(event);
+              if (!parts.change || level === "far") return;
+              if (!pull.onPress(event) && !linking) onPointerDown(event);
             }}
             onDoubleClick={(event) => {
+              if (!parts.change) return;
               const { target, clientX: x, clientY: y } = event;
               if (target instanceof Element && target.closest(".card, .problem-edit")) return;
               addAt(camera.pointAt({ x, y }));
@@ -796,7 +812,7 @@ export function BoardScreen({
             className="board on-board absolute inset-0"
           >
             {start ? (
-              <EditProblem value={adding.editProblem}>
+              <EditProblem value={parts.change ? adding.editProblem : null}>
                 <FadedCards value={faded}>
                   <CardTags value={tagsOf(campaign, work)}>
                     <ReactFlow<BoardNode>
@@ -859,6 +875,8 @@ export function BoardScreen({
           <svg aria-hidden="true" className="pointer-events-none fixed inset-0 size-full on-board">
             <path ref={line} className="pull" />
           </svg>
+          {isEmpty ? <EmptyBoard /> : null}
+          {live === false ? <NotLive /> : null}
           {linking ? (
             <LinkingBar
               line={
@@ -898,28 +916,40 @@ export function BoardScreen({
                 />
               )
             }
-            onTidy={byHand.length > 0 ? tidyUp : null}
-            onNewCard={() => {
-              addAt(camera.middle());
-            }}
-            loose={
-              <LooseFiles
-                files={looseFiles(campaign)}
-                within={() => area.current}
-                onPick={(file) => {
-                  link(file);
-                  requestAnimationFrame(focusBoard);
-                }}
-                onOpen={putOn}
-                onFiles={(files) => {
-                  addFiles(files, null);
-                }}
-              />
+            onTidy={parts.change && byHand.length > 0 ? tidyUp : null}
+            onNewCard={
+              parts.change
+                ? () => {
+                    addAt(camera.middle());
+                  }
+                : null
             }
-            canUndo={campaign.canUndo}
-            canRedo={campaign.canRedo}
-            onUndo={undo}
-            onRedo={redo}
+            loose={
+              parts.files ? (
+                <LooseFiles
+                  files={looseFiles(campaign)}
+                  within={() => area.current}
+                  onPick={(file) => {
+                    link(file);
+                    requestAnimationFrame(focusBoard);
+                  }}
+                  onOpen={putOn}
+                  onFiles={(files) => {
+                    addFiles(files, null);
+                  }}
+                />
+              ) : null
+            }
+            steps={
+              parts.change
+                ? {
+                    canUndo: campaign.canUndo,
+                    canRedo: campaign.canRedo,
+                    onUndo: undo,
+                    onRedo: redo,
+                  }
+                : null
+            }
             keys={<KeysDialog open={keysOpen} onOpen={setKeysOpen} />}
             onZoom={zoom}
             onFit={camera.showAll}

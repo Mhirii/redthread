@@ -6,6 +6,7 @@ import type { DescribeRun } from "../generated/DescribeRun";
 import type { FileSettings } from "../generated/FileSettings";
 import type { ListedRun } from "../generated/ListedRun";
 import type { LoginRequest } from "../generated/LoginRequest";
+import type { Me } from "../generated/Me";
 import type { NewName } from "../generated/NewName";
 import type { NewUpload } from "../generated/NewUpload";
 import type { Project } from "../generated/Project";
@@ -34,6 +35,7 @@ export function createApi(client: Client) {
     logOut: () => client("POST", "/api/auth/logout"),
     /** Costs next to nothing, and renews the login when it has expired. */
     checkLogin: () => client("GET", "/api/me"),
+    me: async () => read<Me>(await client("GET", "/api/me")),
     sessions: async () => read<Session[]>(await client("GET", "/api/sessions")),
     revokeSession: (id: string) => client("POST", `/api/sessions/${of(id)}/revoke`),
     revokeOtherSessions: () => client("POST", "/api/sessions/revoke-others"),

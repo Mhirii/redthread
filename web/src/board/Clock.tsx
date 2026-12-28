@@ -142,7 +142,7 @@ function Lanes({ lanes, moment }: { lanes: Lane[]; moment: number | null }) {
 /** Only for two or more that were measured over the same time. */
 export function Clock({ files, moment }: { files: readonly FileLook[]; moment: number | null }) {
   const backend = useBackend();
-  const curves = files.filter(({ drawn }) => drawn === "curve");
+  const curves = files.filter(({ drawn }) => backend.parts.files && drawn === "curve");
   const readings = useQueries({ queries: curves.map((file) => readingQuery(backend, file)) });
   const lanes = curves.flatMap(({ id, title }, index): Lane[] => {
     const reading = readings[index]?.data;

@@ -170,6 +170,11 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 - Initials only in discussions.
 - Each card has a History tab. History mode, on demand, colours the whole board by author and shows who added, deleted or approved what, with the agent's name.
 
+**The board of a campaign**
+
+- `/campaigns/{id}/board` follows the server: one stream brings the whole board and then every change, and writes both into TanStack Query. When it ends, an ordinary request renews the login or says what is wrong, and a new stream opens. While that fails, a line says that the board isn't live.
+- What the server can't do yet has no button and no key. `Parts` in `web/src/api/board.ts` lists what a board has.
+
 **The demo boards**
 
 - `/demo/checkout` and `/demo/incidents` show made-up boards from a backend inside the browser, linked from the projects and the sessions page. The first is the one in the drawings. The second has forty problems and long names. Both need a login, and nothing on them is saved.

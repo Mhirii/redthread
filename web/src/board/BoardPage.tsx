@@ -48,6 +48,7 @@ type Props = {
   mark?: string;
   newRun?: ReactNode;
   report?: ReactNode;
+  live?: boolean;
   shown: Shown;
   onShow: (shown: Shown) => void;
 };
@@ -78,7 +79,9 @@ export function BoardPage({ campaign, ...rest }: Props) {
         }}
       />
     ) : null;
-  if (known.size === 0 && cards.length > 0) {
+  // Its first card is measured like any later one, without taking the page away.
+  const [wasEmpty] = useState(cards.length === 0);
+  if (!wasEmpty && known.size === 0 && cards.length > 0) {
     return (
       <>
         <LoadingScreen now={text.board.loading} />

@@ -26,8 +26,8 @@ export const FadedCards = createContext<ReadonlySet<string>>(new Set());
 /** Kept out of the nodes too: what the AI reads changes every second. */
 export const CardTags = createContext<ReadonlyMap<string, CardTag>>(new Map());
 
-/** Opens the form to rename or merge one. */
-export const EditProblem = createContext<(problem: string) => void>(() => {});
+/** Opens the form to rename or merge one. Null on a board that can't be changed. */
+export const EditProblem = createContext<((problem: string) => void) | null>(null);
 
 export const cardElementId = (id: string) => `card-${id}`;
 
@@ -35,6 +35,7 @@ function CardSpot({ id, data }: NodeProps<CardNode>) {
   const current = useBoardState((state) => state.current === id);
   const faded = use(FadedCards).has(id);
   const tag = use(CardTags).get(id);
+  const canLink = use(EditProblem) !== null && data.card.state !== "suggested";
   const { card, height, inProblem, problemHeight } = data;
   const spotElement = useRef<HTMLDivElement>(null);
   // The board points at the current card, and only while it is drawn.
@@ -62,7 +63,7 @@ function CardSpot({ id, data }: NodeProps<CardNode>) {
         id={cardElementId(id)}
         tag={tag}
       />
-      {card.state === "suggested" ? null : <span aria-hidden="true" className="link-dot" />}
+      {canLink ? <span aria-hidden="true" className="link-dot" /> : null}
     </div>
   );
 }
@@ -77,19 +78,21 @@ function ProblemSpot({ id, data: { name, line, box } }: NodeProps<ProblemNode>) 
         line={line}
         end={
           // By keyboard it is in the opened card, because the board is one Tab stop.
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-hidden="true"
-            title={text.board.problem.change}
-            onClick={(event) => {
-              event.stopPropagation();
-              edit(id);
-            }}
-            className="problem-edit"
-          >
-            <Icon name="edit" />
-          </button>
+          edit ? (
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-hidden="true"
+              title={text.board.problem.change}
+              onClick={(event) => {
+                event.stopPropagation();
+                edit(id);
+              }}
+              className="problem-edit"
+            >
+              <Icon name="edit" />
+            </button>
+          ) : null
         }
       />
     </div>

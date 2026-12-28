@@ -66,6 +66,10 @@ path = "storage.rs"
 name = "undo"
 path = "undo.rs"
 
+[[example]]
+name = "open_board"
+path = "examples/open_board.rs"
+
 [dependencies]
 jiff.workspace = true
 redthread-api.workspace = true

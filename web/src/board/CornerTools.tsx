@@ -9,18 +9,16 @@ const words = text.board;
 type Props = {
   map: ReactNode;
   keys: ReactNode;
-  canUndo: boolean;
-  canRedo: boolean;
-  onUndo: () => void;
-  onRedo: () => void;
+  /** Null on a board that can't be changed. */
+  steps: { canUndo: boolean; canRedo: boolean; onUndo: () => void; onRedo: () => void } | null;
   percent: Ref<HTMLSpanElement>;
   onZoom: (closer: boolean) => void;
   onFit: () => void;
   /** Null while nobody placed anything. */
   onTidy: (() => void) | null;
-  /** The button of the loose files. */
+  /** The button of the loose files, if there can be any. */
   loose: ReactNode;
-  onNewCard: () => void;
+  onNewCard: (() => void) | null;
   /** With the mouse. The arrow keys should then still move on the board. */
   onClicked: () => void;
 };
@@ -28,7 +26,7 @@ type Props = {
 const panel = "rounded-l border border-border-control bg-surface-panel text-ink shadow-float";
 
 export function CornerTools({ map, keys, percent, onZoom, onFit, onClicked, ...props }: Props) {
-  const { canUndo, canRedo, onUndo, onRedo, onTidy, loose, onNewCard } = props;
+  const { steps, onTidy, loose, onNewCard } = props;
   /** A key's press counts no clicks. */
   const after = (event: MouseEvent, action: () => void) => {
     action();
@@ -72,30 +70,34 @@ export function CornerTools({ map, keys, percent, onZoom, onFit, onClicked, ...p
           <span ref={percent} className="w-13 px-2 text-sm text-ink-muted tabular-nums" />
         </div>
       </div>
-      <div className={`flex ${panel}`}>
-        <IconButton
-          icon="undo"
-          label={words.undo}
-          idle={!canUndo}
-          onClick={(event) => {
-            after(event, onUndo);
-          }}
-        />
-        <IconButton
-          icon="redo"
-          label={words.redo}
-          idle={!canRedo}
-          onClick={(event) => {
-            after(event, onRedo);
-          }}
-        />
-      </div>
-      <div className={panel}>{loose}</div>
-      <div className={panel}>
-        <Button look="quiet" onClick={onNewCard}>
-          {words.adding.card.open}
-        </Button>
-      </div>
+      {steps ? (
+        <div className={`flex ${panel}`}>
+          <IconButton
+            icon="undo"
+            label={words.undo}
+            idle={!steps.canUndo}
+            onClick={(event) => {
+              after(event, steps.onUndo);
+            }}
+          />
+          <IconButton
+            icon="redo"
+            label={words.redo}
+            idle={!steps.canRedo}
+            onClick={(event) => {
+              after(event, steps.onRedo);
+            }}
+          />
+        </div>
+      ) : null}
+      {loose ? <div className={panel}>{loose}</div> : null}
+      {onNewCard ? (
+        <div className={panel}>
+          <Button look="quiet" onClick={onNewCard}>
+            {words.adding.card.open}
+          </Button>
+        </div>
+      ) : null}
       <div className={panel}>{keys}</div>
       {onTidy ? (
         <div className={panel}>

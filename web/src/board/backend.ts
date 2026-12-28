@@ -2,7 +2,7 @@
 import { type QueryKey, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, use, useEffect, useEffectEvent, useRef } from "react";
 
-import type { BoardApi, CampaignBoard, Question, Undone, Work } from "../api/board";
+import type { BoardApi, CampaignBoard, Parts, Question, Undone, Work } from "../api/board";
 import type { Op } from "../generated/board/Op";
 import { fill, text } from "../text/en";
 import { WORK_LOOKS } from "../theme/times";
@@ -18,6 +18,7 @@ export type Backend = {
   api: () => Promise<BoardApi>;
   /** Where the board is kept. What belongs to one card is kept below it. */
   key: QueryKey;
+  parts: Parts;
 };
 
 export const BoardBackend = createContext<Backend | null>(null);
@@ -189,10 +190,14 @@ export function useHistory(card: string) {
 }
 
 export function useTalk(card: string) {
-  const { api, key } = useBackend();
+  const { api, key, parts } = useBackend();
   const client = useQueryClient();
   const queryKey = [...key, "talk", card];
-  const talk = useQuery({ queryKey, queryFn: async () => (await api()).talk(card) });
+  const talk = useQuery({
+    queryKey,
+    queryFn: async () => (await api()).talk(card),
+    enabled: parts.talk,
+  });
   return {
     talk,
     say: async (body: string) => {
@@ -203,12 +208,13 @@ export function useTalk(card: string) {
 }
 
 export function useWork() {
-  const { api, key } = useBackend();
+  const { api, key, parts } = useBackend();
   const client = useQueryClient();
   const queryKey = [...key, "work"];
   const { data } = useQuery({
     queryKey,
     queryFn: async () => (await api()).work(),
+    enabled: parts.ai,
     staleTime: Infinity,
     refetchInterval: ({ state }) => (state.data?.jobs.some(isWorking) ? WORK_LOOKS : false),
   });

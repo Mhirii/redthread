@@ -1,11 +1,14 @@
 /* A backend that lives in memory, for the demo. A reload starts over. It holds made-up data only,
    and goes away piece by piece as the real one is built. */
-import type { BoardApi } from "../board";
+import type { BoardApi, Parts } from "../board";
 import type { ReportApi } from "../report";
 import { inMemory } from "./memory";
 
 export const DEMOS = ["checkout", "incidents"] as const;
 export type Demo = (typeof DEMOS)[number];
+
+/** The demo has all of it. */
+export const DEMO_PARTS: Parts = { change: true, files: true, ai: true, talk: true };
 
 const demos: Record<Demo, () => Promise<BoardApi>> = {
   checkout: async () => {
