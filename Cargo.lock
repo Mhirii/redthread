@@ -2750,6 +2750,7 @@ dependencies = [
  "redthread-tests",
  "serde_json",
  "sqlx",
+ "tempfile",
  "thiserror",
  "tokio",
  "tracing",
@@ -2909,6 +2910,7 @@ dependencies = [
  "sqlx",
  "tokio",
  "uuid",
+ "zip",
 ]
 
 [[package]]

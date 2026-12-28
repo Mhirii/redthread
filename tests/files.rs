@@ -355,6 +355,12 @@ async fn a_viewer_never_learns_about_files(_: PgPoolOptions, database: PgConnect
                 .send_bytes("PUT", &format!("{file}/parts/1"), b"x")
                 .await,
         );
+        let body = json!({ "settings": as_it_comes(), "left_out": true });
+        nothing(
+            client
+                .send("PUT", &format!("{file}/settings"), Some(body))
+                .await,
+        );
     }
 }
 

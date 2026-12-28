@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
+use jiff::SignedDuration;
 use jiff::tz::TimeZone;
 use opentelemetry::{KeyValue, global};
 use redthread_core::{
@@ -24,10 +25,17 @@ use crate::operator::WorkerJobs;
 
 /// A file that was started this often without an end is given up.
 const MOST_STARTS: i32 = 5;
+/// How long a file waits after a try that failed on our side, such as when S3 is down.
+const WAITS: [SignedDuration; MOST_STARTS as usize - 1] = [
+    SignedDuration::from_secs(10),
+    SignedDuration::from_mins(1),
+    SignedDuration::from_mins(5),
+    SignedDuration::from_mins(30),
+];
 /// How much of a file is in memory while it comes from S3.
 const PIECE: u64 = 8 * 1024 * 1024;
 /// How often the front end can see progress.
-const PROGRESS: Duration = Duration::from_secs(2);
+const PROGRESS: Duration = Duration::from_millis(500);
 /// How often the number of waiting files is reported.
 const REPORT: Duration = Duration::from_secs(15);
 
@@ -124,7 +132,7 @@ struct Done {
 }
 
 enum End {
-    Done(Result<Option<Done>, Trouble>),
+    Done(Result<Done, Trouble>),
     /// This worker is stopping.
     Stopped,
     /// The file is to be read with other settings, by another job.
@@ -136,28 +144,34 @@ impl WorkerJobs {
         let Some(row) = self.store.begin_reading(id, MOST_STARTS).await? else {
             return Ok(());
         };
+        if row.starts > MOST_STARTS {
+            count_file(row.kind, "failed");
+            tracing::error!(file = %id.file, "gave up a file that never came to an end");
+            return Ok(());
+        }
         tracing::info!(file = %id.file, start = row.starts, "reading started");
         let began = Instant::now();
         let signals = Signals::default();
         let end = self.read_until_stopped(&row, &signals).await?;
         let trouble = match end {
             End::Outdated => return Ok(()),
-            // `None` is only possible once something asked it to stop.
-            End::Stopped | End::Done(Ok(None)) => {
+            End::Stopped => {
                 tracing::info!(file = %id.file, "reading handed back");
                 return self.store.hand_back_reading(id).await;
             }
-            End::Done(Ok(Some(done))) => return self.store_result(&row, done, began).await,
+            End::Done(Ok(done)) => return self.store_result(&row, done, began).await,
             End::Done(Err(trouble)) => trouble,
         };
-        if self.store.fail_reading(id, MOST_STARTS).await? {
+        let starts = usize::try_from(row.starts).unwrap_or(0);
+        let wait = WAITS.get(starts.saturating_sub(1)).copied();
+        if let Some(wait) = wait {
             count_file(row.kind, "tried again");
-            // The queue tries again, a little later each time.
-            return Err(StorageError::Unreadable(trouble.to_string()));
+            tracing::warn!(file = %id.file, error = %trouble, seconds = wait.as_secs(), "a file is read again later");
+        } else {
+            count_file(row.kind, "failed");
+            tracing::error!(file = %id.file, error = %trouble, "gave up reading a file");
         }
-        count_file(row.kind, "failed");
-        tracing::error!(file = %id.file, error = %trouble, "gave up reading a file");
-        Ok(())
+        self.store.fail_reading(id, wait).await
     }
 
     async fn read_until_stopped(
@@ -184,12 +198,7 @@ impl WorkerJobs {
         }
     }
 
-    /// `None` when it was asked to stop.
-    async fn fetch_and_parse(
-        &self,
-        row: &ReadingRow,
-        signals: &Signals,
-    ) -> Result<Option<Done>, Trouble> {
+    async fn fetch_and_parse(&self, row: &ReadingRow, signals: &Signals) -> Result<Done, Trouble> {
         let fetching = self
             .fetch(row)
             .instrument(tracing::info_span!("fetch file"));
@@ -209,9 +218,6 @@ impl WorkerJobs {
             span.in_scope(|| parse(watched, kind, &settings, limits))
         })
         .await?;
-        if signals.stopped() {
-            return Ok(None);
-        }
         if signals.broken.load(Ordering::Relaxed) {
             return Err(Trouble::Disk(io::ErrorKind::Other));
         }
@@ -219,7 +225,7 @@ impl WorkerJobs {
             Ok(outcome) => outcome,
             Err(error) => ReadOutcome::Refused(refusal(error)?),
         };
-        Ok(Some(Done { hash, outcome }))
+        Ok(Done { hash, outcome })
     }
 
     /// Copies the file from S3, and returns it at its start with its hash.
@@ -375,7 +381,9 @@ fn parse(
     let mut last = None;
     let summary = jtl::read(input, &settings, |row| {
         let start = row.start.as_millisecond();
-        let end = start.saturating_add(i64::try_from(row.elapsed.as_millis()).unwrap_or(0));
+        // The pauses of a transaction aren't in its time, but it does end after them.
+        let whole = row.elapsed.saturating_add(row.idle.unwrap_or_default());
+        let end = start.saturating_add(i64::try_from(whole.as_millis()).unwrap_or(0));
         first = Some(first.map_or(start, |first: i64| first.min(start)));
         last = Some(last.map_or(end, |last: i64| last.max(end)));
     })?;

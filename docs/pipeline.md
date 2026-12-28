@@ -37,11 +37,11 @@ Try hard first, then fail clearly.
 **Reading a file**
 
 - One job per file starts when its upload is complete. The file goes through these states: uploading, waiting, reading, then read, refused or failed.
-- **Refused** means the file is the problem. The answer has a code with the line, the column or the limit, never the content. **Failed** means we are the problem: after 5 starts we stop trying, and saving the settings of the file tries again.
+- **Refused** means the file is the problem. The answer has a code with the line, the column or the limit, never the content. **Failed** means we are the problem, such as S3 being down. A file is tried again after 10 seconds, then 1, 5 and 30 minutes. After 5 starts we stop, and saving its settings tries again.
 - **Settings per file:** timezone, order of day and month, whether `timeStamp` is the start or the end, and continuing despite more than 1% broken lines. They come with the upload or later. Changing one reads the file again, and a late result with the old ones is dropped.
 - **Left out:** the file stays stored and counts for nothing.
 - **The same file twice in one run** is refused, because every request would count twice.
-- The first time is the earliest start, the last time is when the last request ended.
+- The first time is the earliest start, the last time is when the last request ended, with its pauses.
 
 **Hostile files**
 

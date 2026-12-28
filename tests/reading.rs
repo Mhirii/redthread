@@ -1,7 +1,7 @@
 //! Reading uploaded files with a worker: results, refusals, settings, and what happens when
 //! something stops halfway.
 
-use std::io::Write;
+use std::io::{Cursor, Write};
 use std::time::Duration;
 
 use flate2::Compression;
@@ -11,11 +11,13 @@ use redthread_storage::ReadingId;
 use redthread_storage::queue::Jobs;
 use redthread_testgen::hostile::{self, Refusal, Target};
 use redthread_testgen::messy::{self, Damage};
-use redthread_testgen::{Packing, Scenario, Time, Variant, elements, generate, results, write_big};
+use redthread_testgen::{Scenario, Time, Variant, elements, generate, results, write_big};
 use redthread_tests::desk::{Desk, as_it_comes};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+use zip::ZipWriter;
+use zip::write::SimpleFileOptions;
 
 fn reading(file: &str, version: i32) -> ReadingId {
     let id: uuid::Uuid = file.rsplit('/').next().unwrap().parse().unwrap();
@@ -257,7 +259,7 @@ async fn a_file_that_kills_its_worker_is_given_up(
         jobs.read_file(reading(&file, 1)).await.unwrap();
         assert_eq!(desk.file(&file).await["state"], "failed");
     }
-    assert_eq!(starts(&pool).await, 5);
+    assert_eq!(starts(&pool).await, 6);
 
     // Saving the same settings tries again.
     desk.set(&file, as_it_comes(), false).await;
@@ -276,15 +278,14 @@ async fn a_worker_that_stops_hands_its_file_back(
     write_big(1, 40_000_000, &mut plain).unwrap();
     let mut gzip = GzEncoder::new(Vec::new(), Compression::fast());
     gzip.write_all(&plain).unwrap();
-    let small = Variant {
-        packing: Packing::Zip,
-        ..Variant::default()
-    };
-    let zip = results(Scenario::LoginCascade, 1, &small).unwrap();
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default();
+    zip.start_file("results.jtl", options).unwrap();
+    zip.write_all(&plain).unwrap();
     for (name, data) in [
         ("a.jtl", plain),
         ("a.jtl.gz", gzip.finish().unwrap()),
-        ("a.jtl.zip", zip),
+        ("a.jtl.zip", zip.finish().unwrap().into_inner()),
     ] {
         sqlx::query("TRUNCATE files CASCADE")
             .execute(&pool)
@@ -294,21 +295,16 @@ async fn a_worker_that_stops_hands_its_file_back(
         let jobs = desk.server.jobs();
         let id = reading(&file, 1);
         let work = tokio::spawn(async move { jobs.read_file(id).await });
-        // Inside the parser for the first two. The small one may not have come that far.
-        let wait = if data.len() > 1_000_000 { 300 } else { 5 };
-        tokio::time::sleep(Duration::from_millis(wait)).await;
+        // Only the parser moves it, not the copy from S3.
+        while desk.file(&file).await["bytes_read"] == 0 {
+            assert!(!work.is_finished(), "{name} is too small for this test");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
         desk.server.stop.send_replace(true);
         work.await.unwrap().unwrap();
         desk.server.stop.send_replace(false);
-        let state = desk.file(&file).await["state"].clone();
-        if data.len() > 1_000_000 {
-            assert_eq!(
-                (&state, starts(&pool).await),
-                (&json!("waiting"), 0),
-                "{name}"
-            );
-        }
-        assert_ne!(state, "refused", "{name}");
+        assert_eq!(desk.file(&file).await["state"], "waiting", "{name}");
+        assert_eq!(starts(&pool).await, 0, "{name}");
         desk.server.work().await;
         assert_eq!(desk.file(&file).await["state"], "read", "{name}");
     }
@@ -374,23 +370,61 @@ async fn the_same_file_is_stored_once_and_counted_once(
 }
 
 #[sqlx::test(migrations = false)]
-async fn a_file_waits_while_s3_is_down(_: PgPoolOptions, database: PgConnectOptions) {
+async fn a_refused_file_never_blocks_its_own_copy(_: PgPoolOptions, database: PgConnectOptions) {
     let mut desk = Desk::new(&database).await;
+    // The first request and its pauses end long after the second.
+    let data = b"timeStamp,elapsed,label,success,IdleTime\n\
+        1772528400000,5000,a,true,2000\n1772528401000,100,b,true,0\n";
+    let wrong = desk.upload("results.jmx", data).await;
+    desk.server.work().await;
+    assert_eq!(desk.file(&wrong).await["state"], "refused");
+    let right = desk.upload("results.jtl", data).await;
+    desk.server.work().await;
+    let found = desk.file(&right).await;
+    assert_eq!(found["state"], "read", "{found}");
+    let times = (&found["outcome"]["first"], &found["outcome"]["last"]);
+    let expected = (json!(1_772_528_400_000_i64), json!(1_772_528_407_000_i64));
+    assert_eq!(times, (&expected.0, &expected.1));
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_file_waits_while_s3_is_down(options: PgPoolOptions, database: PgConnectOptions) {
+    let mut desk = Desk::new(&database).await;
+    let pool: PgPool = options.connect_with(database).await.unwrap();
     let data = generate(Scenario::CleanRun, 1).unwrap().script;
     let file = desk.upload("script.jmx", &data).await;
     let jobs = desk.server.jobs();
-    desk.server.objects.set_down(true);
-    let error = jobs.read_file(reading(&file, 1)).await.unwrap_err();
-    assert!(error.to_string().contains("can't be reached"), "{error}");
-    assert_eq!(desk.file(&file).await["state"], "waiting");
-    for _ in 2..5 {
-        jobs.read_file(reading(&file, 1)).await.unwrap_err();
+    // Each wait is longer than the one before, about 36 minutes in all.
+    for wait in [10, 60, 300, 1800] {
+        desk.server.objects.set_down(true);
+        jobs.read_file(reading(&file, 1)).await.unwrap();
+        assert_eq!(desk.file(&file).await["state"], "waiting");
+        let seconds: f64 = sqlx::query_scalar(
+            "SELECT extract(epoch FROM run_at - now())::float8 FROM graphile_worker._private_jobs",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert!((f64::from(wait) - seconds).abs() < 5.0, "{seconds}");
     }
+    // The queue reads it once the wait is over and S3 is back.
+    desk.server.objects.set_down(false);
+    sqlx::query("UPDATE graphile_worker._private_jobs SET run_at = now()")
+        .execute(&pool)
+        .await
+        .unwrap();
+    desk.server.work().await;
+    assert_eq!(desk.file(&file).await["state"], "read");
+
     // The fifth start is the last one.
-    jobs.read_file(reading(&file, 1)).await.unwrap();
+    desk.set(&file, with("row_time", json!("end")), false).await;
+    desk.server.objects.set_down(true);
+    for _ in 0..5 {
+        jobs.read_file(reading(&file, 2)).await.unwrap();
+    }
     assert_eq!(desk.file(&file).await["state"], "failed");
     desk.server.objects.set_down(false);
-    desk.set(&file, as_it_comes(), false).await;
+    desk.set(&file, with("row_time", json!("end")), false).await;
     desk.server.work().await;
     assert_eq!(desk.file(&file).await["state"], "read");
 }

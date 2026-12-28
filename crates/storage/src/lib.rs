@@ -40,9 +40,6 @@ pub enum StorageError {
     Migration(#[from] sqlx::migrate::MigrateError),
     #[error("the job queue failed: {0}")]
     Queue(String),
-    /// Ours to solve. The text names no file.
-    #[error("a file couldn't be read: {0}")]
-    Unreadable(String),
 }
 
 impl From<sqlx::Error> for StorageError {

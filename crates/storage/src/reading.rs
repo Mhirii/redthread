@@ -1,5 +1,6 @@
 //! Reading an uploaded file: whose turn it is, how far it got, and what came out.
 
+use jiff::SignedDuration;
 use redthread_core::{
     FileId, FileKind, ProjectId, ReadOutcome, ReadSettings, ReadingState, Refusal,
 };
@@ -23,7 +24,7 @@ pub struct ReadingRow {
     pub size: u64,
     pub object_key: String,
     pub settings: ReadSettings,
-    /// This one included.
+    /// This one included. More than allowed when the file was given up.
     pub starts: i32,
 }
 
@@ -36,17 +37,14 @@ pub struct FinishedReading {
 
 impl Store {
     /// Counts the start and returns what to read. `None` when there is nothing to do: the file was
-    /// read, or changed since. After `most` starts, the file is marked as failed instead.
+    /// read, or changed since. After `most` starts, the file is marked as failed instead, and the
+    /// row says so with one start too many.
     pub async fn begin_reading(&self, id: ReadingId, most: i32) -> Result<Option<ReadingRow>> {
         let row: Option<(i32, String, i64, String, Json<ReadSettings>)> = sqlx::query_as(
-            "WITH given_up AS (
-                 UPDATE files SET reading = 'failed'
-                 WHERE id = $1 AND reading_version = $2 AND state = 'uploaded'
-                     AND reading IN ('waiting', 'reading') AND starts >= $3
-             )
-             UPDATE files SET reading = 'reading', starts = starts + 1, bytes_read = 0
+            "UPDATE files SET starts = starts + 1, bytes_read = 0,
+                 reading = CASE WHEN starts >= $3 THEN 'failed' ELSE 'reading' END
              WHERE id = $1 AND reading_version = $2 AND state = 'uploaded'
-                 AND reading IN ('waiting', 'reading') AND starts < $3
+                 AND reading IN ('waiting', 'reading')
              RETURNING starts, kind, size, object_key, read_settings",
         )
         .bind(Uuid::from_u128(id.file.0))
@@ -93,26 +91,36 @@ impl Store {
         .execute(&mut *transaction)
         .await?;
         if done.rows_affected() == 1 {
-            queue::add_reading(&mut transaction, id).await?;
+            queue::add_reading(&mut transaction, id, SignedDuration::ZERO).await?;
         }
         transaction.commit().await?;
         Ok(())
     }
 
-    /// Notes that a reading failed on our side. True when it is worth another try.
-    pub async fn fail_reading(&self, id: ReadingId, most: i32) -> Result<bool> {
-        let state: Option<String> = sqlx::query_scalar(
-            "UPDATE files SET bytes_read = 0,
-                 reading = CASE WHEN starts >= $3 THEN 'failed' ELSE 'waiting' END
-             WHERE id = $1 AND reading_version = $2 AND reading = 'reading'
-             RETURNING reading",
+    /// Notes that a reading failed on our side. It is tried again after `wait`, or never.
+    pub async fn fail_reading(&self, id: ReadingId, wait: Option<SignedDuration>) -> Result<()> {
+        let mut transaction = self.pool.begin().await?;
+        let state = if wait.is_some() {
+            ReadingState::Waiting
+        } else {
+            ReadingState::Failed
+        };
+        let done = sqlx::query(
+            "UPDATE files SET bytes_read = 0, reading = $3
+             WHERE id = $1 AND reading_version = $2 AND reading = 'reading'",
         )
         .bind(Uuid::from_u128(id.file.0))
         .bind(id.version)
-        .bind(most)
-        .fetch_optional(&self.pool)
+        .bind(state.as_str())
+        .execute(&mut *transaction)
         .await?;
-        Ok(state.as_deref() == Some(ReadingState::Waiting.as_str()))
+        if let Some(wait) = wait
+            && done.rows_affected() == 1
+        {
+            queue::add_reading(&mut transaction, id, wait).await?;
+        }
+        transaction.commit().await?;
+        Ok(())
     }
 
     /// Stores what came out. `None` when a newer reading replaced this one, or another worker was
@@ -155,7 +163,8 @@ impl Store {
 
         let first: Option<Uuid> = sqlx::query_scalar(
             "SELECT o.id FROM files f JOIN files o ON o.run_id = f.run_id
-             WHERE f.id = $1 AND o.id <> f.id AND o.hash = $2 AND NOT o.duplicate
+             WHERE f.id = $1 AND o.id <> f.id AND o.hash = $2 AND o.reading <> 'refused'
+                 AND NOT o.duplicate
              ORDER BY o.created_at LIMIT 1",
         )
         .bind(file)
@@ -238,7 +247,8 @@ impl Store {
             .bind(id)
             .fetch_one(&mut *transaction)
             .await?;
-            queue::add_reading(&mut transaction, ReadingId { file, version }).await?;
+            let id = ReadingId { file, version };
+            queue::add_reading(&mut transaction, id, SignedDuration::ZERO).await?;
         }
         transaction.commit().await?;
         Ok(true)

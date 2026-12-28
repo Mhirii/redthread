@@ -233,7 +233,12 @@ impl Store {
         .fetch_optional(&mut *transaction)
         .await?;
         if let Some(version) = version {
-            queue::add_reading(&mut transaction, ReadingId { file, version }).await?;
+            queue::add_reading(
+                &mut transaction,
+                ReadingId { file, version },
+                SignedDuration::ZERO,
+            )
+            .await?;
             sqlx::query("DELETE FROM file_parts WHERE file_id = $1")
                 .bind(id)
                 .execute(&mut *transaction)

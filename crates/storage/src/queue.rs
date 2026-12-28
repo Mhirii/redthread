@@ -10,6 +10,7 @@ use graphile_worker::{
     IntoTaskHandlerResult, TaskHandler, WorkerContext, WorkerOptions, WorkerRecoveryConfig,
     WorkerUtils,
 };
+use jiff::SignedDuration;
 use opentelemetry::trace::{SpanContext, SpanId, TraceContextExt, TraceFlags, TraceId, TraceState};
 use opentelemetry::{Context, KeyValue, global};
 use redthread_core::FileId;
@@ -101,20 +102,26 @@ impl TaskHandler for ReadFile {
     }
 }
 
-/// Asks for a file to be read, once the transaction is committed. Takes the place of a job for the
-/// same file that hasn't started.
-pub(crate) async fn add_reading(connection: &mut PgConnection, id: ReadingId) -> Result<()> {
+/// Asks for a file to be read, once the transaction is committed and `wait` is over. Takes the place
+/// of a job for the same file that hasn't started.
+pub(crate) async fn add_reading(
+    connection: &mut PgConnection,
+    id: ReadingId,
+    wait: SignedDuration,
+) -> Result<()> {
     let job = ReadFile {
         file: Uuid::from_u128(id.file.0),
         version: id.version,
         trace: write_trace(),
     };
     sqlx::query(
-        "SELECT graphile_worker.add_job(identifier => $1, payload => $2::json, job_key => $3)",
+        "SELECT graphile_worker.add_job(
+             identifier => $1, payload => $2::json, job_key => $3, run_at => now() + make_interval(secs => $4))",
     )
     .bind(ReadFile::IDENTIFIER)
     .bind(Json(&job))
     .bind(format!("read {}", id.file))
+    .bind(wait.as_secs_f64())
     .execute(connection)
     .await?;
     Ok(())

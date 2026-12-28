@@ -25,6 +25,7 @@ redthread-api.workspace = true
 redthread-core.workspace = true
 redthread-service.workspace = true
 redthread-storage.workspace = true
+tempfile.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
