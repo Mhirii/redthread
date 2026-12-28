@@ -178,7 +178,7 @@ web/src/
   theme/       three themes: colours, sizes, durations, typefaces
   api/         real client and fake backend
   state/       Zustand stores
-  generated/   types from Rust, routes and the WASM file; never edited by hand
+  generated/   types from Rust, and routes; never edited by hand
 
 skills/        the Claude Code plugin: skills and MCP connection
 tests/         end to end, multi-replica, leak, benchmarks

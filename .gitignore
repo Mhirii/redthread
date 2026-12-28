@@ -25,6 +25,3 @@ test-results/
 .DS_Store
 .idea/
 .vscode/
-
-# Built from crates/physics by the front end build
-/web/src/generated/physics.wasm

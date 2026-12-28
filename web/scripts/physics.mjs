@@ -1,7 +1,7 @@
 // Gives `virtual:physics`, the address of the WASM file. It is built when something asks for it, so
 // that the dev server, the builds and nothing else need the Rust compiler.
 import { execFile } from "node:child_process";
-import { copyFileSync } from "node:fs";
+import { copyFileSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -32,7 +32,8 @@ async function build() {
     .flatMap((line) => JSON.parse(line).filenames ?? [])
     .findLast((name) => name.endsWith(".wasm"));
   // Vite only serves what is inside its own folder.
-  const file = path.join(root, "web/src/generated/physics.wasm");
+  const file = path.join(root, "web/node_modules/.physics/physics.wasm");
+  mkdirSync(path.dirname(file), { recursive: true });
   copyFileSync(built, file);
   return file;
 }
