@@ -5,12 +5,21 @@ use std::path::{Path, PathBuf};
 
 use jiff::{SignedDuration, Timestamp};
 
+mod big;
 pub mod expected;
+pub mod hostile;
 mod jmx;
+pub mod messy;
 mod output;
 mod random;
+pub mod samples;
 mod script;
+pub mod secrets;
 mod simulate;
+mod variant;
+
+pub use big::write_big;
+pub use variant::{Encoding, Layout, Packing, Time, Variant, elements, results};
 
 /// Every run starts at this time.
 const RUN_START: &str = "2026-03-03T09:00:00Z";
@@ -43,10 +52,20 @@ pub enum Error {
     Csv(#[from] csv::Error),
     #[error(transparent)]
     Time(#[from] jiff::Error),
+    #[error(transparent)]
+    Zip(#[from] zip::result::ZipError),
 }
 
-/// The same scenario and seed always give the same bytes.
-pub fn generate(scenario: Scenario, seed: u64) -> Result<Dataset, Error> {
+/// What happened in a run, before it is written to files.
+struct Simulated {
+    groups: Vec<script::ThreadGroup>,
+    run: simulate::Run,
+    begin: Timestamp,
+    end: Timestamp,
+    expected: &'static str,
+}
+
+fn simulated(scenario: Scenario, seed: u64) -> Result<Simulated, Error> {
     let begin: Timestamp = RUN_START.parse()?;
     let end = begin.checked_add(RUN_LENGTH)?;
     let (fault, expected) = match scenario {
@@ -62,11 +81,23 @@ pub fn generate(scenario: Scenario, seed: u64) -> Result<Dataset, Error> {
     };
     let groups = script::thread_groups();
     let run = simulate::run(&groups, begin, seed, fault.as_ref())?;
-    Ok(Dataset {
-        script: jmx::write(&groups)?,
-        results: output::jtl(&groups, &run, end)?,
-        metrics: output::metrics(&run, begin, end, seed)?,
+    Ok(Simulated {
+        groups,
+        run,
+        begin,
+        end,
         expected,
+    })
+}
+
+/// The same scenario and seed always give the same bytes.
+pub fn generate(scenario: Scenario, seed: u64) -> Result<Dataset, Error> {
+    let simulated = simulated(scenario, seed)?;
+    Ok(Dataset {
+        script: jmx::write(&simulated.groups)?,
+        results: variant::write(&simulated, &Variant::default())?,
+        metrics: output::metrics(&simulated.run, simulated.begin, simulated.end, seed)?,
+        expected: simulated.expected,
     })
 }
 

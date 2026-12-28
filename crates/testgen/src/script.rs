@@ -48,7 +48,7 @@ pub(crate) enum Step {
     Sampler(Sampler),
     Transaction {
         name: &'static str,
-        /// "Generate parent sample": only the controller's row reaches the JTL.
+        /// "Generate parent sample": the controller's row comes first, and its requests after it.
         parent_sample: bool,
         samplers: Vec<Sampler>,
     },

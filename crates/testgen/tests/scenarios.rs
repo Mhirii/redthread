@@ -130,7 +130,7 @@ struct Request {
     reads_token: bool,
 }
 
-/// One row, or for a controller without parent sample its rows, in script order.
+/// One row an iteration writes.
 struct Slot {
     element: String,
     label: String,
@@ -138,6 +138,8 @@ struct Slot {
     reads_token: bool,
     /// Index of the controller's slot around this one.
     controller: Option<usize>,
+    /// The controller's row comes before its requests instead of after them.
+    parent_sample: bool,
 }
 
 struct Script {
@@ -208,6 +210,7 @@ fn script(jmx: &[u8]) -> Script {
                 kind: ElementKind::Request,
                 reads_token: request.reads_token,
                 controller,
+                parent_sample: false,
             };
             if element.tag != "TransactionController" {
                 slots.push(slot(request(&name, element, tree), None));
@@ -219,21 +222,26 @@ fn script(jmx: &[u8]) -> Script {
                 .map(|(child, tree)| request(&path, child, tree))
                 .collect();
             let reads_token = children.iter().any(|child| child.reads_token);
-            if parent_sample {
-                script
-                    .under_parent_sample
-                    .extend(children.into_iter().map(|child| child.label));
-            } else {
-                let controller = slots.len() + children.len();
-                slots.extend(children.into_iter().map(|one| slot(one, Some(controller))));
-            }
-            slots.push(Slot {
+            let total = Slot {
                 element: path,
                 label,
                 kind: ElementKind::TransactionController,
                 reads_token: parent_sample && reads_token,
                 controller: None,
-            });
+                parent_sample,
+            };
+            if parent_sample {
+                script
+                    .under_parent_sample
+                    .extend(children.iter().map(|child| child.label.clone()));
+                let controller = slots.len();
+                slots.push(total);
+                slots.extend(children.into_iter().map(|one| slot(one, Some(controller))));
+            } else {
+                let controller = slots.len() + children.len();
+                slots.extend(children.into_iter().map(|one| slot(one, Some(controller))));
+                slots.push(total);
+            }
         }
         script.groups.insert(name, slots);
     }
@@ -321,8 +329,7 @@ fn place<'a>(script: &'a Script, rows: &'a [Row]) -> BTreeMap<&'a str, Vec<Place
     threads
         .into_iter()
         .map(|(thread, rows)| {
-            let group = thread.rsplit_once(' ').expect("thread name").0;
-            let slots = &script.groups[group];
+            let slots = &script.groups[group(thread)];
             let mut placed = Vec::new();
             // Each row takes the next place, so the index counts through the iterations.
             for (position, row) in rows.iter().enumerate() {
@@ -351,6 +358,51 @@ fn place<'a>(script: &'a Script, rows: &'a [Row]) -> BTreeMap<&'a str, Vec<Place
             (thread, placed)
         })
         .collect()
+}
+
+fn group(thread: &str) -> &str {
+    thread.rsplit_once(' ').expect("thread name").0
+}
+
+/// A controller's row against the rows of its requests. `last` allows for a thread that had to
+/// stop inside the controller.
+fn check_total(thread: &str, one: &Placed, children: &[&Row], last: bool) {
+    let row = one.row;
+    let finish = |row: &Row| row.start.checked_add(row.elapsed + row.idle).expect("time");
+    let failing = children.iter().filter(|child| !child.success).count();
+    assert_eq!(row.success, failing == 0, "{thread}: {}", row.label);
+    let Some(end) = children.iter().map(|child| finish(child)).max() else {
+        // JMeter writes this row even when the thread stops before the first request.
+        assert!(last && one.slot.parent_sample, "{thread}: {}", row.label);
+        assert_eq!((row.code.as_str(), row.message.as_str()), ("", ""));
+        assert!(row.elapsed.is_zero());
+        return;
+    };
+    assert!(children.iter().all(|child| row.start <= child.start));
+    assert_eq!(finish(row), end);
+    if one.slot.parent_sample && row.message.is_empty() {
+        assert!(last, "{thread}: {}", row.label);
+        assert!(row.idle.is_zero());
+        return;
+    }
+    let sum = children
+        .iter()
+        .fold(SignedDuration::ZERO, |sum, child| sum + child.elapsed);
+    assert_eq!(row.elapsed, sum);
+    let refused = if one.slot.parent_sample { "401" } else { "" };
+    assert_eq!(row.code, if failing == 0 { "200" } else { refused });
+    let message = |samples: usize| {
+        format!(
+            "Number of samples in transaction : {samples}, number of failing samples : {failing}"
+        )
+    };
+    // JMeter counts the request it was about to send when the thread had to stop.
+    assert!(
+        row.message == message(children.len())
+            || last && !one.slot.parent_sample && row.message == message(children.len() + 1),
+        "{thread}: {}",
+        row.message
+    );
 }
 
 fn median(mut values: Vec<SignedDuration>) -> SignedDuration {
@@ -472,11 +524,6 @@ fn every_label_comes_from_an_enabled_element() {
             );
             assert!(!row.label.contains("${"), "{}", row.label);
             assert!(!script.disabled.contains(&row.label), "{}", row.label);
-            assert!(
-                !script.under_parent_sample.contains(&row.label),
-                "{}",
-                row.label
-            );
         }
         for label in labels {
             assert!(
@@ -497,52 +544,49 @@ fn threads_follow_the_script_in_order() {
             let rows = rows(&data.results);
 
             let finish = |row: &Row| row.start.checked_add(row.elapsed + row.idle).expect("time");
-            assert!(
-                rows.windows(2)
-                    .all(|two| finish(&two[0]) <= finish(&two[1]))
-            );
 
             let threads = place(&script, &rows);
             assert_eq!(threads.len(), 35);
             for (thread, placed) in &threads {
                 let mut free_at = run.start;
-                let mut children: Vec<&Row> = Vec::new();
-                for one in placed {
+                for (at, one) in placed.iter().enumerate() {
                     let row = one.row;
                     assert!(run.start <= row.start && row.start < run.end, "{thread}");
                     if one.slot.kind == ElementKind::Request {
                         assert!(free_at <= row.start, "{thread}: overlap at {}", row.label);
                         assert!(row.idle.is_zero());
-                        free_at = row.start.checked_add(row.elapsed).expect("time");
-                        if one.slot.controller.is_some() {
-                            children.push(row);
-                        }
+                        free_at = finish(row);
                         continue;
                     }
-                    let failing = children.iter().filter(|child| !child.success).count();
-                    if children.is_empty() {
-                        // A parent sample: its children aren't in the file.
-                        assert!(free_at <= row.start, "{thread}: overlap at {}", row.label);
-                        free_at = finish(row);
-                    } else {
-                        assert_eq!(row.start, children[0].start);
-                        let sum = children
+                    let inside = |other: &&Placed| {
+                        other.iteration == one.iteration
+                            && other.slot.controller.is_some_and(|controller| {
+                                std::ptr::eq(
+                                    &raw const script.groups[group(thread)][controller],
+                                    one.slot,
+                                )
+                            })
+                    };
+                    let children: Vec<&Row> = if one.slot.parent_sample {
+                        placed[at + 1..]
                             .iter()
-                            .fold(SignedDuration::ZERO, |sum, child| sum + child.elapsed);
-                        assert_eq!(row.elapsed, sum);
-                        assert_eq!(finish(row), free_at);
-                        assert_eq!(row.success, failing == 0);
-                        assert_eq!(row.code, if failing == 0 { "200" } else { "" });
-                        assert_eq!(
-                            row.message,
-                            format!(
-                                "Number of samples in transaction : {}, \
-                                 number of failing samples : {failing}",
-                                children.len()
-                            )
-                        );
-                        children.clear();
-                    }
+                            .take_while(inside)
+                            .map(|child| child.row)
+                            .collect()
+                    } else {
+                        placed[..at]
+                            .iter()
+                            .rev()
+                            .take_while(inside)
+                            .map(|child| child.row)
+                            .collect()
+                    };
+                    check_total(
+                        thread,
+                        one,
+                        &children,
+                        at + children.len() + 1 >= placed.len(),
+                    );
                 }
             }
 
@@ -563,7 +607,10 @@ fn clean_run_has_no_failure_and_level_times() {
         assert!(expected.incidents.is_empty());
         let script = script(&data.script);
         let rows = rows(&data.results);
-        assert!(rows.iter().all(|row| row.success && row.code == "200"));
+        // A controller whose thread stops before its first request has no code.
+        assert!(rows.iter().all(|row| {
+            row.success && (row.code == "200" || row.code.is_empty() && row.elapsed.is_zero())
+        }));
 
         let half = expected
             .run

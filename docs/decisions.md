@@ -86,6 +86,8 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | Undo puts back the parts each record replaced | It works the same for every change, also future ones |
 | Types from `ts-rs`, not OpenAPI | `openapi-typescript` breaks on TypeScript 7 |
 | proptest, not Hegel | Hegel is still in beta |
+| Parquet and aggregates come with detection, not with the parser | Detection reads them first, and DataFusion decides which Parquet version fits |
+| Credentials are removed inside the parser | No later code can store, log or show them |
 | Default linker, not Wild or mold | The gain is milliseconds |
 
 ## Process

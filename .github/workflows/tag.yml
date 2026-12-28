@@ -1,4 +1,4 @@
-# The tag set in docs/quality.md. The image, the smoke test and the 2 GB limit come with later tasks.
+# The tag set in docs/quality.md. The image and the smoke test come with later tasks.
 name: tag
 
 on:
@@ -29,3 +29,8 @@ jobs:
       - run: pnpm --dir web run build
       - run: rustup toolchain install
       - run: cargo build --release --locked
+      # Only measures for now. The first tag gives the limit: twice the time shown here.
+      - name: Parse a 2 GB JTL
+        run: |
+          cargo run --release --locked --package redthread-testgen -- --jtl-bytes 2000000000 --out "$RUNNER_TEMP/jtl"
+          cargo run --release --locked --package redthread-ingest --example parse -- "$RUNNER_TEMP/jtl/results.jtl"

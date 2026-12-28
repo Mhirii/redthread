@@ -1,0 +1,91 @@
+timeStamp,elapsed,label,responseCode,responseMessage,threadName,dataType,success,failureMessage,bytes,sentBytes,grpThreads,allThreads,URL,Latency,IdleTime,Connect
+1798411094491,30,GET /warm-up,200,OK,setUp - Warm up 1-1,text,true,,155,183,1,1,http://shop.example.test/warm-up,28,0,17
+1798411094544,442,Prepare,200,OK,TG_01 - Buyers 1-1,text,true,,0,0,1,1,null,0,0,0
+1798411094987,6,GET /login,200,OK,TG_01 - Buyers 1-1,text,true,,155,181,1,1,http://shop.example.test/login,6,0,1
+1798411095007,6,POST /login,200,OK,TG_01 - Buyers 1-1,text,true,,155,265,1,1,http://shop.example.test/login,6,0,0
+1798411094987,12,T10_Log in,200,"Number of samples in transaction : 2, number of failing samples : 0",TG_01 - Buyers 1-1,,true,,310,446,1,1,null,12,14,1
+1798411095014,5,GET /suggest?q=101,200,OK,TG_01 - Buyers 1-1,text,true,,155,189,1,1,http://shop.example.test/suggest?q=101,5,0,0
+1798411095020,5,GET /ping,200,OK,TG_01 - Buyers 1-1,text,true,,155,180,1,1,http://shop.example.test/ping,5,0,0
+1798411095013,10,T15_Search,200,"Number of samples in transaction : 2, number of failing samples : 0",TG_01 - Buyers 1-1,,true,,310,369,1,1,null,10,3,0
+1798411095026,5,GET /basket,200,OK,TG_01 - Buyers 1-1,text,true,,155,182,1,1,http://shop.example.test/basket,5,0,0
+1798411095032,4,T40_Fill basket,200,"Number of samples in transaction : 1, number of failing samples : 0",TG_01 - Buyers 1-1,,true,,155,266,1,1,null,0,0,0
+1798411095042,0,T21_Pay,200,"Number of samples in transaction : 1, number of failing samples : 0",,,true,,0,0,0,0,null,0,6,0
+1798411095048,1,Prepare,200,OK,TG_01 - Buyers 1-2,text,true,,0,0,2,2,null,0,0,0
+1798411095049,6,GET /login,200,OK,TG_01 - Buyers 1-2,text,true,,155,181,2,2,http://shop.example.test/login,6,0,1
+1798411095055,5,POST /login,200,OK,TG_01 - Buyers 1-2,text,true,,155,265,2,2,http://shop.example.test/login,5,0,0
+1798411095049,11,T10_Log in,200,"Number of samples in transaction : 2, number of failing samples : 0",TG_01 - Buyers 1-2,,true,,310,446,2,2,null,11,0,1
+1798411095060,6,GET /suggest?q=101,200,OK,TG_01 - Buyers 1-2,text,true,,155,189,2,2,http://shop.example.test/suggest?q=101,6,0,0
+1798411095037,28,T20_Order,200,"Number of samples in transaction : 4, number of failing samples : 0",TG_01 - Buyers 1-1,,true,,788,1081,2,2,null,0,1,0
+1798411095067,6,Item 101,200,OK,TG_01 - Buyers 1-1,text,true,,155,184,2,2,http://shop.example.test/item/101,5,0,0
+1798411095066,7,GET /ping,200,OK,TG_01 - Buyers 1-2,text,true,,155,180,2,2,http://shop.example.test/ping,6,0,0
+1798411095060,13,T15_Search,200,"Number of samples in transaction : 2, number of failing samples : 0",TG_01 - Buyers 1-2,,true,,310,369,2,2,null,12,0,0
+1798411095073,9,GET /basket,200,OK,TG_01 - Buyers 1-2,text,true,,155,182,2,2,http://shop.example.test/basket,9,0,0
+1798411095073,9,Item 101 details,200,OK,TG_01 - Buyers 1-1,text,true,,155,192,2,2,http://shop.example.test/item/101/details,9,0,0
+1798411095082,6,T40_Fill basket,200,"Number of samples in transaction : 1, number of failing samples : 0",TG_01 - Buyers 1-2,,true,,155,266,2,2,null,0,0,0
+1798411095082,6,Item 101,200,OK,TG_01 - Buyers 1-1,text,true,,155,190,2,2,http://shop.example.test/item/101/again,6,0,0
+1798411095090,9,GET /ping,200,OK,TG_01 - Buyers 1-1,text,true,,155,180,2,2,http://shop.example.test/ping,9,0,0
+1798411095094,0,T21_Pay,200,"Number of samples in transaction : 1, number of failing samples : 0",,,true,,0,0,0,0,null,0,6,0
+1798411095099,6,GET /ping,200,OK,TG_01 - Buyers 1-1,text,true,,155,180,2,2,http://shop.example.test/ping,6,0,0
+1798411095067,36,T30_Browse,200,"Number of samples in transaction : 5, number of failing samples : 0",TG_01 - Buyers 1-1,,true,,775,926,2,2,null,35,7,0
+1798411095111,5,Search,200,OK,TG_01 - Buyers 1-1,text,true,,155,182,2,2,http://shop.example.test/search,5,0,0
+1798411095088,29,T20_Order,200,"Number of samples in transaction : 4, number of failing samples : 0",TG_01 - Buyers 1-2,,true,,788,1081,2,2,null,0,0,0
+1798411095116,6,GET /ping,200,OK,TG_01 - Buyers 1-1,text,true,,155,180,2,2,http://shop.example.test/ping,6,0,0
+1798411095110,11,Search,200,"Number of samples in transaction : 2, number of failing samples : 0",TG_01 - Buyers 1-1,,true,,310,362,2,2,null,11,1,0
+1798411095118,5,Item 101,200,OK,TG_01 - Buyers 1-2,text,true,,155,184,2,2,http://shop.example.test/item/101,5,0,0
+1798411095122,6,Thread 1 of buyers,200,OK,TG_01 - Buyers 1-1,text,true,,155,178,2,2,http://shop.example.test/me,6,0,0
+1798411095123,6,Item 101 details,200,OK,TG_01 - Buyers 1-2,text,true,,155,192,2,2,http://shop.example.test/item/101/details,6,0,0
+1798411095128,5,Named by a script,200,OK,TG_01 - Buyers 1-1,text,true,,155,179,2,2,http://shop.example.test/any,5,0,0
+1798411095134,0,Prepare,200,OK,TG_01 - Buyers 1-1,text,true,,0,0,2,2,null,0,0,0
+1798411095129,6,Item 101,200,OK,TG_01 - Buyers 1-2,text,true,,155,190,2,2,http://shop.example.test/item/101/again,6,0,0
+1798411095134,5,GET /login,200,OK,TG_01 - Buyers 1-1,text,true,,155,181,2,2,http://shop.example.test/login,5,0,0
+1798411095135,5,GET /ping,200,OK,TG_01 - Buyers 1-2,text,true,,155,180,2,2,http://shop.example.test/ping,5,0,0
+1798411095139,6,POST /login,200,OK,TG_01 - Buyers 1-1,text,true,,155,265,2,2,http://shop.example.test/login,6,0,0
+1798411095134,11,T10_Log in,200,"Number of samples in transaction : 2, number of failing samples : 0",TG_01 - Buyers 1-1,,true,,310,446,2,2,null,11,0,0
+1798411095140,5,GET /ping,200,OK,TG_01 - Buyers 1-2,text,true,,155,180,2,2,http://shop.example.test/ping,5,0,0
+1798411095117,27,T30_Browse,200,"Number of samples in transaction : 5, number of failing samples : 0",TG_01 - Buyers 1-2,,true,,775,926,2,2,null,27,2,0
+1798411095145,6,GET /suggest?q=102,200,OK,TG_01 - Buyers 1-1,text,true,,155,189,2,2,http://shop.example.test/suggest?q=102,6,0,0
+1798411095146,5,Search,200,OK,TG_01 - Buyers 1-2,text,true,,155,182,2,2,http://shop.example.test/search,5,0,0
+1798411095151,6,GET /ping,200,OK,TG_01 - Buyers 1-1,text,true,,155,180,2,2,http://shop.example.test/ping,6,0,0
+1798411095145,12,T15_Search,200,"Number of samples in transaction : 2, number of failing samples : 0",TG_01 - Buyers 1-1,,true,,310,369,2,2,null,12,0,0
+1798411095151,6,GET /ping,200,OK,TG_01 - Buyers 1-2,text,true,,155,180,2,2,http://shop.example.test/ping,6,0,0
+1798411095146,11,Search,200,"Number of samples in transaction : 2, number of failing samples : 0",TG_01 - Buyers 1-2,,true,,310,362,2,2,null,11,0,0
+1798411095157,5,GET /basket,200,OK,TG_01 - Buyers 1-1,text,true,,155,182,2,2,http://shop.example.test/basket,5,0,0
+1798411095157,6,Thread 2 of buyers,200,OK,TG_01 - Buyers 1-2,text,true,,155,178,2,2,http://shop.example.test/me,6,0,0
+1798411095163,5,Named by a script,200,OK,TG_01 - Buyers 1-2,text,true,,155,179,2,2,http://shop.example.test/any,5,0,0
+1798411095163,5,T40_Fill basket,200,"Number of samples in transaction : 1, number of failing samples : 0",TG_01 - Buyers 1-1,,true,,155,266,2,2,null,0,0,0
+1798411095169,0,Prepare,200,OK,TG_01 - Buyers 1-2,text,true,,0,0,2,2,null,0,0,0
+1798411095169,6,GET /login,200,OK,TG_01 - Buyers 1-2,text,true,,155,181,2,2,http://shop.example.test/login,5,0,0
+1798411095174,0,T21_Pay,200,"Number of samples in transaction : 1, number of failing samples : 0",,,true,,0,0,0,0,null,0,6,0
+1798411095175,5,POST /login,200,OK,TG_01 - Buyers 1-2,text,true,,155,265,2,2,http://shop.example.test/login,5,0,0
+1798411095169,11,T10_Log in,200,"Number of samples in transaction : 2, number of failing samples : 0",TG_01 - Buyers 1-2,,true,,310,446,2,2,null,10,0,0
+1798411095180,6,GET /suggest?q=102,200,OK,TG_01 - Buyers 1-2,text,true,,155,189,2,2,http://shop.example.test/suggest?q=102,6,0,0
+1798411095186,5,GET /ping,200,OK,TG_01 - Buyers 1-2,text,true,,155,180,2,2,http://shop.example.test/ping,5,0,0
+1798411095180,11,T15_Search,200,"Number of samples in transaction : 2, number of failing samples : 0",TG_01 - Buyers 1-2,,true,,310,369,2,2,null,11,1,0
+1798411095168,27,T20_Order,200,"Number of samples in transaction : 4, number of failing samples : 0",TG_01 - Buyers 1-1,,true,,788,1081,2,2,null,0,1,0
+1798411095192,5,GET /basket,200,OK,TG_01 - Buyers 1-2,text,true,,155,182,2,2,http://shop.example.test/basket,5,0,0
+1798411095196,5,Item 102,200,OK,TG_01 - Buyers 1-1,text,true,,155,184,2,2,http://shop.example.test/item/102,5,0,0
+1798411095197,6,T40_Fill basket,200,"Number of samples in transaction : 1, number of failing samples : 0",TG_01 - Buyers 1-2,,true,,155,266,2,2,null,0,0,0
+1798411095202,5,Item 102 details,200,OK,TG_01 - Buyers 1-1,text,true,,155,192,2,2,http://shop.example.test/item/102/details,5,0,0
+1798411095207,6,Item 101,200,OK,TG_01 - Buyers 1-1,text,true,,155,190,2,2,http://shop.example.test/item/101/again,6,0,0
+1798411095209,0,T21_Pay,200,"Number of samples in transaction : 1, number of failing samples : 0",,,true,,0,0,0,0,null,0,5,0
+1798411095213,5,GET /ping,200,OK,TG_01 - Buyers 1-1,text,true,,155,180,2,2,http://shop.example.test/ping,5,0,0
+1798411095219,5,GET /ping,200,OK,TG_01 - Buyers 1-1,text,true,,155,180,2,2,http://shop.example.test/ping,5,0,0
+1798411095196,26,T30_Browse,200,"Number of samples in transaction : 5, number of failing samples : 0",TG_01 - Buyers 1-1,,true,,775,926,2,2,null,26,2,0
+1798411095225,5,Search,200,OK,TG_01 - Buyers 1-1,text,true,,155,182,2,2,http://shop.example.test/search,5,0,0
+1798411095203,28,T20_Order,200,"Number of samples in transaction : 4, number of failing samples : 0",TG_01 - Buyers 1-2,,true,,788,1081,2,2,null,0,0,0
+1798411095230,5,GET /ping,200,OK,TG_01 - Buyers 1-1,text,true,,155,180,2,2,http://shop.example.test/ping,5,0,0
+1798411095224,10,Search,200,"Number of samples in transaction : 2, number of failing samples : 0",TG_01 - Buyers 1-1,,true,,310,362,2,2,null,10,2,0
+1798411095231,6,Item 102,200,OK,TG_01 - Buyers 1-2,text,true,,155,184,2,2,http://shop.example.test/item/102,6,0,0
+1798411095236,5,Thread 1 of buyers,200,OK,TG_01 - Buyers 1-1,text,true,,155,178,2,2,http://shop.example.test/me,5,0,0
+1798411095237,5,Item 102 details,200,OK,TG_01 - Buyers 1-2,text,true,,155,192,2,2,http://shop.example.test/item/102/details,5,0,0
+1798411095241,6,Named by a script,200,OK,TG_01 - Buyers 1-1,text,true,,155,179,2,2,http://shop.example.test/any,6,0,0
+1798411095242,5,Item 101,200,OK,TG_01 - Buyers 1-2,text,true,,155,190,2,2,http://shop.example.test/item/101/again,5,0,0
+1798411095247,6,GET /ping,200,OK,TG_01 - Buyers 1-2,text,true,,155,180,1,1,http://shop.example.test/ping,6,0,0
+1798411095253,6,GET /ping,200,OK,TG_01 - Buyers 1-2,text,true,,155,180,1,1,http://shop.example.test/ping,6,0,0
+1798411095231,28,T30_Browse,200,"Number of samples in transaction : 5, number of failing samples : 0",TG_01 - Buyers 1-2,,true,,775,926,1,1,null,28,0,0
+1798411095259,5,Search,200,OK,TG_01 - Buyers 1-2,text,true,,155,182,1,1,http://shop.example.test/search,5,0,0
+1798411095265,5,GET /ping,200,OK,TG_01 - Buyers 1-2,text,true,,155,180,1,1,http://shop.example.test/ping,5,0,0
+1798411095259,10,Search,200,"Number of samples in transaction : 2, number of failing samples : 0",TG_01 - Buyers 1-2,,true,,310,362,1,1,null,10,1,0
+1798411095271,5,Thread 2 of buyers,200,OK,TG_01 - Buyers 1-2,text,true,,155,178,1,1,http://shop.example.test/me,5,0,0
+1798411095276,5,Named by a script,200,OK,TG_01 - Buyers 1-2,text,true,,155,179,1,1,http://shop.example.test/any,5,0,0
+1798411095283,6,GET /clean-up,200,OK,tearDown - Clean up 1-1,text,true,,155,184,1,1,http://shop.example.test/clean-up,6,0,1

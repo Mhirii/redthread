@@ -9,18 +9,23 @@ From uploaded files to incidents: ingest, SLAs, phases, detection, reconcile.
 - Keep the original files in storage.
 - Drop response bodies.
 - Extract the load model, assertions and script model ([script-model.md](script-model.md)) from the JMX.
-- Scrub credentials and tokens from the JMX before any agent can read it. Keep them out of logs too.
+- Scrub credentials and tokens from the JMX before any agent can read it. Keep them out of logs too. The parser does it before it returns anything, wherever a name looks like a password, token, secret or key. References such as `${token}` stay, because the script model needs them. A secret in free text under an innocent name can't be recognised, and neither can one in an SQL command such as `CREATE USER ann IDENTIFIED BY '...'`.
 
 **Messy files**
 
 Try hard first, then fail clearly.
 
-- Detect the format: CSV or XML, delimiter, header or none, timestamp format, encoding, compressed or not.
+- Detect the format: CSV or XML, delimiter, header or none, timestamp format, encoding, compressed or not. The encoding is UTF-8, UTF-16 or the one an XML file declares, and a CSV line that is none of them is read as Windows-1252. Compressed means gzip, or a ZIP holding exactly one file.
 - Without a header, work out the columns from their content and JMeter's default order.
 - Skip broken lines, such as a last line cut off by a crash. Count them and show the count.
+- A quote that never closes costs its own line, not the rest of the file. At the very end of a file it may be a message cut off by a crash, so the lines after it go with it.
+- Redirects and embedded resources, which JMeter writes next to their request, are counted but aren't rows of their own.
+- A time without a timezone is read in the one the user gives. Without one it is read as UTC, and marked as guessed.
+- Dates like 03/04 use the order that fits the first lines. If both fit, stop and ask.
 - If optional columns are missing, turn off only what needs them, and say what was turned off and which JMeter setting brings it back.
 - Time, elapsed, label and success are required. If one can't be worked out, stop.
-- Stop too if more than 1% of lines are broken, because the results would mislead. The user can choose to continue.
+- Stop too if more than 1% of lines are broken, because the results would mislead. The user can choose to continue. A last line cut off by a crash doesn't count towards the 1%.
+- Stop if a row stands for several requests, as with JMeter's statistical mode: percentiles would be wrong.
 - An error says what is wrong, on which line, and how to fix it. "Parsing failed" is not an error message.
 
 **Hostile files**
@@ -29,6 +34,8 @@ Anything uploaded or typed may be an attack.
 
 - The XML parser never loads external files or addresses, and has limits on depth and expansion.
 - Limits on file size, and on size after decompression.
+- A DOCTYPE is always refused, since JMeter never writes one.
+- Limits: 20 GB unpacked for a JTL and 50 MB for a JMX, 100 levels deep, 10 MB for one value or for one sample with everything inside it, 2 million elements in a JMX, 100,000 samples nested in one.
 - This is done in code, not by an AI scan. A scan would cost money, send potentially sensitive files to a model and still miss things.
 - Markdown never renders raw HTML, and links allow only http, https and mail. A strict content security policy blocks any script that slips through.
 - Uploaded files are served as downloads, never as pages. Images are re-encoded.

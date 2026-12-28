@@ -12,7 +12,7 @@ Login first, so nothing is ever built without it. Then the parser, then a check 
 |---|---|---|---|---|
 | 1 | Repo, CI and synthetic test data | P1 | - | done |
 | 2 | Login, sessions page, workspaces and permission checks | P1 | 1 | done |
-| 3 | JTL and JMX parsing: user actions, nesting, label matching | P1 | 1 | to do |
+| 3 | JTL and JMX parsing: user actions, nesting, label matching | P1 | 1 | in progress |
 | 4 | Script model: variables, dependencies, self-check | P1 | 3 | to do |
 | 5 | Reality check: `anonymize`, detection on real runs with text output only, and a Heimr trial | P1 | 4 | to do |
 | 6 | Upload and parse results view | P1 | 2, 3, 4 | in progress |
@@ -39,11 +39,12 @@ Login first, so nothing is ever built without it. Then the parser, then a check 
 
 Task 7 can run in parallel with 3 to 6. The phases below give the detail.
 
-**Moved out of task 2**, to the task that first needs them:
+**Moved out of tasks 2 and 3**, to the task that first needs them:
 
 | Task | Also brings |
 |---|---|
-| 6 | Projects, campaigns and runs, and roles on a project; the S3 client and its storage tests; the multi-replica test, for uploading and reading; a trace that follows a job through the queue; the check that migrations apply to the previous version |
+| 5 | Parquet, aggregates and the DataFusion memory limits; the load shape of plugin thread groups, if the real scripts have them |
+| 6 | Projects, campaigns and runs, and roles on a project; the S3 client and its storage tests; the multi-replica test, for uploading and reading; a trace that follows a job through the queue; the check that migrations apply to the previous version; the upload size limit, the import settings, included JMX files, keeping the originals in S3, and the parsing job with its span and metrics |
 | After 6 | The container image, production Compose, licences file, smoke test, and the local Grafana with its dashboard |
 | 8 | As its first pull request, which doesn't wait for tasks 6 and 7: the theme file, the typefaces, and the final look of the login and sessions pages with the components they need. Then the operator's text file, About page, automated contrast check. |
 | 9 | The part of the multi-replica test where two people edit one board |

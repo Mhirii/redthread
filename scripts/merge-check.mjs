@@ -1,6 +1,7 @@
-// Runs the fast and heavy sets, and posts the result on the pull request, tied to the commit.
+// Runs the fast and heavy sets and the benchmark, and posts the result on the pull request, tied to the commit.
 import { execFileSync } from "node:child_process";
 
+import { benchmark } from "./benchmark.mjs";
 import { cleanCommit, output, runChecks, stop } from "./run-checks.mjs";
 
 const commit = cleanCommit();
@@ -22,6 +23,7 @@ if (!pull) stop(`No open pull request for ${branch}.`);
 if (pull.headRefOid !== commit) stop(`${pull.url} isn't at ${commit}. Push first.`);
 
 const checks = await runChecks();
+const numbers = benchmark();
 if (cleanCommit() !== commit) stop("The commit changed during the checks. Run them again.");
 const passed = checks.every(({ result }) => result === "passed");
 const verdict = passed ? "passed" : "failed";
@@ -32,6 +34,8 @@ const body = [
   "| Check | Result | Time |",
   "|---|---|---|",
   ...checks.map(({ name, result, seconds }) => `| ${name} | ${result} | ${seconds ?? "-"} s |`),
+  "",
+  numbers,
   "",
   "A newer commit makes this result out of date.",
 ].join("\n");

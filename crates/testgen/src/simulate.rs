@@ -53,8 +53,13 @@ pub(crate) struct Row {
     pub start: Timestamp,
     pub elapsed: SignedDuration,
     pub idle: SignedDuration,
-    /// When JMeter would write the line.
     pub finish: Timestamp,
+    /// When JMeter writes the line. Requests under a parent sample are written with it.
+    pub written: Timestamp,
+    /// Names from the thread group down, joined by ` > `.
+    pub element: String,
+    /// Runs under a controller with "Generate parent sample".
+    pub under_parent: bool,
     pub label: String,
     pub code: &'static str,
     pub message: String,
@@ -77,7 +82,7 @@ pub(crate) struct Thread {
 }
 
 pub(crate) struct Run {
-    /// In the order the samples finish.
+    /// In the order JMeter writes them.
     pub rows: Vec<Row>,
     pub threads: Vec<Thread>,
 }
@@ -100,6 +105,7 @@ pub(crate) fn run(
             let stream = (group_index as u64) << 32 | u64::from(number);
             let mut worker = Worker {
                 group: group_index,
+                path: group.name.to_owned(),
                 number,
                 now: start,
                 end,
@@ -110,22 +116,24 @@ pub(crate) fn run(
                 rows: Vec::new(),
             };
             worker.run(group)?;
-            let last = worker.rows.last().map_or(end, |row| row.finish);
+            let last = worker.rows.iter().map(|row| row.finish).max();
             run.threads.push(Thread {
                 group: group_index,
                 start,
-                stop: end.max(last),
+                stop: last.map_or(end, |last| end.max(last)),
             });
             run.rows.append(&mut worker.rows);
         }
     }
-    // Stable, so a controller stays behind its last child.
-    run.rows.sort_by_key(|row| row.finish);
+    // Stable, so each thread's rows keep their order.
+    run.rows.sort_by_key(|row| row.written);
     Ok(run)
 }
 
 struct Worker<'a> {
     group: usize,
+    /// Names of the elements around the current one.
+    path: String,
     number: u32,
     now: Timestamp,
     end: Timestamp,
@@ -196,6 +204,9 @@ impl Worker<'_> {
             elapsed: SignedDuration::ZERO,
             idle: SignedDuration::ZERO,
             finish: start,
+            written: start,
+            element: format!("{} > {}", self.path, one.name),
+            under_parent: false,
             label,
             code: Status::Ok.code(),
             message: Status::Ok.message().to_owned(),
@@ -219,6 +230,7 @@ impl Worker<'_> {
         }
         self.now = start.checked_add(row.elapsed)?;
         row.finish = self.now;
+        row.written = self.now;
         Ok(Some(Some(row)))
     }
 
@@ -291,6 +303,10 @@ impl Worker<'_> {
         samplers: &[Sampler],
         iteration: u64,
     ) -> Result<bool, jiff::Error> {
+        let begin = self.now;
+        let outside = self.path.len();
+        self.path.push_str(" > ");
+        self.path.push_str(name);
         let mut children = Vec::new();
         let mut running = true;
         for one in samplers {
@@ -302,61 +318,134 @@ impl Worker<'_> {
                 }
             }
         }
-        let Some(summary) = self.summary(name, parent_sample, &children)? else {
-            return Ok(running);
+        let summary = if parent_sample {
+            Some(self.parent(name, begin, running, &children)?)
+        } else {
+            self.total(name, begin, running, &children)?
         };
-        if !parent_sample {
+        self.path.truncate(outside);
+        // A parent sample is written before the requests under it, any other total after them.
+        if parent_sample {
+            let written = summary.as_ref().map_or(self.now, |row| row.written);
+            self.rows.extend(summary);
+            self.rows.extend(children.into_iter().map(|row| Row {
+                written,
+                under_parent: true,
+                ..row
+            }));
+        } else {
             self.rows.append(&mut children);
+            self.rows.extend(summary);
         }
-        self.rows.push(summary);
         Ok(running)
     }
 
-    /// The controller's own row, or none when no child ran.
-    fn summary(
+    /// The row after the requests, or none when no request ran.
+    fn total(
         &self,
         name: &str,
-        parent_sample: bool,
+        begin: Timestamp,
+        complete: bool,
         children: &[Row],
     ) -> Result<Option<Row>, jiff::Error> {
-        let (Some(first), Some(last)) = (children.first(), children.last()) else {
+        let Some(last) = children.last() else {
             return Ok(None);
         };
-        let total = |of: fn(&Row) -> SignedDuration| {
-            children
-                .iter()
-                .map(of)
-                .fold(SignedDuration::ZERO, |sum, one| sum + one)
-        };
-        let elapsed = total(|row| row.elapsed);
-        let failing = children.iter().filter(|row| !row.success).count();
-        let code = match children.iter().find(|row| !row.success) {
-            None => Status::Ok.code(),
-            Some(child) if parent_sample => child.code,
-            Some(_) => "",
-        };
+        let elapsed = sum(children, |row| row.elapsed);
+        let failing = failing(children);
+        // JMeter also counts the request it was about to send when the thread had to stop.
+        let started = children.len() + usize::from(!complete);
         Ok(Some(Row {
-            start: first.start,
+            start: begin,
             elapsed,
             // Pauses between children are left out of `elapsed` and reported here.
-            idle: last.finish.duration_since(first.start) - elapsed,
+            idle: last.finish.duration_since(begin) - elapsed,
             finish: last.finish,
-            label: self.substitute(name),
-            code,
-            message: format!(
-                "Number of samples in transaction : {}, number of failing samples : {failing}",
-                children.len()
-            ),
+            written: self.written(complete, last),
+            code: if failing == 0 { Status::Ok.code() } else { "" },
+            message: summary_message(started, failing),
             success: failing == 0,
+            latency: sum(children, |row| row.latency),
+            connect: sum(children, |row| row.connect),
+            ..self.transaction_row(name, children)
+        }))
+    }
+
+    /// The row that "Generate parent sample" writes before the requests, even when none ran.
+    fn parent(
+        &self,
+        name: &str,
+        begin: Timestamp,
+        complete: bool,
+        children: &[Row],
+    ) -> Result<Row, jiff::Error> {
+        let row = self.transaction_row(name, children);
+        let Some(last) = children.last() else {
+            return Ok(Row {
+                start: begin,
+                finish: begin,
+                written: self.end.max(begin),
+                ..row
+            });
+        };
+        let failing = failing(children);
+        let whole = last.finish.duration_since(begin);
+        // Cut short, the controller never gets to take out the pauses and write its message.
+        let elapsed = if complete {
+            sum(children, |row| row.elapsed)
+        } else {
+            whole
+        };
+        let first_failing = children.iter().find(|row| !row.success);
+        Ok(Row {
+            start: begin,
+            elapsed,
+            idle: whole - elapsed,
+            finish: last.finish,
+            written: self.written(complete, last),
+            code: first_failing.map_or(Status::Ok.code(), |row| row.code),
+            message: if complete {
+                summary_message(children.len(), failing)
+            } else {
+                String::new()
+            },
+            success: failing == 0,
+            ..row
+        })
+    }
+
+    /// A thread that had to stop writes its last controller row when the test ends.
+    fn written(&self, complete: bool, last: &Row) -> Timestamp {
+        if complete {
+            last.finish
+        } else {
+            self.end.max(last.finish)
+        }
+    }
+
+    /// What every controller row has in common.
+    fn transaction_row(&self, name: &str, children: &[Row]) -> Row {
+        Row {
+            start: self.now,
+            elapsed: SignedDuration::ZERO,
+            idle: SignedDuration::ZERO,
+            finish: self.now,
+            written: self.now,
+            element: self.path.clone(),
+            under_parent: false,
+            label: self.substitute(name),
+            code: "",
+            message: String::new(),
+            success: true,
             data_type: "",
             bytes: children.iter().map(|row| row.bytes).sum(),
             sent_bytes: children.iter().map(|row| row.sent_bytes).sum(),
             url: None,
-            latency: total(|row| row.latency),
-            connect: total(|row| row.connect),
+            latency: SignedDuration::ZERO,
+            connect: SignedDuration::ZERO,
             group: self.group,
             thread: self.number,
-        }))
+        }
     }
 
     /// Replaces each known `${name}`.
@@ -367,4 +456,18 @@ impl Worker<'_> {
                 text.replace(&format!("${{{name}}}"), value)
             })
     }
+}
+
+fn sum(rows: &[Row], of: fn(&Row) -> SignedDuration) -> SignedDuration {
+    rows.iter()
+        .map(of)
+        .fold(SignedDuration::ZERO, |sum, one| sum + one)
+}
+
+fn failing(rows: &[Row]) -> usize {
+    rows.iter().filter(|row| !row.success).count()
+}
+
+fn summary_message(samples: usize, failing: usize) -> String {
+    format!("Number of samples in transaction : {samples}, number of failing samples : {failing}")
 }

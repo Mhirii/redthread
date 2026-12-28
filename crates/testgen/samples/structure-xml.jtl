@@ -1,0 +1,872 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testResults version="1.2">
+<httpSample t="32" it="0" lt="29" ct="20" ts="1798411094477" s="true" lb="GET /warm-up" rc="200" rm="OK" tn="setUp - Warm up 1-1" dt="text" by="155" sby="183" ng="1" na="1">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/warm-up</java.net.URL>
+</httpSample>
+<sample t="454" it="0" lt="0" ct="0" ts="1798411094540" s="true" lb="Prepare" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="0" sby="0" ng="1" na="1">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+</sample>
+<httpSample t="6" it="0" lt="6" ct="1" ts="1798411094995" s="true" lb="GET /login" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="181" ng="1" na="1">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <assertionResult>
+    <name>Is JSON</name>
+    <failure>false</failure>
+    <error>false</error>
+    <failureMessage></failureMessage>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/login</java.net.URL>
+</httpSample>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095016" s="true" lb="POST /login" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="265" ng="1" na="1">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <assertionResult>
+    <name>Is JSON</name>
+    <failure>false</failure>
+    <error>false</error>
+    <failureMessage></failureMessage>
+  </assertionResult>
+  <assertionResult>
+    <name>Logged in</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/login</java.net.URL>
+</httpSample>
+<sample t="12" it="16" lt="12" ct="1" ts="1798411094995" s="true" lb="T10_Log in" rc="200" rm="Number of samples in transaction : 2, number of failing samples : 0" tn="TG_01 - Buyers 1-1" dt="" by="310" sby="446" ng="1" na="1"/>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095023" s="true" lb="GET /suggest?q=101" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="189" ng="1" na="1">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/suggest?q=101</java.net.URL>
+</httpSample>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095029" s="true" lb="GET /ping" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="180" ng="1" na="1">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/ping</java.net.URL>
+</httpSample>
+<sample t="12" it="0" lt="12" ct="0" ts="1798411095023" s="true" lb="T15_Search" rc="200" rm="Number of samples in transaction : 2, number of failing samples : 0" tn="TG_01 - Buyers 1-1" dt="" by="310" sby="369" ng="1" na="1"/>
+<sample t="1" it="0" lt="0" ct="0" ts="1798411095040" s="true" lb="Prepare" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="0" sby="0" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+</sample>
+<httpSample t="5" it="0" lt="5" ct="0" ts="1798411095036" s="true" lb="GET /basket" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="182" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/basket</java.net.URL>
+</httpSample>
+<sample t="5" it="1" lt="0" ct="0" ts="1798411095041" s="true" lb="T40_Fill basket" rc="200" rm="Number of samples in transaction : 1, number of failing samples : 0" tn="TG_01 - Buyers 1-1" dt="" by="155" sby="266" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <httpSample t="5" it="0" lt="5" ct="0" ts="1798411095042" s="true" lb="POST /basket" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="266" ng="2" na="2">
+    <assertionResult>
+      <name>No error page</name>
+      <failure>false</failure>
+      <error>false</error>
+    </assertionResult>
+    <java.net.URL>http://shop.example.test/basket</java.net.URL>
+  </httpSample>
+</sample>
+<httpSample t="6" it="0" lt="6" ct="1" ts="1798411095041" s="true" lb="GET /login" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="181" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <assertionResult>
+    <name>Is JSON</name>
+    <failure>false</failure>
+    <error>false</error>
+    <failureMessage></failureMessage>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/login</java.net.URL>
+</httpSample>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095048" s="true" lb="POST /login" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="265" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <assertionResult>
+    <name>Is JSON</name>
+    <failure>false</failure>
+    <error>false</error>
+    <failureMessage></failureMessage>
+  </assertionResult>
+  <assertionResult>
+    <name>Logged in</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/login</java.net.URL>
+</httpSample>
+<sample t="12" it="2" lt="12" ct="1" ts="1798411095041" s="true" lb="T10_Log in" rc="200" rm="Number of samples in transaction : 2, number of failing samples : 0" tn="TG_01 - Buyers 1-2" dt="" by="310" sby="446" ng="2" na="2"/>
+<sample t="0" it="6" lt="0" ct="0" ts="1798411095054" s="true" lb="T21_Pay" rc="200" rm="Number of samples in transaction : 1, number of failing samples : 0" tn="" dt="" by="0" sby="0" ng="0" na="0"/>
+<httpSample t="5" it="0" lt="5" ct="0" ts="1798411095055" s="true" lb="GET /suggest?q=101" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="189" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/suggest?q=101</java.net.URL>
+</httpSample>
+<httpSample t="5" it="0" lt="5" ct="0" ts="1798411095061" s="true" lb="GET /ping" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="180" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/ping</java.net.URL>
+</httpSample>
+<sample t="10" it="1" lt="10" ct="0" ts="1798411095055" s="true" lb="T15_Search" rc="200" rm="Number of samples in transaction : 2, number of failing samples : 0" tn="TG_01 - Buyers 1-2" dt="" by="310" sby="369" ng="2" na="2"/>
+<httpSample t="9" it="0" lt="9" ct="0" ts="1798411095066" s="true" lb="GET /basket" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="182" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/basket</java.net.URL>
+</httpSample>
+<sample t="34" it="0" lt="0" ct="0" ts="1798411095048" s="true" lb="T20_Order" rc="200" rm="Number of samples in transaction : 4, number of failing samples : 0" tn="TG_01 - Buyers 1-1" dt="" by="788" sby="1081" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <httpSample t="6" it="0" lt="6" ct="0" ts="1798411095048" s="true" lb="GET /order/101" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="185" ng="2" na="2">
+    <assertionResult>
+      <name>No error page</name>
+      <failure>false</failure>
+      <error>false</error>
+    </assertionResult>
+    <java.net.URL>http://shop.example.test/order/101</java.net.URL>
+  </httpSample>
+  <httpSample t="6" it="0" lt="5" ct="0" ts="1798411095054" s="true" lb="POST /pay" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="263" ng="2" na="2">
+    <assertionResult>
+      <name>No error page</name>
+      <failure>false</failure>
+      <error>false</error>
+    </assertionResult>
+    <java.net.URL>http://shop.example.test/pay</java.net.URL>
+  </httpSample>
+  <sample t="6" it="0" lt="0" ct="0" ts="1798411095060" s="true" lb="T22_Confirm" rc="200" rm="Number of samples in transaction : 1, number of failing samples : 0" tn="TG_01 - Buyers 1-1" dt="" by="155" sby="267" ng="2" na="2">
+    <assertionResult>
+      <name>No error page</name>
+      <failure>false</failure>
+      <error>false</error>
+    </assertionResult>
+    <httpSample t="6" it="0" lt="6" ct="0" ts="1798411095060" s="true" lb="POST /confirm" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="267" ng="2" na="2">
+      <assertionResult>
+        <name>No error page</name>
+        <failure>false</failure>
+        <error>false</error>
+      </assertionResult>
+      <java.net.URL>http://shop.example.test/confirm</java.net.URL>
+    </httpSample>
+  </sample>
+  <httpSample t="16" it="0" lt="7" ct="0" ts="1798411095066" s="true" lb="GET /moved" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="323" sby="366" ng="2" na="2">
+    <assertionResult>
+      <name>No error page</name>
+      <failure>false</failure>
+      <error>false</error>
+    </assertionResult>
+    <httpSample t="7" it="0" lt="7" ct="0" ts="1798411095066" s="true" lb="GET /moved-0" rc="302" rm="Found" tn="TG_01 - Buyers 1-1" dt="text" by="168" sby="181" ng="2" na="2">
+      <java.net.URL>http://shop.example.test/moved</java.net.URL>
+    </httpSample>
+    <httpSample t="9" it="0" lt="9" ct="0" ts="1798411095073" s="true" lb="GET /moved-1" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="185" ng="2" na="2">
+      <java.net.URL>http://shop.example.test/new-place</java.net.URL>
+    </httpSample>
+    <java.net.URL>http://shop.example.test/new-place</java.net.URL>
+  </httpSample>
+</sample>
+<sample t="8" it="1" lt="0" ct="0" ts="1798411095075" s="true" lb="T40_Fill basket" rc="200" rm="Number of samples in transaction : 1, number of failing samples : 0" tn="TG_01 - Buyers 1-2" dt="" by="155" sby="266" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <httpSample t="8" it="0" lt="8" ct="0" ts="1798411095076" s="true" lb="POST /basket" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="266" ng="2" na="2">
+    <assertionResult>
+      <name>No error page</name>
+      <failure>false</failure>
+      <error>false</error>
+    </assertionResult>
+    <java.net.URL>http://shop.example.test/basket</java.net.URL>
+  </httpSample>
+</sample>
+<httpSample t="10" it="0" lt="10" ct="0" ts="1798411095083" s="true" lb="Item 101" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="184" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/item/101</java.net.URL>
+</httpSample>
+<sample t="0" it="6" lt="0" ct="0" ts="1798411095093" s="true" lb="T21_Pay" rc="200" rm="Number of samples in transaction : 1, number of failing samples : 0" tn="" dt="" by="0" sby="0" ng="0" na="0"/>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095093" s="true" lb="Item 101 details" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="192" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <assertionResult>
+    <name>Fast enough</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/item/101/details</java.net.URL>
+</httpSample>
+<httpSample t="5" it="0" lt="5" ct="0" ts="1798411095100" s="true" lb="Item 101" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="190" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/item/101/again</java.net.URL>
+</httpSample>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095105" s="true" lb="GET /ping" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="180" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/ping</java.net.URL>
+</httpSample>
+<sample t="32" it="1" lt="0" ct="0" ts="1798411095084" s="true" lb="T20_Order" rc="200" rm="Number of samples in transaction : 4, number of failing samples : 0" tn="TG_01 - Buyers 1-2" dt="" by="788" sby="1081" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <httpSample t="9" it="0" lt="9" ct="0" ts="1798411095084" s="true" lb="GET /order/101" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="185" ng="2" na="2">
+    <assertionResult>
+      <name>No error page</name>
+      <failure>false</failure>
+      <error>false</error>
+    </assertionResult>
+    <java.net.URL>http://shop.example.test/order/101</java.net.URL>
+  </httpSample>
+  <httpSample t="6" it="0" lt="6" ct="0" ts="1798411095093" s="true" lb="POST /pay" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="263" ng="2" na="2">
+    <assertionResult>
+      <name>No error page</name>
+      <failure>false</failure>
+      <error>false</error>
+    </assertionResult>
+    <java.net.URL>http://shop.example.test/pay</java.net.URL>
+  </httpSample>
+  <sample t="6" it="0" lt="0" ct="0" ts="1798411095099" s="true" lb="T22_Confirm" rc="200" rm="Number of samples in transaction : 1, number of failing samples : 0" tn="TG_01 - Buyers 1-2" dt="" by="155" sby="267" ng="2" na="2">
+    <assertionResult>
+      <name>No error page</name>
+      <failure>false</failure>
+      <error>false</error>
+    </assertionResult>
+    <httpSample t="6" it="0" lt="6" ct="0" ts="1798411095099" s="true" lb="POST /confirm" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="267" ng="2" na="2">
+      <assertionResult>
+        <name>No error page</name>
+        <failure>false</failure>
+        <error>false</error>
+      </assertionResult>
+      <java.net.URL>http://shop.example.test/confirm</java.net.URL>
+    </httpSample>
+  </sample>
+  <httpSample t="11" it="0" lt="6" ct="0" ts="1798411095105" s="true" lb="GET /moved" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="323" sby="366" ng="2" na="2">
+    <assertionResult>
+      <name>No error page</name>
+      <failure>false</failure>
+      <error>false</error>
+    </assertionResult>
+    <httpSample t="6" it="0" lt="6" ct="0" ts="1798411095105" s="true" lb="GET /moved-0" rc="302" rm="Found" tn="TG_01 - Buyers 1-2" dt="text" by="168" sby="181" ng="2" na="2">
+      <java.net.URL>http://shop.example.test/moved</java.net.URL>
+    </httpSample>
+    <httpSample t="5" it="0" lt="5" ct="0" ts="1798411095111" s="true" lb="GET /moved-1" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="185" ng="2" na="2">
+      <java.net.URL>http://shop.example.test/new-place</java.net.URL>
+    </httpSample>
+    <java.net.URL>http://shop.example.test/new-place</java.net.URL>
+  </httpSample>
+</sample>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095111" s="true" lb="GET /ping" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="180" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/ping</java.net.URL>
+</httpSample>
+<sample t="33" it="6" lt="33" ct="0" ts="1798411095083" s="true" lb="T30_Browse" rc="200" rm="Number of samples in transaction : 5, number of failing samples : 0" tn="TG_01 - Buyers 1-1" dt="" by="775" sby="926" ng="2" na="2"/>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095117" s="true" lb="Item 101" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="184" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/item/101</java.net.URL>
+</httpSample>
+<httpSample t="5" it="0" lt="5" ct="0" ts="1798411095123" s="true" lb="Search" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="182" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/search</java.net.URL>
+</httpSample>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095123" s="true" lb="Item 101 details" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="192" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <assertionResult>
+    <name>Fast enough</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/item/101/details</java.net.URL>
+</httpSample>
+<httpSample t="5" it="0" lt="5" ct="0" ts="1798411095129" s="true" lb="GET /ping" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="180" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/ping</java.net.URL>
+</httpSample>
+<sample t="10" it="2" lt="10" ct="0" ts="1798411095122" s="true" lb="Search" rc="200" rm="Number of samples in transaction : 2, number of failing samples : 0" tn="TG_01 - Buyers 1-1" dt="" by="310" sby="362" ng="2" na="2"/>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095129" s="true" lb="Item 101" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="190" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/item/101/again</java.net.URL>
+</httpSample>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095134" s="true" lb="Thread 1 of buyers" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="178" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/me</java.net.URL>
+</httpSample>
+<httpSample t="5" it="0" lt="5" ct="0" ts="1798411095135" s="true" lb="GET /ping" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="180" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/ping</java.net.URL>
+</httpSample>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095140" s="true" lb="Named by a script" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="179" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/any</java.net.URL>
+</httpSample>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095140" s="true" lb="GET /ping" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="180" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/ping</java.net.URL>
+</httpSample>
+<sample t="29" it="0" lt="29" ct="0" ts="1798411095117" s="true" lb="T30_Browse" rc="200" rm="Number of samples in transaction : 5, number of failing samples : 0" tn="TG_01 - Buyers 1-2" dt="" by="775" sby="926" ng="2" na="2"/>
+<sample t="0" it="0" lt="0" ct="0" ts="1798411095146" s="true" lb="Prepare" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="0" sby="0" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+</sample>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095146" s="true" lb="Search" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="182" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/search</java.net.URL>
+</httpSample>
+<httpSample t="5" it="0" lt="5" ct="0" ts="1798411095147" s="true" lb="GET /login" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="181" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <assertionResult>
+    <name>Is JSON</name>
+    <failure>false</failure>
+    <error>false</error>
+    <failureMessage></failureMessage>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/login</java.net.URL>
+</httpSample>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095152" s="true" lb="GET /ping" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="180" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/ping</java.net.URL>
+</httpSample>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095152" s="true" lb="POST /login" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="265" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <assertionResult>
+    <name>Is JSON</name>
+    <failure>false</failure>
+    <error>false</error>
+    <failureMessage></failureMessage>
+  </assertionResult>
+  <assertionResult>
+    <name>Logged in</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/login</java.net.URL>
+</httpSample>
+<sample t="12" it="0" lt="12" ct="0" ts="1798411095146" s="true" lb="Search" rc="200" rm="Number of samples in transaction : 2, number of failing samples : 0" tn="TG_01 - Buyers 1-2" dt="" by="310" sby="362" ng="2" na="2"/>
+<sample t="11" it="0" lt="11" ct="0" ts="1798411095147" s="true" lb="T10_Log in" rc="200" rm="Number of samples in transaction : 2, number of failing samples : 0" tn="TG_01 - Buyers 1-1" dt="" by="310" sby="446" ng="2" na="2"/>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095158" s="true" lb="Thread 2 of buyers" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="178" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/me</java.net.URL>
+</httpSample>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095158" s="true" lb="GET /suggest?q=102" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="189" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/suggest?q=102</java.net.URL>
+</httpSample>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095164" s="true" lb="Named by a script" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="179" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/any</java.net.URL>
+</httpSample>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095164" s="true" lb="GET /ping" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="180" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/ping</java.net.URL>
+</httpSample>
+<sample t="12" it="0" lt="12" ct="0" ts="1798411095158" s="true" lb="T15_Search" rc="200" rm="Number of samples in transaction : 2, number of failing samples : 0" tn="TG_01 - Buyers 1-1" dt="" by="310" sby="369" ng="2" na="2"/>
+<sample t="0" it="0" lt="0" ct="0" ts="1798411095170" s="true" lb="Prepare" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="0" sby="0" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+</sample>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095170" s="true" lb="GET /basket" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="182" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/basket</java.net.URL>
+</httpSample>
+<httpSample t="5" it="0" lt="5" ct="0" ts="1798411095171" s="true" lb="GET /login" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="181" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <assertionResult>
+    <name>Is JSON</name>
+    <failure>false</failure>
+    <error>false</error>
+    <failureMessage></failureMessage>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/login</java.net.URL>
+</httpSample>
+<sample t="6" it="0" lt="0" ct="0" ts="1798411095176" s="true" lb="T40_Fill basket" rc="200" rm="Number of samples in transaction : 1, number of failing samples : 0" tn="TG_01 - Buyers 1-1" dt="" by="155" sby="266" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <httpSample t="6" it="0" lt="6" ct="0" ts="1798411095176" s="true" lb="POST /basket" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="266" ng="2" na="2">
+    <assertionResult>
+      <name>No error page</name>
+      <failure>false</failure>
+      <error>false</error>
+    </assertionResult>
+    <java.net.URL>http://shop.example.test/basket</java.net.URL>
+  </httpSample>
+</sample>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095176" s="true" lb="POST /login" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="265" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <assertionResult>
+    <name>Is JSON</name>
+    <failure>false</failure>
+    <error>false</error>
+    <failureMessage></failureMessage>
+  </assertionResult>
+  <assertionResult>
+    <name>Logged in</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/login</java.net.URL>
+</httpSample>
+<sample t="11" it="0" lt="11" ct="0" ts="1798411095171" s="true" lb="T10_Log in" rc="200" rm="Number of samples in transaction : 2, number of failing samples : 0" tn="TG_01 - Buyers 1-2" dt="" by="310" sby="446" ng="2" na="2"/>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095182" s="true" lb="GET /suggest?q=102" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="189" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/suggest?q=102</java.net.URL>
+</httpSample>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095188" s="true" lb="GET /ping" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="180" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/ping</java.net.URL>
+</httpSample>
+<sample t="0" it="6" lt="0" ct="0" ts="1798411095188" s="true" lb="T21_Pay" rc="200" rm="Number of samples in transaction : 1, number of failing samples : 0" tn="" dt="" by="0" sby="0" ng="0" na="0"/>
+<sample t="12" it="0" lt="12" ct="0" ts="1798411095182" s="true" lb="T15_Search" rc="200" rm="Number of samples in transaction : 2, number of failing samples : 0" tn="TG_01 - Buyers 1-2" dt="" by="310" sby="369" ng="2" na="2"/>
+<httpSample t="5" it="0" lt="5" ct="0" ts="1798411095194" s="true" lb="GET /basket" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="182" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/basket</java.net.URL>
+</httpSample>
+<sample t="5" it="0" lt="0" ct="0" ts="1798411095200" s="true" lb="T40_Fill basket" rc="200" rm="Number of samples in transaction : 1, number of failing samples : 0" tn="TG_01 - Buyers 1-2" dt="" by="155" sby="266" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <httpSample t="5" it="0" lt="5" ct="0" ts="1798411095200" s="true" lb="POST /basket" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="266" ng="2" na="2">
+    <assertionResult>
+      <name>No error page</name>
+      <failure>false</failure>
+      <error>false</error>
+    </assertionResult>
+    <java.net.URL>http://shop.example.test/basket</java.net.URL>
+  </httpSample>
+</sample>
+<sample t="27" it="2" lt="0" ct="0" ts="1798411095182" s="true" lb="T20_Order" rc="200" rm="Number of samples in transaction : 4, number of failing samples : 0" tn="TG_01 - Buyers 1-1" dt="" by="788" sby="1081" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <httpSample t="6" it="0" lt="6" ct="0" ts="1798411095182" s="true" lb="GET /order/102" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="185" ng="2" na="2">
+    <assertionResult>
+      <name>No error page</name>
+      <failure>false</failure>
+      <error>false</error>
+    </assertionResult>
+    <java.net.URL>http://shop.example.test/order/102</java.net.URL>
+  </httpSample>
+  <httpSample t="5" it="0" lt="5" ct="0" ts="1798411095188" s="true" lb="POST /pay" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="263" ng="2" na="2">
+    <assertionResult>
+      <name>No error page</name>
+      <failure>false</failure>
+      <error>false</error>
+    </assertionResult>
+    <java.net.URL>http://shop.example.test/pay</java.net.URL>
+  </httpSample>
+  <sample t="5" it="1" lt="0" ct="0" ts="1798411095194" s="true" lb="T22_Confirm" rc="200" rm="Number of samples in transaction : 1, number of failing samples : 0" tn="TG_01 - Buyers 1-1" dt="" by="155" sby="267" ng="2" na="2">
+    <assertionResult>
+      <name>No error page</name>
+      <failure>false</failure>
+      <error>false</error>
+    </assertionResult>
+    <httpSample t="5" it="0" lt="5" ct="0" ts="1798411095194" s="true" lb="POST /confirm" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="267" ng="2" na="2">
+      <assertionResult>
+        <name>No error page</name>
+        <failure>false</failure>
+        <error>false</error>
+      </assertionResult>
+      <java.net.URL>http://shop.example.test/confirm</java.net.URL>
+    </httpSample>
+  </sample>
+  <httpSample t="11" it="0" lt="5" ct="0" ts="1798411095200" s="true" lb="GET /moved" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="323" sby="366" ng="2" na="2">
+    <assertionResult>
+      <name>No error page</name>
+      <failure>false</failure>
+      <error>false</error>
+    </assertionResult>
+    <httpSample t="5" it="0" lt="5" ct="0" ts="1798411095200" s="true" lb="GET /moved-0" rc="302" rm="Found" tn="TG_01 - Buyers 1-1" dt="text" by="168" sby="181" ng="2" na="2">
+      <java.net.URL>http://shop.example.test/moved</java.net.URL>
+    </httpSample>
+    <httpSample t="6" it="0" lt="6" ct="0" ts="1798411095205" s="true" lb="GET /moved-1" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="185" ng="2" na="2">
+      <java.net.URL>http://shop.example.test/new-place</java.net.URL>
+    </httpSample>
+    <java.net.URL>http://shop.example.test/new-place</java.net.URL>
+  </httpSample>
+</sample>
+<httpSample t="5" it="0" lt="5" ct="0" ts="1798411095212" s="true" lb="Item 102" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="184" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/item/102</java.net.URL>
+</httpSample>
+<sample t="0" it="6" lt="0" ct="0" ts="1798411095211" s="true" lb="T21_Pay" rc="200" rm="Number of samples in transaction : 1, number of failing samples : 0" tn="" dt="" by="0" sby="0" ng="0" na="0"/>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095217" s="true" lb="Item 102 details" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="192" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <assertionResult>
+    <name>Fast enough</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/item/102/details</java.net.URL>
+</httpSample>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095223" s="true" lb="Item 101" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="190" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/item/101/again</java.net.URL>
+</httpSample>
+<httpSample t="5" it="0" lt="5" ct="0" ts="1798411095229" s="true" lb="GET /ping" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="180" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/ping</java.net.URL>
+</httpSample>
+<sample t="28" it="0" lt="0" ct="0" ts="1798411095206" s="true" lb="T20_Order" rc="200" rm="Number of samples in transaction : 4, number of failing samples : 0" tn="TG_01 - Buyers 1-2" dt="" by="788" sby="1081" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <httpSample t="5" it="0" lt="5" ct="0" ts="1798411095206" s="true" lb="GET /order/102" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="185" ng="2" na="2">
+    <assertionResult>
+      <name>No error page</name>
+      <failure>false</failure>
+      <error>false</error>
+    </assertionResult>
+    <java.net.URL>http://shop.example.test/order/102</java.net.URL>
+  </httpSample>
+  <httpSample t="6" it="0" lt="6" ct="0" ts="1798411095211" s="true" lb="POST /pay" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="263" ng="2" na="2">
+    <assertionResult>
+      <name>No error page</name>
+      <failure>false</failure>
+      <error>false</error>
+    </assertionResult>
+    <java.net.URL>http://shop.example.test/pay</java.net.URL>
+  </httpSample>
+  <sample t="6" it="0" lt="0" ct="0" ts="1798411095217" s="true" lb="T22_Confirm" rc="200" rm="Number of samples in transaction : 1, number of failing samples : 0" tn="TG_01 - Buyers 1-2" dt="" by="155" sby="267" ng="2" na="2">
+    <assertionResult>
+      <name>No error page</name>
+      <failure>false</failure>
+      <error>false</error>
+    </assertionResult>
+    <httpSample t="6" it="0" lt="6" ct="0" ts="1798411095217" s="true" lb="POST /confirm" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="267" ng="2" na="2">
+      <assertionResult>
+        <name>No error page</name>
+        <failure>false</failure>
+        <error>false</error>
+      </assertionResult>
+      <java.net.URL>http://shop.example.test/confirm</java.net.URL>
+    </httpSample>
+  </sample>
+  <httpSample t="11" it="0" lt="6" ct="0" ts="1798411095223" s="true" lb="GET /moved" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="323" sby="366" ng="2" na="2">
+    <assertionResult>
+      <name>No error page</name>
+      <failure>false</failure>
+      <error>false</error>
+    </assertionResult>
+    <httpSample t="6" it="0" lt="6" ct="0" ts="1798411095223" s="true" lb="GET /moved-0" rc="302" rm="Found" tn="TG_01 - Buyers 1-2" dt="text" by="168" sby="181" ng="2" na="2">
+      <java.net.URL>http://shop.example.test/moved</java.net.URL>
+    </httpSample>
+    <httpSample t="5" it="0" lt="5" ct="0" ts="1798411095229" s="true" lb="GET /moved-1" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="185" ng="2" na="2">
+      <java.net.URL>http://shop.example.test/new-place</java.net.URL>
+    </httpSample>
+    <java.net.URL>http://shop.example.test/new-place</java.net.URL>
+  </httpSample>
+</sample>
+<httpSample t="4" it="0" lt="4" ct="0" ts="1798411095235" s="true" lb="GET /ping" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="180" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/ping</java.net.URL>
+</httpSample>
+<sample t="26" it="2" lt="26" ct="0" ts="1798411095212" s="true" lb="T30_Browse" rc="200" rm="Number of samples in transaction : 5, number of failing samples : 0" tn="TG_01 - Buyers 1-1" dt="" by="775" sby="926" ng="2" na="2"/>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095235" s="true" lb="Item 102" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="184" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/item/102</java.net.URL>
+</httpSample>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095240" s="true" lb="Search" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="182" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/search</java.net.URL>
+</httpSample>
+<httpSample t="5" it="0" lt="5" ct="0" ts="1798411095241" s="true" lb="Item 102 details" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="192" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <assertionResult>
+    <name>Fast enough</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/item/102/details</java.net.URL>
+</httpSample>
+<httpSample t="5" it="0" lt="5" ct="0" ts="1798411095246" s="true" lb="GET /ping" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="180" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/ping</java.net.URL>
+</httpSample>
+<sample t="11" it="0" lt="11" ct="0" ts="1798411095240" s="true" lb="Search" rc="200" rm="Number of samples in transaction : 2, number of failing samples : 0" tn="TG_01 - Buyers 1-1" dt="" by="310" sby="362" ng="2" na="2"/>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095246" s="true" lb="Item 101" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="190" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/item/101/again</java.net.URL>
+</httpSample>
+<httpSample t="5" it="0" lt="5" ct="0" ts="1798411095252" s="true" lb="Thread 1 of buyers" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="178" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/me</java.net.URL>
+</httpSample>
+<httpSample t="5" it="0" lt="5" ct="0" ts="1798411095252" s="true" lb="GET /ping" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="180" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/ping</java.net.URL>
+</httpSample>
+<httpSample t="5" it="0" lt="5" ct="0" ts="1798411095258" s="true" lb="Named by a script" rc="200" rm="OK" tn="TG_01 - Buyers 1-1" dt="text" by="155" sby="179" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/any</java.net.URL>
+</httpSample>
+<httpSample t="5" it="0" lt="5" ct="0" ts="1798411095258" s="true" lb="GET /ping" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="180" ng="2" na="2">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/ping</java.net.URL>
+</httpSample>
+<sample t="27" it="2" lt="27" ct="0" ts="1798411095235" s="true" lb="T30_Browse" rc="200" rm="Number of samples in transaction : 5, number of failing samples : 0" tn="TG_01 - Buyers 1-2" dt="" by="775" sby="926" ng="2" na="2"/>
+<httpSample t="5" it="0" lt="5" ct="0" ts="1798411095264" s="true" lb="Search" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="182" ng="1" na="1">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/search</java.net.URL>
+</httpSample>
+<httpSample t="5" it="0" lt="5" ct="0" ts="1798411095269" s="true" lb="GET /ping" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="180" ng="1" na="1">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/ping</java.net.URL>
+</httpSample>
+<sample t="10" it="0" lt="10" ct="0" ts="1798411095264" s="true" lb="Search" rc="200" rm="Number of samples in transaction : 2, number of failing samples : 0" tn="TG_01 - Buyers 1-2" dt="" by="310" sby="362" ng="1" na="1"/>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095274" s="true" lb="Thread 2 of buyers" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="178" ng="1" na="1">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/me</java.net.URL>
+</httpSample>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095280" s="true" lb="Named by a script" rc="200" rm="OK" tn="TG_01 - Buyers 1-2" dt="text" by="155" sby="179" ng="1" na="1">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/any</java.net.URL>
+</httpSample>
+<httpSample t="6" it="0" lt="6" ct="0" ts="1798411095288" s="true" lb="GET /clean-up" rc="200" rm="OK" tn="tearDown - Clean up 1-1" dt="text" by="155" sby="184" ng="1" na="1">
+  <assertionResult>
+    <name>No error page</name>
+    <failure>false</failure>
+    <error>false</error>
+  </assertionResult>
+  <java.net.URL>http://shop.example.test/clean-up</java.net.URL>
+</httpSample>
+
+</testResults>
