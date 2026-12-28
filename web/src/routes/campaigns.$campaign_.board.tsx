@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
-import { BOARD_PARTS, boardApi, boardQuery, followBoard } from "../api/boardApi";
+import { BOARD_PARTS, boardQuery, openBoard } from "../api/boardApi";
 import { BoardBackend } from "../board/backend";
 import { BoardPage } from "../board/BoardPage";
 import { text } from "../text/en";
@@ -37,14 +37,15 @@ function CampaignBoard({ campaign, onRetry }: Props) {
   const navigate = Route.useNavigate();
   const client = useQueryClient();
   const board = useQuery(boardQuery(campaign));
+  const [open] = useState(() => openBoard(campaign, client));
   const [error, setError] = useState<Error | null>(null);
   useEffect(() => {
     const end = new AbortController();
-    void followBoard(campaign, client, end.signal, setError);
+    void open.follow(end.signal, setError);
     return () => {
       end.abort();
     };
-  }, [campaign, client]);
+  }, [open]);
   if (!board.data) {
     if (!error) return <LoadingScreen now={text.board.loading} />;
     const what = { error, isFetching: false, refetch: onRetry };
@@ -53,7 +54,7 @@ function CampaignBoard({ campaign, onRetry }: Props) {
   return (
     <BoardBackend
       value={{
-        api: () => Promise.resolve(boardApi(campaign, client)),
+        api: () => Promise.resolve(open.api),
         key: boardQuery(campaign).queryKey,
         parts: BOARD_PARTS,
       }}

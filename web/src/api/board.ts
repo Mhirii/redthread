@@ -14,6 +14,7 @@ import type { RequestId } from "../generated/board/RequestId";
 import type { Timestamp } from "../generated/board/Timestamp";
 import type { UserId } from "../generated/board/UserId";
 import type { Project } from "../generated/Project";
+import type { InTheWay } from "../generated/InTheWay";
 import type { Run } from "../generated/Run";
 import type { Reading } from "./evidence";
 
@@ -35,9 +36,15 @@ export type CampaignBoard = {
 };
 
 /** Why something can't be taken back. */
-export type UndoRefusal = "nothing" | "public" | "changed";
+export type UndoRefusal = "nothing" | "public" | "changed" | "needed" | "hidden";
 /** `changed` holds what is different now, a card first. */
-export type Undone = { campaign: CampaignBoard; changed: string[] } | { refused: UndoRefusal };
+export type Undone =
+  | { campaign: CampaignBoard; changed: string[] }
+  | {
+      refused: UndoRefusal;
+      /** What stops it, if this person can see that. */
+      inTheWay?: InTheWay | null;
+    };
 
 /** Something the AI was asked to do. */
 export type Job = {

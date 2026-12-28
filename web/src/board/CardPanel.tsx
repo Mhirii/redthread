@@ -407,7 +407,6 @@ export function CardPanel({
               <p className="wrap-anywhere">{title}</p>
             ) : (
               <InPlace
-                key={`${title}-title`}
                 label={words.title}
                 value={title}
                 placeholder={words.noTitle}
@@ -423,7 +422,6 @@ export function CardPanel({
               <p className="wrap-anywhere">{body}</p>
             ) : (
               <InPlace
-                key={`${body}-text`}
                 lines
                 label={words.text}
                 value={body}
@@ -469,7 +467,6 @@ export function CardPanel({
           {parts.change ? <Decisions detail={detail} onDecide={decide} /> : null}
           {kind === "open_question" && !fixed ? (
             <Answer
-              key={detail.answer}
               answer={detail.answer}
               onSave={(answer) => {
                 act([{ type: "answer_question", id, text: answer }], words.question.saved);
@@ -512,7 +509,7 @@ export function CardPanel({
                   onConnect={parts.change ? onConnect : null}
                   onFiles={parts.files ? onFiles : null}
                   edit={
-                    parts.change
+                    parts.change && parts.files
                       ? {
                           // Both buttons go away once the file is checked.
                           onRight: (file) => {

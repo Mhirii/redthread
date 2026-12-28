@@ -148,10 +148,10 @@ Touches `web/src/api/`, `web/src/board/` (`backend.ts`, `useDrag.ts`), `web/src/
 
 Done when:
 
-- [ ] Two browsers on one board: a card added, moved, linked and confirmed in one shows in the other.
-- [ ] A colleague's change in the middle of a move loses nothing, by mouse and by keyboard.
-- [ ] A refused change goes away again, and a sentence says why.
-- [ ] Every action of the demo that needs no file or AI works here, by keyboard too, and survives a reload. The demo's tests still pass.
+- [x] Two browsers on one board: a card added, moved, linked and confirmed in one shows in the other.
+- [x] A colleague's change in the middle of a move loses nothing, by mouse and by keyboard.
+- [x] A refused change goes away again, and a sentence says why.
+- [x] Every action of the demo that needs no file or AI works here, by keyboard too, and survives a reload. The demo's tests still pass.
 
 ### 8. Discussion and history
 
@@ -389,5 +389,22 @@ One session: 1 to 9, then 10 to 12. Two sessions: the second takes 6 while the f
 - The opened card shows who can see it as a word, because it can't be changed yet.
 - A piece of evidence shows its name and its words, and not yet what is in its file.
 - The board tries again every 3 seconds while it isn't live.
+
+**7. The real board, to work on.** Checked on 2026-12-28. The tests are in `web/e2e/real-board.spec.mjs`.
+
+| Criterion | How it was shown |
+|---|---|
+| A card added, moved, linked and confirmed in one browser shows in the other | `two people work on one board`, with one login each |
+| A colleague's change in the middle of a move | `a colleague's change in the middle of a move loses nothing`, by mouse and by keyboard, and the same place after a reload |
+| A refused change goes away, with a sentence | `a change that is refused goes away again, and a line says why`. It shows until the answer comes. |
+| Every action without a file or an AI, by keyboard, after a reload | `the work on a board, by keyboard, is there after a reload` |
+
+**Decided for Ahmed** while building:
+
+- The changes of one person are sent one after the other. One that waits for a lost answer holds up those after it, because they can build on it.
+- A colleague's new text waits while a person is typing in the same field. What they save then replaces it, and the history says so.
+- A change whose answer is lost is sent once more after 3 seconds, with the same ID, so it is done once. If that fails too, it goes away and the line says that the server can't be reached.
+- The board goes to a new card as soon as it shows, on the demo too. Waiting for the server could close a card that was opened in the meantime.
+- Someone else's change in the way of an undo is named: "ana changed “…” since, so it stays."
 
 ## Noticed, not done

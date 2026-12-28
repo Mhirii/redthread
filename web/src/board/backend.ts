@@ -3,12 +3,14 @@ import { type QueryKey, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, use, useEffect, useEffectEvent, useRef } from "react";
 
 import type { BoardApi, CampaignBoard, Parts, Question, Undone, Work } from "../api/board";
+import type { Board } from "../generated/board/Board";
 import type { Op } from "../generated/board/Op";
+import type { InTheWay } from "../generated/InTheWay";
 import { fill, text } from "../text/en";
 import { WORK_LOOKS } from "../theme/times";
 import { whatWentWrong } from "../ui/Notice";
 import { toast } from "../ui/toast";
-import type { FileLook } from "./detail";
+import { type FileLook, nameOf } from "./detail";
 import { isWorking } from "./jobs";
 
 const { undo: UNDO, redo: REDO } = text.board;
@@ -45,6 +47,28 @@ async function attempt(work: () => Promise<void>): Promise<boolean> {
     say(whatWentWrong(error instanceof Error ? error : new Error(String(error))));
     return false;
   }
+}
+
+/** What stands in the way, as someone would call it. */
+function nameOfItem(board: Board, { kind, id }: InTheWay): string {
+  const { content } = board.nodes[id] ?? {};
+  if (kind === "node") return content?.title || content?.body || saved.items.node;
+  return (kind === "problem" && board.problems[id]?.name.text) || saved.items[kind];
+}
+
+function whyNot(
+  { refused, inTheWay }: Exclude<Undone, { campaign: CampaignBoard }>,
+  campaign: CampaignBoard | undefined,
+  back: boolean,
+): string {
+  if (refused === "nothing") return back ? saved.nothingToUndo : saved.nothingToRedo;
+  const by = inTheWay?.by;
+  if (campaign && by && (refused === "changed" || refused === "needed")) {
+    const who = by.type === "person" ? nameOf(campaign, by.user) : text.board.panel.history.ai;
+    const line = refused === "changed" ? saved.changedBy : saved.neededBy;
+    return fill(line, { who, item: nameOfItem(campaign.board, inTheWay) });
+  }
+  return saved.stays[refused];
 }
 
 export type Actions = {
@@ -97,9 +121,7 @@ export function useActions(): Actions {
             take(back ? "redo" : "undo");
           },
         });
-      } else if (done.refused === "public") say(saved.isPublic);
-      else if (done.refused === "changed") say(saved.changedSince);
-      else say(back ? saved.nothingToUndo : saved.nothingToRedo);
+      } else say(whyNot(done, client.getQueryData<CampaignBoard>(key), back));
     });
   };
   const sayDone = (message: string, canUndo: boolean) => {
@@ -138,7 +160,7 @@ export function useActions(): Actions {
           void client.invalidateQueries({ queryKey: [...key, "work"] });
           say(message);
           taken = true;
-        } else say(done.refused === "public" ? saved.isPublic : saved.nothingToUndo);
+        } else say(whyNot(done, client.getQueryData<CampaignBoard>(key), true));
       });
       return taken;
     },

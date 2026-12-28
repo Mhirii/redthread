@@ -173,6 +173,7 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 **The board of a campaign**
 
 - `/campaigns/{id}/board` follows the server: one stream brings the whole board and then every change, and writes both into TanStack Query. When it ends, an ordinary request renews the login or says what is wrong, and a new stream opens. While that fails, a line says that the board isn't live.
+- A person's own change shows at once, on top of what the stream brought, until the stream has it or the server refuses it. Accepting, undo and redo wait for the server.
 - What the server can't do yet has no button and no key. `Parts` in `web/src/api/board.ts` lists what a board has.
 
 **The demo boards**

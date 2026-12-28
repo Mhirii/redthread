@@ -8,6 +8,7 @@ import { Icon } from "../ui/Icon";
 import { PanelPart } from "../ui/SidePanel";
 import { Table } from "../ui/Table";
 import { takesFiles } from "./adding";
+import { useBackend } from "./backend";
 import { Clock } from "./Clock";
 import type { Detail, FileLook, Neighbour } from "./detail";
 import { EvidenceFile, FileSide } from "./EvidenceFile";
@@ -240,6 +241,7 @@ type Props = {
 
 export function PanelEvidence({ detail, shown, onShow, onOpen, onConnect, ...props }: Props) {
   const { onFiles, edit } = props;
+  const { parts } = useBackend();
   const { why, bars, failed, values, files, neighbours } = detail;
   const { kind, settle, ruledOut, answer, effort } = detail;
   const shows = [why, bars, settle, ruledOut, answer, effort].some(Boolean);
@@ -261,7 +263,9 @@ export function PanelEvidence({ detail, shown, onShow, onOpen, onConnect, ...pro
         </PanelPart>
       ) : null}
       {/* A question that can be answered shows it above. */}
-      <Facts detail={edit && kind === "open_question" ? { ...detail, answer: "" } : detail} />
+      <Facts
+        detail={parts.change && kind === "open_question" ? { ...detail, answer: "" } : detail}
+      />
       {files.length > 0 ? <Files files={files} shown={shown} onShow={onShow} edit={edit} /> : null}
       {onFiles && !detail.suggested && takesFiles(kind) ? (
         <div className="mb-6">

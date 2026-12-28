@@ -17,8 +17,9 @@ import type { Box, Point } from "./arrange";
 import { type Guide, landCard, landProblem } from "./landing";
 import type { Placed } from "./layout";
 
-/** `dropped`: it is where it landed and is being saved, since this version of the board. */
-export type Held = { dropped: number | null } & (
+/** `dropped`: it is where it landed and is being saved, since this version of the board. `walking`
+ *  is still on its way, by keyboard. */
+export type Held = { dropped: number | "walking" | null } & (
   | { type: "card"; id: string; from: Box; home: Home | null; guides: Guide[] }
   | { type: "problem"; id: string; from: Box; place: Place; guides: Guide[] }
 );
@@ -59,7 +60,8 @@ const isOnBoard = ({ card }: Placed["cards"][number]) => card.state !== "suggest
 export function useDrag({ placed, zoom, version, onCarry, onDrop }: Options) {
   const [last, setHeld] = useState<Held | null>(null);
   // Once the board has it, there is nothing left to hold.
-  const held = last && (last.dropped === null || last.dropped === version) ? last : null;
+  const isSaved = typeof last?.dropped === "number" && last.dropped !== version;
+  const held = isSaved ? null : last;
   const press = useRef<Press | null>(null);
   /** By keyboard. It is saved once, when Alt is let go. */
   const walked = useRef<{ id: string; from: Box; by: Point } | null>(null);
@@ -79,6 +81,12 @@ export function useDrag({ placed, zoom, version, onCarry, onDrop }: Options) {
   const letGo = () => {
     press.current = null;
     setHeld(null);
+  };
+  const save = async (landed: Held) => {
+    const saving = { ...landed, dropped: version };
+    setHeld(saving);
+    // The next one can be on its way already.
+    if (!(await onDrop(landed))) setHeld((now) => (now === saving ? null : now));
   };
   /** It moves back with what React draws, or it would jump for a frame. */
   const carried = useRef<Pick<Press, "cards" | "elements"> | null>(null);
@@ -120,8 +128,7 @@ export function useDrag({ placed, zoom, version, onCarry, onDrop }: Options) {
     setTimeout(() => {
       dragged.current = false;
     });
-    setHeld({ ...landed, dropped: version });
-    if (!(await onDrop(landed))) letGo();
+    await save(landed);
   });
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     if (event.key !== "Escape" || !held || !(press.current ?? walked.current)) return;
@@ -142,12 +149,13 @@ export function useDrag({ placed, zoom, version, onCarry, onDrop }: Options) {
     // It stops at the edge of the board's problems.
     if (!found && by.y !== 0) return;
     walked.current = { id, from, by: now };
-    if (found) setHeld({ type: "card", id, from, dropped: version, ...found });
+    if (found) setHeld({ type: "card", id, from, dropped: "walking", ...found });
   };
   const onKeyUp = useEffectEvent(async (event: KeyboardEvent) => {
     if (event.key !== "Alt" || !walked.current) return;
     walked.current = null;
-    if (held && !(await onDrop(held))) letGo();
+    if (!held) return;
+    await save(held);
   });
   useEffect(() => {
     const move = (event: globalThis.PointerEvent) => {

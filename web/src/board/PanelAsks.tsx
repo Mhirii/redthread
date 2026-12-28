@@ -14,11 +14,18 @@ const words = text.board.panel;
 /** Someone may know it, and then nobody has to look for it. */
 export function Answer({ answer, onSave }: { answer: string; onSave: (answer: string) => void }) {
   const { question } = words;
-  const [typed, setTyped] = useState(answer);
+  const [typed, setTyped] = useState<string | null>(null);
+  const [known, setKnown] = useState(answer);
+  if (known !== answer) {
+    setKnown(answer);
+    // Saved. Anything else is still being written, so a new answer from someone else waits.
+    if (typed?.trim() === answer) setTyped(null);
+  }
+  const shown = typed ?? answer;
   const [missing, setMissing] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const save = () => {
-    const given = typed.trim();
+    const given = shown.trim();
     if (given && given === answer) return;
     setMissing(!given);
     if (given) onSave(given);
@@ -37,7 +44,7 @@ export function Answer({ answer, onSave }: { answer: string; onSave: (answer: st
         label={answer ? question.given : question.yours}
         hint={question.hint}
         lines={2}
-        value={typed}
+        value={shown}
         error={missing ? question.missing : null}
         onChange={(event) => {
           setTyped(event.target.value);

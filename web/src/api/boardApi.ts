@@ -1,18 +1,23 @@
-/* The board of a campaign, from the server. One stream brings all of it, and then every change. */
+/* The board of a campaign, from the server. One stream brings all of it, and then every change.
+   What this person changes shows at once, on top of that. */
 import { type QueryClient, queryOptions, skipToken } from "@tanstack/react-query";
 
 import type { BoardNews } from "../generated/BoardNews";
 import type { WholeBoard } from "../generated/WholeBoard";
 import { LIVE_TRIES } from "../theme/times";
-import type { BoardApi, CampaignBoard, Parts } from "./board";
-import { ApiFailure } from "./client";
+import { apply, OutOfStep } from "../board/apply";
+import { newId } from "../board/ids";
+import type { Op } from "../generated/board/Op";
+import type { OpRecord } from "../generated/board/OpRecord";
+import type { BoardApi, CampaignBoard, Parts, Undone, UndoRefusal } from "./board";
+import { ApiFailure, type Failure } from "./client";
 import { api } from "./index";
 import { isHidden } from "./queries";
 
 /** What the server has so far. */
-export const BOARD_PARTS: Parts = { change: false, files: false, ai: false, talk: false };
+export const BOARD_PARTS: Parts = { change: true, files: false, ai: false, talk: false };
 
-/** Nothing asks for it. `followBoard` writes it. */
+/** Nothing asks for it. `openBoard` writes it. */
 export const boardQuery = (campaign: string) =>
   queryOptions<CampaignBoard>({
     queryKey: ["campaigns", campaign, "board"],
@@ -97,79 +102,217 @@ async function ask(campaign: string): Promise<string> {
   return id;
 }
 
-const rest = (signal: AbortSignal) =>
+const sleep = (time: number, signal?: AbortSignal) =>
   new Promise<void>((resolve) => {
     const end = () => {
       clearTimeout(timer);
-      signal.removeEventListener("abort", end);
+      signal?.removeEventListener("abort", end);
       resolve();
     };
-    const timer = setTimeout(end, LIVE_TRIES);
-    signal.addEventListener("abort", end);
+    const timer = setTimeout(end, time);
+    signal?.addEventListener("abort", end);
   });
-
-/** Keeps a board up to date until `signal`, and opens the stream again whenever it ends. `tell`
- *  hears why it can't, and null once it can. */
-export async function followBoard(
-  campaign: string,
-  client: QueryClient,
-  signal: AbortSignal,
-  tell: (error: Error | null) => void,
-): Promise<void> {
-  const { queryKey } = boardQuery(campaign);
-  const once = async () => {
-    try {
-      const me = await ask(campaign);
-      const opened = performance.now();
-      if (signal.aborted) return;
-      const came = await listen(campaign, signal, {
-        board: (page) => {
-          client.setQueryData(queryKey, whole(page, me));
-          tell(null);
-        },
-        changes: (news) => {
-          client.setQueryData(queryKey, (before) => before && withNews(before, news));
-        },
-      });
-      if (came && performance.now() - opened < LIVE_TRIES) {
-        // The login is just about to end, so a new stream would end at once too.
-        await rest(signal);
-      }
-      if (came || signal.aborted) return;
-      throw new ApiFailure("unreachable");
-    } catch (error) {
-      if (signal.aborted) return;
-      const why = error instanceof Error ? error : new Error(String(error));
-      tell(why);
-      if (isHidden(why)) client.removeQueries({ queryKey, exact: true });
-      await rest(signal);
-    }
-  };
-  // oxlint-disable-next-line no-await-in-loop -- one stream at a time
-  while (!signal.aborted) await once();
-}
 
 /** No button leads to these yet, since `BOARD_PARTS` leaves them out. */
 const notYet = () => Promise.reject(new ApiFailure("not_found"));
 
-export const boardApi = (campaign: string, client: QueryClient): BoardApi => ({
-  load: () => {
-    const board = client.getQueryData(boardQuery(campaign).queryKey);
-    return board ? Promise.resolve(board) : notYet();
-  },
-  change: notYet,
-  undo: notYet,
-  redo: notYet,
-  accept: notYet,
-  work: notYet,
-  ask: notYet,
-  stop: notYet,
-  takeBackReconcile: notYet,
-  connect: notYet,
-  read: notYet,
-  upload: notYet,
-  fillIn: notYet,
-  talk: notYet,
-  say: notYet,
-  history: notYet,
-});
+const UNDO_REFUSALS: Partial<Record<Failure, UndoRefusal>> = {
+  nothing_to_undo: "nothing",
+  public_now: "public",
+  changed_since: "changed",
+  needed_by: "needed",
+  hidden_in_the_way: "hidden",
+};
+
+/** Again after a lost answer. It is the same batch, so it is done once. */
+async function send<T>(request: () => Promise<T>): Promise<T> {
+  try {
+    return await request();
+  } catch (error) {
+    if (!(error instanceof ApiFailure) || error.code !== "unreachable") throw error;
+    await sleep(LIVE_TRIES);
+    return request();
+  }
+}
+
+/** What this person changed, until the stream has it or the server refuses it. */
+type Change = {
+  batch: string;
+  ops: readonly Op[];
+  at: number;
+  /** Where the server put it, once it said so. */
+  seq: number | null;
+};
+
+/** Leaves out one that no longer fits, because the server has the last word on it. */
+function onTop(campaign: CampaignBoard, change: Change): CampaignBoard {
+  let { board } = campaign;
+  try {
+    for (const op of change.ops) {
+      const record: OpRecord = {
+        format: 2,
+        campaign: "",
+        seq: board.seq + 1,
+        at: change.at,
+        actor: { type: "person", user: campaign.me },
+        batch: change.batch,
+        batch_kind: { type: "change" },
+        from_proposal: null,
+        op,
+      };
+      board = apply(board, record) ?? board;
+    }
+  } catch (error) {
+    if (error instanceof OutOfStep) return campaign;
+    throw error;
+  }
+  board = { ...board, links: merge(board.links, {}) };
+  return { ...campaign, board, canUndo: true, canRedo: false };
+}
+
+export type OpenBoard = {
+  api: BoardApi;
+  /** Keeps it up to date until `signal`, and opens the stream again whenever it ends. `tell` hears
+   *  why it can't, and null once it can. */
+  follow: (signal: AbortSignal, tell: (error: Error | null) => void) => Promise<void>;
+};
+
+export function openBoard(campaign: string, client: QueryClient): OpenBoard {
+  const { queryKey } = boardQuery(campaign);
+  /** As the stream last had it. */
+  let known: CampaignBoard | null = null;
+  let changes: readonly Change[] = [];
+  /** Those who wait for a position. */
+  const waiting = new Set<() => void>();
+
+  /** One after the other, also when the answer to one is lost. Each can build on the one before. */
+  let last: Promise<unknown> = Promise.resolve();
+  const inTurn = <T>(request: () => Promise<T>): Promise<T> => {
+    const mine = last.then(async () => send(request));
+    last = mine.catch(() => null);
+    return mine;
+  };
+
+  const show = () => {
+    if (!known) return;
+    const { seq } = known.board;
+    changes = changes.filter((change) => change.seq === null || change.seq > seq);
+    client.setQueryData(queryKey, changes.reduce(onTop, known));
+    for (const look of waiting) look();
+  };
+  const now = (): CampaignBoard => {
+    const board = client.getQueryData(queryKey);
+    if (!board) throw new ApiFailure("unreachable");
+    return board;
+  };
+  /** Until the stream is there, or for a moment if it isn't live. */
+  const reach = (seq: number) =>
+    new Promise<void>((resolve) => {
+      const end = () => {
+        clearTimeout(timer);
+        waiting.delete(look);
+        resolve();
+      };
+      const look = () => {
+        if ((known?.board.seq ?? 0) >= seq) end();
+      };
+      const timer = setTimeout(end, LIVE_TRIES);
+      waiting.add(look);
+      look();
+    });
+  const step = async (way: "undo" | "redo"): Promise<Undone> => {
+    const batch = newId();
+    const before = now().board;
+    try {
+      const { seq, changes: different } = await inTurn(async () => api.step(campaign, way, batch));
+      await reach(seq);
+      const changed = [different.nodes, different.links, different.problems].flatMap(Object.keys);
+      // One that was added is only on the board before.
+      const cards = changed.filter((id) => now().board.nodes[id] ?? before.nodes[id]);
+      return { campaign: now(), changed: [...new Set([...cards, ...changed])] };
+    } catch (error) {
+      const refused = error instanceof ApiFailure && UNDO_REFUSALS[error.code];
+      if (!refused) throw error;
+      return { refused, inTheWay: error.inTheWay };
+    }
+  };
+
+  const board: BoardApi = {
+    load: () => Promise.resolve().then(now),
+    change: async (ops) => {
+      const change: Change = { batch: newId(), ops, at: Date.now(), seq: null };
+      changes = [...changes, change];
+      show();
+      try {
+        const { batch } = change;
+        change.seq = (
+          await inTurn(async () => api.changeBoard(campaign, { batch, ops: [...ops] }))
+        ).seq;
+      } catch (error) {
+        changes = changes.filter((one) => one !== change);
+        show();
+        throw error;
+      }
+      show();
+      return now();
+    },
+    accept: async (proposals) => {
+      const body = { batch: newId(), accept: [...proposals] };
+      const { seq } = await inTurn(async () => api.changeBoard(campaign, body));
+      await reach(seq);
+      return now();
+    },
+    undo: async () => step("undo"),
+    redo: async () => step("redo"),
+    work: notYet,
+    ask: notYet,
+    stop: notYet,
+    takeBackReconcile: notYet,
+    connect: notYet,
+    read: notYet,
+    upload: notYet,
+    fillIn: notYet,
+    talk: notYet,
+    say: notYet,
+    history: notYet,
+  };
+
+  const follow: OpenBoard["follow"] = async (signal, tell) => {
+    const once = async () => {
+      try {
+        const me = await ask(campaign);
+        const opened = performance.now();
+        if (signal.aborted) return;
+        const came = await listen(campaign, signal, {
+          board: (page) => {
+            known = whole(page, me);
+            show();
+            tell(null);
+          },
+          changes: (news) => {
+            known = known && withNews(known, news);
+            show();
+          },
+        });
+        if (came && performance.now() - opened < LIVE_TRIES) {
+          // The login is just about to end, so a new stream would end at once too.
+          await sleep(LIVE_TRIES, signal);
+        }
+        if (came || signal.aborted) return;
+        throw new ApiFailure("unreachable");
+      } catch (error) {
+        if (signal.aborted) return;
+        const why = error instanceof Error ? error : new Error(String(error));
+        tell(why);
+        if (isHidden(why)) {
+          known = null;
+          client.removeQueries({ queryKey, exact: true });
+        }
+        await sleep(LIVE_TRIES, signal);
+      }
+    };
+    // oxlint-disable-next-line no-await-in-loop -- one stream at a time
+    while (!signal.aborted) await once();
+  };
+  return { api: board, follow };
+}

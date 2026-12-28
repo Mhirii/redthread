@@ -875,7 +875,7 @@ export function BoardScreen({
           <svg aria-hidden="true" className="pointer-events-none fixed inset-0 size-full on-board">
             <path ref={line} className="pull" />
           </svg>
-          {isEmpty ? <EmptyBoard /> : null}
+          {isEmpty ? <EmptyBoard canAdd={parts.change} /> : null}
           {live === false ? <NotLive /> : null}
           {linking ? (
             <LinkingBar

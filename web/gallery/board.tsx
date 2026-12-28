@@ -65,7 +65,7 @@ export function Said() {
   return (
     <div className="relative h-40">
       <NotLive />
-      <EmptyBoard />
+      <EmptyBoard canAdd />
     </div>
   );
 }

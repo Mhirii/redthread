@@ -1,11 +1,12 @@
 /* What a board says about itself, in one line over it. */
 import { text } from "../text/en";
 
-export function EmptyBoard() {
+export function EmptyBoard({ canAdd }: { canAdd: boolean }) {
   return (
-    <p className="pointer-events-none absolute inset-x-0 top-1/3 px-6 text-center text-lg on-board">
-      {text.board.empty}
-    </p>
+    <div className="pointer-events-none absolute inset-x-0 top-1/3 px-6 text-center text-lg on-board">
+      <p>{text.board.empty}</p>
+      {canAdd ? <p>{text.board.addFirst}</p> : null}
+    </div>
   );
 }
 

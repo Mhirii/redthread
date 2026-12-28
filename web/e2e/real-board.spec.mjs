@@ -1,4 +1,4 @@
-/* The board of a campaign, from the server. It can only be looked at so far. */
+/* The board of a campaign, from the server. */
 // oxlint-disable no-await-in-loop -- one thing after another, as a person does it
 import { randomUUID } from "node:crypto";
 import { createServer, request } from "node:http";
@@ -17,6 +17,8 @@ import {
 
 const words = text.board;
 const canvas = (page) => page.getByRole("application", { name: words.keys });
+const toasts = (page) => page.getByRole("region", { name: text.toasts });
+const fill = (line, values) => line.replaceAll(/\{(\w+)\}/g, (_, name) => values[name]);
 const card = (page, title) => page.locator(".react-flow .card").filter({ hasText: title });
 
 test.use({ viewport: { width: 1440, height: 900 }, contextOptions: { reducedMotion: "reduce" } });
@@ -58,6 +60,12 @@ const hypothesis = (id, home, run, title) => ({
   },
 });
 
+const symptom = (id, home, run, title) => {
+  const op = hypothesis(id, home, run, title);
+  op.content.kind = { type: "symptom", run, time: null, measured: null, consequences: [] };
+  return op;
+};
+
 /** The server, seen through something that can go away. */
 async function inBetween(target) {
   const { hostname, port } = new URL(target);
@@ -87,6 +95,31 @@ async function inBetween(target) {
     },
     comeBack: () => listen(at),
   };
+}
+
+/** Another person in the workspace of a campaign. */
+async function add(page, campaign, email, role) {
+  manage(["user", "add", email], `${password}\n`);
+  const found = await (await page.request.get(`/api/campaigns/${campaign}`)).json();
+  const { workspace } = await (await page.request.get(`/api/projects/${found.project}`)).json();
+  manage(["user", "set-role", email, workspace.name, role]);
+}
+
+/** By search, which leaves the keyboard on the card. */
+async function goTo(page, title) {
+  const search = page.getByRole("searchbox", { name: words.find });
+  await search.fill(title);
+  await search.press("Enter");
+  await expect(card(page, title)).toHaveAttribute("data-current", "true");
+  await canvas(page).press("Escape");
+}
+
+async function addByKey(page, title) {
+  await canvas(page).press("n");
+  await expect(page.getByLabel(words.adding.card.asks.hypothesis)).toBeFocused();
+  await page.keyboard.type(title);
+  await page.keyboard.press("Enter");
+  await expect(card(page, title)).toBeVisible();
 }
 
 test("a change shows on the open board", async ({ page, email }) => {
@@ -148,7 +181,82 @@ test("a board that lost its server is current again by itself", async ({
   }
 });
 
-test("what the board can't do yet is not there", async ({ page, email }) => {
+test("two people work on one board", async ({ page, email, browser }) => {
+  const { run, campaign, change } = await boardOf(page, email);
+  const [home, other, one] = [randomUUID(), randomUUID(), randomUUID()];
+  await change(
+    problem(home, "Slow checkout"),
+    problem(other, "Login fails"),
+    hypothesis(one, home, run, "The pool is too small"),
+    symptom(randomUUID(), home, run, "Checkout is slow"),
+  );
+  const colleague = `e2e-${randomUUID()}@example.com`;
+  await add(page, campaign, colleague, "edit");
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const theirs = await context.newPage();
+  await logIn(theirs, colleague);
+  await Promise.all([page, theirs].map((each) => each.goto(`/campaigns/${campaign}/board`)));
+  await expect(card(theirs, "The pool is too small")).toBeVisible();
+
+  // Added.
+  await card(page, "The pool is too small").waitFor();
+  await addByKey(page, "The index is missing");
+  await expect(theirs.getByText(fill(words.problem.ideasOpen, { count: 2 }))).toBeVisible();
+
+  // Connected, so it can't be connected that way again.
+  await goTo(page, "The index is missing");
+  await page.keyboard.press("c");
+  await page.keyboard.press("ArrowLeft");
+  await expect(card(page, "Checkout is slow")).toHaveAttribute("data-current", "true");
+  await page.keyboard.press("Enter");
+  const line = fill(words.connect.explains, {
+    from: "The index is missing",
+    to: "Checkout is slow",
+  });
+  await expect(toasts(page).getByText(line)).toBeVisible();
+  await goTo(theirs, "The index is missing");
+  await theirs.keyboard.press("c");
+  await expect(theirs.getByText(words.connect.cancel, { exact: true })).toBeVisible();
+  await expect(card(theirs, "Checkout is slow")).toHaveAttribute("data-faded", "true");
+  await theirs.keyboard.press("Escape");
+
+  // Confirmed.
+  await goTo(page, "The pool is too small");
+  await page.keyboard.press("Enter");
+  await button(page, words.panel.confirm).click();
+  await expect(card(theirs, "The pool is too small")).toHaveAttribute("data-state", "confirmed");
+  await page.keyboard.press("Escape");
+
+  // Moved to the other problem, while the colleague has it open.
+  await goTo(theirs, "The pool is too small");
+  await theirs.keyboard.press("Enter");
+  await goTo(page, "The pool is too small");
+  await page.keyboard.press("Enter");
+  await page.getByRole("combobox", { name: words.problem.part }).click();
+  await page.getByRole("option", { name: "Login fails" }).click();
+  await expect(theirs.getByRole("combobox", { name: words.problem.part })).toHaveText(
+    "Login fails",
+  );
+
+  // The colleague changed it since, so it isn't taken back, and the line says who did.
+  await theirs.keyboard.press("Escape");
+  await goTo(theirs, "The pool is too small");
+  await theirs.keyboard.press("Enter");
+  await theirs.getByRole("combobox", { name: words.problem.part }).click();
+  await theirs.getByRole("option", { name: "Slow checkout" }).click();
+  const part = page.getByRole("combobox", { name: words.problem.part });
+  await expect(part).toHaveText("Slow checkout");
+  await page.keyboard.press("Escape");
+  await canvas(page).press("ControlOrMeta+z");
+  const said = fill(words.panel.saved.changedBy, {
+    who: colleague,
+    item: "The pool is too small",
+  });
+  await expect(toasts(page).getByText(said)).toBeVisible();
+  await context.close();
+});
+
+test("a colleague's change in the middle of a move loses nothing", async ({ page, email }) => {
   const { run, campaign, change } = await boardOf(page, email);
   const [home, one, other] = [randomUUID(), randomUUID(), randomUUID()];
   await change(
@@ -156,36 +264,180 @@ test("what the board can't do yet is not there", async ({ page, email }) => {
     hypothesis(one, home, run, "The pool is too small"),
     hypothesis(other, home, run, "The index is missing"),
   );
-  const sent = [];
-  page.on("request", (one_) => {
-    if (one_.method() !== "GET") sent.push(one_.url());
-  });
   await page.goto(`/campaigns/${campaign}/board`);
-  await expect(card(page, "The pool is too small")).toBeVisible();
-  const { adding, reconcile, connect } = words;
-  for (const name of [words.undo, words.redo, adding.card.open, words.tidy.name]) {
-    await expect(button(page, name)).toHaveCount(0);
-  }
-  await expect(page.getByRole("button", { name: reconcile.upToDate })).toHaveCount(0);
-  await expect(page.locator(".link-dot, .problem-edit")).toHaveCount(0);
+  const title = "The pool is too small";
+  await goTo(page, title);
+  const place = async () => {
+    const box = await card(page, title).boundingBox();
+    const head = await page.getByRole("heading", { name: "Slow checkout" }).boundingBox();
+    return { x: Math.round(box.x - head.x), y: Math.round(box.y - head.y) };
+  };
+  const renamed = async (name) => {
+    await change({ type: "edit_node", id: other, title: name, body: null });
+    await expect(card(page, name)).toBeVisible();
+  };
+
+  // By mouse.
+  const before = await place();
+  const { x, y } = await card(page, title).boundingBox();
+  await page.mouse.move(x + 100, y + 30);
+  await page.mouse.down();
+  await page.mouse.move(x + 160, y + 30, { steps: 6 });
+  await renamed("The index is gone");
+  await expect(page.locator(".lands")).toBeVisible();
+  await page.mouse.move(x + 180, y + 30, { steps: 2 });
+  await page.mouse.up();
+  await expect(toasts(page).getByText(words.moved.card, { exact: true })).toBeVisible();
+  const moved = await place();
+  expect(moved.x).toBeGreaterThan(before.x);
 
   // By keyboard.
-  await canvas(page).focus();
+  await page.keyboard.down("Alt");
   await page.keyboard.press("ArrowRight");
-  for (const key of ["c", "n", "a", "d", "ControlOrMeta+z", "ControlOrMeta+Shift+z"]) {
-    await page.keyboard.press(key);
-  }
-  await page.keyboard.press("Alt+ArrowDown");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByText(connect.cancel, { exact: true })).toHaveCount(0);
+  await page.keyboard.press("ArrowRight");
+  await renamed("The index is back");
+  await page.keyboard.press("ArrowRight");
+  const saved = page.waitForResponse((reply) => reply.url().endsWith("/board/changes"));
+  await page.keyboard.up("Alt");
+  expect((await saved).status()).toBe(200);
+  await expect.poll(async () => (await place()).x).toBeGreaterThan(moved.x);
+  const last = await place();
 
-  // By mouse, by paste and by drop.
-  const box = await card(page, "The pool is too small").boundingBox();
-  await page.mouse.move(box.x + 100, box.y + 30);
-  await page.mouse.down();
-  await page.mouse.move(box.x + 300, box.y + 200, { steps: 4 });
-  await page.mouse.up();
-  await page.mouse.dblclick(1000, 700);
+  await page.reload();
+  await expect(card(page, title)).toBeVisible();
+  await expect.poll(place).toEqual(last);
+});
+
+test("a change that is refused goes away again, and a line says why", async ({ page, email }) => {
+  const { run, campaign, change } = await boardOf(page, email);
+  const [home, one] = [randomUUID(), randomUUID()];
+  await change(problem(home, "Slow checkout"), hypothesis(one, home, run, "The pool is too small"));
+  await page.goto(`/campaigns/${campaign}/board`);
+  await goTo(page, "The pool is too small");
+  await page.route("**/board/changes", async (route) => {
+    // It shows at once, before the server said anything.
+    await expect(card(page, "The index is missing")).toBeVisible();
+    await route.fulfill({ status: 422, json: { error: "wrong_home" } });
+  });
+  await page.keyboard.press("n");
+  await expect(page.getByLabel(words.adding.card.asks.hypothesis)).toBeFocused();
+  await page.keyboard.type("The index is missing");
+  await page.keyboard.press("Enter");
+  await expect(toasts(page).getByText(text.errors.wrong_home)).toBeVisible();
+  await expect(card(page, "The index is missing")).toHaveCount(0);
+  await expect(card(page, "The pool is too small")).toBeVisible();
+});
+
+test("a lost request keeps its place, and a colleague never replaces what is being typed", async ({
+  page,
+  email,
+}) => {
+  const { run, campaign, change } = await boardOf(page, email);
+  const [home, one] = [randomUUID(), randomUUID()];
+  await change(problem(home, "Slow checkout"), hypothesis(one, home, run, "The pool is too small"));
+  await page.goto(`/campaigns/${campaign}/board`);
+  await goTo(page, "The pool is too small");
+  await page.keyboard.press("Enter");
+  const opened = page.locator(".side-panel");
+  const title = opened.getByRole("textbox", { name: words.panel.title });
+
+  // The second one waits until the first is there, or the first would win.
+  await page.route("**/board/changes", async (route) => route.abort(), { times: 1 });
+  const saved = [];
+  page.on("requestfinished", (sent) => {
+    if (sent.url().endsWith("/board/changes")) saved.push(sent.postDataJSON().ops[0].title);
+  });
+  for (const name of ["The pool is full", "The pool is empty"]) {
+    await title.fill(name);
+    await title.press("Enter");
+  }
+  await expect.poll(() => saved).toEqual(["The pool is full", "The pool is empty"]);
+  await expect(title).toHaveValue("The pool is empty");
+
+  const body = opened.getByRole("textbox", { name: words.panel.text });
+  await body.fill("Half a sentence");
+  await change({ type: "edit_node", id: one, title: "The pool is gone", body: "All of it." });
+  await expect(title).toHaveValue("The pool is gone");
+  await expect(body).toHaveValue("Half a sentence");
+  await expect(body).toBeFocused();
+});
+
+test("the work on a board, by keyboard, is there after a reload", async ({ page, email }) => {
+  const { campaign } = await boardOf(page, email);
+  const { panel } = words;
+  const opened = page.locator(".side-panel");
+  const saved = (line) => expect(toasts(page).getByText(line, { exact: true })).toBeVisible();
+  await page.goto(`/campaigns/${campaign}/board`);
+  await expect(page.getByText(words.addFirst)).toBeVisible();
+  await addByKey(page, "The pool is too small");
+
+  // Written.
+  await goTo(page, "The pool is too small");
+  await page.keyboard.press("Enter");
+  const title = opened.getByRole("textbox", { name: panel.title });
+  await title.fill("The pool is full");
+  await title.press("Enter");
+  await saved(panel.saved.title);
+  const body = opened.getByRole("textbox", { name: panel.text });
+  await body.fill("Every request waits for one.");
+  await body.blur();
+  await saved(panel.saved.text);
+
+  // Ruled out, opened again, confirmed, taken back and done again.
+  await button(page, panel.ruleOut).press("Enter");
+  await page.keyboard.type("Too short to matter");
+  await page.keyboard.press("Enter");
+  await expect(card(page, "The pool is full")).toHaveAttribute("data-state", "ruled_out");
+  await button(page, panel.reopen).press("Enter");
+  await button(page, panel.confirm).press("Enter");
+  await expect(card(page, "The pool is full")).toHaveAttribute("data-state", "confirmed");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(card(page, "The pool is full")).toHaveAttribute("data-state", "open");
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect(card(page, "The pool is full")).toHaveAttribute("data-state", "confirmed");
+
+  // Shown to the client, after the question.
+  await opened.getByRole("combobox", { name: panel.level.label }).press("Enter");
+  await page.getByRole("option", { name: panel.level.client }).press("Enter");
+  await button(page, panel.publish.confirm).press("Enter");
+  await saved(panel.saved.public);
+  await expectAccessible(page);
+
+  // The problem is renamed, and a note is kept private.
+  await button(page, words.problem.change).press("Enter");
+  await page.getByLabel(words.problem.name, { exact: true }).fill("Checkout crawls");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { name: "Checkout crawls" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await button(page, words.adding.card.open).press("Enter");
+  await button(page, words.kinds.note).press("Enter");
+  await page.getByLabel(words.adding.card.asks.note, { exact: true }).fill("Ask about it");
+  await page.keyboard.press("Enter");
+  await expect(card(page, "Ask about it")).toHaveAttribute("aria-label", /Private\.$/);
+
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Checkout crawls" })).toBeVisible();
+  await goTo(page, "Ask about it");
+  await expect(card(page, "Ask about it")).toHaveAttribute("aria-label", /Private\.$/);
+  await goTo(page, "The pool is full");
+  await expect(card(page, "The pool is full")).toHaveAttribute("data-state", "confirmed");
+  await page.keyboard.press("Enter");
+  await expect(opened).toContainText("Every request waits for one.");
+  await expect(opened.getByRole("combobox", { name: panel.level.label })).toHaveText(
+    panel.level.client,
+  );
+});
+
+test("what the board can't do yet is not there", async ({ page, email }) => {
+  const { run, campaign, change } = await boardOf(page, email);
+  const [home, one] = [randomUUID(), randomUUID()];
+  await change(problem(home, "Slow checkout"), hypothesis(one, home, run, "The pool is too small"));
+  await page.goto(`/campaigns/${campaign}/board`);
+  await expect(card(page, "The pool is too small")).toBeVisible();
+  const { reconcile } = words;
+  await expect(page.getByRole("button", { name: reconcile.upToDate })).toHaveCount(0);
+
+  // By paste and by drop.
   await page.evaluate(() => {
     const data = new DataTransfer();
     data.items.add(new File(["x"], "gc.log", { type: "text/plain" }));
@@ -198,34 +450,24 @@ test("what the board can't do yet is not there", async ({ page, email }) => {
   });
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
-  // The opened card says everything and changes nothing.
   await card(page, "The pool is too small").click();
   const panel = page.locator(".side-panel");
   await expect(panel).toContainText("Every request waits for one.");
-  await expect(panel).toContainText(words.panel.level.internal);
-  await expect(panel.getByRole("tab")).toHaveCount(1);
-  await expect(panel.getByRole("button")).toHaveCount(1);
-  await expect(panel.locator("input, textarea, select, [role=combobox]")).toHaveCount(0);
+  await expect(panel.locator("input[type=file]")).toHaveCount(0);
   await expectAccessible(page);
 
   await page.keyboard.press("?");
   const keys = page.getByRole("dialog");
-  await expect(keys).toContainText(words.keysList.move);
-  for (const { undo, paste, connect: join, review } of [words.keysList]) {
-    for (const line of [undo, paste, join, review]) await expect(keys).not.toContainText(line);
+  await expect(keys).toContainText(words.keysList.undo);
+  for (const line of [words.keysList.paste, words.keysList.review]) {
+    await expect(keys).not.toContainText(line);
   }
-  expect(sent).toEqual([]);
 });
 
 test("someone who may only look doesn't get the board", async ({ page, email, browser }) => {
   const { campaign } = await boardOf(page, email);
   const viewer = `e2e-${randomUUID()}@example.com`;
-  manage(["user", "add", viewer], `${password}\n`);
-  const { workspace } = await (async () => {
-    const found = await (await page.request.get(`/api/campaigns/${campaign}`)).json();
-    return (await page.request.get(`/api/projects/${found.project}`)).json();
-  })();
-  manage(["user", "set-role", viewer, workspace.name, "view"]);
+  await add(page, campaign, viewer, "view");
   const context = await browser.newContext();
   const theirs = await context.newPage();
   await logIn(theirs, viewer);

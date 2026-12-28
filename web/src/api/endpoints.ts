@@ -1,5 +1,7 @@
 import type { Campaign } from "../generated/Campaign";
 import type { AnswerDependency } from "../generated/AnswerDependency";
+import type { ChangeBoard } from "../generated/ChangeBoard";
+import type { Changed } from "../generated/Changed";
 import type { ChangePassword } from "../generated/ChangePassword";
 import type { ChooseLabel } from "../generated/ChooseLabel";
 import type { DescribeRun } from "../generated/DescribeRun";
@@ -15,6 +17,8 @@ import type { RunFile } from "../generated/RunFile";
 import type { RunWithFiles } from "../generated/RunWithFiles";
 import type { ScriptResults } from "../generated/script/ScriptResults";
 import type { Session } from "../generated/Session";
+import type { StepOnBoard } from "../generated/StepOnBoard";
+import type { Stepped } from "../generated/Stepped";
 import type { Workspace } from "../generated/Workspace";
 import { type Client, read } from "./client";
 
@@ -72,6 +76,14 @@ export function createApi(client: Client) {
     finishUpload: (file: string) => client("POST", `/api/files/${of(file)}/complete`),
     changeFile: (file: string, body: FileSettings) =>
       client("PUT", `/api/files/${of(file)}/settings`, body),
+    changeBoard: async (campaign: string, body: ChangeBoard) =>
+      read<Changed>(await client("POST", `/api/campaigns/${of(campaign)}/board/changes`, body)),
+    step: async (campaign: string, way: "undo" | "redo", batch: string) =>
+      read<Stepped>(
+        await client("POST", `/api/campaigns/${of(campaign)}/board/${way}`, {
+          batch,
+        } satisfies StepOnBoard),
+      ),
     changePassword: (body: ChangePassword) => client("PUT", "/api/me/password", body),
   };
 }
