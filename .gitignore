@@ -5,6 +5,7 @@
 .env
 .env.*
 !.env.example
+/deploy/backup/
 
 # Build output
 /target/

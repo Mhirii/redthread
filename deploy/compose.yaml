@@ -1,0 +1,108 @@
+# Redthread with its database and file storage. The README says how to start it, and .env.example
+# which settings there are.
+name: redthread
+
+services:
+  redthread:
+    # Without a version, the image is built from this checkout.
+    image: ghcr.io/mhirii/redthread:${REDTHREAD_VERSION:-local}
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    command: all
+    restart: unless-stopped
+    # Requests and jobs get up to 30 seconds to finish, and then the last measurements are sent.
+    stop_grace_period: 45s
+    # Every line of this file is a setting of Redthread. Those below win over it.
+    env_file: ${REDTHREAD_SETTINGS:-.env}
+    environment:
+      API_HOST: 0.0.0.0
+      API_PORT: "8080"
+      DATABASE_URL: postgres://redthread:${POSTGRES_PASSWORD:?set it in the settings file}@postgres:5432/redthread
+      JWT_KEY: ${JWT_KEY:?set it in the settings file}
+      PUBLIC_URL: ${PUBLIC_URL:?set it in the settings file}
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://rustfs:9000}
+      S3_BUCKET: ${S3_BUCKET:-redthread}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set it in the settings file}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set it in the settings file}
+      # A proxy on this machine reaches Redthread through the gateway.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-${REDTHREAD_GATEWAY:-10.213.88.1}}
+    ports:
+      # Plain HTTP, so only for this machine. A proxy with HTTPS stands in front of it.
+      - "127.0.0.1:${REDTHREAD_PORT:-8080}:8080"
+    networks: [inside, outside]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      bucket:
+        condition: service_completed_successfully
+
+  postgres:
+    image: postgres:18.7-alpine3.25@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: redthread
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in the settings file}
+      POSTGRES_DB: redthread
+    volumes:
+      # Postgres 18 images keep their data in a versioned folder below this one.
+      - postgres-data:/var/lib/postgresql
+    networks: [inside]
+    healthcheck:
+      # Over TCP: the temporary server used during first setup only has a socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "redthread", "-d", "redthread"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Starts with another S3 service too, and stays empty then.
+  rustfs:
+    image: rustfs/rustfs:1.1.0@sha256:2b7ab5b97481d4670de29826b09999ec809ad94e1825cec39642023477742620
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY_ID:?set it in the settings file}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_ACCESS_KEY:?set it in the settings file}
+      RUSTFS_CONSOLE_ENABLE: "false"
+    volumes:
+      - rustfs-data:/data
+    networks: [inside]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Creates the bucket, and ends.
+  bucket:
+    image: rustfs/rc:v0.1.40@sha256:2efea3a709947d58b6d501aa62272dad09970de8225664875e7b3f733d558f43
+    restart: "no"
+    environment:
+      RC_CONFIG_DIR: /tmp/rc
+      ACCESS_KEY: ${S3_ACCESS_KEY_ID:?set it in the settings file}
+      SECRET_KEY: ${S3_SECRET_ACCESS_KEY:?set it in the settings file}
+      BUCKET: ${S3_BUCKET:-redthread}
+    # The keys may hold any character, so they can't be part of an address.
+    entrypoint: ["/bin/sh", "-euc"]
+    command:
+      - |
+        rc alias set rustfs http://rustfs:9000 "$$ACCESS_KEY" "$$SECRET_KEY"
+        rc mb --ignore-existing "rustfs/$$BUCKET"
+    networks: [inside]
+    depends_on:
+      rustfs:
+        condition: service_healthy
+
+networks:
+  # No way in or out, and no published port.
+  inside:
+    internal: true
+  # Fixed, because TRUSTED_PROXIES takes exact addresses.
+  outside:
+    ipam:
+      config:
+        - subnet: ${REDTHREAD_SUBNET:-10.213.88.0/28}
+          gateway: ${REDTHREAD_GATEWAY:-10.213.88.1}
+
+volumes:
+  postgres-data:
+  rustfs-data:

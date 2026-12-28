@@ -46,6 +46,7 @@ Redthread must be sellable with no licence to buy and no third-party logo or "ma
 - RustFS is the default in Compose: written in Rust, Apache 2.0, stable since version 1.0. Anyone can point Redthread at another S3-compatible service instead, with no code change.
 - It is young, and its beta versions had serious security holes. Use 1.0 or later, pin the version, keep it updated, replace the default credentials at install, and keep it on the internal Compose network with no published port.
 - The credentials come from the environment only, never from a flag. The bucket must exist already.
+- In Compose, a container with `rustfs/rc` creates the bucket at each start and ends. Redthread waits for it.
 - `object_store` stays behind our own small interface, `Objects`. The fast tests use one in memory, which passes the same test as the real ones.
 - Don't use features specific to one S3 server. The storage tests run against RustFS and SeaweedFS, in the [heavy set](quality.md#quality-gates), so swapping really works.
 
@@ -152,7 +153,7 @@ Built first, so no feature is written without it and patched later.
   - **Cleanup:** an hourly worker job deletes sessions that expired or were revoked longer ago than the retention period. The default is 90 days, set in config. Index the columns it filters on.
   - Users only see their own sessions. When someone leaves, resetting their password revokes all their sessions and keeps them out.
 - No open sign-up. In v0, people are managed with commands on the server: `workspace create`, `user add`, `user set-role` and `user reset-password`. `user set-role --project` gives a role on one project only. A page comes with role management.
-- **HTTPS** is handled by the operator's own proxy, whose address goes in config so that rate limits see the real client. Plain HTTP only works on `localhost`, unless a setting allows it. Cookies are `Secure` when the public address is HTTPS.
+- **HTTPS** is handled by the operator's own proxy, whose address goes in config so that rate limits see the real client. In Compose, the network has a fixed gateway, because that is what Redthread sees of a proxy on the same machine. Plain HTTP only works on `localhost`, unless a setting allows it. Cookies are `Secure` when the public address is HTTPS.
 - Password reset by email, SSO and two-factor wait.
 
 ## Workspace layout
