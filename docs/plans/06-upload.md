@@ -1,6 +1,6 @@
 # 6. Projects, campaigns, runs, upload and parse results
 
-Status: approved for pull request 1. Decisions 3, 8, 14 and part of 7 wait for Ahmed.
+Status: approved. Pull request 1 is merged. Pull request 2 is paused, see [where it stands](#pull-request-2-where-it-stands).
 
 ## Goal
 
@@ -28,7 +28,13 @@ Nine pull requests, built one after the other. **The first two can start now. Th
 
 The managing session approved these as recommended on the night of 28 December 2026, as Ahmed had asked it to decide while he slept. They are his to review: 1, 2, 4, 5, 6, 9, 10, 11, 12, 13, and in 7 only the new heavy checks in `scripts/check.mjs`.
 
-**Waiting for Ahmed himself,** because they are about licences and publishing: 3, 8, 14, and the rest of 7 (`tag.yml` and `deny.toml`). Until then, pull request 2 can only do what needs no `object_store`. 3, 7 and 14 change a written rule.
+**Decided for Ahmed later that night,** also by the managing session and also his to review:
+
+- **3:** `object_store`, behind our own interface. `deny.toml` gets one exception, for `webpki-root-certs` only, with its version and reason. No licence joins the general list, and `chrono` stays inside the library.
+- **7, the rest, 8 and 14:** as recommended. They belong to the row "After 6", so task 6 doesn't build them. Nobody makes a tag before Ahmed does.
+- **[The questions about undrawn pages](#for-ahmed):** as suggested there, built from the Casebook components that exist. Pull requests 6 to 8 have no drawing, so those are the pages to look at first.
+
+3, 7 and 14 change a written rule.
 
 | # | Question | Recommendation |
 |---|---|---|
@@ -430,6 +436,26 @@ Filled in per pull request.
 Twelve faults were planted by hand, one at a time, and the tests caught each: an old migration edited, a new column without a value, a migration that deletes rows, one that erases values, one that refuses two campaigns with the same name, a table without sample rows, a client learning the workspace, a viewer told 403 for a run, the lower role counting, the workspace shown to a guest, run numbers counted without a lock, and runs listed for a viewer. A correct migration that adds rows and a column passes.
 
 A code review and QA on the real program found no wrong access and no lost data. QA also updated a database of the version before this one, with three new servers starting at once while the old one kept running: everyone stayed logged in.
+
+### Pull request 2, where it stands
+
+On the local branch `upload-storage`, not pushed. Everything but the S3 client is written: tables, limits, kinds, parts, finishing, downloads, cleanup, five routes, two settings, and the tests in `tests/files.rs` against an S3 in memory. All 193 Rust tests passed before the branch moved onto the merged pull request 1. They haven't run since.
+
+Choices made while building, for review:
+
+- A server claims a part in Postgres before sending it to S3. Otherwise, two copies sent at once could leave S3 and Postgres with a different one, and the upload could never finish. A claim ends after 2 minutes, in case its server died.
+- A download is read in pieces of 8 MiB, so the interface needs no stream
+- `results.zip` and `.csv` are refused, because the name doesn't say what is inside. `results.jtl.zip` works.
+- If a server dies between starting an upload in S3 and saving its row, an empty upload stays in S3. The cleanup can't see it.
+
+Still to do:
+
+1. `just check` on the moved branch
+2. The faults planted by hand. The run was stopped before its results could be read. They cover the claim and its end, missing parts, finishing after a crash, the length of a part, the size limit, hidden abandoned files, the cleanup, the type of a download, and the 404 for viewers.
+3. `object_store` in place of `bins/redthread/src/objects.rs`, with the S3 settings and the exception in `deny.toml`
+4. The storage tests on RustFS and SeaweedFS, and "storage" in the heavy set
+5. Peak memory for 200 MB and 2 GB
+6. The docs listed for pull request 2, code review, QA, pull request
 
 ## Noticed, not done
 
