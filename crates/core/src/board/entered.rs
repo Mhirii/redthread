@@ -218,10 +218,9 @@ impl Op {
 }
 
 impl Problem {
-    /// Named, placed, checked or published by a person.
+    /// Named, placed or once checked by a person. What is published was checked too.
     fn is_a_persons(&self) -> bool {
-        let checked = self.verified.is_some() || self.visibility.is_public();
-        self.name.by == Filled::Person || self.place.is_some() || checked
+        self.name.by == Filled::Person || self.place.is_some() || self.was_checked
     }
 }
 
@@ -229,8 +228,7 @@ impl Node {
     fn is_a_persons(&self) -> bool {
         let maker = self.suggested_by.as_ref().unwrap_or(&self.added.by);
         let placed = self.home.is_some_and(|home| home.place.is_some());
-        let checked = self.verified.is_some() || self.visibility.is_public();
-        maker.is_person() || placed || checked || self.content.has_any()
+        maker.is_person() || placed || self.was_checked || self.content.has_any()
     }
 }
 
@@ -238,7 +236,7 @@ impl Link {
     fn is_a_persons(&self) -> bool {
         let maker = self.suggested_by.as_ref().unwrap_or(&self.added.by);
         let marks = [&self.content.side_by, &self.content.rationale_by];
-        maker.is_person() || self.visibility.is_public() || marks.contains(&&Filled::Person)
+        maker.is_person() || self.was_checked || marks.contains(&&Filled::Person)
     }
 }
 

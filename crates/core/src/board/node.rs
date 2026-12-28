@@ -20,6 +20,9 @@ pub struct Node {
     pub visibility: Visibility<NodeContent>,
     /// Of the content below.
     pub verified: Option<Verification>,
+    /// Whether a person ever checked it, as they do before publishing. An edit or an undo doesn't
+    /// clear this, and an AI or algorithm can't remove the item any more.
+    pub was_checked: bool,
     pub content: NodeContent,
     /// When the content last changed.
     pub content_seq: Seq,
@@ -306,6 +309,7 @@ mod tests {
             "home": {"problem": "00000000-0000-0000-0000-000000000003", "place": {"x": -4, "y": 8}},
             "visibility": {"level": "internal"},
             "verified": null,
+            "was_checked": false,
             "content": {
                 "title": "Checkout is slow",
                 "body": "",
@@ -343,6 +347,7 @@ mod tests {
             }),
             visibility: Visibility::Internal,
             verified: None,
+            was_checked: false,
             content: NodeContent {
                 title: "Checkout is slow".to_owned(),
                 body: String::new(),

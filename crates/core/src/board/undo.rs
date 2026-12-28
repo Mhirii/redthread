@@ -93,9 +93,9 @@ pub fn undo(
         later,
         dead: reversed(later),
     };
-    let alive = |record: &&OpRecord| !undo.dead.contains(&record.batch);
-    if (later.iter().filter(alive)).any(|record| record.batch_kind.reverses() == Some(first.batch))
-    {
+    // After a redo, only the redo can be undone: what this batch replaced may be out of date.
+    let reverses = |record: &OpRecord| record.batch_kind.reverses() == Some(first.batch);
+    if later.iter().any(reverses) {
         return Err(UndoError::AlreadyUndone);
     }
 

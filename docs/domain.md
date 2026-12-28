@@ -84,6 +84,8 @@ The AI gives this in the chat and files it as a request. The engineer publishes 
 - If someone changed the same part of an item since, undo stops and says who changed what, instead of overwriting them. The parts are its content with its check, its place, and its level, so a colleague moving a card doesn't stop you from undoing its title. If the item is hidden from you now, it doesn't say who.
 - It also stops when the board would no longer be valid, for example when someone linked to the card you are about to undo.
 - Making something public is not undoable this way, because someone may have read it. Ctrl+Z skips it, and the item has to be made internal on purpose. Undo never makes anything public: a public card that was removed comes back internal.
+- Undoing a check takes the check away, but the board still remembers that there was one, so an AI can't remove the item. Undoing an accepted link removes the link, and then there is nothing to remember.
+- After a redo, only the redo can be undone, not the first change again.
 - A suggestion leaves nothing to undo. You take it back by denying it. After an undone yes or no it waits again, except a yes to a publish request.
 
 ## Deleting a project
@@ -191,7 +193,7 @@ Everything they want to change is a suggestion, except this:
 | AI, for a person | Add a note, private unless it says otherwise. Make something less visible. Fill in a sentence, side or time that is still open. Write report text. Deny a suggestion, with the `approve` permission. | Only with the `approve` permission. It can then confirm a hypothesis or root cause, so that v0 works through MCP alone. Never one that publishes or that changes which results count. |
 | Algorithm | Add symptoms and the problems they go in. Update a symptom's measurements. Write report text. | Never |
 
-**Neither ever replaces or removes what a person entered,** whatever the permission: not a title, a text, a value, a decision, an answer, a place, a link or a report paragraph. Neither removes anything while it is public, or a card or problem a person checked. An AI can't change those checked ones either. An algorithm can still update a symptom's measurements, and then a person checks it again. For the rest, an AI suggests it and a person accepts.
+**Neither ever replaces or removes what a person entered,** whatever the permission: not a title, a text, a value, a decision, an answer, a place, a link or a report paragraph. Neither ever removes something a person once checked or published, whatever happened to it since: the board remembers it. Accepting a link counts as checking it. A link that the AI's user can't see still goes with its card, because a refusal would give it away. An AI can't change a checked card or problem either. An algorithm can still update a symptom's measurements, and then a person checks it again. For the rest, an AI suggests it and a person accepts.
 
 - The board remembers this per field. It follows who wrote the value, not who accepted it. A decision or an answer that a person accepted is theirs too.
 - Saving a value again is how a person confirms what an AI filled in. In a form with several values, only the ones they changed become theirs.

@@ -536,6 +536,55 @@ fn public_items(board: &Board) -> BTreeMap<ItemId, serde_json::Value> {
     problems.chain(nodes).chain(links).collect()
 }
 
+/// What says that a person checked it, or that they published it.
+fn checked_items(board: &Board) -> BTreeSet<ItemId> {
+    let problems = board.problems().values();
+    let problems = problems.filter(|it| it.verified.is_some());
+    let nodes = board.nodes().values().filter(|it| it.verified.is_some());
+    let links = board.links().values().filter(|it| it.verified.is_some());
+    (problems.map(|it| ItemId::Problem(it.id)))
+        .chain(nodes.map(|it| ItemId::Node(it.id)))
+        .chain(links.map(|it| ItemId::Link(it.id)))
+        .chain(public_items(board).into_keys())
+        .collect()
+}
+
+/// Links this user can't see go with their card, so they are left out.
+fn seen_items(board: &Board, user: Option<UserId>) -> BTreeSet<ItemId> {
+    fn open<T>(it: &Visibility<T>, user: Option<UserId>) -> bool {
+        !matches!(it, Visibility::Private { owner } if Some(*owner) != user)
+    }
+    let seen = |id: &NodeId| open(&board.nodes()[id].visibility, user);
+    let links = board.links().values();
+    let links = links.filter(|it| open(&it.visibility, user) && seen(&it.from) && seen(&it.to));
+    (board.problems().keys().map(|id| ItemId::Problem(*id)))
+        .chain(board.nodes().keys().map(|id| ItemId::Node(*id)))
+        .chain(links.map(|it| ItemId::Link(it.id)))
+        .collect()
+}
+
+/// Every item, and whether it remembers a check.
+fn remembered(board: &Board) -> BTreeMap<ItemId, bool> {
+    let problems = board.problems().values();
+    let nodes = board.nodes().values();
+    let links = board.links().values();
+    (problems.map(|it| (ItemId::Problem(it.id), it.was_checked)))
+        .chain(nodes.map(|it| (ItemId::Node(it.id), it.was_checked)))
+        .chain(links.map(|it| (ItemId::Link(it.id), it.was_checked)))
+        .collect()
+}
+
+/// The shape without that memory, which undo keeps.
+fn without_memory(board: &Board) -> serde_json::Value {
+    let mut shape = shape(board);
+    for kind in ["problems", "nodes", "links"] {
+        for item in shape[kind].as_object_mut().unwrap().values_mut() {
+            item.as_object_mut().unwrap().remove("was_checked").unwrap();
+        }
+    }
+    shape
+}
+
 fn check_rules(board: &Board) {
     let everyone =
         |id: NodeId| !matches!(board.nodes()[&id].visibility, Visibility::Private { .. });
@@ -703,10 +752,51 @@ proptest! {
                 Err(UndoError::Nothing) => assert!(records.iter().all(|it| it.before.is_empty())),
                 Err(error) => panic!("{error}: {records:?}"),
                 Ok(id) => {
-                    assert_eq!(shape(&undone.board), shape(&before.board));
+                    assert_eq!(without_memory(&undone.board), without_memory(&before.board));
+                    // A check is all it keeps.
+                    let mut kept = remembered(&before.board);
+                    for record in records {
+                        if let Op::Verify { item } = &record.op
+                            && let Some(was_checked) = kept.get_mut(item)
+                        {
+                            *was_checked = true;
+                        }
+                    }
+                    assert_eq!(remembered(&undone.board), kept);
                     undone.undo(user, id).unwrap();
                     assert_eq!(shape(&undone.board), shape(&after.board));
                 }
+            }
+        });
+    }
+
+    /// Follows what was checked by itself, without what the board remembers.
+    #[test]
+    fn an_ai_never_removes_what_a_person_ever_checked(steps in steps()) {
+        let mut checked = BTreeSet::new();
+        walk(&steps, |before, after| {
+            let Some(first) = after.log.get(before.log.len()) else { return };
+            let now = remembered(&after.board);
+            let user = first.actor.user();
+            if first.batch_kind == BatchKind::Change && !matches!(first.actor, Actor::Person { .. }) {
+                let seen = seen_items(&before.board, user);
+                for item in checked.intersection(&seen) {
+                    assert!(now.contains_key(item), "{item:?} is gone");
+                }
+            }
+            // It stays on the list while it is gone, because undo can bring it back. Only adding it
+            // makes a new one: a suggested link whose acceptance was undone can be accepted again.
+            for record in &after.log[before.log.len()..] {
+                match &record.op {
+                    Op::AddProblem { id, .. } => checked.remove(&ItemId::Problem(*id)),
+                    Op::AddNode { id, .. } => checked.remove(&ItemId::Node(*id)),
+                    Op::AddLink { id, .. } => checked.remove(&ItemId::Link(*id)),
+                    _ => false,
+                };
+            }
+            checked.extend(checked_items(&after.board));
+            for item in &checked {
+                assert_ne!(now.get(item), Some(&false), "{item:?} forgot its check");
             }
         });
     }

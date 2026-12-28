@@ -20,7 +20,12 @@ home: Home | null, visibility: Visibility<NodeContent>,
 /**
  * Of the content below.
  */
-verified: Verification | null, content: NodeContent, 
+verified: Verification | null, 
+/**
+ * Whether a person ever checked it, as they do before publishing. An edit or an undo doesn't
+ * clear this, and an AI or algorithm can't remove the item any more.
+ */
+was_checked: boolean, content: NodeContent, 
 /**
  * When the content last changed.
  */

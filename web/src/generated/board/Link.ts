@@ -16,7 +16,12 @@ suggested_by: Actor | null, from: NodeId, to: NodeId, visibility: Visibility<Lin
 /**
  * Of the content below.
  */
-verified: Verification | null, content: LinkContent, 
+verified: Verification | null, 
+/**
+ * Whether a person ever checked it, as they do before publishing. An edit or an undo doesn't
+ * clear this, and an AI or algorithm can't remove the item any more.
+ */
+was_checked: boolean, content: LinkContent, 
 /**
  * When the content last changed.
  */
