@@ -117,6 +117,7 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | What is normal comes from the best 5 minutes of the same step | An average of the whole step would hide a problem that lasts for half of it |
 | Two stretches are one incident when they share half of the shorter one | With any overlap, a chain of short ones would turn a whole run into one incident |
 | The numbers of the detector are in one file, each with a test on both sides | They come from simulated runs, so the check on real tests may change them |
+| The image is published in GitHub's registry, private like the repo | No other account, and only the tag workflow may write there |
 | Our own script for the licences file, not `cargo-about` | The build has everything it needs already, and compiling another tool takes minutes in each image |
 | Credentials are removed inside the parser | No later code can store, log or show them |
 | Default linker, not Wild or mold | The gain is milliseconds |

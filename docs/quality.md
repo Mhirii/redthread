@@ -105,7 +105,7 @@ A new push cancels the run still going for the same pull request. Changes to doc
 - Full release build
 - The 2 GB JTL parsing limit
 - Container image, built and published
-- Smoke test: start Compose, log in, upload a run
+- Smoke test: start Compose, log in, upload a run. The image is only published when it passes. By hand: `node scripts/smoke.mjs`, which builds the image first and removes everything it made.
 
 **Benchmarks**
 
