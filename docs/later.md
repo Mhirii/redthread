@@ -39,6 +39,12 @@ Known gaps left for later, one line each.
 
 ## Security
 
+## Installation
+
+- **The local dashboard** (`deploy/dev/grafana/redthread.json`): nobody has looked at it with real data yet. The open boxes of part 6 in `docs/plans/after-06-installation.md` say what to check, the names of the jobs in "Jobs" included.
+- **Licence of the Rust standard library** (`web/scripts/notices.mjs`): it ships in the binary, and no tool lists it, so the licences file leaves it out.
+- **Licences on another processor** (`web/scripts/notices.mjs`): the file always lists the packages for x86-64, also in an image built for ARM.
+
 ## Possibilities
 
 Found while checking how far the work is. None of this is planned or has to be done.

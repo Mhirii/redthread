@@ -37,7 +37,7 @@ Redthread must be sellable with no licence to buy and no third-party logo or "ma
 - React Flow shows a small link by default. Hide it with `proOptions={{ hideAttribution: true }}`; MIT allows that.
 - tldraw is ruled out, because commercial use needs a paid licence or a watermark.
 - Fonts, textures and icons follow the same rule: OFL, CC0 or made by us. Typefaces may also be Apache-2.0. No stock images with unclear terms.
-- MIT and Apache still require shipping their notices. Generate a third-party licences file at build time and link it from the About page.
+- MIT and Apache still require shipping their notices. `web/scripts/notices.mjs` makes one text file with all of them in each build, and the About page links to it. It takes the crates that `cargo tree` names for Linux on x86-64, the npm packages that ship, Tailwind's base styles and the typefaces, and what they carry inside. Macros and tools that only run while building are left out. A package without a licence file gets the standard text from `web/scripts/licences/`, and without one the build fails.
 - CI fails on any licence outside the allowed list, for Rust (cargo-deny) and npm packages alike.
 
 ## File storage
@@ -46,6 +46,7 @@ Redthread must be sellable with no licence to buy and no third-party logo or "ma
 - RustFS is the default in Compose: written in Rust, Apache 2.0, stable since version 1.0. Anyone can point Redthread at another S3-compatible service instead, with no code change.
 - It is young, and its beta versions had serious security holes. Use 1.0 or later, pin the version, keep it updated, replace the default credentials at install, and keep it on the internal Compose network with no published port.
 - The credentials come from the environment only, never from a flag. The bucket must exist already.
+- In Compose, a container with `rustfs/rc` creates the bucket at each start and ends. Redthread waits for it.
 - `object_store` stays behind our own small interface, `Objects`. The fast tests use one in memory, which passes the same test as the real ones.
 - Don't use features specific to one S3 server. The storage tests run against RustFS and SeaweedFS, in the [heavy set](quality.md#quality-gates), so swapping really works.
 
@@ -109,7 +110,7 @@ Add a cache server only if live multiplayer ever outgrows Postgres. If so, use V
 From the first endpoint, with OpenTelemetry for all three signals.
 
 - **Traces:** one trace from the upload request through the queue to the end of the job, across replicas. Spans for parsing stages, queries, S3 and MCP calls.
-- **Metrics:** request rate, errors and duration per route; queue length and job time; lines parsed per second; DataFusion memory; live connections; MCP calls per tool; proposals accepted against denied, which shows how good the detection is.
+- **Metrics:** request rate, errors and duration per route; queue length and job time; lines parsed per second; DataFusion memory; live connections; MCP calls per tool; proposals accepted against denied, which shows how good the detection is. Durations are counted in steps from 5 ms to 5 minutes, and lines per second from 10,000 to 10 million.
 - **Logs:** structured JSON with the trace ID.
 - **Never in any of them:** file contents, labels, URLs from a JTL, note text, tokens or emails. IDs only.
 - Exported over OTLP to wherever the operator chooses, Grafana included. Off until configured, and nothing is ever sent to us.
@@ -152,7 +153,7 @@ Built first, so no feature is written without it and patched later.
   - **Cleanup:** an hourly worker job deletes sessions that expired or were revoked longer ago than the retention period. The default is 90 days, set in config. Index the columns it filters on.
   - Users only see their own sessions. When someone leaves, resetting their password revokes all their sessions and keeps them out.
 - No open sign-up. In v0, people are managed with commands on the server: `workspace create`, `user add`, `user set-role` and `user reset-password`. `user set-role --project` gives a role on one project only. A page comes with role management.
-- **HTTPS** is handled by the operator's own proxy, whose address goes in config so that rate limits see the real client. Plain HTTP only works on `localhost`, unless a setting allows it. Cookies are `Secure` when the public address is HTTPS.
+- **HTTPS** is handled by the operator's own proxy, whose address goes in config so that rate limits see the real client. In Compose, the network has a fixed gateway, because that is what Redthread sees of a proxy on the same machine. Plain HTTP only works on `localhost`, unless a setting allows it. Cookies are `Secure` when the public address is HTTPS.
 - Password reset by email, SSO and two-factor wait.
 
 ## Workspace layout

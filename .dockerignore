@@ -1,0 +1,11 @@
+# What never reaches a layer of the image: real files, secrets, and what each machine builds itself.
+**/local-data
+**/.git
+**/.dev
+**/.env*
+deploy/backup
+**/target
+**/node_modules
+web/dist
+# Other checkouts, with files of their own.
+.claude

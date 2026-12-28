@@ -1,3 +1,5 @@
+import licences from "virtual:licences";
+
 import { fill, text } from "../text/en";
 import bodoni from "../theme/fonts/BodoniModa-LICENSE.txt?raw";
 import geist from "../theme/fonts/Geist-LICENSE.txt?raw";
@@ -42,6 +44,17 @@ export function AboutPage() {
             />
           ))}
         </List>
+      </section>
+      <section className={`flex flex-col gap-4 ${boxLook}`}>
+        <h2 className="title text-xl">{words.packages}</h2>
+        <a
+          href={licences}
+          // Or Safari's Tab key skips it.
+          tabIndex={0}
+          className="w-fit rounded-s font-medium underline decoration-border-control underline-offset-3 hover:decoration-current"
+        >
+          {words.packageLicences}
+        </a>
       </section>
       <BoardLink to="/">{words.back}</BoardLink>
     </main>

@@ -8,3 +8,9 @@ declare module "virtual:physics" {
   const address: string;
   export default address;
 }
+
+/** The address of the licences file, from scripts/notices.mjs. */
+declare module "virtual:licences" {
+  const address: string;
+  export default address;
+}

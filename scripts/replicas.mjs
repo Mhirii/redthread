@@ -4,7 +4,7 @@
 // change one board through both servers, one of which is stopped on the way.
 import { execFileSync, spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
-import { mkdtempSync, openAsBlob, statSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { createServer, request } from "node:http";
 import { tmpdir } from "node:os";
@@ -13,6 +13,7 @@ import { createInterface } from "node:readline";
 import { isDeepStrictEqual } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { Client } from "./client.mjs";
 import { binaryPath, buildBinary } from "./dev/binary.mjs";
 import { postgres, s3 } from "./dev/config.mjs";
 import { ensureContainers } from "./dev/docker.mjs";
@@ -22,7 +23,6 @@ import { createBucket, deleteBucket, listKeys } from "./dev/s3.mjs";
 const root = path.resolve(import.meta.dirname, "..");
 /** Enough for a few seconds of reading. */
 const BYTES = 150_000_000;
-const SETTINGS = { timezone: null, date_order: null, row_time: "start", accept_broken: false };
 
 const id = randomBytes(6).toString("hex");
 const database = `redthread_replicas_${id}`;
@@ -86,21 +86,6 @@ async function start(mode, message) {
 
 const run = (args, input = "") =>
   execFileSync(binaryPath(root), args, { env, input, stdio: "pipe" });
-
-let cookies = "";
-async function call(method, route, body) {
-  const raw = body instanceof Blob;
-  const type = raw ? {} : { "content-type": "application/json" };
-  const reply = await fetch(url + route, {
-    method,
-    headers: { origin: url, "x-redthread": "1", cookie: cookies, ...type },
-    body: raw ? body : body && JSON.stringify(body),
-  });
-  const set = reply.headers.getSetCookie();
-  if (set.length > 0) cookies = set.map((cookie) => cookie.split(";")[0]).join("; ");
-  if (!reply.ok) throw new Error(`${method} ${route}: ${reply.status} ${await reply.text()}`);
-  return reply.status === 204 ? null : reply.json();
-}
 
 /** One person on the board of a campaign: what their page shows, and what they do. */
 class Editor {
@@ -183,55 +168,6 @@ class Editor {
   }
 }
 
-/** A run in a project of its own. */
-async function newRun(name) {
-  const [workspace] = await call("GET", "/api/workspaces");
-  const project = await call("POST", `/api/workspaces/${workspace.id}/projects`, { name });
-  const inside = `/api/projects/${project.id}/campaigns`;
-  const campaign = await call("POST", inside, { name: "Spring" });
-  const made = await call("POST", `/api/campaigns/${campaign.id}/runs`, { name: null, kind: null });
-  return made.id;
-}
-
-async function upload(runId, file) {
-  const size = statSync(file).size;
-  const about = { name: "results.jtl", size, injector: null, settings: SETTINGS };
-  const made = await call("POST", `/api/runs/${runId}/files`, about);
-  const content = await openAsBlob(file);
-  for (const part of made.missing) {
-    const from = (part - 1) * made.part_size;
-    const piece = content.slice(from, from + made.part_size);
-    await call("PUT", `/api/files/${made.id}/parts/${part}`, piece);
-  }
-  await call("POST", `/api/files/${made.id}/complete`);
-}
-
-/** Waits until the only file of a run is like this. */
-async function until(runId, ready) {
-  const deadline = Date.now() + 120_000;
-  for (;;) {
-    const [file] = (await call("GET", `/api/runs/${runId}`)).files;
-    if (ready(file)) return file;
-    if (Date.now() > deadline || ["refused", "failed"].includes(file.state)) {
-      throw new Error(`the file is ${file.state} after ${file.bytes_read} bytes`);
-    }
-    await sleep(100);
-  }
-}
-
-/** Waits until the results of a run are analyzed, and returns what they show. */
-async function analyzed(runId) {
-  const deadline = Date.now() + 120_000;
-  for (;;) {
-    const { state, result } = await call("GET", `/api/runs/${runId}/analysis`);
-    if (state === "read") return result;
-    if (Date.now() > deadline || ["refused", "failed"].includes(state)) {
-      throw new Error(`the analysis is ${state}`);
-    }
-    await sleep(100);
-  }
-}
-
 /** Waits until a worker analyzes a run, and returns that worker. */
 async function analyst(runId, workers) {
   const deadline = Date.now() + 120_000;
@@ -265,34 +201,33 @@ try {
   run(["user", "set-role", "ada@example.com", "Test", "admin"]);
   run(["user", "add", "ben@example.com"], `${password}\n`);
   run(["user", "set-role", "ben@example.com", "Test", "edit"]);
-  await call("POST", "/api/auth/login", { email: "ben@example.com", password });
-  const bens = cookies;
-  cookies = "";
-  await call("POST", "/api/auth/login", { email: "ada@example.com", password });
+  const [ada, ben] = [new Client(url), new Client(url)];
+  await ada.logIn("ada@example.com", password);
+  await ben.logIn("ben@example.com", password);
 
   // Nobody reads yet, so the file waits.
   const results = path.join(folder, "results.jtl");
-  const disturbed = await newRun("Disturbed");
-  await upload(disturbed, results);
+  const disturbed = await ada.newRun("Disturbed");
+  await ada.upload(disturbed, results);
   await start("worker", "worker started");
   await start("worker", "worker started");
   const workers = running.filter(({ mode }) => mode === "worker");
   const started = ({ lines }) => lines.filter((line) => line.includes("reading started")).length;
-  await until(disturbed, ({ state, bytes_read }) => state === "reading" && bytes_read > 0);
+  await ada.until(disturbed, ({ state, bytes_read }) => state === "reading" && bytes_read > 0);
   const [victim] = workers.filter((worker) => started(worker) > 0);
   const [other] = workers.filter((worker) => worker !== victim);
   victim.child.kill("SIGKILL");
-  const survived = await until(disturbed, ({ state }) => state === "read");
+  const [survived] = await ada.until(disturbed, ({ state }) => state === "read");
   check(started(victim) === 1 && started(other) === 1, "the other worker took over, once");
   const read = Date.now();
-  const shown = await analyzed(disturbed);
+  const shown = await ada.analyzed(disturbed);
   const seconds = ((Date.now() - read) / 1000).toFixed(1);
   console.log(`  ${seconds} s from the last file read to the result`);
 
   const third = await start("worker", "worker started");
-  const calm = await newRun("Calm");
-  await upload(calm, results);
-  const undisturbed = await until(calm, ({ state }) => state === "read");
+  const calm = await ada.newRun("Calm");
+  await ada.upload(calm, results);
+  const [undisturbed] = await ada.until(calm, ({ state }) => state === "read");
   check(
     isDeepStrictEqual(survived.outcome, undisturbed.outcome),
     `both readings have the same ${survived.outcome.rows} rows`,
@@ -300,7 +235,10 @@ try {
 
   const second = await analyst(calm, [other, third]);
   second.child.kill("SIGKILL");
-  check(isDeepStrictEqual(await analyzed(calm), shown), "another worker came to the same result");
+  check(
+    isDeepStrictEqual(await ada.analyzed(calm), shown),
+    "another worker came to the same result",
+  );
   const said = (what, { lines }) =>
     lines.some((line) => line.includes(what) && line.includes(calm));
   const others = [other, third].filter((worker) => worker !== second);
@@ -311,9 +249,9 @@ try {
   const keys = await listKeys(bucket);
   const count = (part) => keys.filter((key) => key.includes(`/${part}/${calm}/`)).length;
   check(count("rows") === 4 && count("analyses") === 1, "S3 holds one set of rows");
-  const [{ id: project }] = await call("GET", "/api/projects");
-  const [{ id: campaign }] = await call("GET", `/api/projects/${project}/campaigns`);
-  const editors = [cookies, bens].map((cookie) => new Editor(campaign, cookie));
+  const [{ id: project }] = await ada.call("GET", "/api/projects");
+  const [{ id: campaign }] = await ada.call("GET", `/api/projects/${project}/campaigns`);
+  const editors = [ada, ben].map(({ cookies }) => new Editor(campaign, cookies));
   const pages = editors.map((editor) => editor.follow());
   const [leaving] = running.filter(({ mode }) => mode === "server");
   const stopped = new Promise((resolve) => leaving.child.once("close", resolve));

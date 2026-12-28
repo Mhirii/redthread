@@ -1,7 +1,15 @@
 // Quick tests: no Docker, no Caddy.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer as createHttpServer } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -24,6 +32,7 @@ import { bucketName, databaseName, environmentName, maxNameLength } from "./name
 import { isFree, pickPorts } from "./ports.mjs";
 import { inspect, isOurs, startDetached, stopGroup } from "./process.mjs";
 import { removeLeftovers } from "./remove.mjs";
+import { writeEnvFile } from "./servers.mjs";
 
 let folder;
 before(() => {
@@ -83,6 +92,24 @@ describe("names", () => {
     const linked = await worktree(join(folder, "My_Feature"));
     assert.equal(linked.name, "my-feature");
     assert.equal(basename(linked.root), "My_Feature");
+  });
+});
+
+describe("settings", () => {
+  it("name Grafana only while it runs", () => {
+    const entry = { name: "mine", path: folder, ports: { api: 7700, web: 7701 } };
+    const written = (telemetry) => {
+      writeEnvFile(entry, { telemetry });
+      const lines = readFileSync(join(folder, ".dev", "env"), "utf8").split("\n");
+      return lines.filter((line) => line.startsWith("OTEL_"));
+    };
+    assert.deepEqual(written(false), []);
+    const [endpoint, attributes] = written(true);
+    assert.equal(endpoint, "OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:17704");
+    const start =
+      /^OTEL_RESOURCE_ATTRIBUTES=service\.namespace=mine,service\.instance\.id=[\da-f-]{36}$/;
+    assert.match(attributes, start);
+    assert.notEqual(written(true)[1], attributes);
   });
 });
 

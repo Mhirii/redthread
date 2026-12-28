@@ -1,0 +1,7 @@
+# Tells Grafana to load our dashboard.
+apiVersion: 1
+providers:
+  - name: Redthread
+    type: file
+    options:
+      path: /otel-lgtm/redthread

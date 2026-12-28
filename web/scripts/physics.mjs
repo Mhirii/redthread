@@ -1,30 +1,18 @@
 // Gives `virtual:physics`, the address of the WASM file. It is built when something asks for it, so
 // that the dev server, the builds and nothing else need the Rust compiler.
-import { execFile } from "node:child_process";
 import { copyFileSync, mkdirSync } from "node:fs";
-import { homedir } from "node:os";
 import path from "node:path";
-import { promisify } from "node:util";
+
+import { cargo } from "./cargo.mjs";
 
 const NAME = "virtual:physics";
 const root = path.resolve(import.meta.dirname, "../..");
 const TARGET = "wasm32-unknown-unknown";
 
 async function build() {
-  // The same places as in the justfile. A build started by an editor knows neither.
-  const places = [
-    process.env.PATH,
-    "/opt/homebrew/opt/rustup/bin",
-    path.join(homedir(), ".cargo/bin"),
-  ];
-  const { stdout } = await promisify(execFile)(
-    "cargo",
-    [
-      ["rustc", "--package", "redthread-physics", "--locked", "--lib"],
-      ["--crate-type", "cdylib", "--target", TARGET, "--profile", "wasm"],
-      ["--message-format", "json-render-diagnostics"],
-    ].flat(),
-    { cwd: root, env: { ...process.env, PATH: places.join(path.delimiter) } },
+  const stdout = await cargo(
+    "rustc --package redthread-physics --locked --lib --crate-type cdylib " +
+      `--target ${TARGET} --profile wasm --message-format json-render-diagnostics`,
   );
   const built = stdout
     .split("\n")
