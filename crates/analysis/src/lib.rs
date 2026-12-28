@@ -1,8 +1,12 @@
 //! Aggregates, SLA checks and detection. The only crate using DataFusion.
 
 mod error;
+mod figures;
 mod rows;
+mod run;
 mod tables;
 
 pub use error::Error;
+pub use figures::{DefaultMethod, Method};
 pub use rows::{FileRead, RunWriter};
+pub use run::{Resources, Run};

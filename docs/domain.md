@@ -247,7 +247,7 @@ IDs are 128 bits, written the way UUIDs are. `core` has small types of its own f
 - `read_record` upgrades older records as it reads them, and refuses one that is newer than it knows. So a release first learns to read a new format, and the next one writes it.
 - `crates/core/tests/format/` keeps one file per format, with every kind of record and the board they give. A file there is never edited, only a new one added.
 
-**The script types.** Those down to `ResponsePart` are in `script.rs`. The rest is a sketch until task 4 builds it:
+**The script types.** Those down to `ResponsePart` are in `script.rs`, the rest in `dependency.rs`:
 
 ```rust
 /// What the JMX says will happen. Belongs to one JMX file, not to a run.
@@ -344,5 +344,28 @@ pub struct ScriptGap {
     pub element: ElementId,
     pub content_hash: String, // cache key for the answer
     pub excerpt: String,      // secrets already scrubbed, at most 64 kB, empty for a script in a file
+}
+```
+
+**The analysis types** are in `analysis.rs`:
+
+```rust
+/// Rows of user actions hold the time of their requests, so the two never add up.
+pub enum SampleKind { UserAction, Request, Unknown }
+
+pub struct Percentile(u8); // 1 to 100
+
+pub enum SampleOf { Element(ElementId), Label(String) } // a label that no element has
+
+/// The samples of one element in a part of a run. Average, error rate and throughput
+/// are worked out from the counts.
+pub struct Figures {
+    pub of: SampleOf,
+    pub kind: SampleKind,
+    pub samples: u64,
+    pub failures: u64,
+    pub total: Millis,  // all response times added up
+    pub length: Millis, // how long the test ran in this part
+    pub percentiles: BTreeMap<Percentile, Millis>,
 }
 ```

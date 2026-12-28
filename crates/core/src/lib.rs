@@ -1,6 +1,7 @@
 //! Domain types, ops, visibility, validation and red threads. No I/O.
 
 mod access;
+mod analysis;
 mod board;
 mod campaign;
 mod dependency;
@@ -14,6 +15,7 @@ mod time;
 mod typescript;
 
 pub use access::{NotAnId, ProjectId, Role, SessionId, UnknownRole, UserId, WorkspaceId};
+pub use analysis::{Figures, NotAPercentile, Percentile, SampleKind, SampleOf};
 pub use board::*;
 pub use campaign::{BadName, MAX_NAME_LENGTH, RunKind, UnknownRunKind, clean_name};
 pub use dependency::{
