@@ -2,11 +2,18 @@
 import { Button } from "@base-ui/react/button";
 import { Toast } from "@base-ui/react/toast";
 
+import { useEffect } from "react";
+
 import { text } from "../text/en";
 import { type Action, manager } from "./toast";
 
 function Toasts() {
   const { toasts } = Toast.useToastManager<{ actions: Action[] }>();
+  const count = toasts.length;
+  useEffect(() => {
+    // Someone may be typing where the toast shows. Every page keeps room for it at its end.
+    if (count > 0) document.activeElement?.scrollIntoView({ block: "nearest" });
+  }, [count]);
   return toasts.map((item) => (
     <Toast.Root
       key={item.id}

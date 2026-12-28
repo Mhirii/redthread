@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './../routes/index'
 import { Route as AboutRouteImport } from './../routes/about'
 import { Route as LoginRouteImport } from './../routes/login'
 import { Route as SessionsRouteImport } from './../routes/sessions'
+import { Route as DemoBoardRouteImport } from './../routes/demo.$board'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,18 +35,25 @@ const SessionsRoute = SessionsRouteImport.update({
   path: '/sessions',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DemoBoardRoute = DemoBoardRouteImport.update({
+  id: '/demo/$board',
+  path: '/demo/$board',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/login': typeof LoginRoute
   '/sessions': typeof SessionsRoute
+  '/demo/$board': typeof DemoBoardRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/login': typeof LoginRoute
   '/sessions': typeof SessionsRoute
+  '/demo/$board': typeof DemoBoardRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -53,13 +61,14 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/login': typeof LoginRoute
   '/sessions': typeof SessionsRoute
+  '/demo/$board': typeof DemoBoardRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/about' | '/login' | '/sessions'
+  fullPaths: '/' | '/about' | '/login' | '/sessions' | '/demo/$board'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/about' | '/login' | '/sessions'
-  id: '__root__' | '/' | '/about' | '/login' | '/sessions'
+  to: '/' | '/about' | '/login' | '/sessions' | '/demo/$board'
+  id: '__root__' | '/' | '/about' | '/login' | '/sessions' | '/demo/$board'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -67,6 +76,7 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   LoginRoute: typeof LoginRoute
   SessionsRoute: typeof SessionsRoute
+  DemoBoardRoute: typeof DemoBoardRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -99,6 +109,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SessionsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/demo/$board': {
+      id: '/demo/$board'
+      path: '/demo/$board'
+      fullPath: '/demo/$board'
+      preLoaderRoute: typeof DemoBoardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -107,6 +124,7 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   LoginRoute: LoginRoute,
   SessionsRoute: SessionsRoute,
+  DemoBoardRoute: DemoBoardRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 
-import { ANSWER_WAITS } from "../theme/times";
+import { ANSWER_WAITS, PART_WAITS } from "../theme/times";
 import { ApiFailure, createClient, read } from "./client";
 import { createApi } from "./endpoints";
 
@@ -247,4 +247,29 @@ test("an answer that can't be read gives a code too", async () => {
     () => {},
   );
   await expect(refusedHalfway("GET", "/api/me")).rejects.toEqual(failsWith("unreachable"));
+});
+
+test("a part of a file gets more time than other requests", async () => {
+  vi.useFakeTimers();
+  try {
+    let limit: AbortSignal | null | undefined;
+    let sent: RequestInit["body"];
+    const client = createClient(
+      (_, init) => {
+        limit = init.signal;
+        sent = init.body;
+        return Promise.resolve(done());
+      },
+      () => {},
+    );
+    const part = new Blob(["a,b"]);
+    await client("PUT", "/api/part", part);
+    expect(sent).toBe(part);
+    await vi.advanceTimersByTimeAsync(PART_WAITS - 1);
+    expect(limit?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(limit?.aborted).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
 });

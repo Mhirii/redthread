@@ -32,7 +32,9 @@ if (first.size === 0) throw new Error("the build has no entry file");
 const loadedBy = (chunks) => [...chunks].flatMap((key) => manifest[key].dynamicImports ?? []);
 const app = new Set(first);
 for (const key of loadedBy(first)) visit(key, app);
-const pages = loadedBy(app).map((page) => size(visit(page, new Set(app))));
+const isBoard = (page) => page.includes("routes/demo.");
+const pages = loadedBy(app).filter((page) => !isBoard(page));
+const heaviest = (some) => Math.max(...some.map((page) => size(visit(page, new Set(app)))));
 
 const assets = path.join(dist, "assets");
 const typefaces = readdirSync(assets).filter((name) => name.endsWith(".woff2"));
@@ -41,7 +43,10 @@ const weight = typefaces.reduce((sum, name) => sum + statSync(path.join(assets, 
 const kB = (bytes) => `${(bytes / 1000).toFixed(1)} kB`;
 console.log(`Size until the loading screen can show: ${kB(size(first))} gzipped`);
 console.log(
-  `Size of the first load, with the heaviest page: ${kB(Math.max(size(app), ...pages))} gzipped`,
+  `Size of the first load, with the heaviest page but the board: ${kB(heaviest(pages))} gzipped`,
+);
+console.log(
+  `Size of the first load, with the board: ${kB(heaviest(loadedBy(app).filter(isBoard)))} gzipped`,
 );
 // Compressed already. A browser gets the ones a page uses.
 console.log(`Size of the typefaces: ${kB(weight)}`);

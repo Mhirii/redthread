@@ -2,7 +2,7 @@
    again. */
 import type { ErrorBody } from "../generated/ErrorBody";
 import type { ErrorCode } from "../generated/ErrorCode";
-import { ANSWER_WAITS } from "../theme/times";
+import { ANSWER_WAITS, PART_WAITS } from "../theme/times";
 
 /** What the API answered, or `unreachable` when it didn't, or not in time. */
 export type Failure = ErrorCode | "unreachable";
@@ -21,7 +21,8 @@ export type Send = (path: string, init: RequestInit) => Promise<Response>;
 export type Client = (
   method: "GET" | "POST" | "PUT",
   path: string,
-  body?: object,
+  /** A part of a file is sent as it is and gets more time, and anything else is sent as JSON. */
+  body?: Blob | object,
 ) => Promise<Response>;
 
 /** What an answer holds. */
@@ -46,11 +47,11 @@ async function failureOf(response: Response): Promise<ErrorCode | null> {
 }
 
 /** Ends a request, also when its answer stops halfway. Once everything is there, it does nothing. */
-function timeLimit(): AbortSignal {
+function timeLimit(after: number = ANSWER_WAITS): AbortSignal {
   const limit = new AbortController();
   setTimeout(() => {
     limit.abort();
-  }, ANSWER_WAITS);
+  }, after);
   return limit.signal;
 }
 
@@ -60,7 +61,10 @@ export function createClient(send: Send, onLoggedOut: () => void): Client {
 
   async function call(limit: AbortSignal, method: string, path: string, body?: object) {
     const init: RequestInit = { method, signal: limit };
-    if (body) {
+    if (body instanceof Blob) {
+      init.headers = { "Content-Type": "application/octet-stream" };
+      init.body = body;
+    } else if (body) {
       init.headers = { "Content-Type": "application/json" };
       init.body = JSON.stringify(body);
     }
@@ -90,7 +94,7 @@ export function createClient(send: Send, onLoggedOut: () => void): Client {
 
   return async (method, path, body) => {
     // One for both tries. A refresh between them has its own, since other requests may share it.
-    const limit = timeLimit();
+    const limit = timeLimit(body instanceof Blob ? PART_WAITS : ANSWER_WAITS);
     const refreshesBefore = refreshes;
     let answer = await call(limit, method, path, body);
     // Only this code means the token expired. A wrong password at login is a 401 too.

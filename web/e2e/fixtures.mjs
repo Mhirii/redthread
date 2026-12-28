@@ -81,7 +81,7 @@ export const test = base.extend({
 });
 
 /** Fails on anything the accessibility check finds, against WCAG A and AA. */
-export async function expectAccessible(page) {
+export async function expectAccessible(page, without = []) {
   // Halfway through a fade, every colour is wrong.
   await page.evaluate(() =>
     Promise.all(
@@ -96,6 +96,7 @@ export async function expectAccessible(page) {
     // In Safari, Base UI puts these at both ends of a dialog to keep VoiceOver inside. They pass the
     // focus on at once, so nobody lands on one.
     .exclude("[data-base-ui-focus-guard]")
+    .disableRules(without)
     .analyze();
   const found = violations.map(
     ({ id, nodes }) => `${id}: ${nodes.map(({ html }) => html).join(", ")}`,

@@ -2600,6 +2600,7 @@ dependencies = [
  "jiff",
  "quick-xml",
  "rand_chacha 0.10.1",
+ "redthread-core",
  "serde",
  "serde_json",
  "thiserror",

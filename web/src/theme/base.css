@@ -1,5 +1,10 @@
 /* What every page and control starts from, and the few looks that utilities can't say. */
 @layer base {
+  /* What gets the focus stops above the place where toasts show. */
+  html {
+    scroll-padding-bottom: 80px;
+  }
+
   body {
     background-color: var(--surface-board);
     color: var(--ink);
@@ -95,4 +100,13 @@
   .pulsing {
     animation: none;
   }
+}
+
+/* A row that scrolls sideways without showing that it does. */
+/* A row that scrolls sideways. Its end fades out, which shows that there is more. */
+@utility scroll-row {
+  overflow-x: auto;
+  scroll-padding-inline: 24px;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to right, black calc(100% - 24px), transparent);
 }

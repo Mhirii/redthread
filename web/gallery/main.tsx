@@ -22,6 +22,7 @@ import { Busy, ProgressBar } from "../src/ui/Progress";
 import { TextField } from "../src/ui/TextField";
 import { toast } from "../src/ui/toast";
 import { Toaster } from "../src/ui/Toaster";
+import { Bar, Cards, Problems, SmallParts } from "./board";
 
 /** Links need one, and it leads nowhere. */
 const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() });
@@ -238,6 +239,18 @@ function Gallery() {
           </Button>
         </Row>
       </Part>
+      <Part name="On the board">
+        <SmallParts />
+      </Part>
+      <section aria-label="TopBar" className="min-w-0">
+        <Bar />
+      </section>
+      <section aria-label="Card">
+        <Cards />
+      </section>
+      <section aria-label="Problem">
+        <Problems />
+      </section>
       <Toaster />
     </main>
   );

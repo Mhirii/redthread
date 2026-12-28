@@ -14,3 +14,12 @@ export const LOADING_WAITS = 300;
 
 /** How long until the loading screen admits that it takes long. */
 export const LOADING_IS_SLOW = 5_000;
+
+/** How long the board takes to get somewhere. The same as `speed-slow`. */
+export const BOARD_MOVES = 420;
+
+/** How long one part of a big file gets to arrive, which on a slow line takes minutes. */
+export const PART_WAITS = 600_000;
+
+/** A wheel that rested this long starts a new movement. */
+export const WHEEL_PAUSE = 200;

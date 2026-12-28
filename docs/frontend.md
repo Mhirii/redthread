@@ -98,6 +98,7 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 
 - Cards sit in [problems](domain.md#problems), named groups that show how many cards wait for the viewer and, once a root cause is confirmed, what explained them.
 - The board arranges itself and never moves a card that a person placed. During a drag, cards in the way move aside, and move back if the person goes elsewhere. Undoing the move puts them back too.
+- **Arranging runs in the browser**, because only the browser knows how tall a card is. Only a place that a person gave is saved.
 - "Tidy up" arranges the rest, and offers to move the placed cards too.
 - Dropping a card on another problem moves it there. Two cards are connected by pulling a line between them, and only cards that fit light up.
 
@@ -117,8 +118,9 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 
 **Zoom**
 
-- Above 62% cards show everything. From 62 to 34% they show the icon and a larger title. Below 34% they are coloured blocks.
-- The names of problems grow as you zoom out. Text and cards never overlap: if there is no room, show less.
+- Above 62% cards show everything. From 62 to 34% they show the icon, a larger title, and a symptom's number if there is room. Below 34% they are coloured blocks.
+- The names of problems grow as you zoom out, up to a point. From there a name takes two lines, and the line below it goes.
+- The wheel of a mouse zooms. Two fingers on a trackpad move the board, and pinching zooms. Text and cards never overlap: if there is no room, show less.
 
 **Links**
 
@@ -138,6 +140,11 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 - A person or robot icon on each card shows who made it. An AI is always the robot, whichever one it is. No vendor logos.
 - Initials only in discussions.
 - Each card has a History tab. History mode, on demand, colours the whole board by author and shows who added, deleted or approved what, with the agent's name.
+
+**The demo boards**
+
+- `/demo/checkout` and `/demo/incidents` show made-up boards from a backend inside the browser, linked from the sessions page. The first is the one in the drawings. The second has forty problems and long names. Both need a login, and nothing on them is saved.
+- That backend applies changes by the rules of `core`. A test runs both on the same changes, made by `core`, and compares every step.
 
 ## Keyboard and accessibility
 
@@ -169,7 +176,7 @@ Locked. This exact set was built together and run in Chromium, with 200 cards on
 
 **Where state lives**
 
-- **Data from the server:** TanStack Query only. Never copied into Zustand. A request without an answer after 30 seconds counts as "can't be reached".
+- **Data from the server:** TanStack Query only. Never copied into Zustand. A request without an answer after 30 seconds counts as "can't be reached". Uploading a part of a file gets 10 minutes.
 - **What the user is looking at** (run filter, selected card, history mode): the URL when it makes sense to share or reload it, otherwise Zustand.
 - **Anything that changes every frame** (threads, camera, dragging): plain memory outside React. Neither Zustand nor React state.
 
@@ -180,6 +187,6 @@ Locked. This exact set was built together and run in Chromium, with 200 cards on
 - No tool that needs TypeScript's old programmatic API. TypeScript 7 broke `openapi-typescript` in the test build, which is why types come from `ts-rs`.
 - Oxfmt is still before 1.0. Pin it exactly and update it alone, so formatting changes don't mix with real ones.
 - Each route loads its own code. PixiJS, React Flow and the WASM file load only on the board.
-- Page size limits no feature. `just check` prints the size of the first load and of the typefaces, and each pull request that changes the front end gives them, so that a jump is noticed. Each page loads only its own code.
+- Page size limits no feature. `just check` prints the size of the first load, with and without the board, and of the typefaces, and each pull request that changes the front end gives them, so that a jump is noticed. Each page loads only its own code.
 - A loading screen covers what takes longer than a moment. It says what is really being loaded, in a detective's voice, and goes as soon as the page is ready. If loading fails, it says so plainly and offers a retry.
 - Versions are pinned with a lockfile. Update them on purpose, together, once a month.

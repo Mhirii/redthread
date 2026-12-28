@@ -1,0 +1,61 @@
+/* Sizes that the board needs in scripts, in pixels at 100%. Those of the style sheets are in
+   theme.css. */
+
+export const CARD_WIDTH = 280;
+
+/** Between cards: beside each other, and one above the other. */
+export const CARD_GAP = { x: 76, y: 30 } as const;
+
+/** The least that stays free beside a card that a person placed between two columns. */
+export const CARD_GAP_LEAST = 24;
+
+/** Between a problem's edge and its cards. */
+export const PROBLEM_PADDING = 36;
+
+/** Kept for a problem's name, which grows when zooming out. */
+export const PROBLEM_HEAD = 178;
+
+export const PROBLEM_LEAST_HEIGHT = 260;
+
+/** Between problems, on every side. */
+export const PROBLEM_GAP = 80;
+
+export const PROBLEM_COLUMNS = 3;
+
+/** How far a short column of cards starts below a tall one, at most. */
+export const COLUMN_DROP = 80;
+
+/** What the files under a card add to its height. */
+export const STACK_HEIGHT = 43;
+
+/** From here down, cards show a larger title and nothing else, and then only a colour. */
+export const ZOOM_LEVELS = { mid: 0.62, far: 0.34 } as const;
+
+export const ZOOM_LEAST = 0.05;
+export const ZOOM_MOST = 1.6;
+/** How much one press zooms. */
+export const ZOOM_STEP = 1.3;
+/** What a card is read at when someone goes to it. */
+export const ZOOM_TO_READ = 0.88;
+
+/** How large a problem's name is drawn at the middle level, and on the screen further out. */
+export const LABEL_MID = 1.5;
+export const LABEL_FAR = 0.6;
+/** From where a name grows no further, and takes the place of the line below it. */
+export const LABEL_MOST = 5;
+
+/** Kept free around the board when all of it is shown, and below it for the tools. */
+export const FIT_PADDING = 18;
+export const FIT_BOTTOM = 80;
+/** The same with the map above them, which is there unless the board is far away. */
+export const FIT_BOTTOM_MAP = 172;
+
+/** A wheel that turns this far at once is a mouse's, which zooms. A trackpad's moves the board. */
+export const WHEEL_NOTCH = 40;
+export const WHEEL_ZOOM = 0.0016;
+
+/** The larger title of the middle level. */
+export const SHORT_TITLE = { line: 32, icon: 28, value: 50, padding: 24, most: 3 } as const;
+
+/** The small line over all runs on a symptom. */
+export const RUNS_LINE = { width: 250, height: 44 } as const;

@@ -143,3 +143,47 @@ test("with reduced motion nothing moves", async ({ page }) => {
   );
   expect(moving).toEqual([]);
 });
+
+test("one run is always chosen, and a long row of runs scrolls", async ({ page }) => {
+  const runs = page.getByRole("group", { name: "Show run" });
+  const all = runs.getByRole("button", { name: "All runs" });
+  await all.click();
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+
+  await all.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await expect(runs.getByRole("button", { name: "Average" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(all).toHaveAttribute("aria-pressed", "false");
+
+  await page.setViewportSize({ width: 900, height: 600 });
+  const last = runs.getByRole("button").last();
+  await last.focus();
+  await expect(last).toBeInViewport({ ratio: 0.99 });
+});
+
+test("a search goes to what it found, and Esc empties it", async ({ page }) => {
+  const search = page.getByRole("searchbox", { name: "Find a card" });
+  await search.fill("index");
+  await search.press("Enter");
+  await expect(page.getByText("Went to: index")).toBeVisible();
+  await search.press("Escape");
+  await expect(search).toHaveValue("");
+});
+
+test("a menu works by keyboard, and gives the focus back", async ({ page }) => {
+  const connect = page.getByRole("button", { name: "Connect" });
+  await connect.press("Enter");
+  await expect(page.getByRole("menuitem").first()).toBeFocused();
+  // An open menu stands outside the page's landmarks, and this check only knows dialogs do.
+  await expectAccessible(page, ["region"]);
+  await page.keyboard.press("Escape");
+  await expect(connect).toBeFocused();
+
+  await connect.press("Enter");
+  await expect(page.getByRole("menuitem").first()).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Linked", { exact: true })).toBeVisible();
+});

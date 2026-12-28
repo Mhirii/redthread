@@ -15,7 +15,7 @@ const TYPEFACES = [
 
 export function AboutPage() {
   return (
-    <main className="mx-auto flex max-w-200 flex-col gap-6 p-6">
+    <main className="mx-auto flex max-w-200 flex-col gap-6 p-6 pb-20">
       <header className="on-board">
         <PageTitle tab={words.tab}>{words.title}</PageTitle>
         <p className="mt-1 text-on-board-muted">

@@ -1,0 +1,273 @@
+/* The made-up "Checkout Q3" board of the design, built with the same changes as a real one. */
+import { apply } from "../../board/apply";
+import { joins, type Kind } from "../../board/links";
+import type { Actor } from "../../generated/board/Actor";
+import type { Amount } from "../../generated/board/Amount";
+import type { BeforeAfter } from "../../generated/board/BeforeAfter";
+import type { Board } from "../../generated/board/Board";
+import type { DrawingKind } from "../../generated/board/DrawingKind";
+import type { LinkKind } from "../../generated/board/LinkKind";
+import type { NodeContent } from "../../generated/board/NodeContent";
+import type { NodeKind } from "../../generated/board/NodeKind";
+import type { ObservedTime } from "../../generated/board/ObservedTime";
+import type { Op } from "../../generated/board/Op";
+import type { Side } from "../../generated/board/Side";
+import type { Run } from "../../generated/Run";
+import type { CampaignBoard } from "../board";
+import story from "./checkout.json";
+import { idOf } from "./ids";
+
+type StoryFile = { kind: DrawingKind; title: string; body: string; side: Side };
+type StoryCard = {
+  id: string;
+  kind: Exclude<Kind, "evidence">;
+  title: string;
+  body: string;
+  /** Nobody named: a person. */
+  by?: "ai" | "algorithm";
+  state?: "confirmed" | "ruled_out" | "suggested";
+  /** By their place in the list of runs. */
+  runs?: number[];
+  at?: string;
+  measured?: { metric: string; value: Amount; limit: Amount | null; perRun: Amount[] };
+  failed?: { name: string; samples: number }[];
+  values?: BeforeAfter[];
+  effort?: string;
+  wouldSettle?: string;
+  reason?: string;
+  linked?: string[];
+  files?: StoryFile[];
+  private?: boolean;
+};
+type Story = {
+  runs: { name: string; day: number; kind: Run["kind"] }[];
+  problems: { name: string; cards: StoryCard[] }[];
+};
+
+const ME = idOf(1);
+const PROJECT = idOf(2);
+const CAMPAIGN = idOf(3);
+const MINUTE = 60_000;
+
+const person: Actor = { type: "person", user: ME };
+const assistant: Actor = { type: "agent", name: "assistant", on_behalf_of: ME };
+const detector: Actor = { type: "algorithm", name: "sla", version: "1", started_by: null };
+
+const SIDES: Record<Side, LinkKind> = { for: "supports", against: "contradicts", neither: "about" };
+
+/** The link that fits between two cards, and which one it starts from. */
+function linkBetween(a: StoryCard, b: StoryCard): [LinkKind, StoryCard, StoryCard] | null {
+  // Two symptoms of the same run have no link between them.
+  for (const kind of ["causes", "fixes", "affects"] as const) {
+    if (joins(kind, a.kind, b.kind)) return [kind, a, b];
+    if (joins(kind, b.kind, a.kind)) return [kind, b, a];
+  }
+  return null;
+}
+
+/** Numbers everything in the order it comes. */
+function counter(first: number) {
+  let last = first;
+  return () => {
+    last += 1;
+    return idOf(last);
+  };
+}
+
+export function checkout(): CampaignBoard {
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the file is ours, and TypeScript only sees strings in it
+  const { runs: storyRuns, problems } = story as unknown as Story;
+  const newId = counter(1000);
+  const runs: Run[] = storyRuns.map(({ name, kind, day }, index) => ({
+    id: idOf(100 + index),
+    campaign: CAMPAIGN,
+    number: index + 1,
+    name,
+    kind,
+    created_at: new Date(2026, 8, day, 9).toISOString(),
+  }));
+  const runId = (index: number) => runs[index]?.id ?? idOf(100);
+  const elements: Record<string, string> = {};
+  const all = problems.flatMap(({ cards }) => cards);
+  const ids = new Map(all.map((card) => [card.id, newId()]));
+  const idFor = (card: StoryCard) => ids.get(card.id) ?? newId();
+
+  let board: Board = { seq: 0, problems: {}, nodes: {}, links: {}, paragraphs: {}, proposals: {} };
+  const batch = newId();
+  const change = (op: Op, actor: Actor, from_proposal: string | null = null) => {
+    const seq = board.seq + 1;
+    const at = new Date(2026, 8, 21, 9).getTime() + seq * MINUTE;
+    const batch_kind = { type: "change" as const };
+    const who = { campaign: CAMPAIGN, at, actor, batch, batch_kind, from_proposal };
+    board = apply(board, { format: 1, seq, op, ...who }) ?? board;
+  };
+
+  function timeOf({ at, runs: seen }: StoryCard): ObservedTime | null {
+    const day = storyRuns[seen?.at(0) ?? -1]?.day;
+    if (at === undefined || day === undefined) return null;
+    const [hour, minute] = at.split(":").map(Number);
+    const start = new Date(2026, 8, day, hour, minute).getTime();
+    return { window: { start, end: start + 5 * MINUTE }, source: "data" };
+  }
+
+  function kindOf(card: StoryCard): NodeKind {
+    const seen = (card.runs ?? []).map(runId);
+    switch (card.kind) {
+      case "symptom": {
+        const { measured } = card;
+        const consequences = (card.failed ?? []).map(({ name, samples }) => {
+          const element = newId();
+          elements[element] = name;
+          return { element, failed_samples: samples, via: [] };
+        });
+        const per_run = (measured?.perRun ?? []).map((amount, index): [string, Amount] => [
+          runId(index),
+          amount,
+        ]);
+        return {
+          type: "symptom",
+          // In two runs it is the last one that shows it.
+          run: seen.at(0) ?? runId(0),
+          time: timeOf(card),
+          measured: measured
+            ? { metric: measured.metric, value: measured.value, limit: measured.limit, per_run }
+            : null,
+          consequences,
+        };
+      }
+      case "hypothesis":
+        return {
+          type: "hypothesis",
+          runs: seen,
+          status: { type: "open" },
+          would_settle: card.wouldSettle ?? "",
+          left_out: null,
+        };
+      case "root_cause":
+        return { type: "root_cause", runs: seen, confirmed: null, left_out: null };
+      case "recommendation":
+        return {
+          type: "recommendation",
+          status: "open",
+          effort: card.effort ?? "",
+          values: card.values ?? [],
+        };
+      case "change": {
+        const after = card.runs?.at(0) ?? 0;
+        const before = after > 0 ? runId(after - 1) : null;
+        return { type: "change", after: runId(after), before, values: card.values ?? [] };
+      }
+      case "open_question":
+        return { type: "open_question", impact: 50, answer: null };
+      default:
+        return { type: "note" };
+    }
+  }
+
+  const contentOf = (card: StoryCard): NodeContent => ({
+    title: card.title,
+    body: card.body,
+    kind: kindOf(card),
+    by_person: [],
+  });
+
+  const open = { type: "open" } as const;
+  function linkOp(kind: LinkKind, from: string, to: string): Op {
+    const content = { kind, rationale: "", rationale_by: open, side_by: open };
+    return { type: "add_link", id: newId(), from, to, level: "internal", content };
+  }
+
+  function add(card: StoryCard, problem: string) {
+    const id = idFor(card);
+    const home = { problem, place: null };
+    const level = card.private ? "private" : "internal";
+    const op: Op = { type: "add_node", id, home, level, content: contentOf(card) };
+    if (card.by !== "ai") {
+      change(op, card.by === "algorithm" ? detector : person);
+      return;
+    }
+    // Whatever an AI finds is a suggestion first.
+    const suggestion = newId();
+    const { reason = "" } = card;
+    const { seq: base_seq } = board;
+    change(
+      { type: "propose", id: suggestion, base_seq, ops: [op], reason, publish_case: null },
+      assistant,
+    );
+    if (card.state === "suggested") return;
+    change({ type: "decide_proposal", id: suggestion, accepted: true }, person);
+    change(op, person, suggestion);
+  }
+
+  function addFiles(card: StoryCard) {
+    for (const { kind, title, body, side } of card.files ?? []) {
+      const id = newId();
+      const source = {
+        type: "file" as const,
+        file: newId(),
+        lines: [],
+        columns: [],
+        window: null,
+        highlight: [],
+      };
+      const content: NodeContent = {
+        title,
+        body,
+        kind: {
+          type: "evidence",
+          run: null,
+          time: null,
+          content: { type: "drawing", kind, source },
+          strokes: [],
+          body_by: { type: "ai", agent: "assistant" },
+        },
+        by_person: [],
+      };
+      change({ type: "add_node", id, home: null, level: null, content }, person);
+      change(linkOp(SIDES[side], id, idFor(card)), person);
+    }
+  }
+
+  function decide(card: StoryCard) {
+    const id = idFor(card);
+    if (card.state === "ruled_out") {
+      const verdict = { type: "ruled_out" as const, reason: card.body };
+      change({ type: "set_hypothesis", id, verdict }, person);
+    } else if (card.state === "confirmed" && card.kind === "root_cause") {
+      change({ type: "set_cause", id, confirmed: true }, person);
+    } else if (card.state === "confirmed") {
+      change({ type: "set_hypothesis", id, verdict: { type: "confirmed" } }, person);
+    }
+  }
+
+  for (const { name, cards } of problems) {
+    const id = newId();
+    change({ type: "add_problem", id, name, place: null }, person);
+    for (const card of cards) add(card, id);
+  }
+  const onBoard = all.filter((card) => card.state !== "suggested");
+  for (const card of onBoard) {
+    addFiles(card);
+    decide(card);
+  }
+  const byName = new Map(onBoard.map((card) => [card.id, card]));
+  const linked = new Set<string>();
+  for (const card of onBoard) {
+    for (const other of (card.linked ?? []).flatMap((name) => byName.get(name) ?? [])) {
+      const link = linkBetween(card, other);
+      if (!link) continue;
+      const [kind, from, to] = link;
+      const pair = `${from.id} ${to.id}`;
+      if (linked.has(pair)) continue;
+      linked.add(pair);
+      change(linkOp(kind, idFor(from), idFor(to)), person);
+    }
+  }
+  return {
+    project: { id: PROJECT, name: "Checkout Q3", role: "edit", workspace: null },
+    runs,
+    board,
+    elements,
+    me: ME,
+  };
+}

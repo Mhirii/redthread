@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use jiff::{SignedDuration, Timestamp};
 
 mod big;
+pub mod board;
 pub mod expected;
 pub mod hostile;
 mod jmx;
