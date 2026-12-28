@@ -199,21 +199,21 @@ Small things the rules need to be right:
 
 ## Acceptance criteria
 
-- [ ] For the login cascade, the dependencies are exactly the ones written by hand: the token to 5 requests, the order number to 1, the cart reference to 1 as guessed.
-- [ ] For the script run in JMeter, they are exactly the ones written by hand, covering every kind of extractor and every rule in [Variables](#variables) and [Dependencies](#dependencies).
-- [ ] CSV and User Defined Variables, and anything set in another thread group, never give a dependency.
-- [ ] `affected_by` the login gives those 5 requests and their 2 user actions, as failing, or as never running when the thread group starts the next loop.
-- [ ] Every request in both scenarios and in the JMeter file gets its true iteration.
-- [ ] Login cascade: every dependency on the token is consistent. Clean run: every dependency is not tested.
-- [ ] A request that doesn't really need its token shows as contradicted, and only that one.
-- [ ] A login that keeps the old token gives no contradicted dependency.
-- [ ] When the thread group starts the next loop, the skipped count of each request and user action that depends on the login equals what the generator skipped.
-- [ ] The counts for a run split into two JTLs equal the sum of both.
-- [ ] Each use of `vars` in the hand-written list of scripts is recognised or a gap, as listed. The same script gives the same hash in two JMX files.
-- [ ] No planted secret from `testgen` is in a gap.
-- [ ] Parsing the same JMX twice gives the same IDs.
-- [ ] A JMX made to give a huge number of dependencies stops at the limit in under 10 seconds, and says how many reads were left out.
-- [ ] Peak memory of the self-check on a 2 GB JTL is at most 20% above that on a 200 MB one.
+- [x] For the login cascade, the dependencies are exactly the ones written by hand: the token to 5 requests, the order number to 1, the cart reference to 1 as guessed.
+- [x] For the script run in JMeter, they are exactly the ones written by hand, covering every kind of extractor and every rule in [Variables](#variables) and [Dependencies](#dependencies).
+- [x] CSV and User Defined Variables, and anything set in another thread group, never give a dependency.
+- [x] `affected_by` the login gives those 5 requests and their 2 user actions, as failing, or as never running when the thread group starts the next loop.
+- [x] Every request in both scenarios and in the JMeter file gets its true iteration.
+- [x] Login cascade: every dependency on the token is consistent. Clean run: every dependency is not tested.
+- [x] A request that doesn't really need its token shows as contradicted, and only that one.
+- [x] A login that keeps the old token gives no contradicted dependency.
+- [x] When the thread group starts the next loop, the skipped count of each request and user action that depends on the login equals what the generator skipped.
+- [x] The counts for a run split into two JTLs equal the sum of both.
+- [x] Each use of `vars` in the hand-written list of scripts is recognised or a gap, as listed. The same script gives the same hash in two JMX files.
+- [x] No planted secret from `testgen` is in a gap.
+- [x] Parsing the same JMX twice gives the same IDs.
+- [x] A JMX made to give a huge number of dependencies stops at the limit in under 10 seconds, and says how many reads were left out.
+- [x] Peak memory of the self-check on a 2 GB JTL is at most 20% above that on a 200 MB one.
 - [ ] `just merge-check` shows the time of the self-check.
 
 ## Tests
@@ -270,7 +270,7 @@ Steps 1 to 5 start on task 3's branch. Steps 6 and 7 wait until it is final. One
 
 ## Risks and assumptions
 
-- **A contradicted dependency can still be real.** A login can fail on a slow answer and still give a valid token. That is why the counts are shown with the result.
+- **A contradicted dependency can still be real.** A login can fail on a slow answer and still give a valid token. In the JMeter script, a script that passes the token on works without one. That is why the counts are shown with the result.
 - **A dependency can look consistent by accident**, when everything fails at once. The check alone doesn't prove a cause. The outage rule in task 5 covers it.
 - **A script's name for `vars`** is taken literally. `def v = vars` makes it a gap.
 - **Plugin controllers** we don't know are treated as "may not run".
@@ -287,7 +287,25 @@ Steps 1 to 5 start on task 3's branch. Steps 6 and 7 wait until it is final. One
 
 ## Evidence
 
-Filled in at the end.
+| Criterion | Shown by |
+|---|---|
+| Dependencies of the login cascade and of the JMeter script | `the_login_cascade` and `the_script_that_jmeter_ran` in `crates/script/tests/dependencies.rs`. The second compares with the list written by hand before the code. |
+| CSV, User Defined Variables, other thread groups | `values_without_a_request`, same file |
+| `affected_by`, same IDs, the limit | Same file. 160,000 possible dependencies stop at 100,000 and leave out 150 reads. |
+| Iterations | `jmeter_agrees_on_every_iteration` compares each row with the iteration that JMeter wrote in its label. The generated runs compare each row with the generator's. Both in `crates/script/tests/check.rs`. |
+| Consistent, contradicted, kept token, skipped, two JTLs | Same file |
+| Uses of `vars`, hashes, planted secrets | `crates/script/tests/uses.rs` and the tests in `crates/script/src` |
+| Memory | 4.2 MB at most on a 200 MB JTL and on a 2 GB one, for reading, matching and checking together |
+| Time | 1.0 s for 200 MB (1.3 million rows), 9.8 s for 2 GB. Reading alone takes 0.5 s of the first. |
+
+## Decided for Ahmed
+
+- **The four [decisions](#decisions)** at the top, by the managing session.
+- **A variable from a CSV file whose names aren't in the script** is listed as without a source.
+- **A loop with a fixed count always runs.** Only While and ForEach may run nothing, so a login inside a Loop Controller hides an earlier one.
+- **The limit on dependencies also counts the steps** taken to find them, 50 million in all. The reads left are counted in the same number.
+- **A contradicted dependency stays in the list** and still counts in `affected_by`. Task 6 shows it.
+- **The benchmark builds `main` in a folder of its own.** Sharing one, Cargo could take `main`'s parser for the branch's and time it twice.
 
 ## Noticed, not done
 
@@ -306,7 +324,7 @@ Filled in at the end.
 
 By a fresh Opus, 2026-12-28. It found 18 problems and one suspicion.
 
-**Fixed,** each with a test that fails without it:
+**Fixed,** each with a test:
 
 - **Credentials that reached a script gap or a variable name:** default values such as `${DB_PASSWORD:-...}`, code inside a text's `${...}`, functions with a lone brace, `$/.../$`, backquotes, long numbers and Python comments. `ingest` and `script` now use one rule for where a `${...}` ends.
 - **Uses of variables that were lost without a gap:** any `variables`, `binding["vars"]`, languages we don't read, names removed as credentials, the SQL of a JDBC Request and the scripts of plugins. An extractor whose name only the test knew is now a `Problem`.

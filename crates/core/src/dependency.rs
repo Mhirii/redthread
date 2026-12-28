@@ -21,12 +21,13 @@ pub enum Provenance {
     Human,
 }
 
-/// `to` reads a variable that `from` sets. It belongs to one JMX file, not to a run.
+/// `to` reads a variable that `from` sets, itself or through a script. It belongs to one JMX file, not to a run.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Dependency {
     pub id: DependencyId,
     pub from: ElementId,
     pub to: ElementId,
+    /// The one `to` reads.
     pub variable: String,
     pub provenance: Provenance,
 }

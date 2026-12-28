@@ -89,6 +89,10 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | Parquet and aggregates come with detection, not with the parser | Detection reads them first, and DataFusion decides which Parquet version fits |
 | Credentials are removed inside the parser | No later code can store, log or show them |
 | Default linker, not Wild or mold | The gain is milliseconds |
+| What the JTL says about a dependency is kept per run, not on the dependency | Two runs can share a JMX, and each has its own results |
+| A request that doesn't run every time counts with its last run in the thread, even from an earlier iteration | A login in a Once Only Controller serves every later iteration |
+| The self-check needs 5 runs after a failure, half of them failing, and twice as often as otherwise | Fewer could be chance, and a request that fails anyway shows nothing |
+| `vars.get` is recognised like `vars.put`, as a guess | A script that builds a header from the token would break the chain from the login |
 
 ## Process
 
