@@ -39,6 +39,10 @@
   --font-*: initial;
   --ease-*: initial;
   --spacing: 4px;
+  /* From here on, a form has two columns. */
+  --breakpoint-form: 720px;
+  /* From here on, the legend has room beside the tools of the board. */
+  --container-tools: 1180px;
   --text-sm: 13px;
   --text-sm--line-height: 18px;
   --text-base: 14px;

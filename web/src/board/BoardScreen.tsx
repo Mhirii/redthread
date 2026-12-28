@@ -4,6 +4,7 @@ import "../theme/panel.css";
 
 import { ReactFlow, ViewportPortal } from "@xyflow/react";
 import {
+  type DragEvent,
   type KeyboardEvent,
   type MouseEvent,
   useEffect,
@@ -13,31 +14,45 @@ import {
 } from "react";
 
 import type { CampaignBoard } from "../api/board";
+import type { Op } from "../generated/board/Op";
 import { type Opened, useBoardState } from "../state/board";
 import { fill, text } from "../text/en";
-import { ZOOM_LEAST, ZOOM_MOST, ZOOM_STEP } from "../theme/sizes";
+import { DRAG, ZOOM_LEAST, ZOOM_MOST, ZOOM_STEP } from "../theme/sizes";
 import { Choice } from "../ui/Choice";
 import { Legend } from "../ui/Legend";
 import { Search } from "../ui/Search";
 import { Select } from "../ui/Select";
+import { toast } from "../ui/toast";
 import { TopBar } from "../ui/TopBar";
+import { isFile, looseFiles, takesFiles } from "./adding";
+import type { Box, Point } from "./arrange";
 import { BoardMap } from "./BoardMap";
 import { useActions } from "./backend";
 import { around } from "./camera";
 import { CardPanel } from "./CardPanel";
+import { linkOp, type Way, waysBetween } from "./connect";
 import { CornerTools } from "./CornerTools";
 import { detailOf } from "./detail";
 import { Fan, useStackHover } from "./Fan";
 import { ForYou } from "./ForYou";
 import { KeysDialog } from "./KeysDialog";
-import { type Placed, sceneOf } from "./layout";
+import { newId } from "./ids";
+import { withCardAt, withProblemAt } from "./landing";
+import { type Heights, layOut, sceneOf } from "./layout";
+import { LinkingBar, WhichWay } from "./Linking";
 import { fadedBy, type ProblemLook, runName } from "./look";
 import { type Direction, nearest, nextProblem } from "./move";
-import { type BoardNode, FadedCards, nodesOf, nodeTypes } from "./nodes";
+import { LOOSE_TYPE, LooseFiles } from "./LooseFiles";
+import { type BoardNode, EditProblem, FadedCards, nodesOf, nodeTypes } from "./nodes";
 import { connectedTo, linksOf } from "./threads";
+import { Lands } from "./Lands";
+import { useAdding, usePaste } from "./useAdding";
 import { useCamera } from "./useCamera";
+import { useDrag } from "./useDrag";
 import { useMouseWheel } from "./useWheel";
+import { usePull } from "./usePull";
 import { useWires } from "./useWires";
+import { Wires } from "./wires";
 
 const words = text.board;
 
@@ -46,6 +61,12 @@ const ARROWS: Record<string, Direction> = {
   ArrowRight: "right",
   ArrowUp: "up",
   ArrowDown: "down",
+};
+const STEPS: Record<string, Point> = {
+  ArrowLeft: { x: -DRAG.step, y: 0 },
+  ArrowRight: { x: DRAG.step, y: 0 },
+  ArrowUp: { x: 0, y: -DRAG.step },
+  ArrowDown: { x: 0, y: DRAG.step },
 };
 const NO_EDGES: never[] = [];
 const ALL_RUNS = "all";
@@ -60,43 +81,106 @@ export type Shown = { run: number | null; forYou: boolean };
 type Props = {
   campaign: CampaignBoard;
   problems: ProblemLook[];
-  placed: Placed;
+  /** How tall every card is. */
+  heights: Heights;
   /** A word beside the project's name. */
   mark?: string;
   shown: Shown;
   onShow: (shown: Shown) => void;
 };
 
+const holdsFile = ({ dataTransfer: { types } }: DragEvent) =>
+  types.includes("Files") || types.includes(LOOSE_TYPE);
+const cardUnder = (target: EventTarget | null) =>
+  target instanceof Element ? target.closest<HTMLElement>("[data-card]") : null;
+
 const typing = (target: EventTarget | null) =>
   target instanceof Element && target.matches("input, textarea, select, [contenteditable]");
 
-export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }: Props) {
-  const { current, opened, fan, search, goTo, open, close, spread, find } = useBoardState();
-  const { undo, redo } = useActions();
+export function BoardScreen({ campaign, problems, heights, mark, shown, onShow }: Props) {
+  const { current, opened, fan, search, goTo, open, close, spread, find, linking, link } =
+    useBoardState();
+  const { change, undo, redo } = useActions();
   const [keysOpen, setKeysOpen] = useState(false);
+  /** Files are held over the board. */
+  const [hasFile, setHasFile] = useState(false);
+  const [choice, setChoice] = useState<{ card: string; ways: Way[] } | null>(null);
+  const area = useRef<HTMLDivElement>(null);
+  const over = useRef<HTMLElement | null>(null);
   const searchField = useRef<HTMLInputElement>(null);
-  const all = around(placed.problems.map(({ box }) => box));
+  const before = layOut(problems, heights);
+  const all = around(before.problems.map(({ box }) => box));
   const links = linksOf(campaign);
-  const { wires, host, low } = useWires(sceneOf(placed, links, current));
+  const [wires] = useState(() => new Wires());
   // Taken apart as well, or the compiler takes all of `wires` for a ref.
-  const { under, over } = wires;
+  const { under, over: above } = wires;
   const camera = useCamera(all, (view) => {
     wires.look(view);
   });
   // Taken apart, or the React Compiler skips this component and every key draws every card again.
   const { frame, canvas, percent, seen, place, ready, start, level, show } = camera;
+  const { held, nudge, onPointerDown, onMouseDownCapture, wasDrag } = useDrag({
+    placed: before,
+    zoom: camera.zoomNow,
+    version: campaign.board.seq,
+    onCarry: (cards, by) => {
+      wires.carry(cards, by);
+    },
+    onDrop: async (now) => {
+      if (now.type === "problem") {
+        const { id, place: to } = now;
+        return change([{ type: "place_problem", id, place: to }], words.moved.problem);
+      }
+      if (!now.home) {
+        toast({ message: words.moved.nowhere });
+        return false;
+      }
+      return change([{ type: "move_node", id: now.id, home: now.home }], words.moved.card);
+    },
+  });
+  // The others make room at once, and go back if it goes elsewhere.
+  const moved = !held
+    ? problems
+    : held.type === "problem"
+      ? withProblemAt(problems, held.id, held.place)
+      : held.home
+        ? withCardAt(problems, held.id, held.home)
+        : problems;
+  const placed = layOut(moved, heights);
+  const follows = held?.dropped === null;
+  // Its threads start from where it stood, and follow it from there.
+  const stood = new Map(
+    before.cards.flatMap((spot) =>
+      follows && (spot.id === held.id || spot.problem === held.id) ? [[spot.id, spot]] : [],
+    ),
+  );
+  const standing = { ...placed, cards: placed.cards.map((spot) => stood.get(spot.id) ?? spot) };
+  const { host, low } = useWires(wires, sceneOf(standing, links, current));
   useMouseWheel(frame, camera.zoomAt);
 
   const run = campaign.runs.find(({ number }) => number === shown.run);
   const left = fadedBy(problems, { run: run?.id ?? null, forYou: shown.forYou, search });
-  const reachable = placed.cards.filter(({ id }) => !left.has(id));
+  // Only the cards that fit can be reached while one is connected.
+  const holding = hasFile || (linking !== null && isFile(campaign, linking));
+  const fits = holding
+    ? placed.cards.filter(({ card }) => card.state !== "suggested" && takesFiles(card.kind))
+    : linking
+      ? placed.cards.filter(({ id }) => "ways" in waysBetween(campaign, linking, id))
+      : null;
+  // Searching works as always, and a run doesn't hide what fits.
+  const missed = fadedBy(problems, { run: null, forYou: false, search });
+  const reachable =
+    fits?.filter(({ id }) => !missed.has(id)) ?? placed.cards.filter(({ id }) => !left.has(id));
   const openedDetail = opened ? detailOf(campaign, opened.card) : null;
   const fanned = fan ? detailOf(campaign, fan.card) : null;
   // The keys still reach what only fades beside the opened card.
   const beside = openedDetail ? connectedTo(openedDetail.id, links) : null;
-  const faded = beside
-    ? new Set([...left, ...placed.cards.flatMap(({ id }) => (beside.has(id) ? [] : [id]))])
-    : left;
+  const lit = fits && new Set([linking, ...reachable.map(({ id }) => id)]);
+  const faded = lit
+    ? new Set(placed.cards.flatMap(({ id }) => (lit.has(id) ? [] : [id])))
+    : beside
+      ? new Set([...left, ...placed.cards.flatMap(({ id }) => (beside.has(id) ? [] : [id]))])
+      : left;
   const here = placed.cards.find(({ id }) => id === current);
   /** What someone asks for next takes the place of the opened card. */
   const showOnly = (next: Shown) => {
@@ -122,6 +206,97 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
     camera.read(card.box);
     focusBoard();
   };
+  const [added, setAdded] = useState<string | null>(null);
+  const adding = useAdding({
+    campaign,
+    problems,
+    onAdded: setAdded,
+    onClosed: () => {
+      // An opened card keeps the focus where it was.
+      if (document.querySelector(".side-panel")) return false;
+      focusBoard();
+      return true;
+    },
+  });
+  // Taken apart, or the compiler takes all of it for a ref.
+  const { dialog, asking, addFiles, newCard, putOn, onPaste } = adding;
+  usePaste(onPaste, opened?.card ?? null);
+  const arrive = useEffectEvent(() => {
+    if (!added) return;
+    close();
+    // First, because the focus goes to the first card when none is chosen.
+    focusBoard();
+    moveTo(added);
+  });
+  // As soon as it is on the board. Out of sight it is never drawn, so nothing measures it there.
+  const arrived = cardWith(added ?? undefined)?.id ?? null;
+  useEffect(() => {
+    if (arrived) arrive();
+  }, [arrived]);
+  /** In the problem under this point, or else the one nearest to it. */
+  const addAt = (point: Point | null) => {
+    const distance = ({ x, y, width, height }: Box) =>
+      point
+        ? Math.hypot(
+            Math.max(x - point.x, 0, point.x - x - width),
+            Math.max(y - point.y, 0, point.y - y - height),
+          )
+        : 0;
+    const [near] = placed.problems.toSorted((a, b) => distance(a.box) - distance(b.box));
+    newCard(near?.problem.id ?? null, run?.id ?? null);
+  };
+  const make = (way: Way) => {
+    setChoice(null);
+    const { from, to } = way;
+    void change([linkOp(way, newId())], way.sentence);
+    if (current !== from && current !== to) goTo(from);
+  };
+  /** Connects the one that was chosen first with this one. */
+  const join = (id: string) => {
+    if (!linking) return;
+    if (isFile(campaign, linking)) {
+      link(null);
+      putOn(linking, id);
+      return;
+    }
+    const found = waysBetween(campaign, linking, id);
+    link(null);
+    if ("refused" in found) {
+      toast({ message: found.refused });
+      return;
+    }
+    const [only, second] = found.ways;
+    if (second) setChoice({ card: id, ways: found.ways });
+    else if (only) make(only);
+  };
+  const startLink = (id: string) => {
+    if (!campaign.board.nodes[id]) {
+      toast({ message: words.connect.suggested });
+      return;
+    }
+    let refused: string | null = null;
+    for (const other of placed.cards) {
+      if (other.id === id) continue;
+      const found = waysBetween(campaign, id, other.id);
+      if ("ways" in found) {
+        link(id);
+        return;
+      }
+      refused = refused ?? found.refused;
+    }
+    // Rather than a board on which nothing can be pressed.
+    toast({ message: refused ?? words.connect.never });
+  };
+  /** Outside React, because it changes with every step of the mouse. */
+  const markOver = (target: EventTarget | null) => {
+    const spot = cardUnder(target);
+    const card = spot?.querySelector<HTMLElement>(".card:not([data-faded])") ?? null;
+    if (card === over.current) return;
+    // `delete` on its dataset would make the React Compiler skip all of this component.
+    over.current?.removeAttribute("data-over");
+    if (card) card.dataset["over"] = "";
+    over.current = card;
+  };
   const closePanel = () => {
     const inside = document.activeElement?.closest(".side-panel");
     close();
@@ -140,8 +315,16 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
       });
     } else deal();
   };
+  const pull = usePull({
+    onStart: startLink,
+    onEnd: (card) => {
+      if (card) join(card);
+      else link(null);
+    },
+  });
+  const { line } = pull;
   const hover = useStackHover((id) => {
-    if (!fan) spreadOut(id, false);
+    if (!fan && !linking) spreadOut(id, false);
   });
   // The panel takes its room first, and then the card is moved to where it can be seen.
   const reveal = useEffectEvent((card: Opened["card"]) => {
@@ -152,24 +335,59 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
   useEffect(() => {
     if (openedCard) reveal(openedCard);
   }, [openedCard]);
+  /** What a person placed. The rest is always in rows. */
+  const byHand: Op[] = problems.flatMap(({ id, place: own, cards }) => [
+    ...(own ? [{ type: "place_problem", id, place: null } as const] : []),
+    ...cards.flatMap((card) =>
+      card.place
+        ? [{ type: "move_node", id: card.id, home: { problem: id, place: null } } as const]
+        : [],
+    ),
+  ]);
+  const tidyUp = () => {
+    const count = byHand.length;
+    const { tidy } = words;
+    toast({
+      message: count === 1 ? tidy.stays : fill(tidy.stay, { count: String(count) }),
+      actions: [
+        {
+          label: count === 1 ? tidy.moveIt : tidy.moveThem,
+          run: () => void change(byHand, tidy.done),
+        },
+      ],
+    });
+  };
   const zoom = (closer: boolean) => {
     camera.zoom(closer ? ZOOM_STEP : 1 / ZOOM_STEP, here?.box);
   };
 
   /** The keys that work while the board has the focus. */
   const onBoardKey = (event: KeyboardEvent) => {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.ctrlKey || event.metaKey) return;
+    if (event.altKey) {
+      const way = STEPS[event.key];
+      if (!way || !here || level === "far") return;
+      event.preventDefault();
+      nudge(here.id, way);
+      return;
+    }
     // One thing at a time.
     if (event.key === "Escape") {
-      if (search) find("");
+      if (linking) link(null);
+      else if (search) find("");
       else close();
     }
     if (event.key === "Enter" && here) {
       // Or it would also press the button that takes the focus.
       event.preventDefault();
-      open(here.id, { byKey: true });
+      if (linking) join(here.id);
+      else open(here.id, { byKey: true });
     }
-    if (event.key.toLowerCase() === "f" && here) {
+    if (event.key.toLowerCase() === "c" && here && !linking) {
+      event.preventDefault();
+      startLink(here.id);
+    }
+    if (event.key.toLowerCase() === "f" && here && !linking) {
       event.preventDefault();
       spreadOut(here.id, true);
     }
@@ -187,7 +405,7 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
 
   /** The keys that work from anywhere on the page. */
   const onAnyKey = useEffectEvent((event: globalThis.KeyboardEvent) => {
-    if (event.altKey || keysOpen || fan || typing(event.target)) return;
+    if (event.altKey || keysOpen || asking || fan || typing(event.target)) return;
     if (event.ctrlKey || event.metaKey) {
       // A dialog that asks something comes first.
       const asked = document.querySelector('[role="alertdialog"]');
@@ -217,10 +435,13 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
         zoom(false);
       },
       "0": camera.showAll,
+      n: () => {
+        addAt(camera.middle());
+      },
     };
     // Nothing has the focus, so nothing else hears it.
-    if (document.activeElement === document.body) actions["Escape"] = closePanel;
-    const action = actions[event.key];
+    if (document.activeElement === document.body) actions["escape"] = closePanel;
+    const action = actions[event.key.toLowerCase()];
     if (!action) return;
     event.preventDefault();
     action();
@@ -236,13 +457,19 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
   }, []);
 
   // Constants of their own, so that they stay the same while someone types or moves.
-  const nodes = nodesOf(placed);
+  const nodes = nodesOf(placed, held);
   const onPaneClick = () => {
+    link(null);
     goTo(null);
     close();
   };
 
   const onNodeClick = (event: MouseEvent, node: BoardNode) => {
+    if (wasDrag()) return;
+    if (linking) {
+      if (node.type === "card" && node.id !== linking) join(node.id);
+      return;
+    }
     if (event.detail > 1) camera.goOn();
     else if (node.type === "problem") {
       onPaneClick();
@@ -268,7 +495,36 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
     },
   };
   return (
-    <div className="flex h-dvh flex-col overflow-hidden">
+    <div
+      onDragOver={(event) => {
+        if (!holdsFile(event)) return;
+        event.preventDefault();
+        setHasFile(true);
+        markOver(event.target);
+      }}
+      onDragLeave={(event) => {
+        const to = event.relatedTarget;
+        if (to instanceof globalThis.Node && event.currentTarget.contains(to)) return;
+        setHasFile(false);
+        markOver(null);
+      }}
+      onDrop={(event) => {
+        if (!holdsFile(event)) return;
+        event.preventDefault();
+        setHasFile(false);
+        markOver(null);
+        // A form that is open is about another file.
+        if (asking) return;
+        const { target } = event;
+        const onPanel = target instanceof Element && target.closest(".side-panel");
+        const found = onPanel ? opened?.card : cardUnder(target)?.dataset["card"];
+        const card = found ?? null;
+        const loose = event.dataTransfer.getData(LOOSE_TYPE);
+        if (!loose) addFiles([...event.dataTransfer.files], card);
+        else if (card) putOn(loose, card);
+      }}
+      className="flex h-dvh flex-col overflow-hidden"
+    >
       <TopBar
         title={name}
         tab={fill(words.tab, { name })}
@@ -299,69 +555,112 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
         <Runs {...runChoice} />
       </TopBar>
       <main className="relative flex min-h-0 flex-1">
-        <div className="relative min-w-0 flex-1" {...hover}>
+        <div ref={area} className="relative min-w-0 flex-1" {...hover}>
           <div
             ref={place}
             data-level={level}
             data-low={low || undefined}
+            data-dragging={follows || undefined}
+            onMouseDownCapture={(event) => {
+              if (pull.pulling()) event.stopPropagation();
+              else onMouseDownCapture(event);
+            }}
+            data-linking={linking ? true : undefined}
+            onPointerDown={(event) => {
+              if (level !== "far" && !pull.onPress(event) && !linking) onPointerDown(event);
+            }}
+            onDoubleClick={(event) => {
+              const { target, clientX: x, clientY: y } = event;
+              if (target instanceof Element && target.closest(".card, .problem-edit")) return;
+              addAt(camera.pointAt({ x, y }));
+            }}
             className="board on-board absolute inset-0"
           >
             {start ? (
-              <FadedCards value={faded}>
-                <ReactFlow<BoardNode>
-                  ref={canvas}
-                  // React Flow gives it the role: arrow keys belong to the board, also when a screen
-                  // reader is on. It is one Tab stop.
-                  tabIndex={0}
-                  aria-label={words.keys}
-                  onKeyDown={onBoardKey}
-                  onFocus={(event) => {
-                    // With the mouse, nobody asked for a card yet.
-                    const byKey = event.currentTarget.matches(":focus-visible");
-                    if (byKey && !here) moveTo(reachable[0]?.id);
-                  }}
-                  nodes={nodes}
-                  edges={NO_EDGES}
-                  nodeTypes={nodeTypes}
-                  defaultViewport={start}
-                  minZoom={ZOOM_LEAST}
-                  maxZoom={ZOOM_MOST}
-                  onInit={ready}
-                  // The first step of a wheel only starts a movement.
-                  onMoveStart={(event, view) => {
-                    show(view, event?.type === "wheel");
-                  }}
-                  onMove={(event, view) => {
-                    show(view, event !== null);
-                  }}
-                  onNodeClick={onNodeClick}
-                  onPaneClick={onPaneClick}
-                  // Far out nearly all of them can be seen, and they stand a little beside their place.
-                  onlyRenderVisibleElements={level !== "far"}
-                  nodesDraggable={false}
-                  nodesConnectable={false}
-                  nodesFocusable={false}
-                  elementsSelectable={false}
-                  disableKeyboardA11y
-                  deleteKeyCode={null}
-                  selectionKeyCode={null}
-                  multiSelectionKeyCode={null}
-                  panActivationKeyCode={null}
-                  zoomActivationKeyCode={null}
-                  zoomOnDoubleClick={false}
-                  panOnScroll
-                  panOnScrollSpeed={1}
-                  proOptions={{ hideAttribution: true }}
-                >
-                  <ViewportPortal>
-                    <svg ref={under} aria-hidden="true" className="wires wires-under" />
-                    <svg ref={over} aria-hidden="true" className="wires wires-over" />
-                  </ViewportPortal>
-                </ReactFlow>
-              </FadedCards>
+              <EditProblem value={adding.editProblem}>
+                <FadedCards value={faded}>
+                  <ReactFlow<BoardNode>
+                    ref={canvas}
+                    // React Flow gives it the role: arrow keys belong to the board, also when a screen
+                    // reader is on. It is one Tab stop.
+                    tabIndex={0}
+                    aria-label={words.keys}
+                    onKeyDown={onBoardKey}
+                    onFocus={(event) => {
+                      // With the mouse, nobody asked for a card yet.
+                      const byKey = event.currentTarget.matches(":focus-visible");
+                      if (byKey && !here) moveTo(reachable[0]?.id);
+                    }}
+                    nodes={nodes}
+                    edges={NO_EDGES}
+                    nodeTypes={nodeTypes}
+                    defaultViewport={start}
+                    minZoom={ZOOM_LEAST}
+                    maxZoom={ZOOM_MOST}
+                    onInit={ready}
+                    // The first step of a wheel only starts a movement.
+                    onMoveStart={(event, view) => {
+                      show(view, event?.type === "wheel");
+                    }}
+                    onMove={(event, view) => {
+                      show(view, event !== null);
+                    }}
+                    onNodeClick={onNodeClick}
+                    onPaneClick={onPaneClick}
+                    // Far out nearly all of them can be seen, and they stand a little beside their place.
+                    onlyRenderVisibleElements={level !== "far"}
+                    nodesDraggable={false}
+                    nodesConnectable={false}
+                    nodesFocusable={false}
+                    elementsSelectable={false}
+                    disableKeyboardA11y
+                    deleteKeyCode={null}
+                    selectionKeyCode={null}
+                    multiSelectionKeyCode={null}
+                    panActivationKeyCode={null}
+                    zoomActivationKeyCode={null}
+                    zoomOnDoubleClick={false}
+                    panOnScroll
+                    panOnScrollSpeed={1}
+                    proOptions={{ hideAttribution: true }}
+                  >
+                    <ViewportPortal>
+                      {held && follows ? <Lands held={held} placed={placed} /> : null}
+                      <svg ref={under} aria-hidden="true" className="wires wires-under" />
+                      <svg ref={above} aria-hidden="true" className="wires wires-over" />
+                    </ViewportPortal>
+                  </ReactFlow>
+                </FadedCards>
+              </EditProblem>
             ) : null}
             <div ref={host} aria-hidden="true" className="pointer-events-none absolute inset-0" />
           </div>
+          <svg aria-hidden="true" className="pointer-events-none fixed inset-0 size-full on-board">
+            <path ref={line} className="pull" />
+          </svg>
+          {linking ? (
+            <LinkingBar
+              line={
+                isFile(campaign, linking)
+                  ? fill(words.adding.loose.press, { name: adding.nameOf(linking) })
+                  : fill(words.connect.press, { card: adding.nameOf(linking) })
+              }
+              onCancel={() => {
+                link(null);
+                focusBoard();
+              }}
+            />
+          ) : null}
+          {choice ? (
+            <WhichWay
+              {...choice}
+              onPick={make}
+              onClose={() => {
+                setChoice(null);
+                focusBoard();
+              }}
+            />
+          ) : null}
           <CornerTools
             percent={percent}
             map={
@@ -378,6 +677,24 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
                 />
               )
             }
+            onTidy={byHand.length > 0 ? tidyUp : null}
+            onNewCard={() => {
+              addAt(camera.middle());
+            }}
+            loose={
+              <LooseFiles
+                files={looseFiles(campaign)}
+                within={() => area.current}
+                onPick={(file) => {
+                  link(file);
+                  requestAnimationFrame(focusBoard);
+                }}
+                onOpen={putOn}
+                onFiles={(files) => {
+                  addFiles(files, null);
+                }}
+              />
+            }
             canUndo={campaign.canUndo}
             canRedo={campaign.canRedo}
             onUndo={undo}
@@ -388,8 +705,10 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
             onClicked={focusBoard}
           />
           {level === "far" ? (
-            <div className="absolute right-3 bottom-3 z-(--layer-tools) rounded-l border border-border-control bg-surface-panel px-3 py-2 shadow-float">
-              <Legend label={words.legend} entries={LEGEND} rest={words.dashed} />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-(--layer-tools) @container">
+              <div className="pointer-events-auto absolute right-3 bottom-15 rounded-l border border-border-control bg-surface-panel px-3 py-2 shadow-float @tools:bottom-3">
+                <Legend label={words.legend} entries={LEGEND} rest={words.dashed} />
+              </div>
             </div>
           ) : null}
         </div>
@@ -402,10 +721,25 @@ export function BoardScreen({ campaign, problems, placed, mark, shown, onShow }:
             onOpen={(card) => {
               open(card, { byKey: true });
             }}
+            onConnect={() => {
+              startLink(opened.card);
+              focusBoard();
+            }}
+            onFiles={(files) => {
+              addFiles(files, opened.card);
+            }}
+            edit={{
+              onRight: adding.checked,
+              onChange: (file) => {
+                adding.changeFile(file, opened.card);
+              },
+            }}
+            onEditProblem={adding.editProblem}
             onClose={closePanel}
           />
         ) : null}
       </main>
+      {dialog}
       {fan && fanned ? (
         <Fan
           key={fan.card}

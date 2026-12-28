@@ -17,7 +17,7 @@ import { Tabs } from "../ui/Tabs";
 import { TextField } from "../ui/TextField";
 import { useActions, useTalk } from "./backend";
 import { type Detail, shownWith } from "./detail";
-import { Facts, PanelEvidence } from "./PanelEvidence";
+import { Facts, type FileEdit, PanelEvidence } from "./PanelEvidence";
 import { PanelHistory, PanelTalk } from "./PanelTalk";
 
 const words = text.board.panel;
@@ -194,15 +194,65 @@ function Shown({ detail, links }: { detail: Detail; links: ReturnType<typeof sho
   );
 }
 
+type PartOfProps = {
+  campaign: CampaignBoard;
+  problem: string;
+  onMove: (problem: string, name: string) => void;
+  onEdit: (problem: string) => void;
+};
+
+/** The same as dragging it there, for the keyboard. */
+function PartOf({ campaign, problem, onMove, onEdit }: PartOfProps) {
+  const { problem: lines } = text.board;
+  const all = Object.values(campaign.board.problems).flatMap((one) =>
+    one ? [{ value: one.id, name: one.name.text }] : [],
+  );
+  return (
+    <div className="mb-6 flex items-end gap-2">
+      <div className="min-w-0 flex-1">
+        <Select
+          field
+          label={lines.part}
+          chosen={problem}
+          onChoose={(next) => {
+            onMove(next, all.find(({ value }) => value === next)?.name ?? "");
+          }}
+          options={all}
+        />
+      </div>
+      <Button
+        onClick={() => {
+          onEdit(problem);
+        }}
+      >
+        {lines.change}
+      </Button>
+    </div>
+  );
+}
+
 type Props = {
   campaign: CampaignBoard;
   detail: Detail;
   opened: Opened;
   onOpen: (card: string) => void;
+  onConnect: () => void;
+  onFiles: (files: File[]) => void;
+  edit: FileEdit;
+  onEditProblem: (problem: string) => void;
   onClose: () => void;
 };
 
-export function CardPanel({ campaign, detail, opened, onOpen, onClose }: Props) {
+export function CardPanel({
+  campaign,
+  detail,
+  opened,
+  onOpen,
+  onConnect,
+  onClose,
+  ...props
+}: Props) {
+  const { onFiles, edit: editFile, onEditProblem } = props;
   const { showTab, showFile } = useBoardState();
   const { change } = useActions();
   const { talk } = useTalk(detail.id);
@@ -214,6 +264,7 @@ export function CardPanel({ campaign, detail, opened, onOpen, onClose }: Props) 
   const pressed = useRef(false);
   const { id, kind, level, title, body, suggested } = detail;
   const { saved } = words;
+  const home = campaign.board.nodes[id]?.home;
 
   const focusFirst = () => {
     const decision = panel.current?.querySelector<HTMLElement>("[data-decision]");
@@ -237,7 +288,7 @@ export function CardPanel({ campaign, detail, opened, onOpen, onClose }: Props) 
   const act = (ops: Op[], message: string, canUndo = true) => {
     pressed.current = true;
     setAskedForClient(false);
-    change(ops, message, canUndo);
+    void change(ops, message, canUndo);
   };
   const check = () => {
     act([{ type: "verify", item }], saved.checked, level !== "public");
@@ -304,7 +355,7 @@ export function CardPanel({ campaign, detail, opened, onOpen, onClose }: Props) 
         ? words.check.checkFirst
         : levels.clientHint;
   const edit = (what: { title: string } | { body: string }, message: string) => {
-    change([{ type: "edit_node", id, title: null, body: null, ...what }], message);
+    void change([{ type: "edit_node", id, title: null, body: null, ...what }], message);
   };
   return (
     <SidePanel
@@ -382,6 +433,25 @@ export function CardPanel({ campaign, detail, opened, onOpen, onClose }: Props) 
             )}
           </div>
           <Unseen detail={detail} asked={askedForClient} onCheck={check} />
+          {detail.checkAgain === null ? null : (
+            <div className="mt-3">
+              <Notice
+                tone="look"
+                title={text.board.adding.again.title}
+                actions={
+                  <Button
+                    onClick={() => {
+                      decide({ type: "confirmed" });
+                    }}
+                  >
+                    {text.board.adding.again.still}
+                  </Button>
+                }
+              >
+                {fill(text.board.adding.again.why, { name: detail.checkAgain })}
+              </Notice>
+            </div>
+          )}
           <Decisions detail={detail} onDecide={decide} />
         </div>
       }
@@ -395,12 +465,40 @@ export function CardPanel({ campaign, detail, opened, onOpen, onClose }: Props) 
             value: "evidence",
             name: FIRST_TAB[kind] ?? words.tab.evidence,
             content: (
-              <PanelEvidence
-                detail={detail}
-                shown={opened.file}
-                onShow={showFile}
-                onOpen={onOpen}
-              />
+              <>
+                <PanelEvidence
+                  detail={detail}
+                  shown={opened.file}
+                  onShow={showFile}
+                  onOpen={onOpen}
+                  onConnect={onConnect}
+                  onFiles={onFiles}
+                  edit={{
+                    // Both buttons go away once the file is checked.
+                    onRight: (file) => {
+                      pressed.current = true;
+                      editFile.onRight(file);
+                    },
+                    onChange: (file) => {
+                      pressed.current = true;
+                      editFile.onChange(file);
+                    },
+                  }}
+                />
+                {home ? (
+                  <PartOf
+                    campaign={campaign}
+                    problem={home.problem}
+                    onMove={(problem, name) => {
+                      void change(
+                        [{ type: "move_node", id, home: { problem, place: null } }],
+                        fill(text.board.problem.moved, { name }),
+                      );
+                    }}
+                    onEdit={onEditProblem}
+                  />
+                ) : null}
+              </>
             ),
           },
           {

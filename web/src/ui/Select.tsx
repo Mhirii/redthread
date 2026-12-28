@@ -16,10 +16,13 @@ type Props<T extends string> = {
   options: readonly SelectOption<T>[];
   chosen: T;
   onChoose: (value: T) => void;
+  /** In a form: under its label, and as wide as the other fields. */
+  field?: boolean;
 };
 
 /** One from a list, for when a row of buttons has no room. */
-export function Select<T extends string>({ label, options, chosen, onChoose }: Props<T>) {
+export function Select<T extends string>(props: Props<T>) {
+  const { label, options, chosen, onChoose, field = false } = props;
   return (
     // Its own style element would break the content security policy.
     <CSPProvider disableStyleElements>
@@ -31,24 +34,29 @@ export function Select<T extends string>({ label, options, chosen, onChoose }: P
         }}
         modal={false}
       >
-        <BaseSelect.Trigger
-          aria-label={label}
-          className="flex min-h-(--control-s) max-w-75 cursor-pointer items-center gap-2 rounded-m border border-border-field bg-surface-field px-3 text-sm whitespace-nowrap text-ink hover:border-ink-muted"
-        >
-          <BaseSelect.Value className="truncate" />
-          <BaseSelect.Icon className="text-ink-muted">
-            <Icon name="down" size={13} />
-          </BaseSelect.Icon>
-        </BaseSelect.Trigger>
+        <div className={field ? "grid grid-cols-1 gap-1" : "contents"}>
+          {field ? <BaseSelect.Label className="font-medium">{label}</BaseSelect.Label> : null}
+          <BaseSelect.Trigger
+            {...(field ? {} : { "aria-label": label })}
+            className={`flex cursor-pointer items-center gap-2 rounded-m border border-border-field bg-surface-field px-3 whitespace-nowrap text-ink hover:border-ink-muted ${field ? "min-h-(--control-m) w-full" : "min-h-(--control-s) max-w-75 text-sm"}`}
+          >
+            <BaseSelect.Value className={field ? "flex-1 truncate text-left" : "truncate"} />
+            <BaseSelect.Icon className="text-ink-muted">
+              <Icon name="down" size={13} />
+            </BaseSelect.Icon>
+          </BaseSelect.Trigger>
+        </div>
         <BaseSelect.Portal>
           <BaseSelect.Positioner
             alignItemWithTrigger={false}
-            align="end"
+            align={field ? "start" : "end"}
             sideOffset={6}
             className="z-(--layer-menu)"
           >
-            <BaseSelect.Popup className="w-75 rounded-l border border-border-control bg-surface-panel p-2 text-ink shadow-float outline-none transition-opacity duration-(--speed-fast) data-ending-style:opacity-0 data-starting-style:opacity-0">
-              <BaseSelect.List>
+            <BaseSelect.Popup
+              className={`flex max-h-(--available-height) flex-col rounded-l border border-border-control bg-surface-panel p-2 text-ink shadow-float outline-none transition-opacity duration-(--speed-fast) data-ending-style:opacity-0 data-starting-style:opacity-0 ${field ? "w-(--anchor-width)" : "w-75"}`}
+            >
+              <BaseSelect.List className="min-h-0 overflow-y-auto">
                 {options.map(({ value, name, hint, disabled = false }) => (
                   <BaseSelect.Item
                     key={value}
@@ -61,7 +69,7 @@ export function Select<T extends string>({ label, options, chosen, onChoose }: P
                         <Icon name="check" />
                       </BaseSelect.ItemIndicator>
                     </span>
-                    <span className="min-w-0">
+                    <span className="min-w-0 wrap-anywhere">
                       <BaseSelect.ItemText className={disabled ? "text-ink-muted" : ""}>
                         {name}
                       </BaseSelect.ItemText>

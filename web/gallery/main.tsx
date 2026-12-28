@@ -28,7 +28,7 @@ import { TextField } from "../src/ui/TextField";
 import { toast } from "../src/ui/toast";
 import { Toaster } from "../src/ui/Toaster";
 import { Drawings, Fanned, Files, PanelParts } from "./panel";
-import { Bar, Cards, Problems, SmallParts, Threads } from "./board";
+import { Adding, Bar, Cards, Problems, SmallParts, Threads } from "./board";
 
 const queries = new QueryClient();
 
@@ -290,6 +290,9 @@ function Gallery() {
       </Part>
       <Part name="On the board">
         <SmallParts />
+      </Part>
+      <Part name="Adding">
+        <Adding />
       </Part>
       <Part name="In the opened card">
         <PanelParts />

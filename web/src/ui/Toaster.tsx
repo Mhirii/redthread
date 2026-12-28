@@ -18,7 +18,7 @@ function Toasts() {
     <Toast.Root
       key={item.id}
       toast={item}
-      className="rounded-m bg-surface-inverse px-4 py-2 font-medium text-on-inverse shadow-float transition-opacity duration-(--speed-base) data-ending-style:opacity-0 data-limited:hidden data-starting-style:opacity-0"
+      className="pointer-events-auto rounded-m bg-surface-inverse px-4 py-2 font-medium text-on-inverse shadow-float transition-opacity duration-(--speed-base) data-ending-style:opacity-0 data-limited:hidden data-starting-style:opacity-0"
     >
       <Toast.Content className="flex items-center gap-3">
         <Toast.Title render={<p />} />
@@ -47,7 +47,7 @@ export function Toaster() {
       <Toast.Portal>
         <Toast.Viewport
           aria-label={text.toasts}
-          className="fixed bottom-6 left-1/2 z-(--layer-toast) flex w-max max-w-full -translate-x-1/2 flex-col items-center gap-2 px-4"
+          className="pointer-events-none fixed bottom-18 left-1/2 z-(--layer-toast) flex w-max max-w-full -translate-x-1/2 flex-col items-center gap-2 px-4"
         >
           <Toasts />
         </Toast.Viewport>

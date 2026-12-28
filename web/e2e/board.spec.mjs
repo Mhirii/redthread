@@ -244,9 +244,10 @@ test("a click far out goes to the card, and dragging moves the board", async ({ 
   await expect.poll(() => zoomNow(page)).toBeCloseTo(0.88, 2);
 
   const before = await current(page).boundingBox();
-  await page.mouse.move(before.x + 40, before.y + 40);
+  // Above the card: on it, the card would move and not the board.
+  await page.mouse.move(before.x + 40, before.y - 15);
   await page.mouse.down();
-  await page.mouse.move(before.x + 140, before.y + 90, { steps: 5 });
+  await page.mouse.move(before.x + 140, before.y + 35, { steps: 5 });
   await page.mouse.up();
   await expect
     .poll(async () => Math.round((await current(page).boundingBox()).x - before.x))

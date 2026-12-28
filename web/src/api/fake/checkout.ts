@@ -18,7 +18,7 @@ import type { Run } from "../../generated/Run";
 import story from "./checkout.json";
 import { type Curve, curveFile } from "./files";
 import { idOf } from "./ids";
-import type { Start } from "./memory";
+import type { Guess, Start } from "./memory";
 
 type StoryFile = {
   kind: DrawingKind;
@@ -30,6 +30,8 @@ type StoryFile = {
   curve?: Curve;
   /** The numbers of the lines in red. */
   red?: number[];
+  /** The AI wrote it, and nobody has checked it. */
+  guessed?: boolean;
   /** Someone drew around where it jumps. */
   circle?: boolean;
 };
@@ -56,7 +58,9 @@ type StoryCard = {
   talk?: { who: "me" | "lena" | "ai"; body: string }[];
   private?: boolean;
 };
+type LooseStory = StoryFile & { card: string; time?: { at: string; day: number } };
 type Story = {
+  loose: LooseStory[];
   runs: { name: string; day: number; kind: Run["kind"] }[];
   problems: { name: string; cards: StoryCard[] }[];
 };
@@ -71,6 +75,8 @@ const LENA = idOf(4);
 const lena: Actor = { type: "person", user: LENA };
 const assistant: Actor = { type: "agent", name: "assistant", on_behalf_of: ME };
 const detector: Actor = { type: "algorithm", name: "sla", version: "1", started_by: null };
+
+const PERSON = { type: "person" } as const;
 
 const SIDES: Record<Side, LinkKind> = { for: "supports", against: "contradicts", neither: "about" };
 
@@ -105,7 +111,7 @@ const CIRCLE = Array.from({ length: 25 }, (_, step) => {
 
 export function checkoutStart(): Start {
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the file is ours, and TypeScript only sees strings in it
-  const { runs: storyRuns, problems } = story as unknown as Story;
+  const { runs: storyRuns, problems, loose } = story as unknown as Story;
   const newId = counter(1000);
   const runs: Run[] = storyRuns.map(({ name, kind, day }, index) => ({
     id: idOf(100 + index),
@@ -247,37 +253,50 @@ export function checkoutStart(): Start {
     change(op, person, suggestion);
   }
 
+  /** The curve of a file starts ten minutes before it matters. */
+  function put(told: StoryFile, start: number, by: Actor, time: ObservedTime | null = null) {
+    const { kind, title, lines, curve, red, circle, guessed } = told;
+    const id = newId();
+    const file = newId();
+    files[file] = curve ? curveFile(title, curve, start - 10 * MINUTE) : (lines ?? []).join("\n");
+    // Nobody wrote what a loose file shows.
+    const body = "card" in told ? "" : told.body;
+    const written = guessed ? ({ type: "ai", agent: "assistant" } as const) : PERSON;
+    const content: NodeContent = {
+      title,
+      body,
+      kind: {
+        type: "evidence",
+        run: null,
+        time,
+        content: {
+          type: "drawing",
+          kind,
+          source: {
+            type: "file",
+            file,
+            lines: [],
+            columns: [],
+            window: null,
+            highlight: (red ?? []).map((line) => ({ first: line, last: line })),
+          },
+        },
+        strokes: circle ? [CIRCLE] : [],
+        body_by: body ? written : open,
+      },
+      by_person: [],
+    };
+    change({ type: "add_node", id, home: null, level: null, content }, by);
+    return id;
+  }
+
   function addFiles(card: StoryCard) {
     const by = card.filesBy === "lena" ? lena : person;
     const day = storyRuns[card.runs?.at(0) ?? 3]?.day;
     const start = timeOf(card)?.window.start ?? new Date(2026, 8, day, 14, 31).getTime();
-    for (const { kind, title, body, side, lines, curve, red, circle } of card.files ?? []) {
-      const id = newId();
-      const file = newId();
-      files[file] = curve ? curveFile(title, curve, start - 10 * MINUTE) : (lines ?? []).join("\n");
-      const source = {
-        type: "file" as const,
-        file,
-        lines: [],
-        columns: [],
-        window: null,
-        highlight: (red ?? []).map((line) => ({ first: line, last: line })),
-      };
-      const content: NodeContent = {
-        title,
-        body,
-        kind: {
-          type: "evidence",
-          run: null,
-          time: null,
-          content: { type: "drawing", kind, source },
-          strokes: circle ? [CIRCLE] : [],
-          body_by: { type: "ai", agent: "assistant" },
-        },
-        by_person: [],
-      };
-      change({ type: "add_node", id, home: null, level: null, content }, by);
-      change(linkOp(SIDES[side], id, idFor(card)), by);
+    for (const file of card.files ?? []) {
+      const id = put(file, start, by);
+      change(linkOp(SIDES[file.side], id, idFor(card)), by);
     }
   }
 
@@ -326,6 +345,18 @@ export function checkoutStart(): Start {
       change(linkOp(kind, idFor(from), idFor(to)), person);
     }
   }
+  const guesses: Record<string, Guess> = {};
+  for (const file of loose) {
+    const card = byName.get(file.card);
+    if (!card) continue;
+    const [hour, minute] = (file.time?.at ?? "14:30").split(":").map(Number);
+    const start = new Date(2026, 8, file.time?.day ?? 11, hour, minute).getTime();
+    const time = file.time
+      ? ({ window: { start, end: start + MINUTE }, source: "ai" } as const)
+      : null;
+    const id = put(file, start, person, time);
+    guesses[id] = { card: idFor(card), side: file.side, body: file.body };
+  }
   return {
     campaign: {
       project: {
@@ -341,12 +372,14 @@ export function checkoutStart(): Start {
       elements,
       me: ME,
       people: { [LENA]: "Lena" },
+      maybe: Object.fromEntries(Object.entries(guesses).map(([id, { card }]) => [id, card])),
       canUndo: false,
       canRedo: false,
     },
     files,
     talk,
     log,
+    guesses,
   };
 }
 

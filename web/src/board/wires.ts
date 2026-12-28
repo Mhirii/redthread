@@ -1,5 +1,6 @@
 /* Draws the threads and links of a board. It lives outside React, because it follows the camera. */
 import { PIN } from "../theme/sizes";
+import type { Point } from "./arrange";
 import { labelOf, levelOf, type View } from "./camera";
 import type { HungThread } from "./hanging";
 import { flatPath, hanging, hangingPath, pinsOf, spotOf, type Stand } from "./paths";
@@ -33,7 +34,10 @@ export class Wires {
   #under: SVGSVGElement | null = null;
   #over: SVGSVGElement | null = null;
   #hangs: Hangs | null = null;
+  /** Where everything stands, and the same with what is held now. */
+  #base: Scene | null = null;
   #scene: Scene | null = null;
+  #carried: { cards: readonly string[]; by: Point } | null = null;
   #view: View = { x: 0, y: 0, zoom: 1 };
   /** Threads that were there before. Null until the first look at the board. */
   #known: Set<string> | null = null;
@@ -57,12 +61,43 @@ export class Wires {
   }
 
   set(scene: Scene) {
-    this.#scene = scene;
+    this.#base = scene;
+    this.#stand();
     const known = this.#known;
     const ids = scene.threads.map(({ id }) => id);
     this.#known = new Set(ids);
     this.#hang(new Set(known ? ids.filter((id) => !known.has(id)) : []));
     this.#draw();
+  }
+
+  /** One card is held this far from where it stands, and its threads follow. */
+  carry(cards: readonly string[], by: Point) {
+    this.#carried = by.x === 0 && by.y === 0 ? null : { cards, by };
+    this.#stand();
+    this.#hang(new Set());
+    this.#draw();
+  }
+
+  #stand() {
+    const scene = this.#base;
+    const carried = this.#carried;
+    if (!scene || !carried) {
+      this.#scene = scene;
+      return;
+    }
+    const { x, y } = carried.by;
+    const stands = new Map(scene.stands);
+    for (const card of carried.cards) {
+      const stand = scene.stands.get(card);
+      if (!stand) continue;
+      const { box, inProblem } = stand;
+      stands.set(card, {
+        ...stand,
+        box: { ...box, x: box.x + x, y: box.y + y },
+        inProblem: { ...inProblem, x: inProblem.x + x, y: inProblem.y + y },
+      });
+    }
+    this.#scene = { ...scene, stands };
   }
 
   look(view: View) {

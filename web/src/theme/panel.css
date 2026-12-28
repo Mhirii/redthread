@@ -135,6 +135,18 @@
     stroke-linejoin: round;
   }
 
+  .strokes {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .sketch {
+    position: relative;
+    cursor: crosshair;
+    touch-action: none;
+    user-select: none;
+  }
+
   .clock text {
     fill: var(--ink-muted);
     font-size: 12px;

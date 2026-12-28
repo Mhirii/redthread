@@ -130,7 +130,9 @@ function drawingOf(kind: DrawingKind, lines: Line[]): Drawing {
         kind,
         lines: lines.map(({ words, red }) => {
           const [at = "", ...rest] = words.split(" ");
-          return /^\d\d/.test(at) ? { at, words: rest.join(" "), red } : { at: "", words, red };
+          return /^\d\d:\d\d/.test(at)
+            ? { at, words: rest.join(" "), red }
+            : { at: "", words, red };
         }),
       };
     case "code":

@@ -104,7 +104,8 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 - The board arranges itself and never moves a card that a person placed. During a drag, cards in the way move aside, and move back if the person goes elsewhere. Undoing the move puts them back too.
 - **Arranging runs in the browser**, because only the browser knows how tall a card is. Only a place that a person gave is saved.
 - "Tidy up" arranges the rest, and offers to move the placed cards too.
-- Dropping a card on another problem moves it there. Two cards are connected by pulling a line between them, and only cards that fit light up.
+- Renaming and merging a problem is one form, opened from its name or from any card in it.
+- Dropping a card on another problem moves it there, and so does "Part of" in the opened card. Two cards are connected by pulling a line between them, and only cards that fit light up.
 
 **States**
 
@@ -119,6 +120,8 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 - Files sit under their card, with a count, and fan out like a hand of cards. Picking one opens the card at that file.
 - Failures caused by a symptom are stacked and fanned the same way, with a count.
 - "Add it" adds a file in one click. What the AI then fills in is marked until someone checks it.
+- A single file asks what it shows. Several at once are added without a form: onto the card they were dropped on, or as loose files.
+- A file that speaks against something confirmed, and is newer than the confirmation, puts "Check again" on the card. Confirming again takes it away.
 
 **Zoom**
 

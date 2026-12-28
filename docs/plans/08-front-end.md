@@ -18,7 +18,7 @@ Ahmed settled the first. The managing session took the others on the night of 27
 | 2 | That plan gives the new look of login and sessions to task 6. My task gives it to pull request 1 here. | **Here.** It needs nothing from other tasks, and task 6 then starts on finished components. Its decision 1 has to change to match. |
 | 3 | React, Router and Query take 103 of the 150 kB, before our own pages and typefaces. | **Settled by Ahmed: size never limits a feature.** "I will not sacrifice functionality and features for page load sizes, if we exceed 150kb then it's okay, we can also show a detective/perf-engineer themed loading screen until everything comes in. Even if we reach megabytes". See [Size](#size). |
 | 4 | Threads need WASM, which our content security policy blocks. | **Add `'wasm-unsafe-eval'` to `script-src`.** It allows WASM and nothing else; `eval` stays blocked. |
-| 5 | A pasted screenshot can't be shown before it is uploaded, also because of the policy. | **Add `blob:` to `img-src`.** |
+| 5 | A pasted screenshot can't be shown before it is uploaded, also because of the policy. | **Add `blob:` to `img-src`.** Not needed in the end: a canvas shows it without that. |
 | 6 | Two new development tools: `@axe-core/playwright` for the accessibility check (MPL-2.0, already allowed for tools), and `wasm-bindgen` for `physics` (MIT or Apache-2.0). | **Both.** Neither `docs/` nor `design/` names them. |
 | 7 | The design has a phone layout, the docs say desktop only. | **Desktop only**, as `design-docs` proposes. |
 | 8 | The design offers Undo after showing something to the client. `domain.md` forbids it. | **Keep `domain.md`:** a dialog first, no Undo. |
@@ -171,11 +171,11 @@ Done when:
 
 Done when:
 
-- [ ] Move, connect, add and undo each work with the mouse and by keyboard alone.
-- [ ] Each of them is undone in one step.
-- [ ] A card a person placed moves only when a person moves it, or accepts it in "Tidy up".
-- [ ] A card dropped outside every problem goes back, and a toast says why.
-- [ ] `Enter` adds a file with nothing filled in, and what was guessed is marked until someone checks it.
+- [x] Move, connect, add and undo each work with the mouse and by keyboard alone.
+- [x] Each of them is undone in one step.
+- [x] A card a person placed moves only when a person moves it, or accepts it in "Tidy up".
+- [x] A card dropped outside every problem goes back, and a toast says why.
+- [x] `Enter` adds a file with nothing filled in, and what was guessed is marked until someone checks it.
 
 ### 7. Suggestions, questions and Reconcile
 
@@ -519,6 +519,23 @@ Nothing on the demo boards could be confirmed or moved then. Pull request 5 brin
 
 The panel has no Recheck, Ask or Connect yet. They come with pull requests 6 and 7. A suggestion opens to be read, and is decided on in 7.
 
+**6. Moving, connecting and adding.** Checked on 2026-12-28 on macOS. The browser tests are in `web/e2e/moving.spec.mjs`, and run in three browsers.
+
+| Criterion | How it was shown |
+|---|---|
+| With the mouse and by keyboard | Moving: "a card is dragged …" and "Alt with an arrow moves a card …". Connecting: "the dot of a card …" and "a card is connected by keyboard …". Adding: "Enter adds a dropped file …", "a loose file finds its card by keyboard alone" and "a new card is added by key …" |
+| Undone in one step | Each of those tests ends with one undo, except the one for the dot. Two undos take back a file that was checked: one for each action |
+| Only a person moves a placed card | "Alt with an arrow moves a card, and only tidying up moves it back". `arrange.test.ts` covers the rest |
+| Outside every problem | "outside every problem a card goes back, and Esc cancels a drag" |
+| `Enter` with nothing filled in | "Enter adds a dropped file, and what was guessed is marked until it is checked", and `adding.test.ts` |
+| Looks like `casebook-adding.png` | Compared by eye, screenshots with the pull request |
+
+Frames per second while dragging a card, on the board with 200 cards and 50 threads, by hand in Chromium on an M1 Max: 60 or more with threads that hang, and 40 or more in low effects with the CPU slowed four times.
+
+The AI of the demo is made up. It fills in what is left open after a moment, and says that it doesn't read anyone's own files. For a loose file it only says which card fits, because `core` doesn't let an AI connect anything by itself.
+
+The backend in the browser now refuses links that `core` refuses, and a hypothesis without a run.
+
 ## Noticed, not done
 
 - On a Mac, turning a mouse's wheel slowly may move the board instead of zooming. Only a real mouse can tell.
@@ -531,4 +548,8 @@ The panel has no Recheck, Ask or Connect yet. They come with pull requests 6 and
 - The italic of Old Standard TT is in `design/fonts/`, but no style there uses it.
 - With "reduce motion" on in the system, the board starts in low effects. Switched off there, threads hang but still don't move.
 - A thread over a hidden step runs between the visible cards, says `domain.md`. The browser never hears of a hidden step, so the server has to say it.
+- What the AI fills in is a step of its own on the person's undo list in `core`. The board promises one undo for a file and what the AI added to it, so the server has to take back both.
+- A form closes before its file is uploaded. If the upload fails, what was typed is lost.
+- Zoomed far out, a card can't be dragged. Dragging moves the board there.
+- A link between two cards in one column runs behind the cards between them.
 - `HANDOFF.md` draws a link between a question and a hypothesis. The rules of `core` have no such link.

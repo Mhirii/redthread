@@ -1,12 +1,11 @@
 /* Ties the threads and links to what React knows. */
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { isLow, useEffects } from "../state/effects";
 import type { Hangs } from "./hanging";
-import { type Scene, Wires } from "./wires";
+import type { Scene, Wires } from "./wires";
 
-export function useWires(scene: Scene) {
-  const [wires] = useState(() => new Wires());
+export function useWires(wires: Wires, scene: Scene) {
   /** Where the canvas goes. */
   const host = useRef<HTMLDivElement>(null);
   const low = useEffects(isLow);
@@ -39,5 +38,5 @@ export function useWires(scene: Scene) {
       hangs?.destroy();
     };
   }, [wires, low, calm]);
-  return { wires, host, low };
+  return { host, low };
 }

@@ -2,10 +2,12 @@
 import type { CampaignBoard } from "../api/board";
 import type { BeforeAfter } from "../generated/board/BeforeAfter";
 import type { DrawingKind } from "../generated/board/DrawingKind";
+import type { Filled } from "../generated/board/Filled";
 import type { Level } from "../generated/board/Level";
 import type { LinkKind } from "../generated/board/LinkKind";
 import type { Node } from "../generated/board/Node";
 import type { NodeContent } from "../generated/board/NodeContent";
+import type { ObservedTime } from "../generated/board/ObservedTime";
 import type { Op } from "../generated/board/Op";
 import type { Proposal } from "../generated/board/Proposal";
 import type { Stroke } from "../generated/board/Stroke";
@@ -15,10 +17,12 @@ import { fill, text } from "../text/en";
 import type { Bar } from "../ui/Bars";
 import { againstLimit, amountNumber, amountText } from "./amounts";
 import { seesLink } from "./links";
-import { type CardKind, runName } from "./look";
+import { type CardKind, newlyAgainst, runName } from "./look";
 import { linksOf } from "./threads";
 
 const words = text.board.panel;
+
+export type Guess = "body" | "side" | "time";
 
 export type FileLook = {
   id: string;
@@ -28,6 +32,11 @@ export type FileLook = {
   /** Null when it isn't drawn. */
   drawn: DrawingKind | null;
   strokes: Stroke[];
+  time: ObservedTime | null;
+  /** The link that puts it on this card. */
+  link: string;
+  /** What nobody has checked yet. */
+  guessed: Guess[];
   /** Changes when what it shows changes. */
   version: number;
 };
@@ -58,6 +67,8 @@ export type Detail = {
   blocked: "unconfirmed" | "unchecked" | null;
   /** The client sees something older. */
   outdated: "changed" | "reopened" | null;
+  /** A file speaks against it that nobody knew of when it was confirmed. */
+  checkAgain: string | null;
   decision: "open" | "decided" | null;
   why: string;
   ruledOut: string;
@@ -94,6 +105,8 @@ export const nameOf = ({ me, people }: CampaignBoard, user: UserId) =>
 const sideOf = (kind: LinkKind) =>
   kind === "supports" ? "for" : kind === "contradicts" ? "against" : null;
 
+const isGuess = ({ type }: Filled) => type === "ai" || type === "algorithm";
+
 /** The files on a card, in the order of the stack under it. */
 export function filesOf({ board, me }: CampaignBoard, card: string): FileLook[] {
   return Object.values(board.links).flatMap((link) => {
@@ -101,7 +114,7 @@ export function filesOf({ board, me }: CampaignBoard, card: string): FileLook[] 
     const file = board.nodes[link.from];
     if (file?.content.kind.type !== "evidence") return [];
     const { id, content, content_seq: version } = file;
-    const { content: shown, strokes } = file.content.kind;
+    const { content: shown, strokes, time, body_by } = file.content.kind;
     return [
       {
         id,
@@ -110,6 +123,13 @@ export function filesOf({ board, me }: CampaignBoard, card: string): FileLook[] 
         side: sideOf(link.content.kind),
         drawn: shown.type === "drawing" ? shown.kind : null,
         strokes,
+        time,
+        link: link.id,
+        guessed: [
+          ...(content.body && isGuess(body_by) ? (["body"] as const) : []),
+          ...(isGuess(link.content.side_by) ? (["side"] as const) : []),
+          ...(time?.source === "ai" || time?.source === "file_name" ? (["time"] as const) : []),
+        ],
         version,
       },
     ];
@@ -287,6 +307,7 @@ export function detailOf(campaign: CampaignBoard, id: string): Detail | null {
     mine: node?.added.by.type === "person" && node.added.by.user === campaign.me,
     blocked: proven ? (checked ? null : "unchecked") : "unconfirmed",
     outdated: level === "public" && !checked ? (proven ? "changed" : "reopened") : null,
+    checkAgain: newlyAgainst(campaign.board, id),
     decision: state === null || !node ? null : state === "open" ? "open" : "decided",
     why: proposal?.reason ?? "",
     bars: barsOf(campaign, content),
