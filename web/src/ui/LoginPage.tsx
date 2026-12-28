@@ -13,7 +13,7 @@ import { TextField } from "./TextField";
 
 type Props = {
   onLoggedIn: () => void;
-  /** Stands under the form. */
+  /** Stands under the form. It comes from the route, since a link needs the router. */
   below?: ReactNode;
 };
 

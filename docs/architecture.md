@@ -68,8 +68,9 @@ Redthread must be sellable with no licence to buy and no third-party logo or "ma
 }
 ```
 
+- Anyone who can open the login page can read every replaced line, also those that only show after logging in. Don't put anything secret there.
 - The server reads it once, at start. Every server needs the same file.
-- A bad line is logged by name, never with its text, and the original is used. It is bad when its name doesn't exist, when it isn't text, when its words in braces differ from the original, or when it is empty and may not be. [can-be-empty.json](../web/src/text/can-be-empty.json) lists the few that may.
+- A bad line is logged by name, never with its text, and the original is used. If the name can't be one, such as a whole sentence, it isn't logged either. It is bad when its name doesn't exist, when it isn't text, when its words in braces differ from the original, or when it is empty and may not be. [can-be-empty.json](../web/src/text/can-be-empty.json) lists the few that may.
 - A file that is missing or isn't valid JSON stops the start, like any other wrong setting.
 
 ## Scaling

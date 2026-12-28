@@ -236,6 +236,12 @@ test("an answer that can't be read gives a code too", async () => {
   await expect(read(new Response(halfway()))).rejects.toEqual(failsWith("unreachable"));
   await expect(read(new Response("<html>"))).rejects.toEqual(failsWith("internal"));
 
+  const odd = createClient(
+    async () => new Response("null", { status: 502 }),
+    () => {},
+  );
+  await expect(odd("GET", "/api/me")).rejects.toEqual(failsWith("internal"));
+
   const refusedHalfway = createClient(
     async () => new Response(halfway(), { status: 500 }),
     () => {},

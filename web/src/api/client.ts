@@ -37,7 +37,7 @@ export async function read<T>(answer: Response): Promise<T> {
 async function failureOf(response: Response): Promise<ErrorCode | null> {
   if (response.ok) return null;
   try {
-    return (await read<Partial<ErrorBody>>(response)).error ?? "internal";
+    return (await read<Partial<ErrorBody> | null>(response))?.error ?? "internal";
   } catch (error) {
     // A proxy in front of the server can answer with something else.
     if (error instanceof ApiFailure && error.code === "internal") return "internal";
@@ -89,7 +89,7 @@ export function createClient(send: Send, onLoggedOut: () => void): Client {
   }
 
   return async (method, path, body) => {
-    // One for both tries.
+    // One for both tries. A refresh between them has its own, since other requests may share it.
     const limit = timeLimit();
     const refreshesBefore = refreshes;
     let answer = await call(limit, method, path, body);

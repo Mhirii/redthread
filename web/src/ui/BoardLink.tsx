@@ -11,6 +11,8 @@ export function BoardLink({
   return (
     <Link
       to={to}
+      // Or Safari's Tab key skips it.
+      tabIndex={0}
       className="on-board w-fit rounded-s font-medium text-on-board-info underline underline-offset-3"
     >
       {children}

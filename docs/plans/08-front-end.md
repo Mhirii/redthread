@@ -40,7 +40,7 @@ Ten pull requests. Each leaves a working app and can be reviewed alone. They are
 | # | Pull request | Needs | Touches besides `web/` |
 |---|---|---|---|
 | 1 | Casebook, base components, login and sessions | - | `scripts/`, `docs/` |
-| 2 | The operator's text file, and the About page | 1 | `crates/api`, `docs/` |
+| 2 | The operator's text file, and the About page | 1 | `crates/api`, `bins/redthread`, `tests/`, `docs/` |
 | 3 | Fake backend and the board to look at | 1, task 7 | `crates/testgen`, `crates/core` (test cases only) |
 | 4 | Red threads | 3 | `crates/physics`, `crates/api` (policy), `scripts/` |
 | 5 | Opened card, evidence, the fan and undo | 3 | - |
@@ -470,6 +470,7 @@ If the very first script doesn't arrive, the page stays empty: it is the one tha
 
 ## Noticed, not done
 
+- When an answer takes longer than 30 seconds, the change may have worked although the page says otherwise. If it was a refresh, the person has to log in again. Losing the connection did the same before.
 - In a small window, a toast covers the new password field for 2 seconds. Left for Ahmed.
 - `just release` doesn't check that the tag matches the version in `Cargo.toml`, which is still 0.0.0. The About page and `redthread --version` show that number.
 - No task builds the Settings page.

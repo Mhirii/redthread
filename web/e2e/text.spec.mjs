@@ -8,6 +8,7 @@ import {
   expect,
   expectAccessible,
   heading,
+  logIn,
   password,
   submitLogin,
   test,
@@ -63,10 +64,19 @@ test("an operator's lines show without a rebuild, as text and nothing else", asy
   }
 });
 
+async function tab(page, times) {
+  for (let pressed = 0; pressed < times; pressed += 1) {
+    // oxlint-disable-next-line no-await-in-loop -- keys are pressed one after another
+    await page.keyboard.press("Tab");
+  }
+}
+
 test("the About page shows the version and the licences, by keyboard alone", async ({ page }) => {
   await page.goto("/login");
-  const link = page.getByRole("link", { name: text.about.link });
-  await link.focus();
+  await expect(heading(page, text.login.title)).toBeFocused();
+  // Email, password, the eye, the button, then the link.
+  await tab(page, 5);
+  await expect(page.getByRole("link", { name: text.about.link })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(heading(page, text.about.title)).toBeFocused();
   await expect(page).toHaveTitle(text.about.tab);
@@ -81,16 +91,25 @@ test("the About page shows the version and the licences, by keyboard alone", asy
   await expect(licences).toHaveCount(2);
   await expect(licences.first()).toBeHidden();
   // The page's heading has the focus, and the first licence comes next.
-  await page.keyboard.press("Tab");
+  await tab(page, 1);
   await expect(page.locator("summary").first()).toBeFocused();
   await expect(page.locator("summary").first()).toHaveCSS("outline-width", "3px");
   await page.keyboard.press("Enter");
   await expect(licences.first()).toBeVisible();
   await expectAccessible(page);
 
-  await page.getByRole("link", { name: text.about.back }).focus();
+  await tab(page, 2);
+  await expect(page.getByRole("link", { name: text.about.back })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(heading(page, text.login.title)).toBeVisible();
+});
+
+test("the sessions page leads to the About page and back", async ({ page, email }) => {
+  await logIn(page, email);
+  await page.getByRole("link", { name: text.about.link }).click();
+  await expect(heading(page, text.about.title)).toBeVisible();
+  await page.getByRole("link", { name: text.about.back }).click();
+  await expect(heading(page, text.sessions.title)).toBeVisible();
 });
 
 test("a login that never gets an answer says so, and can be tried again", async ({

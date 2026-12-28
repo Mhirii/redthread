@@ -16,7 +16,7 @@ import { toast } from "./toast";
 
 type Props = {
   onLoggedOut: () => void;
-  /** Stands at the end. */
+  /** Stands at the end. It comes from the route, since a link needs the router. */
   below?: ReactNode;
 };
 

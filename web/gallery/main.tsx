@@ -1,8 +1,15 @@
 import "./gallery.css";
 
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterContextProvider,
+} from "@tanstack/react-router";
 import { type ReactNode, StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 
+import { BoardLink } from "../src/ui/BoardLink";
 import { Button } from "../src/ui/Button";
 import { useConfirm } from "../src/ui/Confirm";
 import { Icon } from "../src/ui/Icon";
@@ -15,6 +22,9 @@ import { Busy, ProgressBar } from "../src/ui/Progress";
 import { TextField } from "../src/ui/TextField";
 import { toast } from "../src/ui/toast";
 import { Toaster } from "../src/ui/Toaster";
+
+/** Links need one, and it leads nowhere. */
+const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() });
 
 function Part({ name, children }: { name: string; children: ReactNode }) {
   return (
@@ -91,6 +101,11 @@ function Gallery() {
   return (
     <main className="mx-auto grid max-w-200 gap-6 p-6">
       <h1 className="title text-2xl">Components</h1>
+      <section aria-label="BoardLink">
+        <RouterContextProvider router={router}>
+          <BoardLink to="/about">A link on the board</BoardLink>
+        </RouterContextProvider>
+      </section>
       <Part name="Button">
         <Row>
           <Button look="main">Write report</Button>
