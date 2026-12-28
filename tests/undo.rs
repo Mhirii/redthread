@@ -305,6 +305,12 @@ async fn work(mut client: Client, campaign: String, cards: [String; 3], seed: us
     let mut left = 0;
     for number in 0..100 {
         let kind = [7, 0, 3, 4, 7, 0, 6, 7, 0, 1][number % 10];
+        // In six rounds of ten something of their own, which nobody else can be in the way of.
+        let kind = if number % 10 == 0 && number % 30 > 0 {
+            4
+        } else {
+            kind
+        };
         // Never back to before all this, or the cards would go.
         let kind = if kind < 3 && left == 0 { 4 } else { kind };
         let shared = &cards[[0, 0, 1, 0, 2][number % 5]];
