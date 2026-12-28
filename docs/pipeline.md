@@ -19,7 +19,7 @@ Try hard first, then fail clearly.
 - Without a header, work out the columns from their content and JMeter's default order.
 - Skip broken lines, such as a last line cut off by a crash. Count them and show the count.
 - A quote that never closes costs its own line, not the rest of the file. At the very end of a file it may be a message cut off by a crash, so the lines after it go with it.
-- Redirects and embedded resources, which JMeter writes next to their request, are counted but aren't rows of their own.
+- Redirects and embedded resources, which JMeter writes next to their request, are counted but aren't rows of their own. They have the request's name and the next number, and start before it ends. They can end a little after it, because JMeter corrects the clock for each result. Ones named by their address must also end inside it.
 - A time without a timezone is read in the one the user gives. Without one it is read as UTC, and marked as guessed.
 - Dates like 03/04 use the order that fits the first lines. If both fit, stop and ask.
 - If optional columns are missing, turn off only what needs them, and say what was turned off and which JMeter setting brings it back.
