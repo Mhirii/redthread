@@ -13,6 +13,7 @@ const NOBODY: UserId = UserId(0);
 /// The board as the readers of one version see it.
 #[derive(Clone, Debug)]
 pub struct Sight {
+    pub version: ReportVersion,
     pub board: Board,
     pub threads: Vec<Thread>,
     /// What is confirmed right now. A client can still see a card as it was before.
@@ -44,6 +45,7 @@ impl Sight {
             !was_cause || now.get(id).is_some_and(is_cause)
         });
         Self {
+            version,
             board,
             threads,
             confirmed,

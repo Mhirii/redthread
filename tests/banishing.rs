@@ -117,7 +117,7 @@ async fn a_banished_project_is_there_for_nobody(_: PgPoolOptions, database: PgCo
             .replace("{request}", &Uuid::new_v4().to_string());
         let path = match route {
             "/api/campaigns/{id}/report.md" => {
-                format!("{path}?version=client&runs=every&timezone=UTC")
+                format!("{path}?version=client&timezone=UTC")
             }
             "/api/campaigns/{id}/report" if method == "GET" => format!("{path}?version=client"),
             _ => path,

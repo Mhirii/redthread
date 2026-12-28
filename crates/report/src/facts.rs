@@ -71,6 +71,12 @@ impl ReportRun {
         TimeWindow::new(first.phase.window.start(), last.phase.window.end()).ok()
     }
 
+    /// The most at one time. 0 when the results don't say.
+    pub(crate) fn users(&self) -> u64 {
+        let users = self.result.phases.iter().map(|it| it.phase.users);
+        users.max().unwrap_or_default()
+    }
+
     fn broke_a_limit(&self) -> bool {
         let judged = self.result.judged.iter();
         let mut verdicts = judged.flat_map(|it| &it.verdicts.verdicts);
@@ -143,12 +149,11 @@ impl RunFacts {
             scenario: it.name.clone(),
             points: it.points.clone(),
         });
-        let users = run.result.phases.iter().map(|it| it.phase.users).max();
         Self {
             id: run.id,
             name: run.called(words),
             window: run.window(),
-            users: users.unwrap_or_default(),
+            users: run.users(),
             over,
             left_out: run.result.left_out.clone(),
             lines: lines.collect(),

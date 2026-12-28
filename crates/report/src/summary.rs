@@ -10,6 +10,7 @@ use crate::facts::Facts;
 use crate::findings::{by_time, title_of};
 use crate::names::Names;
 use crate::numbers::{allowed, beside, count, limit, metric, percent};
+use crate::runs::each_run;
 use crate::words::{Words, fill};
 use crate::{About, Cell, Column, Place, Section, Sentence, Table};
 
@@ -20,6 +21,7 @@ pub(crate) fn summary(facts: &Facts, words: &Words) -> Section {
     let mut sentences: Vec<Sentence> = Vec::new();
     sentences.extend(ran(facts, words).map(|it| Sentence::measured(About::kind("ran"), it)));
     sentences.extend(verdict(facts, words));
+    sentences.extend(each_run(facts, words));
     sentences.extend(causes(facts, words));
     Section {
         place: Place::Summary,
@@ -194,8 +196,7 @@ pub(crate) fn how_we_tested(facts: &Facts, words: &Words) -> Section {
             continue;
         };
         let (start, end) = clock.minutes(window);
-        let users = run.result.phases.iter().map(|it| it.phase.users).max();
-        let users = users.unwrap_or_default();
+        let users = run.users();
         let line = match users {
             0 => &lines.ran_unknown,
             1 => &lines.ran_alone,

@@ -10,6 +10,12 @@ We ran 2 tests between 3 March 2026 and 4 March 2026.
 
 Pay was furthest over: the error rate was 27.27%, and 1% is allowed.
 
+Run 1: 2 of 2 user actions kept their limits and 0% of requests failed.
+
+Load test: 0 of 2 user actions kept their limits and 23.08% of requests failed.
+
+From Run 1 to Load test, failed requests rose from 0% to 23.08% and user actions over a limit rose from 0 to 2.
+
 ## How we tested
 
 All times are in the time zone Europe/Zurich.
@@ -29,14 +35,12 @@ Averages and percentiles are exact, over every sample. They come from version 5 
 | Action | Failed (%) | Requests | Average (s) | p90 (s) | p95 (s) | p99 (s) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Login | 0.0 | 1,500 | 0.90 | 1.62 | 1.98 | – |
-| Login \> POST /api/session | 0.0 | 1,500 | 0.85 | 1.53 | 1.87 | – |
 | Pay | 0.0 | 1,100 | 1.10 | 1.98 | 2.42 | – |
-| Pay \> POST /api/orders | 0.0 | 1,100 | 0.70 | 1.26 | 1.54 | – |
 | Delete the account | 0.0 | 12 | 2.00 | 3.60 | 4.40 | – |
 
 ### Load test
 
-From 10:08 to 10:13, during the steady load, the error rate of POST /api/session reached 40%. 1% is allowed.
+From 10:08 to 10:13, the error rate of POST /api/session reached 40%. 1% is allowed.
 
 300 other requests failed as a result.
 
@@ -51,9 +55,7 @@ Delete the account had too few samples to judge.
 | Action | Failed (%) | Requests | Average (s) | p90 (s) | p95 (s) | p99 (s) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Login | **20.0** | 1,500 | 0.90 | 1.62 | 1.98 | – |
-| Login \> POST /api/session | 20.0 | 1,500 | 0.85 | 1.53 | 1.87 | – |
 | Pay | **27.3** | 1,100 | 1.10 | 1.98 | 2.42 | – |
-| Pay \> POST /api/orders | 27.3 | 1,100 | 0.70 | 1.26 | 1.54 | – |
 | Delete the account | 0.0 | 12 | 2.00 | 3.60 | 4.40 | – |
 
 Numbers in bold are over an agreed limit.

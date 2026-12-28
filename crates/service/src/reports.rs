@@ -7,7 +7,7 @@ use opentelemetry::{KeyValue, global};
 use redthread_analysis::CALCULATION;
 use redthread_core::{
     Action, Actor, AnalysisResult, Batch, BatchId, Board, CampaignId, NodeId, Op, ParagraphId,
-    ReportVersion, Role, Section, change,
+    ReportVersion, Role, RunId, Section, change,
 };
 use redthread_report::{
     Facts, Part, Report, ReportRun, RunFacts, Said, Sight, Stat, Table, WithoutCause, Wording,
@@ -24,13 +24,6 @@ use crate::{AuthContext, Result, Service, ServiceError};
 const ALGORITHM: &str = "report";
 const VERSION: &str = "1";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ReportRuns {
-    Every,
-    /// Those over a limit, those with a finding, and the baseline.
-    WhatMatters,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReportFile {
     pub name: String,
@@ -38,7 +31,7 @@ pub struct ReportFile {
 }
 
 /// What someone should know before a file goes out.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unexplained {
     /// Confirmed causes that the client can't see.
     pub causes: usize,
@@ -46,6 +39,18 @@ pub struct Unexplained {
     pub limits: usize,
     /// Runs with files but without current results. They are in neither file.
     pub waiting: usize,
+    /// Those that a file can have.
+    pub runs: Vec<FileRun>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileRun {
+    pub id: RunId,
+    pub name: Option<String>,
+    /// Its place in the campaign, for one without a name.
+    pub number: i32,
+    /// Over a limit, with a finding, or the baseline, for the versions in which it is.
+    pub matters_to: BTreeSet<ReportVersion>,
 }
 
 /// One version of the report. Without sections, nobody has let it be written yet.
@@ -314,12 +319,13 @@ impl Service {
     }
 
     /// As one Markdown file. Its times are in this time zone, or in that of the stored report.
+    /// Without a choice, every run with results is in it.
     pub async fn report_file(
         &self,
         context: &AuthContext,
         campaign: CampaignId,
         version: ReportVersion,
-        runs: ReportRuns,
+        chosen: Option<&BTreeSet<RunId>>,
         timezone: &str,
         words: &Words,
     ) -> Result<ReportFile> {
@@ -340,10 +346,8 @@ impl Service {
         }
         let text = info_span!("write report").in_scope(|| {
             let sight = Sight::new(&board, version);
-            let runs = match runs {
-                ReportRuns::Every => measured.runs,
-                ReportRuns::WhatMatters => what_matters(&measured.runs, &sight),
-            };
+            let mut runs = measured.runs;
+            runs.retain(|it| chosen.is_none_or(|chosen| chosen.contains(&it.id)));
             // Until a person confirms them, limits count as not set.
             let limits = found.sla.as_ref().filter(|it| it.confirmed);
             let facts = Facts {
@@ -382,10 +386,27 @@ impl Service {
         let measured = measured.instrument(info_span!("fetch results")).await?;
         let board = self.store.board(campaign).await?;
         let counted = redthread_report::Unexplained::new(&board, &measured.runs);
+        let versions = [ReportVersion::Internal, ReportVersion::Client].map(|version| {
+            let matter = what_matters(&measured.runs, &Sight::new(&board, version));
+            (
+                version,
+                matter.iter().map(|it| it.id).collect::<BTreeSet<_>>(),
+            )
+        });
+        let runs = measured.runs.iter().map(|run| {
+            let versions = versions.iter().filter(|(_, them)| them.contains(&run.id));
+            FileRun {
+                id: run.id,
+                name: run.name.clone(),
+                number: run.number,
+                matters_to: versions.map(|(version, _)| *version).collect(),
+            }
+        });
         Ok(Unexplained {
             causes: counted.causes,
             limits: counted.limits,
             waiting: measured.waiting,
+            runs: runs.collect(),
         })
     }
 

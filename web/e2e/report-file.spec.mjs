@@ -150,7 +150,50 @@ test("a client's file holds the published chain and nothing else", async ({
   // A client lands on the board, and never on the campaign page with its button.
   await expect(theirs).toHaveURL(/\/board$/u);
   await expect(button(theirs, words.open)).toHaveCount(0);
-  const file = `/api/campaigns/${campaign}/report.md?version=client&runs=every&timezone=UTC`;
+  const file = `/api/campaigns/${campaign}/report.md?version=client&timezone=UTC`;
   expect((await theirs.request.get(file)).status()).toBe(404);
   await context.close();
+});
+
+test("a run without a tick isn't in the file", async ({ page, email }) => {
+  const first = await openRun(page, email);
+  const { origin } = new URL(page.url());
+  const get = async (path) => (await page.request.get(path)).json();
+  const { campaign } = (await get(`/api/runs/${first}`)).run;
+  const post = await page.request.post(`/api/campaigns/${campaign}/runs`, {
+    data: { name: "Second try", kind: null },
+    headers: { Origin: origin },
+  });
+  const { id: second } = await post.json();
+  const start = Date.UTC(2026, 2, 3, 9);
+  const measure = async (run, request) => {
+    await page.goto(`/runs/${run}`);
+    const lines = Array.from(
+      { length: 120 },
+      (_, at) => `${start + at * 1000},250,${request},T 1-1,true`,
+    );
+    await choose(page, jtl("load.jtl", lines));
+    const result = async () => (await get(`/api/runs/${run}/analysis`)).result;
+    await expect.poll(result, { timeout: 60_000 }).toBeTruthy();
+  };
+  await measure(first, "Pay");
+  await measure(second, "Refund");
+
+  await page.goto(`/campaigns/${campaign}`);
+  await button(page, words.open).click();
+  const ticks = page.getByRole("group", { name: words.runs }).getByRole("checkbox");
+  await expect(ticks).toHaveCount(2);
+  await expect(ticks.first()).toBeChecked();
+  await expect(ticks.last()).toBeChecked();
+  await expectAccessible(page);
+  await page.getByRole("checkbox", { name: "Second try" }).click();
+  await expect(button(page, choices.every)).toHaveAttribute("aria-pressed", "false");
+  const one = await download(page);
+  expect(one.file).toContain("| Pay | 0.0 | 120 |");
+  expect(one.file).not.toContain("Refund");
+  expect(one.file).not.toContain("Second try");
+
+  await button(page, words.open).click();
+  const both = await download(page);
+  expect(both.file).toContain("| Refund | 0.0 | 120 |");
 });

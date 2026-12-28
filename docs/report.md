@@ -23,7 +23,7 @@ Markdown is the single source.
 
 Written from the board, section by section:
 
-1. **Summary**, with the verdict against the SLAs
+1. **Summary**, with the verdict against the SLAs, one line for each run, and what changed from each run to the next
 2. **How we tested:** runs, load model, environment
 3. **Results**, per run and per scenario, compared with the baseline
 4. **Findings**, one per confirmed cause, from symptom to root cause
@@ -41,6 +41,8 @@ How each part looks and behaves is under "Report" in [HANDOFF.md](../design/HAND
 
 - Pick a run and a scenario. The chart comes first (users, response time, hits, errors), then what stands out, then the table with broken limits in red.
 - The averages in the chart and the table must match.
+- The client's tables have user actions only, or requests when a run has no user actions. Ours have both.
+- A sentence about a time gives the time and no phase.
 - Time left out of the numbers is shaded, and the report says so. Only time that a confirmed card marks as invalid can be left out, never ramp-up. It is left out in whole buckets of 10 s, and cut where it reaches into the ramp-up. This is the only exception to "Nothing is excluded" in [pipeline.md](pipeline.md).
 
 **Text**
@@ -74,7 +76,7 @@ How each part looks and behaves is under "Report" in [HANDOFF.md](../design/HAND
 
 Exports always use the team's own style, whatever theme someone uses. The formats, and which version brings them, are at the top of this page.
 
-- **Choices:** for us or for the client, and every run or only what matters.
+- **Choices:** for us or for the client, and which runs. "Every run" and "Only what matters" tick them, and each can then be ticked by hand.
 - **What matters** is a run that broke a limit, one that a finding is about, and the baseline. When that is none, it is every run. For a client it is the first choice.
 - **Times** in a file are in the timezone of the stored report, or else of whoever downloads it. The file names it once.
 - A run without current results is left out, and the app says so before the download.

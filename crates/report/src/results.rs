@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use redthread_core::{
     Amount, AnalysisResult, Difference, Figures, Incident, Limit, Measure, Millis, NoteKind,
-    Outcome, Percentile, PhaseKind, Ratio, SampleKind, SampleOf, Scenario, ScenarioRow, Sign,
+    Outcome, Percentile, Ratio, ReportVersion, SampleKind, SampleOf, Scenario, ScenarioRow, Sign,
     Signal, TimeWindow, Totals,
 };
 
@@ -47,6 +47,8 @@ struct Writer<'a> {
     result: &'a AnalysisResult,
     names: Names<'a>,
     baseline: Option<String>,
+    /// A client gets a row for each user action, and none for the requests inside.
+    only_actions: bool,
     clock: Clock<'a>,
     words: &'a Words,
 }
@@ -55,6 +57,7 @@ impl<'a> Writer<'a> {
     fn new(facts: &'a Facts<'a>, run: &'a ReportRun, words: &'a Words) -> Self {
         let result = &run.result;
         let against = result.judged.as_ref().and_then(|it| it.against.as_ref());
+        let names = Names::of(result);
         let baseline = against.and_then(|against| {
             let mut runs = facts.runs.iter();
             runs.find(|it| it.id == against.baseline)
@@ -62,7 +65,8 @@ impl<'a> Writer<'a> {
         Self {
             run,
             result,
-            names: Names::of(result),
+            only_actions: facts.sight.version == ReportVersion::Client && names.has_actions(),
+            names,
             baseline: baseline.map(|it| it.called(words)),
             clock: facts.clock(),
             words,
@@ -216,7 +220,7 @@ impl<'a> Writer<'a> {
             Measure::Throughput => &lines.fell,
             _ => &lines.reached,
         };
-        let when = self.when(sign.window, &incident.phases);
+        let when = self.when(sign.window);
         let metric = metric(sign.measure, &written.metrics);
         let values = [
             ("when", when.as_str()),
@@ -249,36 +253,10 @@ impl<'a> Writer<'a> {
         Some(texts)
     }
 
-    fn when(&self, window: TimeWindow, phases: &[usize]) -> String {
-        let written = &self.words.report.written;
+    fn when(&self, window: TimeWindow) -> String {
         let (start, end) = self.clock.hours(window);
-        let names: Vec<String> = phases.iter().filter_map(|at| self.phase(*at)).collect();
-        let phase = self.list(&names);
-        let line = if names.is_empty() {
-            &written.results.when
-        } else {
-            &written.results.during
-        };
-        fill(line, &[("start", &start), ("end", &end), ("phase", &phase)])
-    }
-
-    /// `None` when the whole run is one phase, which says nothing.
-    fn phase(&self, at: usize) -> Option<String> {
-        let words = &self.words.report.written.phases;
-        let phases = &self.result.phases;
-        if phases.len() < 2 {
-            return None;
-        }
-        let kind = phases.get(at)?.phase.kind;
-        let before = phases[..=at].iter();
-        let steps = before.filter(|it| it.phase.kind == PhaseKind::Step).count();
-        Some(match kind {
-            PhaseKind::RampUp => words.ramp_up.clone(),
-            PhaseKind::Steady => words.steady.clone(),
-            PhaseKind::Step => fill(&words.step, &[("number", &steps.to_string())]),
-            PhaseKind::Climb => words.climb.clone(),
-            PhaseKind::RampDown => words.ramp_down.clone(),
-        })
+        let line = &self.words.report.written.results.when;
+        fill(line, &[("start", &start), ("end", &end)])
     }
 
     /// With other load, being slower says little, so then there is nothing. User actions, or
@@ -392,6 +370,10 @@ impl<'a> Writer<'a> {
         ]
     }
 
+    fn is_shown(&self, kind: SampleKind) -> bool {
+        !self.only_actions || kind == SampleKind::UserAction
+    }
+
     /// What the totals of these rows count: requests only where there is no user action.
     fn all_of(&self, rows: &[ScenarioRow]) -> &str {
         let written = &self.words.report.written.results;
@@ -405,7 +387,8 @@ impl<'a> Writer<'a> {
     fn table(&self, all: Option<&Totals>, rows: &[ScenarioRow]) -> Option<Table> {
         let written = &self.words.report.written.results;
         let all = all.map(|it| self.row(self.all_of(rows).to_owned(), &it.into(), &[]));
-        let rows = rows.iter().filter_map(|row| {
+        let rows = rows.iter().filter(|it| self.is_shown(it.kind));
+        let rows = rows.filter_map(|row| {
             let name = self.names.long(&row.of, &written.within)?;
             Some(self.row(name, &(&row.totals).into(), &row.broke))
         });
@@ -418,7 +401,8 @@ impl<'a> Writer<'a> {
         let written = &self.words.report.written.results;
         let judged = self.result.judged.iter();
         let verdicts: Vec<_> = judged.flat_map(|it| &it.verdicts.verdicts).collect();
-        let mut figures: Vec<&Figures> = self.result.figures.iter().collect();
+        let figures = self.result.figures.iter();
+        let mut figures: Vec<&Figures> = figures.filter(|it| self.is_shown(it.kind)).collect();
         figures.sort_by_key(|it| self.names.place(&it.of));
         let rows = figures.into_iter().filter_map(|figures| {
             let name = self.names.long(&figures.of, &written.within)?;

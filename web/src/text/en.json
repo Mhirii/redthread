@@ -196,7 +196,10 @@
     "banished": "\"{name}\" has been banished. It's somewhere cold, thinking about what it did.",
     "list": "Banished",
     "aboutList": "Nobody sees these projects. When the days are over, a project is deleted for good.",
-    "daysLeft": { "one": "1 day left.", "many": "{count} days left." },
+    "daysLeft": {
+      "one": "1 day left.",
+      "many": "{count} days left."
+    },
     "bringBack": "Bring back",
     "bringBackWhat": "Bring back {name}",
     "broughtBack": "\"{name}\" is back from exile. It doesn't want to talk about it.",
@@ -204,8 +207,14 @@
     "obliterateWhat": "Obliterate {name}",
     "obliterateTitle": "Obliterate \"{name}\"?",
     "obliterateConsequence": "This permanently deletes {runs}, {cards} and {size} of files. It can't be undone. Backups keep a copy until they expire.",
-    "runs": { "one": "1 run", "many": "{count} runs" },
-    "cards": { "one": "1 card", "many": "{count} cards" },
+    "runs": {
+      "one": "1 run",
+      "many": "{count} runs"
+    },
+    "cards": {
+      "one": "1 card",
+      "many": "{count} cards"
+    },
     "typeName": "Type the project's name to confirm.",
     "obliterateConfirm": "Obliterate it",
     "obliterateKeep": "Spare it",
@@ -223,8 +232,14 @@
     "failedDetails": "The project stays hidden and we will try again. Details: {left}",
     "left": "{files} and {rows} are left.",
     "leftUnknown": "what is left isn't known yet.",
-    "files": { "one": "1 file", "many": "{count} files" },
-    "rows": { "one": "1 database entry", "many": "{count} database entries" },
+    "files": {
+      "one": "1 file",
+      "many": "{count} files"
+    },
+    "rows": {
+      "one": "1 database entry",
+      "many": "{count} database entries"
+    },
     "close": "Close"
   },
   "campaigns": {
@@ -597,7 +612,7 @@
         "part": "{part} of {all}",
         "over": "actions over a limit",
         "furthest": "{metric} of {action}, {limit} is allowed",
-        "failed": "failed in {run}",
+        "failed": "of requests failed in {run}",
         "users": "users at the same time, at most",
         "tests": "tests"
       },
@@ -624,6 +639,35 @@
           "many": "We found {count} causes: {titles}."
         }
       },
+      "runs": {
+        "went": "{run}: {what}.",
+        "kept": {
+          "one": "{kept} of {count} user action kept its limits",
+          "many": "{kept} of {count} user actions kept their limits"
+        },
+        "keptRequests": {
+          "one": "{kept} of {count} request kept its limits",
+          "many": "{kept} of {count} requests kept their limits"
+        },
+        "failed": "{failed} of requests failed",
+        "changed": "From {before} to {after}, {what}.",
+        "failedRequests": {
+          "fell": "failed requests fell from {before} to {after}",
+          "rose": "failed requests rose from {before} to {after}"
+        },
+        "actionsOver": {
+          "fell": "user actions over a limit fell from {before} to {after}",
+          "rose": "user actions over a limit rose from {before} to {after}"
+        },
+        "requestsOver": {
+          "fell": "requests over a limit fell from {before} to {after}",
+          "rose": "requests over a limit rose from {before} to {after}"
+        },
+        "users": {
+          "fell": "users fell from {before} to {after}",
+          "rose": "users rose from {before} to {after}"
+        }
+      },
       "how": {
         "ran": "{run} ran on {date} from {start} to {end}, with up to {users} users.",
         "ranAlone": "{run} ran on {date} from {start} to {end}, with 1 user.",
@@ -636,7 +680,6 @@
       },
       "results": {
         "when": "From {start} to {end}",
-        "during": "From {start} to {end}, during {phase}",
         "reached": "{when}, {metric} of {request} reached {value}.",
         "fell": "{when}, {metric} of {request} fell to {value}.",
         "allowed": "{limit} is allowed.",
@@ -681,13 +724,6 @@
         "percentile": "p{percent} {limit}",
         "errors": "errors {limit}"
       },
-      "phases": {
-        "ramp_up": "the ramp-up",
-        "steady": "the steady load",
-        "step": "step {number}",
-        "climb": "the climb",
-        "ramp_down": "the ramp-down"
-      },
       "amounts": {
         "millis": "{count} ms",
         "seconds": "{count} s",
@@ -718,7 +754,8 @@
       "waiting": {
         "one": "{count} run isn't in the file, because it has no current results.",
         "many": "{count} runs aren't in the file, because they have no current results."
-      }
+      },
+      "runs": "Runs in the file"
     },
     "title": "Report",
     "tab": "{title} – Redthread",

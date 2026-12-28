@@ -21,18 +21,13 @@ use crate::error::ApiError;
 use crate::files::attachment;
 use crate::handlers::{Body, Result, id, read};
 
-#[derive(Clone, Copy, Deserialize, TS)]
-#[serde(rename_all = "snake_case")]
-pub(crate) enum ReportRuns {
-    Every,
-    WhatMatters,
-}
-
 #[derive(Deserialize, TS)]
 pub(crate) struct ReportChoices {
     #[ts(type = "\"internal\" | \"client\"")]
     version: ReportVersion,
-    runs: ReportRuns,
+    /// Their IDs with commas between them. Without it, every run.
+    #[ts(optional)]
+    runs: Option<String>,
     /// Of whoever asks, for example `Europe/Zurich`.
     timezone: String,
 }
@@ -46,15 +41,16 @@ pub(crate) async fn file(
     let campaign: CampaignId = id(&campaign)?;
     // The reason can quote what was sent, so it is dropped.
     let Query(choices) = choices.map_err(|_| ApiError::BadRequest)?;
-    let runs = match choices.runs {
-        ReportRuns::Every => redthread_service::ReportRuns::Every,
-        ReportRuns::WhatMatters => redthread_service::ReportRuns::WhatMatters,
-    };
+    let runs = choices.runs.as_deref().map(|runs| {
+        let ids = runs.split(',').filter(|it| !it.is_empty());
+        ids.map(id).collect::<Result<BTreeSet<RunId>>>()
+    });
+    let runs = runs.transpose().map_err(|_| ApiError::BadRequest)?;
     let words = state.web.text.report_words()?;
     let (version, timezone) = (choices.version, &choices.timezone);
     let file = state
         .service
-        .report_file(&context, campaign, version, runs, timezone, &words)
+        .report_file(&context, campaign, version, runs.as_ref(), timezone, &words)
         .await?;
     let disposition = HeaderValue::from_str(&attachment(&file.name))
         .map_err(|_| ServiceError::Internal("a file name can't be put in a header"))?;
@@ -355,6 +351,20 @@ pub(crate) struct Unexplained {
     limits: usize,
     /// Runs that are in no file, because they have no current results.
     waiting: usize,
+    /// Those that a file can have.
+    runs: Vec<FileRun>,
+}
+
+#[derive(Serialize, TS)]
+pub(crate) struct FileRun {
+    #[ts(type = "string")]
+    id: RunId,
+    name: Option<String>,
+    /// Its place in the campaign, for one without a name.
+    number: i32,
+    /// The versions in which it is over a limit, has a finding or is the baseline.
+    #[ts(type = "(\"internal\" | \"client\")[]")]
+    matters_to: BTreeSet<ReportVersion>,
 }
 
 pub(crate) async fn unexplained(
@@ -368,5 +378,15 @@ pub(crate) async fn unexplained(
         causes: found.causes,
         limits: found.limits,
         waiting: found.waiting,
+        runs: found
+            .runs
+            .into_iter()
+            .map(|it| FileRun {
+                id: it.id,
+                name: it.name,
+                number: it.number,
+                matters_to: it.matters_to,
+            })
+            .collect(),
     }))
 }

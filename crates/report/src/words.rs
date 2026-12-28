@@ -86,13 +86,13 @@ pub(crate) struct Written {
     pub about: String,
     pub stats: StatWords,
     pub summary: SummaryWords,
+    pub runs: RunLineWords,
     pub how: HowWords,
     pub results: ResultWords,
     pub finding: FindingWords,
     pub fix: FixWords,
     pub metrics: MetricWords,
     pub limits: LimitWords,
-    pub phases: PhaseWords,
     pub amounts: AmountWords,
     pub list: ListWords,
 }
@@ -120,6 +120,26 @@ pub(crate) struct SummaryWords {
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub(crate) struct RunLineWords {
+    pub went: String,
+    pub kept: Counted,
+    pub kept_requests: Counted,
+    pub failed: String,
+    pub changed: String,
+    pub failed_requests: Direction,
+    pub actions_over: Direction,
+    pub requests_over: Direction,
+    pub users: Direction,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct Direction {
+    pub fell: String,
+    pub rose: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct HowWords {
     pub ran: String,
     pub ran_alone: String,
@@ -135,7 +155,6 @@ pub(crate) struct HowWords {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ResultWords {
     pub when: String,
-    pub during: String,
     pub reached: String,
     pub fell: String,
     pub allowed: String,
@@ -184,15 +203,6 @@ pub(crate) struct LimitWords {
     pub average: String,
     pub percentile: String,
     pub errors: String,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-pub(crate) struct PhaseWords {
-    pub ramp_up: String,
-    pub steady: String,
-    pub step: String,
-    pub climb: String,
-    pub ramp_down: String,
 }
 
 #[derive(Clone, Debug, Deserialize)]

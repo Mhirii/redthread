@@ -1,10 +1,10 @@
 //! The few numbers that stand first on the page.
 
-use redthread_core::{Measure, Totals};
+use redthread_core::Measure;
 
 use crate::facts::{Facts, ReportRun};
 use crate::numbers::{allowed, beside, count, metric, percent};
-use crate::results::share;
+use crate::runs::failed as failed_of;
 use crate::summary::judged;
 use crate::words::{Words, fill};
 
@@ -42,18 +42,16 @@ pub fn stats(facts: &Facts, words: &Words) -> Vec<Stat> {
         let name = fill(&lines.furthest, &values);
         all.push(Stat { value, name });
     }
-    let failed = facts.runs.iter().filter_map(|run| {
-        let totals = whole(run)?;
-        Some((share(totals.failures, totals.samples), run))
-    });
+    let failed = facts.runs.iter();
+    let failed = failed.filter_map(|run| Some((failed_of(run)?, run)));
     if let Some((most, run)) = failed.max_by_key(|(share, _)| *share) {
         all.push(Stat {
             value: format!("{}%", percent(most)),
             name: fill(&lines.failed, &[("run", &run.called(words))]),
         });
     }
-    let phases = facts.runs.iter().flat_map(|it| &it.result.phases);
-    let users = phases.map(|it| it.phase.users).max().unwrap_or_default();
+    let users = facts.runs.iter().map(ReportRun::users).max();
+    let users = users.unwrap_or_default();
     if users > 0 {
         all.push(Stat {
             value: count(users),
@@ -69,10 +67,4 @@ pub fn stats(facts: &Facts, words: &Words) -> Vec<Stat> {
     }
     all.truncate(MOST);
     all
-}
-
-fn whole(run: &ReportRun) -> Option<&Totals> {
-    let scenarios = &run.result.scenarios;
-    let whole = scenarios.iter().find(|it| it.name.is_none());
-    whole.or(scenarios.first())?.all.as_ref()
 }

@@ -211,7 +211,7 @@ impl Cascade {
     }
 
     async fn file(&mut self, version: &str) -> String {
-        let choices = format!("version={version}&runs=every&timezone=Europe%2FZurich");
+        let choices = format!("version={version}&timezone=Europe%2FZurich");
         let reply = ask(&mut self.desk.editor, &self.desk.campaign, &choices).await;
         assert_eq!(reply.status, 200, "{}", reply.body);
         reply.body
@@ -260,8 +260,12 @@ async fn an_editor_gets_a_file_with_numbers_and_causes(
 ) {
     let mut cascade = Cascade::new(&database).await;
     let campaign = cascade.desk.campaign.clone();
-    let choices = "version=client&runs=what_matters&timezone=Europe%2FZurich";
-    let reply = ask(&mut cascade.desk.editor, &campaign, choices).await;
+    let facts = cascade.unexplained().await;
+    let run = &facts["runs"][0];
+    assert_eq!(run["matters_to"], json!(["internal", "client"]), "{facts}");
+    let one = run["id"].as_str().unwrap();
+    let choices = format!("version=client&runs={one}&timezone=Europe%2FZurich");
+    let reply = ask(&mut cascade.desk.editor, &campaign, &choices).await;
     assert_eq!(reply.status, 200, "{}", reply.body);
     assert_eq!(
         reply.headers["content-type"],
@@ -323,8 +327,10 @@ async fn a_finding_goes_from_the_symptom_to_the_cause(
     let places = ["Login fails: ", INDEX].map(|text| found.find(text));
     assert!(places[0].is_some() && places.is_sorted(), "{found}");
     assert!(!theirs.contains("pool"));
-    let nothing = json!({ "causes": 0, "limits": 0, "waiting": 0 });
-    assert_eq!(cascade.unexplained().await, nothing);
+    let facts = cascade.unexplained().await;
+    for nothing in ["causes", "limits", "waiting"] {
+        assert_eq!(facts[nothing], 0, "{facts}");
+    }
 }
 
 #[sqlx::test(migrations = false)]
@@ -346,7 +352,7 @@ async fn a_viewer_gets_no_report_and_bad_choices_are_refused(
         viewer.log_in("client@example.com", PASSWORD).await.status,
         204
     );
-    let good = "version=client&runs=every&timezone=UTC";
+    let good = "version=client&timezone=UTC";
     let unknown = format!("/api/campaigns/{}", new_id());
     let never = ask(&mut viewer, &unknown, good).await;
     let reply = ask(&mut viewer, &campaign, good).await;
@@ -361,12 +367,9 @@ async fn a_viewer_gets_no_report_and_bad_choices_are_refused(
     assert!(reply.body.starts_with("# Checkout\n"));
     for (choices, status, error) in [
         ("", 400, "bad_request"),
-        ("version=all&runs=every&timezone=UTC", 400, "bad_request"),
-        (
-            "version=client&runs=every&timezone=Here",
-            422,
-            "unknown_timezone",
-        ),
+        ("version=all&timezone=UTC", 400, "bad_request"),
+        ("version=client&runs=1&timezone=UTC", 400, "bad_request"),
+        ("version=client&timezone=Here", 422, "unknown_timezone"),
     ] {
         let reply = ask(&mut desk.editor, &campaign, choices).await;
         assert_eq!((reply.status, reply.error()), (status, error.to_owned()));

@@ -243,7 +243,7 @@ impl Hidden {
 }
 
 async fn report(client: &mut Client, campaign: &str, version: &str) -> redthread_tests::Reply {
-    let choices = format!("version={version}&runs=every&timezone=Europe%2FZurich");
+    let choices = format!("version={version}&timezone=Europe%2FZurich");
     client.get(&format!("{campaign}/report.md?{choices}")).await
 }
 

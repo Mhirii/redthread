@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { Sentence } from "../src/api/report";
 import { checkoutStart, storyCards } from "../src/api/fake/checkout";
 import { type Editing, ReportParagraph } from "../src/report/ReportParagraph";
+import type { Unexplained } from "../src/generated/Unexplained";
 import { LineWork } from "../src/ui/LineWork";
 import { Button } from "../src/ui/Button";
 import { PickOne } from "../src/ui/PickOne";
@@ -83,7 +84,11 @@ export function Picking() {
   );
 }
 
-const FACTS = { causes: 1, limits: 3, waiting: 1 };
+const FILE_RUNS: Unexplained["runs"] = [
+  { id: "baseline", name: "Baseline", number: 1, matters_to: ["internal", "client"] },
+  { id: "second", name: null, number: 2, matters_to: ["internal"] },
+];
+const FACTS = { causes: 1, limits: 3, waiting: 1, runs: FILE_RUNS };
 
 /** What someone reads before a file goes out, and the dialog around it. */
 export function ReportFiles() {
