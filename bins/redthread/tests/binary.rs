@@ -24,6 +24,11 @@ fn redthread(database: &PgConnectOptions, arguments: &[&str]) -> Command {
         .env_clear()
         .env("DATABASE_URL", database.to_url_lossy().as_str())
         .env("API_PORT", "0")
+        // Nothing listens there. The tests that need a storage set their own.
+        .env("S3_ENDPOINT", "http://127.0.0.1:9")
+        .env("S3_BUCKET", "marked-bucket")
+        .env("S3_ACCESS_KEY_ID", "marked-access")
+        .env("S3_SECRET_ACCESS_KEY", "marked-secret")
         .kill_on_drop(true);
     command
 }
@@ -187,6 +192,7 @@ async fn a_mistake_in_the_settings_is_explained(_: PgPoolOptions, database: PgCo
             "plain HTTP only works",
         ),
         ("TEXT_FILE", "/nowhere/text.json", "can't be read"),
+        ("S3_ENDPOINT", "s3.example.com", "must look like https://"),
         ("TEXT_FILE", "Cargo.toml", "isn't valid JSON"),
     ] {
         let output = redthread(&database, &["server"])
@@ -483,4 +489,87 @@ async fn a_command_gives_a_role_on_one_project(_: PgPoolOptions, database: PgCon
     assert_eq!(found[0]["role"], "edit");
     assert_eq!(client.get("/api/workspaces").await.body, "[]");
     server.stop().await;
+}
+
+/// A file whose name, injector and content are marked, sent through two servers in turn.
+#[sqlx::test(migrations = false)]
+#[ignore = "needs an S3 storage: node scripts/storage.mjs"]
+async fn a_file_goes_through_two_servers_and_s3(_: PgPoolOptions, database: PgConnectOptions) {
+    let collector = Collector::start().await;
+    let otlp = format!("http://{}", collector.address);
+    let names = [
+        "S3_ENDPOINT",
+        "S3_BUCKET",
+        "S3_ACCESS_KEY_ID",
+        "S3_SECRET_ACCESS_KEY",
+    ];
+    let storage = names.map(|name| (name, std::env::var(name).unwrap()));
+    let mut settings: Vec<(&str, &str)> = storage
+        .iter()
+        .map(|(name, value)| (*name, &**value))
+        .collect();
+    settings.push(("OTEL_EXPORTER_OTLP_ENDPOINT", &otlp));
+    let mut one = Running::start(&database, "server", &settings).await;
+    let mut two = Running::start(&database, "server", &settings).await;
+    add_ada(&database).await;
+    for client in [&mut one.client, &mut two.client] {
+        assert_eq!(client.log_in("ada@example.com", PASSWORD).await.status, 204);
+    }
+
+    let workspaces = one.client.get("/api/workspaces").await.json();
+    let workspace = workspaces[0]["id"].as_str().unwrap();
+    let mut parent = format!("/api/workspaces/{workspace}/projects");
+    for (kind, body) in [
+        ("projects", serde_json::json!({ "name": "Shop" })),
+        ("campaigns", serde_json::json!({ "name": "Spring" })),
+        ("runs", serde_json::json!({ "name": null, "kind": null })),
+    ] {
+        let made = one.client.send("POST", &parent, Some(body)).await;
+        let id = made.json()["id"].as_str().unwrap().to_owned();
+        let next = match kind {
+            "projects" => "campaigns",
+            "campaigns" => "runs",
+            _ => "files",
+        };
+        parent = format!("/api/{kind}/{id}/{next}");
+    }
+
+    let part = 8 * 1024 * 1024;
+    let content: Vec<u8> = b"<html>marked-content"
+        .iter()
+        .copied()
+        .cycle()
+        .take(2 * part + 77)
+        .collect();
+    let about = serde_json::json!({ "name": "marked-name.jtl", "size": content.len(), "injector": "marked-injector" });
+    let file = one.client.send("POST", &parent, Some(about)).await.json();
+    let file = format!("/api/files/{}", file["id"].as_str().unwrap());
+    for (index, piece) in content.chunks(part).enumerate().rev() {
+        let client = if index % 2 == 0 {
+            &mut one.client
+        } else {
+            &mut two.client
+        };
+        let path = format!("{file}/parts/{}", index + 1);
+        assert_eq!(client.send_bytes("PUT", &path, piece).await.status, 204);
+    }
+    for client in [&mut one.client, &mut two.client] {
+        assert_eq!(client.post(&format!("{file}/complete")).await.status, 200);
+    }
+    let (reply, back) = two.client.download(&format!("{file}/download")).await;
+    assert_eq!(reply.status, 200);
+    assert!(back == content, "the copy differs");
+
+    let bucket = &storage[1].1;
+    let logs = one.stop().await + &two.stop().await;
+    let sent = collector.received();
+    assert!(sent.contains("send part"), "no span for S3");
+    for (place, text) in [("the log", &logs), ("the telemetry", &sent)] {
+        for hidden in ["marked-", "/files/", bucket, &storage[2].1, &storage[3].1] {
+            // The routes themselves hold /files/ too.
+            let text = text.replace("/files/{id}", "").replace("/api/files/", "");
+            assert!(!text.contains(hidden), "{place} holds {hidden}");
+        }
+    }
+    assert!(!logs.contains("\"ERROR\""), "{logs}");
 }

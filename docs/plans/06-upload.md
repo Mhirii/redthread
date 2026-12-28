@@ -1,6 +1,6 @@
 # 6. Projects, campaigns, runs, upload and parse results
 
-Status: approved for pull request 1. Decisions 3, 8, 14 and part of 7 wait for Ahmed.
+Status: approved. Pull request 1 is merged, pull request 2 is ready.
 
 ## Goal
 
@@ -28,7 +28,13 @@ Nine pull requests, built one after the other. **The first two can start now. Th
 
 The managing session approved these as recommended on the night of 28 December 2026, as Ahmed had asked it to decide while he slept. They are his to review: 1, 2, 4, 5, 6, 9, 10, 11, 12, 13, and in 7 only the new heavy checks in `scripts/check.mjs`.
 
-**Waiting for Ahmed himself,** because they are about licences and publishing: 3, 8, 14, and the rest of 7 (`tag.yml` and `deny.toml`). Until then, pull request 2 can only do what needs no `object_store`. 3, 7 and 14 change a written rule.
+**Decided for Ahmed later that night,** also by the managing session and also his to review:
+
+- **3:** `object_store`, behind our own interface. `deny.toml` gets one exception, for `webpki-root-certs` only, with its version and reason. No licence joins the general list, and `chrono` stays inside the library.
+- **7, the rest, 8 and 14:** as recommended. They belong to the row "After 6", so task 6 doesn't build them. Nobody makes a tag before Ahmed does.
+- **[The questions about undrawn pages](#for-ahmed):** as suggested there, built from the Casebook components that exist. Pull requests 6 to 8 have no drawing, so those are the pages to look at first.
+
+3, 7 and 14 change a written rule.
 
 | # | Question | Recommendation |
 |---|---|---|
@@ -131,15 +137,15 @@ Done when:
 
 Done when:
 
-- [ ] A file uploaded in parts, in any order and over two servers, comes back identical.
-- [ ] An upload stopped halfway continues with only the missing parts.
-- [ ] Finishing twice, or again after the server died between S3 and Postgres, gives one file, and from pull request 3 on one job.
-- [ ] A file above the limit is refused at the start, and also when its announced size was a lie.
-- [ ] Peak memory of the server for a 2 GB upload is at most 20% above that for a 200 MB one.
-- [ ] An HTML file named `.jtl` is downloaded as an attachment, with `nosniff` and without its own content type.
-- [ ] The same storage tests pass on RustFS and on SeaweedFS.
-- [ ] An abandoned upload leaves nothing in S3 or Postgres after the cleanup.
-- [ ] No file name, S3 key or credential is in a log, metric, trace or error.
+- [x] A file uploaded in parts, in any order and over two servers, comes back identical.
+- [x] An upload stopped halfway continues with only the missing parts.
+- [x] Finishing twice, or again after the server died between S3 and Postgres, gives one file, and from pull request 3 on one job.
+- [x] A file above the limit is refused at the start, and also when its announced size was a lie.
+- [x] Peak memory of the server for a 2 GB upload is at most 20% above that for a 200 MB one.
+- [x] An HTML file named `.jtl` is downloaded as an attachment, with `nosniff` and without its own content type.
+- [x] The same storage tests pass on RustFS and on SeaweedFS.
+- [x] An abandoned upload leaves nothing in S3 or Postgres after the cleanup.
+- [x] No file name, S3 key or credential is in a log, metric, trace or error.
 
 ### 3. Reading the files
 
@@ -431,8 +437,37 @@ Twelve faults were planted by hand, one at a time, and the tests caught each: an
 
 A code review and QA on the real program found no wrong access and no lost data. QA also updated a database of the version before this one, with three new servers starting at once while the old one kept running: everyone stayed logged in.
 
+**Pull request 2**
+
+| Done when | Proven by |
+|---|---|
+| Any order, over two servers, comes back identical | `files.rs` in memory; `binary.rs`: `a_file_goes_through_two_servers_and_s3`, with two real processes on each storage |
+| A stopped upload continues with the missing parts | `files.rs` |
+| Finishing twice, or after a server died in between, gives one file | `files.rs` |
+| Too big is refused, at the start and when the size was a lie | `files.rs`, and the unit tests of `api/src/files.rs` |
+| Peak memory for 2 GB at most 20% above 200 MB | Measured by hand on 28 December 2026, release build, 8 parts at once, RustFS: 107 MiB for 200 MB, 115 MiB for 2 GB, download included. 33 MiB when idle. |
+| An HTML file named `.jtl` is an attachment | `files.rs` |
+| The same tests on RustFS and SeaweedFS | `node scripts/storage.mjs`, in the heavy set |
+| An abandoned upload leaves nothing | `files.rs` |
+| No name, key or credential in a log, metric, trace or error | `binary.rs`, same test |
+
+Twelve faults were planted by hand, one at a time, and the tests caught each: a part sent without a claim, a failed part that keeps its claim, a claim that never ends, missing parts ignored, an earlier try forgotten, a short part accepted, abandoned files still visible, a cleanup that leaves the file, a cleanup that is too eager, a download with its own type, a viewer told 403, and a limit off by one.
+
+The code review found no lost or mixed-up data and no wrong access. Fixed: a browser test that couldn't start its server any more, the limit of 8 parts in memory when senders hang up, and the span of a part cut off from its request.
+
+QA on the real program found one serious mistake: **the hourly cleanup never ran**, also not for old sessions since task 2, because its line in the schedule had no payload. Fixed, with a test that reads the real line. Also fixed: a download that breaks off is now in the log, and a refusal of S3 names the settings to look at. Everything else held: uploads continued on another server and after `kill -9`, S3 down, wrong keys, and names in three browsers.
+
+**Decided for Ahmed** while building:
+
+- **A server claims a part in Postgres before sending it to S3.** Otherwise, two copies sent at once could leave S3 and Postgres with a different one, and the upload could never finish. A claim ends after 2 minutes, in case its server died.
+- **`results.zip` and `.csv` are refused**, because the name doesn't say what is inside. `results.jtl.zip` works.
+- **The S3 settings are required to start,** for all three modes. The bucket must exist.
+- **S3 gets two minutes per request and three more tries.** When it is down, the answer comes within seconds.
+- **Path-style addresses are the default,** because RustFS and SeaweedFS use them.
+
 ## Noticed, not done
 
+- **A server that dies, or a browser that hangs up, between starting an upload in S3 and saving its row** leaves an empty upload in S3 that the cleanup can't see. A rule in the storage itself can delete those.
 - **Two names can still look the same**, with "é" typed in two ways or a zero-width character in the middle. Catching that needs a Unicode library.
 - **An address with broken text instead of an ID**, such as `/api/workspaces/%FF`, gets a plain 400 in English and not our 404. Older routes do it too. It reveals nothing.
 - **A role can't be taken away.** There is no command for it, only for changing it. This matters more once clients have a role on a project.

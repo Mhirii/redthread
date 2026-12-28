@@ -13,7 +13,7 @@ Stack, access, storage, scaling, observability and the repo layout.
 | Multiplayer, later | Yjs, or broadcasting the op log if that proves enough |
 | Query engine | Apache DataFusion over Parquet |
 | State | Postgres |
-| Files | Any S3-compatible storage, RustFS by default |
+| Files | Any S3-compatible storage, RustFS by default, through `object_store` |
 | Job queue | `graphile_worker`, on Postgres |
 | Queue, live updates, sessions | Postgres. No Redis or Memcached. |
 | Front end delivery | Embedded in the Rust binary. No Nginx or Caddy. |
@@ -45,6 +45,8 @@ Redthread must be sellable with no licence to buy and no third-party logo or "ma
 - The code speaks the S3 API only. Endpoint, region, bucket, credentials and path-style addressing come from config.
 - RustFS is the default in Compose: written in Rust, Apache 2.0, stable since version 1.0. Anyone can point Redthread at another S3-compatible service instead, with no code change.
 - It is young, and its beta versions had serious security holes. Use 1.0 or later, pin the version, keep it updated, replace the default credentials at install, and keep it on the internal Compose network with no published port.
+- The credentials come from the environment only, never from a flag. The bucket must exist already.
+- `object_store` stays behind our own small interface, `Objects`. The fast tests use one in memory, which passes the same test as the real ones.
 - Don't use features specific to one S3 server. The storage tests run against RustFS and SeaweedFS, in the [heavy set](quality.md#quality-gates), so swapping really works.
 
 ## Front end delivery
@@ -86,7 +88,12 @@ Redthread runs with one replica or many, without sticky sessions. One binary has
 - **Scheduled work**, such as session cleanup, goes through the same queue, so it runs once and not once per replica.
 - **Live updates:** Postgres `LISTEN`/`NOTIFY` between replicas, then server-sent events to the browser. Notifications carry only the campaign and the op number, because their size is limited. After a reconnect, the client asks for everything after its last op.
 - **Op order:** the op number is assigned under a lock on the campaign, so two replicas can't write the same one.
-- **Uploads:** parts are streamed to S3 as a multipart upload, with progress kept in Postgres, so any replica can take the next part and an upload can resume.
+- **Uploads:** parts of 8 MiB go to S3 as a multipart upload, with progress kept in Postgres, so any replica can take the next part and an upload can resume.
+  - A server claims a part in Postgres before sending it. Otherwise, two copies sent at once could leave S3 and Postgres with a different one, and the upload could never finish. A claim ends after 2 minutes, in case its server died.
+  - Finishing can be asked again at any point, also after a server died between S3 and Postgres.
+  - Each server holds at most 8 parts in memory.
+  - Keys in S3 start with the project's ID and never hold a name.
+  - When S3 is down, only what needs a file fails. `/readyz` checks Postgres alone.
 - **MCP:** run `rmcp` in stateless mode, for older clients too. Long jobs, such as parsing and reconcile, use the Tasks extension when the client supports it, and `get_job_status` otherwise.
 - **Login rate limits** are counted in Postgres, and all replicas share the same JWT keys from config.
 - **Migrations** run behind a Postgres advisory lock. They stay compatible with the previous version, so old and new replicas can run side by side during an update.

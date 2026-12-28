@@ -14,12 +14,11 @@ use tracing_subscriber::{EnvFilter, Layer};
 
 use crate::run::Result;
 
-/// The queue's own messages hold the content of jobs. Ours say how each one ended.
-const LEVELS: &str =
-    "info,h2=off,hyper=off,tonic=off,tower=off,graphile_worker=off,opentelemetry=warn";
+/// The queue's own messages hold the content of jobs, and those of the S3 client hold addresses.
+/// Ours say how each one ended.
+const LEVELS: &str = "info,h2=off,hyper=off,tonic=off,tower=off,graphile_worker=off,object_store=off,opentelemetry=warn";
 /// Without the exporter's own messages, or sending a log would create another one.
-const SENT_LEVELS: &str =
-    "info,h2=off,hyper=off,tonic=off,tower=off,graphile_worker=off,opentelemetry=off";
+const SENT_LEVELS: &str = "info,h2=off,hyper=off,tonic=off,tower=off,graphile_worker=off,object_store=off,opentelemetry=off";
 
 pub struct Telemetry {
     traces: SdkTracerProvider,

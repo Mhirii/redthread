@@ -28,6 +28,12 @@ Try hard first, then fail clearly.
 - Stop if a row stands for several requests, as with JMeter's statistical mode: percentiles would be wrong.
 - An error says what is wrong, on which line, and how to fix it. "Parsing failed" is not an error message.
 
+**Uploads**
+
+- JTL and JMX only, plain, as `.gz`, or as `.zip` with one file. The name decides at the start: `results.jtl.zip` is taken, `results.zip` and `.csv` are not.
+- A JTL can have 5 GB (`UPLOAD_LIMIT_GB`), a JMX 50 MB. Both the announced size and what arrives are checked.
+- An upload without a new part for 7 days (`UPLOAD_RETENTION_DAYS`) is deleted by the hourly cleanup.
+
 **Hostile files**
 
 Anything uploaded or typed may be an attack.

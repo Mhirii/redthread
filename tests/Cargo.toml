@@ -11,6 +11,10 @@ name = "architecture"
 path = "architecture.rs"
 
 [[test]]
+name = "files"
+path = "files.rs"
+
+[[test]]
 name = "front_end"
 path = "front_end.rs"
 
@@ -37,6 +41,10 @@ path = "routes.rs"
 [[test]]
 name = "sessions"
 path = "sessions.rs"
+
+[[test]]
+name = "storage"
+path = "storage.rs"
 
 [dependencies]
 jiff.workspace = true
