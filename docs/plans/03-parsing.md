@@ -284,7 +284,7 @@ Versions and licences read from crates.io on 2026-12-27. `cargo deny` accepts th
 | Modules, includes, fragments, switched-off elements | `what_jmeter_ran_goes_to_its_elements` for the rows. For the structure: `modules_run_what_is_switched_off`, `includes`, `a_module_takes_the_last_element_with_its_path`, `a_script_that_runs_itself_is_refused` |
 | Matched, guessed and unmatched add up | `run` in `tests/common/mod.rs` checks it for nearly every matching test |
 | Load and assertions | `the_load_of_the_sample`, `the_checks_of_the_sample`, `the_generated_script`, `checks_written_in_other_ways`, `variables_come_from_everything_that_jmeter_reads` |
-| Nothing takes forever or fills the memory | `a_script_that_multiplies_is_refused`, `what_modules_repeat_has_a_limit_too`, `matching_is_given_up_when_it_never_ends`, `slow_rows_cost_more_than_they_are_allowed`, `labels_without_a_thread_are_forgotten_too`, `sets_of_groups_are_counted_and_forgotten` |
+| Time and memory have limits | `a_script_that_multiplies_is_refused`, `what_modules_repeat_has_a_limit_too`, `matching_is_given_up_when_it_never_ends`, `slow_rows_cost_more_than_they_are_allowed`, `comparing_transactions_costs_more_than_is_allowed`, `labels_without_a_thread_are_forgotten_too`, `sets_of_groups_are_counted_and_forgotten` |
 | The counting tool prints nothing from the files | `it_prints_nothing_from_the_files` |
 | Real files | Checked: all of them were read. The counts were reported outside the repo. |
 | Speed and memory | Matching adds about 0.1 s to 200 MB of CSV, in about 4 MB of memory |
@@ -308,8 +308,15 @@ Versions and licences read from crates.io on 2026-12-27. `cargo deny` accepts th
 - **Matching gives up** on a script made to be slow. The rows left are listed as unmatched, with that reason.
 - **The counting tool also prints** the file formats, the load, the parts of a script that couldn't be followed, and what unknown names look like. These are counts and fixed words too.
 
+## Decided for Ahmed
+
+- **Matching may take half a minute more than usual before it gives up.** A real script with hundreds of names that have a variable early, and a new label on every row, then still gets through.
+- **`memchr` is a direct dependency of `crates/script`**, to compare names faster. It was already in the build, and its licence (MIT) is on the list.
+- **When matching gives up, no row after that gets an element**, also not one whose label was matched before. Half a result that looks complete would be worse.
+
 ## Noticed, not done
 
+- A script made to be slow can still take minutes, and one with half a million thread groups takes about 0.8 GB. No more work goes into that ([decisions.md](../decisions.md)).
 - Labels and addresses in the results can hold a token, as in `/x?token=abc`. The parser passes them on as they are, because nothing stores them yet. Whoever stores the rows first (task 5 or 6) has to clean them.
 - In XML, when the start tag of a request is damaged beyond reading, the redirects inside it are read as requests. One broken sample is counted.
 - The parser counts broken lines without saying what is wrong with each.

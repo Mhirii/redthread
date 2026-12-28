@@ -2,9 +2,10 @@
 
 use std::cell::Cell;
 
-/// Steps allowed, whatever the size of the file and for each of its rows. Real tests need far
-/// less, and a script made to be slow would take days.
-const START: u64 = 1_000_000_000;
+/// Steps allowed, whatever the size of the file and for each of its rows. A script made to be
+/// slow would take days without them. The start is half a minute, because a real test can have
+/// hundreds of names with variables and a new label on every row.
+const START: u64 = 30_000_000_000;
 const PER_ROW: u64 = 20_000;
 
 /// Counts the steps, each about a nanosecond. Once they run out, matching is given up for good:

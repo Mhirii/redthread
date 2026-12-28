@@ -3,6 +3,7 @@
 
 use std::borrow::Cow;
 
+use memchr::memmem;
 use redthread_ingest::jmx::REMOVED;
 
 use crate::work::Work;
@@ -164,9 +165,9 @@ impl Pattern {
         };
         // The earliest place for each text leaves the most room for the next ones.
         for text in middle {
-            let found = rest.find(text.as_str());
+            let found = memmem::find(rest.as_bytes(), text.as_bytes());
             let read = found.unwrap_or(rest.len());
-            let (true, Some(at)) = (work.spend(20 + 4 * text.len() + read), found) else {
+            let (true, Some(at)) = (work.spend(15 + text.len() + read / 2), found) else {
                 return false;
             };
             rest = &rest[at + text.len()..];

@@ -47,9 +47,11 @@ pub(crate) fn decide(nodes: &[Node], held: &[Held], last: Option<u32>, work: &Wo
             .collect();
         let candidates = &held[at].found.candidates;
         let depth = |one: &Candidate| nodes[one.node as usize].depth;
-        let looked_at: usize = (candidates.iter())
-            .map(|one| 1 + depth(one) * covering.len())
+        // Each transaction around a candidate is looked for in each of these, twice.
+        let level: usize = (covering.iter())
+            .map(|one| 4 + 3 * doublings(one.found))
             .sum();
+        let looked_at: usize = (candidates.iter()).map(|one| 1 + depth(one) * level).sum();
         // Without the time to compare transactions, the order of the script decides alone.
         let compare = work.spend(transactions.len() + looked_at);
         let steps = steps(&costs, candidates.iter().map(|one| one.node), around);
@@ -82,8 +84,8 @@ pub(crate) fn decide(nodes: &[Node], held: &[Held], last: Option<u32>, work: &Wo
         }
         let mut votes = vec![0_usize; found.candidates.len()];
         for &request in &requests {
-            if covers(held, at, request) {
-                work.spend(1 + nodes[chosen[request] as usize].depth);
+            let depth = nodes[chosen[request] as usize].depth;
+            if covers(held, at, request) && work.spend(1 + depth * (2 + 2 * doublings(found))) {
                 for transaction in transactions_around(nodes, chosen[request]) {
                     let position = found
                         .candidates
@@ -123,6 +125,11 @@ pub(crate) fn decide(nodes: &[Node], held: &[Held], last: Option<u32>, work: &Wo
         chosen[at] = costs[cheapest(&costs)].0;
     }
     chosen
+}
+
+/// Steps to find a transaction among the candidates.
+fn doublings(found: &Found) -> usize {
+    found.candidates.len().max(1).ilog2() as usize
 }
 
 fn cheapest(costs: &[(u32, u64)]) -> usize {

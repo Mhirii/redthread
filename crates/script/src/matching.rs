@@ -51,7 +51,7 @@ pub enum Reason {
     OtherKind,
     /// Nothing in the script has this name. A script may have changed it during the test.
     UnknownName,
-    /// So many elements can give each label that matching was given up.
+    /// The script takes so long to compare with each label that matching was given up.
     TooMuchWork,
 }
 
@@ -151,7 +151,7 @@ impl Names {
             || self
                 .patterns
                 .iter()
-                .any(|(pattern, _)| !pattern.is_open() && pattern.fits(label, work))
+                .any(|(pattern, _)| pattern.fits(label, work) && !pattern.is_open())
     }
 }
 
@@ -478,7 +478,7 @@ impl Matcher {
         let named = |by: fn(&Group) -> &Pattern, open: bool| -> Vec<u32> {
             let fits = |&group: &u32| {
                 let group = &self.groups[group as usize];
-                group.name.is_open() == open && by(group).fits(name, &self.work)
+                by(group).fits(name, &self.work) && group.name.is_open() == open
             };
             self.scopes[0].iter().copied().filter(fits).collect()
         };
@@ -791,12 +791,17 @@ mod tests {
         answers
     }
 
-    /// What one row costs.
-    fn cost(groups: &str, row: &str) -> u64 {
+    /// What each of these rows costs.
+    fn cost_of_all(groups: &str, rows: Vec<String>) -> u64 {
         let mut matcher = matcher(groups);
         let before = matcher.work.left();
-        read(&mut matcher, [row.to_owned()], |_| ());
-        before + ALLOWED - matcher.work.left()
+        let number = rows.len() as u64;
+        read(&mut matcher, rows, |_| ());
+        (before + number * ALLOWED - matcher.work.left()) / number
+    }
+
+    fn cost(groups: &str, row: &str) -> u64 {
+        cost_of_all(groups, vec![row.to_owned()])
     }
 
     #[test]
@@ -851,6 +856,10 @@ mod tests {
         // Many groups to look in, and many whose name can be the thread's.
         slow(&group("G", &request("plain")).repeat(1_000), "other,");
         slow(&group("a${x}b", "").repeat(3_000), "other,a1c 1-1");
+        // Names that are only variables, where nothing runs.
+        let open = group("G", &request("${x}").repeat(5_000));
+        let off = open.replacen("<ThreadGroup ", "<ThreadGroup enabled=\"false\" ", 1);
+        slow(&(off + &group("H", &request("r"))), "other,");
         // Many elements with one name.
         slow(&group("G", &request("r").repeat(2_000)), "r,");
         // Many references in each name.
@@ -862,6 +871,35 @@ mod tests {
         // A long label to search in.
         let label = format!("a{}c,", "-".repeat(10_000));
         slow(&group("G", &request("a${x}b${y}c").repeat(20)), &label);
+    }
+
+    #[test]
+    fn comparing_transactions_costs_more_than_is_allowed() {
+        let transaction = |name: &str, inside: &str| {
+            format!("<TransactionController testname=\"{name}\"/><hashTree>{inside}</hashTree>")
+        };
+        let nested = (0..19).fold(request("r").repeat(100), |inside, level| {
+            transaction(&format!("level {level}"), &inside)
+        });
+        let others = transaction("T", "").repeat(100);
+        let rows = [vec!["r,G 1-1"; 255], vec!["T,G 1-1"]].concat();
+        let rows = rows.into_iter().map(str::to_owned).collect();
+        let cost = cost_of_all(&group("G", &(nested + &others)), rows);
+        assert!(cost > ALLOWED, "{cost}");
+    }
+
+    #[test]
+    fn a_label_of_its_own_for_each_row_is_fine() {
+        // With a variable near the start, every name has to be searched for in the label.
+        let requests: String = (0..300)
+            .map(|number| request(&format!("GET /${{tenant}}/area{number}/orders/${{id}}")))
+            .collect();
+        let mut matcher = matcher(&group("G", &requests));
+        let before = matcher.work.left();
+        let rows = (0..100).map(|number| format!("GET /shop/area7/orders/{number},G 1-1"));
+        read(&mut matcher, rows, |_| ());
+        // No more than each row adds, so it never runs out.
+        assert!(matcher.work.left() >= before);
     }
 
     #[test]

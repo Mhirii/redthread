@@ -2542,6 +2542,7 @@ name = "redthread-script"
 version = "0.0.0"
 dependencies = [
  "jiff",
+ "memchr",
  "redthread-core",
  "redthread-ingest",
  "redthread-testgen",
