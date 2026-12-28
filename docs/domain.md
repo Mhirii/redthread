@@ -260,6 +260,37 @@ pub struct ScriptElement {
     pub is_user_action: bool,
 }
 
+/// `value` is what the script gives, following its own variables and the default of
+/// `${__P(threads,10)}`. `None` when only the test itself knew.
+pub struct Setting<T> { pub value: Option<T>, pub written: String }
+
+pub struct GroupLoad {
+    pub element: ElementId,
+    pub stage: Stage,
+    pub on_error: OnError,
+    pub shape: Option<LoadShape>, // None for thread groups from plugins
+}
+
+pub enum Stage { SetUp, Main, TearDown }
+pub enum OnError { Continue, StartNextLoop, StopThread, StopTest, StopTestNow }
+
+pub struct LoadShape {
+    pub threads: Setting<u32>,
+    pub ramp_up: Setting<Duration>,
+    pub loops: Setting<Loops>,
+    pub delay: Option<Setting<Duration>>, // both only with a schedule
+    pub duration: Option<Setting<Duration>>,
+}
+
+pub enum Loops { Forever, Times(u32) }
+
+/// What the script checks: a response, its time or size, a query, or a script of its own.
+pub struct Assertion {
+    pub name: String,
+    pub on: Option<ElementId>, // every request under it, or None for the whole test plan
+    pub check: Check,
+}
+
 /// How we know something. Anything but Static and Human is shown as a guess
 /// until the JTL check or a human confirms it.
 pub enum Provenance { Static, Pattern, Ai { agent: String }, Human }

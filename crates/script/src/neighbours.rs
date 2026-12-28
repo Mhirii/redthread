@@ -1,0 +1,194 @@
+//! Chooses between elements that can give the same label, from the rows around it.
+
+use std::rc::Rc;
+
+use jiff::Timestamp;
+
+use crate::matching::{Found, Kind, Node};
+
+/// A row that waits for its neighbours.
+pub(crate) struct Held {
+    pub(crate) row: u64,
+    pub(crate) start: Timestamp,
+    pub(crate) end: Timestamp,
+    pub(crate) found: Rc<Found>,
+}
+
+/// The most likely element of each row, given rows of one thread in file order and the element
+/// of the row before them.
+///
+/// Two things count. First, a request belongs to the transactions whose rows are around it.
+/// Then, a thread goes through its script from top to bottom, so the best path is the one that
+/// jumps ahead or starts again the least.
+pub(crate) fn decide(nodes: &[Node], held: &[Held], last: Option<u32>) -> Vec<u32> {
+    let mut chosen: Vec<u32> = held
+        .iter()
+        .map(|one| one.found.candidates[0].node)
+        .collect();
+    if held.iter().all(|one| one.found.sure().is_some()) {
+        return chosen;
+    }
+    let is_request = |&at: &usize| held[at].found.kind == Kind::Request;
+    let (requests, transactions): (Vec<usize>, Vec<usize>) = (0..held.len()).partition(is_request);
+
+    // The path: for each request, the lowest cost of ending at each candidate, and from where.
+    let around = nodes.len() as u64;
+    let mut costs: Vec<(u32, u64)> = last.map(|node| (node, 0)).into_iter().collect();
+    let mut from: Vec<Vec<usize>> = Vec::with_capacity(requests.len());
+    for &at in &requests {
+        let covering: Vec<&Held> = transactions
+            .iter()
+            .filter(|&&transaction| covers(nodes, held, transaction, at))
+            .map(|&transaction| &held[transaction])
+            .collect();
+        let candidates = &held[at].found.candidates;
+        let steps = steps(&costs, candidates.iter().map(|one| one.node), around);
+        costs = candidates
+            .iter()
+            .zip(&steps)
+            .map(|(one, &(_, cost))| {
+                let strangers = mismatches(nodes, one.node, &covering);
+                let loose = if one.loose { 4 * around } else { 0 };
+                (one.node, cost + loose + 16 * around * strangers)
+            })
+            .collect();
+        from.push(steps.into_iter().map(|(from, _)| from).collect());
+    }
+    let mut best = cheapest(&costs);
+    for (&at, from) in requests.iter().zip(&from).rev() {
+        chosen[at] = held[at].found.candidates[best].node;
+        best = from[best];
+    }
+
+    // A transaction is the one that most requests inside it belong to.
+    for &at in &transactions {
+        let found = &held[at].found;
+        if found.sure().is_some() {
+            continue;
+        }
+        let mut votes = vec![0_usize; found.candidates.len()];
+        for &request in &requests {
+            if covers(nodes, held, at, request) {
+                for transaction in transactions_around(nodes, chosen[request]) {
+                    let position = found
+                        .candidates
+                        .binary_search_by_key(&transaction, |one| one.node);
+                    if let Ok(position) = position {
+                        votes[position] += 1;
+                    }
+                }
+            }
+        }
+        let before = at.checked_sub(1).map(|before| chosen[before]).or(last);
+        let before: Vec<(u32, u64)> = before.map(|node| (node, 0)).into_iter().collect();
+        let steps = steps(&before, found.candidates.iter().map(|one| one.node), around);
+        let costs: Vec<(u32, u64)> = found
+            .candidates
+            .iter()
+            .zip(steps)
+            .zip(votes)
+            .map(|((one, (_, cost)), votes)| {
+                let missing = (requests.len() - votes) as u64;
+                (one.node, cost + 16 * around * missing)
+            })
+            .collect();
+        chosen[at] = costs[cheapest(&costs)].0;
+    }
+    chosen
+}
+
+fn cheapest(costs: &[(u32, u64)]) -> usize {
+    (0..costs.len())
+        .min_by_key(|&at| costs[at].1)
+        .unwrap_or_default()
+}
+
+/// For each candidate, the cheapest way to get there: where from, and the total cost. Going
+/// down the script costs the elements in between, and starting again from the top costs all of
+/// them once more. Both lists are in the order of the script, so one pass each way is enough.
+fn steps(
+    before: &[(u32, u64)],
+    candidates: impl DoubleEndedIterator<Item = u32> + ExactSizeIterator,
+    around: u64,
+) -> Vec<(usize, u64)> {
+    let candidates: Vec<u32> = candidates.collect();
+    if before.is_empty() {
+        return candidates
+            .iter()
+            .map(|&node| (0, u64::from(node)))
+            .collect();
+    }
+    let mut steps = vec![(0, u64::MAX); candidates.len()];
+    let keep = |step: &mut (usize, u64), from: usize, cost: u64| {
+        if cost < step.1 {
+            *step = (from, cost);
+        }
+    };
+    // `cost + around - node` can't go below zero.
+    let ahead = |at: usize| before[at].1 + around - u64::from(before[at].0);
+
+    let mut best: Option<usize> = None;
+    let mut next = 0;
+    for (step, &node) in steps.iter_mut().zip(&candidates) {
+        while next < before.len() && before[next].0 < node {
+            if best.is_none_or(|best| ahead(next) < ahead(best)) {
+                best = Some(next);
+            }
+            next += 1;
+        }
+        if let Some(best) = best {
+            keep(step, best, ahead(best) + u64::from(node) - around);
+        }
+        // The same element again takes a whole round, like any other way back. Two elements with
+        // one name in a row are more common than a loop around one of them.
+        if next < before.len() && before[next].0 == node {
+            keep(step, next, before[next].1 + around);
+        }
+    }
+    let mut best: Option<usize> = None;
+    let mut next = before.len();
+    for (step, &node) in steps.iter_mut().zip(&candidates).rev() {
+        while next > 0 && before[next - 1].0 > node {
+            next -= 1;
+            if best.is_none_or(|best| ahead(next) < ahead(best)) {
+                best = Some(next);
+            }
+        }
+        if let Some(best) = best {
+            keep(step, best, ahead(best) + u64::from(node));
+        }
+    }
+    steps
+}
+
+/// Whether the request ran inside the transaction, from their rows alone.
+fn covers(nodes: &[Node], held: &[Held], transaction: usize, request: usize) -> bool {
+    let around = &held[transaction];
+    let inside = &held[request];
+    let first = nodes[around.found.candidates[0].node as usize].parent_sample;
+    inside.start >= around.start
+        && if first {
+            transaction < request && inside.end <= around.end
+        } else {
+            request < transaction
+        }
+}
+
+fn transactions_around(nodes: &[Node], node: u32) -> impl Iterator<Item = u32> {
+    std::iter::successors(nodes[node as usize].transaction, |&transaction| {
+        nodes[transaction as usize].transaction
+    })
+}
+
+/// How many transactions disagree: those around the row that aren't around the element, and the
+/// reverse.
+fn mismatches(nodes: &[Node], node: u32, covering: &[&Held]) -> u64 {
+    let strangers = covering
+        .iter()
+        .filter(|one| !transactions_around(nodes, node).any(|around| one.found.holds(around)))
+        .count();
+    let absent = transactions_around(nodes, node)
+        .count()
+        .saturating_sub(covering.len());
+    (strangers + absent) as u64
+}

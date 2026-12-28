@@ -10,9 +10,12 @@ The JMX says how the test was meant to work. The JTL says what happened. Redthre
 - Map JTL labels to JMX elements to get thread groups, user actions (transaction controllers) and their requests.
 - Labels can contain variables. `Get product ${id}` in the JMX is fifty different labels in the JTL, so turn such names into patterns from day one, and group the matching rows under one element.
 - Handle transaction controllers both with and without "Generate parent sample", because that changes what lands in the JTL.
-- Ambiguous matches (the same name twice, or a name that is only a variable) get a best guess, marked as a guess.
-- Unmatched labels are listed in the parse results, never dropped silently.
-- Skip disabled elements. Follow Module Controllers, Include Controllers and test fragments.
+- Ambiguous matches (the same name twice, a name that is only a variable, or an exact name that another one's variables can give too) get a best guess, marked as a guess.
+- The guess comes from the rows around it in the same thread: first the transactions it ran in, then the order of the script. A row without a thread name gets the first element that fits.
+- Unmatched labels are listed in the parse results with their row count and the reason, never dropped silently. The list stops at 1,000 different labels, followed by how many rows the rest cover.
+- Requests under a parent sample that the results leave out are marked hidden, not missing.
+- Skip disabled elements. Follow Module Controllers, Include Controllers and test fragments, as JMeter does: a module runs its target even when that is switched off, and an include runs the first test fragment of its file.
+- An included file that wasn't given, or a module that points to nothing, is reported by element. A script that ends up running itself is refused.
 
 ## Dependencies
 
