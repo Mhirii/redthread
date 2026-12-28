@@ -437,6 +437,27 @@ fn a_request_to_publish_changes_nothing_else_on_the_item() {
         let refused = campaign.clone().try_do(&agent(ANA), vec![ask(ops)]);
         assert_eq!(refused, Err(OpError::NotVerified));
     }
+    // What changed just before the request is fine.
+    let edit = Op::EditLink {
+        id: LinkId(1),
+        rationale: "New".to_owned(),
+    };
+    let rename = Op::RenameProblem {
+        id: ProblemId(1),
+        name: "New".to_owned(),
+    };
+    let mut linked = campaign.clone();
+    linked.try_do(&person(ANA), vec![arrow.clone()]).unwrap();
+    for (change, item) in [
+        (retitle(10, "New"), node(10)),
+        (rename, ItemId::Problem(ProblemId(1))),
+        (edit, ItemId::Link(LinkId(1))),
+    ] {
+        let mut campaign = linked.clone();
+        campaign.try_do(&person(ANA), vec![change]).unwrap();
+        let request = ask(vec![publish(item)]);
+        campaign.try_do(&agent(ANA), vec![request]).unwrap();
+    }
     // Accepting a new link is its check.
     let cards = [10, 11].map(|id| vec![verify(node(id)), publish(node(id))]);
     campaign.try_do(&person(ANA), cards.concat()).unwrap();

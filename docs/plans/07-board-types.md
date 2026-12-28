@@ -609,7 +609,11 @@ Checked on 2026-12-28, on macOS. The tests are in `crates/core/tests/board/`, un
 
 **Bug hunt.** Eight Haiku agents gave 40 findings, 14 of them different. Two Sonnet agents judged each one. Four were real: two about who decides on a proposal for a private card, time left out, and problems that hold only other people's private cards. One of the two found a fifth, removed paragraphs. All five are fixed, each with a test. One more, about what a person wrote, was a gap in the plan. It is decided and in the table above. The others are what the plan asks for.
 
-**Planted bugs.** Of 433 small bugs planted in the rules, 99 didn't compile, 312 were caught by the named tests, and 22 were not. Tests were added for those that matter.
+**Review.** A fresh session read the whole diff and found 15 things. 13 are fixed and 2 are under [Noticed](#noticed-not-done). It then read the fixes twice more, which found 6 and 3 smaller ones: fixed, or noted there too.
+
+**Random sequences.** 400 per property in every test run. 12,000 per property passed on the final code.
+
+**Planted bugs.** The first run planted 433 in the rules: 99 didn't compile, 312 were caught by the named tests, and 22 were not. Tests were added for those that matter. After all the fixes it ran again on the lines changed since then only, because the computer was busy: 216 planted, 15 didn't compile, 198 were caught and 3 were not. A test was added for those 3, and it catches them.
 
 ## Noticed, not done
 
