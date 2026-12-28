@@ -13,12 +13,14 @@ use redthread_testgen::{Dataset, Scenario, generate};
 use sha2::{Digest, Sha256};
 
 const SEEDS: [u64; 3] = [1, 7, 4242];
-const SCENARIOS: [Scenario; 5] = [
+const SCENARIOS: [Scenario; 7] = [
     Scenario::CleanRun,
     Scenario::LoginCascade,
     Scenario::ErrorBurst,
     Scenario::GeneralOutage,
     Scenario::Regression,
+    Scenario::LoadOnly,
+    Scenario::PoolSaturation,
 ];
 
 fn dataset(scenario: Scenario, seed: u64) -> Dataset {
@@ -151,7 +153,16 @@ struct Slot {
     parent_sample: bool,
 }
 
+/// The schedule of a thread group.
+struct Load {
+    threads: u32,
+    delay: SignedDuration,
+    ramp_up: SignedDuration,
+    duration: SignedDuration,
+}
+
 struct Script {
+    load: Vec<Load>,
     /// Thread group name to the rows one iteration writes, in order.
     groups: BTreeMap<String, Vec<Slot>>,
     disabled: Vec<String>,
@@ -159,6 +170,16 @@ struct Script {
 }
 
 impl Script {
+    /// How many users should be there `since` the start of the test, before it ends.
+    fn users(&self, since: SignedDuration) -> u32 {
+        let started = |load: &Load| {
+            let start = |thread| load.delay + load.ramp_up * thread / load.threads as i32;
+            let threads = (0..load.threads as i32).filter(|thread| start(*thread) <= since);
+            threads.count() as u32
+        };
+        self.load.iter().map(started).sum()
+    }
+
     fn elements(&self) -> BTreeSet<&str> {
         self.groups
             .values()
@@ -200,6 +221,7 @@ fn script(jmx: &[u8]) -> Script {
     assert_eq!(root.tag, "jmeterTestPlan");
     let (_, plan_tree) = pairs(&root.children[0])[0];
     let mut script = Script {
+        load: Vec::new(),
         groups: BTreeMap::new(),
         disabled: Vec::new(),
         under_parent_sample: Vec::new(),
@@ -208,6 +230,16 @@ fn script(jmx: &[u8]) -> Script {
         if group.tag != "ThreadGroup" {
             continue;
         }
+        let number = |name: &str| match group.prop(name).expect("a schedule") {
+            "" => 0,
+            text => text.parse().expect("a number"),
+        };
+        script.load.push(Load {
+            threads: number("ThreadGroup.num_threads"),
+            delay: SignedDuration::from_secs(number("ThreadGroup.delay").into()),
+            ramp_up: SignedDuration::from_secs(number("ThreadGroup.ramp_time").into()),
+            duration: SignedDuration::from_secs(number("ThreadGroup.duration").into()),
+        });
         let name = group.attribute("testname").to_owned();
         let mut slots: Vec<Slot> = Vec::new();
         for (element, tree) in enabled_samplers(tree, &mut script.disabled) {
@@ -560,7 +592,8 @@ fn threads_follow_the_script_in_order() {
             let finish = |row: &Row| row.start.checked_add(row.elapsed + row.idle).expect("time");
 
             let threads = place(&script, &rows);
-            assert_eq!(threads.len(), 35);
+            let started: u32 = script.load.iter().map(|load| load.threads).sum();
+            assert_eq!(threads.len(), started as usize);
             for (thread, placed) in &threads {
                 let mut free_at = run.start;
                 for (at, one) in placed.iter().enumerate() {
@@ -606,9 +639,7 @@ fn threads_follow_the_script_in_order() {
 
             for row in &rows {
                 assert!(row.group_threads >= 1 && row.group_threads <= row.all_threads);
-                assert!(row.all_threads <= 35);
             }
-            assert!(rows.iter().any(|row| row.all_threads == 35));
         }
     }
 }
@@ -664,10 +695,21 @@ fn clean_run_and_regression_have_no_failure_and_level_times() {
 }
 
 #[test]
-fn metrics_follow_the_threads_in_local_time() {
+fn script_results_and_metrics_have_the_same_users() {
     for scenario in SCENARIOS {
         let data = dataset(scenario, 1);
         let expected = expected(&data);
+        let script = script(&data.script);
+        let run = &expected.run;
+        for load in &script.load {
+            let stop = run.start.checked_add(load.delay + load.duration);
+            assert_eq!(stop.expect("time"), run.end);
+        }
+        for row in rows(&data.results).iter().filter(|row| end(row) < run.end) {
+            let users = script.users(end(row).duration_since(run.start));
+            assert_eq!(row.all_threads, users, "{scenario:?} at {}", end(row));
+        }
+
         let mut reader = csv::Reader::from_reader(data.metrics.as_slice());
         assert_eq!(
             reader.headers().expect("header").iter().collect::<Vec<_>>(),
@@ -678,19 +720,33 @@ fn metrics_follow_the_threads_in_local_time() {
             .map(|record| record.expect("record"))
             .collect();
         assert_eq!(records.len(), 121);
+        let pool_full_from = (scenario == Scenario::PoolSaturation).then(|| {
+            let slow_from = expected.incidents[0].cause_window.start;
+            let before = SignedDuration::from_secs(20);
+            slow_from.checked_sub(before).expect("time")
+        });
         let offset = expected.metrics_utc_offset.0;
         for (index, record) in records.iter().enumerate() {
             let local: jiff::civil::DateTime = record[0].parse().expect("local time");
             let at = offset.to_timestamp(local).expect("timestamp");
-            let since = at.duration_since(expected.run.start);
+            let since = at.duration_since(run.start);
             assert_eq!(since, SignedDuration::from_secs(10) * index as i32);
-            if at >= expected.ramp_up_end {
-                let cpu: f64 = record[1].parse().expect("cpu");
-                let heap: u32 = record[2].parse().expect("heap");
-                let pool: u32 = record[3].parse().expect("pool");
-                assert!((44.0..=48.0).contains(&cpu), "{cpu}");
-                assert!((630..=650).contains(&heap), "{heap}");
-                assert!((8..=9).contains(&pool), "{pool}");
+            let users = script.users(since);
+            let cpu: f64 = record[1].parse().expect("cpu");
+            let heap: u32 = record[2].parse().expect("heap");
+            let pool: u32 = record[3].parse().expect("pool");
+            let least_cpu = 6.0 + 1.1 * f64::from(users);
+            assert!(
+                (least_cpu - 0.01..=least_cpu + 3.01).contains(&cpu),
+                "{cpu}"
+            );
+            let least_heap = 420 + 6 * users;
+            assert!((least_heap..=least_heap + 20).contains(&heap), "{heap}");
+            if pool_full_from.is_some_and(|full| full <= at) {
+                assert_eq!(pool, 20, "{at}");
+            } else {
+                let least_pool = 1 + users / 5;
+                assert!((least_pool..=least_pool + 1).contains(&pool), "{pool}");
             }
         }
     }
@@ -1079,33 +1135,183 @@ fn regression_is_slower_only_where_expected() {
     }
 }
 
+/// The median of the samples of each element that start in the window.
+fn medians(data: &Dataset, inside: &Window) -> BTreeMap<String, SignedDuration> {
+    let script = script(&data.script);
+    let rows = rows(&data.results);
+    let mut times: BTreeMap<String, Vec<SignedDuration>> = BTreeMap::new();
+    for one in place(&script, &rows).into_values().flatten() {
+        if holds(inside, one.row.start) {
+            let element = one.slot.element.clone();
+            times.entry(element).or_default().push(one.row.elapsed);
+        }
+    }
+    times
+        .into_iter()
+        .map(|(element, times)| (element, median(times)))
+        .collect()
+}
+
+/// The clean run between its ramp-up and its end.
+fn usual(seed: u64) -> BTreeMap<String, SignedDuration> {
+    let data = dataset(Scenario::CleanRun, seed);
+    let steady = &expected(&data).phases[1];
+    medians(&data, &window(steady.start, steady.end))
+}
+
+#[test]
+fn response_times_of_load_only_rise_with_each_step() {
+    for seed in SEEDS {
+        let data = dataset(Scenario::LoadOnly, seed);
+        assert!(rows(&data.results).iter().all(|row| row.success));
+        let usual = usual(seed);
+        let phases = expected(&data).phases;
+        let steps = phases.iter().filter(|phase| phase.kind == PhaseKind::Step);
+        for (number, step) in steps.enumerate() {
+            let found = medians(&data, &window(step.start, step.end));
+            let of_a_group = usual.keys().filter(|one| one.starts_with("TG_01")).count();
+            assert_eq!(found.len(), (number + 1) * of_a_group);
+            for (element, time) in found {
+                let (_, name) = element.split_once(" > ").expect("a thread group");
+                let usual = usual[&format!("TG_01 - Shoppers > {name}")];
+                let due = match name {
+                    "Set cart reference" => usual,
+                    _ => usual * (4 + number as i32) / 4,
+                };
+                assert_level(&element, "with more users", due, time, 8);
+            }
+        }
+
+        // Halfway up a climb, half of the new users are there.
+        let script = script(&data.script);
+        let rows = rows(&data.results);
+        let climbs = phases.iter().filter(|phase| phase.kind == PhaseKind::Climb);
+        for (number, climb) in climbs.enumerate() {
+            let at = |seconds| {
+                let at = climb.start.checked_add(SignedDuration::from_secs(seconds));
+                at.expect("time")
+            };
+            let middle = window(at(45), at(75));
+            let placed = place(&script, &rows);
+            let requests = placed.values().flatten().filter(|one| {
+                one.slot.kind == ElementKind::Request
+                    && one.slot.label != "Set cart reference"
+                    && holds(&middle, one.row.start)
+            });
+            let mut shares: Vec<f64> = requests
+                .map(|one| {
+                    let (_, name) = one.slot.element.split_once(" > ").expect("a thread group");
+                    let usual = usual[&format!("TG_01 - Shoppers > {name}")];
+                    one.row.elapsed.as_secs_f64() / usual.as_secs_f64()
+                })
+                .collect();
+            shares.sort_by(f64::total_cmp);
+            let share = shares[shares.len() / 2];
+            let due = 1.125 + 0.25 * number as f64;
+            assert!(
+                (share / due - 1.0).abs() < 0.05,
+                "{share} of the usual time"
+            );
+        }
+    }
+}
+
+#[test]
+fn pool_saturation_slows_down_what_is_expected() {
+    for seed in SEEDS {
+        let data = dataset(Scenario::PoolSaturation, seed);
+        assert!(rows(&data.results).iter().all(|row| row.success));
+        let expected = expected(&data);
+        let [incident] = expected.incidents.as_slice() else {
+            panic!("exactly one incident");
+        };
+        assert_eq!(incident.kind, IncidentKind::Sla);
+        assert_eq!(incident.cause_window.end, expected.run.end);
+        assert_covers_the_script(incident, &script(&data.script));
+        let slow: BTreeSet<&str> = incident
+            .affected
+            .iter()
+            .map(|one| one.element.as_str())
+            .collect();
+        let usual = usual(seed);
+        let at = |seconds| {
+            let start = incident.cause_window.start;
+            let at = start.checked_add(SignedDuration::from_secs(seconds));
+            at.expect("time")
+        };
+        let before = medians(&data, &window(expected.ramp_up_end, at(0)));
+        // Halfway up, between one and six times.
+        let climbing = medians(&data, &window(at(130), at(170)));
+        let full = medians(&data, &window(at(300), expected.run.end));
+        for (element, usual) in usual {
+            // The login page, 40 ms of the login's 220, doesn't need the database.
+            let times = match element.as_str() {
+                one if !slow.contains(one) => (100, 100),
+                "TG_01 - Shoppers > T01_Login" => (305, 509),
+                _ => (350, 600),
+            };
+            assert_level(&element, "before", usual, before[&element], 10);
+            assert_level(
+                &element,
+                "halfway",
+                usual * times.0 / 100,
+                climbing[&element],
+                25,
+            );
+            assert_level(&element, "full", usual * times.1 / 100, full[&element], 8);
+        }
+    }
+}
+
 #[test]
 fn phases_follow_the_threads() {
     for scenario in SCENARIOS {
         for seed in SEEDS {
             let data = dataset(scenario, seed);
             let expected = expected(&data);
-            let [ramp_up, steady] = expected.phases.as_slice() else {
-                panic!("a ramp-up and a steady load");
+            let kinds: Vec<PhaseKind> = expected.phases.iter().map(|one| one.kind).collect();
+            let due: &[PhaseKind] = match scenario {
+                Scenario::LoadOnly => &[
+                    PhaseKind::RampUp,
+                    PhaseKind::Step,
+                    PhaseKind::Climb,
+                    PhaseKind::Step,
+                    PhaseKind::Climb,
+                    PhaseKind::Step,
+                ],
+                _ => &[PhaseKind::RampUp, PhaseKind::Steady],
             };
-            assert_eq!(
-                (ramp_up.kind, steady.kind),
-                (PhaseKind::RampUp, PhaseKind::Steady)
-            );
-            assert_eq!(ramp_up.start, expected.run.start);
-            assert_eq!(ramp_up.end, expected.ramp_up_end);
-            assert_eq!(steady.start, ramp_up.end);
-            assert_eq!(steady.end, expected.run.end);
+            assert_eq!(kinds, due);
+            assert_eq!(expected.phases[0].start, expected.run.start);
+            assert_eq!(expected.phases[0].end, expected.ramp_up_end);
+            let last = expected.phases.last().expect("a phase");
+            assert_eq!(last.end, expected.run.end);
+            for pair in expected.phases.windows(2) {
+                assert_eq!(pair[0].end, pair[1].start);
+            }
+
             let rows = rows(&data.results);
-            let full = |row: &Row| row.all_threads == 35;
-            let mut steady_rows = rows.iter().filter(|row| {
-                holds(&window(steady.start, steady.end), end(row)) && !row.elapsed.is_zero()
-            });
-            assert!(steady_rows.all(full));
-            // The last thread starts less than a bucket before the end of the ramp-up.
-            let bucket = SignedDuration::from_secs(10);
-            let last = steady.start.checked_sub(bucket).expect("time");
-            assert!(!rows.iter().any(|row| end(row) < last && full(row)));
+            let users = |from, until| {
+                let inside = window(from, until);
+                let rows = rows
+                    .iter()
+                    .filter(move |row| holds(&inside, end(row)) && !row.elapsed.is_zero());
+                rows.map(|row| row.all_threads)
+            };
+            // A rise and a level after it, again and again.
+            for pair in expected.phases.chunks(2) {
+                let (rise, level) = (&pair[0], &pair[1]);
+                let there: BTreeSet<u32> = users(level.start, level.end).collect();
+                assert_eq!(there.len(), 1, "{there:?} from {}", level.start);
+                // The last thread starts less than a bucket before the end of the rise.
+                let bucket = SignedDuration::from_secs(10);
+                let last = rise.end.checked_sub(bucket).expect("time");
+                assert!(!users(rise.start, last).any(|one| there.contains(&one)));
+                // The first one starts less than a bucket after its beginning.
+                let first = rise.start.checked_add(bucket).expect("time");
+                let before = users(expected.run.start, rise.start).max().unwrap_or(0);
+                assert!(users(rise.start, first).any(|one| one > before));
+            }
         }
     }
 }
@@ -1164,7 +1370,9 @@ fn broken_limits_are_the_expected_ones() {
                     covered.entry(&one.slot.element).or_default().push(one.row);
                 }
             }
-            assert_eq!(covered.len(), 6);
+            let outermost = script.groups.values().flatten();
+            let outermost = outermost.filter(|slot| slot.controller.is_none());
+            assert_eq!(covered.len(), outermost.count());
             let mut broken = BTreeMap::new();
             for (element, rows) in covered {
                 let label = element.rsplit(" > ").next().expect("a name");
@@ -1185,6 +1393,10 @@ fn broken_limits_are_the_expected_ones() {
                                 .copied()
                                 .filter(|row| holds(&phase, row.start))
                                 .collect();
+                            // Its thread group starts later.
+                            if inside.is_empty() {
+                                return false;
+                            }
                             assert!(inside.len() >= 20, "{element}");
                             breaks(&inside)
                         })

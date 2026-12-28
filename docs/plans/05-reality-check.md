@@ -81,8 +81,8 @@ Thread groups get a start delay, in the simulator, the JMX and the metrics.
 
 Done when:
 
-- [ ] Both points of pull request 2 hold for these too.
-- [ ] The JMX, the JTL and the metrics of load only have the same number of users over time.
+- [x] Both points of pull request 2 hold for these too.
+- [x] The JMX, the JTL and the metrics of load only have the same number of users over time.
 
 ### 5. Phases
 
@@ -251,6 +251,8 @@ The fast set, the PR set and `just merge-check` from [quality.md](../quality.md#
 - **The active threads have a file of their own,** `threads`, per thread group and for the whole test. JMeter counts them when a sample ends, while samples belong to where they start. Until the next sample of a file ends, its last number holds.
 - **Throughput is per second in which the test ran.** A part that reaches past the first start or the last end counts only up to there.
 - **A row that doesn't say its kind** and has no element is listed on its own, and never added to requests or user actions.
+- **Load only** is three groups of 20 shoppers, each there within 2 minutes. Response times are 1, 1.25 and 1.5 times the usual ones. That breaks no limit, and stays clear of the 1.5 times between two steps that would be a note.
+- **The full pool** breaks SLAs, so its incident is an SLA incident. It slows down from 09:07 until the end, because it doesn't empty under the same load. Everything that needs the database gets slower. The login page and the stock feed don't need it.
 
 ## Evidence
 
@@ -288,6 +290,15 @@ The review found that the incident of the regression began in the ramp-up, again
 | Active threads | `threads_are_those_of_the_results_and_add_up_over_files`, `a_quiet_file_still_counts` |
 
 The review found that the figures of a whole run lost the samples before its first full 10 s. The review and QA both found that a file without a sample in 10 s was missing from the active threads. Both are fixed. QA worked out 120 variants of 15 runs on its own, with 13 parts of each run, and all figures were equal. The tests caught all faults planted by hand.
+
+**Pull request 4**
+
+| Point | Shown by |
+|---|---|
+| Every row fits the expected file | `response_times_of_load_only_rise_with_each_step`, `pool_saturation_slows_down_what_is_expected`, `broken_limits_are_the_expected_ones` |
+| Script, results and metrics have the same users | `script_results_and_metrics_have_the_same_users`, for all seven scenarios |
+
+The review and QA found that the metrics of load only showed a full pool too, and that its response times sat on the limit between two steps. It has fewer users now and rises less. The incident of the full pool was called latency, although it breaks SLAs. JMeter 5.6.3 starts and stops the groups at the same times. The tests caught all faults planted by hand.
 
 ## Noticed, not done
 

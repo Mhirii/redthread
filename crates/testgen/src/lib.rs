@@ -42,6 +42,10 @@ pub enum Scenario {
     GeneralOutage,
     /// The clean run with a slower checkout. Compare it with the clean run of the same seed.
     Regression,
+    /// Two more groups of threads start later, and response times rise with the users.
+    LoadOnly,
+    /// The connection pool of the database is full, and what needs it gets six times slower.
+    PoolSaturation,
 }
 
 /// Changes to [`Scenario::LoginCascade`]. The default changes nothing.
@@ -96,6 +100,7 @@ struct Simulated {
     run: simulate::Run,
     begin: Timestamp,
     end: Timestamp,
+    pool_full_from: Option<Timestamp>,
     expected: &'static str,
     /// The one it was really made with.
     seed: u64,
@@ -114,6 +119,8 @@ fn simulated(scenario: Scenario, seed: u64, twist: Twist) -> Result<Simulated, E
             effect: Effect::Fails { status, percent },
         })
     };
+    let mut groups = script::thread_groups(twist);
+    let mut pool_full_from = None;
     let (faults, seed) = match scenario {
         Scenario::CleanRun => (vec![], seed),
         Scenario::LoginCascade => {
@@ -141,6 +148,39 @@ fn simulated(scenario: Scenario, seed: u64, twist: Twist) -> Result<Simulated, E
             // With the seed of its baseline, both would differ in nothing but the checkout.
             (vec![checkout], seed.wrapping_add(1))
         }
+        Scenario::LoadOnly => {
+            groups = script::steps();
+            let usual = groups[0].threads as i32;
+            let faults = groups.iter().map(|group| Fault {
+                on: group.name.to_owned(),
+                threads: None,
+                from: begin,
+                until: end,
+                effect: Effect::FollowsUsers { usual },
+            });
+            (faults.collect(), seed)
+        }
+        Scenario::PoolSaturation => {
+            let from = after(7)?;
+            pool_full_from = Some(from.checked_sub(SignedDuration::from_secs(20))?);
+            let slow = [
+                "T01_Login > POST /api/session",
+                "T02_Browse catalogue",
+                "T03_My account",
+                CHECKOUT,
+            ];
+            let faults = slow.map(|on| Fault {
+                on: format!("{SHOPPERS} > {on}"),
+                threads: None,
+                from,
+                until: end,
+                effect: Effect::Climbs {
+                    percent: 600,
+                    during: SignedDuration::from_mins(5),
+                },
+            });
+            (faults.into(), seed)
+        }
     };
     let expected = match scenario {
         Scenario::CleanRun => include_str!("../expected/clean-run.json"),
@@ -148,14 +188,16 @@ fn simulated(scenario: Scenario, seed: u64, twist: Twist) -> Result<Simulated, E
         Scenario::ErrorBurst => include_str!("../expected/error-burst.json"),
         Scenario::GeneralOutage => include_str!("../expected/general-outage.json"),
         Scenario::Regression => include_str!("../expected/regression.json"),
+        Scenario::LoadOnly => include_str!("../expected/load-only.json"),
+        Scenario::PoolSaturation => include_str!("../expected/pool-saturation.json"),
     };
-    let groups = script::thread_groups(twist);
     let run = simulate::run(&groups, begin, seed, &faults)?;
     Ok(Simulated {
         groups,
         run,
         begin,
         end,
+        pool_full_from,
         expected,
         seed,
     })
@@ -172,6 +214,7 @@ pub fn generate(scenario: Scenario, seed: u64) -> Result<Dataset, Error> {
             simulated.begin,
             simulated.end,
             simulated.seed,
+            simulated.pool_full_from,
         )?,
         expected: simulated.expected,
         slas: include_str!("../expected/slas.yaml"),

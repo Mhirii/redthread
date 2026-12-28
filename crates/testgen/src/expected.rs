@@ -39,7 +39,12 @@ pub struct Phase {
 #[serde(rename_all = "snake_case")]
 pub enum PhaseKind {
     RampUp,
+    /// The only level.
     Steady,
+    /// One of several levels.
+    Step,
+    /// From one level to the next.
+    Climb,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -107,6 +112,8 @@ pub struct Incident {
 pub enum IncidentKind {
     #[default]
     Errors,
+    /// Slow enough to break a limit.
+    Sla,
     Latency,
 }
 
