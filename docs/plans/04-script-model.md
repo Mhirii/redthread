@@ -43,7 +43,7 @@ Small made-up scripts were run in JMeter 5.6.3 on 2026-12-28, outside the repo. 
 | An extractor on a controller | Runs after every request under it, so a later one can overwrite the value |
 | Do variables outlive an iteration? | Yes, until the thread ends |
 | Are they shared between thread groups? | No |
-| "Start next loop" after an error | The rest of the iteration never runs, and a Once Only Controller doesn't run again |
+| "Start next loop" after an error | The rest of the iteration never runs. A Once Only Controller runs again if its own request failed, and only then. |
 
 ### Variables
 
@@ -94,7 +94,7 @@ Covers JSR223, BeanShell and BSF elements, and functions such as `${__groovy(...
 The JTL has none, so they come from the order of rows in each thread.
 
 - A row whose element comes at or before the previous one in the script starts a new iteration.
-- When the thread group starts the next loop after an error, the row after a failed one starts a new iteration too. Without this, a failed login in a Once Only Controller would shift every iteration by one.
+- When the thread group starts the next loop after an error, the row after a failed one starts a new iteration too. Without this, an iteration cut short would swallow the next one when that starts further down, after an If that didn't run its requests.
 - Except inside a loop that holds both, other than the thread group's own. There it is a repeat, up to the number of loops when the JMX gives it.
 - Except in a controller that mixes the order (Random Order, Random, Interleave), where only an element already seen counts.
 - Rows of transaction controllers are ignored here and take the iteration of their requests. Unmatched rows are ignored. Guessed rows count like matched ones.
