@@ -9,8 +9,8 @@ use std::path::PathBuf;
 use ts_rs::{Config, TS, TypeVisitor};
 
 use crate::{
-    AgentRequest, AnalysisResult, Board, Changes, HistoryEntry, Message, MovedEdges, Op, OpRecord,
-    Proposal, ReadOutcome, ReadSettings, ScriptRefusal, ScriptResults, Slas,
+    AgentRequest, AnalysisResult, Board, CausePair, Changes, HistoryEntry, Message, MovedEdges, Op,
+    OpRecord, Proposal, ReadOutcome, ReadSettings, ScriptRefusal, ScriptResults, Slas,
 };
 
 /// The first line ts-rs writes, which tells its files from the others in the folder.
@@ -50,6 +50,7 @@ fn gather(visit: impl FnOnce(&mut Files)) -> BTreeMap<String, String> {
 fn board(files: &mut Files) {
     files.visit::<Board>();
     files.visit::<Changes>();
+    files.visit::<CausePair>();
     files.visit::<Op>();
     files.visit::<OpRecord>();
     files.visit::<Proposal>();

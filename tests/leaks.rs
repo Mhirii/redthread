@@ -175,6 +175,8 @@ impl Hidden {
                 | "/api/campaigns/{id}/sla"
                 | "/api/campaigns/{id}/sla/read"
                 | "/api/campaigns/{id}/runs"
+                | "/api/campaigns/{id}/report.md"
+                | "/api/campaigns/{id}/report/unexplained"
                 | "/api/campaigns/{id}/board"
                 | "/api/campaigns/{id}/board/changes"
                 | "/api/campaigns/{id}/board/undo"
@@ -182,10 +184,10 @@ impl Hidden {
                 | "/api/campaigns/{id}/board/cards/{card}/messages"
                 | "/api/campaigns/{id}/board/cards/{card}/history" => vec![campaign],
                 "/api/runs/{id}"
+                | "/api/runs/{id}/board"
                 | "/api/runs/{id}/files"
                 | "/api/runs/{id}/analysis"
                 | "/api/runs/{id}/phases"
-                | "/api/runs/{id}/board"
                 | "/api/runs/{id}/script"
                 | "/api/runs/{id}/script/labels"
                 | "/api/runs/{id}/script/dependencies" => vec![&self.run, shown],
@@ -199,6 +201,13 @@ impl Hidden {
                 for card in [&self.public, &self.internal, &self.private] {
                     let path = path.replace("{id}", id).replace("{number}", "1");
                     let path = path.replace("{card}", card);
+                    if path.ends_with("/report.md") {
+                        for version in ["internal", "client"] {
+                            let answer = report(client, &self.desk.campaign, version).await;
+                            answers.push((format!("{path} {version}"), answer.body));
+                        }
+                        continue;
+                    }
                     let answer = if method.as_str() == "GET" && path.ends_with("/board") {
                         let mut events = client.follow(&path).await;
                         events.soon().await.1.to_string()
@@ -212,6 +221,11 @@ impl Hidden {
         }
         answers
     }
+}
+
+async fn report(client: &mut Client, campaign: &str, version: &str) -> redthread_tests::Reply {
+    let choices = format!("version={version}&runs=every&timezone=Europe%2FZurich");
+    client.get(&format!("{campaign}/report.md?{choices}")).await
 }
 
 /// As an AI does for the editor. No route does it yet.
@@ -310,6 +324,75 @@ async fn nothing_hidden_gets_to_a_client(_: PgPoolOptions, database: PgConnectOp
         let reply = client.get(&history(card)).await;
         assert_eq!((reply.status, &reply.body), (never.status, &never.body));
     }
+}
+
+#[sqlx::test(migrations = false)]
+async fn nothing_hidden_is_in_a_report(_: PgPoolOptions, database: PgConnectOptions) {
+    let mut hidden = Hidden::new(&database).await;
+    let campaign = hidden.desk.campaign.clone();
+    let mut page = hidden
+        .desk
+        .editor
+        .follow(&format!("{campaign}/board"))
+        .await;
+    let whole = page.soon().await.1;
+    let home = &whole["board"]["nodes"][&hidden.public]["home"]["problem"];
+    let card = |id: &str, level: &str, title: &str, kind: Value| {
+        json!({
+            "type": "add_node", "id": id, "home": { "problem": home, "place": null },
+            "level": level,
+            "content": { "title": title, "body": title, "by_person": [], "kind": kind },
+        })
+    };
+    let run = &hidden.desk.run.rsplit('/').next().unwrap();
+    let cause = json!({
+        "type": "root_cause", "runs": [run], "confirmed": null, "left_out": null,
+    });
+    let fix = json!({ "type": "recommendation", "status": "open", "effort": "", "values": [] });
+    let fixes = |from: &str, to: &str, level: &str| {
+        let mut link = causes(from, to, level, "");
+        link["content"]["kind"] = json!("fixes");
+        link
+    };
+    let confirm = |id: &str| json!({ "type": "set_cause", "id": id, "confirmed": true });
+    let [public, internal, private, ours, own] = [(); 5].map(|()| new_id());
+    let ops = json!([
+        card(&public, "internal", "Twenty connections", cause.clone()),
+        card(&internal, "internal", &format!("The {TEAM} cause"), cause.clone()),
+        card(&private, "private", &format!("The {OWN} cause"), cause),
+        card(&ours, "internal", &format!("Ask the {TEAM}"), fix.clone()),
+        card(&own, "private", &format!("Ask the {OWN}"), fix),
+        causes(&public, &hidden.public, "internal", ""),
+        causes(&internal, &hidden.internal, "internal", ""),
+        causes(&private, &hidden.public, "private", ""),
+        fixes(&ours, &public, "internal"),
+        fixes(&own, &public, "private"),
+        confirm(&public),
+        confirm(&internal),
+        confirm(&private),
+        verify(&public),
+        { "type": "publish", "item": node(&public) },
+        // Not checked since.
+        edit(&public, &format!("Ask the {TEAM} again")),
+    ]);
+    let editor = &mut hidden.desk.editor;
+    let reply = send(editor, &campaign, &ops).await;
+    assert_eq!(reply.status, 200, "{}", reply.body);
+
+    let client = report(editor, &campaign, "client").await;
+    assert_eq!(client.status, 200, "{}", client.body);
+    assert!(client.body.contains("### 1. Twenty connections"));
+    let internal = report(editor, &campaign, "internal").await;
+    assert!(internal.body.contains(&format!("The {TEAM} cause")));
+    assert!(internal.body.contains(&format!("Ask the {TEAM}")));
+    without(&[("the client's file".to_owned(), client.body)], TEAM);
+    // Not even its owner gets it, because a file is passed on.
+    for version in ["client", "internal"] {
+        let file = report(editor, &campaign, version).await.body;
+        without(&[(version.to_owned(), file)], OWN);
+    }
+    let counted = editor.get(&format!("{campaign}/report/unexplained")).await;
+    assert_eq!(counted.json()["causes"], 1);
 }
 
 #[sqlx::test(migrations = false)]
@@ -519,4 +602,181 @@ async fn undo_shows_a_client_nothing_again(_: PgPoolOptions, database: PgConnect
         assert_eq!(reply.status, 200, "{}", reply.body);
         assert!(!page.soon().await.1["changes"]["nodes"][&public].is_null());
     }
+}
+
+/// Two root causes that a client sees, with the symptom of each. A hypothesis that they don't see
+/// lies between the first two, and a public link between the others.
+struct Chains {
+    /// The root cause, the hypothesis and the symptom.
+    across: [String; 3],
+    direct: [String; 2],
+}
+
+fn idea(id: &str, home: &str, kind: Value, title: &str) -> Value {
+    json!({
+        "type": "add_node", "id": id, "home": { "problem": home, "place": null },
+        "level": "internal",
+        "content": { "title": title, "body": "", "by_person": [], "kind": kind },
+    })
+}
+
+fn pair(from: &str, to: &str) -> Value {
+    json!({ "from": from, "to": to })
+}
+
+async fn chains(hidden: &mut Hidden) -> Chains {
+    let [
+        problem_id,
+        root,
+        between,
+        effect,
+        other_root,
+        other_effect,
+        link,
+    ] = [(); 7].map(|()| new_id());
+    let shown = hidden.desk.run.rsplit('/').next().unwrap();
+    let cause = json!({
+        "type": "root_cause", "runs": [shown], "confirmed": null, "left_out": null,
+    });
+    let slow = json!({
+        "type": "symptom", "run": shown, "time": null, "measured": null, "consequences": [],
+        "phases": [], "affected": [],
+    });
+    let sure = |id: &str| json!({ "type": "set_cause", "id": id, "confirmed": true });
+    let public_link = json!({ "type": "link", "id": link });
+    let mut direct = causes(&other_root, &other_effect, "internal", TEAM);
+    direct["id"] = json!(link);
+    let mut ops = vec![
+        problem(&problem_id, TEAM),
+        idea(&root, &problem_id, cause.clone(), "An index is missing"),
+        hypothesis(&between, &problem_id, "internal", &hidden.run, TEAM),
+        idea(&effect, &problem_id, slow.clone(), "The checkout is slow"),
+        idea(&other_root, &problem_id, cause, "The cache is off"),
+        idea(&other_effect, &problem_id, slow, "The search is slow"),
+        causes(&root, &between, "internal", TEAM),
+        causes(&between, &effect, "internal", TEAM),
+        direct,
+        sure(&root),
+        sure(&other_root),
+        confirm(&between),
+        json!({ "type": "verify", "item": public_link }),
+    ];
+    for card in [&root, &effect, &other_root, &other_effect] {
+        ops.push(verify(card));
+        ops.push(json!({ "type": "publish", "item": node(card) }));
+    }
+    ops.push(json!({ "type": "publish", "item": public_link }));
+    let campaign = hidden.desk.campaign.clone();
+    let reply = send(&mut hidden.desk.editor, &campaign, &json!(ops)).await;
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    Chains {
+        across: [root, between, effect],
+        direct: [other_root, other_effect],
+    }
+}
+
+fn sorted(mut pairs: Vec<Value>) -> Value {
+    pairs.sort_by_key(|pair| pair["from"].to_string() + &pair["to"].to_string());
+    json!(pairs)
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_client_cant_tell_a_thread_across_a_hidden_step(
+    _: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut hidden = Hidden::new(&database).await;
+    let made = chains(&mut hidden).await;
+    let ([root, between, effect], [other_root, other_effect]) = (&made.across, &made.direct);
+    let mut client = hidden.colleague("client", Role::View).await;
+    let campaign = hidden.desk.campaign.clone();
+    let board = format!("{campaign}/board");
+
+    let whole = client.follow(&board).await.soon().await.1;
+    let both = sorted(vec![pair(root, effect), pair(other_root, other_effect)]);
+    assert_eq!(whole["causes"], both);
+    // The link has no ID, no author and no reason that the other one lacks.
+    assert_eq!(whole["board"]["links"], json!({}));
+    let mut answers = vec![("the board".to_owned(), whole.to_string())];
+    let mut histories = Vec::new();
+    for card in [root, effect, other_root, other_effect] {
+        let path = format!("{board}/cards/{card}/history");
+        let reply = client.get(&path).await;
+        assert_eq!(reply.status, 200, "{}", reply.body);
+        histories.push(reply.body.clone());
+        answers.push((path, reply.body));
+    }
+    assert_eq!(histories[..2], histories[2..]);
+    without(&answers, TEAM);
+    without(&answers, between);
+
+    // The team has the links, and no pairs.
+    let team = hidden.desk.editor.follow(&board).await.soon().await.1;
+    assert_eq!(team["causes"], Value::Null);
+    let links = team["board"]["links"].as_object().unwrap();
+    let ends = |link: &Value| (link["from"].clone(), link["to"].clone());
+    assert!(
+        links
+            .values()
+            .any(|link| ends(link) == (json!(root), json!(between)))
+    );
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_thread_leaves_an_open_page_with_its_root_cause(
+    _: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut hidden = Hidden::new(&database).await;
+    let made = chains(&mut hidden).await;
+    let ([root, between, effect], [other_root, other_effect]) = (&made.across, &made.direct);
+    let client = hidden.colleague("client", Role::View).await;
+    let campaign = hidden.desk.campaign.clone();
+    let mut page = client.follow(&format!("{campaign}/board")).await;
+    page.soon().await;
+    page.rest().await;
+    let editor = &mut hidden.desk.editor;
+    let other = pair(other_root, other_effect);
+    let both = sorted(vec![pair(root, effect), other.clone()]);
+    let open = json!({ "type": "set_hypothesis", "id": between, "verdict": { "type": "open" } });
+    let internal = |id: &str| json!({ "type": "set_level", "item": node(id), "level": "internal" });
+
+    // Nobody checked these yet.
+    let unchecked =
+        json!([edit(root, TEAM), { "type": "set_cause", "id": root, "confirmed": false }]);
+    assert_eq!(send(editor, &campaign, &unchecked).await.status, 200);
+    hears_nothing(&mut page, "an unchecked edit").await;
+    let edited = json!([edit(between, TEAM)]);
+    assert_eq!(send(editor, &campaign, &edited).await.status, 200);
+    hears_nothing(&mut page, "an edit of the hidden step").await;
+
+    let mut events = Vec::new();
+    for (ops, causes, cards) in [
+        (json!([open]), json!([other]), json!({})),
+        (json!([confirm(between)]), both, json!({})),
+        (
+            json!([internal(root)]),
+            json!([other]),
+            json!({ root: null }),
+        ),
+        (
+            json!([internal(other_root)]),
+            json!([]),
+            json!({ other_root: null }),
+        ),
+    ] {
+        let reply = send(editor, &campaign, &ops).await;
+        assert_eq!(reply.status, 200, "{ops} {}", reply.body);
+        let (name, news) = page.soon().await;
+        assert_eq!(
+            (&news["causes"], &news["seq"]),
+            (&causes, &json!(0)),
+            "{ops}"
+        );
+        assert_eq!(news["changes"]["nodes"], cards, "{ops}");
+        assert_eq!(news["changes"]["links"], json!({}), "{ops}");
+        events.push((name, news.to_string()));
+    }
+    without(&events, TEAM);
+    without(&events, between);
 }

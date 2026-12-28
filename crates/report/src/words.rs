@@ -1,0 +1,254 @@
+//! The sentences, as `web/src/text/en.json` has them.
+
+use serde::Deserialize;
+
+/// Read from the whole file, of which it takes what a report needs.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Words {
+    pub(crate) report: ReportWords,
+    pub(crate) runs: RunWords,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct RunWords {
+    pub unnamed: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct ReportWords {
+    pub version: String,
+    pub numbered: String,
+    pub parts: PartWords,
+    pub how: ScenarioWords,
+    pub fixes: FixStatusWords,
+    pub export: ExportWords,
+    pub results: NoneWords,
+    pub written: Written,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct PartWords {
+    pub summary: String,
+    pub how: String,
+    pub results: String,
+    pub findings: String,
+    pub fixes: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct ScenarioWords {
+    pub scenario: String,
+    pub share: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct FixStatusWords {
+    pub done: String,
+    pub worked: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct NoneWords {
+    pub action: String,
+    pub none: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct ExportWords {
+    pub columns: ColumnWords,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct ColumnWords {
+    pub failed: String,
+    pub hits: String,
+    pub average: String,
+    pub p90: String,
+    pub p95: String,
+    pub p99: String,
+}
+
+/// A line for one, and one for any other number.
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct Counted {
+    one: String,
+    many: String,
+}
+
+impl Counted {
+    pub fn of(&self, count: usize) -> &str {
+        if count == 1 { &self.one } else { &self.many }
+    }
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct Written {
+    pub about: String,
+    pub summary: SummaryWords,
+    pub how: HowWords,
+    pub results: ResultWords,
+    pub finding: FindingWords,
+    pub fix: FixWords,
+    pub metrics: MetricWords,
+    pub limits: LimitWords,
+    pub phases: PhaseWords,
+    pub amounts: AmountWords,
+    pub list: ListWords,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SummaryWords {
+    pub ran_on: Counted,
+    pub ran_between: Counted,
+    pub kept: Counted,
+    pub broke: Counted,
+    pub furthest: String,
+    pub causes: Counted,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct HowWords {
+    pub ran: String,
+    pub ran_alone: String,
+    pub ran_unknown: String,
+    pub limits_of_all: String,
+    pub limits_of_one: String,
+    pub method: String,
+    pub zone: String,
+    pub actions: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ResultWords {
+    pub when: String,
+    pub during: String,
+    pub reached: String,
+    pub fell: String,
+    pub allowed: String,
+    pub failed: Counted,
+    pub slower_with_users: String,
+    pub slower_unknown: String,
+    pub slower: String,
+    pub faster: String,
+    pub too_few: String,
+    pub left_out: String,
+    pub all_actions: String,
+    pub all_requests: String,
+    pub within: String,
+    pub over: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct FindingWords {
+    pub measured: String,
+    pub limit: String,
+    pub usual: String,
+    pub others: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct FixWords {
+    pub open: String,
+    pub status: String,
+    pub effort: String,
+    pub fixes: String,
+    pub what: String,
+    pub before: String,
+    pub after: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct MetricWords {
+    pub average: String,
+    pub percentile: String,
+    pub errors: String,
+    pub throughput: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct LimitWords {
+    pub average: String,
+    pub percentile: String,
+    pub errors: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct PhaseWords {
+    pub ramp_up: String,
+    pub steady: String,
+    pub step: String,
+    pub climb: String,
+    pub ramp_down: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct AmountWords {
+    pub millis: String,
+    pub seconds: String,
+    pub percent: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct ListWords {
+    pub next: String,
+    pub last: String,
+    pub more: String,
+}
+
+/// Puts the values in place of the words in braces, in one go: a value can have braces too.
+pub(crate) fn fill(line: &str, values: &[(&str, &str)]) -> String {
+    let mut text = String::new();
+    let mut rest = line;
+    while let Some(start) = rest.find('{') {
+        text.push_str(&rest[..start]);
+        rest = &rest[start..];
+        let value = values.iter().find_map(|(name, value)| {
+            let after = rest.strip_prefix('{')?.strip_prefix(name)?;
+            Some((*value, after.strip_prefix('}')?))
+        });
+        match value {
+            Some((value, after)) => {
+                text.push_str(value);
+                rest = after;
+            }
+            None => {
+                text.push('{');
+                rest = &rest[1..];
+            }
+        }
+    }
+    text + rest
+}
+
+impl ListWords {
+    /// "A, B and C", with no more than `most` names.
+    pub fn of(&self, names: &[String], most: usize) -> String {
+        if names.len() > most {
+            let shown = names[..most].join(&self.next);
+            let more = (names.len() - most).to_string();
+            return fill(&self.more, &[("names", &shown), ("count", &more)]);
+        }
+        match names {
+            [] => String::new(),
+            [one] => one.clone(),
+            [first @ .., last] => {
+                let first = first.join(&self.next);
+                fill(&self.last, &[("names", &first), ("last", last)])
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fill;
+
+    #[test]
+    fn a_value_with_braces_stays_as_it_is() {
+        let values = [("a", "{b}"), ("b", "x")];
+        assert_eq!(fill("{a} {b} {c} {", &values), "{b} x {c} {");
+    }
+}

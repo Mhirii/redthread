@@ -17,6 +17,7 @@ rand.workspace = true
 redthread-analysis.workspace = true
 redthread-core.workspace = true
 redthread-ingest.workspace = true
+redthread-report.workspace = true
 redthread-script.workspace = true
 redthread-storage.workspace = true
 serde.workspace = true

@@ -73,7 +73,7 @@ The AI gives this in the chat and files it as a request. The engineer publishes 
 - The history of a card says who, when and what kind of change, never the change itself. Only the team also reads the reason for ruling it out. It starts with "appeared" for whoever couldn't see the card before.
 - History and live updates skip hidden changes. Viewers get no position numbers of the board, so there are no gaps to notice.
 - A viewer asking for a hidden item gets the same "not found" as for one that never existed.
-- Red threads are drawn per person from the items they can see. If a step is hidden, the thread runs between the visible ones.
+- Red threads are drawn per person from the items they can see. For a client, a thread across an internal hypothesis runs between the visible cards. See [Red thread](#red-thread).
 - Of a campaign, a viewer gets its name and what is public on its board. They learn of a run only through a public card: its name and type, and its number only when it has no name. The number of any other run would tell how many there are. The limits of a campaign are left out.
 - Whoever stands behind something public, as its author or by checking it, is named to viewers too. So is the day it was added.
 - Viewers get no raw files, SQL or run-wide data, only what is on public cards. Otherwise they could find a hidden problem in the data itself.
@@ -184,7 +184,19 @@ A red thread is a path of accepted `causes` links from a root cause to a symptom
 
 Example: missing index → pool exhausted → slow checkout.
 
-It is computed from the board, never stored as its own object, so it cannot go stale.
+It is computed from the board, never stored as its own object, so it cannot go stale. `threads` in `core` and `threads.ts` in the browser follow the same rule, and one set of cases checks both.
+
+**A client gets pairs instead of `causes` links.** Beside their board, the page and its live updates hold one sorted list of "from" and "to":
+
+- The public `causes` links between cards that they see.
+- For each thread whose root cause and symptom they see, a pair across the internal hypotheses on the way.
+
+Nothing tells the two apart: not an ID, an author, a reason, the order or the history of a card. The browser draws the client's threads from these pairs.
+
+- Public cards and links count as the client sees them, so an unchecked edit changes nothing. An internal hypothesis counts as it is now, so reopening it takes the thread away.
+- With an internal root cause or symptom there is no thread. A public link between two public cards still shows.
+- An internal link between two public cards stays hidden, and no thread runs along it.
+- **A thread over a private card or link** exists only for its owner. The server never makes a pair across one.
 
 ## Problems
 
@@ -439,6 +451,35 @@ pub struct NamedElement {
     pub is_transaction: bool, // a user action in no other one, or a request in none
 }
 
+/// The whole run, or one of its main thread groups.
+pub struct Scenario {
+    pub name: Option<String>, // `None` for the whole run
+    pub actions: u64,         // how many different user actions it has
+    pub share: Option<Ratio>, // of the planned users
+    pub points: Vec<ScenarioPoint>, // of the same samples as `all`
+    pub all: Option<Totals>, // its outermost user actions, or its requests without any
+    pub rows: Vec<ScenarioRow>, // in the order of the script
+}
+
+pub struct ScenarioPoint {
+    pub at: Timestamp, // the start of 10 s
+    pub users: Option<u64>,
+    pub average: Option<Millis>,
+    pub samples: u64,
+    pub failures: u64,
+}
+
+pub struct Totals {
+    pub samples: u64,
+    pub failures: u64,
+    pub average: Millis,
+    pub p90: Millis,
+    pub p95: Millis,
+    pub p99: Millis,
+}
+
+pub struct ScenarioRow { pub of: SampleOf, pub kind: SampleKind, pub totals: Totals, pub broke: Vec<Limit> }
+
 /// What the analysis of a run stores in S3 and the page shows.
 pub struct AnalysisResult {
     pub grouped_by: GroupedBy,
@@ -451,6 +492,7 @@ pub struct AnalysisResult {
     pub main: Option<MainAction>,
     pub judged: Option<Judged>, // `None` until a person confirmed the limits
     pub elements: Vec<NamedElement>, // what has figures or limits, in the order of the script
+    pub scenarios: Vec<Scenario>, // the whole run, then each main thread group
 }
 
 /// A time in which nearly everything failed.

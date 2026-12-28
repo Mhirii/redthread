@@ -33,7 +33,7 @@ import { Asking, Reconciling, Reviewing, Suggested } from "./suggestions";
 import { Adding, Bar, Cards, Problems, Said, SmallParts, Threads } from "./board";
 import { Slides, Ticking } from "./client";
 import { Deleting } from "./deletion";
-import { Paragraphs, Picking } from "./report";
+import { Paragraphs, Picking, ReportFiles } from "./report";
 import { Charts, Putting, Results, Slas } from "./results";
 import { FileRows, Guesses, Scripts } from "./run";
 import { Tree, WhatWasRead } from "./script";
@@ -372,6 +372,9 @@ function Gallery() {
       </Part>
       <Part name="PickOne and LineWork">
         <Picking />
+      </Part>
+      <Part name="ReportFileDialog">
+        <ReportFiles />
       </Part>
       <Part name="Checkbox and hidden lines">
         <Ticking />

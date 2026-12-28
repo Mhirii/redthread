@@ -9,7 +9,7 @@ use super::sight::Subject;
 use super::stale::Need;
 use super::{
     Actor, Board, Consequence, EvidenceContent, FileId, Filled, HypothesisStatus, Link,
-    LinkContent, LinkId, Measured, Node, NodeContent, NodeId, NodeKind, ObservedTime, Op,
+    LinkContent, LinkId, LinkKind, Measured, Node, NodeContent, NodeId, NodeKind, ObservedTime, Op,
     Paragraph, ParagraphId, Problem, ProblemId, ProblemName, Proposal, ProposalId, ProposalStatus,
     RunId, Seq, Source, Stamp, TimeSource, Verification, Visibility,
 };
@@ -110,7 +110,37 @@ fn for_client(board: &Board) -> Board {
         })
         .collect();
 
-    let links = board.links.values().filter_map(|link| {
+    let homes: BTreeSet<ProblemId> = nodes
+        .values()
+        .filter_map(|node| node.home.map(|home| home.problem))
+        .collect();
+    let problems = homes.iter().filter_map(|id| {
+        let problem = board.problems.get(id)?;
+        Some((*id, problem_for_client(problem)))
+    });
+
+    // Those that say what causes what go out as pairs: see `causes_for_client`.
+    let links = links_for_client(board, &nodes)
+        .filter(|link| link.content.kind != LinkKind::Causes)
+        .map(|link| (link.id, link))
+        .collect();
+
+    Board {
+        seq: Seq(0),
+        problems: problems.collect(),
+        links,
+        nodes,
+        paragraphs: BTreeMap::new(),
+        proposals: BTreeMap::new(),
+    }
+}
+
+/// The public links between cards that the client sees, given as they see them.
+pub(super) fn links_for_client(
+    board: &Board,
+    nodes: &BTreeMap<NodeId, Node>,
+) -> impl Iterator<Item = Link> {
+    board.links.values().filter_map(|link| {
         let (content, verified) = published(&link.visibility)?;
         let (from, to) = (nodes.get(&link.from)?, nodes.get(&link.to)?);
         // The kind of a card can have changed since someone last checked it.
@@ -124,7 +154,7 @@ fn for_client(board: &Board) -> Board {
             rationale_by: Filled::Person,
             side_by: Filled::Person,
         };
-        let link = Link {
+        Some(Link {
             id: link.id,
             added: stamp_for_client(&link.added, verified),
             suggested_by: None,
@@ -138,27 +168,8 @@ fn for_client(board: &Board) -> Board {
             was_checked: true,
             content,
             content_seq: Seq(0),
-        };
-        Some((link.id, link))
-    });
-
-    let homes: BTreeSet<ProblemId> = nodes
-        .values()
-        .filter_map(|node| node.home.map(|home| home.problem))
-        .collect();
-    let problems = homes.iter().filter_map(|id| {
-        let problem = board.problems.get(id)?;
-        Some((*id, problem_for_client(problem)))
-    });
-
-    Board {
-        seq: Seq(0),
-        problems: problems.collect(),
-        links: links.collect(),
-        nodes,
-        paragraphs: BTreeMap::new(),
-        proposals: BTreeMap::new(),
-    }
+        })
+    })
 }
 
 fn published<T>(visibility: &Visibility<T>) -> Option<(&T, Verification)> {

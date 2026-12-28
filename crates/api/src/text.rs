@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, LazyLock};
 
 use redthread_core::IncidentWords;
+use redthread_service::{ReportWords, ServiceError};
 use serde_json::Value;
 
 #[expect(
@@ -113,6 +114,20 @@ impl ReplacedText {
             percentile: line("percentile"),
             throughput: line("throughput"),
         }
+    }
+
+    /// The sentences of a report, with those of the operator.
+    pub(crate) fn report_words(&self) -> Result<ReportWords, ServiceError> {
+        let mut words = ORIGINAL.clone();
+        for (name, line) in self.lines.iter() {
+            let mut steps = name.split('.');
+            let place = steps.try_fold(&mut words, |group, step| group.get_mut(step));
+            if let Some(place) = place {
+                *place = Value::String(line.clone());
+            }
+        }
+        let words = serde_json::from_value(words);
+        words.map_err(|_| ServiceError::Internal("a sentence of the report is missing"))
     }
 
     /// The operator's line, or the original. Empty when there is none with this name.
@@ -284,5 +299,13 @@ mod tests {
         let words = ReplacedText::parse(file).unwrap().incident_words();
         assert_eq!(words.fails, "{name} is broken");
         assert_eq!(words.slow, "{name} is slow");
+    }
+
+    #[test]
+    fn a_report_has_every_sentence_and_those_of_the_operator() {
+        assert!(ReplacedText::default().report_words().is_ok());
+        let file = r#"{"report.parts.findings": "What we found"}"#;
+        let words = ReplacedText::parse(file).unwrap().report_words().unwrap();
+        assert!(format!("{words:?}").contains("What we found"));
     }
 }

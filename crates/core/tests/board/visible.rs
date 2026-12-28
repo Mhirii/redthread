@@ -676,10 +676,8 @@ fn a_link_for_a_client_fits_the_cards_they_see() {
     link_from(1, 13, LinkKind::Causes);
     link_from(2, 14, LinkKind::Causes);
     let board: Board = serde_json::from_value(board).unwrap();
-    let seen = visible_to(&board, Viewer::Client);
-    let links: Vec<_> = seen.links().values().map(|link| link.id.0).collect();
-    assert_eq!(links, [1]);
-    let link = &seen.links()[&LinkId(1)];
-    assert_eq!(link.content.rationale_by, Filled::Person);
-    assert_eq!(link.content.side_by, Filled::Person);
+    let pairs = causes_for_client(&board);
+    let from: Vec<_> = pairs.iter().map(|pair| (pair.from.0, pair.to.0)).collect();
+    assert_eq!(from, [(13, 10)]);
+    assert!(visible_to(&board, Viewer::Client).links().is_empty());
 }

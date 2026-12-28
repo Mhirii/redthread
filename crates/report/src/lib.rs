@@ -1,1 +1,123 @@
-//! Reports in Markdown.
+//! Writes the report of a campaign from its board and its results. Pure: no I/O, and nothing goes
+//! in that its reader may not see.
+
+mod facts;
+mod findings;
+mod markdown;
+mod names;
+mod numbers;
+mod results;
+mod sight;
+mod summary;
+mod words;
+
+use std::collections::BTreeSet;
+
+use redthread_core::{NodeId, RunId};
+
+pub use facts::{Facts, ReportRun, Unexplained, what_matters, write};
+pub use markdown::markdown;
+pub use sight::Sight;
+pub use words::Words;
+
+/// A report as it was written, before it is a file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Report {
+    pub title: String,
+    pub about: String,
+    pub sections: Vec<Section>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Part {
+    Summary,
+    HowWeTested,
+    Results,
+    Findings,
+    Recommendations,
+}
+
+/// What a section is about.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Place {
+    Summary,
+    HowWeTested,
+    /// Without a scenario, the whole run.
+    Results {
+        run: RunId,
+        scenario: Option<String>,
+    },
+    Finding {
+        cause: NodeId,
+    },
+    Recommendation {
+        node: NodeId,
+    },
+}
+
+impl Place {
+    pub fn part(&self) -> Part {
+        match self {
+            Self::Summary => Part::Summary,
+            Self::HowWeTested => Part::HowWeTested,
+            Self::Results { .. } => Part::Results,
+            Self::Finding { .. } => Part::Findings,
+            Self::Recommendation { .. } => Part::Recommendations,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Section {
+    pub place: Place,
+    /// Empty when that of its part says it all.
+    pub heading: String,
+    pub sentences: Vec<Sentence>,
+    pub tables: Vec<Table>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Sentence {
+    /// Plain text. Empty for one that only a person can write.
+    pub text: String,
+    /// The cards behind it. None for what comes straight from the measurements.
+    pub rests_on: BTreeSet<NodeId>,
+}
+
+impl Sentence {
+    fn measured(text: String) -> Self {
+        Self {
+            text,
+            rests_on: BTreeSet::new(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Table {
+    pub columns: Vec<Column>,
+    pub rows: Vec<Vec<Cell>>,
+    pub note: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Column {
+    pub name: String,
+    pub is_number: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Cell {
+    pub text: String,
+    /// It breaks a limit.
+    pub is_over: bool,
+}
+
+impl Cell {
+    fn plain(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            is_over: false,
+        }
+    }
+}

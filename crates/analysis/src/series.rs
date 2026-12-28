@@ -144,13 +144,32 @@ const CUT_OFF: &str = "
     GROUP BY 1, 2, 3";
 
 impl Run {
-    /// Calls `each` for every element and label, so that only one is in memory.
+    /// Calls `each` for every element and label, so that only one is in memory. User actions that
+    /// were cut off at the end are left out.
     pub(crate) async fn each_series(
         &self,
         grid: &Grid,
-        mut each: impl FnMut(Series),
+        each: impl FnMut(Series),
     ) -> Result<(), Error> {
         let cut_off = self.cut_off(grid).await?;
+        self.each_series_without(&cut_off, grid, each).await
+    }
+
+    /// The same with every sample, as the figures count them.
+    pub(crate) async fn each_whole_series(
+        &self,
+        grid: &Grid,
+        each: impl FnMut(Series),
+    ) -> Result<(), Error> {
+        self.each_series_without(&CutOff::new(), grid, each).await
+    }
+
+    async fn each_series_without(
+        &self,
+        cut_off: &CutOff,
+        grid: &Grid,
+        mut each: impl FnMut(Series),
+    ) -> Result<(), Error> {
         let mut batches = self.context.sql(QUERY).await?.execute_stream().await?;
         let mut open: Option<Series> = None;
         while let Some(batch) = batches.try_next().await? {
@@ -215,11 +234,8 @@ impl Run {
         Ok(())
     }
 
-    async fn cut_off(
-        &self,
-        grid: &Grid,
-    ) -> Result<BTreeMap<(ElementId, usize, u64), Count>, Error> {
-        let mut found: BTreeMap<(ElementId, usize, u64), Count> = BTreeMap::new();
+    async fn cut_off(&self, grid: &Grid) -> Result<CutOff, Error> {
+        let mut found = CutOff::new();
         for batch in self.context.sql(CUT_OFF).await?.collect().await? {
             let (elements, at) = (texts(&batch, 0)?, times(&batch, 1)?);
             let (elapsed, samples, failures) = (
@@ -242,6 +258,9 @@ impl Run {
         Ok(found)
     }
 }
+
+/// By element, bucket and milliseconds.
+type CutOff = BTreeMap<(ElementId, usize, u64), Count>;
 
 #[derive(Default)]
 struct Count {

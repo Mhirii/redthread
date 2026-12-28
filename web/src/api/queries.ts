@@ -64,6 +64,14 @@ export const campaignsQuery = (project: string) =>
 export const campaignQuery = (id: string) =>
   queryOptions({ queryKey: ["campaigns", id], queryFn: async () => api.campaign(id) });
 
+/** What a client's file leaves without a reason. It changes with the board, so it is never kept. */
+export const unexplainedQuery = (campaign: string) =>
+  queryOptions({
+    queryKey: ["campaigns", campaign, "unexplained"],
+    queryFn: async () => api.unexplained(campaign),
+    gcTime: 0,
+  });
+
 export const runsQuery = (campaign: string) =>
   queryOptions({
     queryKey: ["campaigns", campaign, "runs"],

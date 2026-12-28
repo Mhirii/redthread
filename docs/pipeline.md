@@ -101,6 +101,13 @@ Anything uploaded or typed may be an attack.
 
 Per run, transaction and time bucket (10 s by default): count, errors, throughput, active threads, and how many samples took each number of milliseconds. JMeter records whole milliseconds, so these counts stay small, can be added together for any period, and give exact percentiles.
 
+**Numbers per scenario.** The result holds them for the whole run, and for each main thread group of the script with its name, its number of user actions and its share of the planned users. Without a script there is only the whole run, by label.
+
+- For every 10 s: users, average, samples and errors.
+- For each user action, each request and all together: samples, errors, average, p90, p95, p99 and the limits it broke in the whole run.
+- "All together" is the user actions that are in no other one, or their times would count twice. Without user actions, it is the requests. The points count the same samples, so the chart and the table agree.
+- There is no share when a property on the command line may have changed the users or times of a main thread group.
+
 **Calculation methods**
 
 Tools disagree on percentiles, and people will compare. The method is a setting on the campaign:

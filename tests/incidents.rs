@@ -80,6 +80,7 @@ async fn analyzed(desk: &Desk, pool: &PgPool, findings: &Findings) {
             against: None,
         }),
         elements: Vec::new(),
+        scenarios: Vec::new(),
     };
     let run = Uuid::from_u128(findings.run.0);
     let key = format!("analyses/{run}");

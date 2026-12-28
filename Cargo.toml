@@ -38,6 +38,7 @@ redthread-analysis = { path = "crates/analysis" }
 redthread-api = { path = "crates/api" }
 redthread-core = { path = "crates/core" }
 redthread-ingest = { path = "crates/ingest" }
+redthread-report = { path = "crates/report" }
 redthread-script = { path = "crates/script" }
 redthread-service = { path = "crates/service" }
 redthread-storage = { path = "crates/storage" }

@@ -10,6 +10,7 @@ mod incidents;
 mod properties;
 mod proposals;
 mod rules;
+mod threads;
 mod undo;
 mod visible;
 mod who;

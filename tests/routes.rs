@@ -121,6 +121,13 @@ async fn closed_routes_show_nothing_of_another_workspace(
             ("GET", "/api/campaigns/{id}" | "/api/campaigns/{id}/runs") => {
                 same_as_unknown(&mut intruder, &method, path, &campaign, None).await;
             }
+            ("GET", "/api/campaigns/{id}/report/unexplained") => {
+                same_as_unknown(&mut intruder, &method, path, &campaign, None).await;
+            }
+            ("GET", "/api/campaigns/{id}/report.md") => {
+                let path = format!("{path}?version=client&runs=every&timezone=UTC");
+                same_as_unknown(&mut intruder, &method, &path, &campaign, None).await;
+            }
             ("PUT", "/api/campaigns/{id}") => {
                 same_as_unknown(&mut intruder, &method, path, &campaign, Some(&name)).await;
             }

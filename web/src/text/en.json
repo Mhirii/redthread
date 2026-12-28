@@ -553,6 +553,127 @@
     }
   },
   "report": {
+    "written": {
+      "about": "Performance tests of {project}.",
+      "summary": {
+        "ranOn": {
+          "one": "We ran {count} test on {date}.",
+          "many": "We ran {count} tests on {date}."
+        },
+        "ranBetween": {
+          "one": "We ran {count} test between {from} and {to}.",
+          "many": "We ran {count} tests between {from} and {to}."
+        },
+        "kept": {
+          "one": "The {count} checked action stayed within the agreed limits.",
+          "many": "All {count} checked actions stayed within the agreed limits."
+        },
+        "broke": {
+          "one": "{broken} of {count} checked action broke an agreed limit: {names}.",
+          "many": "{broken} of {count} checked actions broke an agreed limit: {names}."
+        },
+        "furthest": "{action} was furthest over: {metric} was {value}, and {limit} is allowed.",
+        "causes": {
+          "one": "We found {count} cause: {titles}.",
+          "many": "We found {count} causes: {titles}."
+        }
+      },
+      "how": {
+        "ran": "{run} ran on {date} from {start} to {end}, with up to {users} users.",
+        "ranAlone": "{run} ran on {date} from {start} to {end}, with 1 user.",
+        "ranUnknown": "{run} ran on {date} from {start} to {end}.",
+        "limitsOfAll": "The limits for every action: {limits}.",
+        "limitsOfOne": "The limits for {name}: {limits}.",
+        "method": "Averages and percentiles are exact, over every sample. They come from version {version} of our calculation.",
+        "zone": "All times are in the time zone {zone}.",
+        "actions": "User actions"
+      },
+      "results": {
+        "when": "From {start} to {end}",
+        "during": "From {start} to {end}, during {phase}",
+        "reached": "{when}, {metric} of {request} reached {value}.",
+        "fell": "{when}, {metric} of {request} fell to {value}.",
+        "allowed": "{limit} is allowed.",
+        "failed": {
+          "one": "{count} other request failed as a result.",
+          "many": "{count} other requests failed as a result."
+        },
+        "slowerWithUsers": "{request} became slower with more users, from about {users} on.",
+        "slowerUnknown": "{request} became slower with more users.",
+        "slower": "Compared with {baseline}, {action} was {percent}% slower.",
+        "faster": "Compared with {baseline}, {action} was {percent}% faster.",
+        "tooFew": "{action} had too few samples to judge.",
+        "leftOut": "The time from {start} to {end} is not included in these numbers.",
+        "allActions": "All user actions",
+        "allRequests": "All requests",
+        "within": "{action} > {request}",
+        "over": "Numbers in bold are over an agreed limit."
+      },
+      "finding": {
+        "measured": "{title}: {metric} {value}.",
+        "limit": "{title}: {metric} {value}, and {limit} is allowed.",
+        "usual": "{title}: {metric} {value}, and {normal} is usual.",
+        "others": "It also led to: {titles}."
+      },
+      "fix": {
+        "open": "Not done yet",
+        "status": "Status: {status}.",
+        "effort": "Effort: {effort}.",
+        "fixes": "It fixes: {titles}.",
+        "what": "What",
+        "before": "Before",
+        "after": "After"
+      },
+      "metrics": {
+        "average": "the average",
+        "percentile": "p{percent}",
+        "errors": "the error rate",
+        "throughput": "requests per user"
+      },
+      "limits": {
+        "average": "average {limit}",
+        "percentile": "p{percent} {limit}",
+        "errors": "errors {limit}"
+      },
+      "phases": {
+        "ramp_up": "the ramp-up",
+        "steady": "the steady load",
+        "step": "step {number}",
+        "climb": "the climb",
+        "ramp_down": "the ramp-down"
+      },
+      "amounts": {
+        "millis": "{count} ms",
+        "seconds": "{count} s",
+        "percent": "{count}%"
+      },
+      "list": {
+        "next": ", ",
+        "last": "{names} and {last}",
+        "more": "{names} and {count} more"
+      }
+    },
+    "file": {
+      "open": "Download report",
+      "what": "One Markdown file. It opens in any text editor.",
+      "download": "Download",
+      "cancel": "Cancel",
+      "counting": "Looking for what the client can't see.",
+      "hidden": "Not explained in the client's file, because the client can't see the cards:",
+      "causes": {
+        "one": "{count} confirmed cause",
+        "many": "{count} confirmed causes"
+      },
+      "limits": {
+        "one": "{count} broken limit",
+        "many": "{count} broken limits"
+      },
+      "allExplained": "Nothing confirmed is kept from the client.",
+      "waiting": {
+        "one": "{count} run isn't in the file, because it has no current results.",
+        "many": "{count} runs aren't in the file, because they have no current results."
+      }
+    },
     "title": "Report",
     "tab": "{title} – Redthread",
     "loading": "Opening the report",

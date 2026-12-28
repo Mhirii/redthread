@@ -19,7 +19,7 @@ import { againstLimit, amountNumber, amountText } from "./amounts";
 import { seesLink } from "./links";
 import { type CardKind, clockText, newlyAgainst, runName, runsOf } from "./look";
 import { isStale } from "./proposals";
-import { linksOf } from "./threads";
+import { acceptedLinks, linksOf } from "./threads";
 
 const words = text.board.panel;
 
@@ -207,14 +207,12 @@ function relationOf(kind: LinkKind, outgoing: boolean, states: State[]): string 
 }
 
 function neighboursOf(campaign: CampaignBoard, id: string): Neighbour[] {
-  const { board, me } = campaign;
-  const accepted = Object.values(board.links).filter((link) => link && seesLink(board, me, link));
   const waiting = proposalsOf(campaign).flatMap(({ status, ops }) =>
     status === "pending" ? ops.filter((op) => op.type === "add_link") : [],
   );
   const own = findCard(campaign, id);
   const all = [
-    ...accepted.flatMap((link) => (link ? [{ link, suggested: false }] : [])),
+    ...acceptedLinks(campaign).map((link) => ({ link, suggested: false })),
     ...waiting.map((link) => ({ link, suggested: true })),
   ];
   return all.flatMap(({ link, suggested }) => {

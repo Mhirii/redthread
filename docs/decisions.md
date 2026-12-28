@@ -36,6 +36,8 @@ One line per decision, and why. Read this before proposing an alternative. To ch
 | Creating projects, campaigns and runs takes edit, not admin | Whoever runs the tests sets up the campaign |
 | Someone with a role on the workspace and on the project gets the higher one | A role on a project adds access. It never takes any away. |
 | A viewer learns of a run only through a public card | A name like "Retest after the crash" already says too much |
+| A client gets what causes what as pairs, without the reason written on a link | A pair across a hidden step has no reason, author or ID, so a link that had one would give the step away |
+| An internal link between two public cards gives a client no pair | Someone hid exactly that link, and a pair would show it |
 | A run starts as a number, its name and type can come later | Files can be dropped at once |
 | "Put it on the board" adds a card for each incident directly, without a decision for each | An algorithm may add symptoms, and one undo takes them back |
 | It never changes a card that is there | Updating cards belongs to Reconcile. Until that is built, a card keeps its first numbers. |
@@ -60,6 +62,10 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | Nothing unproven goes into any report or export | A consultant should never appear unsure | "Ruled out" and "Open questions" sections |
 | Every run and every scenario gets a chart, then a table | That is how the team reports | Tables only |
 | The report view follows the theme, the export always uses the team's style | - | "Exported reports always use the light version" |
+| Viewers get no report in the app, an editor hands them the file | A report is full of numbers of whole runs, which a viewer may not see | A report page for viewers |
+| The Markdown file has tables and no charts, until the zip | One file can't hold pictures | The chart before every table, in this file |
+| "Only what matters" is a run over a limit or with a finding, and the baseline | Those are what a client asks about | - |
+| The fixed sentences of the report are in `en.json`, like all other text | An operator can reword them | Sentences in the code |
 | No single key shows something to the client, and "accept the rest" leaves it out | It can't be taken back | - |
 | Confirming a card also counts as checking it | Whoever confirms has read it, and a second button would only be pressed without looking | - |
 | Showing a card to the client also shows its links to cards that they already see, and says so | Two cards without what connects them explain nothing | - |

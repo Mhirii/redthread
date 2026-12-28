@@ -778,6 +778,21 @@ async fn every_scenario_gives_its_broken_limits_and_incidents(
         let judged = found.judged.unwrap();
 
         let verdicts = judged.verdicts.verdicts.iter();
+        let over = verdicts.filter(|one| one.run.outcome == Outcome::Broken);
+        let over: Vec<_> = over.map(|one| (one.element, one.limit)).collect();
+        let names = found.scenarios.iter().map(|one| one.name.as_deref());
+        let names: Vec<Option<&str>> = names.collect();
+        let groups = [Some("TG_01 - Shoppers"), Some("TG_02 - Stock feed")];
+        assert_eq!(names, [None, groups[0], groups[1]], "{scenario:?}");
+        let mut broke = Vec::new();
+        for row in &found.scenarios[0].rows {
+            if let SampleOf::Element(element) = row.of {
+                broke.extend(row.broke.iter().map(|&limit| (element, limit)));
+            }
+        }
+        assert_eq!(broke, over, "{scenario:?}");
+
+        let verdicts = judged.verdicts.verdicts.iter();
         let broken: BTreeSet<_> = verdicts
             .filter(|one| one.run.outcome == Outcome::Broken)
             .map(|one| {

@@ -9,7 +9,11 @@ export type BoardNews = {
 /**
  * The board's position now.
  */
-seq: number, changes: import("./board/Changes").Changes, project: Project | null, runs: Array<Run> | null, people: Record<string, string> | null, can_undo: boolean | null, can_redo: boolean | null, 
+seq: number, changes: import("./board/Changes").Changes, 
+/**
+ * All of them, for a client.
+ */
+causes: Array<import("./board/CausePair").CausePair> | null, project: Project | null, runs: Array<Run> | null, people: Record<string, string> | null, can_undo: boolean | null, can_redo: boolean | null, 
 /**
  * The cards about which something new was said.
  */

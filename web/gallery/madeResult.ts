@@ -119,6 +119,7 @@ export const stressResult: AnalysisResult = {
     detected: { incidents: [], notes: [] },
     against: null,
   },
+  scenarios: [],
   elements: [
     { id: "pay", names: ["Buyers", "Pay"], is_transaction: true },
     { id: "post", names: ["Buyers", "Pay", "POST /pay"], is_transaction: false },

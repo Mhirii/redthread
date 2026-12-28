@@ -16,6 +16,11 @@ Known gaps left for later, one line each.
 - **Card made private while someone writes about it** (`crates/service/src/talk.rs`): the message can end up on a card that its author no longer sees.
 - **A proxy that answers 502** (`web/src/api/boardApi.ts`): the change is taken back with a sentence, and isn't sent again.
 
+## Report
+
+- **Publishing a cause** (`web/src/board/detail.ts`): the question before it doesn't name a thread that a client then sees across an internal hypothesis.
+- **Limits without a cause** (`web/src/ui/ReportFileDialog.tsx`): the dialog counts what only the client can't see, and not the limits that nothing explains at all.
+
 ## Detection
 
 - **An action that only ran in time that is left out** (`crates/analysis/src/slas.rs`): the page says that the results have nothing about it.
@@ -59,3 +64,11 @@ Found while checking how far the work is. None of this is planned or has to be d
 - **The official MCP inspector** (`crates/mcp`): the server was never tried with it. It needs a download.
 - **Reconcile** (`tests/`): no test runs it against a real server. Two of its rules have no test: it asks again only after a stop, and a request waits while no AI is connected.
 - **A shorter heavy set** (`scripts/check.mjs`, `scripts/e2e.mjs`, `scripts/storage.mjs`): one server build for all checks, the storage tests, the two servers and the browser tests side by side, SeaweedFS only for a release, and the environments of several worktrees only when their files change.
+
+## Before the first client gets a login
+
+- **The report page for a client** (plan 12, part 9): the page only has the version for us. A client gets the report as a file from an editor.
+- **Preview and checks of that version** (plan 12, the client half of part 10).
+- **What an agent writes for a client** (plan 12, the client half of part 11).
+- **New routes** (`tests/leaks.rs`): they are in its list, without cases of their own for a client.
+

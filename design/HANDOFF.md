@@ -171,7 +171,7 @@ Pending proposals stay proposals in the data. The board only draws them as dashe
 - **Client version.** No finding or recommendation shows until someone ticks it, and only checked ones can be ticked. Hidden parts show as dashed lines to the editor only. The summary may only use what is shown. Edits in one version don't carry over to the other.
 - Before sending, the app checks for contradictions, for example a gap in a chart that nothing explains, and offers a neutral sentence.
 - An AI that wants something shown uses the four-part request in `domain.md`.
-- **Export.** PowerPoint, PDF or Markdown in a zip; for us or for the client; every run, or only what matters. A preview shows every slide. Order: title, content, summary, design, test overview, then for each run a divider, chart and table for the whole run and for every scenario, then before and after, observations, conclusion, recommendations.
+- **Export.** PowerPoint, PDF or Markdown; in v0 only Markdown, as one file, and the zip comes later; for us or for the client; every run, or only what matters. A preview shows every slide. Order: title, content, summary, design, test overview, then for each run a divider, chart and table for the whole run and for every scenario, then before and after, observations, conclusion, recommendations.
 
 ## Not designed yet
 

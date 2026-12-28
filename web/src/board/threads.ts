@@ -1,5 +1,5 @@
 /* Which red threads a board has, and which other links. Both are worked out from the board and never
-   stored. */
+   stored. `threads.rs` in core does the same, and `cases.test.ts` checks that both agree. */
 import type { CampaignBoard } from "../api/board";
 import type { LinkContent } from "../generated/board/LinkContent";
 import type { NodeKind } from "../generated/board/NodeKind";
@@ -83,7 +83,23 @@ function threadsAmong(causes: Causes, kindOf: KindOf): Thread[] {
   }));
 }
 
-type AnyLink = { id: string; from: string; to: string; content: LinkContent };
+type AnyLink = { id: string; from: string; to: string; content: Pick<LinkContent, "kind"> };
+
+/** The links that this person sees. What causes what comes beside the board of a client. */
+export function acceptedLinks({ board, me, causes }: CampaignBoard): AnyLink[] {
+  const pairs = causes ?? [];
+  return [
+    ...Object.values(board.links).flatMap((link) =>
+      link && seesLink(board, me, link) ? [link] : [],
+    ),
+    ...pairs.map(({ from, to }) => ({
+      id: `${from} ${to}`,
+      from,
+      to,
+      content: { kind: "causes" } as const,
+    })),
+  ];
+}
 
 function quietLink(link: AnyLink, kindOf: KindOf, suggested: boolean): QuietLink {
   const { id, from, to, content } = link;
@@ -95,7 +111,8 @@ function quietLink(link: AnyLink, kindOf: KindOf, suggested: boolean): QuietLink
     : { id, from, to, tone, line: "solid" };
 }
 
-export function linksOf({ board, me }: CampaignBoard): Links {
+export function linksOf(campaign: CampaignBoard): Links {
+  const { board } = campaign;
   const suggested = new Map<string, NodeKind>();
   const waiting: AnyLink[] = [];
   for (const proposal of Object.values(board.proposals)) {
@@ -108,18 +125,14 @@ export function linksOf({ board, me }: CampaignBoard): Links {
   const kindOf = (id: string) => board.nodes[id]?.content.kind ?? suggested.get(id);
   const isCard = (id: string) => (kindOf(id)?.type ?? "evidence") !== "evidence";
 
-  const accepted = Object.values(board.links).filter(
-    (link) => !!link && seesLink(board, me, link) && isCard(link.from) && isCard(link.to),
-  );
+  const accepted = acceptedLinks(campaign).filter(({ from, to }) => isCard(from) && isCard(to));
   const threads = threadsAmong(
-    accepted.flatMap((link) => (link?.content.kind === "causes" ? [link] : [])),
+    accepted.filter(({ content }) => content.kind === "causes"),
     kindOf,
   );
   const red = new Set(threads.map(({ id }) => id));
   const quiet = [
-    ...accepted.flatMap((link) =>
-      link && !red.has(link.id) ? [quietLink(link, kindOf, false)] : [],
-    ),
+    ...accepted.flatMap((link) => (red.has(link.id) ? [] : [quietLink(link, kindOf, false)])),
     ...waiting.flatMap((link) =>
       isCard(link.from) && isCard(link.to) ? [quietLink(link, kindOf, true)] : [],
     ),

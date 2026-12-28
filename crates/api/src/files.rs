@@ -355,7 +355,7 @@ fn content(download: Download) -> Stream {
 }
 
 /// Every byte that isn't a plain letter or digit is written as its number, as RFC 5987 asks.
-fn attachment(name: &str) -> String {
+pub(crate) fn attachment(name: &str) -> String {
     let mut text = "attachment; filename*=UTF-8''".to_owned();
     for byte in name.bytes() {
         if byte.is_ascii_alphanumeric() || b"-._".contains(&byte) {

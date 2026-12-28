@@ -17,7 +17,7 @@ use crate::{DefaultMethod, Error, Method, Run};
 
 /// The version of our calculation. It grows with every change that can give other rows or another
 /// result for the same files.
-pub const CALCULATION: i32 = 7;
+pub const CALCULATION: i32 = 8;
 
 const PERCENTILES: [Percentile; 2] = [Percentile::P90, Percentile::P95];
 
@@ -82,6 +82,10 @@ impl Run {
             }
             None => None,
         };
+        let verdicts = judged.as_ref().map(|one| &one.verdicts);
+        let scenarios = self
+            .scenarios(script, grouped_by, verdicts, &left_out)
+            .await?;
         let worst = judged.as_ref().and_then(|one| worst(&one.verdicts));
         let worst = worst.map(SampleOf::Element);
         let worst = figures.iter().find(|one| Some(&one.of) == worst.as_ref());
@@ -101,6 +105,7 @@ impl Run {
             figures,
             main,
             judged,
+            scenarios,
         })
     }
 

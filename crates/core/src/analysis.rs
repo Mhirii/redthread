@@ -31,6 +31,7 @@ pub struct Percentile(u8);
 impl Percentile {
     pub const P90: Self = Self(90);
     pub const P95: Self = Self(95);
+    pub const P99: Self = Self(99);
 
     pub fn new(percent: u8) -> Result<Self, NotAPercentile> {
         if (1..=100).contains(&percent) {
@@ -274,6 +275,62 @@ pub struct NamedElement {
     pub is_transaction: bool,
 }
 
+/// 10 s of a [`Scenario`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct ScenarioPoint {
+    /// Their start.
+    pub at: Timestamp,
+    /// The most at one time. `None` when the results don't say.
+    pub users: Option<u64>,
+    /// Of the samples that start in them. `None` without any.
+    pub average: Option<Millis>,
+    pub samples: u64,
+    pub failures: u64,
+}
+
+/// Samples over the whole run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Totals {
+    /// Never 0.
+    pub samples: u64,
+    pub failures: u64,
+    pub average: Millis,
+    pub p90: Millis,
+    pub p95: Millis,
+    pub p99: Millis,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct ScenarioRow {
+    pub of: SampleOf,
+    pub kind: SampleKind,
+    pub totals: Totals,
+    /// What was over its limit in the whole run. Empty without confirmed limits.
+    pub broke: Vec<Limit>,
+}
+
+/// The whole run, or one of its main thread groups.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Scenario {
+    /// `None` for the whole run.
+    pub name: Option<String>,
+    /// How many different user actions it has.
+    pub actions: u64,
+    /// Of the planned users. `None` for the whole run, and when the script doesn't say.
+    pub share: Option<Ratio>,
+    /// One for every 10 s, over the whole run. They count the same samples as `all`.
+    pub points: Vec<ScenarioPoint>,
+    /// All its user actions together, without those inside another one. Without user actions, all
+    /// its requests. `None` without samples.
+    pub all: Option<Totals>,
+    /// Its user actions and requests, in the order of the script.
+    pub rows: Vec<ScenarioRow>,
+}
+
 /// What the analysis of a run shows. It is stored, so a new field needs a default for older ones.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -302,6 +359,10 @@ pub struct AnalysisResult {
     /// What has figures or limits, in the order of the script.
     #[serde(default)]
     pub elements: Vec<NamedElement>,
+    /// The whole run first, then each main thread group in the order of the script. Empty in older
+    /// results, and without rows.
+    #[serde(default)]
+    pub scenarios: Vec<Scenario>,
 }
 
 /// A time in which nearly everything failed, so nothing says that one request took others along.

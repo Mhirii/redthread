@@ -14,6 +14,7 @@ mod handlers;
 mod observe;
 mod origin;
 mod phases;
+mod reports;
 mod routes;
 mod text;
 

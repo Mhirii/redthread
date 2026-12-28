@@ -18,6 +18,7 @@ import type { NewName } from "../generated/NewName";
 import type { NewUpload } from "../generated/NewUpload";
 import type { Project } from "../generated/Project";
 import type { ReadSla } from "../generated/ReadSla";
+import type { ReportChoices } from "../generated/ReportChoices";
 import type { Run } from "../generated/Run";
 import type { RunAnalysis } from "../generated/RunAnalysis";
 import type { RunFile } from "../generated/RunFile";
@@ -28,6 +29,7 @@ import type { SlaFile } from "../generated/SlaFile";
 import type { Slas } from "../generated/analysis/Slas";
 import type { StepOnBoard } from "../generated/StepOnBoard";
 import type { Stepped } from "../generated/Stepped";
+import type { Unexplained } from "../generated/Unexplained";
 import type { Workspace } from "../generated/Workspace";
 import { type Client, read } from "./client";
 import type { BanishedProject } from "../generated/BanishedProject";
@@ -100,6 +102,13 @@ export function createApi(client: Client) {
     /** Saves nothing. */
     readSla: async (campaign: string, body: SlaFile) =>
       read<ReadSla>(await client("POST", `/api/campaigns/${of(campaign)}/sla/read`, body)),
+    reportFile: async (campaign: string, choices: ReportChoices) => {
+      const chosen = new URLSearchParams(choices).toString();
+      const answer = await client("GET", `/api/campaigns/${of(campaign)}/report.md?${chosen}`);
+      return answer.blob();
+    },
+    unexplained: async (campaign: string) =>
+      read<Unexplained>(await client("GET", `/api/campaigns/${of(campaign)}/report/unexplained`)),
     runs: async (campaign: string) =>
       read<ListedRun[]>(await client("GET", `/api/campaigns/${of(campaign)}/runs`)),
     run: async (id: string) => read<RunWithFiles>(await client("GET", `/api/runs/${of(id)}`)),

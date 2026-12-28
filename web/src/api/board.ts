@@ -3,6 +3,7 @@
 import type { AgentRequest } from "../generated/board/AgentRequest";
 import type { Amount } from "../generated/board/Amount";
 import type { Board } from "../generated/board/Board";
+import type { CausePair } from "../generated/board/CausePair";
 import type { FileId } from "../generated/board/FileId";
 import type { Message } from "../generated/board/Message";
 import type { NodeId } from "../generated/board/NodeId";
@@ -21,6 +22,8 @@ export type CampaignBoard = {
   project: Project;
   runs: Run[];
   board: Board;
+  /** What causes what, for a client. Their board has no such links. Null for the team. */
+  causes: readonly CausePair[] | null;
   /** The person who looks at it. */
   me: UserId;
   /** Which card a loose file may belong to. */

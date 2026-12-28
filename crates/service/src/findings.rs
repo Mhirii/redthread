@@ -54,7 +54,7 @@ impl Service {
         }))
     }
 
-    async fn stored<T: DeserializeOwned>(&self, key: &str) -> Result<Option<T>> {
+    pub(crate) async fn stored<T: DeserializeOwned>(&self, key: &str) -> Result<Option<T>> {
         let objects = &self.files.objects;
         let Some(size) = objects.size(key).await? else {
             return Ok(None);

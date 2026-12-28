@@ -420,6 +420,7 @@ export function checkoutStart(): Start {
       },
       runs,
       board,
+      causes: null,
       me: ME,
       people: { [LENA]: "Lena" },
       maybe: Object.fromEntries(Object.entries(guesses).map(([id, { card }]) => [id, card])),

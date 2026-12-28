@@ -33,6 +33,7 @@ export function incidents(): CampaignBoard {
       created_at: new Date(0).toISOString(),
     })),
     board,
+    causes: null,
     me,
     people: {},
     maybe: {},

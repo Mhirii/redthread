@@ -59,7 +59,7 @@ Touches `crates/core/src/board/` (new `visible.rs`), `crates/core/tests/`, gener
   - Every stamp names a person: the one behind an AI or algorithm, or else the one who checked the item. `Filled` is always `Person`, a time always comes from a person, and `suggested_by` and `by_person` are empty.
   - A link needs both cards, and has to fit the kinds the client sees. A problem needs a visible card, and has an empty name until the name is public.
   - `per_run` keeps only runs that a public card is about. Evidence keeps its kind of drawing, without what it reads: a drawing gets a query with empty SQL, and a file gets an ID of zeros. `via` goes from consequences.
-  - No suggestions, and no report paragraphs until task 12.
+  - No suggestions, and no report paragraphs, also after task 12: a client gets the report as a file.
 - `changes(&Board, &Board) -> Changes` compares two visible boards: whole items that are new or different, and IDs that are gone. The position alone is no difference.
 
 Done when:
@@ -237,7 +237,7 @@ Done when:
 | Names of script elements on cards, moving phases, time left out of the numbers | 10 |
 | MCP, asking the AI, Reconcile with "Take it all back", reading run data for a drawing | 11 |
 | Adding files to a board, and that a file is never more visible than its item. Until then clients get no file at all. | 14, 15, 16 |
-| Red threads for a client over a hidden step, report paragraphs for a client | 12. Until then, a client sees a thread only when every step is public. |
+| Red threads for a client over a hidden step | 12. Until then, a client sees a thread only when every step is public. |
 | Four facts in the history: AI model, how sure, why denied, what a suggestion rests on | 11 |
 | Publishing several items with one dialog | 8, pull request 10 |
 | History of the whole board, zip | 17 |

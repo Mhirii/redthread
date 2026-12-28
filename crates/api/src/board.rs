@@ -8,8 +8,8 @@ use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::{Extension, Json};
 use futures_util::{Stream, StreamExt, stream};
 use redthread_core::{
-    Action, BatchId, Board, CampaignId, Changes, HistoryEntry, Message, MessageId, NodeId, Op,
-    ProposalId, RunId, UserId,
+    Action, BatchId, Board, CampaignId, CausePair, Changes, HistoryEntry, Message, MessageId,
+    NodeId, Op, ProposalId, RunId, UserId,
 };
 use redthread_service::{AuthContext, BoardEvent, Step};
 use serde::{Deserialize, Serialize};
@@ -37,6 +37,9 @@ pub(crate) struct WholeBoard {
     can_redo: bool,
     #[ts(type = "import(\"./board/Board\").Board")]
     board: Board,
+    /// What causes what, for a client. Null for the team, whose board has the links.
+    #[ts(type = "Array<import(\"./board/CausePair\").CausePair> | null")]
+    causes: Option<Vec<CausePair>>,
 }
 
 /// What is different since the event before. Null where nothing is.
@@ -47,6 +50,9 @@ pub(crate) struct BoardNews {
     seq: u64,
     #[ts(type = "import(\"./board/Changes\").Changes")]
     changes: Changes,
+    /// All of them, for a client.
+    #[ts(type = "Array<import(\"./board/CausePair\").CausePair> | null")]
+    causes: Option<Vec<CausePair>>,
     project: Option<Project>,
     runs: Option<Vec<Run>>,
     #[ts(type = "Record<string, string> | null")]
@@ -70,10 +76,12 @@ fn as_event(event: BoardEvent) -> Sent {
             can_undo: page.can_undo,
             can_redo: page.can_redo,
             board: page.board,
+            causes: page.causes,
         }),
         BoardEvent::Changed(change) => Event::default().event("changes").json_data(BoardNews {
             seq: change.seq,
             changes: change.changes,
+            causes: change.causes,
             project: change.project.map(Project::from),
             runs: change
                 .runs

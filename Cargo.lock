@@ -4150,6 +4150,13 @@ version = "0.0.0"
 [[package]]
 name = "redthread-report"
 version = "0.0.0"
+dependencies = [
+ "jiff",
+ "proptest",
+ "redthread-core",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "redthread-script"
@@ -4178,6 +4185,7 @@ dependencies = [
  "redthread-analysis",
  "redthread-core",
  "redthread-ingest",
+ "redthread-report",
  "redthread-script",
  "redthread-storage",
  "serde",
