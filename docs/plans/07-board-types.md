@@ -596,10 +596,10 @@ Checked on 2026-12-28, on macOS. The tests are in `crates/core/tests/board/`, un
 | A proposal is tried out when it is written | One that nobody could ever accept is refused at once |
 | A proposal about something that is gone can only be decided by its author | Nobody can tell any more whether that was private |
 | An AI never replaces what a person entered, in any field, also by accepting. The card, the link's reason and the problem's name got marks for it. | Decided while building: the plan only named a time and a paragraph. One check on what an op replaced covers every op, in `entered.rs`. |
-| It can't remove what a person added, checked or published, or move a card that was placed, either | `product.md` says so: never overwrites, moves or deletes what a person confirmed or entered |
+| It can't change or remove a card or problem a person checked, remove anything public or added by a person, or move a card that was placed, either | `product.md` says so: never overwrites, moves or deletes what a person confirmed or entered |
 | An AI with `approve` can't accept time left out, nor confirm, reopen or remove a card when that changes which results count | The addition says a person sets it, because a client reads those numbers |
 | `Filled` has a value for algorithms | Otherwise a problem named by detection says an AI named it |
-| A proposal can't publish what it also changes | Nobody can have checked it, so it could never be accepted |
+| A proposal can't change something and then publish it | Nobody can have checked it, so it could never be accepted |
 | Undo stops on a problem you can no longer see | Changing it directly is refused too |
 | An AI with `approve` can also say no | `mcp.md` gives `resolve_proposal` both answers |
 | A paragraph can't rest on a private card | Everyone on the team reads it |

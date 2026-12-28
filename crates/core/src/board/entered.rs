@@ -294,6 +294,21 @@ pub(super) fn replaces_a_persons(now: &Board, user: Option<UserId>, part: &Part)
     }
 }
 
+/// Whether an op changed a card or a problem's name that a person had checked. Links don't count:
+/// accepting one is already its check, and a side or a reason has its own mark.
+pub(super) fn changes_what_was_checked(part: &Part) -> bool {
+    matches!(
+        part,
+        Part::ProblemName {
+            verified: Some(_),
+            ..
+        } | Part::NodeContent {
+            verified: Some(_),
+            ..
+        }
+    )
+}
+
 /// Whether an op changed which results count: a card with time left out was confirmed, reopened or
 /// removed.
 pub(super) fn changes_left_out(now: &Board, part: &Part) -> bool {

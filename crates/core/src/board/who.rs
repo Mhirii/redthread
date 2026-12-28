@@ -3,7 +3,7 @@
 //! (`may_accept`), and that notes start private (`first_level`). What a person entered is safe from
 //! both (`keeps_what_a_person_entered`).
 
-use super::entered::{changes_left_out, replaces_a_persons};
+use super::entered::{changes_left_out, changes_what_was_checked, replaces_a_persons};
 use super::{
     Actor, Board, Filled, ItemId, Level, NodeId, NodeKind, Op, OpError, Part, Proposal, Visibility,
 };
@@ -138,7 +138,10 @@ pub(super) fn keeps_what_a_person_entered(
         return Err(OpError::NotAllowed);
     }
     let theirs = |part| replaces_a_persons(board, actor.user(), part);
-    if replaced.iter().any(theirs) {
+    // An algorithm may still update a symptom's measurements. A person then checks them again.
+    let checked =
+        matches!(actor, Actor::Agent { .. }) && replaced.iter().any(changes_what_was_checked);
+    if checked || replaced.iter().any(theirs) {
         return Err(OpError::EnteredByAPerson);
     }
     Ok(())

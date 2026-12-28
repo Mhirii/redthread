@@ -99,7 +99,7 @@ fn ready() -> Campaign {
     campaign.try_do(&agent(ANA), vec![suggestion]).unwrap();
     campaign.accept(&person(ANA), &[101]).unwrap();
     let ops = vec![
-        Op::Verify { item: node(10) },
+        Op::Verify { item: node(80) },
         propose(1, campaign.board.seq(), vec![retitle(11, "New")]),
     ];
     campaign.try_do(&person(ANA), ops).unwrap();
@@ -207,7 +207,7 @@ fn one_of_each() -> Vec<Op> {
         },
         Op::RemoveLink { id: LinkId(1) },
         Op::Verify { item: node(10) },
-        Op::Publish { item: node(10) },
+        Op::Publish { item: node(80) },
         Op::SetLevel {
             item: node(11),
             level: Level::Private,

@@ -745,23 +745,22 @@ proptest! {
                     assert_eq!(seen.get(key), now.get(key), "{key} {records:?}");
                 }
             }
-            let (old, new) = (everything(&before.board), everything(&after.board));
-            theirs.retain(|key| old.get(key) == new.get(key));
+            let mut board = before.board.clone();
             for record in records {
+                let old = everything(&board);
+                board = apply(&board, record).unwrap();
+                let new = everything(&board);
+                // The same text again stays the person's.
+                theirs.retain(|key| old.get(key) == new.get(key));
                 let author = match record.from_proposal {
                     Some(id) => &after.board.proposals()[&id].actor,
                     None => &record.actor,
                 };
                 if matches!(author, Actor::Person { .. }) {
                     theirs.extend(writes(&record.op));
-                } else {
-                    // The same text again stays the person's.
-                    let changed = |key: &String| old.get(key) != new.get(key);
-                    let written = writes(&record.op);
-                    theirs.retain(|key| !(written.contains(key) && changed(key)));
                 }
+                theirs.retain(|key| new.contains_key(key));
             }
-            theirs.retain(|key| new.contains_key(key));
         });
     }
 

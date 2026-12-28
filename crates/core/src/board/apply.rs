@@ -319,10 +319,7 @@ impl Entry<'_> {
                     order: *order,
                     text: text.clone(),
                     rests_on: rests_on.clone(),
-                    written_from: match self.from_proposal {
-                        Some(_) => self.seq,
-                        None => *base_seq,
-                    },
+                    written_from: *base_seq,
                     edited_by,
                     content_seq: self.seq,
                 };

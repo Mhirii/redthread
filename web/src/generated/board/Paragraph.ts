@@ -8,8 +8,8 @@ import type { UserId } from "./UserId";
 
 export type Paragraph = { id: ParagraphId, version: ReportVersion, section: Section, order: number, text: string, rests_on: Array<NodeId>, 
 /**
- * The board position its author had read, or where a proposal was accepted: it is refused
- * when a card changed in between.
+ * The board position its author had read. When a proposal is accepted and nothing it touches
+ * changed since, the position just before.
  */
 written_from: Seq, 
 /**

@@ -691,6 +691,44 @@ fn ai_removes_nothing_a_person_checked_or_published() {
     }
 }
 
+/// An edit would undo the check, and then the card could be removed.
+#[test]
+fn ai_changes_nothing_a_person_checked() {
+    let rename = Op::RenameProblem {
+        id: ProblemId(1),
+        name: "New".to_owned(),
+    };
+    let problem = ItemId::Problem(ProblemId(1));
+    for (item, op) in [
+        (node(10), edit(Some("New"), None, 10)),
+        (node(20), edit(None, Some("New"), 20)),
+        (problem, rename),
+    ] {
+        let mut campaign = suggested();
+        by_ai(&campaign, op.clone()).unwrap();
+        for step in [verify(item), publish(item)] {
+            campaign.try_do(&person(ANA), vec![step]).unwrap();
+            let refused = Err(OpError::EnteredByAPerson);
+            assert_eq!(by_ai(&campaign, op.clone()), refused, "{op:?}");
+        }
+        // Hiding it doesn't undo the check either.
+        let hide = Op::SetLevel {
+            item,
+            level: Level::Internal,
+        };
+        campaign.try_do(&agent(ANA), vec![hide]).unwrap();
+        assert_eq!(by_ai(&campaign, op), Err(OpError::EnteredByAPerson));
+    }
+    // New measurements still arrive, and have to be checked again.
+    let mut campaign = suggested();
+    campaign
+        .try_do(&person(ANA), vec![verify(node(10))])
+        .unwrap();
+    let measured = vec![findings(Some("p95"), None)];
+    campaign.try_do(&algorithm(None), measured).unwrap();
+    assert_eq!(campaign.board.nodes()[&NodeId(10)].verified, None);
+}
+
 /// Confirming, reopening or removing a card with time left out changes numbers a client reads.
 #[test]
 fn ai_never_changes_which_results_count() {
@@ -725,4 +763,141 @@ fn an_algorithm_has_its_own_mark() {
     let name = "detection".to_owned();
     let by = &campaign.board.problems()[&ProblemId(3)].name.by;
     assert_eq!(*by, Filled::Algorithm { name });
+}
+
+/// Every field she filled in when she added the card, and nothing the caller claims about marks.
+#[test]
+fn a_new_card_is_all_hers() {
+    let new = |id, kind| {
+        let mut op = add(id, kind);
+        if let Op::AddNode { content, .. } = &mut op {
+            content.body = "Hers".to_owned();
+        }
+        op
+    };
+    let added = vec![
+        new(110, symptom(1)),
+        new(120, evidence()),
+        new(130, hypothesis()),
+        new(140, root_cause()),
+        new(150, recommendation()),
+        new(160, a_change()),
+        new(170, question()),
+        new(180, NodeKind::Note),
+    ];
+    let mut campaign = suggested();
+    campaign.try_do(&person(ANA), added.clone()).unwrap();
+    let refused = Err(OpError::EnteredByAPerson);
+    for id in [110, 120, 130, 140, 150, 160, 170, 180] {
+        for op in [edit(Some("Its"), None, id), edit(None, Some("Its"), id)] {
+            assert_eq!(by_ai(&campaign, op.clone()), refused, "{op:?}");
+        }
+    }
+    let role = |id, role| Op::SetRole {
+        id: NodeId(id),
+        role,
+    };
+    let runs_of = |id| Op::SetRuns {
+        id: NodeId(id),
+        runs: runs(&[2]),
+    };
+    for op in [
+        role(130, CardRole::RootCause),
+        role(140, CardRole::Hypothesis),
+        runs_of(130),
+        runs_of(140),
+        Op::SetEvidence {
+            id: NodeId(120),
+            run: None,
+            content: EvidenceContent::File { file: FileId(9) },
+            strokes: Vec::new(),
+        },
+    ] {
+        assert_eq!(by_ai(&campaign, op.clone()), refused, "{op:?}");
+    }
+    // Its answer is still missing, and nobody decided yet.
+    by_ai(&campaign, decide(130, Verdict::Confirmed)).unwrap();
+    let done = Op::SetRecommendation {
+        id: NodeId(150),
+        status: FixStatus::Done,
+        effort: String::new(),
+        values: Vec::new(),
+    };
+    by_ai(&campaign, done).unwrap();
+
+    // The same cards, suggested by an AI that says a person wrote them.
+    let claimed = added.into_iter().map(|mut op| {
+        if let Op::AddNode { content, .. } = &mut op {
+            content.by_person = [Field::Title, Field::Body].into();
+            if let NodeKind::Evidence { body_by, .. } = &mut content.kind {
+                *body_by = Filled::Person;
+            }
+        }
+        op
+    });
+    let mut campaign = suggested();
+    let suggestion = propose(1, campaign.board.seq(), claimed.collect());
+    campaign.try_do(&agent(ANA), vec![suggestion]).unwrap();
+    campaign.accept(&person(ANA), &[1]).unwrap();
+    for id in [110, 120, 130, 140, 150, 160, 170, 180] {
+        by_ai(&campaign, edit(Some("Its"), Some("Its"), id)).unwrap();
+        by_ai(&campaign, Op::RemoveNode { id: NodeId(id) }).unwrap();
+    }
+}
+
+/// Accepting a decision or an answer makes it a person's.
+#[test]
+fn what_a_person_accepted_is_decided() {
+    for (op, back) in [
+        (decide(32, Verdict::Confirmed), decide(32, Verdict::Open)),
+        (cause(true), cause(false)),
+        (answer(Some("Yes")), answer(None)),
+    ] {
+        let mut campaign = suggested();
+        let remove = Op::RemoveNode { id: card_of(&op) };
+        let suggestion = propose(1, campaign.board.seq(), vec![op.clone()]);
+        campaign.try_do(&agent(ANA), vec![suggestion]).unwrap();
+        let mut by_an_ai = campaign.clone();
+        by_an_ai.accept(&agent(ANA), &[1]).unwrap();
+        campaign.accept(&person(ANA), &[1]).unwrap();
+        for op in [back, remove] {
+            assert_eq!(by_ai(&campaign, op.clone()), Err(OpError::EnteredByAPerson));
+            by_ai(&by_an_ai, op).unwrap();
+        }
+    }
+}
+
+/// An AI's text that repeats another AI's is still an AI's, and its time says where it is from.
+#[test]
+fn the_same_value_twice_from_an_ai_is_not_a_persons() {
+    let mut campaign = suggested();
+    let at = |source| set_time(source);
+    for op in [
+        edit(None, Some("Its"), 20),
+        edit(None, Some("Its"), 20),
+        at(TimeSource::Data),
+        at(TimeSource::Ai),
+    ] {
+        by_ai_for_good(&mut campaign, op);
+    }
+    let content = &campaign.board.nodes()[&NodeId(20)].content;
+    let NodeKind::Evidence { time, body_by, .. } = &content.kind else {
+        unreachable!()
+    };
+    let agent = "claude".to_owned();
+    assert_eq!(*body_by, Filled::Ai { agent });
+    assert_eq!(time.unwrap().source, TimeSource::Ai);
+    // The sentence has its own mark, so it isn't listed too.
+    campaign
+        .try_do(&person(ANA), vec![edit(None, Some("Hers"), 20)])
+        .unwrap();
+    let content = &campaign.board.nodes()[&NodeId(20)].content;
+    assert!(!content.by_person.contains(&Field::Body));
+    // A person may also say that the time comes from the data.
+    let ops = vec![at(TimeSource::Human), at(TimeSource::Data)];
+    campaign.try_do(&person(ANA), ops).unwrap();
+    let NodeKind::Evidence { time, .. } = campaign.board.nodes()[&NodeId(20)].content.kind else {
+        unreachable!()
+    };
+    assert_eq!(time.unwrap().source, TimeSource::Data);
 }

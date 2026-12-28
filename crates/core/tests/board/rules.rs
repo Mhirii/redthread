@@ -1260,6 +1260,8 @@ fn a_paragraph_says_which_board_its_author_had_read() {
         write(1, Seq(ahead.0 + 1)),
         OpError::FromTheFuture,
     );
+    let now = campaign.board.seq();
+    done(&mut campaign.clone(), vec![write(1, now)]);
     done(&mut campaign, vec![write(1, read)]);
     let paragraph = |campaign: &Campaign, id| {
         let paragraph = &campaign.board.paragraphs()[&ParagraphId(id)];
@@ -1274,6 +1276,17 @@ fn a_paragraph_says_which_board_its_author_had_read() {
     let suggestion = propose(1, campaign.board.seq(), vec![write(2, read)]);
     campaign.try_do(&agent(ANA), vec![suggestion]).unwrap();
     campaign.accept(&person(ANA), &[1]).unwrap();
-    let (from, written) = paragraph(&campaign, 2);
-    assert_eq!(from, written);
+    let (from, _) = paragraph(&campaign, 2);
+    assert!(from > card);
+
+    // Unless one accepted together with it changes the card first.
+    let base = campaign.board.seq();
+    let edit = propose(2, base, vec![retitle(10, "Newer")]);
+    let suggestion = propose(3, base, vec![write(3, read)]);
+    campaign
+        .try_do(&agent(ANA), vec![edit, suggestion])
+        .unwrap();
+    campaign.accept(&person(ANA), &[2, 3]).unwrap();
+    assert_eq!(paragraph(&campaign, 3).0, base);
+    assert_eq!(campaign.replayed(), campaign.board);
 }

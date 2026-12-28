@@ -232,13 +232,6 @@ impl Undo<'_> {
     /// or removed it along with its own card isn't in the way.
     fn check_hidden(&self, board: &Board, parts: &[Part]) -> Result<(), UndoError> {
         for part in parts {
-            // Someone made the last card in it private.
-            if let Part::ProblemName { id, .. } | Part::ProblemPlace { id, .. } = part
-                && board.has(Subject::Problem(*id))
-                && board.problem_for(Some(self.user), *id).is_err()
-            {
-                return Err(UndoError::Hidden);
-            }
             let subject = part.touch().0;
             let nodes = match subject {
                 Subject::Node(id) => vec![id],
@@ -256,6 +249,20 @@ impl Undo<'_> {
             let since = self.later.iter().flat_map(|record| self.touches(record));
             if since.into_iter().any(|touch| behind.contains(&touch)) {
                 return Err(UndoError::Hidden);
+            }
+        }
+        Ok(())
+    }
+
+    /// A problem whose last visible card someone made private since. If the user still sees it, or
+    /// will after the undo, it was their own batch that hides it or brings it back.
+    fn check_hidden_problems(&self, new: &Board, parts: &[Part]) -> Result<(), UndoError> {
+        for part in parts {
+            if let Part::ProblemName { id, .. } | Part::ProblemPlace { id, .. } = part {
+                let hidden = |board: &Board| board.problem_for(Some(self.user), *id).is_err();
+                if self.board.has(Subject::Problem(*id)) && hidden(self.board) && hidden(new) {
+                    return Err(UndoError::Hidden);
+                }
             }
         }
         Ok(())
@@ -324,6 +331,7 @@ impl Undo<'_> {
             return Ok(());
         };
         self.check_hidden(new, parts)?;
+        self.check_hidden_problems(new, parts)?;
         for node in new.nodes.values() {
             if let Some(home) = node
                 .home

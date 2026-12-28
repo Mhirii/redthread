@@ -462,7 +462,57 @@ fn it_says_nothing_about_a_problem_that_became_hidden() {
         campaign.try_do(&person(BEN), hide).unwrap();
         assert_eq!(campaign.undo(ANA, batch), Err(UndoError::Hidden));
     }
+    // Hers alone hides it, or brings it back.
+    let away = Op::MoveNode {
+        id: NodeId(10),
+        home: Home {
+            problem: ProblemId(1),
+            place: None,
+        },
+    };
+    let here = Op::MoveNode {
+        id: NodeId(10),
+        home: Home {
+            problem: id,
+            place: None,
+        },
+    };
+    let rename = Op::RenameProblem {
+        id,
+        name: "New".to_owned(),
+    };
+    let mut own = campaign.clone();
+    own.try_do(&person(ANA), vec![here.clone()]).unwrap();
+    let hide = vec![level(node(98), Level::Private)];
+    own.try_do(&person(BEN), hide.clone()).unwrap();
+    let before = own.board.problems().clone();
+    let batch = own
+        .try_do(&person(ANA), vec![rename.clone(), away])
+        .unwrap();
+    own.undo(ANA, batch).unwrap();
+    assert_eq!(own.board.problems()[&id].name, before[&id].name);
+    let mut own = campaign.clone();
+    let batch = own.try_do(&person(ANA), vec![rename, here]).unwrap();
+    own.try_do(&person(BEN), hide).unwrap();
+    own.undo(ANA, batch).unwrap();
+
     // A problem that is gone isn't hidden.
     let batch = undone.try_do(&person(ANA), vec![add_problem(9)]).unwrap();
     undone.undo(ANA, batch).unwrap();
+}
+
+/// Redo needs to know that it was checked before.
+#[test]
+fn undoing_a_check_can_be_redone() {
+    let mut campaign = full();
+    let checked = |campaign: &Campaign| campaign.board.nodes()[&NodeId(10)].verified;
+    let batch = campaign
+        .try_do(&person(ANA), vec![verify(node(10))])
+        .unwrap();
+    let before = checked(&campaign);
+    let undone = campaign.undo(ANA, batch).unwrap();
+    assert_eq!(checked(&campaign), None);
+    campaign.undo(ANA, undone).unwrap();
+    assert!(before.is_some());
+    assert_eq!(checked(&campaign), before);
 }

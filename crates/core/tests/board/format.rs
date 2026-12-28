@@ -51,7 +51,7 @@ fn names_of<T: serde::de::DeserializeOwned>(unknown: &str) -> Vec<String> {
     names
 }
 
-/// Renaming any of them would break old boards. Then this fails, or the test above.
+/// A name that isn't in the file could be renamed without the test above noticing.
 #[test]
 fn every_stored_name_is_in_the_file() {
     for names in [

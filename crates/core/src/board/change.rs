@@ -109,7 +109,12 @@ impl Work<'_> {
             if proposal.status != ProposalStatus::Pending {
                 return Err(OpError::AlreadyDecidedProposal);
             }
-            for op in proposal.ops.clone() {
+            // Only when one accepted just before changed what this one touches.
+            let old = is_stale(&self.board, proposal).then_some(proposal.base_seq);
+            for mut op in proposal.ops.clone() {
+                if let Op::WriteParagraph { base_seq, .. } = &mut op {
+                    *base_seq = old.unwrap_or(self.board.seq);
+                }
                 self.step(op, Some(*id))?;
             }
             let decision = Op::DecideProposal {

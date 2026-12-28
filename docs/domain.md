@@ -188,9 +188,9 @@ Everything they want to change is a suggestion, except this:
 | AI, for a person | Add a note, private unless it says otherwise. Make something less visible. Fill in a sentence, side or time that is still open. Write report text. Deny a suggestion, with the `approve` permission. | Only with the `approve` permission. It can then confirm a hypothesis or root cause, so that v0 works through MCP alone. Never one that publishes or that changes which results count. |
 | Algorithm | Add symptoms and the problems they go in. Update a symptom's measurements. Write report text. | Never |
 
-**Neither ever replaces or removes what a person entered,** whatever the permission: not a title, a text, a value, a decision, an answer, a place, a link or a report paragraph. Neither removes anything a person checked or published. An AI suggests it, and a person accepts.
+**Neither ever replaces or removes what a person entered,** whatever the permission: not a title, a text, a value, a decision, an answer, a place, a link or a report paragraph. Neither removes anything while it is public, or a card or problem a person checked. An AI can't change those checked ones either. An algorithm can still update a symptom's measurements, and then a person checks it again. For the rest, an AI suggests it and a person accepts.
 
-- The board remembers this per field. It follows who wrote the value, not who accepted it.
+- The board remembers this per field. It follows who wrote the value, not who accepted it. A decision or an answer that a person accepted is theirs too.
 - Saving a value again is how a person confirms what an AI filled in. In a form with several values, only the ones they changed become theirs.
 - A place on the board always counts as a person's.
 - An empty field is open again, except a decision: reopening a card is one too.
@@ -199,7 +199,7 @@ Everything they want to change is a suggestion, except this:
 
 - Whoever accepts a suggestion is the author of the change and can undo it. The item also names who suggested it.
 - A suggestion can hold several changes. All of them happen or none.
-- It can't confirm or rule out a card it adds, or publish something it changes.
+- It can't confirm or rule out a card it adds, or change something and then publish it.
 - It goes stale when something it touches is removed or its content changes. Moving a card doesn't count. A stale one has to be made again.
 - Only a person can undo and redo.
 
