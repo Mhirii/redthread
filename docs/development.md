@@ -35,7 +35,7 @@ Each git worktree gets its own running copy of Redthread at `http://<name>.local
 1. Take its name from the folder, reduced to lowercase letters, digits and dashes. `Feat board_threads` becomes `feat-board-threads`. The main checkout is `redthread`.
 2. Pick unused ports between 7700 and 7799, one for the API and one for the front end. Keep the same ones on the next start when they are still free.
 3. Give it its own Postgres database and S3 bucket, on the shared development containers. Two worktrees must never share data, because their migrations can differ.
-4. Build the server, add a test user (in `.dev/env`), and start both servers in the background, with logs in `.dev/` inside the worktree. After a Rust change, run `just dev-stop` and `just dev` again.
+4. Build the server, add a test user (in `.dev/env`), and start both servers in the background, with logs in `.dev/` inside the worktree. After a Rust change, run `just dev-stop` and `just dev` again. The threads are Rust too, built for WASM when the front end needs them. Rustup gets that target by itself, from `rust-toolchain.toml`.
 5. Register the address with Caddy through its admin API: `/api` and `/mcp` go to the API, everything else to the front end.
 6. Tell the user: "This worktree is at http://feat-board-threads.localhost:8888". Claude Code says it in its first reply, and uses that address in its own tests.
 
