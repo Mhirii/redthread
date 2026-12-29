@@ -109,6 +109,7 @@ test("a login cascade shows the numbers of its expected file", async ({ page, em
   const percent = (share * 100).toLocaleString("en", { maximumFractionDigits: 1 });
   await expect(stat(page, stats.failed)).toHaveText(`${percent}%`);
   await expectPhases(page, expected);
+  await expect(heading(page, words.clues.title)).toHaveCount(0);
   await expect(phaseRows(page).first()).not.toContainText(sla.over);
   await expect(phaseRows(page).last()).toContainText(sla.over);
 
@@ -236,6 +237,27 @@ test("a test with three steps shows each of them", async ({ page, email }) => {
   }
   await expect(page.getByText(phases.sources.plan, { exact: true })).toBeVisible();
   await expect(page.getByText(phases.drag, { exact: true })).toBeVisible();
+  await expectAccessible(page);
+});
+
+test("more users who only wait longer are worth a look", async ({ page, email }) => {
+  await openRun(page, email);
+  await choose(page, file("ceiling", "results.jtl"), file("ceiling", "script.jmx"));
+  const { clues, split } = words;
+  const box = page.getByRole("region", { name: clues.title });
+  await expect(box.getByRole("listitem")).toHaveCount(1, WORKED_OUT);
+  await expect(box).toContainText(
+    /Stops at about \d+(\.\d)? requests per second, from about 40 users/u,
+  );
+  await expect(box).toContainText(text.board.panel.history.sure.medium);
+  await expect(box).toContainText(clues.hiddenLimit.against);
+  const bars = page.getByRole("region", { name: split.title }).getByRole("listitem");
+  await expect(bars).toHaveCount(5);
+  for (const part of ["connecting", "waiting", "receiving"]) {
+    const line = new RegExp(`\\d m?s ${split[part].replace("{time} ", "")}`, "u");
+    // oxlint-disable-next-line no-await-in-loop -- one after the other
+    await expect(bars.first()).toContainText(line);
+  }
   await expectAccessible(page);
 });
 

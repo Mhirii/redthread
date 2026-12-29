@@ -125,6 +125,13 @@ async function main() {
     ]) {
       await must("cargo", [...generator, one, "--out", path.join(scenarios, one)]);
     }
+    await must("cargo", [
+      ...generator,
+      "--trouble",
+      "ceiling",
+      "--out",
+      path.join(scenarios, "ceiling"),
+    ]);
     await createDatabase(database);
     await createBucket(bucket);
     if (interrupted) return 1;

@@ -9,6 +9,7 @@ import {
   THREAD_SAG,
 } from "../theme/sizes";
 import type { Box, Point } from "./arrange";
+import { labelMost } from "./camera";
 
 /** A card that something is tied to. Its height is without the files under it. */
 export type Stand = { box: Point; height: number; inProblem: Point; problem: Box };
@@ -22,7 +23,7 @@ const near = ({ box, height }: Stand): Spot => ({ x: box.x, y: box.y, scale: 1, 
 export function spotOf(stand: Stand, label: number | null): Spot {
   if (label === null) return near(stand);
   const { height, inProblem, problem } = stand;
-  const grow = Math.min(label, (problem.height * 0.6 + 5.6) / 63);
+  const grow = Math.min(label, labelMost(problem), (problem.height * 0.6 + 5.6) / 63);
   const room = Math.max(PROBLEM_HEAD, 44 + 63 * grow);
   const scale =
     (problem.height - PROBLEM_PADDING - room) / (problem.height - PROBLEM_PADDING - PROBLEM_HEAD);

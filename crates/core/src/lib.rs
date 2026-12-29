@@ -17,12 +17,12 @@ mod typescript;
 
 pub use access::{NotAnId, ProjectId, Role, SessionId, TokenId, UnknownRole, UserId, WorkspaceId};
 pub use analysis::{
-    AgainstBaseline, AnalysisResult, Attributed, BadEdges, Breaks, Cascades, Cause, Compared,
+    AgainstBaseline, AnalysisResult, Attributed, BadEdges, Breaks, Cascades, Cause, Clue, Compared,
     Course, Detected, Difference, Edges, FailureCode, Figures, GroupedBy, Incident, Judged, Limit,
     LimitCheck, Limits, MainAction, Measure, MeasuredPhase, MovedEdges, NamedElement,
     NotAPercentile, Note, NoteKind, Outage, Outcome, Percentile, Phase, PhaseKind, PhaseSource,
-    Phases, Ramp, SampleKind, SampleOf, Scenario, ScenarioPoint, ScenarioRow, Sign, Signal,
-    SlaVerdict, SlaVerdicts, Slas, TimePoint, Timeout, Totals,
+    Phases, Ramp, SampleKind, SampleOf, Scenario, ScenarioPoint, ScenarioRow, Seen, Sign, Signal,
+    SlaVerdict, SlaVerdicts, Slas, TimePoint, TimeSplit, Timeout, Totals,
 };
 pub use board::*;
 pub use campaign::{BadName, MAX_NAME_LENGTH, RunKind, UnknownRunKind, clean_name};

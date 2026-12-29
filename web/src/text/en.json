@@ -662,6 +662,24 @@
       "done": "The numbers of the run are here.",
       "noResults": "No results are in use, so there are no numbers."
     },
+    "clues": {
+      "title": "Worth a look",
+      "against": "What speaks against it:",
+      "hiddenLimit": {
+        "title": "Stops at about {count} requests per second, from about {users} users",
+        "detail": "With {users} users there were hardly more, and each one only waited longer. Something may be full.",
+        "against": "The load generator can be the limit too. Check its CPU, or repeat with a second one."
+      }
+    },
+    "split": {
+      "title": "Where the time goes",
+      "what": "The requests that took the most time altogether. Only those that worked count.",
+      "average": "{time} on average",
+      "connecting": "{time} connecting",
+      "waiting": "{time} waiting for the first byte",
+      "receiving": "{time} after it",
+      "against": "After the first byte also holds redirects and the files inside a page. Waiting also holds the network."
+    },
     "metrics": {
       "title": "Metrics",
       "chart": "{name} from {start} to {end}, with the phases of the run",
@@ -1438,6 +1456,18 @@
       "detective": "Detective"
     }
   },
+  "motion": {
+    "title": "Movement",
+    "hint": "Whether cards, files and threads move, in this browser.",
+    "names": {
+      "system": "As my computer says",
+      "always": "Always",
+      "never": "Never"
+    },
+    "still": "Your computer asks for less movement, so everything stands still.",
+    "turnOn": "Turn it on",
+    "leave": "Leave it like this"
+  },
   "password": {
     "title": "Change password",
     "current": "Current password",
@@ -1582,7 +1612,7 @@
       "effects": {
         "name": "Low effects",
         "what": "Threads are plain curves and don't move. Easier for an old computer.",
-        "calm": "On because your system asks for less motion. Threads are plain curves and don't move.",
+        "calm": "On because movement is off. Threads are plain curves and don't move.",
         "slow": "On because the board was slow on this computer. Threads are plain curves and don't move.",
         "unable": "Always on here, because this browser can't draw moving threads."
       },

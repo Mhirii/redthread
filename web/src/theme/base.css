@@ -129,13 +129,11 @@
 }
 
 /* One endless turn in no time would flicker. */
-@media (prefers-reduced-motion: reduce) {
-  .spinning,
-  .sweeping,
-  .pulsing {
-    animation: none;
-  }
+[data-motion="none"] :is(.spinning, .sweeping, .pulsing) {
+  animation: none;
 }
+/* While nothing moves. */
+@custom-variant still ([data-motion="none"] &);
 
 /* A row that scrolls sideways without showing that it does. */
 /* A row that scrolls sideways. Its end fades out, which shows that there is more. */

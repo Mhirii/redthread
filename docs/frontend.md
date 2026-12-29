@@ -54,7 +54,9 @@ Motion shows what changed or where something went. The more often something happ
 - Animations never block input. The action happens at once and the animation follows it.
 - The only milestone animation is the red thread drawing itself. Any click or key skips it, and it never replays by itself.
 - Thread sway isn't on a timer; it settles by itself while the user keeps working.
-- With reduced motion, everything is simply there.
+- With reduced motion, everything is simply there, unless the person chose otherwise: "Movement" is "As my computer says", "Always" or "Never", beside the theme and in the list of keys. This browser remembers it. While nobody chose and the computer asks for less, the board offers once to turn it on.
+- `data-motion` on the page says `full` or `none`. Style sheets go by it and never by `prefers-reduced-motion`.
+- A stack slides its sheets out as soon as it is pointed at, before it fans out. The file that someone picks comes forward while the others fold back.
 - Judge it after an hour of real use, not on first sight. If something gets annoying, shorten it or remove it.
 
 ## Around the board
@@ -62,6 +64,13 @@ Motion shows what changed or where something went. The more often something happ
 - **Top bar:** project name, runs, search, "N for you", AI, Reconcile, Write report. Picking a run or searching fades the other cards and never hides them. With more than seven choices, the runs are a list instead of a row. "For you" filters to the suggestions and questions that wait for this person.
 - **Corner:** map, zoom, fit, undo, redo, loose files, add card, keys, and "Tidy up" once something was placed by hand.
 - The switch for the board-wide history mode comes with that mode. It isn't designed yet.
+
+## Where things stand
+
+- A problem is as wide as its columns of cards, and one at least. One that is a single card wide has its name on two lines.
+- Problems go to the highest free place, in their order, on a board as wide as fills 16 to 9 best. That shape is the same for everyone, whatever their window.
+- What a person placed never moves. The rest can move when a card is added. The problem that a card is dropped in stays where it stood, and counts as placed when it would have moved.
+- A card shows two lines of its text and three of its name. All of it is in the opened card.
 
 ## How the board is drawn
 
@@ -88,7 +97,7 @@ It must be usable on an old office laptop.
 - Zoomed far out, cards become coloured blocks.
 - Charts receive small, pre-aggregated series from the server, never raw samples.
 - Load only the typefaces of the chosen theme.
-- **Low-effects mode:** plain curves instead of physics, and no shadows. It uses SVG, so it also covers machines without WebGL. It switches on when frames are slow or the system asks for reduced motion, and there is a manual switch. Every feature still works.
+- **Low-effects mode:** plain curves instead of physics, and no shadows. It uses SVG, so it also covers machines without WebGL. It switches on when frames are slow or nothing moves, and there is a manual switch. Every feature still works.
 - The switch is in the list of keys on the board until there is a page for settings. This browser remembers it, because it depends on the computer and not on the person. It wins over the other two reasons. Without WebGL it is always on.
 - PixiJS and the WASM file load after the cards are there, and never in low effects.
 

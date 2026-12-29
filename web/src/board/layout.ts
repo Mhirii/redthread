@@ -14,7 +14,7 @@ const fullHeight = (card: CardLook, heights: Heights) =>
 
 export type Placed = {
   problems: { problem: ProblemLook; box: Box }[];
-  cards: (Spot & { card: CardLook; height: number; inProblem: Box; problemHeight: number })[];
+  cards: (Spot & { card: CardLook; height: number; inProblem: Box; around: Box })[];
 };
 
 export function layOut(problems: readonly ProblemLook[], heights: Heights): Placed {
@@ -47,11 +47,28 @@ export function layOut(problems: readonly ProblemLook[], heights: Heights): Plac
         height: heights.get(card.id) ?? 0,
         inProblem: { x, y, ...size },
         box: { x: box.x + x, y: box.y + y, ...size },
-        problemHeight: box.height,
+        around: box,
       });
     }
   }
   return placed;
+}
+
+/** The problem that a card goes to stays where it stood, or it would be gone from under the card. */
+export function keepInPlace(
+  problems: readonly ProblemLook[],
+  heights: Heights,
+  id: string,
+  { problems: stood }: Placed,
+): ProblemLook[] {
+  const boxIn = (all: Placed["problems"]) => all.find(({ problem }) => problem.id === id)?.box;
+  const before = boxIn(stood);
+  const now = boxIn(layOut(problems, heights).problems);
+  if (!before || !now || (before.x === now.x && before.y === now.y)) return [...problems];
+  const place = { x: Math.round(before.x), y: Math.round(before.y) };
+  return problems.map((problem) =>
+    problem.id === id ? Object.assign({}, problem, { place }) : problem,
+  );
 }
 
 /** What the threads and links need of it. */

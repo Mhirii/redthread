@@ -20,7 +20,8 @@ export const PROBLEM_LEAST_HEIGHT = 260;
 /** Between problems, on every side. */
 export const PROBLEM_GAP = 80;
 
-export const PROBLEM_COLUMNS = 3;
+/** The shape that the board fills, the same for everyone. */
+export const BOARD_SHAPE = { width: 16, height: 9 } as const;
 
 /** How far a short column of cards starts below a tall one, at most. */
 export const COLUMN_DROP = 80;
@@ -43,6 +44,8 @@ export const LABEL_MID = 1.5;
 export const LABEL_FAR = 0.6;
 /** From where a name grows no further, and takes the place of the line below it. */
 export const LABEL_MOST = 5;
+/** The same for a problem that is one card wide, where a larger one would break every word. */
+export const LABEL_NARROW = 2;
 
 /** Kept free around the board when all of it is shown, and below it for the tools. */
 export const FIT_PADDING = 18;

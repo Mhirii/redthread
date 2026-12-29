@@ -21,6 +21,7 @@ import { BoardLink } from "./BoardLink";
 import { boxLook } from "./box";
 import { CampaignSla } from "./CampaignSla";
 import { CantShow } from "./CantShow";
+import { CluesBox } from "./CluesBox";
 import { DropArea } from "./DropArea";
 import { GuessedForYou } from "./GuessedForYou";
 import { LoadingScreen } from "./LoadingScreen";
@@ -35,6 +36,7 @@ import { aboutRun, runName } from "./runName";
 import { RunResults } from "./RunResults";
 import { ScriptState } from "./ScriptState";
 import { SlaBars } from "./SlaBars";
+import { TimeSplit } from "./TimeSplit";
 import { useKeptFocus } from "./useKeptFocus";
 import { useMovedEdges } from "./useMovedEdges";
 
@@ -151,6 +153,8 @@ export function RunPage({ run: id }: { run: string }) {
                 </CampaignSla>
               }
             >
+              {result ? <CluesBox clues={result.clues} /> : null}
+              {result ? <TimeSplit result={result} /> : null}
               {result && metrics.data ? (
                 <MetricsBox result={result} curves={metrics.data} files={files} />
               ) : null}

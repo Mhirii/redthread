@@ -60,6 +60,7 @@ export function Fan({ detail, bounds, byKey, onPick, onClosed }: Props) {
   const [hand, setHand] = useState<Hand | null>(null);
   const [up, setUp] = useState<number | null>(byKey ? 0 : null);
   const [leaving, setLeaving] = useState(false);
+  const [picked, setPicked] = useState<number | null>(null);
   const cards = useRef<(HTMLButtonElement | null)[]>([]);
   const { id, title, files, failed } = detail;
   const count = files.length + failed.length;
@@ -111,6 +112,8 @@ export function Fan({ detail, bounds, byKey, onPick, onClosed }: Props) {
 
   // Opened with the mouse, the focus is still somewhere else.
   useEffect(() => {
+    // The keys belong to the opened card by then.
+    if (leaving) return undefined;
     const press = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
@@ -121,7 +124,7 @@ export function Fan({ detail, bounds, byKey, onPick, onClosed }: Props) {
     return () => {
       document.removeEventListener("keydown", press, true);
     };
-  }, []);
+  }, [leaving]);
 
   const onKeyDown = (event: KeyboardEvent) => {
     const steps: Record<string, number> = {
@@ -160,7 +163,7 @@ export function Fan({ detail, bounds, byKey, onPick, onClosed }: Props) {
       tabIndex={-1}
       onKeyDown={onKeyDown}
       onAnimationEnd={(event) => {
-        if (leaving && event.animationName === "fan-fold") onClosed();
+        if (leaving && ["fan-fold", "fan-pick"].includes(event.animationName)) onClosed();
       }}
       data-leaving={leaving || undefined}
       className="fan fixed inset-0 z-(--layer-fan) overflow-hidden outline-none"
@@ -186,6 +189,7 @@ export function Fan({ detail, bounds, byKey, onPick, onClosed }: Props) {
                 }}
                 type="button"
                 data-up={up === index || undefined}
+                data-picked={picked === index || undefined}
                 onPointerEnter={(event) => {
                   if (event.pointerType === "mouse") setUp(index);
                 }}
@@ -193,6 +197,8 @@ export function Fan({ detail, bounds, byKey, onPick, onClosed }: Props) {
                   if (event.pointerType === "mouse") setUp(null);
                 }}
                 onClick={(event) => {
+                  setPicked(index);
+                  setLeaving(true);
                   onPick(file, event.detail === 0);
                 }}
                 className="fan-card grid cursor-pointer rounded-m"

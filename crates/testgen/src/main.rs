@@ -4,18 +4,21 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::Parser;
-use redthread_testgen::{Error, Scenario, generate, write_big};
+use redthread_testgen::{Error, Scenario, Trouble, generate, troubled, write_big};
 
 /// Writes script.jmx, results.jtl, metrics.csv, expected.json and slas.yaml for a synthetic run.
 #[derive(Parser)]
 struct Arguments {
-    #[arg(required_unless_present = "jtl_bytes")]
+    #[arg(required_unless_present_any = ["jtl_bytes", "trouble"])]
     scenario: Option<Scenario>,
     #[arg(long, default_value_t = 1)]
     seed: u64,
     /// Folder for the files.
     #[arg(long)]
     out: PathBuf,
+    /// Write only script.jmx and results.jtl, of a run with something to notice.
+    #[arg(long, conflicts_with_all = ["scenario", "jtl_bytes"])]
+    trouble: Option<Trouble>,
     /// Write only results.jtl, at least this large, from the login cascade over and over.
     #[arg(long)]
     jtl_bytes: Option<u64>,
@@ -25,6 +28,16 @@ fn run(arguments: &Arguments) -> Result<(), Error> {
     if let Some(bytes) = arguments.jtl_bytes {
         return big(arguments.seed, bytes, &arguments.out);
     }
+    if let Some(trouble) = arguments.trouble {
+        let (script, results) = troubled(trouble, arguments.seed)?;
+        let folder = &arguments.out;
+        std::fs::create_dir_all(folder).map_err(at(folder))?;
+        for (name, content) in [("script.jmx", script), ("results.jtl", results)] {
+            let path = folder.join(name);
+            std::fs::write(&path, content).map_err(at(&path))?;
+        }
+        return Ok(());
+    }
     // Clap requires the scenario whenever the size is absent.
     let Some(scenario) = arguments.scenario else {
         return Ok(());
@@ -32,11 +45,12 @@ fn run(arguments: &Arguments) -> Result<(), Error> {
     generate(scenario, arguments.seed)?.write_to(&arguments.out)
 }
 
+fn at(path: &Path) -> impl FnOnce(io::Error) -> Error {
+    let path = path.to_owned();
+    move |source| Error::Write { path, source }
+}
+
 fn big(seed: u64, bytes: u64, folder: &Path) -> Result<(), Error> {
-    let at = |path: &Path| {
-        let path = path.to_owned();
-        move |source: io::Error| Error::Write { path, source }
-    };
     std::fs::create_dir_all(folder).map_err(at(folder))?;
     let path = folder.join("results.jtl");
     let mut file = File::create(&path).map_err(at(&path))?;

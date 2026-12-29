@@ -118,6 +118,9 @@
   --control-s: 32px;
   --control-m: 36px;
   --control-l: 44px;
+  /* How far the sheets of a stack slide out, and how much they tilt. */
+  --stack-peek: 6px;
+  --stack-tilt: 2deg;
   --speed-fast: 0.12s;
   --speed-base: 0.22s;
   --speed-slow: 0.42s;
@@ -147,15 +150,13 @@
     --control-l: 48px;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    --speed-fast: 0.01ms;
-    --speed-base: 0.01ms;
-    --speed-slow: 0.01ms;
-    --speed-thread: 0.01ms;
-    --speed-fan: 0.01ms;
-    --speed-loop: 0.01ms;
-  }
+:root[data-motion="none"] {
+  --speed-fast: 0.01ms;
+  --speed-base: 0.01ms;
+  --speed-slow: 0.01ms;
+  --speed-thread: 0.01ms;
+  --speed-fan: 0.01ms;
+  --speed-loop: 0.01ms;
 }
 
 :root,

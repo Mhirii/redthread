@@ -71,7 +71,6 @@ export const useBoardState = create<BoardState>()((set) => ({
   open: (card, { byKey, file }) => {
     set(({ opened }) => ({
       current: card,
-      fan: null,
       opened: { card, tab: "evidence", file: file ?? null, byKey, time: (opened?.time ?? 0) + 1 },
     }));
   },

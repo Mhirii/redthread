@@ -8,6 +8,7 @@ import { text } from "../text/en";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
 import { KeyHint } from "../ui/KeyHint";
+import { PickMotion } from "../ui/PickMotion";
 import { Toggle } from "../ui/Toggle";
 import { useBackend } from "./backend";
 
@@ -92,7 +93,8 @@ export function KeysDialog({ open, onOpen }: Props) {
                 </div>
               ))}
             </dl>
-            <div className="mt-5 border-t border-border-soft pt-4">
+            <div className="mt-5 grid gap-4 border-t border-border-soft pt-4">
+              <PickMotion />
               <LowEffects />
             </div>
           </Dialog.Popup>

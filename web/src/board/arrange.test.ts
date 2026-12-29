@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
 import { CARD_GAP, CARD_WIDTH, PROBLEM_GAP, PROBLEM_HEAD, PROBLEM_PADDING } from "../theme/sizes";
+import { around, fit } from "./camera";
 import { arrange, type ArrangedProblem, type Box, type Card, type Problem } from "./arrange";
 
 /** The same numbers for the same seed, so that a board that fails can be built again. */
@@ -208,20 +209,35 @@ test("cards in the way of a placed one move down, and go back when it leaves", (
   expect(cardsOf([...others, card("moved", 1)])).toEqual(before);
 });
 
-const board = (first: number, columns: (number | null)[] = []) =>
-  [first, 400, 300, 100, 100].map((height, index) => {
-    const column = columns[index];
-    const cards = [card(`c${index}`, 0, { height })];
-    return problem(`p${index}`, cards, typeof column === "number" ? { column } : {});
-  });
-const columnsOf = (problems: Problem[]) =>
-  [...arrange(problems).values()].map(({ column }) => column);
+/** So many problems with this many columns of cards. */
+const alike = (count: number, columns: number) =>
+  Array.from({ length: count }, (_, index) =>
+    problem(
+      `p${index}`,
+      COLUMNS.slice(0, columns).map((column) => card(`p${index}c${column}`, column)),
+    ),
+  );
+const boxesOf = (problems: Problem[]) => [...arrange(problems).values()].map(({ box }) => box);
+const SCREEN = { width: 1440, height: 850 };
+const shownAt = (problems: Problem[]) => fit(around(boxesOf(problems)), SCREEN).zoom;
 
-test("problems fill the shortest of three columns, and stay in theirs when one grows", () => {
-  const before = columnsOf(board(200));
-  expect(before).toEqual([0, 1, 2, 0, 2]);
-  expect(columnsOf(board(2000))).not.toEqual(before);
-  expect(columnsOf(board(2000, before))).toEqual(before);
+test("a problem is as wide as its columns of cards, one at least", () => {
+  const widths = [1, 2, 3, 4].map((columns) => boxesOf(alike(1, columns))[0]?.width);
+  const one = 2 * PROBLEM_PADDING + CARD_WIDTH;
+  expect(widths).toEqual([one, one + step, one + 2 * step, one + 3 * step]);
+  expect(boxesOf(alike(1, 0))[0]?.width).toBe(one);
+});
+
+test("the board fills a wide screen, so that much of it can be read", () => {
+  expect(shownAt(alike(14, 1))).toBeGreaterThan(0.34);
+  expect(shownAt(alike(40, 4))).toBeGreaterThanOrEqual(0.12);
+});
+
+test("problems stand in their order, each at the highest free place", () => {
+  const [first, second, third] = boxesOf(alike(3, 1));
+  expect([first?.y, second?.y, third?.y]).toEqual([0, 0, 0]);
+  expect(second?.x).toBe((first?.width ?? 0) + PROBLEM_GAP);
+  expect(third?.x).toBe(2 * (second?.x ?? 0));
 });
 
 test("problems that weren't placed make room for one that was", () => {
@@ -230,6 +246,9 @@ test("problems that weren't placed make room for one that was", () => {
     problem("placed", [card("b", 0)], { place: { x: 100, y: 0 } }),
   ]);
   const placed = get(arranged, "placed");
-  expect(placed).toMatchObject({ box: { x: 100, y: 0 }, column: null });
-  expect(get(arranged, "free").box.y).toBe(placed.box.height + PROBLEM_GAP);
+  expect(placed.box).toMatchObject({ x: 100, y: 0 });
+  expect(get(arranged, "free").box).toMatchObject({
+    x: 100 + placed.box.width + PROBLEM_GAP,
+    y: 0,
+  });
 });

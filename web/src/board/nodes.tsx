@@ -7,16 +7,14 @@ import { text } from "../text/en";
 import { LIFTED } from "../theme/sizes";
 import { Icon } from "../ui/Icon";
 import type { Box } from "./arrange";
+import { isNarrow, labelMost } from "./camera";
 import { Card, type CardTag } from "./Card";
 import type { Placed } from "./layout";
 import type { CardLook } from "./look";
 import { Problem } from "./Problem";
 import type { Held } from "./useDrag";
 
-type CardNode = Node<
-  { card: CardLook; height: number; inProblem: Box; problemHeight: number },
-  "card"
->;
+type CardNode = Node<{ card: CardLook; height: number; inProblem: Box; around: Box }, "card">;
 type ProblemNode = Node<{ name: string; line: string; box: Box }, "problem">;
 export type BoardNode = CardNode | ProblemNode;
 
@@ -36,7 +34,7 @@ function CardSpot({ id, data }: NodeProps<CardNode>) {
   const faded = use(FadedCards).has(id);
   const tag = use(CardTags).get(id);
   const canLink = use(EditProblem) !== null && data.card.state !== "suggested";
-  const { card, height, inProblem, problemHeight } = data;
+  const { card, height, inProblem, around } = data;
   const spotElement = useRef<HTMLDivElement>(null);
   // The board points at the current card, and only while it is drawn.
   useLayoutEffect(() => {
@@ -51,7 +49,8 @@ function CardSpot({ id, data }: NodeProps<CardNode>) {
     "--card-height": height,
     "--x": inProblem.x,
     "--y": inProblem.y,
-    "--height": problemHeight,
+    "--height": around.height,
+    "--label-most": labelMost(around),
   };
   return (
     <div ref={spotElement} data-card={id} className="card-spot" style={spot}>
@@ -70,10 +69,16 @@ function CardSpot({ id, data }: NodeProps<CardNode>) {
 
 function ProblemSpot({ id, data: { name, line, box } }: NodeProps<ProblemNode>) {
   const edit = use(EditProblem);
-  const size = { "--width": box.width, "--height": box.height, height: box.height };
+  const size = {
+    "--width": box.width,
+    "--height": box.height,
+    "--label-most": labelMost(box),
+    height: box.height,
+  };
   return (
     <div data-problem={id} style={size}>
       <Problem
+        narrow={isNarrow(box)}
         name={name}
         line={line}
         end={
@@ -120,13 +125,13 @@ export function nodesOf({ problems, cards }: Placed, held: Held | null): BoardNo
       ...sized(box),
       data: { name: problem.name, line: problem.line, box },
     })),
-    ...cards.map(({ id, problem, card, height, inProblem, problemHeight }): BoardNode => ({
+    ...cards.map(({ id, problem, card, height, inProblem, around }): BoardNode => ({
       id,
       type: "card",
       parentId: problem,
       ...sized(inProblem),
       position: { x: inProblem.x, y: inProblem.y },
-      data: { card, height, inProblem, problemHeight },
+      data: { card, height, inProblem, around },
       // Far out a card stands beside its place, so only the card itself takes clicks.
       style: { pointerEvents: "none" },
     })),

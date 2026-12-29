@@ -50,6 +50,17 @@ pub enum Scenario {
     PoolSaturation,
 }
 
+/// What the analysis should notice by itself. It has no expected file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum Trouble {
+    /// The steps of [`Scenario::LoadOnly`]. From 30 users on, more of them only wait longer.
+    Ceiling,
+    /// The same steps, but the pauses grow with the users. The server is hardly any slower.
+    Paced,
+    /// The list of items takes a second longer after its first byte.
+    LargeAnswers,
+}
+
 /// Changes to [`Scenario::LoginCascade`]. The default changes nothing.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Twist {
@@ -244,6 +255,58 @@ pub fn twisted(
         jmx::write(&simulated.groups)?,
         variant::write(&simulated, &Variant::default())?,
         truth,
+    ))
+}
+
+/// The script and results of a run with `trouble`.
+pub fn troubled(trouble: Trouble, seed: u64) -> Result<(Vec<u8>, Vec<u8>), Error> {
+    let begin: Timestamp = RUN_START.parse()?;
+    let end = begin.checked_add(RUN_LENGTH)?;
+    let always = |on: &str, effect| Fault {
+        on: on.to_owned(),
+        threads: None,
+        from: begin,
+        until: end,
+        effect,
+    };
+    let on_all = |groups: &[script::ThreadGroup], effect| -> Vec<Fault> {
+        let groups = groups.iter();
+        groups.map(|group| always(group.name, effect)).collect()
+    };
+    let (groups, faults) = match trouble {
+        Trouble::Ceiling => {
+            let groups = script::steps();
+            // One of ten samplers is a script and doesn't wait, so the others do for it.
+            let wait = SignedDuration::from_millis(3_450);
+            let faults = on_all(&groups, Effect::Full { users: 30, wait });
+            (groups, faults)
+        }
+        Trouble::Paced => {
+            let groups = script::steps();
+            let wait = SignedDuration::from_millis(20);
+            let mut faults = on_all(&groups, Effect::Paces { users: 30 });
+            faults.extend(on_all(&groups, Effect::Full { users: 30, wait }));
+            (groups, faults)
+        }
+        Trouble::LargeAnswers => {
+            let extra = SignedDuration::from_secs(1);
+            let items = format!("{SHOPPERS} > T02_Browse catalogue > GET /api/items");
+            let faults = vec![always(&items, Effect::Lingers { extra })];
+            (script::thread_groups(Twist::default()), faults)
+        }
+    };
+    let simulated = Simulated {
+        run: simulate::run(&groups, begin, seed, &faults)?,
+        groups,
+        begin,
+        end,
+        pool_full_from: None,
+        expected: "",
+        seed,
+    };
+    Ok((
+        jmx::write(&simulated.groups)?,
+        variant::write(&simulated, &Variant::default())?,
     ))
 }
 

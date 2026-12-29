@@ -40,6 +40,13 @@ pub(crate) enum Effect {
     /// Response times are the usual ones with up to `usual` users. Each time as many come on top,
     /// they take 25% more.
     FollowsUsers { usual: i32 },
+    /// Something is full from `users` on. Each time as many come on top, every request waits
+    /// `wait` longer.
+    Full { users: i32, wait: SignedDuration },
+    /// The pauses between requests get as much longer as there are more users than `users`.
+    Paces { users: i32 },
+    /// So much more time after the first byte.
+    Lingers { extra: SignedDuration },
 }
 
 impl Fault {
@@ -292,7 +299,7 @@ impl Worker<'_> {
             return Ok(Some(None));
         }
         let think = THINK_BASE + self.random.duration_up_to(THINK_RANGE);
-        let start = self.now.checked_add(think)?;
+        let start = self.now.checked_add(self.pause(think))?;
         if start >= self.end {
             return Ok(None);
         }
@@ -348,6 +355,7 @@ impl Worker<'_> {
         };
         row.elapsed = self.random.latency(median);
         row.latency = row.elapsed * 9 / 10;
+        row.elapsed += self.after_first_byte(row);
         if !self.connected {
             row.connect = row.elapsed / 4;
             self.connected = true;
@@ -406,6 +414,31 @@ impl Worker<'_> {
         }
     }
 
+    /// How many threads have started by then.
+    fn users(&self, at: Timestamp) -> i32 {
+        self.planned.iter().filter(|start| **start <= at).count() as i32
+    }
+
+    fn pause(&self, think: SignedDuration) -> SignedDuration {
+        let covers = |fault: &&Fault| fault.covers(&self.path, self.number, self.now);
+        self.faults
+            .iter()
+            .filter(covers)
+            .fold(think, |think, fault| match fault.effect {
+                Effect::Paces { users } => think * self.users(self.now).max(users) / users,
+                _ => think,
+            })
+    }
+
+    fn after_first_byte(&self, row: &Row) -> SignedDuration {
+        let covering = self.faults.iter();
+        let covering = covering.filter(|one| one.covers(&row.element, row.thread, row.start));
+        covering.fold(SignedDuration::ZERO, |sum, fault| match fault.effect {
+            Effect::Lingers { extra } => sum + extra,
+            _ => sum,
+        })
+    }
+
     fn median(&self, http: &Http, row: &Row) -> SignedDuration {
         self.faults
             .iter()
@@ -418,11 +451,13 @@ impl Worker<'_> {
                     median + (median * (percent - 100) / 100).mul_f64(share)
                 }
                 Effect::FollowsUsers { usual } => {
-                    let started = self.planned.iter().filter(|start| **start <= row.start);
-                    let more = (started.count() as i32 - usual).max(0);
+                    let more = (self.users(row.start) - usual).max(0);
                     median * (4 * usual + more) / (4 * usual)
                 }
-                Effect::Fails { .. } => median,
+                Effect::Full { users, wait } => {
+                    median + wait * (self.users(row.start) - users).max(0) / users
+                }
+                Effect::Fails { .. } | Effect::Paces { .. } | Effect::Lingers { .. } => median,
             })
     }
 

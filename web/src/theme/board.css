@@ -23,7 +23,7 @@
      --height is the problem's, without a unit. */
   .problem,
   .card-spot {
-    --grow: min(var(--label), (var(--height) * 0.6 + 5.6) / 63);
+    --grow: min(var(--label), var(--label-most, 5), (var(--height) * 0.6 + 5.6) / 63);
     --room: max(178, 44 + 63 * var(--grow));
     --shrink: calc((var(--height) - 36 - var(--room)) / (var(--height) - 214));
   }
@@ -152,6 +152,19 @@
     line-height: var(--text-3xl--line-height);
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* One card wide, so the name needs a second line. A little smaller, and both fit. */
+  .problem[data-narrow] .problem-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: calc(var(--text-3xl) * 0.9);
+    line-height: 1.11;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .board[data-level="far"] .problem[data-narrow] .problem-line {
+    display: none;
   }
   .problem-line {
     overflow: hidden;
@@ -340,19 +353,12 @@
     animation: card-reading var(--speed-loop) linear infinite;
     content: "";
   }
-  .board[data-low] .card-reading::after {
+  .board[data-low] .card-reading::after,
+  [data-motion="none"] .card-reading::after {
     width: 100%;
     background-image: none;
     background-color: var(--info);
     animation: none;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .card-reading::after {
-      width: 100%;
-      background-image: none;
-      background-color: var(--info);
-      animation: none;
-    }
   }
   @keyframes card-reading {
     from {
@@ -395,10 +401,14 @@
   }
   .card-title {
     margin-top: 8px;
+    display: -webkit-box;
+    overflow: hidden;
     font-size: var(--text-lg);
     font-weight: 600;
     line-height: var(--text-lg--line-height);
     overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
   }
   .card[data-state="ruled_out"] .card-title {
     color: var(--ink-muted);
@@ -443,8 +453,13 @@
     height: 44px;
     margin-top: 8px;
   }
+  /* All of it is in the opened card. */
   .card-body {
+    display: -webkit-box;
     margin-top: 4px;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
     color: var(--ink-muted);
     font-size: var(--text-sm);
     line-height: var(--text-sm--line-height);
@@ -565,6 +580,11 @@
     border-radius: 0 0 var(--radius-m) var(--radius-m);
     background-color: var(--surface-stack);
     font-size: var(--text-sm);
+    transition: height var(--speed-fast) var(--ease-out);
+  }
+  .stack::before,
+  .stack::after {
+    transition: transform var(--speed-fast) var(--ease-out);
   }
   .stack-name {
     overflow: hidden;
@@ -597,9 +617,26 @@
     z-index: -2;
     transform: rotate(0.9deg);
   }
-  [data-theme="clean"] .stack::before,
-  [data-theme="clean"] .stack::after {
+  [data-theme="clean"] .stack {
+    --stack-tilt: 0deg;
+  }
+  [data-theme="clean"] .stack:not(:hover)::before,
+  [data-theme="clean"] .stack:not(:hover)::after {
     transform: none;
+  }
+
+  /* Its sheets slide out as soon as it is pointed at, before they fan out. */
+  .stack:hover,
+  [role="application"]:focus-visible [data-current] > .stack {
+    height: calc(33px + var(--stack-peek) / 2);
+  }
+  .stack:hover::before,
+  [role="application"]:focus-visible [data-current] > .stack::before {
+    transform: translateY(var(--stack-peek)) rotate(calc(var(--stack-tilt) * -1));
+  }
+  .stack:hover::after,
+  [role="application"]:focus-visible [data-current] > .stack::after {
+    transform: translateY(calc(var(--stack-peek) * 2)) rotate(var(--stack-tilt));
   }
 
   /* From 62 to 34%: what kind it is and a larger title, as much of it as fits. A number too, when

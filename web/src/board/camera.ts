@@ -3,6 +3,8 @@ import {
   LABEL_FAR,
   LABEL_MID,
   LABEL_MOST,
+  LABEL_NARROW,
+  CARD_WIDTH,
   FIT_BOTTOM,
   FIT_BOTTOM_MAP,
   FIT_PADDING,
@@ -28,6 +30,13 @@ export function labelOf(zoom: number): number {
   const readable = LABEL_FAR / zoom;
   return level === "mid" ? Math.max(LABEL_MID, readable) : Math.min(LABEL_MOST, readable);
 }
+
+/** One card wide, with no room for a second one. */
+export const isNarrow = (problem: { width: number }) => problem.width < 2 * CARD_WIDTH;
+
+/** Up to where the name of this problem grows. */
+export const labelMost = (problem: { width: number }) =>
+  isNarrow(problem) ? LABEL_NARROW : LABEL_MOST;
 
 /** So far out that only a problem's name can still be read. */
 export const onlyNames = (zoom: number) => LABEL_FAR / zoom > LABEL_MOST;
