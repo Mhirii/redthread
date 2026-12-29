@@ -103,11 +103,23 @@ const TITLES = {
 } as const;
 const TONES: Record<Trouble, Tone> = { fails: "cause", slow: "symptom", fewer: "muted" };
 
-function detailOf(incident: Incident, main: Sign, phases: readonly string[]): string {
+function detailOf(
+  incident: Incident,
+  main: Sign,
+  { figures, phases: measured }: AnalysisResult,
+): string {
+  const phases = phaseNames(measured).map(({ short }) => short);
   const { window, codes, consequences } = incident;
   const where = incident.phases.map((at) => phases[at] ?? "").join(", ");
   const first = codes.find(({ is_consequence: later, code }) => !later && code !== "");
-  const after = Object.values(consequences).reduce((all, count) => all + count, 0);
+  // Those of user actions are the same failures once more. The report counts like this too.
+  const requests = new Set(
+    figures.filter(({ kind }) => kind === "request").map(({ of }) => keyOf(of)),
+  );
+  const after = Object.entries(consequences).reduce(
+    (all, [element, count]) => (requests.has(keyOf({ element })) ? all + count : all),
+    0,
+  );
   return [
     main.whole_test && main.window.start === window.start && main.window.end === window.end
       ? words.wholeTest
@@ -127,7 +139,6 @@ function detailOf(incident: Incident, main: Sign, phases: readonly string[]): st
 /** Every incident of a run that was judged, the most important first. */
 export function incidentsOf(result: AnalysisResult): IncidentLook[] {
   const nameOf = namesIn(result);
-  const phases = phaseNames(result.phases).map(({ short }) => short);
   return (result.judged?.detected.incidents ?? []).flatMap((incident, at) => {
     const naming = namingOf(incident, result);
     if (!naming) return [];
@@ -142,7 +153,7 @@ export function incidentsOf(result: AnalysisResult): IncidentLook[] {
           name: shortName(nameOf(subject)),
           count: amount(others),
         }),
-        detail: detailOf(incident, main, phases),
+        detail: detailOf(incident, main, result),
         worst: freeText(shown.worst),
         measure: measureOf(shown),
         tone: TONES[trouble],

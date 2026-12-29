@@ -738,8 +738,8 @@
       "wholeTest": "During the whole test.",
       "code": "{count} times {code}.",
       "after": {
-        "one": "1 more failed because of it.",
-        "many": "{count} more failed because of it."
+        "one": "1 other request failed because of it.",
+        "many": "{count} other requests failed because of it."
       },
       "allowed": "{name}, {value} allowed",
       "usual": "{name}, usually {value}",

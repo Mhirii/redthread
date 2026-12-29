@@ -293,7 +293,7 @@ export const wrongResult: AnalysisResult = {
           codes: [
             { code: "503", message: "Service Unavailable", failures: 220, is_consequence: false },
           ],
-          consequences: { report: 60 },
+          consequences: { report: 60, post: 40 },
         }),
         ...[1, 3, 5, 7, 12, 16, 18].map((from, index) =>
           incident(from, from + 1.5, {
