@@ -196,10 +196,10 @@ impl Writer<'_> {
                 break;
             }
         }
-        let more = table.rows.len() - grid.rows.len();
-        if more > 0 {
-            let line = self.words.report.slides.more.of(more);
-            grid.more = Some(fill(line, &[("count", &more.to_string())]));
+        let (shown, all) = (grid.rows.len(), table.rows.len());
+        if shown < all {
+            let values = [("shown", &*shown.to_string()), ("count", &all.to_string())];
+            grid.more = Some(fill(&self.words.report.slides.rows, &values));
         }
         grid
     }

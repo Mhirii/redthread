@@ -273,6 +273,14 @@ fn a_card_says_when_a_limit_was_broken_during_the_whole_test() {
     always.whole_test = true;
     found.incidents[0].signs = vec![always.clone()];
     found.incidents[0].signal = Signal::Sla;
+    let number = |found: &Findings| {
+        let mut desk = Desk::default();
+        desk.click(ANA, found).unwrap();
+        let NodeKind::Symptom { measured, .. } = desk.only().content.kind.clone() else {
+            panic!("not a symptom");
+        };
+        measured.unwrap()
+    };
     let whole = |found: &Findings| {
         let mut desk = Desk::default();
         desk.click(ANA, found).unwrap();
@@ -285,6 +293,17 @@ fn a_card_says_when_a_limit_was_broken_during_the_whole_test() {
     // A burst in it has its own time.
     found.incidents[0].window = window(120, 130);
     assert!(!whole(&found));
+    // A limit is never what is usual, even when nothing else was measured.
+    let only = number(&found);
+    assert_eq!((only.limit, only.normal), (Some(share(1)), None));
+    // Its own value goes before that of the whole test, whichever of the two is its signal.
+    let mut burst = sign(LOGIN, Measure::Errors, share(1), share(90));
+    burst.window = found.incidents[0].window;
+    found.incidents[0].signs.insert(0, burst);
+    found.incidents[0].signal = Signal::Errors;
+    assert_eq!(number(&found).value, share(90));
+    found.incidents[0].signal = Signal::Sla;
+    assert_eq!(number(&found).value, share(90));
 }
 
 #[test]

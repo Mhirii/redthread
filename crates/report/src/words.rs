@@ -81,7 +81,7 @@ pub(crate) struct ReportWords {
 pub(crate) struct SlideWords {
     pub next: String,
     pub scenario: String,
-    pub more: Counted,
+    pub rows: String,
     pub users: String,
     pub average: String,
     pub chart: String,
@@ -124,6 +124,7 @@ pub(crate) struct ExportWords {
 pub(crate) struct ColumnWords {
     pub failed: String,
     pub hits: String,
+    pub times: String,
     pub average: String,
     pub p90: String,
     pub p95: String,
@@ -160,9 +161,11 @@ pub(crate) struct Written {
 }
 
 #[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct StatWords {
     pub part: String,
     pub over: String,
+    pub over_in_some: String,
     pub furthest: String,
     pub failed: String,
     pub users: String,
@@ -176,6 +179,7 @@ pub(crate) struct SummaryWords {
     pub ran_between: Counted,
     pub kept: Counted,
     pub broke: Counted,
+    pub broke_in_some: Counted,
     pub furthest: String,
     pub causes: Counted,
 }
@@ -190,6 +194,7 @@ pub(crate) struct RunLineWords {
     pub kept_requests: Counted,
     pub broke_requests: Counted,
     pub failed: String,
+    pub failed_both: String,
     pub verdict: VerdictWords,
     pub means: MeansWords,
     pub changed: String,

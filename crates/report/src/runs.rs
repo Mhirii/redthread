@@ -39,6 +39,22 @@ pub(crate) fn failed(run: &ReportRun) -> Option<Ratio> {
     (samples > 0).then(|| share(failures, samples))
 }
 
+/// Of its user actions, as the first row of its table has it.
+fn failed_actions(run: &ReportRun) -> Option<Ratio> {
+    let scenarios = &run.result.scenarios;
+    let whole = scenarios.iter().find(|it| it.name.is_none());
+    let whole = whole.or(match scenarios.as_slice() {
+        [only] => Some(only),
+        _ => None,
+    })?;
+    let has_actions = whole
+        .rows
+        .iter()
+        .any(|it| it.kind == SampleKind::UserAction);
+    let all = whole.all.as_ref().filter(|_| has_actions)?;
+    Some(share(all.failures, all.samples))
+}
+
 fn checked(run: &ReportRun, words: &Words) -> Option<Checked> {
     let names = Names::of(&run.result);
     let are_actions = names.has_actions();
@@ -87,8 +103,17 @@ impl Went<'_> {
         let written = &words.report.written;
         let lines = &written.runs;
         let failed = self.failed.map(|ratio| {
-            let failed = amount(Amount::Share { ratio }, &written.amounts);
-            fill(&lines.failed, &[("failed", &failed)])
+            let shown = |ratio| amount(Amount::Share { ratio }, &written.amounts);
+            let failed = shown(ratio);
+            let actions = failed_actions(self.run);
+            // Both at zero say nothing more.
+            match actions.filter(|it| ratio.millionths() > 0 || it.millionths() > 0) {
+                Some(actions) => {
+                    let values = [("failed", &*failed), ("actions", &shown(actions))];
+                    fill(&lines.failed_both, &values)
+                }
+                None => fill(&lines.failed, &[("failed", &failed)]),
+            }
         });
         let checked = self.checked.as_ref().map(|it| {
             let line = match (it.are_actions, it.broken) {

@@ -6,7 +6,7 @@ Performance tests of Web shop. **Internal version.**
 
 We ran 2 tests between 3 March 2026 and 4 March 2026.
 
-2 of 2 checked actions broke an agreed limit: Login and Pay.
+2 of 2 checked actions broke an agreed limit in at least one test: Login and Pay.
 
 Pay was furthest over: the error rate was 27.27%, and 1% is allowed.
 

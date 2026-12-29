@@ -433,7 +433,7 @@ impl<'a> Script<'a> {
         let mut named = BTreeSet::new();
         let names = incident.signs.iter().map(|it| self.own.name(&it.of));
         let names = names.filter(|name| !name.trim().is_empty() && named.insert(*name));
-        let shown = broken_limit(incident, main).unwrap_or(main);
+        let shown = shown(incident, main);
         NodeKind::Symptom {
             run: self.findings.run,
             time: Some(ObservedTime {
@@ -458,8 +458,8 @@ impl<'a> Script<'a> {
     /// The number of the main sign. If the same request also broke a limit about the same thing,
     /// it is that number, with its limit.
     fn measured(&self, incident: &Incident, main: &Sign, words: &IncidentWords) -> Measured {
-        let broken = broken_limit(incident, main);
-        let shown = broken.unwrap_or(main);
+        let shown = shown(incident, main);
+        let is_limit = matches!(shown.measure, Measure::Limit(_));
         // The windows of both can differ in length, so another number alone doesn't mean that some
         // of it failed because of something else.
         let has_later =
@@ -478,10 +478,10 @@ impl<'a> Script<'a> {
         Measured {
             metric: shorten(&metric(shown.measure, words), SHORT_TEXT_CHARS),
             value: shown.worst,
-            limit: broken.map(|it| it.normal),
+            limit: is_limit.then_some(shown.normal),
             per_run: per_run.collect(),
             without_consequences: without.then_some(main.worst),
-            normal: broken.is_none().then_some(shown.normal),
+            normal: (!is_limit).then_some(shown.normal),
         }
     }
 
@@ -540,18 +540,24 @@ fn codes(incident: &Incident) -> Vec<FailureCode> {
     incident.codes.iter().map(plain).collect()
 }
 
-/// The limit that the same request broke about the same thing.
-fn broken_limit<'a>(incident: &'a Incident, main: &Sign) -> Option<&'a Sign> {
-    let is_limit = |it: &&Sign| matches!(it.measure, Measure::Limit(_));
-    let about_same =
-        |it: &&Sign| it.of == main.of && Trouble::of(it.measure) == Trouble::of(main.measure);
-    let mut signs = incident.signs.iter();
-    signs.find(|it| is_limit(it) && about_same(it))
+/// The sign that the number on the card of an incident is from. A limit that the same request broke
+/// about the same thing goes before the main sign.
+fn shown<'a>(incident: &'a Incident, main: &'a Sign) -> &'a Sign {
+    let is_limit = |it: &Sign| matches!(it.measure, Measure::Limit(_));
+    // The value of the whole test doesn't belong to a shorter time.
+    let is_longer = |it: &Sign| it.whole_test && it.window != incident.window;
+    let same = incident.signs.iter().filter(|it| {
+        let is_same_trouble = Trouble::of(it.measure) == Trouble::of(main.measure);
+        it.of == main.of && is_same_trouble && !is_longer(it)
+    });
+    let broken = same.clone().find(|it| is_limit(it));
+    let own = || same.clone().next().filter(|_| is_longer(main));
+    broken.or_else(own).unwrap_or(main)
 }
 
 /// What the number on the card of an incident measures.
 pub(super) fn shown_measure(incident: &Incident, main: &Sign) -> Measure {
-    broken_limit(incident, main).unwrap_or(main).measure
+    shown(incident, main).measure
 }
 
 fn metric(measure: Measure, words: &IncidentWords) -> String {

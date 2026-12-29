@@ -28,7 +28,7 @@ Averages and percentiles are exact, over every sample. They come from version 5 
 
 No verdict, because no limits were set.
 
-| Action | Failed (%) | Requests | Average (s) | p90 (s) | p95 (s) | p99 (s) |
+| Action | Failed (%) | Times run | Average (s) | p90 (s) | p95 (s) | p99 (s) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Login | 0.0 | 1,500 | 0.90 | 1.62 | 1.98 | – |
 | Pay | 0.0 | 1,100 | 1.10 | 1.98 | 2.42 | – |
@@ -38,7 +38,7 @@ No verdict, because no limits were set.
 
 No verdict, because no limits were set.
 
-| Action | Failed (%) | Requests | Average (s) | p90 (s) | p95 (s) | p99 (s) |
+| Action | Failed (%) | Times run | Average (s) | p90 (s) | p95 (s) | p99 (s) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Login | 20.0 | 1,500 | 0.90 | 1.62 | 1.98 | – |
 | Pay | 27.3 | 1,100 | 1.10 | 1.98 | 2.42 | – |

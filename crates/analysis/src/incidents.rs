@@ -235,8 +235,8 @@ struct Finder<'a> {
     found: Vec<Found>,
     /// Limits that are broken over a level, with its number among the levels.
     whole_levels: Vec<(usize, Found)>,
-    /// Limits that are broken in nearly all of the test.
-    whole_tests: Vec<(ElementId, Limit)>,
+    /// Limits that are broken in nearly all of the test and over the whole run, with its value.
+    whole_tests: Vec<(ElementId, Limit, Amount)>,
     verdicts: &'a SlaVerdicts,
     codes: Codes,
 }
@@ -693,8 +693,10 @@ impl Finder<'_> {
                 let count = over.iter().filter(|is_over| **is_over).count();
                 begins && over.len() >= TEST_LEAST && count * 100 >= over.len() * TEST_OVER
             });
-            if is_whole_test && let SampleOf::Element(element) = series.of {
-                self.whole_tests.push((element, limit));
+            let over_the_run = self.over_the_run(series, limit).filter(|_| is_whole_test);
+            let is_whole_test = over_the_run.is_some();
+            if let (Some(value), SampleOf::Element(element)) = (over_the_run, &series.of) {
+                self.whole_tests.push((*element, limit, value));
             }
             let is_over = |window: &usize| values[*window].is_some_and(|value| value > allowed);
             let over: Vec<usize> = (0..values.len()).filter(is_over).collect();
@@ -718,6 +720,27 @@ impl Finder<'_> {
                 self.add(series, &measured, windows, samples, Load::No);
             }
         }
+    }
+
+    /// The value of the whole run, when it is over the limit. A time is that of the verdict, and a share
+    /// of failures is without those that go back to something outside.
+    fn over_the_run(&self, series: &Series, limit: Limit) -> Option<Amount> {
+        let (value, allowed) = match limit {
+            Limit::Average(allowed) | Limit::Percentile(_, allowed) => {
+                let mut verdicts = self.verdicts.verdicts.iter();
+                let verdict = verdicts.find(|one| {
+                    series.of == SampleOf::Element(one.element) && one.limit == limit
+                })?;
+                (verdict.run.measured, Amount::Time { millis: allowed })
+            }
+            Limit::ErrorRate(allowed) => {
+                let all = 0..self.grid.buckets;
+                let (failures, samples) = Self::without(&self.from_outside, series, all);
+                let value = share(failures as f64 / samples.max(1) as f64);
+                (value, Amount::Share { ratio: allowed })
+            }
+        };
+        (size(value) > size(allowed)).then_some(value)
     }
 
     /// Remembers the limits that an element breaks over a whole level.
@@ -803,13 +826,15 @@ impl Finder<'_> {
             .extend(found.map(|found| self.over_the_test(found)));
     }
 
-    /// A limit that is broken in nearly all of the test is that from its start to its end.
+    /// A limit that is broken in nearly all of the test is that from its start to its end, with the value
+    /// of the whole run.
     fn over_the_test(&self, mut found: Found) -> Found {
-        let is_it = |(element, limit): &(ElementId, Limit)| {
+        let is_it = |(element, limit, _): &&(ElementId, Limit, Amount)| {
             found.sign.of == SampleOf::Element(*element)
                 && found.sign.measure == Measure::Limit(*limit)
         };
-        if self.whole_tests.iter().any(is_it) {
+        if let Some((.., value)) = self.whole_tests.iter().find(is_it) {
+            found.sign.worst = *value;
             found.buckets = 0..self.grid.buckets;
             found.sign.window = self.span;
             found.sign.whole_test = true;

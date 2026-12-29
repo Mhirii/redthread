@@ -323,9 +323,10 @@ fn a_big_run_with_long_names_stays_inside_its_slides() {
         tables += usize::from(rows > 0);
     }
     assert_eq!(tables, 3);
-    let run = slides
-        .iter()
-        .find(|it| it.iter().any(|it| it.contains("more rows")));
+    let run = slides.iter().find(|it| {
+        it.iter()
+            .any(|it| it.contains(" rows are shown, those over a limit first."))
+    });
     let run = run.unwrap();
     // The two over a limit come first.
     let login = run.iter().position(|it| it == "Login").unwrap();
@@ -453,4 +454,28 @@ fn a_big_zero_is_left_out() {
     assert!(says_failed(&summary(&runs)));
     // Nothing failed in the first one.
     assert!(!says_failed(&summary(&runs[..1])));
+}
+
+#[test]
+fn what_broke_in_several_tests_says_so_and_no_slide_needs_another_file() {
+    let desk = Desk::default();
+    let sight = desk.sight(Client, &[]);
+    let texts = |runs: &[ReportRun]| -> String {
+        let slides = said(&deck("several", &sight, runs, BTreeMap::new()));
+        slides
+            .iter()
+            .flatten()
+            .map(|it| format!("{it}\n"))
+            .collect()
+    };
+    let all = runs(true);
+    let two = texts(&all);
+    assert_eq!(two.matches("in at least one test").count(), 2, "{two}");
+    assert!(
+        two.contains("Times run") && !two.contains("Markdown"),
+        "{two}"
+    );
+    let one = texts(&all[1..]);
+    assert!(one.contains(" broke an agreed limit: "), "{one}");
+    assert!(!one.contains("in at least one test"));
 }

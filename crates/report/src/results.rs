@@ -170,14 +170,16 @@ impl<'a> Writer<'a> {
 
     /// Its own limit, or that of a user action around it, for the same kind of trouble. An incident
     /// joins what happened at the same time, so the limit of something else says nothing about it.
-    fn limit_of<'b>(&self, sign: &'b Sign, signs: &'b [Sign]) -> Option<&'b Sign> {
+    fn limit_of<'b>(&self, sign: &'b Sign, incident: &'b Incident) -> Option<&'b Sign> {
         let trouble = Trouble::of(sign.measure);
         let around = self.names.around(&sign.of);
         let mut covering = [&sign.of].into_iter().chain(around);
         covering.find_map(|of| {
-            let mut signs = signs.iter();
+            let mut signs = incident.signs.iter();
             signs.find(|it| {
-                let is_limit = matches!(it.measure, Measure::Limit(_));
+                // The value of the whole test doesn't belong to a shorter time.
+                let is_longer = it.whole_test && it.window != incident.window;
+                let is_limit = matches!(it.measure, Measure::Limit(_)) && !is_longer;
                 is_limit && it.of == *of && Trouble::of(it.measure) == trouble
             })
         })
@@ -311,28 +313,23 @@ impl<'a> Writer<'a> {
         if self.is_client && self.is_short_moment(incident) {
             return None;
         }
-        let is_limit = |it: &&Sign| matches!(it.measure, Measure::Limit(_));
         let signs = || incident.signs.iter();
         // The worst sign gives the incident its name, and a limit says more than what is usual.
         let main = signs().find(|it| it.measure.signal() == incident.signal);
         let main = main.or(incident.signs.first())?;
         let subject = self.subject(main, &incident.signs);
-        let sign = self.limit_of(subject, &incident.signs).unwrap_or(subject);
+        let sign = self.limit_of(subject, incident).unwrap_or(subject);
         if !scope.has(&sign.of) {
             return None;
         }
         let request = self.told(&sign.of)?;
         let (value, limit) = beside(sign.worst, sign.normal, &written.amounts);
         let line = match sign.measure {
+            _ if sign.whole_test => &lines.whole_test,
             Measure::Throughput => &lines.fell,
             _ => &lines.reached,
         };
-        // An incident in it that began later has its own time.
-        let when = match sign.whole_test {
-            true if sign.window == incident.window => lines.whole_test.clone(),
-            true => self.when(incident.window),
-            false => self.when(sign.window),
-        };
+        let when = self.when(sign.window);
         let metric = metric(sign.measure, &written.metrics);
         let values = [
             ("when", when.as_str()),
@@ -341,7 +338,7 @@ impl<'a> Writer<'a> {
             ("value", &value),
         ];
         let mut text = fill(line, &values);
-        if is_limit(&sign) {
+        if matches!(sign.measure, Measure::Limit(_)) {
             text = format!("{text} {}", fill(&lines.allowed, &[("limit", &limit)]));
         }
         // By what the incident is about, and not by the limit that is told, which can change.
@@ -438,11 +435,16 @@ impl<'a> Writer<'a> {
         texts
     }
 
-    fn columns(&self, first: &str) -> Vec<Column> {
+    fn columns(&self, first: &str, are_actions: bool) -> Vec<Column> {
         let names = &self.words.report.export.columns;
+        let times = if are_actions {
+            &names.times
+        } else {
+            &names.hits
+        };
         let numbers = [
             &names.failed,
-            &names.hits,
+            times,
             &names.average,
             &names.p90,
             &names.p95,
@@ -459,11 +461,12 @@ impl<'a> Writer<'a> {
         [first].into_iter().chain(numbers).collect()
     }
 
-    fn finished(&self, first: &str, rows: Vec<Vec<Cell>>) -> Option<Table> {
+    /// `are_actions` when every row counts user actions.
+    fn finished(&self, first: &str, are_actions: bool, rows: Vec<Vec<Cell>>) -> Option<Table> {
         let is_over = rows.iter().flatten().any(|cell| cell.is_over);
         let note = is_over.then(|| self.words.report.written.results.over.clone());
         (!rows.is_empty()).then(|| Table {
-            columns: self.columns(first),
+            columns: self.columns(first, are_actions),
             rows,
             note,
         })
@@ -517,14 +520,16 @@ impl<'a> Writer<'a> {
 
     fn table(&self, all: Option<&Totals>, rows: &[ScenarioRow]) -> Option<Table> {
         let written = &self.words.report.written.results;
+        let shown = rows.iter().filter(|it| self.is_shown(it.kind));
+        let is_action = |it: &ScenarioRow| it.kind == SampleKind::UserAction;
+        let are_actions = rows.iter().any(is_action) && shown.clone().all(is_action);
         let all = all.map(|it| self.row(self.all_of(rows).to_owned(), &it.into(), &[]));
-        let rows = rows.iter().filter(|it| self.is_shown(it.kind));
-        let rows = rows.filter_map(|row| {
+        let rows = shown.filter_map(|row| {
             let name = self.names.long(&row.of, &written.within)?;
             Some(self.row(name, &(&row.totals).into(), &row.broke))
         });
         let rows = all.into_iter().chain(rows).collect();
-        self.finished(&self.words.report.results.action, rows)
+        self.finished(&self.words.report.results.action, are_actions, rows)
     }
 
     /// For a result without scenarios. What it doesn't say stays open.
@@ -535,6 +540,7 @@ impl<'a> Writer<'a> {
         let figures = self.result.figures.iter();
         let mut figures: Vec<&Figures> = figures.filter(|it| self.is_shown(it.kind)).collect();
         figures.sort_by_key(|it| self.names.place(&it.of));
+        let are_actions = figures.iter().all(|it| it.kind == SampleKind::UserAction);
         let rows = figures.into_iter().filter_map(|figures| {
             let name = self.names.long(&figures.of, &written.within)?;
             let own = verdicts.iter().filter(|it| {
@@ -543,16 +549,23 @@ impl<'a> Writer<'a> {
             let broke: Vec<Limit> = own.map(|it| it.limit).collect();
             Some(self.row(name, &figures.into(), &broke))
         });
-        self.finished(&self.words.report.results.action, rows.collect())
+        self.finished(
+            &self.words.report.results.action,
+            are_actions,
+            rows.collect(),
+        )
     }
 
     fn table_of_scenarios(&self, whole: Option<&Scenario>, named: &[&Scenario]) -> Option<Table> {
         let rows = whole.into_iter().chain(named.iter().copied());
+        // Without user actions, the sum of a scenario is that of its requests.
+        let is_action = |it: &ScenarioRow| it.kind == SampleKind::UserAction;
+        let are_actions = rows.clone().all(|it| it.rows.iter().any(is_action));
         let rows = rows.filter_map(|it| {
             let name = it.name.as_deref().unwrap_or_else(|| self.all_of(&it.rows));
             Some(self.row(name.to_owned(), &it.all.as_ref()?.into(), &[]))
         });
-        self.finished(&self.words.report.how.scenario, rows.collect())
+        self.finished(&self.words.report.how.scenario, are_actions, rows.collect())
     }
 }
 
