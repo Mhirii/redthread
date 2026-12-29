@@ -50,6 +50,8 @@ pub struct ClueWords {
     pub file: String,
     /// `seen` with `{times}` and `{seconds}`.
     pub job: GuessWords,
+    /// `seen` with `{name}`, `{times}` and `{minutes}`.
+    pub regular_failures: GuessWords,
     /// `seen` with `{name}`, `{from}` and `{to}`.
     pub fills: GuessWords,
 }

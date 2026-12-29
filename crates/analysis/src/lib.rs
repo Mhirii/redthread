@@ -6,6 +6,7 @@ mod clues;
 mod codes;
 mod drift;
 mod error;
+mod failing;
 mod figures;
 mod hidden_limit;
 mod incidents;

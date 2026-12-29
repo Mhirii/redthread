@@ -70,6 +70,10 @@ pub enum Trouble {
     UnevenSpikes,
     /// Only four times, every two minutes.
     FourSpikes,
+    /// The clean run, in which logins fail for 20 s every seven minutes, three times.
+    RegularFailures,
+    /// The clean run, in which one login of ten fails at any time.
+    RandomFailures,
     /// The clean run with the pod of each request in a last column. One of three takes three times
     /// as long.
     SlowPod,
@@ -336,6 +340,35 @@ pub fn troubled(trouble: Trouble, seed: u64) -> Result<(Vec<u8>, Vec<u8>), Error
                 faults.extend(slow.into_iter().map(|one| Fault { from, until, ..one }));
             }
             (groups, faults)
+        }
+        Trouble::RegularFailures | Trouble::RandomFailures => {
+            let is_random = trouble == Trouble::RandomFailures;
+            let fails = Effect::Fails {
+                status: Status::Unavailable,
+                percent: if is_random { 10 } else { 100 },
+            };
+            let login = || {
+                always(
+                    &format!("{SHOPPERS} > T01_Login > POST /api/session"),
+                    fails,
+                )
+            };
+            let faults = if is_random {
+                vec![login()]
+            } else {
+                let mut faults = Vec::new();
+                for after in [155, 575, 995] {
+                    let from = begin.checked_add(SignedDuration::from_secs(after))?;
+                    let until = from.checked_add(SignedDuration::from_secs(20))?;
+                    faults.push(Fault {
+                        from,
+                        until,
+                        ..login()
+                    });
+                }
+                faults
+            };
+            (script::thread_groups(Twist::default()), faults)
         }
         Trouble::SlowPod => {
             let groups = script::thread_groups(Twist::default());

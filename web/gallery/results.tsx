@@ -171,6 +171,21 @@ const NOTICED: AnalysisResult = {
     },
     {
       seen: {
+        type: "failure_rhythm",
+        of: { element: "post" },
+        shortest: 410_000,
+        longest: 430_000,
+        at: [2, 9, 16].map((minutes) => run.start + minutes * 60_000),
+        failures: 36,
+        codes: [
+          { code: "503", message: "Service Unavailable", failures: 36, is_consequence: false },
+        ],
+      },
+      window: null,
+      confidence: "low",
+    },
+    {
+      seen: {
         type: "drift",
         of: { element: "post" },
         from: 210,

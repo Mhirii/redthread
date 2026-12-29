@@ -196,7 +196,10 @@ impl Run {
             };
             let place = |clue: &Clue| match &clue.seen {
                 Seen::Shared { by, .. } => Some(by.clone()),
-                Seen::HiddenLimit { .. } | Seen::Rhythm { .. } | Seen::Drift { .. } => None,
+                Seen::HiddenLimit { .. }
+                | Seen::Rhythm { .. }
+                | Seen::FailureRhythm { .. }
+                | Seen::Drift { .. } => None,
             };
             // The same place at another time is no second clue.
             if clues.iter().all(|one| place(one) != place(&clue)) {

@@ -135,6 +135,22 @@ pub(crate) const SPIKE_OFF: f64 = 0.1;
 /// With so many more requests in the spikes, the test makes them itself.
 pub(crate) const SPIKE_WAVES: f64 = 1.2;
 
+/// Failures that come back: so many moments of so many failures each, at most so long. In buckets,
+/// with less than [`FAIL_APART`] between two failures of the same moment.
+pub(crate) const FAIL_BURSTS: usize = 3;
+pub(crate) const FAIL_SURE: usize = 5;
+pub(crate) const FAIL_SURER: usize = 10;
+pub(crate) const FAIL_LEAST: u64 = 3;
+pub(crate) const FAIL_LONGEST: usize = 12;
+/// A moment is at most this part of the shortest gap. Failures at random times come close together
+/// too, but not so short and so far apart.
+pub(crate) const FAIL_SHORT: usize = 4;
+pub(crate) const FAIL_APART: usize = 3;
+/// From the beginning of one to the next.
+pub(crate) const FAIL_GAP: usize = 6;
+/// So many of all failures of the request are in these moments.
+pub(crate) const FAIL_INSIDE: f64 = 0.8;
+
 /// Slow drift, over so many equal parts of a level.
 pub(crate) const DRIFT_PARTS: usize = 6;
 /// In buckets.

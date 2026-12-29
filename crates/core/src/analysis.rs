@@ -458,6 +458,18 @@ pub enum Seen {
         times: u64,
         first: Timestamp,
     },
+    /// A request failed for a short moment again and again, with the same time between.
+    FailureRhythm {
+        of: SampleOf,
+        /// From the beginning of one moment to the next, at least and at most.
+        shortest: Millis,
+        longest: Millis,
+        /// When each began.
+        at: Vec<Timestamp>,
+        /// In all of these moments, without those that go back to another request.
+        failures: u64,
+        codes: Vec<FailureCode>,
+    },
     /// It got slower and slower without more users.
     Drift {
         /// The request that rose most. Its medians in the first and the last part of `window`.

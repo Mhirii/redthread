@@ -8,6 +8,7 @@ import { amount } from "../text/size";
 import { counted, hour, moment } from "../text/when";
 import { shareText } from "./against";
 import { boxLook } from "./box";
+import { shortName, subjectOf } from "./incident";
 import { List, ListRow } from "./List";
 import { namesIn } from "./readResult";
 
@@ -93,6 +94,36 @@ function rhythm({ shortest, longest, times, first }: Seen<"rhythm">): Sentences 
   };
 }
 
+/** From this gap on, only whole minutes are said. */
+const WHOLE_MINUTES = 300_000;
+const MINUTE = 60_000;
+const TIMES_NAMED = 5;
+
+function failureRhythm(seen: Seen<"failure_rhythm">, result: AnalysisResult): Sentences {
+  const { title, at, more, code, against } = words.failureRhythm;
+  const gap = (seen.shortest + seen.longest) / 2;
+  const times = seen.at.slice(0, TIMES_NAMED).map(hour).join(", ");
+  const others = seen.at.length - TIMES_NAMED;
+  const codes = seen.codes.map((one) =>
+    fill(code, {
+      count: amount(one.failures),
+      code: [one.code, one.message].filter(Boolean).join(" "),
+    }),
+  );
+  return {
+    title: fill(title, {
+      name: shortName(namesIn(result)(subjectOf(seen.of, result.elements))),
+      time: time(gap < WHOLE_MINUTES ? gap : Math.round(gap / MINUTE) * MINUTE),
+      times: amount(seen.at.length),
+    }),
+    detail: [
+      others > 0 ? fill(more, { times, count: amount(others) }) : fill(at, { times }),
+      ...codes.slice(0, 2),
+    ].join(" "),
+    against,
+  };
+}
+
 function drift(seen: Seen<"drift">, nameOf: ReturnType<typeof namesIn>): Sentences {
   const { title, detail, against } = words.drift;
   const { window, others } = seen;
@@ -106,9 +137,10 @@ function drift(seen: Seen<"drift">, nameOf: ReturnType<typeof namesIn>): Sentenc
 
 function sentencesOf(
   seen: Clue["seen"],
-  nameOf: ReturnType<typeof namesIn>,
+  result: AnalysisResult,
   files: readonly RunFile[],
 ): Sentences {
+  const nameOf = namesIn(result);
   switch (seen.type) {
     case "hidden_limit":
       return hiddenLimit(seen);
@@ -116,6 +148,8 @@ function sentencesOf(
       return shared(seen, nameOf, files);
     case "rhythm":
       return rhythm(seen);
+    case "failure_rhythm":
+      return failureRhythm(seen, result);
     default:
       return drift(seen, nameOf);
   }
@@ -131,9 +165,11 @@ type Props = {
 export function CluesBox({ result, files }: Props) {
   const { clues } = result;
   if (clues.length === 0) return null;
-  const nameOf = namesIn(result);
   // Something stands out, and where it came from can't be seen in these results.
-  const isUnknown = result.recorded === null && clues.every(({ seen }) => seen.type !== "shared");
+  const isUnknown =
+    result.recorded === null &&
+    clues.some(({ seen }) => !["shared", "failure_rhythm"].includes(seen.type)) &&
+    clues.every(({ seen }) => seen.type !== "shared");
   return (
     <section aria-labelledby="clues" className={`flex flex-col gap-2 ${boxLook}`}>
       <h2 id="clues" className="title text-xl">
@@ -141,7 +177,7 @@ export function CluesBox({ result, files }: Props) {
       </h2>
       <List label={words.title}>
         {clues.map(({ seen, confidence }) => {
-          const { title, detail, against } = sentencesOf(seen, nameOf, files);
+          const { title, detail, against } = sentencesOf(seen, result, files);
           return (
             <ListRow
               key={title}

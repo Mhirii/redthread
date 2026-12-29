@@ -4,7 +4,7 @@ import { api } from "../api";
 import { ApiFailure, type Failure } from "../api/client";
 import { AT_ONCE, bytesThere, createTurns, PICTURE_NAME, sendFile } from "../api/sendFile";
 import { settingsFor } from "../api/forms";
-import { nameWithKind } from "../api/zipped";
+import { nameWithKind, unzip } from "../api/zipped";
 import type { RunFile } from "../generated/RunFile";
 
 /** A file on its way from this page. */
@@ -15,8 +15,14 @@ type Sending = {
   failure: Failure | null;
 };
 
-/** One that the server didn't take. */
-export type NotTaken = { key: string; run: string; name: string; size: number; failure: Failure };
+/** What a person has to know about a ZIP with several files. */
+export type ZipTrouble = "leftOut" | "locked" | "nothing" | "noResults";
+
+/** One that the server didn't take, or a ZIP that wasn't taken as a whole. */
+export type NotTaken = { key: string; run: string; name: string; size: number } & (
+  | { failure: Failure }
+  | { zip: ZipTrouble; names: string[] }
+);
 
 type Uploads = { sending: Record<string, Sending>; notTaken: NotTaken[] };
 
@@ -86,19 +92,57 @@ async function goOn(file: RunFile, data: File, onChange: () => Promise<void>) {
   note(file.id, () => null);
 }
 
+/** A ZIP with one file says only later what it holds. */
+const RESULTS_NAME = /\.(jtl|zip)(\.gz)?$/iu;
+
+/** Puts the files of each ZIP in its place, and says what it held besides. */
+async function withoutZips(
+  run: string,
+  files: readonly File[],
+  there: readonly RunFile[],
+): Promise<File[]> {
+  const opened = await Promise.all(
+    files.map(async (file) => ({ file, inside: await unzip(file).catch(() => null) })),
+  );
+  const all = opened.flatMap(({ file, inside }) => inside?.files ?? [file]);
+  const hasResults = [...all, ...there].some(({ name }) => RESULTS_NAME.test(name));
+  const notes: NotTaken[] = [];
+  for (const { file, inside } of opened) {
+    if (!inside) continue;
+    const say = (zip: ZipTrouble, names: string[] = []) => {
+      const { name, size } = file;
+      notes.push({ key: crypto.randomUUID(), run, name, size, zip, names });
+    };
+    if (inside.isLocked) say("locked");
+    else if (inside.files.length === 0) say("nothing");
+    else if (!hasResults) say("noResults");
+    if (inside.leftOut.length > 0) say("leftOut", inside.leftOut);
+  }
+  if (notes.length > 0) {
+    useUploads.setState(({ notTaken }) => ({ notTaken: [...notTaken, ...notes] }));
+  }
+  return all;
+}
+
 /** Sends files to a run. One that is only half there goes on where it stopped. */
 export async function addFiles(
   run: string,
-  files: readonly File[],
+  dropped: readonly File[],
   /** The files the run has. */
   there: readonly RunFile[],
   /** Called whenever the run has something new. Ends once that is on the page. */
   onChange: () => Promise<void>,
 ) {
   const started = new Set<string>();
+  const isSame = (old: NotTaken) =>
+    old.run === run && dropped.some(({ name, size }) => name === old.name && size === old.size);
+  useUploads.setState(({ notTaken }) => ({ notTaken: notTaken.filter((old) => !isSame(old)) }));
+  const files = await withoutZips(run, dropped, there);
   // One that wasn't taken is tried again now.
   const isAgain = (old: NotTaken) =>
-    old.run === run && files.some(({ name, size }) => name === old.name && size === old.size);
+    !("zip" in old) &&
+    old.run === run &&
+    files.some(({ name, size }) => name === old.name && size === old.size);
   useUploads.setState(({ notTaken }) => ({ notTaken: notTaken.filter((old) => !isAgain(old)) }));
   const add = async (data: File) => {
     const called = await nameWithKind(data);

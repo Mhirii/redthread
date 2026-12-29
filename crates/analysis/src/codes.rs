@@ -144,6 +144,28 @@ fn sample_of(elements: &StringArray, labels: &StringArray, row: usize) -> Result
 }
 
 impl Codes {
+    /// When each request failed first, by buckets in order, and how often in each.
+    pub(crate) fn failed(&self) -> impl Iterator<Item = (&SampleOf, BTreeMap<usize, u64>)> {
+        self.own.iter().map(|(of, all)| {
+            let mut buckets = BTreeMap::new();
+            for (at, _, failures) in all {
+                *buckets.entry(*at).or_default() += failures;
+            }
+            (of, buckets)
+        })
+    }
+
+    /// Of one request at these times.
+    pub(crate) fn within(&self, of: &SampleOf, buckets: &[Range<usize>]) -> Vec<FailureCode> {
+        let mut found = Found::default();
+        for (at, code, failures) in self.own.get(of).into_iter().flatten() {
+            if buckets.iter().any(|one| one.contains(at)) {
+                self.add(&mut found, of, code, *failures);
+            }
+        }
+        list(found, false)
+    }
+
     /// Of the requests that an incident is about, as far as they failed first.
     pub(crate) fn first(&self, incident: &Incident, buckets: &Range<usize>) -> Vec<FailureCode> {
         let mut found = Found::default();
