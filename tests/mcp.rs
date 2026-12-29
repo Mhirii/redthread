@@ -122,6 +122,59 @@ async fn old_and_new_clients_use_two_servers_in_turn(_: PgPoolOptions, database:
 }
 
 #[sqlx::test(migrations = false)]
+async fn every_skill_is_a_prompt_without_the_plugin(_: PgPoolOptions, database: PgConnectOptions) {
+    let mut desk = Desk::new(&database).await;
+    let (_, token) = desk.editor.create_token("Laptop", false).await;
+    let mut agent = Client::agent(desk.server.address, &token);
+    let found = result(&agent.mcp("prompts/list", json!({})).await);
+    let prompts = found["prompts"].as_array().unwrap();
+    let mut names: Vec<_> = prompts
+        .iter()
+        .map(|prompt| prompt["name"].as_str().unwrap().to_owned())
+        .collect();
+    names.sort();
+    let skills = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../skills/skills");
+    let mut files: Vec<_> = std::fs::read_dir(skills)
+        .unwrap()
+        .map(|skill| skill.unwrap().file_name().into_string().unwrap())
+        .filter(|name| !name.starts_with('.'))
+        .collect();
+    files.sort();
+    assert_eq!(names, files);
+
+    for prompt in prompts {
+        assert!(prompt["description"].as_str().unwrap().len() > 40);
+        let asked = json!({ "name": prompt["name"], "arguments": { "about": "run 0199" } });
+        let got = result(&agent.mcp("prompts/get", asked).await).to_string();
+        assert!(got.contains("It is about: run 0199"));
+        assert!(got.contains("Rules that always apply"));
+        // Only the plugin has these.
+        for own in [
+            "nobody has to approve",
+            "CLAUDE",
+            "$ARGUMENTS",
+            "AskUserQuestion",
+            "allowed-tools",
+            "plugin",
+            "sceptic",
+            "redthread:",
+            "/scripts/",
+            "upload.sh",
+            "download.sh",
+        ] {
+            assert!(!got.contains(own), "{}: {own}", prompt["name"]);
+            assert!(
+                !prompt.to_string().contains(own),
+                "{}: {own}",
+                prompt["name"]
+            );
+        }
+    }
+    let unknown = agent.mcp("prompts/get", json!({ "name": "nothing" })).await;
+    assert!(unknown.body.contains("there is no prompt with this name"));
+}
+
+#[sqlx::test(migrations = false)]
 async fn only_a_token_for_our_own_host_gets_in(_: PgPoolOptions, database: PgConnectOptions) {
     let mut desk = Desk::new(&database).await;
     let (id, token) = desk.editor.create_token("Laptop", false).await;

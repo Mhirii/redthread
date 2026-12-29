@@ -150,7 +150,26 @@
     "copy": "Copy the token",
     "copied": "Token copied",
     "connect": "How to connect your agent",
-    "connectHint": "In Claude Code, install the plugin redthread, and give it this address and this token when it asks. For another agent, paste the setup into its MCP settings.",
+    "agent": "Your agent",
+    "forFiles": "To let it send files, also start it with the token in the variable REDTHREAD_TOKEN. The plugin of Claude Code does that by itself.",
+    "agents": {
+      "claude": {
+        "name": "Claude Code",
+        "hint": "Best is the plugin redthread: it asks for this address and this token. Without the plugin, copy the setup and run it in a terminal."
+      },
+      "cursor": {
+        "name": "Cursor",
+        "hint": "Copy the setup into the file ~/.cursor/mcp.json."
+      },
+      "vscode": {
+        "name": "VS Code",
+        "hint": "Run \"MCP: Open User Configuration\" in VS Code, and copy the setup into the file that opens."
+      },
+      "codex": {
+        "name": "Codex",
+        "hint": "Copy the setup to the end of the file ~/.codex/config.toml."
+      }
+    },
     "address": "Address: {address}",
     "copySetup": "Copy the setup",
     "setupCopied": "Setup copied",

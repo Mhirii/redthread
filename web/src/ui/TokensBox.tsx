@@ -13,6 +13,7 @@ import { useConfirm } from "./Confirm";
 import { List, ListRow } from "./List";
 import { NameForm } from "./NameForm";
 import { ErrorNotice } from "./Notice";
+import { Select } from "./Select";
 import { TextField } from "./TextField";
 import { toast } from "./toast";
 import { Toggle } from "./Toggle";
@@ -107,24 +108,26 @@ function TokenRow({ token, ask }: { token: Session; ask: Ask }) {
 /** Where this server is. Agents are answered below it, at /mcp. */
 const address = () => window.location.origin;
 
-/** What most agents read as their settings. */
-const setup = (token: string) =>
-  JSON.stringify(
-    {
-      mcpServers: {
-        redthread: {
-          type: "http",
-          url: `${address()}/mcp`,
-          headers: { Authorization: `Bearer ${token}` },
-        },
-      },
-    },
-    null,
-    2,
-  );
+const json = (settings: object) => JSON.stringify(settings, null, 2);
+
+/** What each agent takes, in the form that its own documentation gives. */
+const setups = {
+  claude: (url: string, bearer: string) =>
+    `claude mcp add --transport http --scope user redthread ${url} --header "Authorization: ${bearer}"`,
+  cursor: (url: string, bearer: string) =>
+    json({ mcpServers: { redthread: { url, headers: { Authorization: bearer } } } }),
+  vscode: (url: string, bearer: string) =>
+    json({ servers: { redthread: { type: "http", url, headers: { Authorization: bearer } } } }),
+  codex: (url: string, bearer: string) =>
+    `[mcp_servers.redthread]\nurl = "${url}"\nhttp_headers = { Authorization = "${bearer}" }\n`,
+};
+type Agent = keyof typeof setups;
+const AGENTS: readonly Agent[] = ["claude", "cursor", "vscode", "codex"];
+const agents = AGENTS.map((value) => ({ value, name: words.agents[value].name }));
 
 /** A token right after it was made, which is the only time that anyone sees it. */
 export function NewToken({ token, onDone }: { token: string; onDone: () => void }) {
+  const [agent, setAgent] = useState<Agent>("claude");
   const box = useRef<HTMLDivElement>(null);
   const select = () => {
     box.current?.querySelector("input")?.select();
@@ -151,13 +154,21 @@ export function NewToken({ token, onDone }: { token: string; onDone: () => void 
       />
       <div>
         <p className="font-medium">{words.connect}</p>
-        <p className="mt-1 text-ink-muted">{words.connectHint}</p>
         <p className="mt-1 text-ink-muted wrap-anywhere">
           {fill(words.address, { address: address() })}
         </p>
       </div>
+      <Select field label={words.agent} options={agents} chosen={agent} onChoose={setAgent} />
+      <p className="text-ink-muted wrap-anywhere">{words.agents[agent].hint}</p>
+      <p className="text-ink-muted wrap-anywhere">{words.forFiles}</p>
       <div className="flex flex-wrap gap-2">
-        <Button look="main" onClick={() => void copy(setup(token), words.setupCopied)}>
+        <Button
+          look="main"
+          onClick={() => {
+            const made = setups[agent](`${address()}/mcp`, `Bearer ${token}`);
+            void copy(made, words.setupCopied);
+          }}
+        >
           {words.copySetup}
         </Button>
         <Button onClick={() => void copy(token, words.copied)}>{words.copy}</Button>

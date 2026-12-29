@@ -370,6 +370,24 @@ test("everything about a person fits one screen", async ({ page, email, elsewher
   await button(page, text.tokens.new).click();
   await page.getByLabel(text.tokens.name, { exact: true }).fill("Agent on my computer");
   await button(page, text.tokens.create).click();
+  // Each agent takes the setup in a form of its own.
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async (copied) => {
+      document.body.dataset.copied = copied;
+    };
+  });
+  const { agent, agents, copySetup } = text.tokens;
+  const gives = async (which, form) => {
+    await page.getByRole("combobox", { name: agent }).click();
+    await page.getByRole("option", { name: agents[which].name }).click();
+    await expect(page.getByText(agents[which].hint)).toBeVisible();
+    await button(page, copySetup).click();
+    await expect(page.locator("body")).toHaveAttribute("data-copied", form);
+  };
+  await gives("claude", /^claude mcp add --transport http .* "Authorization: Bearer redthread_/u);
+  await gives("cursor", /"mcpServers"[^]*"Authorization": "Bearer redthread_/u);
+  await gives("vscode", /"servers"[^]*"type": "http"/u);
+  await gives("codex", /^\[mcp_servers\.redthread\]\nurl = "http/u);
   await button(page, text.tokens.done).click();
   await expect(revokeButtons(page)).toHaveCount(2);
   await expectAccessible(page);
