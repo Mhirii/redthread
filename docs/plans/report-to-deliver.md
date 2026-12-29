@@ -368,12 +368,12 @@ Two parts, each at most 2 hours. J1 alone removes the lag and the slivers. J2 ad
 
 **Criteria**
 
-- [ ] A stack of 200 puts 10 cards in the page, and the last one is dealt within 1 second.
-- [ ] No picture takes longer than 33 ms in that measurement, and the pull request has the numbers from before.
-- [ ] 12 files and 30 failures show six files, the three with the most failures, and "+ 33 more". 12 files and one failure show eight files and the failure.
-- [ ] "+ 191 more" opens the table with all 200 rows in view, by mouse and by key, also a second time.
-- [ ] Stacks of 3 and of 10 look and move as before.
-- [ ] The fan and the panel in all three themes and at 375 px, against `design/`.
+- [x] A stack of 200 puts 10 cards in the page, and the last one is dealt within 1 second.
+- [x] No picture takes longer than 33 ms in that measurement, and the pull request has the numbers from before.
+- [x] 12 files and 30 failures show six files, the three with the most failures, and "+ 33 more". 12 files and one failure show eight files and the failure.
+- [x] "+ 191 more" opens the table with all 200 rows in view, by mouse and by key, also a second time.
+- [x] Stacks of 3 and of 10 look and move as before.
+- [x] The fan and the panel in all three themes and at 375 px, against `design/`.
 
 **Tests:** a table for `hands.ts` (which cards, which order, how many are left). One browser test on the board of the demo, with a card that gets its 200 failures in the test: 10 cards, and the last one opens the table. The tests of the fan pass unchanged.
 
@@ -403,11 +403,11 @@ A card doesn't store which user action a request is in, but the result of its ru
 
 **Criteria**
 
-- [ ] 14 requests of one user action are one card with "14 requests" and the sum of their failures, without the action's own.
-- [ ] A user action whose requests aren't in the list keeps its own number.
-- [ ] A card from an old board has groups without a new analysis.
-- [ ] Without a result of the run, the fan is that of J1.
-- [ ] The fan and the panel in all three themes and at 375 px, against `design/`.
+- [x] 14 requests of one user action are one card with "14 requests" and the sum of their failures, without the action's own.
+- [x] A user action whose requests aren't in the list keeps its own number.
+- [x] A card from an old board has groups without a new analysis.
+- [x] Without a result of the run, the fan is that of J1.
+- [x] The fan and the panel in all three themes and at 375 px, against `design/`.
 
 **Tests:** more rows in the table for `hands.ts`. The browser test of J1 has two user actions with several requests.
 

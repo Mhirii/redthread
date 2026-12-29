@@ -2269,6 +2269,7 @@
       "failure": "{count} failed",
       "skipped": "{count} never ran",
       "because": "Never ran after a failure",
+      "requests": "{count} requests",
       "more": "+ {count} more",
       "showAll": "Show all of them"
     },

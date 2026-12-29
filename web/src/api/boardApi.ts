@@ -355,6 +355,7 @@ export function openBoard(campaign: string, client: QueryClient): OpenBoard {
         return outcome.columns.map((column) => ({ file: id, from: name, column, window }));
       });
     },
+    elements: async (run) => (await api.analysis(run)).result?.elements ?? [],
     curve: async (run, { file, column, window }) => {
       const curves = await api.metrics(run, window);
       const points = curves.find((one) => one.file === file && one.name === column)?.points ?? [];

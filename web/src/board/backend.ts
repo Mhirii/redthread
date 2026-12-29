@@ -1,5 +1,11 @@
 /* How the board's parts reach the server, and what they say when something changed. */
-import { type QueryKey, skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  type QueryKey,
+  queryOptions,
+  skipToken,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { createContext, use, useEffect, useEffectEvent, useRef } from "react";
 
 import type {
@@ -11,15 +17,17 @@ import type {
   Undone,
   Work,
 } from "../api/board";
+import type { AnalysisResult } from "../generated/analysis/AnalysisResult";
 import type { Board } from "../generated/board/Board";
 import type { Op } from "../generated/board/Op";
 import type { TimeWindow } from "../generated/board/TimeWindow";
 import type { InTheWay } from "../generated/InTheWay";
 import { fill, text } from "../text/en";
-import { CONNECTED_ASKS, WORK_LOOKS } from "../theme/times";
+import { CONNECTED_ASKS, ELEMENTS_LAST, WORK_LOOKS } from "../theme/times";
 import { whatWentWrong } from "../ui/Notice";
 import { toast } from "../ui/toast";
-import { type FileLook, nameOf } from "./detail";
+import { type FileLook, filesOf, nameOf } from "./detail";
+import { MOST_CARDS } from "./hands";
 import { isWorking } from "./jobs";
 
 const { undo: UNDO, redo: REDO } = text.board;
@@ -230,6 +238,39 @@ export function useCurves(run: string | null, time: TimeWindow | null) {
     queryKey: [...key, "curves", run, time],
     queryFn: run && parts.files ? async () => (await api()).curves(run, time) : skipToken,
   });
+}
+
+/** The run of a card that has more in its stack than a fan has cards for. */
+function runOfMany(campaign: CampaignBoard, card: string | null): string | null {
+  const kind = card ? campaign.board.nodes[card]?.content.kind : undefined;
+  if (!card || kind?.type !== "symptom" || kind.consequences.length === 0) return null;
+  const all = kind.consequences.length + filesOf(campaign, card).length;
+  return all > MOST_CARDS ? kind.run : null;
+}
+
+const elementsQuery = ({ api, key, parts }: Backend, run: string | null) =>
+  queryOptions({
+    queryKey: [...key, "elements", run],
+    staleTime: ELEMENTS_LAST,
+    queryFn: run && parts.files ? async () => (await api()).elements(run) : skipToken,
+  });
+
+const NONE: AnalysisResult["elements"] = [];
+
+/** What puts the requests of a card under their user actions. Empty until it is there. */
+export function useElements(campaign: CampaignBoard, card: string | null) {
+  return useQuery(elementsQuery(useBackend(), runOfMany(campaign, card))).data ?? NONE;
+}
+
+/** Loads it when the mouse reaches a card, before its stack fans out. */
+export function useElementsAhead(campaign: CampaignBoard): (card: string) => void {
+  const backend = useBackend();
+  const client = useQueryClient();
+  return (card) => {
+    const run = runOfMany(campaign, card);
+    // Whoever has no result has no groups either.
+    if (run) void client.prefetchQuery(elementsQuery(backend, run));
+  };
 }
 
 export function useCurve(run: string, choice: CurveChoice) {

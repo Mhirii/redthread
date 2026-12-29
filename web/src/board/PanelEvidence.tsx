@@ -2,6 +2,7 @@
 import { useState } from "react";
 
 import type { CurveChoice } from "../api/board";
+import type { AnalysisResult } from "../generated/analysis/AnalysisResult";
 import type { BeforeAfter } from "../generated/board/BeforeAfter";
 import { fill, LOCALE, text } from "../text/en";
 import { Bars } from "../ui/Bars";
@@ -17,7 +18,7 @@ import { useBackend } from "./backend";
 import { Clock } from "./Clock";
 import type { Detail, ErrorLook, FileLook, Neighbour } from "./detail";
 import { EvidenceFile, FileSide } from "./EvidenceFile";
-import { MOST_CARDS, worstFirst } from "./hands";
+import { inOrder } from "./hands";
 import { useNumeral } from "./numeral";
 
 const words = text.board.panel;
@@ -227,8 +228,10 @@ type Look = {
   short?: boolean | undefined;
 };
 
+const NO_ELEMENTS: AnalysisResult["elements"] = [];
+
 /** Which opening of the card led to its failures. Then all of them show. */
-type Whole = { whole?: number | null | undefined };
+type Whole = { whole?: number | null | undefined; elements?: AnalysisResult["elements"] };
 
 function Affected({ names, several, short = false }: Look & { names: readonly string[] }) {
   const { few, more } = useFew(names, short);
@@ -247,9 +250,15 @@ function Affected({ names, several, short = false }: Look & { names: readonly st
   );
 }
 
-function Failed({ failed, several, short = false, whole }: Look & Whole & Pick<Detail, "failed">) {
-  const isLong = short && failed.length > MOST_CARDS;
-  const { few, more } = useFew(isLong ? worstFirst(failed) : failed, short, Boolean(whole));
+function Failed({
+  failed,
+  several,
+  short = false,
+  whole,
+  elements = NO_ELEMENTS,
+}: Look & Whole & Pick<Detail, "failed">) {
+  const rows = short ? inOrder(failed, elements) : failed;
+  const { few, more } = useFew(rows, short, Boolean(whole));
   const skips = failed.some(({ skipped }) => skipped);
   return (
     <PanelPart part="failed" title={words.failed} repeats={several}>
@@ -320,7 +329,13 @@ function Phases({ phases, several }: Pick<Detail, "phases"> & Pick<Look, "severa
 }
 
 /** What belongs to the card itself, and is shown to the client with it. */
-export function Facts({ detail, several, short, whole }: Look & Whole & { detail: Detail }) {
+export function Facts({
+  detail,
+  several,
+  short,
+  whole,
+  elements = NO_ELEMENTS,
+}: Look & Whole & { detail: Detail }) {
   const { kind, answer, bars, failed, affected, phases, values, effort } = detail;
   const { codes, cutOff } = detail;
   return (
@@ -348,7 +363,14 @@ export function Facts({ detail, several, short, whole }: Look & Whole & { detail
         <Errors title={words.codes.later} errors={codes.later} later several={several} />
       ) : null}
       {failed.length > 0 ? (
-        <Failed key={whole} failed={failed} several={several} short={short} whole={whole} />
+        <Failed
+          key={whole}
+          failed={failed}
+          several={several}
+          short={short}
+          whole={whole}
+          elements={elements}
+        />
       ) : null}
       {values.length > 0 ? (
         <Values
@@ -367,6 +389,7 @@ type Props = {
   shown: string | null;
   /** Which opening led to all that failed. */
   whole: number | null;
+  elements: AnalysisResult["elements"];
   onShow: (file: string) => void;
   onOpen: (card: string) => void;
   /** These three are null on a board that can't be changed that way. */
@@ -407,7 +430,7 @@ export function PanelEvidence({
   onConnect,
   ...props
 }: Props) {
-  const { onFiles, edit, curves, onCurve } = props;
+  const { onFiles, edit, curves, onCurve, elements } = props;
   const { parts } = useBackend();
   const { why, bars, failed, affected, phases, values, files, neighbours } = detail;
   const { kind, settle, ruledOut, answer, effort } = detail;
@@ -435,6 +458,7 @@ export function PanelEvidence({
       <Facts
         short
         whole={whole}
+        elements={elements}
         detail={parts.change && kind === "open_question" ? { ...detail, answer: "" } : detail}
       />
       {files.length > 0 ? <Files files={files} shown={shown} onShow={onShow} edit={edit} /> : null}

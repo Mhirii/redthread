@@ -1,13 +1,14 @@
 /* The files under a card, and what failed because of it, dealt out like a hand of cards. */
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
+import type { AnalysisResult } from "../generated/analysis/AnalysisResult";
 import { fill, LOCALE, text } from "../text/en";
 import { FAN } from "../theme/sizes";
 import { FAN_WAITS } from "../theme/times";
 import type { Detail } from "./detail";
 import { EvidenceFile } from "./EvidenceFile";
 import { deal, type Hand } from "./deal";
-import { dealt, type Rest } from "./hands";
+import { dealt, type Rest, type Stand } from "./hands";
 import { cardElementId } from "./nodes";
 
 const words = text.board.fan;
@@ -21,26 +22,32 @@ function stackOf(card: string): DOMRect | null {
 }
 
 /** About how tall the card of a failed action gets. Only the browser knows it exactly. */
-function roomFor({ name, count, skipped }: Detail["failed"][number]): number {
-  const lines = Math.ceil(name.length / FAN.letters) - 1 + (count > 0 && skipped ? 1 : 0);
+function roomFor({ name, count, skipped, requests }: Stand): number {
+  const more = requests ? 1 : count > 0 && skipped ? 1 : 0;
+  const lines = Math.ceil(name.length / FAN.letters) - 1 + more;
   return FAN.short + Math.max(0, lines) * FAN.line;
 }
 
 /** How often an action failed, and how often it never ran because of that. */
-function Failed({ name, count, skipped = 0 }: Detail["failed"][number]) {
+function Failed({ name, count, skipped = 0, requests }: Stand) {
   const failures = fill(words.failure, { count: number.format(count) });
   const never = fill(words.skipped, { count: number.format(skipped) });
   const onlySkipped = count === 0 && skipped > 0;
   return (
     <>
       <span className="block font-medium wrap-anywhere">{name}</span>
+      {requests ? (
+        <span className="block text-sm text-ink-muted tabular-nums">
+          {fill(words.requests, { count: number.format(requests) })}
+        </span>
+      ) : null}
       <span className="mt-1 block text-xl text-cause tabular-nums">
         {onlySkipped ? never : failures}
       </span>
       <span className="block text-sm text-ink-muted">
         {onlySkipped ? words.because : words.failed}
       </span>
-      {skipped > 0 && !onlySkipped ? (
+      {skipped > 0 && !onlySkipped && !requests ? (
         <span className="block text-sm text-ink-muted tabular-nums">{never}</span>
       ) : null}
     </>
@@ -58,10 +65,12 @@ const More = ({ count }: { count: number }) => (
 );
 
 /** What a card leads to: its file, or the part of the opened card with the rest. */
-export type Picked = { file?: string; at?: Rest };
+export type Picked = { file?: string; at?: Rest; row?: string };
 
 type Props = {
   detail: Detail;
+  /** What puts requests under their user action. */
+  elements: AnalysisResult["elements"];
   /** The board, which the fan stays inside of. */
   bounds: () => DOMRect | undefined;
   byKey: boolean;
@@ -70,14 +79,16 @@ type Props = {
   onClosed: () => void;
 };
 
-export function Fan({ detail, bounds, byKey, onPick, onClosed }: Props) {
+export function Fan({ detail, elements, bounds, byKey, onPick, onClosed }: Props) {
   const [hand, setHand] = useState<Hand | null>(null);
   const [up, setUp] = useState<number | null>(byKey ? 0 : null);
   const [leaving, setLeaving] = useState(false);
   const [picked, setPicked] = useState<number | null>(null);
   const cards = useRef<(HTMLButtonElement | null)[]>([]);
   const { id, title } = detail;
-  const { files, failed, rest } = dealt(detail);
+  // An open fan stays as it is, also when they come later.
+  const [known] = useState(elements);
+  const { files, failed, rest } = dealt(detail, known);
   const count = files.length + failed.length + (rest ? 1 : 0);
   const tallest = Math.max(FAN.short, ...failed.map(roomFor));
   const height = files.length > 0 ? Math.max(FAN.height, tallest) : tallest;
@@ -163,7 +174,8 @@ export function Fan({ detail, bounds, byKey, onPick, onClosed }: Props) {
     })),
     ...failed.map((action) => ({
       id: action.id,
-      picked: {},
+      picked:
+        action.requests && action.rows[0] ? { at: "failed" as const, row: action.rows[0].id } : {},
       face: <Failed {...action} />,
     })),
     ...(rest ? [{ id: "rest", picked: { at: rest.at }, face: <More count={rest.count} /> }] : []),
@@ -225,6 +237,7 @@ export function Fan({ detail, bounds, byKey, onPick, onClosed }: Props) {
                   "--from-x": hand.from.x,
                   "--from-y": hand.from.y,
                   "--aside": aside,
+                  "--clear": apart > 0 ? FAN.clear : 0,
                   left: hand.left,
                   top: hand.top,
                   width: FAN.width,
@@ -241,7 +254,12 @@ export function Fan({ detail, bounds, byKey, onPick, onClosed }: Props) {
 }
 
 /** Opens a stack that the mouse rests on, and never while something is held. */
-export function useStackHover(onRest: (card: string) => void) {
+export function useStackHover(
+  onRest: (card: string) => void,
+  /** The mouse came to a card, which its stack is on. */
+  onReach: (card: string) => void,
+) {
+  const reached = useRef<string | undefined>(undefined);
   const waiting = useRef<{ card: string; timer: ReturnType<typeof setTimeout> } | null>(null);
   const stop = () => {
     clearTimeout(waiting.current?.timer);
@@ -258,6 +276,12 @@ export function useStackHover(onRest: (card: string) => void) {
       const { target, pointerType, buttons } = event;
       if (pointerType !== "mouse") return;
       const stack = target instanceof Element ? target.closest(".stack") : null;
+      const near =
+        target instanceof Element
+          ? target.closest<HTMLElement>("[data-card]")?.dataset["card"]
+          : undefined;
+      if (near && near !== reached.current) onReach(near);
+      reached.current = near;
       const card =
         buttons === 0 ? stack?.closest<HTMLElement>("[data-card]")?.dataset["card"] : undefined;
       if (waiting.current?.card === card) return;
