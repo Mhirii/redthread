@@ -11,6 +11,7 @@ use crate::names::Names;
 use crate::numbers::Clock;
 use crate::results::results;
 use crate::summary::{how_we_tested, summary};
+use crate::verdict::Verdict;
 use crate::words::fill;
 use crate::{Report, Sight, Words};
 
@@ -65,6 +66,11 @@ impl ReportRun {
         let number = self.number.to_string();
         let unnamed = || fill(&words.runs.unnamed, &[("number", &number)]);
         self.name.clone().unwrap_or_else(unnamed)
+    }
+
+    /// Its results say nothing about the application, by its log or by what failed.
+    pub(crate) fn is_spoiled(&self) -> bool {
+        self.load_generator_decides || self.result.own_failures_decide
     }
 
     /// `None` when nothing ran.
@@ -130,8 +136,11 @@ pub struct RunFacts {
     pub window: Option<TimeWindow>,
     /// The most at one time. 0 when the results don't say.
     pub users: u64,
-    /// How many requests and user actions broke a limit. `None` without limits.
+    /// How many requests and user actions broke a limit. `None` without limits, and when it can't
+    /// be judged.
     pub over: Option<usize>,
+    /// There are limits, but nobody can say whether they were met.
+    pub cannot_be_judged: bool,
     /// Not in any number, because a confirmed card says so.
     pub left_out: Vec<TimeWindow>,
     pub lines: Vec<RunLines>,
@@ -146,8 +155,10 @@ pub struct RunLines {
 }
 
 impl RunFacts {
-    pub fn of(run: &ReportRun, words: &Words) -> Self {
+    pub fn of(run: &ReportRun, facts: &Facts, words: &Words) -> Self {
+        let cannot_be_judged = Verdict::of(run, facts).cannot_be_judged();
         let judged = run.result.judged.as_ref();
+        let judged = judged.filter(|_| !cannot_be_judged);
         let over = judged.map(|it| {
             let broken = it.verdicts.verdicts.iter();
             let broken = broken.filter(|it| it.run.outcome == Outcome::Broken);
@@ -163,6 +174,7 @@ impl RunFacts {
             window: run.window(),
             users: run.users(),
             over,
+            cannot_be_judged,
             left_out: run.result.left_out.clone(),
             lines: lines.collect(),
         }

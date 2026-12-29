@@ -3,15 +3,16 @@
 use std::collections::BTreeSet;
 
 use redthread_core::{
-    Amount, AnalysisResult, Began, Difference, Figures, Incident, Limit, Measure, Millis, NoteKind,
-    Outcome, Percentile, Ratio, ReportVersion, SampleKind, SampleOf, Scenario, ScenarioRow, Sign,
-    Signal, TimeWindow, Totals,
+    Amount, AnalysisResult, Began, Breaks, Course, Difference, Figures, Incident, Limit, Measure,
+    Millis, NoteKind, Outcome, Percentile, Ratio, ReportVersion, SampleKind, SampleOf, Scenario,
+    ScenarioRow, Sign, Signal, TimeWindow, Totals, Trouble,
 };
 
 use crate::facts::{Facts, ReportRun};
 use crate::names::Names;
 use crate::numbers::{Clock, beside, count, metric, percent, seconds};
 use crate::summary::MOST_NAMES;
+use crate::verdict::Verdict;
 use crate::words::{Words, fill};
 use crate::{About, Cell, Column, Place, Section, Sentence, Table};
 
@@ -44,13 +45,15 @@ impl Scope<'_> {
 
 struct Writer<'a> {
     run: &'a ReportRun,
+    verdict: Verdict,
     result: &'a AnalysisResult,
     names: Names<'a>,
     baseline: Option<String>,
+    is_client: bool,
     /// A client gets a row for each user action, and none for the requests inside.
     only_actions: bool,
-    /// A client gets the code of a failure without its message.
-    with_messages: bool,
+    /// What has a limit of its own. The client agreed to it by name.
+    limited: BTreeSet<SampleOf>,
     clock: Clock<'a>,
     words: &'a Words,
 }
@@ -66,9 +69,11 @@ impl<'a> Writer<'a> {
         });
         Self {
             run,
+            verdict: Verdict::of(run, facts),
             result,
+            is_client: facts.sight.version == ReportVersion::Client,
+            limited: limited(result),
             only_actions: facts.sight.version == ReportVersion::Client && names.has_actions(),
-            with_messages: facts.sight.version == ReportVersion::Internal,
             names,
             baseline: baseline.map(|it| it.called(words)),
             clock: facts.clock(),
@@ -105,6 +110,8 @@ impl<'a> Writer<'a> {
         let mut sentences = Vec::new();
         if scenario.is_none() {
             sentences.extend(self.never_arrived());
+            let verdict = self.verdict.alone(self.words);
+            sentences.push(Sentence::measured(About::kind("verdict"), verdict));
         }
         sentences.extend(self.sentences(scope));
         if scenario.is_none() {
@@ -126,6 +133,84 @@ impl<'a> Writer<'a> {
     fn name(&self, of: &SampleOf) -> Option<String> {
         self.names
             .clear(of, &self.words.report.written.results.within)
+    }
+
+    /// Whether it is a request in a user action, which says nothing to a client.
+    fn is_inside(&self, of: &SampleOf) -> bool {
+        self.only_actions
+            && !self.names.is_action(of)
+            && !self.limited.contains(of)
+            && !self.names.around(of).is_empty()
+    }
+
+    /// The name for a sentence.
+    fn told(&self, of: &SampleOf) -> Option<String> {
+        if !self.is_inside(of) {
+            return self.name(of);
+        }
+        let action = self.name(self.names.around(of).first()?)?;
+        let line = &self.words.report.written.results.one_of_its;
+        Some(fill(line, &[("action", &action)]))
+    }
+
+    /// The sign that a sentence is about. For a client, that of the user action around it with the
+    /// same kind of trouble, when there is one.
+    fn subject<'b>(&self, sign: &'b Sign, signs: &'b [Sign]) -> &'b Sign {
+        if !self.is_inside(&sign.of) {
+            return sign;
+        }
+        let around = self.names.around(&sign.of).into_iter();
+        let same = |of: &SampleOf| {
+            let trouble = Trouble::of(sign.measure);
+            let mut signs = signs.iter();
+            signs.find(|it| it.of == *of && Trouble::of(it.measure) == trouble)
+        };
+        around.filter_map(same).next().unwrap_or(sign)
+    }
+
+    /// Its own limit, or that of a user action around it, for the same kind of trouble. An incident
+    /// joins what happened at the same time, so the limit of something else says nothing about it.
+    fn limit_of<'b>(&self, sign: &'b Sign, signs: &'b [Sign]) -> Option<&'b Sign> {
+        let trouble = Trouble::of(sign.measure);
+        let around = self.names.around(&sign.of);
+        let mut covering = [&sign.of].into_iter().chain(around);
+        covering.find_map(|of| {
+            let mut signs = signs.iter();
+            signs.find(|it| {
+                let is_limit = matches!(it.measure, Measure::Limit(_));
+                is_limit && it.of == *of && Trouble::of(it.measure) == trouble
+            })
+        })
+    }
+
+    /// A slow moment that is far below every limit, and that ended.
+    fn is_short_moment(&self, incident: &Incident) -> bool {
+        let is_slow = |it: &&Sign| Trouble::of(it.measure) == Trouble::Slow;
+        let is_about_times = incident.signal == Signal::Latency;
+        let mut slow = incident.signs.iter().filter(is_slow).peekable();
+        is_about_times
+            && incident.breaks == Breaks::Nothing
+            && incident.course != Course::Shift
+            && slow.peek().is_some()
+            && slow.all(|it| {
+                let worst = millis(it.worst);
+                let lowest = self.lowest_limit(&it.of);
+                worst.zip(lowest).is_some_and(|(it, most)| it * 2 <= most)
+            })
+    }
+
+    /// The lowest one for a time that covers it.
+    fn lowest_limit(&self, of: &SampleOf) -> Option<u128> {
+        let around = self.names.around(of);
+        let covering: Vec<&SampleOf> = [of].into_iter().chain(around).collect();
+        let judged = self.result.judged.iter();
+        let verdicts = judged.flat_map(|it| &it.verdicts.verdicts);
+        let covering = verdicts.filter(|it| covering.contains(&&SampleOf::Element(it.element)));
+        let times = covering.filter_map(|it| match it.limit {
+            Limit::Average(most) | Limit::Percentile(_, most) => Some(u128::from(most.0)),
+            Limit::ErrorRate(_) => None,
+        });
+        times.min()
     }
 
     fn list(&self, names: &[String]) -> String {
@@ -172,7 +257,10 @@ impl<'a> Writer<'a> {
             if note.kind == NoteKind::WarmUp {
                 continue;
             }
-            let mut signs = note.signs.iter().map(|it| &it.of);
+            let mut signs = note
+                .signs
+                .iter()
+                .map(|it| &self.subject(it, &note.signs).of);
             let names = self.named(signs.clone(), scope);
             let first = signs.find(|of| scope.has(of) && self.name(of).is_some());
             let Some(first) = first else {
@@ -208,7 +296,7 @@ impl<'a> Writer<'a> {
         let mut names = Vec::new();
         for name in all
             .filter(|of| scope.has(of))
-            .filter_map(|of| self.name(of))
+            .filter_map(|of| self.told(of))
         {
             if !names.contains(&name) {
                 names.push(name);
@@ -220,17 +308,20 @@ impl<'a> Writer<'a> {
     fn incident(&self, incident: &Incident, scope: &Scope) -> Option<Vec<Sentence>> {
         let written = &self.words.report.written;
         let lines = &written.results;
+        if self.is_client && self.is_short_moment(incident) {
+            return None;
+        }
         let is_limit = |it: &&Sign| matches!(it.measure, Measure::Limit(_));
         let signs = || incident.signs.iter();
         // The worst sign gives the incident its name, and a limit says more than what is usual.
         let main = signs().find(|it| it.measure.signal() == incident.signal);
         let main = main.or(incident.signs.first())?;
-        let sign = signs().filter(is_limit).find(|it| it.of == main.of);
-        let sign = sign.or_else(|| signs().find(is_limit)).unwrap_or(main);
+        let subject = self.subject(main, &incident.signs);
+        let sign = self.limit_of(subject, &incident.signs).unwrap_or(subject);
         if !scope.has(&sign.of) {
             return None;
         }
-        let request = self.name(&sign.of)?;
+        let request = self.told(&sign.of)?;
         let (value, limit) = beside(sign.worst, sign.normal, &written.amounts);
         let line = match sign.measure {
             Measure::Throughput => &lines.fell,
@@ -272,17 +363,13 @@ impl<'a> Writer<'a> {
     fn began(&self, began: &Began, told: &SampleOf) -> Option<String> {
         let lines = &self.words.report.written.results;
         let of = SampleOf::Element(began.request);
-        let request = self.name(&of)?;
+        let request = self.told(&of)?;
         let line = if of == *told {
             &lines.began_here
         } else {
             &lines.began
         };
-        let message = if self.with_messages {
-            &began.message
-        } else {
-            ""
-        };
+        let message = if !self.is_client { &began.message } else { "" };
         let code = named(&began.code, message);
         let code = code.map(|code| fill(&lines.most_often, &[("code", &code)]));
         let many = |count| usize::try_from(count).unwrap_or(usize::MAX);
@@ -328,7 +415,7 @@ impl<'a> Writer<'a> {
         let mut told = BTreeSet::new();
         let mut texts = Vec::new();
         for (percent, difference) in found {
-            let Some(name) = self.name(&difference.of) else {
+            let Some(name) = self.told(&difference.of) else {
                 continue;
             };
             if texts.len() == MOST || !told.insert(name.clone()) {
@@ -467,6 +554,18 @@ impl<'a> Writer<'a> {
         });
         self.finished(&self.words.report.how.scenario, rows.collect())
     }
+}
+
+fn limited(result: &AnalysisResult) -> BTreeSet<SampleOf> {
+    let Some(judged) = &result.judged else {
+        return BTreeSet::new();
+    };
+    let verdicts = judged.verdicts.verdicts.iter().map(|it| it.element);
+    let limited = verdicts.chain(judged.verdicts.without_samples.iter().copied());
+    let signs = judged.detected.incidents.iter().flat_map(|it| &it.signs);
+    let signs = signs.filter(|it| matches!(it.measure, Measure::Limit(_)));
+    let limited = limited.map(SampleOf::Element);
+    limited.chain(signs.map(|it| it.of.clone())).collect()
 }
 
 /// Part of an ID, so it never changes.

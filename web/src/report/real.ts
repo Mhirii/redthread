@@ -94,7 +94,7 @@ const viewOf = (
 });
 
 function runOf(run: ReportedRun, sections: readonly ReportSection[]): RunReport {
-  const { id, name, window, users: most, over } = run;
+  const { id, name, window, users: most, over, cannot_be_judged: cannotBeJudged } = run;
   const own = sections.flatMap((section): View[] => {
     const { place } = section;
     if (place.type !== "results" || place.run !== id) return [];
@@ -107,6 +107,7 @@ function runOf(run: ReportedRun, sections: readonly ReportSection[]): RunReport 
     lasts: window ? window.end - window.start : 0,
     load: most > 0 ? counted(users, most) : "",
     over,
+    cannotBeJudged,
     leftOut: null,
     gaps: run.left_out.map(({ start, end }) => ({
       from: start - (window?.start ?? 0),

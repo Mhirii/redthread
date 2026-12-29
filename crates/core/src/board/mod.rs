@@ -47,7 +47,8 @@ pub use history::{Happened, HistoryEntry, has_card, history};
 pub use hypotheses::{ClueWords, FullWords, GuessWords, HypothesisWords, hypotheses_for};
 pub use ids::*;
 pub use incidents::{
-    Findings, IncidentCard, IncidentWords, NewCards, RunFigures, cards_for_incidents,
+    Findings, IncidentCard, IncidentWords, NewCards, RunFigures, Trouble, cards_for_incidents,
+    name_in_title, without_number,
 };
 pub use item::*;
 pub use limits::*;

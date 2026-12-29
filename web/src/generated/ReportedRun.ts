@@ -11,9 +11,14 @@ window: import("./analysis/TimeWindow").TimeWindow | null,
  */
 users: number, 
 /**
- * How many requests and user actions broke a limit. `None` without limits.
+ * How many requests and user actions broke a limit. `None` without limits, and when it can't
+ * be judged.
  */
 over: number | null, 
+/**
+ * There are limits, but nobody can say whether they were met.
+ */
+cannot_be_judged: boolean, 
 /**
  * Not in any number, because a confirmed card says so.
  */

@@ -3,8 +3,11 @@
 
 mod help;
 mod leaks;
+mod noise;
 mod paragraphs;
+mod scenarios;
 mod slides;
+mod verdict;
 
 use std::path::PathBuf;
 
@@ -215,8 +218,8 @@ fn the_summary_says_how_each_run_went_and_what_changed() {
     in_order(
         summary,
         &[
-            "Login cascade: 0 of 2 user actions kept their limits and 23.08% of requests failed.",
-            "Clean run: 2 of 2 user actions kept their limits and 0% of requests failed.",
+            "Login cascade: limits not met. 2 of 2 checked actions went over a limit, and 23.08% of requests failed.",
+            "Clean run: limits met. All 2 checked actions stayed within their limits, and 0% of requests failed.",
             "From Login cascade to Clean run, failed requests fell from 23.08% to 0% and user \
              actions over a limit fell from 2 to 0.",
         ],
@@ -230,7 +233,7 @@ fn the_summary_says_how_each_run_went_and_what_changed() {
     // Without limits there is only the other half.
     runs[1].result.judged = None;
     let text = of(&runs);
-    assert!(text.contains("Clean run: 0% of requests failed."));
+    assert!(text.contains("couldn't be checked. 0% of requests failed."));
     assert!(!text.contains("over a limit fell"));
     // Nothing changed, so nothing is said.
     let same = vec![runs[0].clone(), runs[0].clone()];
@@ -291,6 +294,22 @@ fn later_failures_name_the_request_in_which_they_began() {
     slow.began = None;
     let text = tell(slow);
     assert!(!text.contains("failed too"), "{text}");
+}
+
+#[test]
+fn a_client_reads_the_user_action_in_which_later_failures_began() {
+    let desk = Desk::default();
+    let mut runs = runs(true);
+    let judged = runs[1].result.judged.as_mut().unwrap();
+    let mut slow = judged.detected.incidents[0].clone();
+    slow.signal = Signal::Latency;
+    slow.signs = vec![slowness()];
+    judged.detected.incidents = vec![slow];
+    let text = file(&desk.sight(Client, &[]), &runs, Some(&limits()), Client);
+    let began = text.lines().find(|line| line.contains("At the same time,"));
+    let began = began.unwrap_or_else(|| panic!("{text}"));
+    assert!(began.contains("(one of its requests) failed"), "{began}");
+    assert!(!began.contains("POST"), "{began}");
 }
 
 #[test]
@@ -462,7 +481,7 @@ fn the_summary_says_how_much_each_run_takes() {
         in_order(
             part(&text(&runs, version), "## Summary"),
             &[
-                "Load test: 0 of 2 user actions",
+                "Load test: limits not met. 2 of 2 checked actions",
                 "Kept its limits up to 800 users and 46 requests/s. 1 limit couldn't be checked there. At 1,000 users, Login went over.",
             ],
         );

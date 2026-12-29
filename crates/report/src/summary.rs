@@ -3,13 +3,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use redthread_core::{
-    Amount, LimitCheck, Limits, Measure, NodeId, Outcome, SampleOf, Scenario, SlaVerdict,
+    Amount, AnalysisResult, LimitCheck, Limits, Measure, NodeId, Outcome, Ratio, SampleOf,
+    Scenario, SlaVerdict,
 };
 
 use crate::facts::Facts;
 use crate::findings::{by_time, title_of};
 use crate::names::Names;
 use crate::numbers::{allowed, beside, count, limit, metric, percent};
+use crate::results::share;
 use crate::runs::each_run;
 use crate::words::{Words, fill};
 use crate::{About, Cell, Column, Place, Section, Sentence, Table};
@@ -67,7 +69,7 @@ pub(crate) struct Judged {
 }
 
 /// Whether one is further over its limit than another. Without fractions, so nothing is rounded.
-fn is_further(one: &SlaVerdict, other: &SlaVerdict) -> bool {
+pub(crate) fn is_further(one: &SlaVerdict, other: &SlaVerdict) -> bool {
     let parts = |verdict: &SlaVerdict| {
         let number = |amount| match amount {
             Amount::Time { millis } => u128::from(millis.0),
@@ -88,7 +90,7 @@ pub(crate) fn judged(facts: &Facts, words: &Words) -> Judged {
     let mut checked: BTreeSet<String> = BTreeSet::new();
     let mut names: Vec<String> = Vec::new();
     let mut furthest: Option<Broken> = None;
-    for run in facts.runs {
+    for run in facts.runs.iter().filter(|it| !it.is_spoiled()) {
         let Some(judged) = &run.result.judged else {
             continue;
         };
@@ -249,32 +251,70 @@ pub(crate) fn how_we_tested(facts: &Facts, words: &Words) -> Section {
     }
 }
 
-/// Each scenario as the newest run with it has it.
+/// Of the users of a run, for each of its named scenarios. When the script says it for none, it is
+/// measured, by the most users of each at one time. Planned and measured ones are never mixed.
+fn shares_in(result: &AnalysisResult) -> BTreeMap<&str, Ratio> {
+    let named = result.scenarios.iter();
+    let named = named.filter_map(|it| Some((it.name.as_deref()?, it)));
+    let named: Vec<(&str, &Scenario)> = named.collect();
+    let planned = named
+        .iter()
+        .filter_map(|(name, it)| Some((*name, it.share?)));
+    let planned: BTreeMap<_, _> = planned.collect();
+    if !planned.is_empty() {
+        return planned;
+    }
+    let most = |it: &Scenario| it.points.iter().filter_map(|it| it.users).max();
+    // One that never ran had no users.
+    let ran = named.iter().filter(|(_, it)| !it.rows.is_empty());
+    let users = ran.map(|(name, it)| Some((*name, most(it)?)));
+    // Without one of them, the sum is wrong.
+    let users: Option<Vec<(&str, u64)>> = users.collect();
+    let users = users.unwrap_or_default();
+    let sum: u64 = users.iter().map(|it| it.1).sum();
+    if sum == 0 {
+        return BTreeMap::new();
+    }
+    let users = users.into_iter();
+    users
+        .map(|(name, users)| (name, share(users, sum)))
+        .collect()
+}
+
+/// Each scenario as the newest run with it has it. The shares are those of one run, the newest that
+/// has some, because only they add up.
 fn scenarios(facts: &Facts, words: &Words) -> Option<Table> {
     let mut order: Vec<&str> = Vec::new();
     let mut newest: BTreeMap<&str, &Scenario> = BTreeMap::new();
-    for scenario in facts.runs.iter().flat_map(|it| &it.result.scenarios) {
-        let Some(name) = scenario.name.as_deref() else {
-            continue;
-        };
-        if newest.insert(name, scenario).is_none() {
-            order.push(name);
+    let mut shares = BTreeMap::new();
+    for run in facts.runs {
+        let own = shares_in(&run.result);
+        if !own.is_empty() {
+            shares = own;
+        }
+        for scenario in &run.result.scenarios {
+            let Some(name) = scenario.name.as_deref() else {
+                continue;
+            };
+            if newest.insert(name, scenario).is_none() {
+                order.push(name);
+            }
         }
     }
+    let has_shares = !shares.is_empty();
     let row = |name: &&str| {
         let scenario = newest.get(name)?;
         let none = || words.report.results.none.clone();
-        let share = scenario.share.map(percent).map(|it| format!("{it}%"));
-        Some(vec![
-            Cell::plain(*name),
-            Cell::plain(count(scenario.actions)),
-            Cell::plain(share.unwrap_or_else(none)),
-        ])
+        let share = shares.get(name).map(|it| format!("{}%", percent(*it)));
+        let mut row = vec![Cell::plain(*name), Cell::plain(count(scenario.actions))];
+        row.extend(has_shares.then(|| Cell::plain(share.unwrap_or_else(none))));
+        Some(row)
     };
     let rows: Vec<_> = order.iter().filter_map(row).collect();
     let how = &words.report.how;
     let names = [&how.scenario, &words.report.written.how.actions, &how.share];
-    let columns = names.into_iter().enumerate().map(|(at, name)| Column {
+    let names = names.into_iter().take(if has_shares { 3 } else { 2 });
+    let columns = names.enumerate().map(|(at, name)| Column {
         name: name.clone(),
         is_number: at > 0,
     });

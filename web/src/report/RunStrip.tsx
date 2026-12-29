@@ -6,8 +6,9 @@ import { steadyEnd } from "./steadyEnd";
 
 const words = text.report.strip;
 
-/** Without limits nothing is said about them, and with too little data nobody can tell. */
-function verdictOf(over: number | null) {
+/** Without limits nothing is said about them, and some runs can't be judged. */
+function verdictOf({ over, cannotBeJudged }: RunReport) {
+  if (cannotBeJudged) return { says: words.notJudged, icon: null, ink: "text-ink-muted" } as const;
   if (over === null) return { says: words.noLimits, icon: null, ink: "text-ink-muted" } as const;
   if (over === 0) return { says: words.none, icon: "check", ink: "text-good" } as const;
   const says = fill(words.over, { count: String(over) });
@@ -28,8 +29,9 @@ export function RunStrip({ runs }: { runs: readonly RunReport[] }) {
   return (
     // oxlint-disable-next-line jsx-a11y/no-redundant-roles -- without its dots, Safari takes it for no list
     <ul role="list" aria-label={words.label} className="run-strip border-y border-border-soft">
-      {runs.map(({ id, name, load, over }, index) => {
-        const { says, icon, ink } = verdictOf(over);
+      {runs.map((run, index) => {
+        const { id, name, load } = run;
+        const { says, icon, ink } = verdictOf(run);
         const view = whole[index];
         return (
           <li key={id} className="py-3 pr-3 text-sm">

@@ -17,10 +17,10 @@ pub const IDEA: u128 = 11;
 pub const CAUSE: u128 = 12;
 pub const FIX: u128 = 13;
 
-const LOGIN: ElementId = ElementId(101);
-const POST: ElementId = ElementId(102);
-const PAY: ElementId = ElementId(103);
-const PAY_POST: ElementId = ElementId(104);
+pub const LOGIN: ElementId = ElementId(101);
+pub const POST: ElementId = ElementId(102);
+pub const PAY: ElementId = ElementId(103);
+pub const PAY_POST: ElementId = ElementId(104);
 const RARE: ElementId = ElementId(105);
 
 pub fn words() -> Words {
@@ -277,7 +277,7 @@ fn phase(kind: PhaseKind, from: i64, to: i64) -> MeasuredPhase {
     }
 }
 
-fn verdict(element: ElementId, limit: Limit, measured: Amount, outcome: Outcome) -> SlaVerdict {
+pub fn verdict(element: ElementId, limit: Limit, measured: Amount, outcome: Outcome) -> SlaVerdict {
     SlaVerdict {
         element,
         limit,
@@ -290,7 +290,7 @@ fn verdict(element: ElementId, limit: Limit, measured: Amount, outcome: Outcome)
     }
 }
 
-fn sign(of: ElementId, measure: Measure, normal: Amount, worst: Amount) -> Sign {
+pub fn sign(of: ElementId, measure: Measure, normal: Amount, worst: Amount) -> Sign {
     Sign {
         of: SampleOf::Element(of),
         measure,

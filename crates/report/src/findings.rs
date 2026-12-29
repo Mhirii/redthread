@@ -1,12 +1,17 @@
 //! What was found and what to do about it.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-use redthread_core::{FixStatus, LinkKind, Measured, Node, NodeId, NodeKind, RunId, Timestamp};
+use redthread_core::{
+    Amount, FixStatus, Limit, LinkKind, Measure, Measured, Node, NodeId, NodeKind, Outcome, RunId,
+    SampleOf, SlaVerdict, Timestamp, name_in_title, without_number,
+};
 
 use crate::facts::Facts;
-use crate::numbers::{amount, beside};
+use crate::names::Names;
+use crate::numbers::{amount, beside, metric};
 use crate::sight::Sight;
+use crate::summary::{MOST_NAMES, is_further};
 use crate::words::{Words, fill};
 use crate::{About, Cell, Column, Place, Section, Sentence, Table};
 
@@ -54,15 +59,14 @@ pub(crate) fn by_time(sight: &Sight) -> Vec<&Node> {
 
 pub(crate) fn findings(facts: &Facts, words: &Words) -> Vec<Section> {
     let causes = by_time(facts.sight);
-    let found = causes
-        .iter()
-        .map(|cause| finding(facts.sight, cause, words));
+    let found = causes.iter().map(|cause| finding(facts, cause, words));
     let mut sections: Vec<Section> = found.collect();
     sections.extend(recommendations(facts.sight, &causes, words));
     sections
 }
 
-fn finding(sight: &Sight, cause: &Node, words: &Words) -> Section {
+fn finding(facts: &Facts, cause: &Node, words: &Words) -> Section {
+    let sight = facts.sight;
     let chain = sight.chain(cause.id);
     let symptoms = symptoms(sight, &chain);
     let mut sentences = Vec::new();
@@ -77,9 +81,14 @@ fn finding(sight: &Sight, cause: &Node, words: &Words) -> Section {
     };
     if let Some((first, others)) = symptoms.split_first() {
         let own = BTreeSet::from([first.id]);
-        say(About::card(first.id), symptom(first, words), own);
-        if !others.is_empty() {
-            let titles: Vec<String> = others.iter().map(title_of).collect();
+        say(About::card(first.id), symptom(first, words), own.clone());
+        if let Some(text) = in_scenarios(facts, first, words) {
+            say(About::kind("scenarios"), text, own);
+        }
+        let mut told = BTreeSet::from([title_of(first)]);
+        let titles = others.iter().map(title_of);
+        let titles: Vec<String> = titles.filter(|it| told.insert(it.clone())).collect();
+        if !titles.is_empty() {
             let written = &words.report.written;
             let titles = written.list.of(&titles, usize::MAX);
             let text = fill(&written.finding.others, &[("titles", &titles)]);
@@ -106,6 +115,71 @@ fn finding(sight: &Sight, cause: &Node, words: &Words) -> Section {
         sentences,
         tables: Vec::new(),
     }
+}
+
+/// In which scenarios the user action that a card is called after was over its limit.
+fn in_scenarios(facts: &Facts, card: &Node, words: &Words) -> Option<String> {
+    let NodeKind::Symptom {
+        run,
+        affected,
+        measured: Some(measured),
+        ..
+    } = &card.content.kind
+    else {
+        return None;
+    };
+    let result = &facts.runs.iter().find(|it| it.id == *run)?.result;
+    let names = Names::of(result);
+    // The scripts of many number the same user action for each scenario.
+    let named = affected.iter().filter(|name| {
+        let title = name_in_title(name);
+        card.content.title.contains(&title) && names.has_action(name)
+    });
+    let action = without_number(named.max_by_key(|it| without_number(it).len())?);
+    let is_time = matches!(measured.value, Amount::Time { .. });
+    let mut scenario_of: BTreeMap<&SampleOf, &str> = BTreeMap::new();
+    for scenario in &result.scenarios {
+        if let Some(name) = &scenario.name {
+            scenario_of.extend(scenario.rows.iter().map(|it| (&it.of, name.as_str())));
+        }
+    }
+    let over = result.judged.iter().flat_map(|it| &it.verdicts.verdicts);
+    let over = over.filter_map(|it| {
+        let of = SampleOf::Element(it.element);
+        let is_same = it.run.outcome == Outcome::Broken
+            && matches!(it.limit, Limit::ErrorRate(_)) != is_time
+            && names.is_action(&of)
+            && names
+                .short(&of)
+                .is_some_and(|it| without_number(&it) == action);
+        is_same.then_some((*scenario_of.get(&of)?, it))
+    });
+    let mut over: Vec<(&str, &SlaVerdict)> = over.collect();
+    // The furthest over comes first.
+    over.sort_by(|(_, one), (_, other)| is_further(other, one).cmp(&is_further(one, other)));
+    let written = &words.report.written;
+    let metric_of = |it: &SlaVerdict| metric(Measure::Limit(it.limit), &written.metrics);
+    let scenarios_of = |metric: &str| {
+        let same = over.iter().filter(|(_, it)| metric_of(it) == metric);
+        same.map(|(scenario, _)| *scenario).collect::<BTreeSet<_>>()
+    };
+    let mut metrics = over.iter().map(|(_, it)| metric_of(it));
+    let metric = metrics.find(|it| scenarios_of(it).len() > 1)?;
+    let mut told = BTreeSet::new();
+    over.retain(|(scenario, it)| metric_of(it) == metric && told.insert(*scenario));
+    let scenarios = over.iter().map(|(scenario, it)| {
+        let value = amount(it.run.measured, &written.amounts);
+        format!("{scenario} {value}")
+    });
+    let scenarios: Vec<String> = scenarios.collect();
+    let count = scenarios.len().to_string();
+    let values = [
+        ("metric", metric.as_str()),
+        ("action", action),
+        ("count", &count),
+        ("scenarios", &written.list.of(&scenarios, MOST_NAMES)),
+    ];
+    Some(fill(&written.finding.scenarios, &values))
 }
 
 /// Its value and its limit, or else its text.

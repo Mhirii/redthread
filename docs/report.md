@@ -24,10 +24,10 @@ Markdown is the single source.
 
 Written from the board, section by section:
 
-1. **Summary**, with the verdict against the SLAs, one line for each run and how much it takes ([pipeline.md](pipeline.md)), and what changed from each run to the next
+1. **Summary**, with the verdict against the SLAs, a verdict in words for each run and how much it takes ([pipeline.md](pipeline.md)), and what changed from each run to the next
 2. **How we tested:** runs, load model, environment
 3. **Results**, per run and per scenario, compared with the baseline
-4. **Findings**, one per confirmed cause, from symptom to root cause
+4. **Findings**, one per confirmed cause, from symptom to root cause. When the user action that the first symptom is called after was over its limit in several scenarios, a sentence names them with their values, also when each scenario numbers it differently
 5. **Recommendations**, linked to the root causes they fix
 
 How each part looks and behaves is under "Report" in [HANDOFF.md](../design/HANDOFF.md#report).
@@ -38,6 +38,14 @@ How each part looks and behaves is under "Report" in [HANDOFF.md](../design/HAND
 - If a limit is broken and no cause is confirmed, the report gives the number and the limit, and says nothing about why. The editor sees these listed as "Limits without a cause".
 - An assumption behind an unanswered question is shown to the editor next to the report, never in it.
 
+**The verdict of a run**
+
+- It says whether the limits were met, how many of the checked user actions went over one, and the share of failed requests. The verdict alone stands again under "Results" and below the chart on its slide.
+- "Not met over the whole test" is for a run that kept its limits at its highest load, such as one with a slow ramp-up. "Met over the whole test, but not at every load" is the other way round. "As far as they could be checked" is for one with too few samples somewhere, or with steps that never ran.
+- A run whose load generator had problems can't be judged. Then nothing else in the summary speaks about its limits.
+- A load test handled its load only when it met all its limits at the highest load that was held, and when its failures were checked or there were none. It didn't when a load is known at which they broke. Other kinds of runs say nothing about it, but a baseline that broke its limits says that.
+- It never says "ready", "passed" or "failed", because whether that is enough is for a person to say.
+
 **Results**
 
 - Pick a run and a scenario. The chart comes first (users, response time, hits, errors), then what stands out, then the table with broken limits in red.
@@ -45,6 +53,10 @@ How each part looks and behaves is under "Report" in [HANDOFF.md](../design/HAND
 - The client's tables have user actions only, or requests when a run has no user actions. Ours have both.
 - A sentence about a time gives the time and no phase.
 - How many requests failed later is only said together with the request in which most of that began, how often it failed itself, and with which code. When no request is behind more than half of it, nothing is said.
+- A sentence about an incident takes a limit only from its worst sign, or from the user action around it, and only for the same kind of trouble. What else went wrong at that time says nothing about it.
+- The client's version doesn't name a request inside a user action, unless it has a limit of its own. It names the user action when that had the same trouble, and otherwise says "Submit order (one of its requests)".
+- It also leaves out slow moments that ended, broke no limit and stayed at half of the lowest limit or below.
+- The share of users of a scenario is what the script says. Without that, it is measured, from the most users of each at one time. Without either, the column isn't there. With several runs, all shares are those of the newest, because those of different runs don't add up.
 - Failures of the load generator itself come first in the results of their run, in both versions and in the same words: how many, and that they never reached the server.
 - Time left out of the numbers is shaded, and the report says so. Only time that a confirmed card marks as invalid can be left out, never ramp-up. It is left out in whole buckets of 10 s, and cut where it reaches into the ramp-up. This is the only exception to "Nothing is excluded" in [pipeline.md](pipeline.md).
 
@@ -52,7 +64,7 @@ How each part looks and behaves is under "Report" in [HANDOFF.md](../design/HAND
 
 - The page of a campaign's report has both versions, and is for people who can edit. In the client's, a dashed line names each finding and recommendation that the client doesn't see. Publishing one happens on the board, and an update then brings it in. A sentence that only a person can write, such as what was tested on, asks for it there and stays out of the file until then. The board leads there with "Write report", and with "Report" once it is written.
 - The page also has up to three numbers under its title, and for each run and scenario its chart and the table of the file. They are of the runs that the report covers, and always as they are now.
-- On screen the report starts with its verdict in large letters, and a strip with every run: its users and response times as a small chart, and how many are over a limit. A run without limits says "No limits". The strip isn't in the file.
+- On screen the report starts with its verdict in large letters, and a strip with every run: its users and response times as a small chart, and how many are over a limit. A run without limits says "No limits", and one that can't be judged says so. The strip isn't in the file.
 - What the report leaves out and whether it is up to date stands under the outline. The evidence opens beside the text, which keeps its place. In a narrow window, all of it stands below the text.
 - After "Write it", the parts appear one after the other, once. Any key or click shows all of them.
 - On screen, each sentence shows the cards it rests on, and pressing one opens the evidence beside the text. The client version and exports show none.

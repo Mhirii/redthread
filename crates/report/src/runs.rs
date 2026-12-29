@@ -9,6 +9,7 @@ use crate::facts::{Facts, ReportRun};
 use crate::names::Names;
 use crate::numbers::{amount, beside, count};
 use crate::results::share;
+use crate::verdict::Verdict;
 use crate::words::{Direction, Words, fill};
 use crate::{About, Sentence};
 
@@ -21,7 +22,9 @@ struct Checked {
 
 struct Went<'a> {
     run: &'a ReportRun,
+    verdict: Verdict,
     failed: Option<Ratio>,
+    /// `None` too when the load generator had problems. Then it says nothing about the application.
     checked: Option<Checked>,
     users: u64,
 }
@@ -62,12 +65,11 @@ pub(crate) fn each_run(facts: &Facts, words: &Words) -> Vec<Sentence> {
     let all = facts.runs.iter().map(|run| Went {
         run,
         failed: failed(run),
-        checked: checked(run, words),
+        verdict: Verdict::of(run, facts),
+        checked: checked(run, words).filter(|_| !run.is_spoiled()),
         users: run.users(),
     });
-    let all: Vec<Went> = all
-        .filter(|it| it.failed.is_some() || it.checked.is_some())
-        .collect();
+    let all: Vec<Went> = all.filter(|it| !it.run.result.figures.is_empty()).collect();
     let went = all
         .iter()
         .flat_map(|it| [Some(it.sentence(words)), capacity(it.run, words)]);
@@ -84,27 +86,36 @@ impl Went<'_> {
     fn sentence(&self, words: &Words) -> Sentence {
         let written = &words.report.written;
         let lines = &written.runs;
-        let mut parts = Vec::new();
-        if let Some(checked) = &self.checked {
-            let line = if checked.are_actions {
-                &lines.kept
-            } else {
-                &lines.kept_requests
-            };
-            let kept = (checked.all - checked.broken).to_string();
-            let all = checked.all.to_string();
-            let values = [("kept", kept.as_str()), ("count", &all)];
-            parts.push(fill(line.of(checked.all), &values));
-        }
-        if let Some(ratio) = self.failed {
+        let failed = self.failed.map(|ratio| {
             let failed = amount(Amount::Share { ratio }, &written.amounts);
-            parts.push(fill(&lines.failed, &[("failed", &failed)]));
+            fill(&lines.failed, &[("failed", &failed)])
+        });
+        let checked = self.checked.as_ref().map(|it| {
+            let line = match (it.are_actions, it.broken) {
+                (true, 0) => &lines.kept,
+                (true, _) => &lines.broke,
+                (false, 0) => &lines.kept_requests,
+                (false, _) => &lines.broke_requests,
+            };
+            let (broken, all) = (it.broken.to_string(), it.all.to_string());
+            fill(line.of(it.all), &[("broken", &broken), ("count", &all)])
+        });
+        let parts: Vec<String> = checked.into_iter().chain(failed).collect();
+        let verdict = self.verdict.words(words);
+        let mut says = vec![fill(
+            &lines.went,
+            &[("run", &self.run.called(words)), ("verdict", verdict)],
+        )];
+        match parts.as_slice() {
+            [] => {}
+            [one] => says.push(format!("{one}.")),
+            [first, second, ..] => {
+                says.push(fill(&lines.both, &[("first", first), ("second", second)]));
+            }
         }
-        let what = written.list.of(&parts, usize::MAX);
-        let values = [("run", self.run.called(words)), ("what", what)];
-        let values = values.each_ref().map(|(name, it)| (*name, it.as_str()));
+        says.extend(self.verdict.means(self.run, words));
         let about = About::kind("went").with(self.run.id);
-        Sentence::measured(about, fill(&lines.went, &values))
+        Sentence::measured(about, says.join(" "))
     }
 }
 
