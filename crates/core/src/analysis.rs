@@ -689,6 +689,9 @@ pub struct Sign {
     /// Whether the worst is that of a whole level, and not of a minute in it. Only for limits.
     #[serde(default)]
     pub whole_level: bool,
+    /// Whether the limit is broken in nearly all of the test. Then its window is the whole run.
+    #[serde(default)]
+    pub whole_test: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -852,6 +855,22 @@ pub struct AgainstBaseline {
     /// usually differ by more. `None` when the baseline is too short to say it.
     #[serde(default)]
     pub noise: Option<u32>,
+    /// Set when the runs differ as a whole. Then there is no noise to speak of.
+    #[serde(default)]
+    pub as_a_whole: Option<AsAWhole>,
+}
+
+/// How the requests of two runs that differ as a whole moved.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum AsAWhole {
+    /// Nearly all of them.
+    Faster,
+    /// Nearly all of them.
+    Slower,
+    /// A typical one moved far, but not all in the same direction.
+    Mixed,
 }
 
 impl AgainstBaseline {

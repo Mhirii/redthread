@@ -44,6 +44,8 @@ type Props = {
 /** What got better or worse since the baseline. The server decides what is a difference. */
 export function AgainstBaseline({ result, compared, baseline }: Props) {
   const { compared: enough, elements, phases: enoughIn, differences, noise } = compared.comparison;
+  // Results that an older version stored don't have it.
+  const whole = compared.comparison.as_a_whole ?? null;
   const nameOf = namesIn(result);
   // Two climbs only differ by their users.
   const phases = phaseNames(result.phases).map(({ long }) => long);
@@ -69,6 +71,7 @@ export function AgainstBaseline({ result, compared, baseline }: Props) {
           {fill(words.leftOut, { phases: leftOut.join("; ") })}
         </p>
       ) : null}
+      {whole ? <p>{words.asAWhole[whole]}</p> : null}
       {enough > 0 && typeof noise === "number" ? (
         <p className="text-sm text-ink-muted">{fill(words.noise, { percent: amount(noise) })}</p>
       ) : null}

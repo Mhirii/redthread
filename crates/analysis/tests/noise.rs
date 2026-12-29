@@ -1,6 +1,6 @@
 //! How far a request moves on its own, within the baseline.
 
-use redthread_core::AgainstBaseline;
+use redthread_core::{AgainstBaseline, AsAWhole};
 use redthread_testgen::{Scenario, generate};
 
 use crate::incidents::{NO_LIMIT, found, results, script};
@@ -59,6 +59,35 @@ async fn a_short_level_says_nothing() {
     assert_eq!(comparison.noise, None);
     let mut alone = comparison.differences.iter().map(|one| one.moved_alone);
     assert!(alone.all(|one| one.is_none()));
+}
+
+#[tokio::test]
+async fn runs_that_differ_as_a_whole_have_no_noise() {
+    // The baseline moves a lot on its own, by more than what follows.
+    let run = async |elapsed: &dyn Fn(usize, i64) -> i64| {
+        let results = results(4, 900, 60, |request, _, second| {
+            (elapsed(request, second), true)
+        });
+        found(script(4).as_bytes(), results.as_bytes(), NO_LIMIT).await
+    };
+    let restless = |_, second| if second < 600 { 1_000 } else { 9_000 };
+    let baseline = run(&restless).await;
+    let same = run(&restless).await.summary.against(&baseline.summary);
+    assert!(same.noise.is_some_and(|noise| noise >= 700));
+    assert_eq!(same.as_a_whole, None);
+
+    let against = async |elapsed: &dyn Fn(usize, i64) -> i64| {
+        let comparison = run(elapsed).await.summary.against(&baseline.summary);
+        assert_eq!(comparison.noise, None);
+        let mut alone = comparison.differences.iter().map(|one| one.moved_alone);
+        assert!(alone.all(|one| one.is_none()));
+        assert!(!comparison.differences.is_empty());
+        comparison.as_a_whole
+    };
+    assert_eq!(against(&|_, _| 300).await, Some(AsAWhole::Faster));
+    assert_eq!(against(&|_, _| 3_000).await, Some(AsAWhole::Slower));
+    let mixed = |request, _| if request < 2 { 300 } else { 3_000 };
+    assert_eq!(against(&mixed).await, Some(AsAWhole::Mixed));
 }
 
 #[tokio::test]

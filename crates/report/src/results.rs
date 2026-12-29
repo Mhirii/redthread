@@ -220,7 +220,11 @@ impl<'a> Writer<'a> {
             Measure::Throughput => &lines.fell,
             _ => &lines.reached,
         };
-        let when = self.when(sign.window);
+        let when = if sign.whole_test {
+            lines.whole_test.clone()
+        } else {
+            self.when(sign.window)
+        };
         let metric = metric(sign.measure, &written.metrics);
         let values = [
             ("when", when.as_str()),

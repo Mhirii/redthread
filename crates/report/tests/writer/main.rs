@@ -100,6 +100,24 @@ fn a_confirmed_chain_is_one_finding_until_its_cause_is_open_again() {
 }
 
 #[test]
+fn a_limit_broken_during_the_whole_test_has_no_time() {
+    let mut desk = login_cascade();
+    desk.act(vec![confirm(false)]).unwrap();
+    let mut runs = runs(true);
+    for run in &mut runs {
+        let judged = run.result.judged.as_mut().unwrap();
+        for incident in &mut judged.detected.incidents {
+            for sign in &mut incident.signs {
+                sign.whole_test = true;
+            }
+        }
+    }
+    let text = file(&desk.sight(Client, &CHAIN), &runs, Some(&limits()), Client);
+    let line = "During the whole test, the error rate of POST /api/session reached 40%.";
+    assert!(text.contains(line), "{text}");
+}
+
+#[test]
 fn a_client_gets_from_the_symptom_to_the_cause_across_an_internal_step() {
     let mut desk = login_cascade();
     for id in [SYMPTOM, CAUSE] {

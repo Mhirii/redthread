@@ -182,6 +182,7 @@ export const comparedResult: AnalysisResult = {
             normal: { type: "time", millis: 300 },
             worst: { type: "time", millis: 900 },
             whole_level: false,
+            whole_test: false,
           })),
         },
       ],
@@ -194,6 +195,7 @@ export const comparedResult: AnalysisResult = {
         users: 800,
         baseline_users: 400,
         noise: 6,
+        as_a_whole: null,
         compared: 3,
         elements: 5,
         phases: [1, 3],
@@ -284,6 +286,7 @@ export const wrongResult: AnalysisResult = {
               normal: { type: "share", ratio: 10_000 },
               worst: { type: "share", ratio: 240_000 },
               whole_level: false,
+              whole_test: false,
             },
           ],
           codes: [
@@ -309,6 +312,7 @@ export const wrongResult: AnalysisResult = {
                   ? { type: "per_second" as const, thousandths: 300 }
                   : { type: "time" as const, millis: 4_000 },
               whole_level: false,
+              whole_test: false,
             })),
           }),
         ),

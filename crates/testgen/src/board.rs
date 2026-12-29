@@ -298,6 +298,7 @@ impl Writer {
                 .map(|window| ObservedTime {
                     window,
                     source: TimeSource::Data,
+                    whole_test: false,
                 }),
             measured: Some(measured),
             consequences,

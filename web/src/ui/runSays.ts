@@ -45,10 +45,14 @@ export function runSays(result: AnalysisResult | null, state: RunAnalysis["state
   const { incidents } = detected;
   const nameOf = namesIn(result);
   const lookAt = incidents.length > 0 ? ` ${counted(words.look, incidents.length)}` : "";
-  const over = verdicts.verdicts.filter(
-    ({ run, phases }) =>
-      run.outcome === "broken" || phases.some((check) => check?.outcome === "broken"),
-  );
+  // As the figure below it counts. A phase alone only matters when the whole run keeps all limits.
+  const overall = verdicts.verdicts.filter(({ run }) => run.outcome === "broken");
+  const over =
+    overall.length > 0
+      ? overall
+      : verdicts.verdicts.filter(({ phases }) =>
+          phases.some((check) => check?.outcome === "broken"),
+        );
   if (over.length === 0) {
     if (overOf(result.judged).all === 0) return words.nothingChecked + lookAt;
     const isPartial =
@@ -59,14 +63,15 @@ export function runSays(result: AnalysisResult | null, state: RunAnalysis["state
   }
   const elements = [...new Set(over.map(({ element }) => element))];
   const inIncident = elements.filter((element) => incidents.some((one) => breaks(one, element)));
-  const named = inIncident.length > 0 ? inIncident : elements;
+  const named = [...new Set([...inIncident, ...elements])];
   const names = listed(named.map((element) => shortName(nameOf({ element }))));
   const isOne = named.length === 1;
-  if (inIncident.length > 0) {
-    // Something else can have begun the incident.
-    const own = incidents
-      .flatMap(({ signs }) => signs)
-      .filter((sign) => inIncident.some((element) => isLimitOf(sign, element)));
+  // Something else can have begun the incident.
+  const own = incidents
+    .flatMap(({ signs }) => signs)
+    .filter((sign) => inIncident.some((element) => isLimitOf(sign, element)));
+  // The time is only that of all of them when each has one.
+  if (inIncident.length === elements.length && !own.some((sign) => sign.whole_test)) {
     const begins = Math.min(...own.map(({ window }) => window.start));
     const users = usersAt(result, begins);
     const time = hour(begins);
@@ -74,7 +79,7 @@ export function runSays(result: AnalysisResult | null, state: RunAnalysis["state
       ? fill(isOne ? words.breaks : words.break, { names, time })
       : fill(isOne ? words.breaksAt : words.breakAt, { names, time, users: amount(users) });
   }
-  if (over.some(({ run }) => run.outcome === "broken")) {
+  if (overall.length > 0) {
     return fill(isOne ? words.isOver : words.areOver, { names });
   }
   const phases = phaseNames(result.phases);

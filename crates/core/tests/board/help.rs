@@ -95,6 +95,7 @@ pub fn time(source: TimeSource) -> Option<ObservedTime> {
     Some(ObservedTime {
         window: window(1, 2),
         source,
+        whole_test: false,
     })
 }
 

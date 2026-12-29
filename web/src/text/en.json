@@ -319,8 +319,8 @@
         "one": "None over, 1 can't be judged",
         "many": "None over, {count} can't be judged"
       },
-      "inPhase": "Over a limit in one phase",
-      "isOverInPhase": "over in one phase",
+      "inPhase": { "one": "Over a limit in one phase", "many": "Over a limit in {count} phases" },
+      "isOverInPhase": { "one": "over in one phase", "many": "over in {count} phases" },
       "whichScript": "Which script did it run?",
       "noLimits": "No limits yet",
       "noScript": "No limits checked, no script",
@@ -594,6 +594,11 @@
       "errors": "{now} errors without consequences, {before} in the baseline",
       "median": "Median {now}, {before} in the baseline",
       "noise": "Within the baseline alone, a typical request moved by {percent}%. Smaller differences mean nothing, and two whole runs usually differ by more.",
+      "asAWhole": {
+        "faster": "Almost every request got faster, so the runs differ as a whole.",
+        "slower": "Almost every request got slower, so the runs differ as a whole.",
+        "mixed": "A typical request changed by more than 20%, so the runs differ as a whole."
+      },
       "mayNotBeReal": "May not be real: it moved by {percent}% within the baseline.",
       "slower": "Slower",
       "faster": "Faster",
@@ -722,6 +727,7 @@
       "title": "What went wrong",
       "none": "Nothing was found.",
       "when": "{start} to {end}, {phases}.",
+      "wholeTest": "During the whole test.",
       "code": "{count} times {code}.",
       "after": {
         "one": "1 more failed because of it.",
@@ -938,6 +944,7 @@
       },
       "results": {
         "when": "From {start} to {end}",
+        "wholeTest": "During the whole test",
         "reached": "{when}, {metric} of {request} reached {value}.",
         "fell": "{when}, {metric} of {request} fell to {value}.",
         "allowed": "{limit} is allowed.",
@@ -1798,6 +1805,7 @@
       "type": "card",
       "answer": "Answer: {answer}",
       "noTime": "no time",
+      "wholeTest": "whole test",
       "beforeRun": "Before {run}",
       "afterRun": "After {run}",
       "for": "{count} for",

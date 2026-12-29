@@ -5,6 +5,7 @@ import type { AnalysisResult } from "../generated/analysis/AnalysisResult";
 import type { SlaVerdict } from "../generated/analysis/SlaVerdict";
 import { barsOf } from "./Incidents";
 import { incidentsOf } from "./incident";
+import { overOf } from "./readResult";
 import { runSays as saysWith } from "./runSays";
 
 const runSays = (result: AnalysisResult | null) => saysWith(result, "read");
@@ -41,6 +42,41 @@ test("a limit broken in an incident says since when, and at how many users", () 
   const points = (main?.points ?? []).map(({ at, p90 }) => ({ at, p90, users: null }));
   const unknown = { ...wrongResult, main: main && { ...main, points } };
   expect(runSays(unknown)).toBe("Pay breaks its limits from 14:11.");
+});
+
+test("the headline has as many as the figure below it, and only a time that all of them have", () => {
+  const alsoBroken = withVerdicts(wrongResult, (one) => ({
+    ...one,
+    run: { ...one.run, outcome: "broken" },
+  }));
+  expect(overOf(judgedOf(alsoBroken)).over).toBe(2);
+  expect(runSays(alsoBroken)).toBe("Pay and Report are over their limits, over the whole run.");
+  // What is only over in a phase is no part of either.
+  const inPhase = withVerdicts(wrongResult, (one) =>
+    one.element === "report"
+      ? {
+          ...one,
+          run: { ...one.run, outcome: "kept" },
+          phases: [{ ...one.run, outcome: "broken" }],
+        }
+      : one,
+  );
+  expect(overOf(judgedOf(inPhase)).over).toBe(1);
+  expect(runSays(inPhase)).toBe("Pay breaks its limits from 14:11, at 800 users.");
+});
+
+test("a limit broken during the whole test has no time", () => {
+  const judged = judgedOf(wrongResult);
+  const incidents = judged.detected.incidents.map((one) => ({
+    ...one,
+    signs: one.signs.map((sign) => ({ ...sign, whole_test: true })),
+  }));
+  const detected = { ...judged.detected, incidents };
+  const always = { ...wrongResult, judged: { ...judged, detected } };
+  expect(runSays(always)).toBe("Pay is over its limit, over the whole run.");
+  expect(incidentsOf(always)[0]?.detail).toBe(
+    "During the whole test. 220 times 503 Service Unavailable. 60 more failed because of it.",
+  );
 });
 
 test("a limit broken without an incident is over it in the whole run, or in a phase", () => {

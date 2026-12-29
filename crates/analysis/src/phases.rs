@@ -160,7 +160,23 @@ impl Users {
                 start += 1;
             }
         }
-        self.without_slow_climbs(&levels)
+        self.without_the_end(self.without_slow_climbs(&levels))
+    }
+
+    /// When users leave one after the other, the end looks like short levels with fewer and fewer.
+    /// After the level with the most users, only one that lasts a tenth as long counts.
+    fn without_the_end(&self, mut levels: Vec<Range<usize>>) -> Vec<Range<usize>> {
+        let most = |level: &Range<usize>| self.counts[level.clone()].iter().max().copied();
+        let Some(highest) = levels.iter().max_by_key(|level| most(level)).cloned() else {
+            return levels;
+        };
+        while let Some(last) = levels.last()
+            && most(last) < most(&highest)
+            && last.len() * 10 < highest.len()
+        {
+            levels.pop();
+        }
+        levels
     }
 
     /// When few users are added per minute, a climb looks like many small levels. Only the last of

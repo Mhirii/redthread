@@ -16,8 +16,8 @@ use crate::figures::nearest_rank;
 use crate::limits::{
     EDGE, ERROR_POINTS, ERROR_TIMES, ERRORS, EXPLAINED, FAILING, FAILURES, HIGH, HIGH_SAMPLES,
     HIGH_TIMES, IN_A_ROW, MEDIAN, MEDIAN_SAMPLES, MEDIAN_TIMES, MORE_USERS, NAMED, SHARED,
-    SLA_SAMPLES, SLA_WINDOW, SLOWER, SPIKE, THROUGHPUT, TIMEOUT, TIMEOUT_FAILURES, TIMEOUT_SHARE,
-    TIMEOUT_SPREAD, WIDTHS, WINDOW,
+    SLA_SAMPLES, SLA_WINDOW, SLOWER, SPIKE, TEST_LEAST, TEST_OVER, TEST_WINDOWS, THROUGHPUT,
+    TIMEOUT, TIMEOUT_FAILURES, TIMEOUT_SHARE, TIMEOUT_SPREAD, WIDTHS, WINDOW,
 };
 use crate::run::BUCKET;
 use crate::series::{Bucket, Grid, Series, Times, is_level};
@@ -57,6 +57,7 @@ impl Run {
             begins_with,
             found: Vec::new(),
             whole_levels: Vec::new(),
+            whole_tests: Vec::new(),
             verdicts,
             phases,
             span,
@@ -234,6 +235,8 @@ struct Finder<'a> {
     found: Vec<Found>,
     /// Limits that are broken over a level, with its number among the levels.
     whole_levels: Vec<(usize, Found)>,
+    /// Limits that are broken in nearly all of the test.
+    whole_tests: Vec<(ElementId, Limit)>,
     verdicts: &'a SlaVerdicts,
     codes: Codes,
 }
@@ -639,7 +642,7 @@ impl Finder<'_> {
 
     fn slas(&mut self, series: &Series, limits: &Limits) {
         for limit in limits.list() {
-            let value = |buckets: Range<usize>| {
+            let measured = |buckets: Range<usize>| {
                 let times = Times::of(series.buckets[buckets.clone()].iter().map(|one| &one.all));
                 if times.samples < SLA_SAMPLES {
                     return None;
@@ -652,11 +655,15 @@ impl Finder<'_> {
                         let (failures, samples) =
                             Self::without(&self.from_outside, series, buckets);
                         if failures < FAILURES {
-                            return None;
+                            return Some(0.0);
                         }
                         failures as f64 / samples as f64
                     }
                 })
+            };
+            let value = |buckets| {
+                let is_rate = matches!(limit, Limit::ErrorRate(_));
+                measured(buckets).filter(|value| !is_rate || *value > 0.0)
             };
             let values: Vec<_> = self.windows(SLA_WINDOW).map(value).collect();
             let allowed = match limit {
@@ -668,6 +675,21 @@ impl Finder<'_> {
                 spread: 0.0,
                 at: 0,
             };
+            // What runs rarely only has enough samples in longer windows.
+            let mut widths = TEST_WINDOWS.into_iter().map(|width| {
+                let windows: Vec<_> = self.windows(width).map(measured).collect();
+                let known: Vec<f64> = windows.iter().copied().flatten().collect();
+                (windows.len(), known)
+            });
+            let is_enough = |(all, known): &(usize, Vec<f64>)| known.len() * 2 >= *all;
+            let known = widths.find(is_enough).map(|(_, known)| known);
+            let is_whole_test = known.is_some_and(|known| {
+                let over = known.iter().filter(|value| **value > allowed).count();
+                known.len() >= TEST_LEAST && over * 100 >= known.len() * TEST_OVER
+            });
+            if is_whole_test && let SampleOf::Element(element) = series.of {
+                self.whole_tests.push((element, limit));
+            }
             let is_over = |window: &usize| values[*window].is_some_and(|value| value > allowed);
             let over: Vec<usize> = (0..values.len()).filter(is_over).collect();
             let measured = Measured {
@@ -680,7 +702,7 @@ impl Finder<'_> {
                     Limit::ErrorRate(_) => share,
                 },
             };
-            for windows in over.chunk_by(|one, next| next - one <= IN_A_ROW) {
+            for windows in over.chunk_by(|one, next| is_whole_test || next - one <= IN_A_ROW) {
                 let windows = windows[0]..windows[windows.len() - 1] + 1;
                 let buckets = self.within(measured.buckets(&windows));
                 let samples = match limit {
@@ -734,7 +756,7 @@ impl Finder<'_> {
                 let found = self.found(series, measure, buckets, amounts, samples, Load::No);
                 self.whole_levels.extend(found.map(|mut found| {
                     found.sign.whole_level = true;
-                    (level, found)
+                    (level, self.over_the_test(found))
                 }));
             }
         }
@@ -771,7 +793,22 @@ impl Finder<'_> {
         load: Load,
     ) {
         let found = self.found(series, measure, buckets, amounts, samples, load);
-        self.found.extend(found);
+        self.found
+            .extend(found.map(|found| self.over_the_test(found)));
+    }
+
+    /// A limit that is broken in nearly all of the test is that from its start to its end.
+    fn over_the_test(&self, mut found: Found) -> Found {
+        let is_it = |(element, limit): &(ElementId, Limit)| {
+            found.sign.of == SampleOf::Element(*element)
+                && found.sign.measure == Measure::Limit(*limit)
+        };
+        if self.whole_tests.iter().any(is_it) {
+            found.buckets = 0..self.grid.buckets;
+            found.sign.window = self.span;
+            found.sign.whole_test = true;
+        }
+        found
     }
 
     fn found(
@@ -794,6 +831,7 @@ impl Finder<'_> {
                 normal,
                 worst,
                 whole_level: false,
+                whole_test: false,
             },
             buckets,
             kind: series.kind,
@@ -904,6 +942,7 @@ impl Finder<'_> {
                     normal: share(failed.usual),
                     worst: share(failures as f64 / samples.max(1) as f64),
                     whole_level: false,
+                    whole_test: false,
                 });
             }
         }
@@ -1230,7 +1269,13 @@ impl Finder<'_> {
         for one in &cascades.attributed {
             let is_from_this = match one.cause {
                 Cause::Request(request) => failing(request, one.cause_at.as_millis()),
-                Cause::Outage(outage) => signal == Signal::Errors && is_together(&outage, &window),
+                // What began before this did has another cause.
+                Cause::Outage(outage) => {
+                    let earliest = window.start().as_millis() - WINDOW as i64 * BUCKET;
+                    signal == Signal::Errors
+                        && earliest <= outage.start().as_millis()
+                        && is_together(&outage, &window)
+                }
             };
             if is_from_this {
                 *consequences.entry(one.element).or_default() += one.failures;

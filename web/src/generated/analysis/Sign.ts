@@ -15,4 +15,8 @@ normal: Amount, worst: Amount,
 /**
  * Whether the worst is that of a whole level, and not of a minute in it. Only for limits.
  */
-whole_level: boolean, };
+whole_level: boolean, 
+/**
+ * Whether the limit is broken in nearly all of the test. Then its window is the whole run.
+ */
+whole_test: boolean, };

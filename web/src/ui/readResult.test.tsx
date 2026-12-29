@@ -261,6 +261,13 @@ test("a difference below what the baseline does alone may not be real", () => {
   expect(before.join(" ")).not.toContain("typical request");
 });
 
+test("runs that differ as a whole say so, and nothing about noise", () => {
+  const comparison = { ...against.comparison, noise: null, as_a_whole: "faster" as const };
+  const shown = compared({ comparison }).join(" ");
+  expect(shown).toContain("Almost every request got faster, so the runs differ as a whole.");
+  expect(shown).not.toContain("typical request");
+});
+
 test("other scripts and another load are said, each when it is so", () => {
   const { otherScripts } = text.results.against;
   const load = "This run had 800 users at most, and the baseline 400.";

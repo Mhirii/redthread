@@ -26,9 +26,15 @@ export function comparedRuns(runs: readonly ListedRun[]) {
 export const isWaitingForScript = (script: RunWithFiles["script"] | undefined) =>
   script?.state === "refused" && script.refusal?.code === "choose_main";
 
-/** The whole run keeps the limit, and one of its phases doesn't. */
-const isOverInPhase = ({ run, phases }: SlaVerdict) =>
-  run.outcome === "kept" && phases.some((check) => check?.outcome === "broken");
+/** In how many phases a limit isn't kept, when the whole run keeps all of these. */
+function phasesOver(verdicts: readonly SlaVerdict[]): number {
+  if (verdicts.some(({ run }) => run.outcome === "broken")) return 0;
+  const kept = verdicts.filter(({ run }) => run.outcome === "kept");
+  const over = kept.flatMap(({ phases }) =>
+    phases.flatMap((check, at) => (check?.outcome === "broken" ? [at] : [])),
+  );
+  return new Set(over).size;
+}
 
 export type Verdict = { says: string; tone: "good" | "look" | "quiet" };
 
@@ -49,7 +55,8 @@ export function verdictOf({ state, result }: RunAnalysis, waitsForScript = false
     return { says: fill(words.over, { over: String(over), all: String(all) }), tone: "look" };
   }
   const { verdicts, without_samples: never, unknown } = result.judged.verdicts;
-  if (verdicts.some(isOverInPhase)) return { says: words.inPhase, tone: "look" };
+  const inPhases = phasesOver(verdicts);
+  if (inPhases > 0) return { says: counted(words.inPhase, inPhases), tone: "look" };
   if (all === 0) return { says: tooFew > 0 ? words.tooFew : words.noLimits, tone: "quiet" };
   const unjudged = tooFew + never.length + unknown.length;
   if (unjudged > 0) return { says: counted(words.partly, unjudged), tone: "quiet" };
@@ -86,7 +93,8 @@ function cellOf(action: MeasuredAction): MeasuredCell {
   const besides = broken
     .filter((one) => one !== p90)
     .map(({ limit, run }) => measuredText(limit, run));
-  if (verdicts.some(isOverInPhase)) besides.push(words.isOverInPhase);
+  const inPhases = phasesOver(verdicts);
+  if (inPhases > 0) besides.push(counted(words.isOverInPhase, inPhases));
   return {
     value: timeBesideLimit(figures.percentiles[90] ?? 0, against),
     isOver: broken.length > 0,

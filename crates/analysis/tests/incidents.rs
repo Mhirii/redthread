@@ -1187,6 +1187,62 @@ async fn a_limit_broken_over_whole_levels_is_one_incident() {
 }
 
 #[tokio::test]
+async fn a_limit_broken_in_nearly_all_of_the_test_is_so_from_start_to_end() {
+    // Both are over it, but for a minute. The second one is too rare for windows of a minute.
+    let slas = "default: { avg_ms: 300 }";
+    for per_minute in [60, 8] {
+        let results = results(1, 3_600, per_minute, |_, _, second| {
+            let is_fast = (1_800..1_920).contains(&second);
+            (if is_fast { 200 } else { 500 }, true)
+        });
+        let found = found(script(1).as_bytes(), results.as_bytes(), slas).await;
+        let [incident] = &found.incidents[..] else {
+            panic!("{:#?}", found.incidents);
+        };
+        assert!(incident.signs[0].whole_test, "{per_minute}");
+        let (start, end) = seconds(incident.window);
+        assert!(start == 0 && end >= 3_590, "{start} {end}");
+    }
+    // Half of the test isn't all of it.
+    let results = results(1, 3_600, 60, |_, _, second| {
+        (if second < 1_800 { 200 } else { 500 }, true)
+    });
+    let found = found(script(1).as_bytes(), results.as_bytes(), slas).await;
+    let limits = found.incidents.iter().flat_map(|one| &one.signs);
+    let mut limits = limits.filter(|one| matches!(one.measure, Measure::Limit(_)));
+    let limit = limits.next().expect("a limit");
+    assert!(!limit.whole_test);
+    assert_eq!(seconds(limit.window).0, 1_800);
+}
+
+#[tokio::test]
+async fn what_failed_before_is_no_consequence() {
+    // Three of four fail from the start, and the last one from minute 15 on.
+    let requests: String = (0..4)
+        .map(|at| format!(r#"<HTTPSamplerProxy testname="A{at}" enabled="true"/><hashTree/>"#))
+        .collect();
+    let open = r#"<HTTPSamplerProxy testname="Open" enabled="true"/><hashTree/>"#;
+    let script = VISIT.replace(open, &requests);
+    let mut results = "timeStamp,elapsed,label,responseMessage,threadName,success\n".to_owned();
+    for second in 0..1_200 {
+        let start = START + second * 1_000;
+        for at in 0..4 {
+            let is_fine = at == 3 && second < 900;
+            results += &format!("{},100,A{at},OK,Users 1-1,{is_fine}\n", start + at * 100);
+        }
+        results += &format!(
+            "{start},400,Visit,\"Number of samples in transaction : 4, number of failing samples : 3\",Users 1-1,false\n"
+        );
+    }
+    let found = found(script.as_bytes(), results.as_bytes(), NO_LIMIT).await;
+    let failed = |incident: &Incident| incident.consequences.values().sum::<u64>();
+    let late = |one: &&Incident| seconds(one.window).0 >= 800;
+    let (late, early): (Vec<&Incident>, Vec<&Incident>) = found.incidents.iter().partition(late);
+    assert_eq!((late.len(), early.len()), (1, 1), "{:#?}", found.incidents);
+    assert_eq!((failed(late[0]), failed(early[0])), (0, 1_200));
+}
+
+#[tokio::test]
 async fn errors_of_a_rare_request_are_found_in_longer_windows() {
     // 2 in 30 s, next to one that works.
     let results = results(2, 1_200, 4, |request, _, second| {

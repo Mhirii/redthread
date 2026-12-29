@@ -386,11 +386,13 @@ impl<'a> Script<'a> {
         let mut named = BTreeSet::new();
         let names = incident.signs.iter().map(|it| self.own.name(&it.of));
         let names = names.filter(|name| !name.trim().is_empty() && named.insert(*name));
+        let shown = broken_limit(incident, main).unwrap_or(main);
         NodeKind::Symptom {
             run: self.findings.run,
             time: Some(ObservedTime {
                 window: incident.window,
                 source: TimeSource::Data,
+                whole_test: shown.whole_test && shown.window == incident.window,
             }),
             measured: Some(self.measured(incident, main, words)),
             consequences: self.consequences(incident),

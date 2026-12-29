@@ -297,6 +297,12 @@ const restless = (compared: Compared): Compared => {
   return { ...compared, comparison: { ...comparison, differences: moved } };
 };
 
+/** Almost every request got faster, so nothing is noise. */
+const faster = (compared: Compared): Compared => ({
+  ...compared,
+  comparison: { ...compared.comparison, noise: null, as_a_whole: "faster" },
+});
+
 type ResultProps = { state: string; result: AnalysisResult | null };
 
 function AllResults({ state, result }: ResultProps) {
@@ -313,7 +319,11 @@ function AllResults({ state, result }: ResultProps) {
         <MetricsBox result={result} curves={METRICS} files={files} />
       ) : null}
       {result && compared ? (
-        <AgainstBaseline result={result} compared={restless(compared)} baseline="Average 1" />
+        <AgainstBaseline
+          result={result}
+          compared={state === "moved" ? faster(compared) : restless(compared)}
+          baseline="Average 1"
+        />
       ) : null}
     </RunResults>
   );
