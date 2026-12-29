@@ -22,6 +22,7 @@ import { NameDialog } from "./NameDialog";
 import { NameForm } from "./NameForm";
 import { PageBar } from "./PageBar";
 import { PageTitle } from "./PageTitle";
+import { ProjectSearch } from "./ProjectSearch";
 import { Releases } from "./Releases";
 import { RowLink } from "./RowLink";
 import { toast } from "./toast";
@@ -121,6 +122,7 @@ export function ProjectPage({
             }}
           />
         ) : null}
+        <ProjectSearch project={id} editor={editor} />
         <section aria-label={words.title} className={`flex flex-col gap-4 ${boxLook}`}>
           <h2 className="title text-xl">{words.title}</h2>
           {campaigns.data.length > 0 ? (

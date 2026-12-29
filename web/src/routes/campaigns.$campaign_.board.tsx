@@ -9,12 +9,18 @@ import { text } from "../text/en";
 import { BarLink } from "../ui/BarLink";
 import { CampaignLinks } from "../ui/PageBar";
 
-type Looking = { run?: number; me?: true };
+type Looking = {
+  run?: number;
+  me?: true;
+  /** Opened once, when the page opens. */
+  card?: string;
+};
 
 export const Route = createFileRoute("/campaigns/$campaign_/board")({
-  validateSearch: ({ run, me }): Looking => ({
+  validateSearch: ({ run, me, card }): Looking => ({
     ...(typeof run === "number" ? { run } : {}),
     ...(me === true ? { me } : {}),
+    ...(typeof card === "string" ? { card } : {}),
   }),
   component: Opened,
 });
@@ -29,7 +35,7 @@ function Opened() {
 }
 
 function Shown({ id: campaign, board, live }: { id: string; board: CampaignBoard; live: boolean }) {
-  const { run, me } = Route.useSearch();
+  const { run, me, card } = Route.useSearch();
   const navigate = Route.useNavigate();
   // The board also works without it.
   const about = useQuery(campaignQuery(campaign));
@@ -59,6 +65,7 @@ function Shown({ id: campaign, board, live }: { id: string; board: CampaignBoard
           </BarLink>
         )
       }
+      open={card}
       shown={{ run: run ?? null, forYou: me ?? false }}
       onShow={(shown) => {
         const search: Looking = {

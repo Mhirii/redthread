@@ -292,6 +292,28 @@
       "point": "Each line begins at 0. Point at a run to see more about it."
     }
   },
+  "search": {
+    "label": "Search in this project",
+    "hint": "A word in a card, a metric, a log or the name of a file.",
+    "hintViewer": "A word in a card.",
+    "results": "What was found",
+    "nothing": "Nothing here has all of these words.",
+    "more": "There are more. Add a word.",
+    "found": {
+      "one": "1 found.",
+      "many": "{count} found."
+    },
+    "card": "{kind}, {campaign}",
+    "file": "{kind}, {campaign}, {run}",
+    "kinds": {
+      "evidence": "Evidence",
+      "jtl": "Results",
+      "jmx": "Script",
+      "log": "JMeter log",
+      "metrics": "Metrics",
+      "picture": "Picture"
+    }
+  },
   "runs": {
     "tab": "{name} – Redthread",
     "title": "Runs",

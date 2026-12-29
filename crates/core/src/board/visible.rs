@@ -362,7 +362,7 @@ impl Board {
 
 impl NodeKind {
     /// The runs a card is about. The values of other runs beside a symptom's number don't count.
-    fn about_runs(&self) -> Vec<RunId> {
+    pub fn about_runs(&self) -> Vec<RunId> {
         match self {
             Self::Symptom { run, .. } => vec![*run],
             Self::Evidence { run, .. } | Self::OpenQuestion { run, .. } => {

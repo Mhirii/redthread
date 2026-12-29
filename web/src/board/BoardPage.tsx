@@ -1,7 +1,8 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useStore } from "zustand";
 
 import type { CampaignBoard } from "../api/board";
+import { useBackend } from "./backend";
 import { useBoardState } from "../state/board";
 import { type Theme, themeStore } from "../state/theme";
 import { text } from "../text/en";
@@ -55,9 +56,21 @@ type Props = {
   live?: boolean;
   /** Whether the whole test of the chosen run is above the board. */
   strip?: boolean;
+  /** The card that is opened first. */
+  open?: string | undefined;
   shown: Shown;
   onShow: (shown: Shown) => void;
 };
+
+/** Evidence has no place of its own on the board, so it opens with the card it belongs to. */
+function openOn({ board }: CampaignBoard, card: string, canLink: boolean) {
+  const isFile = board.nodes[card]?.content.kind.type === "evidence";
+  const on = isFile ? Object.values(board.links).find((link) => link?.from === card)?.to : card;
+  // Nobody connected it yet, so the next step is to press the card it belongs to.
+  if (isFile && !on && canLink) useBoardState.getState().link(card);
+  if (!on || !board.nodes[on]) return;
+  useBoardState.getState().open(on, { byKey: true, ...(isFile ? { file: card } : {}) });
+}
 
 /** What decides how tall a card is. */
 const looksOf = ({ place: _place, runs: _runs, ...looks }: CardLook, theme: Theme) =>
@@ -65,11 +78,18 @@ const looksOf = ({ place: _place, runs: _runs, ...looks }: CardLook, theme: Them
 
 type Known = ReadonlyMap<string, { looks: string; height: number }>;
 
-export function BoardPage({ campaign, ...rest }: Props) {
+export function BoardPage({ campaign, open, ...rest }: Props) {
   const [known, setKnown] = useState<Known>(new Map());
   const reset = useBoardState((state) => state.reset);
+  const { parts } = useBackend();
   const theme = useStore(themeStore, (state) => state.theme);
-  useEffect(() => reset, [reset]);
+  const openFirst = useEffectEvent(() => {
+    if (open) openOn(campaign, open, parts.files);
+  });
+  useEffect(() => {
+    openFirst();
+    return reset;
+  }, [reset]);
   const problems = lookAt(campaign);
   const cards = problems.flatMap((problem) => problem.cards);
   // Also one whose text has changed. It keeps its old height until then.

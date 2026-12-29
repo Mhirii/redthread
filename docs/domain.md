@@ -79,6 +79,16 @@ The AI gives this in the chat and files it as a request. The engineer publishes 
 - Whoever stands behind something public, as its author or by checking it, is named to viewers too. So is the day it was added.
 - Viewers get no raw files, SQL or run-wide data, only what is on public cards. Otherwise they could find a hidden problem in the data itself.
 
+## Searching a project
+
+One field on the page of a project finds its cards and files by what is in them (`crates/core/src/search.rs`). There is no index and no text search in Postgres: the boards and the rows of the files go through one rule, which is enough for a few hundred files.
+
+- **A card** is found by its title and text, the names of what it affects, its codes with their messages, the text of evidence and the name of the file it shows. **A file** by its name, the names of its curves, and the most frequent messages of a log. Both also by the names of their run and campaign.
+- **Every word must be there,** in any order, also inside a longer one. Capital letters and accents don't matter, and an s or x at the end is dropped. About 20 words in French and English count as equal.
+- **A number stands alone:** 503 isn't found in 15032. A comma in it is a point.
+- Those with every word in the title or name come first, then the newest, at most 30 cards and 30 files.
+- **Cards go through `visible_to` first.** A viewer gets cards only, as they last were checked, and isn't told of files. A picture is only found through a card that shows it.
+
 ## Undo and redo
 
 - Ctrl+Z and Ctrl+Shift+Z, plus buttons. It covers every board change: moves, edits, links, statuses, accepting and denying.

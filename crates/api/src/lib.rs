@@ -20,6 +20,7 @@ mod releases;
 mod reports;
 mod requests;
 mod routes;
+mod search;
 mod text;
 mod tokens;
 

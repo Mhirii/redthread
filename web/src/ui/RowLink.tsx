@@ -4,7 +4,7 @@ import { Link, type LinkProps } from "@tanstack/react-router";
 export function RowLink({
   children,
   ...where
-}: Pick<LinkProps, "to" | "params"> & { children: string }) {
+}: Pick<LinkProps, "to" | "params" | "search"> & { children: string }) {
   return (
     <Link
       {...where}

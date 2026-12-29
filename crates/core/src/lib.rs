@@ -10,6 +10,7 @@ mod reading;
 mod releases;
 mod script;
 mod script_results;
+mod search;
 mod theme;
 mod time;
 #[cfg(test)]
@@ -49,5 +50,6 @@ pub use script_results::{
     ScriptProblemKind, ScriptRefusal, ScriptResults, UnmatchedLabel, UnmatchedReason,
     WithoutSource,
 };
+pub use search::{Match, Piece, Search, Searched};
 pub use theme::{Theme, UnknownTheme};
 pub use time::{EndBeforeStart, Millis, TimeWindow, Timestamp};

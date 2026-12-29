@@ -32,6 +32,7 @@ use crate::reports::{
     Unexplained, WordSentence, WriteReport,
 };
 use crate::requests::{AgentJob, AgentWork, AskAgent};
+use crate::search::{FoundCard, FoundFile, FoundPiece, SearchFor, SearchResult};
 use crate::tokens::{CreatedToken, NewToken, TokenSettings};
 
 /// The first line ts-rs writes, which tells its files from the others in the folder.
@@ -86,6 +87,9 @@ fn files() -> Vec<(String, String)> {
         file::<ReadSla>(),
         file::<ReportCell>(),
         file::<FileRun>(),
+        file::<FoundCard>(),
+        file::<FoundFile>(),
+        file::<FoundPiece>(),
         file::<HiddenPart>(),
         file::<ReportChoices>(),
         file::<Reconcile>(),
@@ -105,6 +109,8 @@ fn files() -> Vec<(String, String)> {
         file::<RunFileKind>(),
         file::<RunFileState>(),
         file::<RunWithFiles>(),
+        file::<SearchFor>(),
+        file::<SearchResult>(),
         file::<SentenceWording>(),
         file::<Session>(),
         file::<SessionKind>(),

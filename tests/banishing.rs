@@ -36,6 +36,7 @@ fn body_for(method: &str, path: &str) -> Option<Value> {
     Some(match (method, path) {
         ("PUT", "/api/projects/{id}" | "/api/campaigns/{id}")
         | ("POST", "/api/projects/{id}/campaigns") => json!({ "name": "Another" }),
+        ("POST", "/api/projects/{id}/search") => json!({ "words": "another" }),
         ("PUT", "/api/campaigns/{id}/sla") => json!({
             "default": { "average": 1, "percentiles": {}, "error_rate": null }, "overrides": {}
         }),

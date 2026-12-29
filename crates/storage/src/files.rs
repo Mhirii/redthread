@@ -45,6 +45,16 @@ pub struct FileRow {
     pub outcome: Option<ReadOutcome>,
 }
 
+/// What a search looks at.
+#[derive(Debug)]
+pub struct FileWords {
+    pub id: FileId,
+    pub run: RunId,
+    pub name: String,
+    pub kind: FileKind,
+    pub outcome: Option<ReadOutcome>,
+}
+
 /// An upload nobody continued, whose data can go.
 #[derive(Debug)]
 pub struct AbandonedFile {
@@ -165,6 +175,30 @@ impl Store {
     pub async fn files(&self, run: RunId) -> Result<Vec<FileRow>> {
         let mut connection = self.pool.acquire().await?;
         files(&mut connection, run).await
+    }
+
+    /// All files of a project, the newest first.
+    pub async fn file_words(&self, project: ProjectId) -> Result<Vec<FileWords>> {
+        type Row = (Uuid, Uuid, String, String, Option<Json<ReadOutcome>>);
+        let rows: Vec<Row> = sqlx::query_as(
+            "SELECT f.id, f.run_id, f.name, f.kind, f.outcome
+             FROM files f JOIN runs r ON r.id = f.run_id JOIN campaigns c ON c.id = r.campaign_id
+             WHERE c.project_id = $1 AND f.state <> 'abandoned'
+             ORDER BY f.created_at DESC, f.id",
+        )
+        .bind(Uuid::from_u128(project.0))
+        .fetch_all(&self.pool)
+        .await?;
+        let read = |(id, run, name, kind, outcome): Row| {
+            Ok(FileWords {
+                id: FileId(id.as_u128()),
+                run: RunId(run.as_u128()),
+                name,
+                kind: kind.parse().map_err(|_| broken())?,
+                outcome: outcome.map(|outcome| outcome.0),
+            })
+        };
+        rows.into_iter().map(read).collect()
     }
 
     /// Reserves a part for the caller, so that S3 never gets two of the same number. False when it

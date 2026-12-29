@@ -128,6 +128,10 @@ async fn closed_routes_show_nothing_of_another_workspace(
             ("POST", "/api/projects/{id}/obliteration") => {
                 same_as_unknown(&mut intruder, &method, path, &project, Some(&name)).await;
             }
+            ("POST", "/api/projects/{id}/search") => {
+                let body = json!({ "words": "victim" });
+                same_as_unknown(&mut intruder, &method, path, &project, Some(&body)).await;
+            }
             ("PUT", "/api/projects/{id}") | ("POST", "/api/projects/{id}/campaigns") => {
                 same_as_unknown(&mut intruder, &method, path, &project, Some(&name)).await;
             }

@@ -11,7 +11,7 @@ use redthread_service::{Health, ServiceError};
 use crate::error::ApiError;
 use crate::{
     AppState, banishing, board, campaigns, cookies, corrections, evidence, files, frontend,
-    handlers, mcp, phases, releases, reports, requests, tokens,
+    handlers, mcp, phases, releases, reports, requests, search, tokens,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -160,6 +160,12 @@ pub(crate) fn routes() -> Vec<Route<AppState>> {
             Method::POST,
             "/api/projects/{id}/campaigns",
             post(campaigns::create_campaign),
+        ),
+        // The words are in the body, so that no log or history of a browser has them.
+        closed(
+            Method::POST,
+            "/api/projects/{id}/search",
+            post(search::search),
         ),
         closed(Method::GET, "/api/campaigns/{id}", get(campaigns::campaign)),
         closed(

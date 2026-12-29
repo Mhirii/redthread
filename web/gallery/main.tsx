@@ -45,6 +45,7 @@ import { ManyCards, Paragraphs, Picking, ReportFiles } from "./report";
 import { Charts, ComparedRuns, Putting, Results, Slas, Trusting } from "./results";
 import { FileRows, Guesses, Logs, Scripts } from "./run";
 import { Tree, WhatWasRead } from "./script";
+import { Searching } from "./search";
 import { Symptoms } from "./symptom";
 
 const queries = new QueryClient();
@@ -334,6 +335,11 @@ function Gallery() {
       </Part>
       <Part name="Dialog">
         <Dialogs />
+      </Part>
+      <Part name="Searching a project">
+        <RouterContextProvider router={router}>
+          <Searching />
+        </RouterContextProvider>
       </Part>
       <Part name="Deleting a project">
         <Deleting />
