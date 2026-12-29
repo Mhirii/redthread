@@ -146,6 +146,8 @@ test("a login cascade shows the numbers of its expected file", async ({ page, em
           row.querySelector("td").textContent.match(/[\d.,]+/u)[0],
         ]),
     );
+  // How much the run takes stands above the actions.
+  expect(rows.shift()[0]).toBe(text.results.capacity.table.title);
   expect(rows).toHaveLength(onRun.length);
   // The run shows the worst first, and the campaign keeps the order of the script. Each is used once.
   for (const [name, value] of rows) {
