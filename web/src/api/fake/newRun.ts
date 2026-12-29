@@ -233,6 +233,7 @@ function analyze(points: Points, sla: Slas | null, edges: readonly number[]): An
     recorded: null,
     clues: [],
     time_split: [],
+    load: null,
     figures: [
       ...ACTIONS.map((action) => figuresOf(action, MILLION)),
       { ...figuresOf(all, REQUESTS), kind: "request" },

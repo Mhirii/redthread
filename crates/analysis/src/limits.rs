@@ -132,3 +132,8 @@ pub(crate) const DRIFT_SLOWER: f64 = 20.0;
 /// So many steps go up, and none has more than this share of the rise.
 pub(crate) const DRIFT_UP: usize = 4;
 pub(crate) const DRIFT_STEP: f64 = 0.4;
+
+/// In percent of the threads that their names show at once. A load generator that says about as many
+/// counts all of them, not only its own.
+pub(crate) const TOTAL_LEAST: u64 = 90;
+pub(crate) const TOTAL_MOST: u64 = 110;

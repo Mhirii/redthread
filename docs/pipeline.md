@@ -112,6 +112,12 @@ Anything uploaded or typed may be an attack.
 
 Per run, transaction and time bucket (10 s by default): count, errors, throughput, active threads, and how many samples took each number of milliseconds. JMeter records whole milliseconds, so these counts stay small, can be added together for any period, and give exact percentiles.
 
+**Users.** JMeter writes how many threads its own machine has, so the numbers of all load generators in a file are added up. Some tools write the total of all into each row of a merged file. Then the largest number in each 10 s counts, for the whole test and for each thread group.
+
+- A thread is there from its first row to its last. At the time with the most threads, among those with two load generators or more, a file holds totals when **every** load generator says 90% to 110% of the threads that the names show. Of JMeter's own numbers, two can't both be 90% of all.
+- The result keeps the load next to the plan: load generators, whether totals were counted once, the most users in any 10 s, and the planned ones. Those are the most that the main thread groups have at once by their own schedule, times the load generators, also when the run was stopped early. The result says when a property sets them, and has none when loops end a group, or when groups or files run one after the other.
+- It also holds the part of their time in which users had no request running. When a file only has user actions, nobody knows.
+
 **Numbers per scenario.** The result holds them for the whole run, and for each main thread group of the script with its name, its number of user actions and its share of the planned users. Without a script there is only the whole run, by label.
 
 - For every 10 s: users, average, samples and errors.

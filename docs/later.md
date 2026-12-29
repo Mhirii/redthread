@@ -70,7 +70,6 @@ Known gaps left for later, one line each.
 
 ## Upload and storage
 
-- **Users of merged results** (`crates/analysis/src/`): when a file already holds the total of several load generators, the users are added up once more as soon as there is a script. So a comparison can say that the load was different.
 - **Leaving the page right after choosing a file** (`web/src/state/uploads.ts`): the upload is cut off.
 - **Pages during an analysis** (`crates/service/src/analyzing.rs`): with one computer for all, they took more than 3 s to load.
 - **An upload that starts together with an obliteration** (`crates/storage/src/obliterations.rs`): it can leave parts in S3 without a row. The bucket rule in the README removes them.
@@ -149,3 +148,4 @@ Found while checking how far the work is. None of this is planned or has to be d
 - **Metrics that moved, and full ones** (`web/src/ui/movedMetrics.ts`, `crates/core/src/board/full.rs`): another incident than the first, which metric moved first, the delay between two curves, the real limit of a pool, metrics that fall or are at 0, and the curve as evidence of the suggestion.
 - **Noise floor** (`crates/analysis/src/baseline.rs`): repeated runs that a person marks as the same test, error rates, and the noise of the newer run.
 - **Hypotheses from clues** (`crates/core/src/board/from_clues.rs`): a clue together with a full metric, rules for users and pods, one that overlaps a symptom for only a moment, and a symptom between two regular spikes, which gets "A scheduled job" too.
+- **Users counted once** (`crates/analysis/src/load.rs`): several files that each hold the total of all, the same results uploaded twice, totals when each user stays under about 90 s, one file cut in two (it counts as two load generators), and pauses when two load generators share the names of their threads or when the results hide some requests.

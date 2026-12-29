@@ -75,6 +75,8 @@ pub enum Trouble {
     SlowPod,
     /// Response times climb evenly to twice the usual over the whole run.
     Drift,
+    /// The clean run without the pauses between the requests.
+    NoPauses,
 }
 
 /// Changes to [`Scenario::LoginCascade`]. The default changes nothing.
@@ -338,6 +340,11 @@ pub fn troubled(trouble: Trouble, seed: u64) -> Result<(Vec<u8>, Vec<u8>), Error
         Trouble::SlowPod => {
             let groups = script::thread_groups(Twist::default());
             let faults = on_all(&groups, Effect::SlowPod { percent: 300 });
+            (groups, faults)
+        }
+        Trouble::NoPauses => {
+            let groups = script::thread_groups(Twist::default());
+            let faults = on_all(&groups, Effect::NoPauses);
             (groups, faults)
         }
         Trouble::Drift => {

@@ -48,6 +48,8 @@ pub(crate) enum Effect {
     Full { users: i32, wait: SignedDuration },
     /// The pauses between requests get as much longer as there are more users than `users`.
     Paces { users: i32 },
+    /// No pauses at all.
+    NoPauses,
     /// The same as `Takes`, but only from one of the pods.
     SlowPod { percent: i32 },
     /// So much more time after the first byte.
@@ -436,6 +438,7 @@ impl Worker<'_> {
             .filter(covers)
             .fold(think, |think, fault| match fault.effect {
                 Effect::Paces { users } => think * self.users(self.now).max(users) / users,
+                Effect::NoPauses => SignedDuration::ZERO,
                 _ => think,
             })
     }
@@ -470,6 +473,7 @@ impl Worker<'_> {
                 }
                 Effect::Fails { .. }
                 | Effect::Paces { .. }
+                | Effect::NoPauses
                 | Effect::SlowPod { .. }
                 | Effect::Lingers { .. } => median,
             })

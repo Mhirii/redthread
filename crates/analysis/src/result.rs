@@ -17,7 +17,7 @@ use crate::{DefaultMethod, Error, Method, Run};
 
 /// The version of our calculation. It grows with every change that can give other rows or another
 /// result for the same files.
-pub const CALCULATION: i32 = 16;
+pub const CALCULATION: i32 = 17;
 
 const PERCENTILES: [Percentile; 2] = [Percentile::P90, Percentile::P95];
 
@@ -106,6 +106,7 @@ impl Run {
             edges,
             guess: guess.phases,
             time_split: self.time_split(&left_out).await?,
+            load: self.load(script).await?,
             left_out,
             figures,
             own_failures: self.own_failures().await?,

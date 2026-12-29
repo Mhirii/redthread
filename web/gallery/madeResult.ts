@@ -63,6 +63,7 @@ export const stressResult: AnalysisResult = {
   recorded: null,
   clues: [],
   time_split: [],
+  load: null,
   figures: [
     figures(pay, 1_800, { samples: 2_000, failures: 80, consequences: 60 }),
     figures({ element: "report" }, 7_000, { samples: 12 }),
