@@ -59,8 +59,11 @@ Start Claude Code again after it. To change the address or the token later, use 
 
 | Then type | It |
 |---|---|
-| `/redthread:analyze-test <folder or ZIP>` | Uploads everything, finds the causes, fills the board and saves the report beside the files. It asks one question at most, such as for the limits |
+| `/redthread:analyze-test <folder or ZIP>` | Uploads everything, finds the causes, fills the board and saves the report beside the files. It asks only for the limits, and only when neither you nor a file gives them |
 | `/redthread:answer-requests` | Stays, and answers what you ask on the cards in the app, until you stop it |
+| `/redthread:watch-folder <folder>` | Stays, and does the same with each new ZIP or folder that lands there. It asks nothing |
+| `/redthread:check-script <script.jmx>` | Before a test: says what would make its results useless, with the lines to put right |
+| `/redthread:find-in-code <cause>` | In the folder of the tested application: finds the code behind a cause, and suggests what to change, with file and line |
 
 Claude Code may ask before it uses a tool of Redthread. To allow them all for good, add this to `permissions.allow` in `~/.claude/settings.json`: `"mcp__plugin_redthread_redthread"`.
 

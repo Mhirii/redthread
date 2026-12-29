@@ -132,6 +132,8 @@ GROUP BY element, code ORDER BY failed DESC
 |---|---|
 | `analyze-test` | Someone gives files or a folder, and wants to know what happened |
 | `answer-requests` | Someone wants you to stand by for what is asked in the app |
+| `check-script` | Someone is about to start a test, and has a `.jmx` |
+| `find-in-code` | You are in the code of the tested application, and a cause is known |
 | `investigate-run` | Someone asks what went wrong in a run, or why |
 | `compare-campaign` | There is more than one run, or someone asks if a fix worked |
 | `fill-script-gaps` | `list_script_gaps` names a script, or one failure shows as many incidents |

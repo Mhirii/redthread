@@ -63,13 +63,16 @@ Served by the binary in `server` or `all` mode, and authenticated with a token p
 
 Shipped with Redthread as a Claude Code plugin, together with the MCP connection. The plugin version matches the server version.
 
-**The address and the token** are asked for once, when the plugin is installed. Claude Code keeps the token in its own safe place. A hook at the start of each session hands both to the scripts of the plugin, `upload.sh` and `download.sh`. The token never goes through the conversation, and no command shows it.
+**The address and the token** are asked for once, when the plugin is installed. Claude Code keeps the token in its own safe place. A hook at the start of each session hands both to the scripts of the plugin, `upload.sh` and `download.sh`. A third one, `watch.sh`, needs neither. The token never goes through the conversation, and no command shows it.
 
 | Skill | Loaded | What it does |
 |---|---|---|
 | `redthread` | First, for anything about Redthread | Everything needed to operate the MCP well, and when to load the others |
-| `analyze-test` | By name, or when someone gives files | Everything, from a folder of files to a finished board and the report, with one question at most |
+| `analyze-test` | By name, or when someone gives files | Everything, from a folder of files to a finished board and the report. It asks only for limits that nobody gave |
 | `answer-requests` | By name | Waits for what is asked in the app, and answers it there |
+| `watch-folder` | By name only | Takes each new ZIP or folder in a folder through `analyze-test`, and asks nothing |
+| `check-script` | By name, or before a test | Says what in a JMX or in JMeter's settings would make the results useless. Needs no server |
+| `find-in-code` | By name, or in the code of the tested application | From a cause to a recommendation with file and line |
 | `investigate-run` | On demand | What to check first, what counts as proof, when to stop |
 | `compare-campaign` | On demand | The baseline against the other runs, and what changed between them |
 | `fill-script-gaps` | On demand | Read the Groovy scripts and say what they set |
