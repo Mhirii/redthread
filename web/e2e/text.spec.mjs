@@ -9,6 +9,7 @@ import {
   expectAccessible,
   heading,
   logIn,
+  openSessions,
   password,
   submitLogin,
   test,
@@ -121,8 +122,9 @@ test("the licences of the packages open in the browser, by keyboard too", async 
   await expect(heading(page, text.about.title)).toBeVisible();
 });
 
-test("the projects page leads to the About page and back", async ({ page, email }) => {
+test("the You page leads to the About page and back", async ({ page, email }) => {
   await logIn(page, email);
+  await openSessions(page);
   await page.getByRole("link", { name: text.about.link }).click();
   await expect(heading(page, text.about.title)).toBeVisible();
   await page.getByRole("link", { name: text.about.back }).click();

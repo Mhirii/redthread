@@ -11,6 +11,7 @@ import {
   heading,
   jtl,
   openRun,
+  openTab,
   test,
   text,
 } from "./fixtures.mjs";
@@ -60,6 +61,7 @@ const big = (name) =>
 
 test("a script and its results are dropped, uploaded, read and shown", async ({ page, email }) => {
   await openRun(page, email);
+  await openTab(page, "files");
   await expect(heading(page, text.files.drop)).toBeVisible();
   await expectAccessible(page);
 
@@ -108,6 +110,7 @@ test("a new run opens with its name in sight", async ({ page, email }) => {
 
 test("a zip says itself that it holds results", async ({ page, email }) => {
   await openRun(page, email);
+  await openTab(page, "files");
   const inside = jtl("inside.jtl", ["1772528400000,12,Pay,Buyers 1-1,true"]);
   await choose(page, zipped("results.zip", inside));
   await expect(rowOf(page, "results.jtl.zip")).toContainText("1 request.", { timeout: 20_000 });
@@ -118,6 +121,7 @@ test("a file is chosen, left out and taken back with the keyboard alone", async 
   email,
 }) => {
   await openRun(page, email);
+  await openTab(page, "files");
   const picker = page.waitForEvent("filechooser");
   await button(page, text.files.choose).focus();
   await page.keyboard.press("Enter");
@@ -140,6 +144,7 @@ test("a file is chosen, left out and taken back with the keyboard alone", async 
 
 test("files that can't be used say why, and what to do", async ({ page, email }) => {
   await openRun(page, email);
+  await openTab(page, "files");
   const good = "1772528400000,12,Pay,Buyers 1-1,true";
   await choose(
     page,
@@ -194,6 +199,7 @@ test("files that can't be used say why, and what to do", async ({ page, email })
 
 test("an upload that stopped goes on with what is missing", async ({ page, email }) => {
   await openRun(page, email);
+  await openTab(page, "files");
   const sent = [];
   const arrived = [];
   page.on("request", (request) => {
@@ -213,6 +219,7 @@ test("an upload that stopped goes on with what is missing", async ({ page, email
 
   page.on("dialog", (dialog) => void dialog.accept());
   await page.reload();
+  await openTab(page, "files");
   await expect(rowOf(page, "big.jtl")).toContainText(text.files.half);
   await expect(
     rowOf(page, "big.jtl").getByRole("button", { name: text.files.leaveOut }),
@@ -227,6 +234,7 @@ test("an upload that stopped goes on with what is missing", async ({ page, email
 
 test("a login that expires during the upload doesn't stop it", async ({ page, email, context }) => {
   await openRun(page, email);
+  await openTab(page, "files");
   let renewed = 0;
   page.on("request", (request) => {
     if (request.url().endsWith("/api/auth/refresh")) renewed += 1;
@@ -250,6 +258,7 @@ test("a login that expires during the upload doesn't stop it", async ({ page, em
 
 test("a person says which script the test ran", async ({ page, email }) => {
   await openRun(page, email);
+  await openTab(page, "files");
   let isHeld = true;
   await page.route("**/api/runs/*", async (route) => {
     const response = await route.fetch();
@@ -278,6 +287,7 @@ test("a person says which script the test ran", async ({ page, email }) => {
 
 test("a reload during the reading shows how far it is", async ({ page, email }) => {
   await openRun(page, email);
+  await openTab(page, "files");
   // A file this small is read at once, so the server's answer is held back halfway.
   await page.route("**/api/runs/*", async (route) => {
     const response = await route.fetch();
@@ -293,6 +303,7 @@ test("a reload during the reading shows how far it is", async ({ page, email }) 
   const progress = page.getByRole("progressbar", { name: text.files.reading });
   await expect(progress).toHaveAttribute("aria-valuenow", "50");
   await page.reload();
+  await openTab(page, "files");
   await expect(progress).toHaveAttribute("aria-valuenow", "50");
   await expectAccessible(page);
   await page.unroute("**/api/runs/*");
@@ -302,6 +313,7 @@ test("a reload during the reading shows how far it is", async ({ page, email }) 
 
 test("what was typed before the first file stays", async ({ page, email }) => {
   await openRun(page, email);
+  await openTab(page, "files");
   await page.getByLabel(text.runs.name).fill("Before the index");
   await button(page, text.runs.kinds.load).click();
   await choose(page, jtl("stress.jtl", ["1772528400000,12,Pay,Buyers 1-1,true"]));

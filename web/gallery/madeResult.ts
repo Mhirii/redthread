@@ -1,6 +1,7 @@
 /* A made-up stress test with everything that a result can say. */
 import type { AnalysisResult } from "../src/generated/analysis/AnalysisResult";
 import type { Figures } from "../src/generated/analysis/Figures";
+import type { Incident } from "../src/generated/analysis/Incident";
 import type { LimitCheck } from "../src/generated/analysis/LimitCheck";
 import type { Phase } from "../src/generated/analysis/Phase";
 import type { SampleOf } from "../src/generated/analysis/SampleOf";
@@ -229,6 +230,88 @@ export const comparedResult: AnalysisResult = {
         ],
         incidents: [],
       },
+    },
+  },
+};
+
+const incident = (from: number, to: number, more: Partial<Incident>): Incident => ({
+  signal: "errors",
+  course: "burst",
+  breaks: "run",
+  window: { start: START + from * MINUTE, end: START + to * MINUTE },
+  ramp: null,
+  phases: [3],
+  signs: [],
+  timeouts: [],
+  codes: [],
+  consequences: {},
+  samples: 100,
+  ...more,
+});
+const allDay = { start: START + 11 * MINUTE, end: START + 15 * MINUTE };
+
+/** Eight incidents, which are more than the chart has room for. */
+export const wrongResult: AnalysisResult = {
+  ...stressResult,
+  scenarios: [
+    {
+      name: null,
+      actions: 4,
+      share: null,
+      points: Array.from({ length: 120 }, (_, index) => ({
+        at: START + index * BUCKET,
+        users: index < 48 ? 400 : 800,
+        average: 400,
+        samples: 50,
+        failures: index > 65 && index < 90 ? 12 : 0,
+      })),
+      all: null,
+      rows: [],
+    },
+  ],
+  judged: stressResult.judged && {
+    ...stressResult.judged,
+    detected: {
+      notes: [],
+      incidents: [
+        incident(11, 15, {
+          signs: [
+            {
+              of: pay,
+              measure: { limit: { error_rate: 10_000 } },
+              window: allDay,
+              normal: { type: "share", ratio: 10_000 },
+              worst: { type: "share", ratio: 240_000 },
+              whole_level: false,
+            },
+          ],
+          codes: [
+            { code: "503", message: "Service Unavailable", failures: 220, is_consequence: false },
+          ],
+          consequences: { report: 60 },
+        }),
+        ...[1, 3, 5, 7, 12, 16, 18].map((from, index) =>
+          incident(from, from + 1.5, {
+            signal: "latency",
+            breaks: "nothing",
+            phases: [index < 4 ? 1 : 3],
+            signs: ["export-1", "report"].slice(0, 1 + (index % 2)).map((element) => ({
+              of: { element },
+              measure: index === 6 ? ("throughput" as const) : { percentile: 90 as const },
+              window: { start: START + from * MINUTE, end: START + (from + 1.5) * MINUTE },
+              normal:
+                index === 6
+                  ? { type: "per_second" as const, thousandths: 900 }
+                  : { type: "time" as const, millis: 700 },
+              worst:
+                index === 6
+                  ? { type: "per_second" as const, thousandths: 300 }
+                  : { type: "time" as const, millis: 4_000 },
+              whole_level: false,
+            })),
+          }),
+        ),
+      ],
     },
   },
 };

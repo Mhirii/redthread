@@ -7,6 +7,7 @@ import { BoardPage } from "../board/BoardPage";
 import { LiveBoard } from "../board/LiveBoard";
 import { text } from "../text/en";
 import { BarLink } from "../ui/BarLink";
+import { CampaignLinks } from "../ui/PageBar";
 
 type Looking = { run?: number; me?: true };
 
@@ -45,15 +46,14 @@ function Shown({ id: campaign, board, live }: { id: string; board: CampaignBoard
             {text.board.toCampaigns}
           </BarLink>
         ) : (
-          <BarLink look="quiet" to="/campaigns/$campaign" params={{ campaign }}>
-            {text.board.toRuns}
-          </BarLink>
+          <CampaignLinks campaign={campaign} here="board" canReport />
         )
       }
       report={
-        isClient ? null : (
+        // Once it is written, the link to it is enough.
+        isClient || isWritten ? null : (
           <BarLink look="main" to="/campaigns/$campaign/report" params={{ campaign }}>
-            {isWritten ? text.report.title : text.report.open}
+            {text.report.open}
           </BarLink>
         )
       }

@@ -10,7 +10,6 @@ import {
   whatIsMissing,
 } from "../api/queries";
 import { fill, text } from "../text/en";
-import { BoardLink } from "./BoardLink";
 import { LOADING_WAITS } from "../theme/times";
 import { boxLook } from "./box";
 import { CantShow } from "./CantShow";
@@ -19,6 +18,7 @@ import { List } from "./List";
 import { LoadingScreen } from "./LoadingScreen";
 import { NamedRow } from "./NamedRow";
 import { NameForm } from "./NameForm";
+import { PageBar } from "./PageBar";
 import { PageTitle } from "./PageTitle";
 import { RowLink } from "./RowLink";
 
@@ -81,50 +81,52 @@ export function ProjectPage({
   const { name, role } = project.data;
   const editor = role !== "view";
   return (
-    <main className="mx-auto flex max-w-200 flex-col gap-6 p-6 pb-20">
-      <header className="flex flex-col gap-2 on-board">
-        <BoardLink to="/projects">{text.projects.title}</BoardLink>
-        <PageTitle tab={fill(words.tab, { name })}>{name}</PageTitle>
-      </header>
-      <section aria-label={words.title} className={`flex flex-col gap-4 ${boxLook}`}>
-        <h2 className="title text-xl">{words.title}</h2>
-        {campaigns.data.length > 0 ? (
-          <List label={words.title}>
-            {campaigns.data.map((campaign) => (
-              <NamedRow
-                key={campaign.id}
-                name={campaign.name}
-                title={
-                  <RowLink to="/campaigns/$campaign" params={{ campaign: campaign.id }}>
-                    {campaign.name}
-                  </RowLink>
-                }
-                rename={
-                  editor
-                    ? async (next) => {
-                        const renamed = await api.renameCampaign(campaign.id, next);
-                        queries.setQueryData(campaignQuery(campaign.id).queryKey, renamed);
-                        await queries.invalidateQueries(campaignsQuery(id));
-                      }
-                    : undefined
-                }
-              />
-            ))}
-          </List>
-        ) : (
-          <p>{editor ? words.empty : words.nothingYet}</p>
-        )}
-      </section>
-      {editor ? <NewCampaign project={id} onCreated={onCreated} /> : null}
-      {role === "admin" ? (
-        <DeleteProject
-          project={{ id, name }}
-          onGoing={() => {
-            setGoing(true);
-          }}
-          onGone={onGone}
-        />
-      ) : null}
-    </main>
+    <>
+      <PageBar project={{ id, name }} here={null} />
+      <main className="mx-auto flex max-w-200 flex-col gap-6 p-6 pb-20">
+        <header className="flex flex-col gap-2 on-board">
+          <PageTitle tab={fill(words.tab, { name })}>{name}</PageTitle>
+        </header>
+        <section aria-label={words.title} className={`flex flex-col gap-4 ${boxLook}`}>
+          <h2 className="title text-xl">{words.title}</h2>
+          {campaigns.data.length > 0 ? (
+            <List label={words.title}>
+              {campaigns.data.map((campaign) => (
+                <NamedRow
+                  key={campaign.id}
+                  name={campaign.name}
+                  title={
+                    <RowLink to="/campaigns/$campaign" params={{ campaign: campaign.id }}>
+                      {campaign.name}
+                    </RowLink>
+                  }
+                  rename={
+                    editor
+                      ? async (next) => {
+                          const renamed = await api.renameCampaign(campaign.id, next);
+                          queries.setQueryData(campaignQuery(campaign.id).queryKey, renamed);
+                          await queries.invalidateQueries(campaignsQuery(id));
+                        }
+                      : undefined
+                  }
+                />
+              ))}
+            </List>
+          ) : (
+            <p>{editor ? words.empty : words.nothingYet}</p>
+          )}
+        </section>
+        {editor ? <NewCampaign project={id} onCreated={onCreated} /> : null}
+        {role === "admin" ? (
+          <DeleteProject
+            project={{ id, name }}
+            onGoing={() => {
+              setGoing(true);
+            }}
+            onGone={onGone}
+          />
+        ) : null}
+      </main>
+    </>
   );
 }

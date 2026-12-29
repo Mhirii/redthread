@@ -4,7 +4,6 @@ import { LiveBoard } from "../board/LiveBoard";
 import { OpenReport } from "../report/OpenReport";
 import { useBoardState } from "../state/board";
 import { text } from "../text/en";
-import { BarLink } from "../ui/BarLink";
 
 const words = text.report;
 type Search = { version?: "client"; run?: number; scenario?: number };
@@ -54,11 +53,6 @@ function Opened() {
                 useBoardState.getState().open(card, { byKey: true });
               });
             }}
-            end={
-              <BarLink to="/campaigns/$campaign/board" params={{ campaign }}>
-                {words.back}
-              </BarLink>
-            }
           />
         )
       }

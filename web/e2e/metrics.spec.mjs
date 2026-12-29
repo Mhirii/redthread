@@ -11,6 +11,7 @@ import {
   fillFrom,
   heading,
   openRun,
+  openTab,
   test,
   text,
 } from "./fixtures.mjs";
@@ -76,9 +77,11 @@ test("the connections run out under the chart of the run", async ({ page, email 
   await expectAccessible(page);
 
   // The file doesn't say its timezone, and UTC would be an hour later.
+  await openTab(page, "files");
   const guess = page.getByRole("listitem").filter({ hasText: "Africa/Lagos" });
   await expect(guess).toContainText(text.guessed.noZone);
   await guess.getByRole("button", { name: text.guessed.useUtcInstead }).click();
+  await openTab(page, "happened");
   await expect(page.getByText(fill(words.metrics.outside, { name: "metrics.csv" }))).toBeVisible({
     timeout: 20_000,
   });
@@ -86,8 +89,10 @@ test("the connections run out under the chart of the run", async ({ page, email 
   expect(moved[0][0] - start).toBe(HOUR);
 
   // Left out, it is gone at once.
+  await openTab(page, "files");
   const row = page.getByRole("listitem").filter({ hasText: "3 curves" });
   await row.getByRole("button", { name: text.files.leaveOut }).click();
+  await openTab(page, "happened");
   await expect(box(page)).toHaveCount(0);
 });
 
@@ -117,6 +122,7 @@ test("the metric that moved with the first problem comes first", async ({ page, 
 
 test("a file without times says so, and the run goes on without it", async ({ page, email }) => {
   await openRun(page, email);
+  await openTab(page, "files");
   await choose(page, {
     name: "hosts.csv",
     mimeType: "text/csv",

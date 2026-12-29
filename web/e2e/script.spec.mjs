@@ -13,6 +13,7 @@ import {
   jtl,
   manage,
   openRun,
+  openTab,
   test,
   text,
 } from "./fixtures.mjs";
@@ -34,6 +35,7 @@ const finding = (page, title) =>
 async function open(page, email, ...files) {
   const run = await openRun(page, email);
   await choose(page, ...files);
+  await openTab(page, "files");
   const links = page.getByRole("link", { name: words.link });
   await expect(links).toHaveCount(files.length, { timeout: 20_000 });
   await links.first().click();

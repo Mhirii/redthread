@@ -2,7 +2,16 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { button, choose, expect, expectAccessible, openRun, test, text } from "./fixtures.mjs";
+import {
+  button,
+  choose,
+  expect,
+  expectAccessible,
+  openRun,
+  openTab,
+  test,
+  text,
+} from "./fixtures.mjs";
 
 const { put, sla } = text.results;
 const { panel, fan: fanWords, find, keys } = text.board;
@@ -32,6 +41,7 @@ test("a failed login becomes one card, with the other failures in its stack", as
   await expect(page.getByText(put.sla)).toBeVisible({ timeout: 20_000 });
   await expect(onBoard).toBeDisabled();
 
+  await openTab(page, "files");
   await page.getByLabel(sla.fields.average).fill("1000");
   await page.getByLabel(sla.fields.p90).fill("2000");
   await page.getByLabel(sla.fields.failed).fill("1");

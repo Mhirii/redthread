@@ -95,8 +95,9 @@
     "submit": "Log in"
   },
   "sessions": {
-    "tab": "Sessions – Redthread",
-    "title": "Sessions",
+    "tab": "You – Redthread",
+    "title": "You",
+    "list": "Sessions",
     "intro": "Everywhere your account is logged in.",
     "loading": "Loading sessions…",
     "retry": "Try again",
@@ -156,9 +157,16 @@
     "setupCopied": "Setup copied",
     "done": "Done"
   },
+  "bar": {
+    "home": "Redthread",
+    "you": "You",
+    "campaign": "Campaign",
+    "runs": "Runs",
+    "board": "Board",
+    "report": "Report"
+  },
   "more": {
-    "label": "More pages",
-    "sessions": "Sessions and password"
+    "label": "More pages"
   },
   "names": {
     "newName": "New name",
@@ -480,6 +488,9 @@
     },
     "phases": {
       "title": "Phases of {action}",
+      "whole": "The whole test",
+      "allowed": "{limit} allowed",
+      "failures": "Failures in 10 s",
       "guessed": "Guessed from the script and the users. Drag an edge if it's off.",
       "moved": "You moved them.",
       "back": "Back to the guess",
@@ -645,6 +656,49 @@
       "nothing": "Nothing new. The board stays as it is."
     },
     "numbers": "The run in numbers",
+    "tabs": {
+      "label": "Parts of this page",
+      "happened": "What happened",
+      "files": "Files and settings"
+    },
+    "againstLimits": "Against the limits",
+    "says": {
+      "notYet": "Not analyzed yet, so nothing is known.",
+      "now": "Being analyzed now.",
+      "again": "Being analyzed again. These numbers are from before.",
+      "failed": "The analysis failed, so nothing is known.",
+      "before": "The last analysis failed. These numbers are from before.",
+      "noScript": "Without a script, nothing was held against the limits.",
+      "noLimits": "No limits yet, so nobody can say whether it passed.",
+      "nothingChecked": "No limit could be checked.",
+      "kept": "All limits kept.",
+      "keptSome": "The limits that could be checked are kept.",
+      "look": { "one": "1 thing to look at.", "many": "{count} things to look at." },
+      "two": "{first} and {second}",
+      "more": "{first} and {count} more",
+      "breaks": "{names} breaks its limits from {time}.",
+      "break": "{names} break their limits from {time}.",
+      "breaksAt": "{names} breaks its limits from {time}, at {users} users.",
+      "breakAt": "{names} break their limits from {time}, at {users} users.",
+      "isOver": "{names} is over its limit, over the whole run.",
+      "areOver": "{names} are over their limits, over the whole run.",
+      "isOverIn": "{names} is over its limit in {phase}.",
+      "areOverIn": "{names} are over their limits, first in {phase}."
+    },
+    "incidents": {
+      "title": "What went wrong",
+      "none": "Nothing was found.",
+      "when": "{start} to {end}, {phases}.",
+      "code": "{count} times {code}.",
+      "after": {
+        "one": "1 more failed because of it.",
+        "many": "{count} more failed because of it."
+      },
+      "allowed": "{name}, {value} allowed",
+      "usual": "{name}, usually {value}",
+      "more": "And {count} more, in the list.",
+      "mark": "Show its time in the chart"
+    },
     "ownFailures": {
       "one": "{count} failure comes from the load generator itself",
       "many": "{count} failures come from the load generator itself",
@@ -1558,9 +1612,7 @@
     "nothingShared": "Nothing is shared with you yet.",
     "addFirst": "Press N or double-click to add the first card.",
     "notLive": "This board isn't live right now. It tries again by itself.",
-    "toRuns": "Runs and files",
     "toCampaigns": "All campaigns",
-    "open": "Open the board",
     "keys": "Board. Arrow keys move between cards, question mark lists all keys.",
     "runs": "Show run",
     "allRuns": "All runs",

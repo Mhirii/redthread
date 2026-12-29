@@ -62,9 +62,16 @@ Motion shows what changed or where something went. The more often something happ
 
 ## Around the board
 
-- **Top bar:** project name, runs, search, "N for you", AI, Reconcile, Write report. Picking a run or searching fades the other cards and never hides them. With more than seven choices, the runs are a list instead of a row. "For you" filters to the suggestions and questions that wait for this person.
+- **On every page** (`ui/PageBar`): Redthread, the way here, inside a campaign "Runs", "Board" and "Report" (not for a viewer), the page's main button, and "You" (the sessions page, which also leads to the demo boards and "About").
+- **Top bar:** campaign name, runs, the three links, search, "N for you", AI, Reconcile, and Write report until it is written. Picking a run or searching fades the other cards and never hides them. With more than seven choices, the runs are a list instead of a row. "For you" filters to the suggestions and questions that wait for this person.
 - **Corner:** map, zoom, fit, undo, redo, loose files, add card, keys, and "Tidy up" once something was placed by hand.
 - The switch for the board-wide history mode comes with that mode. It isn't designed yet.
+
+## The page of a run
+
+- **On top:** one sentence says how it went (`ui/runSays`), beside four numbers. It never sounds like a pass when a limit wasn't checked, or while something newer is being analyzed.
+- **What happened:** the whole test in one chart, with the limit, the failures and a numbered bar for each of the first six problems. "What went wrong" lists them all, and pointing at one, or focusing it, marks its time in the chart.
+- **Files and settings:** opens by itself while something needs a decision or nothing was analyzed yet. Whoever works there stays there when results come.
 
 ## Where things stand
 

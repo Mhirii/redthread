@@ -13,14 +13,17 @@ export function ShortList<T>({
   label,
   rows,
   children,
+  step = STEP,
 }: {
   label: string;
   rows: readonly T[];
   children: (row: T, at: number) => ReactNode;
+  /** How many come at once. */
+  step?: number;
 }) {
-  const [shown, setShown] = useState(STEP);
+  const [shown, setShown] = useState(step);
   const list = useRef<HTMLDivElement>(null);
-  const before = useRef(STEP);
+  const before = useRef(step);
   useEffect(() => {
     if (shown === before.current) return;
     // The button moved or went away, so the focus goes on with the first new row.
@@ -36,10 +39,10 @@ export function ShortList<T>({
           <Button
             size="s"
             onClick={() => {
-              setShown(shown + STEP);
+              setShown(shown + step);
             }}
           >
-            {counted(text.parsed.more, Math.min(left, STEP))}
+            {counted(text.parsed.more, Math.min(left, step))}
           </Button>
         </div>
       ) : null}

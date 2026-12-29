@@ -79,9 +79,9 @@ Files that both lanes touch: `en.json` (a block for each part) and `docs/fronten
 **Data.** `judged.detected.incidents` and the verdicts are in the answer of `/api/runs/{id}/analysis` already.
 
 **Acceptance criteria**
-- [ ] At 1440 × 900, the sentence and the first three incidents are visible without scrolling.
-- [ ] The list has as many incidents as the analysis found, each with number, time and worst value.
-- [ ] A run without limits, without a script, or still being analyzed says so in the sentence, and nothing looks like a pass.
+- [x] At 1440 × 900, the sentence and the first three incidents are visible without scrolling.
+- [x] The list has as many incidents as the analysis found, each with number, time and worst value.
+- [x] A run without limits, without a script, or still being analyzed says so in the sentence, and nothing looks like a pass.
 
 **Tests.** Unit tests for each sentence and for the rows. A browser test with the made-up run. **Files.** `ui/{RunPage,RunResults,ReadyRun}.tsx`, new `ui/{Incidents,runSays}.tsx/.ts`, `gallery/results.tsx`.
 
@@ -111,9 +111,9 @@ Files that both lanes touch: `en.json` (a block for each part) and `docs/fronten
 **Scope.** The bar of the board on every page: Redthread, the way here (Webshop / Checkout Q3 / Stress), and inside a campaign "Runs", "Board" and "Report". On the right the main button of the page, and "You", which is the page "Sessions" with a new name. The board keeps its own tools and gets only the three links, in the place of "Runs and files". The links to the demo boards and "About" move under "You".
 
 **Acceptance criteria**
-- [ ] Runs, board and report of a campaign reach each other with one click, and the bar says where you are.
-- [ ] The bar doesn't move when changing between them, and fits at 1024 wide with long names.
-- [ ] A viewer sees no link to the report, and no button they can't use.
+- [x] Runs, board and report of a campaign reach each other with one click, and the bar says where you are.
+- [x] The bar doesn't move when changing between them, and fits at 1024 wide with long names.
+- [x] A viewer sees no link to the report, and no button they can't use.
 
 **Tests.** A browser test that walks runs, board and report, also by keyboard. **Files.** `ui/{TopBar,MorePages}.tsx`, new `ui/PageBar.tsx`, `routes/__root.tsx`, one line in `ui/{RunPage,CampaignPage,ScriptPage,SessionsPage,ProjectsPage,ProjectPage}.tsx`, `board/BoardPage.tsx` and `report/ReportPage.tsx`.
 
@@ -148,10 +148,10 @@ Files that both lanes touch: `en.json` (a block for each part) and `docs/fronten
 **Data.** Users and p90 from `main.points`, as today. Failures from `scenarios[0].points`, joined by time. Those hold only an average, which never stands against a p90 limit. Older results have no scenarios, so they show no failures.
 
 **Acceptance criteria**
-- [ ] At 1440 × 900, the sentence, the chart and the first three incidents are visible without scrolling.
-- [ ] Focusing an incident by keyboard marks the same time in the chart as hovering it.
-- [ ] Moving the edges of the phases works as before, also by keyboard.
-- [ ] An older result without scenarios still shows its chart.
+- [x] At 1440 × 900, the sentence, the chart and the first three incidents are visible without scrolling.
+- [x] Focusing an incident by keyboard marks the same time in the chart as hovering it.
+- [x] Moving the edges of the phases works as before, also by keyboard.
+- [x] An older result without scenarios still shows its chart.
 
 **Tests.** Unit tests for the bars. The browser tests of the run page go to the right tab first, and prove the same. **Files.** `ui/{RunPage,RunResults,RunChart,PhasesBox,SlaBars,Incidents}.tsx`, `gallery/results.tsx`.
 

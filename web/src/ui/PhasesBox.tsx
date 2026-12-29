@@ -1,11 +1,11 @@
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 
 import type { AnalysisResult } from "../generated/analysis/AnalysisResult";
 import type { LimitCheck } from "../generated/analysis/LimitCheck";
 import type { MainAction } from "../generated/analysis/MainAction";
 import { fill, text } from "../text/en";
 import { hour, moment } from "../text/when";
-import { measuredText, shareInTable, timeText } from "./against";
+import { exactTime, measuredText, shareInTable, timeText } from "./against";
 import { boxLook } from "./box";
 import { Button } from "./Button";
 import { ErrorNotice } from "./Notice";
@@ -22,7 +22,7 @@ import {
   verdictsOf,
   withoutConsequences,
 } from "./readResult";
-import { RunChart } from "./RunChart";
+import { type ChartLine, type ChartSpan, RunChart } from "./RunChart";
 import { RunNotes } from "./RunNotes";
 import { type Cell, Table } from "./Table";
 
@@ -82,18 +82,153 @@ type Props = {
   edges?: MovableEdges;
 };
 
-/** The run over its time, and what its main action did in each phase. */
-export function PhasesBox({ result, main, edges }: Props) {
-  const { phases, judged, left_out: leftOut } = result;
-  const title = useRef<HTMLHeadingElement>(null);
+/** Where the edges come from, and the way back to the guess. */
+function EdgesSaid({
+  result,
+  edges,
+  onGone,
+}: {
+  result: AnalysisResult;
+  edges: MovableEdges | undefined;
+  /** The button went away. */
+  onGone: () => void;
+}) {
+  return (
+    <>
+      <div className="flex min-h-(--control-s) flex-wrap items-center gap-x-3 text-sm text-ink-muted">
+        {/* It changes without a reload, so a screen reader has to be told. */}
+        <div aria-live="polite" className="flex flex-wrap gap-x-3">
+          {(edges?.said ?? [sourceOf(result)]).map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+        {edges?.canGoBack ? (
+          <Button
+            size="s"
+            onClick={() => {
+              edges.onBack();
+              onGone();
+            }}
+          >
+            {words.back}
+          </Button>
+        ) : null}
+      </div>
+      <ErrorNotice error={edges?.error ?? null} />
+    </>
+  );
+}
+
+type ChartProps = Props & {
+  spans?: readonly ChartSpan[];
+  /** In milliseconds since the epoch. */
+  marked?: { start: number; end: number } | null;
+  /** With the limit and the failures of all actions. */
+  full?: boolean;
+};
+
+/** Older results don't say when what failed. */
+function failuresOf({ scenarios }: AnalysisResult, { points }: MainAction): ChartLine[] {
+  const all = scenarios[0]?.points;
+  if (!all?.some(({ failures }) => failures > 0)) return [];
+  const failures = new Map(all.map((point) => [point.at, point.failures]));
+  return [
+    {
+      what: "errors",
+      name: words.failures,
+      side: null,
+      values: points.map(({ at }) => failures.get(at) ?? 0),
+    },
+  ];
+}
+
+function PhaseChart({ result, main, edges, spans, marked, full = false }: ChartProps) {
+  const { phases, judged } = result;
   const { start, end } = timeOf(result);
-  if (end <= start) return null;
   const lasts = end - start;
+  const action = namesIn(result)(main.of);
+  const limit = verdictsOf(judged, main.of).find((one) => isP90(one.limit))?.limit;
+  const allowed = full && limit && "percentile" in limit ? limit.percentile[1] : null;
+  return (
+    <RunChart
+      label={fill(words.chart, { action, start: hour(start), end: hour(end) })}
+      start={start}
+      lasts={lasts}
+      at={main.points.map(({ at }) => at - start)}
+      lines={[
+        {
+          what: "users",
+          name: words.users,
+          side: "left",
+          values: main.points.map(({ users }) => users),
+        },
+        {
+          what: "time",
+          name: fill(words.p90, { action }),
+          side: "right",
+          values: main.points.map((point) => point.p90),
+          limit:
+            allowed === null
+              ? null
+              : { value: allowed, name: fill(words.allowed, { limit: exactTime(allowed) }) },
+        },
+        ...(full ? failuresOf(result, main) : []),
+      ]}
+      // What is left out has no name here. The line below says what it means.
+      parts={partsOf(result)}
+      spans={spans ?? []}
+      marked={marked ? { from: marked.start - start, to: marked.end - start } : null}
+    >
+      {edges && phases.length > 1 ? (
+        <PhaseEdges
+          start={start}
+          lasts={lasts}
+          edges={phases.slice(1).map(({ phase }) => phase.window.start - start)}
+          names={phaseNames(phases).map(({ long }) => long)}
+          step={edges.step}
+          apart={edges.apart}
+          onMove={edges.onMove}
+          onLetGo={edges.onLetGo}
+        />
+      ) : null}
+    </RunChart>
+  );
+}
+
+const hasTime = (result: AnalysisResult) => {
+  const { start, end } = timeOf(result);
+  return end > start;
+};
+
+/** The whole test over the width of the page, with what went wrong under it. */
+export function WholeTest(props: ChartProps & { children?: ReactNode }) {
+  const title = useRef<HTMLHeadingElement>(null);
+  const { result, edges, children } = props;
+  if (!hasTime(result)) return null;
+  const { start, end } = timeOf(result);
+  return (
+    <section aria-labelledby="whole" className={`flex flex-col gap-1 ${boxLook}`}>
+      <div className="flex flex-wrap items-center justify-between gap-x-6">
+        <h2 ref={title} id="whole" tabIndex={-1} className="title text-xl outline-none">
+          {words.whole}
+        </h2>
+        <EdgesSaid result={result} edges={edges} onGone={() => title.current?.focus()} />
+      </div>
+      <PhaseChart {...props} full />
+      {children}
+      {result.left_out.length > 0 ? (
+        <p className="text-sm">{leftOutOf(result, end - start)}</p>
+      ) : null}
+    </section>
+  );
+}
+
+function PhaseRows({ result, main }: Props) {
+  const { phases, judged } = result;
   const names = phaseNames(phases);
   const action = namesIn(result)(main.of);
   const verdicts = verdictsOf(judged, main.of);
-  const p90 = fill(words.p90, { action });
-  const heading = fill(words.title, { action });
+  const { start } = timeOf(result);
   const cellsOf = (place: number): Cell[] => {
     const figures = phases[place]?.figures.find((one) => isOf(one.of, main.of));
     const checks = verdicts.map(({ limit, phases: all }) => ({ limit, check: all[place] }));
@@ -142,6 +277,29 @@ export function PhasesBox({ result, main, edges }: Props) {
     ];
   };
   return (
+    <Table
+      label={fill(words.title, { action })}
+      columns={[
+        words.columns.phase,
+        words.columns.from,
+        fill(words.p90, { action }),
+        words.columns.failed,
+      ]}
+      rows={phases.map(({ phase }, place) => ({
+        id: String(place),
+        name: names[place]?.long ?? "",
+        cells: [{ value: since(phase.window.start - start) }, ...cellsOf(place)],
+      }))}
+    />
+  );
+}
+
+/** What the main action did in each phase, and with `chart` also the run over its time. */
+export function PhasesBox({ result, main, edges, chart = true }: Props & { chart?: boolean }) {
+  const title = useRef<HTMLHeadingElement>(null);
+  if (!hasTime(result)) return null;
+  const { start, end } = timeOf(result);
+  return (
     <section aria-labelledby="phases" className={`flex flex-col gap-3 ${boxLook}`}>
       <h2
         ref={title}
@@ -149,74 +307,19 @@ export function PhasesBox({ result, main, edges }: Props) {
         tabIndex={-1}
         className="title text-xl wrap-anywhere outline-none"
       >
-        {heading}
+        {fill(words.title, { action: namesIn(result)(main.of) })}
       </h2>
-      <div className="flex min-h-(--control-s) flex-wrap items-center gap-x-3 text-sm text-ink-muted">
-        {/* It changes without a reload, so a screen reader has to be told. */}
-        <div aria-live="polite" className="flex flex-wrap gap-x-3">
-          {(edges?.said ?? [sourceOf(result)]).map((line) => (
-            <p key={line}>{line}</p>
-          ))}
-        </div>
-        {edges?.canGoBack ? (
-          <Button
-            size="s"
-            onClick={() => {
-              edges.onBack();
-              // This button goes away.
-              title.current?.focus();
-            }}
-          >
-            {words.back}
-          </Button>
-        ) : null}
-      </div>
-      <ErrorNotice error={edges?.error ?? null} />
-      <RunChart
-        label={fill(words.chart, { action, start: hour(start), end: hour(end) })}
-        start={start}
-        lasts={lasts}
-        at={main.points.map(({ at }) => at - start)}
-        lines={[
-          {
-            what: "users",
-            name: words.users,
-            side: "left",
-            values: main.points.map(({ users }) => users),
-          },
-          {
-            what: "time",
-            name: p90,
-            side: "right",
-            values: main.points.map((point) => point.p90),
-          },
-        ]}
-        // What is left out has no name here. The line below says what it means.
-        parts={partsOf(result)}
-      >
-        {edges && phases.length > 1 ? (
-          <PhaseEdges
-            start={start}
-            lasts={lasts}
-            edges={phases.slice(1).map(({ phase }) => phase.window.start - start)}
-            names={names.map(({ long }) => long)}
-            step={edges.step}
-            apart={edges.apart}
-            onMove={edges.onMove}
-            onLetGo={edges.onLetGo}
-          />
-        ) : null}
-      </RunChart>
-      {leftOut.length > 0 ? <p className="text-sm">{leftOutOf(result, lasts)}</p> : null}
-      <Table
-        label={heading}
-        columns={[words.columns.phase, words.columns.from, p90, words.columns.failed]}
-        rows={phases.map(({ phase }, place) => ({
-          id: String(place),
-          name: names[place]?.long ?? "",
-          cells: [{ value: since(phase.window.start - start) }, ...cellsOf(place)],
-        }))}
-      />
+      {chart ? (
+        <>
+          {/* Its button goes away. */}
+          <EdgesSaid result={result} edges={edges} onGone={() => title.current?.focus()} />
+          <PhaseChart result={result} main={main} {...(edges ? { edges } : {})} />
+          {result.left_out.length > 0 ? (
+            <p className="text-sm">{leftOutOf(result, end - start)}</p>
+          ) : null}
+        </>
+      ) : null}
+      <PhaseRows result={result} main={main} />
       <RunNotes result={result} />
     </section>
   );

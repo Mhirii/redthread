@@ -11,8 +11,6 @@ import {
 import type { ListedRun } from "../generated/ListedRun";
 import { fill, text } from "../text/en";
 import { counted } from "../text/when";
-import { BarLink } from "./BarLink";
-import { BoardLink } from "./BoardLink";
 import { LOADING_WAITS } from "../theme/times";
 import { boxLook } from "./box";
 import { Button } from "./Button";
@@ -21,6 +19,7 @@ import { CantShow } from "./CantShow";
 import { Icon } from "./Icon";
 import { List, ListRow } from "./List";
 import { LoadingScreen } from "./LoadingScreen";
+import { CampaignBar } from "./PageBar";
 import { DownloadReport } from "./DownloadReport";
 import { ErrorNotice } from "./Notice";
 import { PageTitle } from "./PageTitle";
@@ -72,19 +71,11 @@ export function CampaignPage({
     return <LoadingScreen now={words.loading} wait={LOADING_WAITS} />;
   const { name } = campaign.data;
   return (
-    <main className="mx-auto flex max-w-200 flex-col gap-6 p-6 pb-20">
-      <header className="flex items-end justify-between gap-4 on-board">
-        <div className="flex min-w-0 flex-col gap-2">
-          <BoardLink to="/projects/$project" params={{ project: project.data.id }}>
-            {project.data.name}
-          </BoardLink>
-          <PageTitle tab={fill(words.tab, { name })}>{name}</PageTitle>
-        </div>
-        <div className="flex flex-none gap-2">
-          <BarLink to="/campaigns/$campaign/board" params={{ campaign: id }}>
-            {text.board.open}
-          </BarLink>
-          {project.data.role === "view" ? null : <DownloadReport campaign={campaign.data} />}
+    <>
+      <CampaignBar
+        campaign={campaign.data}
+        here="runs"
+        end={
           <Button
             look="main"
             working={create.isPending || create.isSuccess}
@@ -94,31 +85,39 @@ export function CampaignPage({
           >
             {words.new}
           </Button>
-        </div>
-      </header>
-      <ErrorNotice error={create.error} />
-      <section aria-label={words.title} className={`flex flex-col gap-4 ${boxLook}`}>
-        <h2 className="title text-xl">{words.title}</h2>
-        {runs.data.length > 0 ? (
-          <List label={words.title}>
-            {runs.data.map(({ run, files }) => (
-              <ListRow
-                key={run.id}
-                title={
-                  <RowLink to="/runs/$run" params={{ run: run.id }}>
-                    {runName(run)}
-                  </RowLink>
-                }
-                detail={aboutRun(run)}
-                end={filesOf(files)}
-              />
-            ))}
-          </List>
-        ) : (
-          <p>{words.empty}</p>
-        )}
-      </section>
-      <CampaignSla campaign={campaign.data} />
-    </main>
+        }
+      />
+      <main className="mx-auto flex max-w-200 flex-col gap-6 p-6 pb-20">
+        <header className="flex items-end justify-between gap-4 on-board">
+          <div className="min-w-0">
+            <PageTitle tab={fill(words.tab, { name })}>{name}</PageTitle>
+          </div>
+          {project.data.role === "view" ? null : <DownloadReport campaign={campaign.data} />}
+        </header>
+        <ErrorNotice error={create.error} />
+        <section aria-label={words.title} className={`flex flex-col gap-4 ${boxLook}`}>
+          <h2 className="title text-xl">{words.title}</h2>
+          {runs.data.length > 0 ? (
+            <List label={words.title}>
+              {runs.data.map(({ run, files }) => (
+                <ListRow
+                  key={run.id}
+                  title={
+                    <RowLink to="/runs/$run" params={{ run: run.id }}>
+                      {runName(run)}
+                    </RowLink>
+                  }
+                  detail={aboutRun(run)}
+                  end={filesOf(files)}
+                />
+              ))}
+            </List>
+          ) : (
+            <p>{words.empty}</p>
+          )}
+        </section>
+        <CampaignSla campaign={campaign.data} />
+      </main>
+    </>
   );
 }

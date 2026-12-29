@@ -215,7 +215,7 @@ test("the sessions page says when it can't load, and loads again", async ({ page
 
   await page.unroute("**/api/sessions");
   await button(page, text.sessions.retry).press("Enter");
-  await expect(page.getByRole("region", { name: text.sessions.title })).toBeFocused();
+  await expect(page.getByRole("region", { name: text.sessions.list })).toBeFocused();
   await expect(page.getByText(text.sessions.current, { exact: true })).toBeVisible();
   await expectAccessible(page);
 });

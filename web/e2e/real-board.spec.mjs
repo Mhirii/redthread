@@ -128,7 +128,7 @@ async function addByKey(page, title) {
 test("a change shows on the open board", async ({ page, email }) => {
   const { run, campaign, change } = await boardOf(page, email);
   await page.goto(`/campaigns/${campaign}`);
-  await page.getByRole("link", { name: words.open }).press("Enter");
+  await page.getByRole("link", { name: text.bar.board, exact: true }).press("Enter");
   await expect(page.getByText(words.empty)).toBeVisible();
   await expectAccessible(page);
 

@@ -36,7 +36,7 @@ import { Toaster } from "../src/ui/Toaster";
 import { NewToken, TokensBox } from "../src/ui/TokensBox";
 import { Drawings, Fanned, Files, PanelParts } from "./panel";
 import { Asking, Reconciling, Reviewing, SayingWhy, Suggested } from "./suggestions";
-import { Adding, Bar, Cards, Problems, Said, SmallParts, Threads } from "./board";
+import { Adding, Bar, Cards, Problems, Said, SmallParts, Threads, Ways } from "./board";
 import { Slides, Ticking } from "./client";
 import { Deleting } from "./deletion";
 import { Paragraphs, Picking, ReportFiles } from "./report";
@@ -431,6 +431,11 @@ function Gallery() {
       </Part>
       <section aria-label="TopBar" className="on-board min-w-0">
         <Bar />
+      </section>
+      <section aria-label="PageBar" className="on-board min-w-0">
+        <RouterContextProvider router={router}>
+          <Ways />
+        </RouterContextProvider>
       </section>
       <section aria-label="Card" className="on-board">
         <Cards />

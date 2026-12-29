@@ -12,6 +12,7 @@ import {
   heading,
   jtl,
   openRun,
+  openTab,
   test,
   text,
 } from "./fixtures.mjs";
@@ -297,6 +298,7 @@ test("the page says that a run is analyzed and that limits are missing, and show
   await expect(heading(page, sla.actions)).toBeVisible();
   await expectAccessible(page);
 
+  await openTab(page, "files");
   await saveLimits(page, "login-cascade");
   await expect(stat(page, stats.over)).toHaveText(/^3 of \d+$/u, WORKED_OUT);
   await expect(page.getByText(state.noLimits)).toHaveCount(0);
@@ -371,6 +373,7 @@ test("leaving out the only results says so", async ({ page, email }) => {
   await openRun(page, email);
   await choose(page, jtl("few.jtl", ["1772528400000,12,Pay,Buyers 1-1,true"]));
   await expect(stat(page, stats.requests)).toHaveText("1", WORKED_OUT);
+  await openTab(page, "files");
   await page.getByRole("button", { name: text.files.leaveOut }).click();
   await expect(page.getByText(state.noResults)).toBeVisible(WORKED_OUT);
   await expect(page.getByText(state.refused)).toHaveCount(0);
@@ -543,16 +546,18 @@ test("an edge moved by keyboard changes the figures per phase, and stays after a
   await page.reload();
   await expect(secondStart(page)).toHaveText(start);
   await expect(phaseRows(page).first()).toContainText(sla.over);
+  await openTab(page, "files");
   await button(page, sla.changeSla).click();
   const all = page.getByRole("group", { name: sla.all, exact: true });
   await all.getByLabel(sla.fields.p90).fill("1");
   await button(page, sla.save).click();
   await expect(stat(page, stats.over)).not.toHaveText(/^3 of/u, WORKED_OUT);
+  await openTab(page, "happened");
   await expect(secondStart(page)).toHaveText(start);
   await expect(byHand(page)).toBeVisible();
 
   await button(page, phases.back).click();
-  await expect(heading(page, PHASES)).toBeFocused();
+  await expect(heading(page, phases.whole)).toBeFocused();
   await expect(secondStart(page)).toHaveText(guessed);
   await expect(page.getByText(phases.drag, { exact: true })).toBeVisible();
   await expect(page.getByText(state.again)).toHaveCount(0, WORKED_OUT);
@@ -605,12 +610,16 @@ test("an edge of a real run is dragged with the mouse, and only counts for its f
 
   const script = (action) =>
     button(page, fill(text.files.aboutFile, { action, name: "script.jmx" }));
+  await openTab(page, "files");
   await script(text.files.leaveOut).click();
+  await openTab(page, "happened");
   await expect(page.getByText(phases.setAside)).toBeVisible(WORKED_OUT);
   await expect(byHand(page)).toHaveCount(0);
   await expect(button(page, phases.back)).toBeVisible();
   await expectAccessible(page);
+  await openTab(page, "files");
   await script(text.files.useIt).click();
+  await openTab(page, "happened");
   await expect(byHand(page)).toBeVisible(WORKED_OUT);
   await expect(secondStart(page)).toHaveText(moved);
 });
@@ -731,5 +740,36 @@ test("a difference that the baseline has on its own may not be real", async ({ p
   await expect(comparison(page)).toContainText(/a typical request moved by \d+%/u, WORKED_OUT);
   const row = comparison(page).getByRole("listitem").filter({ hasText: label }).first();
   await expect(row).toContainText(/May not be real: it moved by \d+% within the baseline/u);
+  await expectAccessible(page);
+});
+
+test("the page says first what went wrong, and marks its time in the chart", async ({
+  page,
+  email,
+}) => {
+  test.slow();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const run = await openCascade(page, email);
+  const { result } = await (await page.request.get(`/api/runs/${run}/analysis`)).json();
+  const { incidents } = result.judged.detected;
+  expect(incidents.length).toBeGreaterThan(0);
+  await expect(page.getByText(/^Login.* over the whole run\.$/u)).toBeInViewport();
+
+  const wrong = page.getByRole("region", { name: words.incidents.title });
+  const rows = wrong.getByRole("listitem");
+  await expect(rows).toHaveCount(incidents.length);
+  await expect(rows.first()).toContainText("Login fails");
+  await expect(rows.first()).toContainText("500");
+  await expect(rows.first()).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("region", { name: phases.whole })).toBeInViewport({ ratio: 1 });
+
+  const marked = page.locator("[data-marked]");
+  await expect(marked).toHaveCount(0);
+  await rows.first().hover();
+  const place = await marked.getAttribute("style");
+  await page.mouse.move(0, 0);
+  await expect(marked).toHaveCount(0);
+  await rows.first().getByRole("button").focus();
+  await expect(marked).toHaveAttribute("style", place);
   await expectAccessible(page);
 });

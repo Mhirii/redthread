@@ -13,6 +13,7 @@ import { Choice } from "../src/ui/Choice";
 import { AgainstBaseline } from "../src/ui/AgainstBaseline";
 import { AnalysisState } from "../src/ui/AnalysisState";
 import { CluesBox } from "../src/ui/CluesBox";
+import { Happened } from "../src/ui/Happened";
 import { MetricsBox } from "../src/ui/MetricsBox";
 import type { MovableEdges } from "../src/ui/PhasesBox";
 import { PutOnBoard } from "../src/ui/PutOnBoard";
@@ -25,7 +26,7 @@ import { Stats } from "../src/ui/Stats";
 import { TimeSplit } from "../src/ui/TimeSplit";
 import { timeOf } from "../src/ui/readResult";
 import { files } from "./run";
-import { comparedResult, labelResult, stressResult } from "./madeResult";
+import { comparedResult, labelResult, stressResult, wrongResult } from "./madeResult";
 import { toast } from "../src/ui/toast";
 
 const run = newRun(false);
@@ -166,6 +167,11 @@ const ANALYSES = [
     name: "Without pods",
     analysis: { state: "read", result: WITHOUT_PODS, edges: null },
   },
+  {
+    value: "wrong",
+    name: "What happened",
+    analysis: { state: "read", result: wrongResult, edges: null },
+  },
   { value: "moved", name: "Moved", analysis: { state: "read", result: stressResult, edges: null } },
   {
     value: "limits",
@@ -226,12 +232,42 @@ const restless = (compared: Compared): Compared => {
   return { ...compared, comparison: { ...comparison, differences: moved } };
 };
 
+type ResultProps = { state: string; result: AnalysisResult | null };
+
+function AllResults({ state, result }: ResultProps) {
+  const compared = result?.judged?.against;
+  return (
+    <RunResults
+      result={result}
+      limits={result ? <SlaBars result={result} /> : null}
+      {...(state === "moved" ? { edges: MOVED } : {})}
+    >
+      {result ? <CluesBox result={result} files={files} /> : null}
+      {result ? <TimeSplit result={result} /> : null}
+      {result && state === "metrics" ? (
+        <MetricsBox result={result} curves={METRICS} files={files} />
+      ) : null}
+      {result && compared ? (
+        <AgainstBaseline result={result} compared={restless(compared)} baseline="Average 1" />
+      ) : null}
+    </RunResults>
+  );
+}
+
+const ResultOf = (props: ResultProps) =>
+  props.state === "wrong" && props.result ? (
+    <Happened result={props.result} edges={MOVED}>
+      <CluesBox result={props.result} files={files} />
+    </Happened>
+  ) : (
+    <AllResults {...props} />
+  );
+
 /** The results of a real run in one state at a time, because they have the same headings. */
 export function Results() {
   const [state, setState] = useState("done");
   const analysis = ANALYSES.find(({ value }) => value === state)?.analysis ?? ANALYSES[0].analysis;
   const { result } = analysis;
-  const compared = result?.judged?.against;
   return (
     <>
       <Choice label="State of the analysis" options={ANALYSES} chosen={state} onChoose={setState} />
@@ -241,20 +277,7 @@ export function Results() {
         waitsForScript={false}
         hasResults
       />
-      <RunResults
-        result={result}
-        limits={result ? <SlaBars result={result} /> : null}
-        {...(state === "moved" ? { edges: MOVED } : {})}
-      >
-        {result ? <CluesBox result={result} files={files} /> : null}
-        {result ? <TimeSplit result={result} /> : null}
-        {result && state === "metrics" ? (
-          <MetricsBox result={result} curves={METRICS} files={files} />
-        ) : null}
-        {result && compared ? (
-          <AgainstBaseline result={result} compared={restless(compared)} baseline="Average 1" />
-        ) : null}
-      </RunResults>
+      <ResultOf state={state} result={result} />
     </>
   );
 }
