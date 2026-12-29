@@ -26,6 +26,9 @@ function Found({ outcome }: { outcome: Exclude<ReadOutcome, { kind: "refused" }>
   if (outcome.kind === "jmx") {
     return <FileLine sign="good">{counted(words.elements, outcome.elements)}</FileLine>;
   }
+  if (outcome.kind === "log") {
+    return <FileLine sign="good">{counted(words.entries, outcome.entries)}</FileLine>;
+  }
   if (outcome.kind === "metrics") {
     return (
       <>
@@ -168,7 +171,7 @@ export function RunFileRow({ file, files }: { file: RunFile; files: readonly Run
       <>
         {leaveOut}
         {canChange ? press(words.makeMain, { main_script: true }) : null}
-        {refused || file.kind === "metrics" ? null : (
+        {refused || file.kind === "metrics" || file.kind === "log" ? null : (
           <span className="flex items-center">
             <RowLink to="/runs/$run/script" params={{ run: file.run }}>
               {text.parsed.link}

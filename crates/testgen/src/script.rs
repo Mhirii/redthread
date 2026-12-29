@@ -104,12 +104,19 @@ pub(crate) enum Extract {
         /// Without a default value, the variable keeps its old one when nothing is found.
         keeps_old: bool,
     },
+    /// A script that doesn't write the name of the variable where it sets it.
+    Hidden {
+        variable: &'static str,
+        script: &'static str,
+    },
 }
 
 impl Extract {
     pub(crate) fn variable(&self) -> &'static str {
         match self {
-            Self::Json { variable, .. } | Self::Regex { variable, .. } => variable,
+            Self::Json { variable, .. }
+            | Self::Regex { variable, .. }
+            | Self::Hidden { variable, .. } => variable,
         }
     }
 }
@@ -180,6 +187,32 @@ pub(crate) fn steps() -> Vec<ThreadGroup> {
     })
     .collect()
 }
+
+/// Every step that takes the token takes it from a script that hides its name.
+pub(crate) fn hide_token(groups: &mut [ThreadGroup]) {
+    let steps = groups.iter_mut().flat_map(|group| &mut group.steps);
+    let samplers = steps.flat_map(|step| match step {
+        Step::Sampler(one) => std::slice::from_mut(one),
+        Step::Transaction { samplers, .. } => samplers.as_mut_slice(),
+    });
+    for sampler in samplers {
+        if let Kind::Http(http) = &mut sampler.kind
+            && let Some(extract) = &mut http.extract
+            && extract.variable() == TOKEN
+        {
+            *extract = Extract::Hidden {
+                variable: TOKEN,
+                script: HIDDEN,
+            };
+        }
+    }
+}
+
+const HIDDEN: &str = "// keeps every field of the answer: the token, and what comes later\n\
+                      def fields = [\"token\"]\n\
+                      def answer = prev.isSuccessful() ? \
+                      new groovy.json.JsonSlurper().parse(prev.getResponseData()) : [:]\n\
+                      fields.each { vars.put(it, answer[it] ?: \"NOT_FOUND\") }";
 
 fn shoppers(twist: Twist) -> ThreadGroup {
     let cart_reference = Sampler {

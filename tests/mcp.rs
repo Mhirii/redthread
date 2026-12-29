@@ -40,7 +40,7 @@ fn listed(result: &Value) -> Vec<&str> {
 }
 
 /// The tools that only read.
-const READING: [&str; 11] = [
+const READING: [&str; 13] = [
     "list_projects",
     "get_board",
     "get_node",
@@ -52,6 +52,8 @@ const READING: [&str; 11] = [
     "list_requests",
     "query_run",
     "get_report_context",
+    "get_script_model",
+    "list_script_gaps",
 ];
 
 /// Nothing is kept between two calls, so each can go to another server.

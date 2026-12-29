@@ -40,6 +40,8 @@ pub enum Error {
         "line {line}: these aren't JMeter results. Give the .jtl file that JMeter writes, as CSV or XML"
     )]
     NotAJtl { line: u64 },
+    #[error("this isn't a log of JMeter. Give the jmeter.log or jmeter-server.log that it writes")]
+    NotALog,
     #[error("line {line}: the `{column}` column is missing or can't be recognised. Set {setting}=true in JMeter and run the test again", setting = column.setting())]
     MissingColumn { line: u64, column: Column },
     #[error(

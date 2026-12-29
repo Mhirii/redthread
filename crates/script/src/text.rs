@@ -6,6 +6,7 @@ use std::sync::Arc;
 use redthread_ingest::jmx::REMOVED;
 use sha2::{Digest, Sha256};
 
+use crate::answers::Answers;
 use crate::code;
 use crate::names::{Piece, pieces};
 use crate::uses::{Gives, Read, Set};
@@ -49,6 +50,37 @@ impl Parts {
         let mut parts = Self::default();
         parts.code(code, language, DEPTH);
         parts
+    }
+
+    /// Puts what someone said in the place of each gap it is about. `own` is whether the scripts
+    /// run with the request.
+    pub(crate) fn settle(&mut self, answers: &Answers, own: bool) {
+        for gap in std::mem::take(&mut self.gaps) {
+            let answer = match &gap {
+                Gap::Code { hash, .. } => answers.get(hash),
+                Gap::File(_) | Gap::Name => None,
+            };
+            let Some(answer) = answer else {
+                self.gaps.push(gap);
+                continue;
+            };
+            for name in &answer.reads {
+                let kind = Kind {
+                    guessed: true,
+                    certain: true,
+                };
+                self.read(name, kind);
+            }
+            let from: Arc<[String]> = answer.reads.clone().into();
+            self.sets.extend(answer.sets.iter().map(|name| Set {
+                variable: name.clone(),
+                gives: Gives::Itself,
+                own,
+                from: Arc::clone(&from),
+                keeps: false,
+                guessed: true,
+            }));
+        }
     }
 
     pub(crate) fn text(&mut self, text: &str) {

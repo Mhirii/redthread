@@ -24,6 +24,7 @@ import { CantShow } from "./CantShow";
 import { DropArea } from "./DropArea";
 import { GuessedForYou } from "./GuessedForYou";
 import { LoadingScreen } from "./LoadingScreen";
+import { LogBox } from "./LogBox";
 import { MetricsBox } from "./MetricsBox";
 import { ErrorNotice } from "./Notice";
 import { PageTitle } from "./PageTitle";
@@ -111,6 +112,12 @@ export function RunPage({ run: id }: { run: string }) {
       !file.left_out &&
       (file.state === "refused" || file.state === "failed"),
   );
+  // Its problems get cards too, so the board waits until it is read.
+  const readsLog = files.some(
+    ({ kind, left_out, state }) =>
+      kind === "log" && !left_out && (state === "waiting" || state === "reading"),
+  );
+  const progress = progressOf(analysis.data);
   const empty = files.length === 0 && notTaken.length === 0;
   return (
     <DropArea onFiles={add} className="flex min-h-dvh flex-col">
@@ -157,13 +164,14 @@ export function RunPage({ run: id }: { run: string }) {
               ) : null}
               {result && !isJudged ? <Actions result={result} /> : null}
             </RunResults>
+            <LogBox files={files} />
             <AboutRun run={run} files={files} />
             <GuessedForYou files={files} />
           </div>
         </div>
       </main>
       <PutOnBoard
-        analysis={progressOf(analysis.data)}
+        analysis={progress === "done" && readsLog ? "running" : progress}
         limits={campaign.data.sla?.confirmed ?? false}
         undecided={undecided?.name ?? null}
         script={waitsForScript}

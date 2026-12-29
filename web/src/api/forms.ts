@@ -34,7 +34,11 @@ export const asItComes: ReadSettings = {
   accept_broken: false,
 };
 
-/** Tools that write metrics often leave the timezone out, and then it is most likely that of
- *  whoever exported them. Counts only when the file has none. */
+const LOG_NAME = /\.log(\.gz|\.zip)?$/iu;
+
+/** Logs and tools that write metrics often leave the timezone out, and then it is most likely that
+ *  of whoever brings them. Counts only when the file has none. */
 export const settingsFor = (name: string): ReadSettings =>
-  METRICS_NAME.test(name) ? { ...asItComes, timezone: browserZone() } : asItComes;
+  METRICS_NAME.test(name) || LOG_NAME.test(name)
+    ? { ...asItComes, timezone: browserZone() }
+    : asItComes;

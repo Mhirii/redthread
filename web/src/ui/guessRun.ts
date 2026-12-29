@@ -13,7 +13,8 @@ export function guessRun(files: readonly Pick<RunFile, "name" | "kind">[]): {
   name: string | null;
   kind: Run["kind"];
 } {
-  const own = files.filter(({ kind }) => kind !== "metrics");
+  // Metrics and the log of the load generator say nothing about it.
+  const own = files.filter(({ kind }) => kind !== "metrics" && kind !== "log");
   const first = own.find(({ kind }) => kind === "jtl") ?? own[0];
   const plain = first?.name
     .replace(/\.(gz|zip)$/iu, "")

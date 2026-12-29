@@ -11,6 +11,7 @@ use redthread_core::{
 };
 use redthread_ingest::Limits;
 use redthread_ingest::jtl::{self, Column, Layout, Row};
+use redthread_ingest::log;
 use redthread_storage::{Bytes, FileRow, ObjectError, Objects};
 use tokio::runtime::Handle;
 use tokio::time::{Instant, timeout_at};
@@ -18,7 +19,7 @@ use tracing::{Instrument, Span, info_span};
 
 use crate::drawings::{Drawing, Evidence, LogLine, Value, drawing_of, time_text};
 use crate::questions::QUERY_TIME;
-use crate::reading::{PIECE, jtl_settings};
+use crate::reading::{PIECE, jtl_settings, log_settings};
 use crate::{AuthContext, Result, Service, ServiceError};
 
 /// What a line of a log says when the evidence names no columns.
@@ -101,14 +102,25 @@ impl Service {
                 window,
                 highlight,
             } => {
+                let found = self.readable(run, file).await?;
+                let is_log = found.as_ref().is_some_and(|it| it.kind == FileKind::Log);
+                let columns = if is_log {
+                    check_log(kind, &lines, &columns)?;
+                    Vec::new()
+                } else {
+                    columns_of(kind, &columns)?
+                };
+                let Some(found) = found else {
+                    return Ok(Evidence::Missing);
+                };
                 let wanted = Wanted {
                     kind,
-                    columns: columns_of(kind, &columns)?,
+                    columns,
                     lines,
                     window,
                     highlight,
                 };
-                let reading = self.read_lines(run, file, wanted);
+                let reading = self.read_lines(found, wanted);
                 let drawing = reading.instrument(info_span!("read lines", %run, %file));
                 Ok(match drawing.await? {
                     Some(drawing) => Evidence::Drawing { drawing },
@@ -134,31 +146,51 @@ impl Service {
         })
     }
 
-    /// `None` when the file doesn't have them.
-    async fn read_lines(&self, run: RunId, id: FileId, wanted: Wanted) -> Result<Option<Drawing>> {
-        let asked = Instant::now();
-        let place = self.questions.take(asked).await?;
+    /// A file of this run that was read.
+    async fn readable(&self, run: RunId, id: FileId) -> Result<Option<FileRow>> {
         let file = self.store.file(id).await?;
-        let file = file.filter(|file| {
+        Ok(file.filter(|file| {
             file.run == run
-                && file.kind == FileKind::Jtl
+                && matches!(file.kind, FileKind::Jtl | FileKind::Log)
                 && file.state == FileState::Uploaded
                 && file.reading == ReadingState::Read
-        });
-        let Some(file) = file else {
-            return Ok(None);
-        };
+        }))
+    }
+
+    /// `None` when the file doesn't have them.
+    async fn read_lines(&self, file: FileRow, wanted: Wanted) -> Result<Option<Drawing>> {
+        let asked = Instant::now();
+        let place = self.questions.take(asked).await?;
         let input = Remote::new(&self.files.objects, &file);
         let _end = SetWhenDropped::new(&input);
-        let settings = jtl_settings(&file.settings, Limits::JTL);
+        let (kind, settings) = (file.kind, file.settings);
         let span = Span::current();
         let work = tokio::task::spawn_blocking(move || {
             let _place = place;
-            span.in_scope(|| wanted.read(input, &settings))
+            span.in_scope(|| match kind {
+                FileKind::Log => wanted.read_log(input, &log_settings(&settings, Limits::JTL)),
+                _ => wanted.read(input, &jtl_settings(&settings, Limits::JTL)),
+            })
         });
         let done = timeout_at(asked + QUERY_TIME, work).await;
         done.map_err(|_| QueryError::TooSlow)?
             .map_err(|_| ServiceError::Internal("reading a file panicked"))?
+    }
+}
+
+/// A log is only drawn as it is, and not all of it.
+fn check_log(kind: DrawingKind, lines: &[Lines], columns: &[String]) -> Result<()> {
+    let refuse = |text: String| Err(ServiceError::NoDrawing(Sentence::new(text)));
+    if kind != DrawingKind::Log || !columns.is_empty() {
+        return refuse("Lines of a log can only be drawn as log, without columns.".to_owned());
+    }
+    let first = lines.iter().map(|range| range.first).min();
+    let last = lines.iter().map(|range| range.last).max();
+    match first.zip(last) {
+        Some((first, last)) if last.saturating_sub(first) < MAX_ROWS as u64 => Ok(()),
+        _ => refuse(format!(
+            "Point at lines of the log that are at most {MAX_ROWS} apart."
+        )),
     }
 }
 
@@ -263,12 +295,40 @@ impl Wanted {
         self.draw(picked).map(Some)
     }
 
+    /// The lines of a log. It can end before the last one.
+    fn read_log(&self, input: Remote, settings: &log::Settings) -> Result<Option<Drawing>> {
+        let broken = Arc::clone(&input.broken);
+        let first = self.lines.iter().map(|range| range.first).min();
+        let last = self.lines.iter().map(|range| range.last).max();
+        let (first, last) = (first.unwrap_or(1), last.unwrap_or(1));
+        let read = log::lines(input, settings, first, last);
+        if broken.load(Ordering::Relaxed) {
+            return Err(ObjectError::Unavailable.into());
+        }
+        let Ok(read) = read else { return Ok(None) };
+        let time = |at: jiff::Timestamp| Timestamp::from_millis(at.as_millisecond());
+        let lines: Vec<LogLine> = read
+            .into_iter()
+            .filter(|line| self.has(line.number, line.at.map(time)))
+            .map(|line| LogLine {
+                at: line.at.map(|at| time_text(time(at))).unwrap_or_default(),
+                words: line.text,
+                red: is_within(line.number, &self.highlight),
+            })
+            .collect();
+        Ok((!lines.is_empty()).then_some(Drawing::Log { lines }))
+    }
+
     fn wants(&self, row: &Row) -> bool {
         let start = Timestamp::from_millis(row.start.as_millisecond());
-        (self.lines.is_empty() || is_within(row.line, &self.lines))
-            && self
-                .window
-                .is_none_or(|window| (window.start()..=window.end()).contains(&start))
+        self.has(row.line, Some(start))
+    }
+
+    fn has(&self, line: u64, at: Option<Timestamp>) -> bool {
+        (self.lines.is_empty() || is_within(line, &self.lines))
+            && self.window.is_none_or(|window| {
+                at.is_some_and(|at| (window.start()..=window.end()).contains(&at))
+            })
     }
 
     fn draw(&self, picked: Vec<Picked>) -> Result<Drawing> {

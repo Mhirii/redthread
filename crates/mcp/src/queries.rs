@@ -29,7 +29,8 @@ pub(crate) const TOOLS: &[Named] = &[Named {
                   bytes, latency, connect. It needs from and to, and holds only what started \
                   between them. \
                   needs: what each request needed from the ones before it: file, row, start, \
-                  success, thread, iteration, element, failed_rows, dependencies. \
+                  success, thread, iteration, element, and the lists failed_rows and \
+                  dependencies (use array_length, array_has or unnest). \
                   Lengths of time are whole milliseconds. Never count transactions together with \
                   requests. element is the ID that describe_run names. An answer has at most 500 \
                   rows and 256 KiB, and `cut` says when there was more. A query ends after 30 s, \

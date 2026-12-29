@@ -28,6 +28,7 @@ mod reading;
 mod reconciling;
 mod reports;
 mod requests;
+mod script_gaps;
 mod sessions;
 mod suggesting;
 mod talk;
@@ -65,6 +66,7 @@ pub use reports::{
     FileRun, Hidden, ReportFile, StoredReport, StoredSection, StoredSentence, Unexplained,
 };
 pub use requests::{ClaimError, Outcome, Work};
+pub use script_gaps::ScriptAnswer;
 pub use sessions::Session;
 pub use suggesting::Refusal;
 pub use token::{ACCESS_LIFETIME, JwtKey, REFRESH_LIFETIME, ShortKey};

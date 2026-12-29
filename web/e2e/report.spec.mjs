@@ -173,7 +173,7 @@ test("a new run offers an update", async ({ page }) => {
   await toReport(page);
   // The report looks again while the work goes on.
   await expect(side(page)).toContainText(fill(beside.newRun, { run: "Stress 2" }));
-  await expect(page.getByText(fill(beside.covers, { covered: 6, all: 7 }))).toBeVisible();
+  await expect(page.getByText(fill(beside.covers.many, { count: 6, all: 7 }))).toBeVisible();
   await button(page, words.update).click();
   await expect(page.getByText(counted(words.tests, 7))).toBeVisible();
   // Nobody said yet that a fix was made.

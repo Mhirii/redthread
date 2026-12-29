@@ -22,6 +22,7 @@ mod reports;
 mod requests;
 mod roles;
 mod routes;
+mod script_gaps;
 mod script_results;
 mod sessions;
 mod setup;

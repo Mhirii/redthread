@@ -30,10 +30,10 @@ Try hard first, then fail clearly.
 
 **Uploads**
 
-- JTL, JMX, and metrics as `.csv`, each plain, as `.gz`, or as `.zip` with one file. The name decides at the start: `results.jtl.zip` is taken, `results.zip` is not.
+- JTL, JMX, logs of JMeter (`.log`), and metrics as `.csv`, each plain, as `.gz`, or as `.zip` with one file. The name decides at the start: `results.jtl.zip` is taken, `results.zip` is not.
 - **Metrics:** the first column whose values are times is the time, and each column of numbers is a curve. The browser sends its timezone, which counts when the times have none, and the run page offers UTC instead. JMeter results named `.csv` are refused with the advice to name them `.jtl`. Metrics never start the matching or the analysis of the run again, and neither waits for them. They are read from the file each time, down to 500 values for each curve, with the highest of each stretch kept.
 - **Pictures:** a person adds a PNG, JPEG or WebP to a card, with 10 MB at most. It belongs to the run of the card, or to the newest one when the card has none. It counts as read at once: no job starts, the results of the run stay as they are, and the run doesn't list it.
-- A JTL can have 5 GB (`UPLOAD_LIMIT_GB`), a JMX or a CSV 50 MB. Both the announced size and what arrives are checked.
+- A JTL can have 5 GB (`UPLOAD_LIMIT_GB`), a JMX or a CSV 50 MB, a log 1 GB. Both the announced size and what arrives are checked.
 - An upload without a new part for 7 days (`UPLOAD_RETENTION_DAYS`) is deleted by the hourly cleanup.
 
 **Reading a file**
@@ -92,12 +92,20 @@ Anything uploaded or typed may be an attack.
 
 `jmeter.log` and every `jmeter-server.log` answer a question nothing else can: was the application slow, or was the load generator struggling?
 
-- Pick out errors, warnings and stack traces, group repeats, and tag each with its injector and time.
-- Look for known injector problems: out of memory, long garbage collection pauses, ports or connections running out, a lost injector, threads that never started.
+**Now:** a log is a file of the run. The run page shows what went wrong in it, and matching and analysis neither wait for it nor start again.
+
+- Warnings and errors that only differ in their numbers are one, with how often they came, the first and last time, and the first text. The 20 most frequent are kept, and the others are counted.
+- Three problems are recognised, also in a stack trace: out of memory, no free network ports or open files, and a remote load generator that was lost.
+- The times have no timezone. The browser sends its own with the file, and "Guessed for you" offers UTC. An agent that sends none gets UTC, with a note.
+- Credentials go the same way as in a JMX, before anything is kept.
+
+**Later:**
+
+- Tag each message with its injector.
+- Look for more injector problems: long garbage collection pauses, threads that never started.
 - They become symptoms such as "Injector 3 ran out of heap at 14:31". They are internal by default, like everything else.
 - When one overlaps an application symptom, propose a `contradicts` link and mark the results of that time window as unreliable.
-- These logs have no timezone. Guess it by lining them up with the JTL, as in [script-model.md](script-model.md#asking-the-user).
-- Scrub credentials and tokens from them like the JMX.
+- Guess the timezone by lining them up with the JTL, as in [script-model.md](script-model.md#asking-the-user).
 
 **Aggregates**
 

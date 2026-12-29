@@ -9,6 +9,8 @@ pub const MAX_PARTS: u64 = 10_000;
 pub enum FileKind {
     Jtl,
     Jmx,
+    /// What JMeter wrote about itself. The results of a run don't depend on it.
+    Log,
     /// Numbers over time from a monitoring tool. Shown beside the results, and never part of them.
     Metrics,
     /// A screenshot, which a card shows as evidence. It says nothing about the results.
@@ -27,6 +29,7 @@ impl FileKind {
         match plain.rsplit_once('.')?.1 {
             "jtl" => Some(Self::Jtl),
             "jmx" => Some(Self::Jmx),
+            "log" => Some(Self::Log),
             "csv" => Some(Self::Metrics),
             // Nothing unpacks one before it is shown.
             "png" | "jpg" | "jpeg" | "webp" if plain == name => Some(Self::Picture),
@@ -38,6 +41,7 @@ impl FileKind {
         match self {
             Self::Jtl => "jtl",
             Self::Jmx => "jmx",
+            Self::Log => "log",
             Self::Metrics => "metrics",
             Self::Picture => "picture",
         }
@@ -68,10 +72,16 @@ impl FromStr for FileKind {
     type Err = UnknownFileWord;
 
     fn from_str(text: &str) -> Result<Self, UnknownFileWord> {
-        [Self::Jtl, Self::Jmx, Self::Metrics, Self::Picture]
-            .into_iter()
-            .find(|kind| kind.as_str() == text)
-            .ok_or(UnknownFileWord)
+        [
+            Self::Jtl,
+            Self::Jmx,
+            Self::Log,
+            Self::Metrics,
+            Self::Picture,
+        ]
+        .into_iter()
+        .find(|kind| kind.as_str() == text)
+        .ok_or(UnknownFileWord)
     }
 }
 
@@ -108,12 +118,13 @@ mod tests {
             assert_eq!(FileKind::of(name), Some(FileKind::Jtl), "{name}");
         }
         assert_eq!(FileKind::of("plan.jmx"), Some(FileKind::Jmx));
+        assert_eq!(FileKind::of("jmeter.log.gz"), Some(FileKind::Log));
         assert_eq!(FileKind::of("cpu.csv.gz"), Some(FileKind::Metrics));
         for name in ["a.png", "A.JPG", "a.jpeg", "a.b.webp"] {
             assert_eq!(FileKind::of(name), Some(FileKind::Picture), "{name}");
         }
         for name in [
-            "a.log",
+            "a.txt",
             "a.zip",
             "a.gz",
             "a.png.gz",

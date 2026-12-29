@@ -33,8 +33,9 @@ pub use file::{
     FileKind, FileState, MAX_PARTS, PART_SIZE, UnknownFileWord, part_count, part_length,
 };
 pub use reading::{
-    DateOrder, JmxReport, JtlReport, Layout, MetricsReport, MissingColumn, Packing, ReadOutcome,
-    ReadSettings, ReadingState, Refusal, RowTime, TimeFormat,
+    DateOrder, JmxReport, JtlReport, Layout, LoadProblem, LoadProblemKind, LogMessage, LogReport,
+    MetricsReport, MissingColumn, Packing, ReadOutcome, ReadSettings, ReadingState, Refusal,
+    RowTime, TimeFormat,
 };
 pub use script::{
     Assertion, Check, CheckedResults, Comparison, ElementKind, Expected, GroupLoad, LoadShape,

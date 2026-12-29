@@ -56,7 +56,7 @@ const FILES: &str = "SELECT id, name, kind, size, object_key, read_settings, mai
         AND kind IN ('jtl', 'jmx')
     ORDER BY created_at, id";
 
-/// The files of a run that were read and count.
+/// The results and scripts of a run that were read and count.
 pub(crate) async fn usable_files(
     connection: &mut PgConnection,
     run: Uuid,
@@ -118,7 +118,8 @@ pub(crate) async fn files_changed(connection: &mut PgConnection, run: Uuid) -> R
     ask_analysis(connection, run).await
 }
 
-/// The same for the run a file is in. Metrics and pictures change nothing about its results.
+/// The same for the run a file is in. A log, metrics and pictures change nothing about
+/// its results.
 pub(crate) async fn file_changed(connection: &mut PgConnection, file: Uuid) -> Result<()> {
     let run: Option<Uuid> =
         sqlx::query_scalar("SELECT run_id FROM files WHERE id = $1 AND kind IN ('jtl', 'jmx')")

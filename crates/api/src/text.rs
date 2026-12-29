@@ -116,6 +116,10 @@ impl ReplacedText {
             throughput: line("throughput"),
             came_back: line("cameBack"),
             is_gone: line("isGone"),
+            out_of_memory: line("outOfMemory"),
+            out_of_ports: line("outOfPorts"),
+            lost_remote: line("lostRemote"),
+            from_log: line("fromLog"),
         }
     }
 

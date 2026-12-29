@@ -16,6 +16,7 @@ mod incidents;
 mod item;
 mod limits;
 mod link;
+mod load_cards;
 mod node;
 mod op;
 mod outside;
@@ -46,6 +47,7 @@ pub use incidents::{
 pub use item::*;
 pub use limits::*;
 pub use link::*;
+pub use load_cards::{LoadCard, NewLoadCards, cards_for_load_problems};
 pub use node::*;
 pub use op::*;
 pub use outside::Outside;

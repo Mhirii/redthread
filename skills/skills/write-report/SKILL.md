@@ -15,14 +15,14 @@ Redthread writes the facts itself, from what is confirmed on the board. You make
 
 ## Write
 
-1. `save_report` without `wording` writes the report, or brings it up to date. Send `timezone` the first time, such as Europe/Zurich: the report keeps it for good.
+1. `save_report` without `wording` writes the report, or brings it up to date. Send `timezone` the first time, such as Europe/Zurich: the report keeps it for good. Ask when you don't know it.
 2. `get_report_context` then gives each paragraph with its ID and the cards it rests on.
 3. `save_report` with `wording` changes the words of those that read badly.
 
 For the wording:
 
 - **Keep every number, name, run and time** as the paragraph has it. Change only the words around them.
-- **Say nothing that its cards don't say.** No guesses, no open ideas, no "probably".
+- **Say nothing that its cards don't say.** No guesses, no open ideas, no "probably". A finding starts with the text of its card, so take out what that text only guesses.
 - The first sentence says what matters to someone who reads only that one.
 - Short sentences, and the words of the reader: "the login", not "POST /api/session", unless they need the request.
 - Say plainly what is bad. "Checkout took 4.2 s, and 2 s is the limit", not "there is room for improvement".

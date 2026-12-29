@@ -1,5 +1,6 @@
 //! Script model: nesting, label matching, dependencies and gaps.
 
+mod answers;
 mod assertions;
 mod check;
 mod code;
@@ -18,6 +19,7 @@ mod uses;
 mod variables;
 mod work;
 
+pub use answers::{Answer, Answers};
 pub use check::{Checked, Checker, Need, Placed};
 pub use dependencies::{Affected, Dependencies, Effect, WithoutSource};
 pub use error::Error;

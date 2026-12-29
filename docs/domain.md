@@ -156,6 +156,8 @@ Hypothesis status: `open`, `confirmed`, `ruled_out`. Ruling out needs a reason. 
 
 Only algorithms fill in names, phases and explained failures.
 
+**Problems of the load generator.** "Put on the board" also gives each kind of problem in the run's JMeter logs one internal symptom, in a problem of its own, with up to 20 lines of the log under it. The opened card of another symptom of that run names it when their times overlap. Once a person removed it, it doesn't come back.
+
 **Time left out of the numbers.** A hypothesis or root cause can name a run and a time range whose results can't be trusted. It counts only while the card is confirmed and not private, because otherwise everyone's numbers would change and nobody else could see why. A person sets it: an AI or algorithm can only suggest it, and no permission lets an AI accept it, because it changes numbers a client reads. For the same reason an AI can't confirm, reopen, remove or make private a card in a way that changes which results count. What it leaves out is in [pipeline.md](pipeline.md).
 
 **Evidence** is a node in the data. On the board it is a file, stacked under each card it is linked to. The app draws it from a short spec, which names the file and the lines, columns or time range to read. The app reads the values itself, so a drawing can't show something the file doesn't say. A screenshot is shown as it is. A side that nobody chose stays open.
@@ -217,7 +219,7 @@ Everything they want to change is a suggestion, except this:
 | Who | Without asking | Accepts suggestions |
 |---|---|---|
 | AI, for a person | Add a note, private unless it says otherwise. Make something less visible, unless that changes which results count. Fill in a sentence, side or time that is still open. Write report text. Deny a suggestion, with the `approve` permission. | Only with the `approve` permission. It can then confirm a hypothesis or root cause, so that v0 works through MCP alone. Never one that publishes or that changes which results count. |
-| Algorithm | Add symptoms and the problems they go in. Update a symptom's measurements, time, phases and affected requests. Add an open question, and a `needs` link to one of its own. Take back suggestions. Write report text. | Never |
+| Algorithm | Add symptoms and the problems they go in. Update a symptom's measurements, time, phases and affected requests. Add an open question, and a `needs` link to one of its own. Add evidence that points at lines of a file, and hang it under a symptom of its own, without a side. Take back suggestions. Write report text. | Never |
 
 **Neither ever replaces or removes what a person entered,** whatever the permission: not a title, a text, a value, a decision, an answer, a place, a link or a report paragraph. Neither ever removes something a person once checked or published, whatever happened to it since: the board remembers it. Accepting a link counts as checking it. A link that the AI's user can't see still goes with its card, because a refusal would give it away. An AI can't change a checked card or problem either. An algorithm can still update a symptom's measurements, and then a person checks it again. For the rest, an AI suggests it and a person accepts.
 

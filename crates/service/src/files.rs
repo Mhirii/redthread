@@ -19,6 +19,7 @@ use crate::{AuthContext, Queries, Result, Run, Service, ServiceError};
 
 /// The biggest JMX. A real one is a few MB at most.
 const JMX_LIMIT: u64 = 50 * 1024 * 1024;
+const LOG_LIMIT: u64 = 1024 * 1024 * 1024;
 /// The biggest picture. A screenshot of a large screen is a few MB.
 const PICTURE_LIMIT: u64 = 10 * 1024 * 1024;
 /// How much of a download is in memory at once.
@@ -224,6 +225,7 @@ impl Service {
         let limit = match kind {
             FileKind::Jtl => self.files.jtl_limit,
             FileKind::Jmx => JMX_LIMIT,
+            FileKind::Log => LOG_LIMIT,
             FileKind::Metrics => Limits::METRICS.bytes,
             FileKind::Picture => PICTURE_LIMIT,
         };

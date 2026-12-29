@@ -197,9 +197,10 @@ impl Store {
         .await?;
         let state = match outcome {
             ReadOutcome::Refused(_) => ReadingState::Refused,
-            ReadOutcome::Jtl(_) | ReadOutcome::Jmx(_) | ReadOutcome::Metrics(_) => {
-                ReadingState::Read
-            }
+            ReadOutcome::Jtl(_)
+            | ReadOutcome::Jmx(_)
+            | ReadOutcome::Log(_)
+            | ReadOutcome::Metrics(_) => ReadingState::Read,
         };
         sqlx::query(
             "UPDATE files SET reading = $2, outcome = $3, hash = $4, duplicate = $5,

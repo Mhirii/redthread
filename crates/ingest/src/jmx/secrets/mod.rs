@@ -21,6 +21,11 @@ pub fn clean_label(label: &str) -> String {
     clean(label, Kind::Name)
 }
 
+/// The same for a message of a log.
+pub(crate) fn clean_text(text: &str) -> String {
+    clean(text, Kind::Text)
+}
+
 pub(super) fn remove(elements: &mut [Element]) {
     for element in elements {
         element.name = clean(&element.name, Kind::Name);

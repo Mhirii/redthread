@@ -38,6 +38,8 @@ Start cheap and get closer:
 4. `list_incidents`, then `describe_run`. Short first, `full` only when the short answer isn't enough.
 5. `query_run` last. `counts` for the whole run, `rows` only for a time window of a few minutes.
 
+A `ratio` or an `error_rate` in an answer is in millionths: 451613 is 45.2%. The number of an incident is its worst moment, not the average over its time.
+
 | To | Use |
 |---|---|
 | Start from files | `create_project`, `create_campaign`, `create_run`, `set_sla`, `upload_file`, `get_job_status` |
@@ -118,4 +120,5 @@ GROUP BY element, code ORDER BY failed DESC
 |---|---|
 | `investigate-run` | Someone asks what went wrong in a run, or why |
 | `compare-campaign` | There is more than one run, or someone asks if a fix worked |
+| `fill-script-gaps` | `list_script_gaps` names a script, or one failure shows as many incidents |
 | `write-report` | Someone wants a report, or better wording in one |

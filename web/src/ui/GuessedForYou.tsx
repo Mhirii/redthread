@@ -23,8 +23,8 @@ type Guess = {
 
 /** What a file didn't say, and how it was read. */
 function guessesAbout({ id, name, settings, outcome, left_out, state }: RunFile): Guess[] {
-  if (left_out || state !== "read" || (outcome?.kind !== "jtl" && outcome?.kind !== "metrics"))
-    return [];
+  if (left_out || state !== "read") return [];
+  if (outcome === null || outcome.kind === "jmx" || outcome.kind === "refused") return [];
   const here = browserZone();
   const guesses: Guess[] = [];
   // Metrics say it by themselves, or came with the timezone of whoever sent them.
@@ -52,7 +52,8 @@ function guessesAbout({ id, name, settings, outcome, left_out, state }: RunFile)
     guesses.push({
       key: `${id} zone`,
       title: fill(words.zone, { name, zone: settings.timezone }),
-      why: words.youSaidSo,
+      // A log comes with the one of the browser.
+      why: outcome.kind === "log" ? words.noZone : words.youSaidSo,
       other: words.useUtc,
       settings: { ...settings, timezone: null },
     });

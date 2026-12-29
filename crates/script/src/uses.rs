@@ -8,6 +8,7 @@ use redthread_core::{ElementId, ElementKind, ScriptElement, ScriptGap};
 use redthread_ingest::jmx::{Element, Property, Value};
 
 use crate::Error;
+use crate::answers::Answers;
 use crate::structure::{Problem, ProblemKind};
 use crate::text::{Gap, Parts, hash};
 use crate::variables::Variables;
@@ -122,9 +123,11 @@ pub(crate) fn uses<'a>(
     nodes: &[&'a Element],
     attached: &[Attached<'a>],
     variables: &Variables<'a>,
+    answers: &Answers,
 ) -> Result<Found, Error> {
     let mut reader = Reader {
         variables,
+        answers,
         around: HashMap::new(),
         known: HashMap::new(),
         uses: 0,
@@ -221,6 +224,7 @@ impl Part<'_> {
 
 struct Reader<'a, 'v> {
     variables: &'v Variables<'a>,
+    answers: &'v Answers,
     around: HashMap<Option<ElementId>, Vec<&'a Element>>,
     /// A module can put the same element in many places.
     known: HashMap<*const Element, Rc<Part<'a>>>,
@@ -328,7 +332,7 @@ impl<'a> Reader<'a, '_> {
         if let Some(part) = self.known.get(&key) {
             return Rc::clone(part);
         }
-        let part = Rc::new(part(element, self.variables));
+        let part = Rc::new(part(element, self.variables, self.answers));
         self.known.insert(key, Rc::clone(&part));
         part
     }
@@ -337,7 +341,7 @@ impl<'a> Reader<'a, '_> {
         if element.short_class() == "ModuleController" {
             return Ok(());
         }
-        let mut parts = texts(element);
+        let mut parts = texts(element, self.answers);
         if element.short_class() == "ForeachController" {
             match for_each(element, self.variables) {
                 Some(set) => parts.sets.push(set),
@@ -368,7 +372,7 @@ impl<'a> Reader<'a, '_> {
             self.look(elements.len())?;
             around.push(elements.into_iter().map(|one| self.part(one)).collect());
         }
-        let own = texts(element);
+        let own = texts(element, self.answers);
         for gap in &own.gaps {
             self.gap(id, gap)?;
         }
@@ -398,7 +402,7 @@ impl<'a> Reader<'a, '_> {
         let mut before = in_order(before);
         let mut after = in_order(after);
         before.append(&mut sent.sets);
-        let code = script(element);
+        let code = script(element, self.answers);
         for gap in &code.gaps {
             self.gap(id, gap)?;
         }
@@ -459,9 +463,9 @@ fn settings(element: &Element, around: &[Vec<Rc<Part<'_>>>], sent: &mut Parts) {
     }
 }
 
-fn part<'a>(element: &'a Element, variables: &Variables<'a>) -> Part<'a> {
+fn part<'a>(element: &'a Element, variables: &Variables<'a>, answers: &Answers) -> Part<'a> {
     let class = element.short_class();
-    let mut parts = texts(element);
+    let mut parts = texts(element, answers);
     match class {
         "HeaderManager" => {
             let one = |header: &'a Property| {
@@ -495,7 +499,7 @@ fn part<'a>(element: &'a Element, variables: &Variables<'a>) -> Part<'a> {
         // What a timer or an assertion reads isn't sent.
         parts.forget_reads();
     }
-    parts.add(&script(element));
+    parts.add(&script(element, answers));
     if class.contains("PreProcessor") || class.contains("Timer") {
         for set in &mut parts.sets {
             set.own = false;
@@ -518,8 +522,11 @@ fn part<'a>(element: &'a Element, variables: &Variables<'a>) -> Part<'a> {
 }
 
 /// Everything except the names and comments, and the code of scripts, which isn't only a text.
-fn texts(element: &Element) -> Parts {
-    texts_in(element.short_class(), &element.properties)
+fn texts(element: &Element, answers: &Answers) -> Parts {
+    let mut parts = texts_in(element.short_class(), &element.properties);
+    // Functions are filled in before there is an answer.
+    parts.settle(answers, false);
+    parts
 }
 
 fn texts_in(class: &str, properties: &[Property]) -> Parts {
@@ -553,7 +560,7 @@ fn is_code(class: &str, last: &str) -> bool {
     last == "script" || (last == "query" && old())
 }
 
-fn script(element: &Element) -> Parts {
+fn script(element: &Element, answers: &Answers) -> Parts {
     let class = element.short_class();
     let named = |wanted: &dyn Fn(&str) -> bool| {
         let fits =
@@ -571,7 +578,11 @@ fn script(element: &Element) -> Parts {
     }
     let language = named(&|last| matches!(last, "scriptLanguage" | "language")).unwrap_or_default();
     named(&|last| is_code(class, last))
-        .map(|code| Parts::of_code(code, language))
+        .map(|code| {
+            let mut parts = Parts::of_code(code, language);
+            parts.settle(answers, true);
+            parts
+        })
         .unwrap_or_default()
 }
 

@@ -13,7 +13,8 @@ use redthread_core::{
 use redthread_ingest::jmx::{self, Jmx};
 use redthread_ingest::{Error, jtl};
 use redthread_script::{
-    Checked, Checker, Dependencies, Labels, Match, Matcher, ProblemKind, Reason, Script, unpacked,
+    Answer as ScriptAnswer, Answers, Checked, Checker, Dependencies, Labels, Match, Matcher,
+    ProblemKind, Reason, Script, unpacked,
 };
 use redthread_storage::{
     Bytes, Corrections, Matching, MatchingFile, MatchingId, ObjectError, StorageError,
@@ -208,7 +209,15 @@ impl Model {
             .rev()
             .map(|file| (unpacked(&file.name).to_owned(), file.jmx))
             .collect();
-        let script = Script::new(&main.jmx, &included).map_err(|error| {
+        let answers: Answers = corrections
+            .scripts
+            .iter()
+            .map(|it| {
+                let (reads, sets) = (it.reads.clone(), it.sets.clone());
+                (it.content_hash.clone(), ScriptAnswer { reads, sets })
+            })
+            .collect();
+        let script = Script::with_answers(&main.jmx, &included, &answers).map_err(|error| {
             let script = main.id;
             match error {
                 redthread_script::Error::RunsItself { line } => {

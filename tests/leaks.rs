@@ -500,7 +500,8 @@ fn setting_up(ids: &Value) -> Value {
 }
 
 /// Tools that change something. The walk asks them only for what everyone is refused.
-const WRITING: [&str; 9] = [
+const WRITING: [&str; 10] = [
+    "resolve_script_gap",
     "propose_ops",
     "add_note",
     "restrict_visibility",
@@ -567,6 +568,12 @@ async fn every_tool(hidden: &Hidden, agent: &mut Client) -> Vec<(String, Result<
             "describe_run" | "list_incidents" | "compare_runs" => [hidden.run.as_str(), shown]
                 .map(|run| json!({ "run": run, "full": true }))
                 .to_vec(),
+            "get_script_model" | "list_script_gaps" | "resolve_script_gap" => [
+                hidden.run.as_str(),
+                shown,
+            ]
+            .map(|run| json!({ "run": run, "content_hash": "0", "reads": [], "sets": ["a"] }))
+            .to_vec(),
             "query_run" => [hidden.run.as_str(), shown]
                 .map(|run| json!({ "run": run, "sql": "SELECT label FROM counts" }))
                 .to_vec(),

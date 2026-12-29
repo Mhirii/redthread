@@ -23,6 +23,9 @@ Known gaps left for later, one line each.
 - **Taking away a link by hand** (`web/src/board/`): no button does it. When a hypothesis can't become the root cause because of a link, the board names the link, and only undo or an AI's suggestion removes it.
 - **Error codes after a Reconcile** (`crates/core/src/board/reconcile.rs`): a card gets its new numbers, and keeps its first codes.
 
+- **Load generator problems and Reconcile** (`crates/service/src/reconciling.rs`): only "Put on the board" makes their cards, and Reconcile neither adds nor updates them.
+- **A log that is read again in another timezone** (`crates/core/src/board/load_cards.rs`): its card keeps the old time.
+
 ## Report
 
 - **Charts in the Markdown file** (`crates/report/`): it has tables only. They come with the zip.
@@ -31,6 +34,13 @@ Known gaps left for later, one line each.
 - **Publishing a cause** (`web/src/board/detail.ts`): the question before it doesn't name a thread that a client then sees across an internal hypothesis.
 - **Limits without a cause** (`web/src/ui/ReportFileDialog.tsx`): the dialog counts what only the client can't see, and not the limits that nothing explains at all.
 - **Typing again before a sentence is saved** (`web/src/report/ReportParagraph.tsx`): the answer to the first save puts that text back, and what was typed in between is gone.
+- **Two counts of failures in one report** (`crates/report/src/`): the summary counts requests, and the table of results counts user actions under the heading "Requests".
+
+## Script
+
+- **Scripts in files of their own** (`crates/script/src/uses.rs`): they are listed as gaps, but an answer about one isn't used.
+- **Taking back an answer about a script** (`crates/service/src/script_gaps.rs`): it can be replaced, but not removed.
+- **Replacing an answer** (`crates/service/src/script_gaps.rs`): only the run that is named is matched again, because the others have no gap any more.
 
 ## Detection
 

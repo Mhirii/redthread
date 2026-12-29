@@ -294,6 +294,48 @@ async fn results_alone_are_grouped_by_label(_: PgPoolOptions, database: PgConnec
     assert_eq!(desk.analysis().await, nothing);
 }
 
+/// A full memory, as JMeter writes it.
+const LOG: &str = "\
+2026-03-02 14:00:02,000 INFO o.a.j.e.StandardJMeterEngine: Running the test!
+2026-03-02 14:31:07,412 ERROR o.a.j.t.JMeterThread: Uncaught exception in thread Shop 1-12
+java.lang.OutOfMemoryError: Java heap space
+";
+
+#[sqlx::test(migrations = false)]
+async fn a_log_leaves_the_analysis_as_it_is(options: PgPoolOptions, database: PgConnectOptions) {
+    let mut desk = Desk::new(&database).await;
+    let pool = options.connect_with(database).await.unwrap();
+    let data = generate(Scenario::LoginCascade, 1).unwrap();
+    desk.upload("results.jtl", &data.results).await;
+    desk.upload("script.jmx", &data.script).await;
+    desk.server.work().await;
+    let before = versions(&pool).await;
+
+    let log = desk.upload("jmeter.log", LOG.as_bytes()).await;
+    // Neither while it waits nor once it is read.
+    assert_eq!(desk.analysis().await["state"], "read");
+    desk.server.work().await;
+    let run = desk.editor.get(&desk.run.clone()).await.json();
+    let files = run["files"].as_array().unwrap();
+    let found = files.iter().find(|file| file["kind"] == "log").unwrap();
+    assert_eq!(found["state"], "read");
+    let problem = &found["outcome"]["problems"][0];
+    assert_eq!(
+        (&problem["problem"], &problem["line"]),
+        (&json!("out_of_memory"), &json!(3))
+    );
+
+    // Nor with another timezone, or when it is left out.
+    let mut settings = as_it_comes();
+    settings["timezone"] = json!("Europe/Zurich");
+    let body = json!({ "settings": settings, "left_out": true, "main_script": false });
+    let path = format!("{log}/settings");
+    let reply = desk.editor.send("PUT", &path, Some(body)).await;
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    desk.server.work().await;
+    assert_eq!(versions(&pool).await, before);
+}
+
 #[sqlx::test(migrations = false)]
 async fn files_that_finish_together_give_one_result(
     options: PgPoolOptions,
