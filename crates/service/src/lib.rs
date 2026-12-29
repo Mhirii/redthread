@@ -34,6 +34,7 @@ mod searching;
 mod sessions;
 mod suggesting;
 mod talk;
+mod to_fetch;
 mod token;
 mod tokens;
 mod workspaces;

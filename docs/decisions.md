@@ -148,6 +148,7 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | A request with an `Authorization` header never uses the cookie | It skips the check of `Origin`, so it must not act as whoever is logged in |
 | A token can't undo or rename a project | Both stay with a person, and undo takes back that person's own changes |
 | No Tasks extension for MCP | No tool has to wait. Uploads and requests answer at once, and `get_job_status` tells the rest. |
+| `wait_for_request` is the one MCP tool that waits, at most 50 seconds | An agent hears of a question in the app at once, and many clients give up on a call after a minute. It asks the database again and again, so it works on every server |
 | An agent that is silent for 10 minutes loses its request | Otherwise it would wait forever for one that has stopped |
 | A request to an AI belongs to the person who asked, and not even an admin sees it | It is work of that person's agent, with that person's view. The question and the answer are in the discussion of the card for everyone who sees it. |
 | The number of a claim works only with the token that got it | Two agents of one person can't get in each other's way |

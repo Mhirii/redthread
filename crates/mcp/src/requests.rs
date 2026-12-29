@@ -1,6 +1,8 @@
 //! Tools for what a person asked of their AI in the app, and for talking about a card. `service`
 //! decides whose request it is and whether a claim still counts.
 
+use std::time::Duration;
+
 use redthread_core::{CampaignId, NodeId, OpError, RequestId};
 use redthread_service::{AuthContext, ClaimError, Outcome, Request, Service, ServiceError};
 use rmcp::model::JsonObject;
@@ -12,9 +14,13 @@ use crate::reconciling;
 use crate::setup::schema;
 use crate::tools::{Arguments, Expects, Failure, Named, Result};
 
+/// In seconds. Many clients give up on a call after a minute.
+const LONGEST_WAIT: u64 = 50;
+
 #[derive(Clone, Copy)]
 pub(crate) enum What {
     ListRequests,
+    WaitForRequest,
     ClaimRequest,
     CompleteRequest,
     PostMessage,
@@ -29,6 +35,14 @@ pub(crate) const TOOLS: &[Named] = &[
                       take one with claim_request. Another agent works on those with the status \
                       claimed.",
         arguments: Expects::Known(&[]),
+    },
+    Named {
+        name: "wait_for_request",
+        what: crate::tools::What::Requests(What::WaitForRequest),
+        description: "Like list_requests, but answers as soon as one waits for you, or after 50 \
+                      seconds with none. Call it again and again while you have nothing else to \
+                      do, and what your user asks in the app reaches you at once.",
+        arguments: Expects::Reading(wait_schema),
     },
     Named {
         name: "claim_request",
@@ -86,6 +100,14 @@ pub(crate) fn claim() -> Value {
     })
 }
 
+fn wait_schema() -> JsonObject {
+    let seconds = json!({
+        "type": "integer", "minimum": 0, "maximum": LONGEST_WAIT,
+        "description": "How long to wait at most. 50 when left out.",
+    });
+    schema(json!({ "seconds": seconds }), &[])
+}
+
 fn claim_request_schema() -> JsonObject {
     let request = id("The ID of a request, from list_requests.");
     schema(json!({ "request": request }), &["request"])
@@ -132,6 +154,7 @@ pub(crate) async fn run(
             let open: Vec<_> = open.iter().map(short).collect();
             Ok(json!({ "requests": open }))
         }
+        What::WaitForRequest => wait(service, context, arguments).await,
         What::ClaimRequest => {
             let request: RequestId = arguments.id("request")?;
             let (claim, found) = service.claim_request(context, request).await?;
@@ -142,12 +165,32 @@ pub(crate) async fn run(
                 "Look at the card with get_node. Send claim with post_message, propose_ops and \
                  every other call that takes it."
             );
+            let page = service.read_board(context, found.campaign).await?;
+            let campaign = service.campaign(context, found.campaign).await?;
+            answer["board"] = json!(crate::board::in_short(&page, &campaign.name));
             reconciling::explain(service, context, &found, &mut answer).await?;
             Ok(answer)
         }
         What::CompleteRequest => complete_request(service, context, arguments).await,
         What::PostMessage => post_message(service, context, arguments).await,
     }
+}
+
+async fn wait(
+    service: &Service,
+    context: &AuthContext,
+    arguments: &Arguments<'_>,
+) -> Result<Value> {
+    let seconds: Option<u64> = arguments.read("seconds")?;
+    let longest = Duration::from_secs(seconds.unwrap_or(LONGEST_WAIT).min(LONGEST_WAIT));
+    let waiting = service.wait_for_requests(context, longest).await?;
+    let hint = if waiting.is_empty() {
+        "Nobody asked anything. Call wait_for_request again to go on waiting."
+    } else {
+        "Take one with claim_request."
+    };
+    let waiting: Vec<_> = waiting.iter().map(short).collect();
+    Ok(json!({ "requests": waiting, "hint": hint }))
 }
 
 fn short(row: &Request) -> Value {

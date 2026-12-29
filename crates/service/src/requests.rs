@@ -2,6 +2,7 @@
 //! claim or stop it, not even an admin.
 
 use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
 
 use jiff::SignedDuration;
 use redthread_core::{
@@ -19,6 +20,8 @@ use crate::{AuthContext, Result, Service, ServiceError};
 pub(crate) const SILENCE: SignedDuration = SignedDuration::from_mins(10);
 /// An AI counts as connected for this long after its last call.
 const CONNECTED: SignedDuration = SignedDuration::from_mins(5);
+/// While an agent waits for a request.
+const BETWEEN_LOOKS: Duration = Duration::from_secs(1);
 /// Older ones are in the discussion of their card.
 const MOST_FINISHED: i64 = 20;
 
@@ -171,6 +174,25 @@ impl Service {
         }
         requests.retain(|row| open.get(&row.campaign) == Some(&true));
         Ok(requests)
+    }
+
+    /// What nobody works on yet, as soon as there is something, or nothing after this time. It looks
+    /// again and again, so it works on every server, and remembers nothing.
+    pub async fn wait_for_requests(
+        &self,
+        context: &AuthContext,
+        longest: Duration,
+    ) -> Result<Vec<RequestRow>> {
+        let started = Instant::now();
+        loop {
+            let mut open = self.open_requests(context).await?;
+            open.retain(|it| it.request.status == RequestStatus::Queued);
+            let left = longest.saturating_sub(started.elapsed());
+            if !open.is_empty() || left.is_zero() {
+                return Ok(open);
+            }
+            tokio::time::sleep(BETWEEN_LOOKS.min(left)).await;
+        }
     }
 
     /// Gives a request to this agent alone, until it is finished, stopped, or silent for too long.

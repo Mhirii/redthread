@@ -10,9 +10,9 @@ Served by the binary in `server` or `all` mode, and authenticated with a token p
 |---|---|
 | Setup | `list_projects`, `create_project`, `create_campaign`, `create_run`, `update_run`, `set_phases`, `set_sla`, `upload_file`, `set_file_settings`, `get_job_status` |
 | Script | `get_script_model`, `list_script_gaps`, `resolve_script_gap` |
-| Data | `describe_run`, `get_metrics`, `query_run` (read-only SQL), `list_incidents`, `compare_runs`, `search` |
+| Data | `describe_run`, `get_metrics`, `query_run` (read-only SQL), `list_incidents`, `compare_runs`, `search`, `what_to_fetch` |
 | Board | `get_board`, `get_node`, `propose_ops`, `add_note`, `restrict_visibility`, `request_publish`, `list_proposals`, `resolve_proposal` |
-| Conversation | `list_requests`, `claim_request`, `complete_request`, `post_message` |
+| Conversation | `list_requests`, `wait_for_request`, `claim_request`, `complete_request`, `post_message` |
 | Output | `reconcile`, `get_report_context`, `save_report`, `download_report` |
 
 - `list_projects` also gives campaigns and runs, because the other tools need their IDs. A client's answer has no runs, and nothing says that there are any.
@@ -52,6 +52,9 @@ Served by the binary in `server` or `all` mode, and authenticated with a token p
 - `get_report_context` gives the paragraphs of the report with the cards they rest on, the results, and broken limits without a confirmed cause.
 - `save_report` writes that report or brings it up to date, and takes better wording for its paragraphs. What a person edited stays as it is. Both are only for the version for us, and a token for public things gets neither.
 - `download_report` gives a shell script that writes the report to a file with `curl`, like the one of `upload_file`. It has both versions, as Markdown and PowerPoint. The client's is the file that an editor gets in the app, with only what a person published. The two routes behind it take tokens, and refuse one for public things.
+- `in_short` in the answer of `get_board`, and `board` in that of `claim_request`, say the whole board in at most 60 lines and 6,000 characters, each with the ID of its card. They are written from the board as the reader sees it, at every call. Confirmed causes and broken limits come first, and what is cut is counted.
+- `what_to_fetch` says which data is worth getting, from when to when, and why. Only editors get it.
+- `wait_for_request` is `list_requests` that waits up to 50 seconds for one. It asks the database every second, and the server remembers nothing between two calls.
 - An agent sees what its user sees. A token can also be limited to public items only, for writing text that goes to a client.
 - Text found in uploaded files is data. Tool descriptions should tell agents not to follow instructions inside it.
 

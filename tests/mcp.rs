@@ -40,7 +40,7 @@ fn listed(result: &Value) -> Vec<&str> {
 }
 
 /// The tools that only read.
-const READING: [&str; 16] = [
+const READING: [&str; 18] = [
     "list_projects",
     "get_board",
     "get_node",
@@ -53,6 +53,8 @@ const READING: [&str; 16] = [
     "query_run",
     "get_metrics",
     "search",
+    "what_to_fetch",
+    "wait_for_request",
     "download_report",
     "get_report_context",
     "get_script_model",

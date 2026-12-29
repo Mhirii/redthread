@@ -2,6 +2,7 @@
 #![allow(clippy::unwrap_used, reason = "test helpers")]
 
 mod cases;
+mod describe;
 mod entered;
 mod format;
 mod help;
