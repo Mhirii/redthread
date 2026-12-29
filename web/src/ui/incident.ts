@@ -103,6 +103,13 @@ const TITLES = {
 } as const;
 const TONES: Record<Trouble, Tone> = { fails: "cause", slow: "symptom", fewer: "muted" };
 
+/** JMeter puts the same words before the name and the message of a failure of its own. */
+const OWN = "Non HTTP response code: ";
+const failureName = ({ code, message }: { code: string; message: string }) =>
+  code.startsWith(OWN)
+    ? (code.split(".").at(-1) ?? code).replace(OWN, "")
+    : [code, message].filter(Boolean).join(" ");
+
 function detailOf(
   incident: Incident,
   main: Sign,
@@ -127,7 +134,7 @@ function detailOf(
     first
       ? fill(words.code, {
           count: amount(first.failures),
-          code: [first.code, first.message].filter(Boolean).join(" "),
+          code: failureName(first),
         })
       : null,
     after > 0 ? counted(words.after, after) : null,

@@ -184,3 +184,18 @@ test("the chart has six bars at most, and says how many more there are", () => {
   expect(more).toBe("And 2 more, in the list.");
   expect(barsOf(stressResult)).toEqual({ spans: [], more: null });
 });
+
+test("a failure of JMeter itself is only called by its name", () => {
+  const judged = judgedOf(wrongResult);
+  const [first] = judged.detected.incidents;
+  const [code] = first?.codes ?? [];
+  if (!first || !code) throw new Error("It has an incident");
+  const bind = {
+    ...code,
+    code: "Non HTTP response code: java.net.BindException",
+    message: "Non HTTP response message: Can't assign requested address",
+  };
+  const detected = { ...judged.detected, incidents: [{ ...first, codes: [bind] }] };
+  const [look] = incidentsOf({ ...wrongResult, judged: { ...judged, detected } });
+  expect(look?.detail).toContain("220 times BindException. 40 other");
+});
