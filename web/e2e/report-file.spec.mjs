@@ -201,7 +201,7 @@ test("a run without a tick isn't in the file", async ({ page, email }) => {
   await button(page, words.formats.pptx).click();
   await expectAccessible(page);
   const slides = await download(page);
-  expect(slides.name).toMatch(/\.pptx$/u);
+  expect(slides.name).toMatch(/ \(internal\)\.pptx$/u);
   // A zip starts with this.
   expect(slides.file.slice(0, 2)).toBe("PK");
 });

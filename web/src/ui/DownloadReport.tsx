@@ -6,7 +6,7 @@ import { unexplainedQuery } from "../api/queries";
 import type { Campaign } from "../generated/Campaign";
 import type { ReportChoices } from "../generated/ReportChoices";
 import type { Unexplained } from "../generated/Unexplained";
-import { text } from "../text/en";
+import { fill, text } from "../text/en";
 import { Button } from "./Button";
 import type { ButtonLook } from "./buttonLook";
 import { type FileEnd, ReportFileDialog, runsOf } from "./ReportFileDialog";
@@ -29,8 +29,11 @@ function OpenDialog({ campaign, first, onClose }: DialogProps) {
   const download = useMutation({
     mutationFn: async ({ end, choices }: { end: FileEnd; choices: ReportChoices }) =>
       api.reportFile(campaign.id, end, choices),
-    onSuccess: (file, { end }) => {
-      save(file, `${campaign.name}.${end}`);
+    onSuccess: (file, { end, choices: { version } }) => {
+      const { name } = campaign;
+      // As the server calls it. Ours can't be taken for the one of the client.
+      const called = version === "internal" ? fill(text.report.internalFile, { name }) : name;
+      save(file, `${called}.${end}`);
       onClose();
     },
   });

@@ -1195,6 +1195,7 @@
     "back": "Back to the board",
     "update": "Update",
     "version": "Internal version",
+    "internalFile": "{name} (internal)",
     "tests": {
       "one": "{count} test",
       "many": "{count} tests"

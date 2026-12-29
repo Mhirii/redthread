@@ -7,7 +7,7 @@ use jiff::tz::TimeZone;
 use quick_xml::events::Event;
 use redthread_core::ReportVersion::{Client, Internal};
 use redthread_core::*;
-use redthread_report::{Facts, Picture, ReportRun, Sight, screenshots, slides, write};
+use redthread_report::{Facts, Picture, ReportRun, RunFacts, Sight, screenshots, slides, write};
 use zip::ZipArchive;
 
 use crate::help::*;
@@ -478,4 +478,83 @@ fn what_broke_in_several_tests_says_so_and_no_slide_needs_another_file() {
     let one = texts(&all[1..]);
     assert!(one.contains(" broke an agreed limit: "), "{one}");
     assert!(!one.contains("in at least one test"));
+}
+
+/// How many points at the end have no response time, on the page and on the slide.
+fn missing_at_the_end(before: ScenarioPoint, last: ScenarioPoint) -> usize {
+    let desk = Desk::default();
+    let sight = desk.sight(Client, &[]);
+    let mut run = with_points(runs(true)).remove(1);
+    let points = &mut run.result.scenarios[0].points;
+    points.retain(|it| it.at < before.at);
+    points.extend([before, last]);
+    let (runs, limits) = ([run], limits());
+    let facts = Facts {
+        project: "Web shop",
+        campaign: "Checkout Q3",
+        sight: &sight,
+        runs: &runs,
+        limits: Some(&limits),
+        calculation: 5,
+        zone: &TimeZone::UTC,
+    };
+    let page = RunFacts::of(&runs[0], &facts, &words()).lines.remove(0);
+    let kept = page.points.last().unwrap();
+    assert_eq!((kept.samples, kept.failures), (last.samples, last.failures));
+    let times = page.points.iter().filter(|it| it.average.is_some()).count();
+    let parts = deck(
+        &format!("end-{}", last.samples),
+        &sight,
+        &runs,
+        BTreeMap::new(),
+    );
+    let mut charts = parts.keys().filter(|it| it.starts_with("ppt/charts/chart"));
+    let lines = xml(&parts, charts.next().unwrap())
+        .split("<c:yVal>")
+        .skip(1);
+    let lines = lines.map(|it| it.split("</c:yVal>").next().unwrap());
+    let lines: Vec<usize> = lines.map(|it| it.matches("<c:pt ").count()).collect();
+    // The users stay.
+    assert_eq!(lines, [page.points.len(), times]);
+    page.points.len() - times
+}
+
+#[test]
+fn the_response_time_ends_before_a_thin_last_slot() {
+    let end = runs(true)[1].result.phases.last().unwrap().phase.window;
+    let end = end.end().as_millis();
+    let point = |before: i64, samples, average| ScenarioPoint {
+        at: Timestamp::from_millis(end - before * 1_000),
+        users: Some(200),
+        average: Some(Millis(average)),
+        samples,
+        failures: 3,
+    };
+    // It stops in the middle of the last slot.
+    let stopped = missing_at_the_end(point(14, 140, 1_060), point(4, 130, 1_850));
+    assert_eq!(stopped, 1);
+    // The slot is over, but little began in it.
+    let thin = missing_at_the_end(point(20, 140, 1_060), point(10, 37, 1_850));
+    assert_eq!(thin, 1);
+    // Slow until the end, in a full one.
+    let slow = missing_at_the_end(point(20, 140, 8_000), point(10, 120, 9_000));
+    assert_eq!(slow, 0);
+}
+
+#[test]
+fn what_was_found_comes_first_on_the_slide() {
+    let sight = login_cascade().sight(Internal, &[(CAUSE, SYMPTOM, 0)]);
+    let mut runs = with_points(runs(true));
+    let place = |runs: &[ReportRun], start: &str| {
+        let slides = said(&deck("first", &sight, runs, BTreeMap::new()));
+        assert_eq!(slides[1][0], "Summary");
+        slides[1]
+            .iter()
+            .position(|it| it.starts_with(start))
+            .unwrap()
+    };
+    assert!(place(&runs, "We found 1 cause") < place(&runs, "We ran 2 tests"));
+    // Without a server that was reached, there is less to find.
+    runs[1].load_generator_decides = true;
+    assert!(place(&runs, "Load test: can't be judged") < place(&runs, "We found 1 cause"));
 }
