@@ -65,6 +65,12 @@ export const stressResult: AnalysisResult = {
   clues: [],
   time_split: [],
   load: null,
+  capacity: {
+    type: "up_to",
+    kept: { users: 400, throughput: 46_200, unchecked: 0 },
+    broke: { users: 800, how: "over_limit", of: [pay] },
+    kept_again: null,
+  },
   figures: [
     figures(pay, 1_800, { samples: 2_000, failures: 80, consequences: 60 }),
     figures({ element: "report" }, 7_000, { samples: 12 }),
@@ -155,6 +161,7 @@ export const labelResult: AnalysisResult = {
     figures({ label: "POST /pay" }, 400, { kind: "request" }),
   ],
   main: stressResult.main && { ...stressResult.main, of: { label: "Pay" } },
+  capacity: { type: "unknown", why: "no_script" },
   // The limits have names, but nobody checked them.
   judged: {
     verdicts: { verdicts: [], without_samples: [], unknown: ["Pay"] },
@@ -293,7 +300,7 @@ export const wrongResult: AnalysisResult = {
           codes: [
             { code: "503", message: "Service Unavailable", failures: 220, is_consequence: false },
           ],
-          consequences: { report: 60 },
+          consequences: { report: 60, post: 40 },
         }),
         ...[1, 3, 5, 7, 12, 16, 18].map((from, index) =>
           incident(from, from + 1.5, {

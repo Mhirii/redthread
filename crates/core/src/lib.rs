@@ -17,13 +17,13 @@ mod typescript;
 
 pub use access::{NotAnId, ProjectId, Role, SessionId, TokenId, UnknownRole, UserId, WorkspaceId};
 pub use analysis::{
-    AgainstBaseline, AnalysisResult, AsAWhole, Attributed, BadEdges, Breaks, Cascades, Cause, Clue,
-    Compared, Course, Detected, Difference, Edges, FailureCode, Figures, GroupedBy, Incident,
-    Judged, Limit, LimitCheck, Limits, MainAction, Measure, MeasuredPhase, MovedEdges,
-    NamedElement, NotAPercentile, Note, NoteKind, Outage, Outcome, Percentile, Phase, PhaseKind,
-    PhaseSource, Phases, PlannedUsers, Ramp, RunLoad, SampleKind, SampleOf, Scenario,
-    ScenarioPoint, ScenarioRow, Seen, SharedBy, Sign, Signal, SlaVerdict, SlaVerdicts, Slas,
-    TimePoint, TimeSplit, Timeout, Totals,
+    AgainstBaseline, AnalysisResult, AsAWhole, Attributed, BadEdges, Breaks, Broke, Capacity,
+    Cascades, Cause, Clue, Compared, Course, Detected, Difference, Edges, FailureCode, Figures,
+    GroupedBy, HeldLoad, HowItBroke, Incident, Judged, Limit, LimitCheck, Limits, MainAction,
+    Measure, MeasuredPhase, MovedEdges, NamedElement, NotAPercentile, Note, NoteKind, Outage,
+    Outcome, Percentile, Phase, PhaseKind, PhaseSource, Phases, PlannedUsers, Ramp, RunLoad,
+    SampleKind, SampleOf, Scenario, ScenarioPoint, ScenarioRow, Seen, SharedBy, Sign, Signal,
+    SlaVerdict, SlaVerdicts, Slas, TimePoint, TimeSplit, Timeout, Totals, WhyUnknown,
 };
 pub use board::*;
 pub use campaign::{BadName, MAX_NAME_LENGTH, RunKind, UnknownRunKind, clean_name};

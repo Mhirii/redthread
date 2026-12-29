@@ -57,7 +57,11 @@ export function CampaignLinks({ campaign, here, canReport }: LinksProps) {
 /** The heading of a page that has none of its own. */
 function Heading({ tab, children }: { tab: string; children: string }) {
   return (
-    <h1 ref={usePageTitle(tab)} tabIndex={-1} className="min-w-0 truncate font-semibold">
+    <h1
+      ref={usePageTitle(tab)}
+      tabIndex={-1}
+      className="min-w-0 truncate font-semibold outline-none"
+    >
       {children}
     </h1>
   );

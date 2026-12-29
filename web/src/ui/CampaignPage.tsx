@@ -98,8 +98,9 @@ export function CampaignPage({
   for (const [index, one] of compared.entries()) {
     const analysis = analyses[index]?.data;
     const waitsForScript = waits[index] ?? false;
-    if (analysis?.result) columns.push({ listed: one, analysis, waitsForScript });
-    else {
+    if (analysis?.result) {
+      columns.push({ listed: one, analysis, waitsForScript, files: details[index]?.data?.files });
+    } else {
       const verdict = analysis
         ? verdictOf(analysis, waitsForScript)
         : ({ says: words.table.broken, tone: "look" } as const);

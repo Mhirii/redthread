@@ -342,6 +342,7 @@ pub fn result(from: i64, failures: u64) -> AnalysisResult {
         recorded: None,
         time_split: Vec::new(),
         load: None,
+        capacity: None,
     }
 }
 
@@ -455,6 +456,7 @@ pub fn runs(with_limits: bool) -> Vec<ReportRun> {
         number,
         kind: Some(kind),
         result,
+        load_generator_decides: false,
     };
     vec![
         run(BASELINE, None, 1, RunKind::Baseline, baseline),

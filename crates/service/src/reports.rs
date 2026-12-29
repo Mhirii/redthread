@@ -6,8 +6,8 @@ use jiff::tz::TimeZone;
 use opentelemetry::{KeyValue, global};
 use redthread_analysis::CALCULATION;
 use redthread_core::{
-    Action, Actor, AnalysisResult, Batch, BatchId, Board, CampaignId, NodeId, Op, ParagraphId,
-    ReportVersion, Role, RunId, Section, change,
+    Action, Actor, AnalysisResult, Batch, BatchId, Board, CampaignId, FileId, LoadProblem,
+    LoadProblemKind, NodeId, Op, ParagraphId, ReportVersion, Role, RunId, Section, change,
 };
 use redthread_report::{
     Facts, Part, Picture, Report, ReportRun, RunFacts, Said, Sight, Stat, Table, WithoutCause,
@@ -19,6 +19,7 @@ use tracing::{Instrument, info_span};
 
 use crate::board::{by, now};
 use crate::campaigns::Campaign;
+use crate::incidents::problems_in;
 use crate::{AuthContext, Result, Service, ServiceError};
 
 /// Who the paragraphs are by.
@@ -126,6 +127,9 @@ fn left_out(ours: Report, theirs: &Report) -> Vec<Hidden> {
     });
     hidden.collect()
 }
+
+/// What the logs of each run say about the load generator.
+type Logs = BTreeMap<RunId, Vec<(FileId, Vec<LoadProblem>)>>;
 
 struct Measured {
     runs: Vec<ReportRun>,
@@ -238,7 +242,13 @@ impl Service {
         let zone = zone_of(&open.report_timezone(timezone).await?)?;
         let now_is = open.campaign().await?.ok_or(ServiceError::NotFound)?;
         let (known, stored) = (open.runs().await?, open.stored_results().await?);
-        let runs = self.put_together(&known, stored, early).await?.runs;
+        // Over the connection that holds the board. Another one may never come free, when all of
+        // them wait for this board.
+        let mut logs = Logs::new();
+        for run in stored.iter().map(|it| it.run) {
+            logs.insert(run, problems_in(open.files(run).await?));
+        }
+        let runs = self.put_together(&known, stored, &logs, early).await?.runs;
         let ops = info_span!("write report").in_scope(|| {
             let sight = Sight::new(&open.board, version);
             let facts = Facts {
@@ -529,7 +539,12 @@ impl Service {
     async fn measured(&self, campaign: CampaignId) -> Result<Measured> {
         let known = self.store.runs(campaign).await?;
         let stored = self.store.stored_results(campaign).await?;
-        self.put_together(&known, stored, BTreeMap::new()).await
+        let mut logs = Logs::new();
+        for run in stored.iter().map(|it| it.run) {
+            logs.insert(run, self.load_problems(run).await?);
+        }
+        self.put_together(&known, stored, &logs, BTreeMap::new())
+            .await
     }
 
     /// The newest results, by where they are stored.
@@ -553,6 +568,7 @@ impl Service {
         &self,
         known: &[(RunRow, RunFiles)],
         stored: Vec<StoredResult>,
+        logs: &Logs,
         mut early: BTreeMap<String, AnalysisResult>,
     ) -> Result<Measured> {
         let mut runs: Vec<ReportRun> = Vec::new();
@@ -567,7 +583,10 @@ impl Service {
             };
             // It is gone when a newer one just took its place.
             if let Some(result) = result {
+                let logs = logs.get(&run.id).into_iter().flatten();
+                let mut problems = logs.flat_map(|(_, problems)| problems);
                 runs.push(ReportRun {
+                    load_generator_decides: problems.any(|it| decides(it.kind, &result)),
                     id: run.id,
                     name: run.name.clone(),
                     number: run.number,
@@ -594,6 +613,12 @@ fn may_write(context: &AuthContext, version: ReportVersion) -> Result<()> {
         context.session()?;
     }
     Ok(())
+}
+
+/// As the page of the run says it. Without ports, only the failures in the results are wrong. The
+/// others change times too.
+fn decides(problem: LoadProblemKind, result: &AnalysisResult) -> bool {
+    problem != LoadProblemKind::OutOfPorts || result.own_failures == 0 || result.own_failures_decide
 }
 
 fn name_of(version: ReportVersion) -> &'static str {

@@ -2,6 +2,7 @@ import type { RunReport } from "../api/report";
 import { fill, text } from "../text/en";
 import { Icon } from "../ui/Icon";
 import { SmallChart } from "../ui/SmallChart";
+import { steadyEnd } from "./steadyEnd";
 
 const words = text.report.strip;
 
@@ -19,9 +20,10 @@ const largest = (values: readonly (number | null)[]) =>
 /** How each run went, at a glance. */
 export function RunStrip({ runs }: { runs: readonly RunReport[] }) {
   const whole = runs.map(({ views }) => views.find(({ scenario }) => !scenario) ?? views[0]);
+  const times = whole.map((view) => (view ? steadyEnd(view.time, view.hits) : []));
   const most = {
     users: largest(whole.map((view) => largest(view?.users ?? []))),
-    time: largest(whole.map((view) => largest(view?.time ?? []))),
+    time: largest(times.map(largest)),
   };
   return (
     // oxlint-disable-next-line jsx-a11y/no-redundant-roles -- without its dots, Safari takes it for no list
@@ -32,7 +34,7 @@ export function RunStrip({ runs }: { runs: readonly RunReport[] }) {
         return (
           <li key={id} className="py-3 pr-3 text-sm">
             {view ? (
-              <SmallChart at={view.at} users={view.users} time={view.time} most={most} />
+              <SmallChart at={view.at} users={view.users} time={times[index] ?? []} most={most} />
             ) : null}
             <p className="mt-2 title text-lg wrap-anywhere">{name}</p>
             <p className="text-ink-muted">{load}</p>

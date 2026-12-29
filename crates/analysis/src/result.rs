@@ -4,12 +4,13 @@ use std::collections::{HashMap, HashSet};
 
 use redthread_core::{
     Amount, AnalysisResult, Attributed, Cascades, Cause, Edges, ElementId, Figures, GroupedBy,
-    Judged, Limit, MainAction, MeasuredPhase, MovedEdges, NamedElement, Outcome, Percentile,
-    SampleKind, SampleOf, ScriptElement, SlaVerdict, SlaVerdicts, Slas, TimePoint, TimeWindow,
+    Judged, Limit, LimitCheck, MainAction, MeasuredPhase, MovedEdges, NamedElement, Outcome,
+    Percentile, SampleKind, SampleOf, ScriptElement, SlaVerdicts, Slas, TimePoint, TimeWindow,
     Timestamp,
 };
 use redthread_script::Script;
 
+use crate::capacity::capacity;
 use crate::codes::passes_without;
 use crate::left_out::{is_left_out, left_out};
 use crate::run::{BUCKET, down_to_bucket, up_to_bucket};
@@ -18,7 +19,7 @@ use crate::{DefaultMethod, Error, Method, Run};
 
 /// The version of our calculation. It grows with every change that can give other rows or another
 /// result for the same files.
-pub const CALCULATION: i32 = 19;
+pub const CALCULATION: i32 = 20;
 
 const PERCENTILES: [Percentile; 2] = [Percentile::P90, Percentile::P95];
 
@@ -118,7 +119,7 @@ impl Run {
                 recorded.as_ref(),
             )
             .await?;
-        Ok(AnalysisResult {
+        let mut result = AnalysisResult {
             grouped_by,
             source: guess.source,
             elements: elements(script, everything, judged.as_ref()),
@@ -136,7 +137,10 @@ impl Run {
             scenarios,
             clues,
             recorded: recorded.filter(|one| one.is_place).map(|one| one.column),
-        })
+            capacity: None,
+        };
+        result.capacity = capacity(&result, guess.is_held);
+        Ok(result)
     }
 
     /// With the failures that go back to another one.
@@ -242,13 +246,15 @@ fn worst(verdicts: &SlaVerdicts) -> Option<ElementId> {
     let verdicts = verdicts.verdicts.iter();
     let broken = verdicts.filter(|one| one.run.outcome == Outcome::Broken);
     // The first of several, so that it is the same one every time.
-    let worst = broken.rev().max_by_key(|one| times_over(one));
+    let worst = broken
+        .rev()
+        .max_by_key(|one| times_over(one.limit, &one.run));
     worst.map(|one| one.element)
 }
 
 /// How many times its limit it is, in thousandths, so that times and error rates compare.
-fn times_over(verdict: &SlaVerdict) -> u64 {
-    let (measured, limit) = match (verdict.run.measured, verdict.limit) {
+pub(crate) fn times_over(limit: Limit, check: &LimitCheck) -> u64 {
+    let (measured, limit) = match (check.measured, limit) {
         (Amount::Time { millis }, Limit::Average(limit) | Limit::Percentile(_, limit)) => {
             (millis.0, limit.0)
         }

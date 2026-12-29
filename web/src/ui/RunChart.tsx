@@ -36,6 +36,9 @@ export type ChartLine = {
   limit?: { value: number; name: string } | null;
 };
 
+/** The name of a limit stands at the right, where an edge this late would cover it. */
+const AT_NAME = 0.75;
+
 /** Something that went wrong, as a bar on the same time. */
 export type ChartSpan = {
   id: string;
@@ -69,6 +72,8 @@ type Props = {
   still?: boolean;
   /** One of several under each other. Its name is above it. */
   low?: boolean;
+  /** The last of the edges in `children`, in milliseconds since the start. */
+  lastEdge?: number | undefined;
   /** Lies over the lines, such as the edges of the phases. */
   children?: ReactNode;
 };
@@ -102,7 +107,7 @@ function mostOf({ what, values, side, limit }: ChartLine): number {
   return roundUp(limit && isNear(limit.value, highest) ? Math.max(limit.value, highest) : highest);
 }
 
-function LimitLine({ line }: { line: ChartLine }) {
+function LimitLine({ line, before }: { line: ChartLine; before: number }) {
   const { limit } = line;
   const most = mostOf(line);
   if (!limit || limit.value > most) return null;
@@ -112,27 +117,39 @@ function LimitLine({ line }: { line: ChartLine }) {
       className="pointer-events-none absolute inset-x-0 border-t border-dashed border-ink-muted"
       style={{ top: share(most - limit.value, most) }}
     >
-      <span className="absolute right-1.5 bottom-0.5 rounded-s bg-surface-panel px-1 text-sm text-ink-muted">
+      <span
+        className="absolute bottom-0.5 mr-1.5 rounded-s bg-surface-panel px-1 text-sm text-ink-muted"
+        style={{
+          right: before > AT_NAME ? `calc(${share(1 - before, 1)} + var(--spacing) * 2)` : 0,
+        }}
+      >
         {limit.name}
       </span>
     </div>
   );
 }
 
-/** A name that begins late is written to the left of the end of its bar, or it would be cut off. */
 type RowProps = Pick<Props, "onSpan" | "start" | "lasts"> & { span: ChartSpan };
 
+/** The number is where the bar begins. The name comes after it, or before it when that is too late in
+ *  the run for a name. */
 function SpanRow({ span, start, lasts, onSpan }: RowProps) {
   const { id, number, name, from, to, tone } = span;
   const isLate = from / lasts > LATE;
-  const place = isLate ? { right: share(lasts - to, lasts) } : { left: share(from, lasts) };
+  const mark = number === null ? "0%" : "var(--spacing) * 7";
+  const place = isLate
+    ? { right: `max(0%, ${share(lasts - from, lasts)} - ${mark})` }
+    : { left: share(from, lasts) };
   const bar = (
     <>
       <span
         className={`absolute inset-y-0.5 min-w-1 rounded-s opacity-30 ${TONES[tone].bar}`}
         style={{ left: share(from, lasts), width: share(to - from, lasts) }}
       />
-      <span className="absolute inset-y-0 flex max-w-1/2 items-center gap-1.5 px-1" style={place}>
+      <span
+        className={`absolute inset-y-0 flex max-w-1/2 items-center gap-1.5 px-1 ${isLate ? "flex-row-reverse" : ""}`}
+        style={place}
+      >
         {number === null ? null : <NumberMark number={number} tone={tone} />}
         <span className="truncate font-semibold">{name}</span>
       </span>
@@ -220,6 +237,7 @@ export function RunChart({
   marked = null,
   still,
   low = false,
+  lastEdge = 0,
   children,
 }: Props) {
   const chart = useRef<HTMLElement>(null);
@@ -347,7 +365,7 @@ export function RunChart({
                 })}
               </svg>
               {lines.map((line) => (
-                <LimitLine key={line.what} line={line} />
+                <LimitLine key={line.what} line={line} before={lastEdge / lasts} />
               ))}
               {/* Says and shows the values at one moment, for the mouse and for the arrow keys. */}
               {still ? null : (

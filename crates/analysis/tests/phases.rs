@@ -263,6 +263,7 @@ async fn moved_edges_keep_the_kinds_and_count_the_users_again() {
     let moved = Phases {
         phases,
         source: guess.source,
+        is_held: guess.is_held,
     };
     let kinds = vec![RampUp, Steady, RampDown];
     assert_eq!(shape(&moved), (kinds, vec![0, 50, 350, 400]));

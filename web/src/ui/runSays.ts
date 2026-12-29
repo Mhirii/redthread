@@ -12,7 +12,7 @@ import { namesIn, overOf, phaseNames } from "./readResult";
 const words = text.results.says;
 
 /** "Checkout", "Checkout and Payment", or "Checkout and 3 more". */
-function listed(names: readonly string[]): string {
+export function listed(names: readonly string[]): string {
   const [first = "", second] = names;
   if (second === undefined) return first;
   if (names.length === 2) return fill(words.two, { first, second });

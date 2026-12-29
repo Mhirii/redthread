@@ -197,6 +197,7 @@ export function PhaseChart({
       spans={spans ?? []}
       onSpan={onSpan}
       low={low}
+      lastEdge={edges ? (phases.at(-1)?.phase.window.start ?? start) - start : undefined}
       marked={marked ? { from: marked.start - start, to: marked.end - start } : null}
     >
       {edges && phases.length > 1 ? (

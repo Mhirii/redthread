@@ -732,6 +732,48 @@
       "isOverIn": "{names} is over its limit in {phase}.",
       "areOverIn": "{names} are over their limits, first in {phase}."
     },
+    "capacity": {
+      "users": { "one": "{count} user", "many": "{count} users" },
+      "load": "{users} and {rate} requests/s",
+      "upTo": "Kept its limits up to {load}.",
+      "highest": "Kept its limits at {load}, the highest load that was held. It may take more.",
+      "judged": "Kept its limits at {load}, the highest load that could be judged. It may take more.",
+      "broke": "At {users}, {what}.",
+      "notAt": "Not at {users}: {what}.",
+      "what": {
+        "over_limit": { "one": "{names} went over", "many": "{names} went over" },
+        "until_the_end": {
+          "one": "{names} was slow or failing until the end",
+          "many": "{names} were slow or failing until the end"
+        },
+        "drift": {
+          "one": "{names} got slower until the end",
+          "many": "{names} got slower until the end"
+        }
+      },
+      "lowest": "No lower load was held.",
+      "again": "At {users} the limits were kept again, so it may not be the number of users.",
+      "noLimits": "Without limits, nobody can say how much it takes. The highest load that was held was {load}.",
+      "unknown": "Nobody can say how much it takes, because {why}.",
+      "why": {
+        "no_level": "no load was held long enough",
+        "no_users": "the results don't say how many users there were",
+        "no_script": "there is no script",
+        "too_few_samples": "there were too few samples",
+        "load_generator": "the load generator itself had problems"
+      },
+      "unchecked": {
+        "one": "1 limit couldn't be checked there.",
+        "many": "{count} limits couldn't be checked there."
+      },
+      "waited": "From {users} on, more users only waited longer.",
+      "table": {
+        "title": "How much it takes",
+        "upTo": "Up to {users}",
+        "atLeast": "At least {users}",
+        "notAt": "Not at {users}"
+      }
+    },
     "incidents": {
       "title": "What went wrong",
       "none": "Nothing was found.",
@@ -739,8 +781,8 @@
       "wholeTest": "During the whole test.",
       "code": "{count} times {code}.",
       "after": {
-        "one": "1 more failed because of it.",
-        "many": "{count} more failed because of it."
+        "one": "1 other request failed because of it.",
+        "many": "{count} other requests failed because of it."
       },
       "allowed": "{name}, {value} allowed",
       "usual": "{name}, usually {value}",

@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use redthread_core::{Amount, Outcome, Ratio, SampleKind, SampleOf};
 
+use crate::capacity::capacity;
 use crate::facts::{Facts, ReportRun};
 use crate::names::Names;
 use crate::numbers::{amount, beside, count};
@@ -67,7 +68,10 @@ pub(crate) fn each_run(facts: &Facts, words: &Words) -> Vec<Sentence> {
     let all: Vec<Went> = all
         .filter(|it| it.failed.is_some() || it.checked.is_some())
         .collect();
-    let mut sentences: Vec<Sentence> = all.iter().map(|it| it.sentence(words)).collect();
+    let went = all
+        .iter()
+        .flat_map(|it| [Some(it.sentence(words)), capacity(it.run, words)]);
+    let mut sentences: Vec<Sentence> = went.flatten().collect();
     let next = all.windows(2).filter_map(|pair| match pair {
         [before, after] => changed(before, after, words),
         _ => None,

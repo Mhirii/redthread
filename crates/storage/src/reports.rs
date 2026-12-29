@@ -1,12 +1,13 @@
 //! What a report is written from, read while nobody else can change the board. Two servers then
 //! never write the same sentence twice, or an old one over a new one.
 
-use redthread_core::CampaignId;
+use redthread_core::{CampaignId, RunId};
 use uuid::Uuid;
 
 use crate::analyses::stored_results;
 use crate::campaigns::{campaign, runs};
-use crate::{CampaignRow, OpenBoard, Result, RunFiles, RunRow, Store, StoredResult};
+use crate::files::files;
+use crate::{CampaignRow, FileRow, OpenBoard, Result, RunFiles, RunRow, Store, StoredResult};
 
 impl OpenBoard {
     /// As it is now, with its limits.
@@ -25,6 +26,10 @@ impl OpenBoard {
     pub async fn stored_results(&mut self) -> Result<Vec<StoredResult>> {
         let id = self.id();
         stored_results(&mut self.transaction, id).await
+    }
+
+    pub async fn files(&mut self, run: RunId) -> Result<Vec<FileRow>> {
+        files(&mut self.transaction, run).await
     }
 
     /// The timezone that the report of this campaign is in from now on: the one it has, or else
