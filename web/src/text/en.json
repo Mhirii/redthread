@@ -686,6 +686,23 @@
           "file": "Does this file come from the same scenario, from the same network?",
           "users": "Do these users have other test data?"
         }
+      },
+      "rhythm": {
+        "every": "Slow every {time}, {times} times",
+        "between": "Slow every {from} to {to}, {times} times",
+        "detail": "First at {first}. Many requests at the same time, for a minute at most.",
+        "against": "Does a job, a cleanup or a backup run at these times? Does the script send in waves?"
+      },
+      "drift": {
+        "title": "{request} rose steadily from {from} to {to}",
+        "detail": {
+          "alone": "From {start} to {end}, with the same number of users.",
+          "others": {
+            "one": "From {start} to {end}, with the same number of users. {count} other request did too.",
+            "many": "From {start} to {end}, with the same number of users. {count} other requests did too."
+          }
+        },
+        "against": "The test may fill the database itself. Does it start slow again after a restart, or with the same data?"
       }
     },
     "split": {

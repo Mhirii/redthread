@@ -8,7 +8,7 @@ use std::io::Cursor;
 use redthread_analysis::{Resources, Run, RunWriter, read_slas};
 use redthread_core::{
     AnalysisResult, Cascades, Clue, Confidence, GroupedBy, Ratio, SampleKind, SampleOf, Seen,
-    SharedBy,
+    SharedBy, TimeWindow, Timestamp,
 };
 use redthread_ingest::Limits;
 use redthread_ingest::jmx;
@@ -17,11 +17,16 @@ use redthread_script::{Dependencies, Script};
 use redthread_testgen::{Scenario, Trouble, generate, troubled};
 
 async fn result(jmx: &[u8], results: &[u8]) -> AnalysisResult {
-    result_of(jmx, &[results], None).await
+    result_of(jmx, &[results], None, &[]).await
 }
 
 /// Without a script when there is none.
-async fn result_of(jmx: &[u8], results: &[&[u8]], slas: Option<&str>) -> AnalysisResult {
+async fn result_of(
+    jmx: &[u8],
+    results: &[&[u8]],
+    slas: Option<&str>,
+    left_out: &[TimeWindow],
+) -> AnalysisResult {
     let (jmx, grouped_by) = if jmx.is_empty() {
         let nothing: &[u8] = b"<jmeterTestPlan><hashTree/></jmeterTestPlan>";
         (nothing, GroupedBy::Label)
@@ -49,7 +54,7 @@ async fn result_of(jmx: &[u8], results: &[&[u8]], slas: Option<&str>) -> Analysi
         skipped: Vec::new(),
     };
     let slas = slas.map(|slas| read_slas(slas).expect("the limits are read"));
-    let result = run.result(&script, grouped_by, &nothing, slas.as_ref(), None, &[]);
+    let result = run.result(&script, grouped_by, &nothing, slas.as_ref(), None, left_out);
     result.await.expect("the result")
 }
 
@@ -102,8 +107,13 @@ async fn a_ceiling_is_a_hidden_limit() {
 }
 
 #[tokio::test]
-async fn slower_or_paced_steps_are_no_hidden_limit() {
-    for trouble in [Trouble::Paced, Trouble::LargeAnswers] {
+async fn other_runs_stay_silent() {
+    for trouble in [
+        Trouble::Paced,
+        Trouble::LargeAnswers,
+        Trouble::UnevenSpikes,
+        Trouble::FourSpikes,
+    ] {
         assert_eq!(with(trouble).await.0.clues, [], "{trouble:?}");
     }
     for scenario in [
@@ -115,7 +125,7 @@ async fn slower_or_paced_steps_are_no_hidden_limit() {
     ] {
         let data = generate(scenario, 1).expect("a scenario");
         let results = [data.results.as_slice()];
-        let found = result_of(&data.script, &results, Some(data.slas)).await;
+        let found = result_of(&data.script, &results, Some(data.slas), &[]).await;
         assert_eq!(found.clues, [], "{scenario:?}");
     }
 }
@@ -159,7 +169,7 @@ async fn a_slow_load_generator_is_named() {
         format!("{header}\n{rows}").into_bytes()
     };
     let (slow, fast) = (file("load-a-", "load-b-"), file("load-b-", "load-a-"));
-    let found = result_of(&script, &[&fast, &slow], None).await;
+    let found = result_of(&script, &[&fast, &slow], None, &[]).await;
     let (by, confidence, ..) = shared(&found);
     assert_eq!(*by, SharedBy::File { number: 2 });
     assert_eq!(confidence, Confidence::High);
@@ -170,7 +180,7 @@ async fn a_few_slow_users_are_named() {
     let (script, results) = troubled(Trouble::SlowUsers, 1).expect("a run");
     // With limits, the same ones also stand out in the time of incidents. That isn't said again.
     let slas = generate(Scenario::CleanRun, 1).expect("a scenario").slas;
-    let found = result_of(&script, &[&results], Some(slas)).await;
+    let found = result_of(&script, &[&results], Some(slas), &[]).await;
     let (by, confidence, among_them, among_all) = shared(&found);
     let SharedBy::Users { names } = by else {
         panic!("not users: {by:?}");
@@ -317,4 +327,78 @@ async fn only_users_who_are_really_slower_are_named() {
     let names = vec!["Group 1-7".to_owned()];
     assert_eq!(*shared(&found).0, SharedBy::Users { names });
     assert_eq!(result(&[], &one_user_with(110)).await.clues, []);
+}
+
+#[tokio::test]
+async fn spikes_every_two_minutes_are_seen() {
+    let (found, _) = with(Trouble::EveryTwoMinutes).await;
+    let [clue] = &found.clues[..] else {
+        panic!("not one clue: {:?}", found.clues);
+    };
+    let Seen::Rhythm {
+        shortest,
+        longest,
+        times,
+        first,
+    } = &clue.seen
+    else {
+        panic!("another clue: {clue:?}");
+    };
+    assert!(shortest.0 >= 110_000 && longest.0 <= 130_000, "{clue:?}");
+    assert_eq!((*times, clue.confidence), (9, Confidence::Medium));
+    let start = found.phases[0].phase.window.start().as_millis();
+    let after = first.as_millis() - start;
+    assert!((120_000..=140_000).contains(&after), "{after}");
+}
+
+#[tokio::test]
+async fn a_slow_drift_is_seen() {
+    let (found, _) = with(Trouble::Drift).await;
+    let [clue] = &found.clues[..] else {
+        panic!("not one clue: {:?}", found.clues);
+    };
+    let Seen::Drift {
+        from, to, others, ..
+    } = &clue.seen
+    else {
+        panic!("another clue: {clue:?}");
+    };
+    // It takes 250 ms at the start of the run and 500 ms at its end. The level begins after 2 of
+    // the 20 minutes, and each of its six parts has 3.
+    let at = |minutes: f64| 250.0 * (1.0 + minutes / 20.0);
+    for (seen, simulated) in [(from, at(3.5)), (to, at(18.5))] {
+        let off = seen.0 as f64 / simulated - 1.0;
+        assert!(off.abs() < 0.1, "{seen:?} instead of {simulated}");
+    }
+    assert!(*others >= 5, "{others}");
+    assert_eq!(clue.confidence, Confidence::Low);
+
+    // A warm-up that is left out belongs to none of the parts.
+    let (script, results) = troubled(Trouble::Drift, 1).expect("a run");
+    let level = found.phases[1].phase.window;
+    let kept = Timestamp::from_millis(level.start().as_millis() + 170_000);
+    let warm_up = TimeWindow::new(level.start(), kept).expect("a window");
+    let found = result_of(&script, &[&results], None, &[warm_up]).await;
+    let [clue] = &found.clues[..] else {
+        panic!("not one clue: {:?}", found.clues);
+    };
+    let Seen::Drift { window, .. } = &clue.seen else {
+        panic!("another clue: {clue:?}");
+    };
+    assert_eq!(window.start(), kept);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_clean_run_stays_silent_with_any_seed() {
+    let mut runs = tokio::task::JoinSet::new();
+    for seed in 1..=20 {
+        runs.spawn(async move {
+            let data = generate(Scenario::CleanRun, seed).expect("a scenario");
+            (seed, result(&data.script, &data.results).await.clues)
+        });
+    }
+    while let Some(run) = runs.join_next().await {
+        let (seed, clues) = run.expect("a result");
+        assert_eq!(clues, [], "{seed}");
+    }
 }

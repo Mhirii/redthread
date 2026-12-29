@@ -29,6 +29,7 @@ pub struct NotAPercentile;
 pub struct Percentile(u8);
 
 impl Percentile {
+    pub const P50: Self = Self(50);
     pub const P90: Self = Self(90);
     pub const P95: Self = Self(95);
     pub const P99: Self = Self(99);
@@ -406,6 +407,24 @@ pub enum Seen {
         /// How many of them came from there, and how many of all.
         among_them: Ratio,
         among_all: Ratio,
+    },
+    /// Many requests were slow at once, again and again, with the same time between.
+    Rhythm {
+        /// From the beginning of one time to the next, at least and at most.
+        shortest: Millis,
+        longest: Millis,
+        times: u64,
+        first: Timestamp,
+    },
+    /// It got slower and slower without more users.
+    Drift {
+        /// The request that rose most. Its medians in the first and the last part of `window`.
+        of: SampleOf,
+        from: Millis,
+        to: Millis,
+        window: TimeWindow,
+        /// How many other requests did too.
+        others: u64,
     },
 }
 

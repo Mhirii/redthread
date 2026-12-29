@@ -73,6 +73,21 @@ const NOTICED: AnalysisResult = {
       seen: { type: "hidden_limit", throughput: 9_620, users: 800, most_users: 1_500 },
       confidence: "medium",
     },
+    {
+      seen: { type: "rhythm", shortest: 110_000, longest: 130_000, times: 9, first: run.start },
+      confidence: "medium",
+    },
+    {
+      seen: {
+        type: "drift",
+        of: { element: "post" },
+        from: 210,
+        to: 270,
+        window: stressResult.phases[0]?.phase.window ?? { start: 0, end: 0 },
+        others: 3,
+      },
+      confidence: "low",
+    },
     ...[
       { type: "load_generator" as const, name: "load-a" },
       { type: "file" as const, number: 1 },

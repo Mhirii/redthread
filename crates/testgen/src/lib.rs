@@ -64,6 +64,14 @@ pub enum Trouble {
     SlowGenerator,
     /// The clean run, with three shoppers for whom everything takes three times as long.
     SlowUsers,
+    /// The clean run, five times slower for 10 s every two minutes, nine times.
+    EveryTwoMinutes,
+    /// The same nine times at uneven intervals.
+    UnevenSpikes,
+    /// Only four times, every two minutes.
+    FourSpikes,
+    /// Response times climb evenly to twice the usual over the whole run.
+    Drift,
 }
 
 /// Changes to [`Scenario::LoginCascade`]. The default changes nothing.
@@ -307,6 +315,34 @@ pub fn troubled(trouble: Trouble, seed: u64) -> Result<(Vec<u8>, Vec<u8>), Error
                 ..always(SHOPPERS, Effect::Takes { percent: 300 })
             };
             (script::thread_groups(Twist::default()), vec![slow])
+        }
+        Trouble::EveryTwoMinutes | Trouble::UnevenSpikes | Trouble::FourSpikes => {
+            let after: &[i64] = match trouble {
+                Trouble::UnevenSpikes => &[135, 190, 400, 470, 640, 700, 910, 960, 1_110],
+                Trouble::FourSpikes => &[135, 255, 375, 495],
+                _ => &[135, 255, 375, 495, 615, 735, 855, 975, 1_095],
+            };
+            let groups = script::thread_groups(Twist::default());
+            let mut faults = Vec::new();
+            for &after in after {
+                let from = begin.checked_add(SignedDuration::from_secs(after))?;
+                let until = from.checked_add(SignedDuration::from_secs(10))?;
+                let slow = on_all(&groups, Effect::Takes { percent: 500 });
+                faults.extend(slow.into_iter().map(|one| Fault { from, until, ..one }));
+            }
+            (groups, faults)
+        }
+        Trouble::Drift => {
+            let groups = script::thread_groups(Twist::default());
+            let during = RUN_LENGTH;
+            let faults = on_all(
+                &groups,
+                Effect::Climbs {
+                    percent: 200,
+                    during,
+                },
+            );
+            (groups, faults)
         }
     };
     let variant = Variant {

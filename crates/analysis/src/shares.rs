@@ -6,10 +6,11 @@ use std::sync::Arc;
 use datafusion::arrow::array::{Array, ArrayRef, Int64Array, StringArray};
 use datafusion::arrow::record_batch::RecordBatch;
 use redthread_core::{
-    Clue, Confidence, Judged, MeasuredPhase, Percentile, PhaseKind, Ratio, SampleKind, SampleOf,
-    Seen, SharedBy, Signal, TimeWindow,
+    Clue, Confidence, Judged, MeasuredPhase, Percentile, Ratio, SampleKind, SampleOf, Seen,
+    SharedBy, Signal, TimeWindow,
 };
 
+use crate::clues::longest_level;
 use crate::limits::{
     HIGH_SAMPLES, SHARE, SHARE_INCIDENTS, SHARE_POINTS, SHARE_SAMPLES, SHARE_TIMES, SHARE_USERS,
     SLOWER,
@@ -159,14 +160,7 @@ impl Run {
                 is_incident: true,
             })
             .collect();
-        let levels = phases
-            .iter()
-            .filter(|one| matches!(one.phase.kind, PhaseKind::Step | PhaseKind::Steady));
-        // The first of several, as everywhere.
-        let level = levels.rev().max_by_key(|one| {
-            let window = one.phase.window;
-            window.end().as_millis() - window.start().as_millis()
-        });
+        let level = longest_level(phases).map(|at| &phases[at]);
         looks.extend(level.map(|one| Look {
             window: one.phase.window,
             failed: false,
@@ -179,7 +173,7 @@ impl Run {
             };
             let place = |clue: &Clue| match &clue.seen {
                 Seen::Shared { by, .. } => Some(by.clone()),
-                Seen::HiddenLimit { .. } => None,
+                Seen::HiddenLimit { .. } | Seen::Rhythm { .. } | Seen::Drift { .. } => None,
             };
             // The same place at another time is no second clue.
             if clues.iter().all(|one| place(one) != place(&clue)) {

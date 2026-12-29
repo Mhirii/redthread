@@ -96,3 +96,32 @@ pub(crate) const SHARE_SAMPLES: u64 = 50;
 pub(crate) const SHARE_TIMES: f64 = 1.2;
 pub(crate) const SHARE_INCIDENTS: usize = 10;
 pub(crate) const SHARE_USERS: usize = 3;
+
+/// Regular spikes: a request is slow at so many times its median and so many milliseconds above it,
+/// and a bucket when so many of its requests are, of at least so many.
+pub(crate) const SPIKE_TIMES: f64 = 3.0;
+pub(crate) const SPIKE_SLOWER: f64 = 50.0;
+pub(crate) const SPIKE_SHARE: f64 = 0.2;
+pub(crate) const SPIKE_SAMPLES: u64 = 10;
+/// In buckets.
+pub(crate) const SPIKE_LONGEST: usize = 6;
+pub(crate) const SPIKE_GAP: usize = 3;
+pub(crate) const SPIKES: usize = 5;
+pub(crate) const SPIKES_SURE: usize = 10;
+/// The gaps are as far as this from the middle one, or a bucket.
+pub(crate) const SPIKE_OFF: f64 = 0.1;
+/// With so many more requests in the spikes, the test makes them itself.
+pub(crate) const SPIKE_WAVES: f64 = 1.2;
+
+/// Slow drift, over so many equal parts of a level.
+pub(crate) const DRIFT_PARTS: usize = 6;
+/// In buckets.
+pub(crate) const DRIFT_LENGTH: usize = 90;
+pub(crate) const DRIFT_SURE: usize = 360;
+pub(crate) const DRIFT_SAMPLES: u64 = 50;
+pub(crate) const DRIFT_TIMES: f64 = 1.1;
+/// In milliseconds.
+pub(crate) const DRIFT_SLOWER: f64 = 20.0;
+/// So many steps go up, and none has more than this share of the rise.
+pub(crate) const DRIFT_UP: usize = 4;
+pub(crate) const DRIFT_STEP: f64 = 0.4;
