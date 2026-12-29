@@ -12,7 +12,7 @@ use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
 use crate::output::{self, JTL_HEADER};
-use crate::simulate::Row;
+use crate::simulate::{PODS, Row};
 use crate::{Error, Scenario, Simulated, Twist, simulated};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,6 +32,8 @@ pub struct Variant {
     /// Two load generators ran the test, and the second has the threads of each group from this
     /// one on.
     pub second_from: Option<u32>,
+    /// A last column that names the pod that answered, as the tester can add it. Only for CSV.
+    pub pods: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,6 +84,7 @@ impl Default for Variant {
             without: Vec::new(),
             rename: None,
             second_from: None,
+            pods: false,
         }
     }
 }
@@ -151,14 +154,16 @@ fn csv(
         .delimiter(delimiter)
         .from_writer(Vec::new());
     if header {
-        writer.write_record(columns.iter().map(|column| JTL_HEADER[*column]))?;
+        let names = columns.iter().map(|column| JTL_HEADER[*column]);
+        writer.write_record(names.chain(variant.pods.then_some("pod")))?;
     }
     for row in rows {
         let mut values = values(simulated, row, variant);
         if let Time::Text { format, offset } = variant.time {
             values[0] = text_time(row.start, format, offset)?;
         }
-        writer.write_record(columns.iter().map(|column| &values[*column]))?;
+        let values = columns.iter().map(|column| values[*column].as_str());
+        writer.write_record(values.chain(variant.pods.then_some(PODS[row.pod])))?;
     }
     Ok(String::from_utf8_lossy(&output::bytes(writer)?).into_owned())
 }

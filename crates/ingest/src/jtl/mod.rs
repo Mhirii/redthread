@@ -70,6 +70,15 @@ pub struct Row<'a> {
     pub latency: Option<SignedDuration>,
     pub connect: Option<SignedDuration>,
     pub idle: Option<SignedDuration>,
+    /// What the tester saved with it by `sample_variables`, from the first such column of a CSV.
+    pub recorded: Option<Recorded<'a>>,
+}
+
+/// A value of a column that JMeter doesn't write by itself. It is never empty.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Recorded<'a> {
+    pub column: &'a str,
+    pub value: &'a str,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

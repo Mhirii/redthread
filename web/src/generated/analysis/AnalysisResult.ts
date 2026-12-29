@@ -66,6 +66,11 @@ scenarios: Array<Scenario>,
  */
 clues: Array<Clue>, 
 /**
+ * The column of the results that the tester added by `sample_variables`, such as a pod.
+ * `None` with too many different values for a place.
+ */
+recorded: string | null, 
+/**
  * Of the requests that took the most time altogether, the longest first. Empty when the
  * results don't say.
  */

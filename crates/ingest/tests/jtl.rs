@@ -1363,3 +1363,27 @@ fn a_stray_quote_does_not_hide_damage() {
     let (summary, _) = parse_with(text.as_bytes(), &accept()).unwrap();
     assert_eq!(summary.broken, 3);
 }
+
+#[test]
+fn only_a_column_that_jmeter_never_writes_is_recorded() {
+    let recorded = |text: &str| {
+        let mut found = Vec::new();
+        let each = |row: &Row| {
+            found.push(
+                row.recorded
+                    .map(|one| (one.column.to_owned(), one.value.to_owned())),
+            );
+        };
+        read(Cursor::new(text.as_bytes()), &Settings::default(), each).expect("the file is read");
+        found
+    };
+    let plain = simple(&[&good("Home"), &good("Cart")]);
+    assert_eq!(recorded(&plain), [None, None]);
+    let own = "timeStamp,elapsed,label,success,SampleCount,Encoding,label\n\
+        1772528400000,10,Home,true,1,UTF-8,Home\n";
+    assert_eq!(recorded(own), [None]);
+    let pod = "timeStamp,elapsed,label,success,apiKey,\"pod\"\n\
+        1772528400000,10,Home,true,planted,app-7f\n";
+    let expected = ("pod".to_owned(), "app-7f".to_owned());
+    assert_eq!(recorded(pod), [Some(expected)]);
+}

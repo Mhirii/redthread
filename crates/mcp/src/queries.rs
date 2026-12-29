@@ -26,7 +26,8 @@ pub(crate) const TOOLS: &[Named] = &[Named {
                   rows: one row for each sample: file, row, line, kind (request, transaction or \
                   unknown), start (a time), elapsed, pauses, element, found (matched, guessed or \
                   unmatched), label, code, success, thread, injector, all_threads, group_threads, \
-                  bytes, latency, connect. It needs from and to, and holds only what started \
+                  bytes, latency, connect, recorded_as and recorded (the name and the value \
+                  of a column that the tester added, such as a pod). It needs from and to, and holds only what started \
                   between them. \
                   needs: what each request needed from the ones before it: file, row, start, \
                   success, thread, iteration, element, and the lists failed_rows and \

@@ -14,7 +14,7 @@ use redthread_ingest::Limits;
 use redthread_ingest::jmx;
 use redthread_ingest::jtl::Settings;
 use redthread_script::{Dependencies, Script};
-use redthread_testgen::{Scenario, Trouble, generate, troubled};
+use redthread_testgen::{Scenario, Trouble, Variant, generate, results, troubled};
 
 async fn result(jmx: &[u8], results: &[u8]) -> AnalysisResult {
     result_of(jmx, &[results], None, &[]).await
@@ -194,6 +194,53 @@ async fn a_few_slow_users_are_named() {
         among_them >= 60 && among_all <= 10,
         "{among_them}% of {among_all}%"
     );
+}
+
+#[tokio::test]
+async fn a_slow_pod_is_named_when_the_tester_saves_it() {
+    let (script, results) = troubled(Trouble::SlowPod, 1).expect("a run");
+    let found = result(&script, &results).await;
+    let (by, confidence, among_them, among_all) = shared(&found);
+    let (column, value) = ("pod".to_owned(), "app-7f".to_owned());
+    assert_eq!(*by, SharedBy::Recorded { column, value });
+    assert_eq!(confidence, Confidence::Medium);
+    assert!(among_them >= 90, "{among_them}%");
+    assert!((30..=37).contains(&among_all), "{among_all}%");
+    assert_eq!(found.recorded.as_deref(), Some("pod"));
+
+    // Without the column, nobody can tell.
+    let text = String::from_utf8(results).expect("a text");
+    let without = |line: &str| Some(line.rsplit_once(',')?.0.to_owned() + "\n");
+    let without: String = text.lines().filter_map(without).collect();
+    let found = result(&script, without.as_bytes()).await;
+    assert_eq!((found.clues, found.recorded), (Vec::new(), None));
+
+    // A value that never comes back is no place.
+    let numbered = text.lines().enumerate().filter_map(|(at, line)| {
+        let (row, _) = line.rsplit_once(',')?;
+        let last = if at == 0 {
+            "order".to_owned()
+        } else {
+            format!("order-{at}")
+        };
+        Some(format!("{row},{last}\n"))
+    });
+    let numbered: String = numbered.collect();
+    let found = result(&script, numbered.as_bytes()).await;
+    assert_eq!((found.clues, found.recorded), (Vec::new(), None));
+}
+
+#[tokio::test]
+async fn failures_from_every_pod_name_none() {
+    let data = generate(Scenario::ErrorBurst, 1).expect("a scenario");
+    let pods = Variant {
+        pods: true,
+        ..Variant::default()
+    };
+    let results = results(Scenario::ErrorBurst, 1, &pods).expect("a run");
+    let found = result_of(&data.script, &[&results], Some(data.slas), &[]).await;
+    assert_eq!(found.clues, []);
+    assert_eq!(found.recorded.as_deref(), Some("pod"));
 }
 
 /// One user more every 10 s up to 50, who then stay for 5 minutes. Each second, `answers` says how

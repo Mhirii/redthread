@@ -1,10 +1,12 @@
-//! What the slow requests of a time have in common: a load generator, a results file or a few users.
+//! What the slow requests of a time have in common: a load generator, a results file a pod that the
+//! tester saved, or a few users.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use datafusion::arrow::array::{Array, ArrayRef, Int64Array, StringArray};
 use datafusion::arrow::record_batch::RecordBatch;
+use datafusion::common::ScalarValue;
 use redthread_core::{
     Clue, Confidence, Judged, MeasuredPhase, Percentile, Ratio, SampleKind, SampleOf, Seen,
     SharedBy, Signal, TimeWindow,
@@ -12,8 +14,8 @@ use redthread_core::{
 
 use crate::clues::longest_level;
 use crate::limits::{
-    HIGH_SAMPLES, SHARE, SHARE_INCIDENTS, SHARE_POINTS, SHARE_SAMPLES, SHARE_TIMES, SHARE_USERS,
-    SLOWER,
+    HIGH_SAMPLES, RECORDED, SHARE, SHARE_INCIDENTS, SHARE_POINTS, SHARE_SAMPLES, SHARE_TIMES,
+    SHARE_USERS, SLOWER,
 };
 use crate::read::{integers, texts};
 use crate::run::{down_to_bucket, up_to_bucket};
@@ -90,6 +92,9 @@ struct Places {
     whole: Count,
     generators: BTreeMap<String, Count>,
     files: BTreeMap<u32, Count>,
+    /// Only those that worked: after a failure, a request can carry the pod of the one before.
+    worked: Count,
+    recorded: BTreeMap<String, Count>,
     /// With their file, because the same name in two of them is another user.
     users: BTreeMap<(u32, String), Count>,
 }
@@ -97,7 +102,7 @@ struct Places {
 impl Places {
     /// The one place that most of the hit ones share. A load generator explains its file and its
     /// users, so it comes first.
-    fn shared(&self, failed: bool) -> Option<(SharedBy, Count)> {
+    fn shared(&self, failed: bool, column: Option<&str>) -> Option<(SharedBy, Count, Count)> {
         if self.whole.hits() < SHARE_SAMPLES {
             return None;
         }
@@ -107,7 +112,8 @@ impl Places {
         };
         let mut generators = self.generators.iter();
         if let Some((name, count)) = generators.find(|(_, count)| stands_out(count)) {
-            return Some((SharedBy::LoadGenerator { name: name.clone() }, *count));
+            let by = SharedBy::LoadGenerator { name: name.clone() };
+            return Some((by, *count, self.whole));
         }
         let mut files = self.files.iter();
         if let Some((number, count)) = files.find(|(_, count)| stands_out(count)) {
@@ -116,7 +122,21 @@ impl Places {
                     number: *number + 1,
                 },
                 *count,
+                self.whole,
             ));
+        }
+        if let Some(column) = column.filter(|_| !failed && self.worked.hits() >= SHARE_SAMPLES) {
+            let stands_out = |count: &Count| {
+                count.stands_out_of(&self.worked) && count.is_slower_than_rest_of(&self.worked)
+            };
+            let mut recorded = self.recorded.iter();
+            if let Some((value, count)) = recorded.find(|(_, count)| stands_out(count)) {
+                let by = SharedBy::Recorded {
+                    column: column.to_owned(),
+                    value: value.clone(),
+                };
+                return Some((by, *count, self.worked));
+            }
         }
         let mut users: Vec<_> = self.users.iter().collect();
         // The first of several, so that they are the same every time.
@@ -129,7 +149,7 @@ impl Places {
             let count = counts.fold(Count::default(), Count::with);
             let mut names: Vec<String> = few.iter().map(|((_, name), _)| name.clone()).collect();
             names.sort();
-            stands_out(&count).then_some((SharedBy::Users { names }, count))
+            stands_out(&count).then_some((SharedBy::Users { names }, count, self.whole))
         })
     }
 }
@@ -149,7 +169,10 @@ impl Run {
         phases: &[MeasuredPhase],
         left_out: &[TimeWindow],
         judged: Option<&Judged>,
+        recorded: Option<&Recorded>,
     ) -> Result<Vec<Clue>, Error> {
+        let column = recorded.filter(|one| one.is_place);
+        let column = column.map(|one| one.column.as_str());
         let incidents = judged.map_or(&[][..], |one| &one.detected.incidents);
         let mut looks: Vec<Look> = incidents
             .iter()
@@ -168,7 +191,7 @@ impl Run {
         }));
         let mut clues: Vec<Clue> = Vec::new();
         for look in looks {
-            let Some(clue) = self.shared(&look, left_out).await? else {
+            let Some(clue) = self.shared(&look, left_out, column).await? else {
                 continue;
             };
             let place = |clue: &Clue| match &clue.seen {
@@ -184,7 +207,12 @@ impl Run {
     }
 
     /// The request with the most hit ones that share a place.
-    async fn shared(&self, look: &Look, left_out: &[TimeWindow]) -> Result<Option<Clue>, Error> {
+    async fn shared(
+        &self,
+        look: &Look,
+        left_out: &[TimeWindow],
+        column: Option<&str>,
+    ) -> Result<Option<Clue>, Error> {
         let Some(span) = self.span() else {
             return Ok(None);
         };
@@ -205,10 +233,10 @@ impl Run {
             return Ok(None);
         }
         let left_out = if look.is_incident { &[] } else { left_out };
-        let places = self.places(look, left_out, &usual).await?;
+        let places = self.places(look, left_out, &usual, column).await?;
         let shared = usual.iter().zip(&places).filter_map(|((of, _), places)| {
-            let (by, count) = places.shared(look.failed)?;
-            Some((of, by, count, places.whole))
+            let (by, count, whole) = places.shared(look.failed, column)?;
+            Some((of, by, count, whole))
         });
         // The first of several, so that it is the same one every time.
         let shared: Vec<_> = shared.collect();
@@ -220,7 +248,7 @@ impl Run {
                 Clue {
                     confidence: match by {
                         SharedBy::LoadGenerator { .. } | SharedBy::File { .. } => Confidence::High,
-                        SharedBy::Users { .. } => Confidence::Medium,
+                        SharedBy::Recorded { .. } | SharedBy::Users { .. } => Confidence::Medium,
                     },
                     seen: Seen::Shared {
                         by,
@@ -240,6 +268,7 @@ impl Run {
         look: &Look,
         left_out: &[TimeWindow],
         usual: &[(SampleOf, i64)],
+        column: Option<&str>,
     ) -> Result<Vec<Places>, Error> {
         let mut places: Vec<Places> = usual.iter().map(|_| Places::default()).collect();
         let names = usual.iter().map(|(of, _)| match of {
@@ -260,7 +289,9 @@ impl Run {
         let usual = RecordBatch::try_from_iter(columns)?;
         self.context.register_batch("usual", usual)?;
         let answer = self.context.sql(&query(look, left_out)).await;
-        let answer = match answer {
+        // The name comes from the file, so it is given as a value and never as part of the SQL.
+        let named = vec![("column", ScalarValue::Utf8(column.map(str::to_owned)))];
+        let answer = match answer.and_then(|table| table.with_param_values(named)) {
             Ok(table) => table.collect().await,
             Err(error) => Err(error),
         };
@@ -274,6 +305,7 @@ impl Run {
             let (generators, threads) = (texts(&batch, 3)?, texts(&batch, 4)?);
             let (all, hit) = (integers(&batch, 5)?, integers(&batch, 6)?);
             let total = integers(&batch, 7)?;
+            let (worked, recorded) = (integers(&batch, 8)?, texts(&batch, 9)?);
             let number = |value: i64| u64::try_from(value).unwrap_or(0);
             for row in 0..batch.num_rows() {
                 let at = usize::try_from(at.value(row)).unwrap_or(usize::MAX);
@@ -290,6 +322,14 @@ impl Run {
                 places.whole.add(half, count);
                 let of_file = places.files.entry(file).or_default();
                 of_file.add(half, count);
+                if worked.value(row) != 0 {
+                    places.worked.add(half, count);
+                    if recorded.is_valid(row) {
+                        let value = recorded.value(row).to_owned();
+                        let of_value = places.recorded.entry(value).or_default();
+                        of_value.add(half, count);
+                    }
+                }
                 if generators.is_valid(row) {
                     let generator = generators.value(row).to_owned();
                     let generator = places.generators.entry(generator).or_default();
@@ -303,6 +343,41 @@ impl Run {
         }
         Ok(places)
     }
+}
+
+/// What the tester saved with each request, such as the pod that answered.
+pub(crate) struct Recorded {
+    pub(crate) column: String,
+    /// It has few enough values for a pod or a cluster.
+    pub(crate) is_place: bool,
+}
+
+impl Run {
+    /// When the files have several, the first one that can be a place.
+    pub(crate) async fn recorded(&self) -> Result<Option<Recorded>, Error> {
+        let answer = self.context.sql(&recorded_as()).await?.collect().await?;
+        for batch in answer {
+            if batch.num_rows() > 0 {
+                let (names, values) = (texts(&batch, 0)?, integers(&batch, 1)?);
+                return Ok(Some(Recorded {
+                    column: names.value(0).to_owned(),
+                    is_place: usize::try_from(values.value(0)).is_ok_and(|one| one <= RECORDED),
+                }));
+            }
+        }
+        Ok(None)
+    }
+}
+
+fn recorded_as() -> String {
+    format!(
+        "SELECT recorded_as, count(DISTINCT recorded) AS different
+         FROM rows
+         WHERE recorded IS NOT NULL
+         GROUP BY recorded_as
+         ORDER BY count(DISTINCT recorded) > {RECORDED}, recorded_as
+         LIMIT 1"
+    )
 }
 
 fn whole_buckets(window: TimeWindow) -> Vec<TimeWindow> {
@@ -328,17 +403,20 @@ fn query(look: &Look, left_out: &[TimeWindow]) -> String {
     let but: String = but.collect();
     format!(
         "SELECT at, CASE WHEN starts < {middle} THEN 0 ELSE 1 END AS half, file, injector, thread,
-                count(*) AS every, count(*) FILTER (WHERE hit) AS hits, sum(elapsed) AS total
+                count(*) AS every, count(*) FILTER (WHERE hit) AS hits, sum(elapsed) AS total,
+                worked, recorded
          FROM (
              SELECT usual.at, timed.file, timed.injector, timed.thread, {hit} AS hit,
                     arrow_cast(timed.start, 'Int64') AS starts,
-                    arrow_cast(timed.elapsed, 'Int64') AS elapsed
+                    arrow_cast(timed.elapsed, 'Int64') AS elapsed,
+                    CASE WHEN timed.success THEN 1 ELSE 0 END AS worked,
+                    CASE WHEN timed.recorded_as = $column THEN timed.recorded END AS recorded
              FROM timed
              JOIN usual ON usual.name = coalesce(timed.element, timed.label)
              LEFT JOIN elements ON elements.element = timed.element
              WHERE coalesce(elements.kind, timed.kind) <> 'transaction'
          )
          WHERE starts >= {start} AND starts < {end}{but}
-         GROUP BY 1, 2, 3, 4, 5"
+         GROUP BY 1, 2, 3, 4, 5, 9, 10"
     )
 }

@@ -4,6 +4,7 @@ use super::csv::{Fields, Line, Split, decode, split, still_open};
 use super::time::{Formats, is_time};
 use super::{Column, Settings, TimeFormat};
 use crate::Error;
+use crate::jmx::is_secret_name;
 
 /// In order of preference when two split a file equally well.
 pub(crate) const DELIMITERS: [u8; 8] = *b",;\t|:^~#";
@@ -17,6 +18,8 @@ pub(super) struct Columns {
     at: [Option<usize>; 17],
     /// Position of `SampleCount`, which only a header can tell us.
     pub(super) sample_count: Option<usize>,
+    /// The first column that JMeter doesn't write by itself, and its name. Only a header can tell us.
+    pub(super) recorded: Option<(usize, String)>,
     /// The times are written without a fraction of a second.
     pub(super) whole_seconds: bool,
 }
@@ -36,6 +39,23 @@ impl Columns {
             .filter(|column| !column.required() && self.position(*column).is_none())
             .collect()
     }
+}
+
+/// What JMeter can write besides [`Column::ALL`], also when it adds up samples.
+const OTHERS: [&str; 5] = [
+    "SampleCount",
+    "ErrorCount",
+    "Filename",
+    "Encoding",
+    "Hostname",
+];
+
+/// A credential isn't kept, so the next column counts instead.
+fn is_recorded(name: &str) -> bool {
+    !name.is_empty()
+        && known(name).is_none()
+        && !OTHERS.iter().any(|one| one.eq_ignore_ascii_case(name))
+        && !is_secret_name(name)
 }
 
 /// A sampled row and the line it starts on.
@@ -154,6 +174,9 @@ fn header(lines: &[Line]) -> Option<(Columns, Vec<Record>)> {
         sample_count: names
             .iter()
             .position(|name| name.trim().eq_ignore_ascii_case("SampleCount")),
+        recorded: (names.iter().map(|name| name.trim()).enumerate())
+            .find(|(_, name)| is_recorded(name))
+            .map(|(position, name)| (position, name.to_owned())),
         whole_seconds: false,
     };
     for (position, name) in names.iter().enumerate() {
@@ -262,6 +285,7 @@ fn by_content(records: &[Record], width: usize, delimiter: u8) -> Result<Columns
         width,
         at: [None; 17],
         sample_count: None,
+        recorded: None,
         whole_seconds: false,
     };
 

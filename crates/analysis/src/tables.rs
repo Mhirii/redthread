@@ -79,6 +79,8 @@ pub(crate) struct Held {
     pub bytes: Option<u64>,
     pub latency: Option<SignedDuration>,
     pub connect: Option<SignedDuration>,
+    /// The column and the value.
+    pub recorded: Option<(Rc<str>, Rc<str>)>,
 }
 
 /// Every row of the results.
@@ -104,6 +106,8 @@ pub(crate) struct Rows {
     bytes: UInt64Builder,
     latency: DurationMillisecondBuilder,
     connect: DurationMillisecondBuilder,
+    recorded_as: StringBuilder,
+    recorded: StringBuilder,
 }
 
 impl Rows {
@@ -138,6 +142,11 @@ impl Rows {
         self.bytes.append_option(held.bytes);
         self.latency.append_option(held.latency.map(millis));
         self.connect.append_option(held.connect.map(millis));
+        let recorded = held.recorded.as_ref();
+        self.recorded_as
+            .append_option(recorded.map(|(column, _)| &**column));
+        self.recorded
+            .append_option(recorded.map(|(_, value)| &**value));
     }
 }
 
@@ -147,7 +156,7 @@ impl Columns for Rows {
     }
 
     fn take(&mut self) -> Result<RecordBatch, ArrowError> {
-        let columns: [(&str, ArrayRef, bool); 20] = [
+        let columns: [(&str, ArrayRef, bool); 22] = [
             ("file", Arc::new(self.file.finish()), false),
             ("row", Arc::new(self.row.finish()), false),
             ("line", Arc::new(self.line.finish()), false),
@@ -168,6 +177,8 @@ impl Columns for Rows {
             ("latency", Arc::new(self.latency.finish()), true),
             ("connect", Arc::new(self.connect.finish()), true),
             ("message", Arc::new(self.message.finish()), true),
+            ("recorded_as", Arc::new(self.recorded_as.finish()), true),
+            ("recorded", Arc::new(self.recorded.finish()), true),
         ];
         RecordBatch::try_from_iter_with_nullable(columns)
     }

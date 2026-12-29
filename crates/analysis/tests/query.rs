@@ -9,6 +9,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
+use datafusion::parquet::arrow::ArrowWriter;
+use datafusion::parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
 use redthread_analysis::{
     Answer, Cell, Cut, MAX_BYTES, MAX_ROWS, QueryError, Question, Resources, Run, RunWriter,
     StoredFile, StoredRun, answer,
@@ -187,6 +189,35 @@ async fn rows_needs_a_window_and_reads_only_that() {
 
     let samples = ask(&run, "SELECT sum(samples) AS n FROM counts", None).await;
     assert_eq!(samples.expect("an answer").rows, [[Cell::Whole(SAMPLES)]]);
+}
+
+#[tokio::test]
+async fn rows_from_before_a_tester_could_add_a_column_are_still_read() {
+    let mut run = run().await;
+    let new = (run.run.rows.read)(0..run.run.rows.size).await;
+    let new = ParquetRecordBatchReaderBuilder::try_new(new.expect("the file"));
+    let mut old = None;
+    for batch in new.and_then(|it| it.build()).expect("a Parquet file") {
+        let batch = batch.expect("a readable part");
+        let schema = batch.schema();
+        let kept =
+            (0..batch.num_columns()).filter(|at| !schema.field(*at).name().starts_with("recorded"));
+        let kept: Vec<usize> = kept.collect();
+        let batch = batch.project(&kept).expect("fewer columns");
+        let old = old.get_or_insert_with(|| {
+            ArrowWriter::try_new(Vec::new(), batch.schema(), None).expect("a writer")
+        });
+        old.write(&batch).expect("it is written");
+    }
+    let old = old.expect("rows").into_inner().expect("a file");
+    let folder = tempfile::tempdir().expect("a folder");
+    let path = folder.path().join("rows");
+    std::fs::write(&path, old).expect("it is written");
+    run.run.rows = stored(&path, &run.read);
+
+    let found = ask(&run, "SELECT label, recorded FROM rows", window(0, 0)).await;
+    let expected = [Cell::Text("Pay 0".to_owned()), Cell::Nothing];
+    assert_eq!(found.expect("an answer").rows, [expected]);
 }
 
 #[tokio::test]

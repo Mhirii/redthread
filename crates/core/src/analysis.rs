@@ -371,6 +371,10 @@ pub struct AnalysisResult {
     /// What stands out without anyone asking. Mostly empty.
     #[serde(default)]
     pub clues: Vec<Clue>,
+    /// The column of the results that the tester added by `sample_variables`, such as a pod.
+    /// `None` with too many different values for a place.
+    #[serde(default)]
+    pub recorded: Option<String>,
     /// Of the requests that took the most time altogether, the longest first. Empty when the
     /// results don't say.
     #[serde(default)]
@@ -438,6 +442,11 @@ pub enum SharedBy {
     /// The first results file of the run is 1.
     File {
         number: u32,
+    },
+    /// A value that the tester saved with each request, such as the pod that answered.
+    Recorded {
+        column: String,
+        value: String,
     },
     /// The names of their threads.
     Users {

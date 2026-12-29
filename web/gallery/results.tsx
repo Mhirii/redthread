@@ -118,6 +118,7 @@ const NOTICED: AnalysisResult = {
     ...[
       { type: "load_generator" as const, name: "load-a" },
       { type: "file" as const, number: 1 },
+      { type: "recorded" as const, column: "pod", value: "app-7f" },
       { type: "users" as const, names: ["Shoppers 1-1", "Shoppers 1-2", "Shoppers 1-3"] },
     ].map((by) => ({
       seen: {
@@ -129,7 +130,8 @@ const NOTICED: AnalysisResult = {
         among_them: 940_000,
         among_all: 480_000,
       },
-      confidence: by.type === "users" ? ("medium" as const) : ("high" as const),
+      confidence:
+        by.type === "users" || by.type === "recorded" ? ("medium" as const) : ("high" as const),
     })),
   ],
   time_split: [
@@ -137,6 +139,9 @@ const NOTICED: AnalysisResult = {
     { of: { element: "pay" }, samples: 1_920, connecting: 60, waiting: 540, receiving: 1_200 },
   ],
 };
+
+/** Only one thing stands out, and the results don't say which pod answered. */
+const WITHOUT_PODS: AnalysisResult = { ...NOTICED, clues: NOTICED.clues.slice(0, 1) };
 
 const ANALYSES = [
   { value: "done", name: "Judged", analysis: { state: "read", result: stressResult, edges: null } },
@@ -154,6 +159,11 @@ const ANALYSES = [
     value: "noticed",
     name: "Worth a look",
     analysis: { state: "read", result: NOTICED, edges: null },
+  },
+  {
+    value: "pods",
+    name: "Without pods",
+    analysis: { state: "read", result: WITHOUT_PODS, edges: null },
   },
   { value: "moved", name: "Moved", analysis: { state: "read", result: stressResult, edges: null } },
   {

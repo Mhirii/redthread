@@ -70,6 +70,9 @@ pub enum Trouble {
     UnevenSpikes,
     /// Only four times, every two minutes.
     FourSpikes,
+    /// The clean run with the pod of each request in a last column. One of three takes three times
+    /// as long.
+    SlowPod,
     /// Response times climb evenly to twice the usual over the whole run.
     Drift,
 }
@@ -332,6 +335,11 @@ pub fn troubled(trouble: Trouble, seed: u64) -> Result<(Vec<u8>, Vec<u8>), Error
             }
             (groups, faults)
         }
+        Trouble::SlowPod => {
+            let groups = script::thread_groups(Twist::default());
+            let faults = on_all(&groups, Effect::SlowPod { percent: 300 });
+            (groups, faults)
+        }
         Trouble::Drift => {
             let groups = script::thread_groups(Twist::default());
             let during = RUN_LENGTH;
@@ -346,6 +354,7 @@ pub fn troubled(trouble: Trouble, seed: u64) -> Result<(Vec<u8>, Vec<u8>), Error
         }
     };
     let variant = Variant {
+        pods: trouble == Trouble::SlowPod,
         second_from: (trouble == Trouble::SlowGenerator).then_some(16),
         ..Variant::default()
     };

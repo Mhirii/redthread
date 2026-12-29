@@ -69,6 +69,8 @@ const TABLES: [(&str, &[&str], &[&str]); 3] = [
             "bytes",
             "latency",
             "connect",
+            "recorded_as",
+            "recorded",
         ],
         &["elapsed", "pauses", "latency", "connect"],
     ),
@@ -95,6 +97,9 @@ const TABLES: [(&str, &[&str], &[&str]); 3] = [
         &["elapsed"],
     ),
 ];
+
+/// Columns that older files don't have, all of them texts.
+const ADDED: [&str; 2] = ["recorded_as", "recorded"];
 
 pub struct Question {
     pub run: StoredRun,
@@ -393,7 +398,10 @@ async fn add_table(
         .find(|(name, ..)| *name == table)
         .ok_or_else(|| DataFusionError::Plan("unknown table".to_owned()))?;
     let shown = columns.iter().map(|name| {
-        if lengths.contains(name) {
+        // A run that was analyzed before there was such a column.
+        if ADDED.contains(name) && !data.schema().has_column_with_unqualified_name(name) {
+            lit(ScalarValue::Utf8(None)).alias(*name)
+        } else if lengths.contains(name) {
             datafusion::logical_expr::cast(col(*name), DataType::Int64).alias(*name)
         } else {
             col(*name)

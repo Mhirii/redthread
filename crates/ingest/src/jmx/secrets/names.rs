@@ -172,7 +172,7 @@ pub(super) fn is_secret_setting(name: &str) -> bool {
 }
 
 /// A name given by the person who wrote the script.
-pub(super) fn is_secret_name(name: &str) -> bool {
+pub(crate) fn is_secret_name(name: &str) -> bool {
     is_secret_setting(name)
         || ["key", "authentication", "x-session"]
             .iter()

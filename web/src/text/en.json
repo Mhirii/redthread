@@ -664,6 +664,7 @@
     },
     "clues": {
       "title": "Worth a look",
+      "record": "Is one pod slow? The results don't say which one answered. Read its name from a header of the answer with an extractor, and save it as the first name in sample_variables.",
       "against": "What speaks against it:",
       "hiddenLimit": {
         "title": "Stops at about {count} requests per second, from about {users} users",
@@ -677,6 +678,7 @@
         "places": {
           "load_generator": "load generator {name}",
           "file": "the file {name}",
+          "recorded": "{column} {name}",
           "user": "the user {names}",
           "users": "the users {names}"
         },
@@ -684,6 +686,7 @@
         "against": {
           "load_generator": "Does this load generator run the same scenario, from the same network?",
           "file": "Does this file come from the same scenario, from the same network?",
+          "recorded": "Without a default value in the extractor, a request can carry the value of the one before.",
           "users": "Do these users have other test data?"
         }
       },
