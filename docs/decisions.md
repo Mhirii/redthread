@@ -104,6 +104,8 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | A screenshot that isn't uploaded yet is drawn on a canvas | The content security policy stays as it is. An `img` would need `blob:` in it. |
 | `physics` exports plain functions, without `wasm-bindgen` | Only numbers cross over, and there is one tool less to install |
 | The switch for low effects belongs to the browser, not to the person | It depends on the computer |
+| So does the switch for movement, which wins over what the computer asks for | Someone can want a calm system and a board that moves |
+| The board has the shape 16 to 9, not that of the window | Two people see the same board, and it doesn't jump when a panel opens |
 | Quiet links are SVG under the cards, not on the PixiJS canvas | They never cross a text, and work without WebGL |
 | React Flow's name isn't shown on the board | Its licence allows hiding it. Its makers ask for a subscription in return, which is still to be decided. |
 | The board is arranged in the browser, not by the server | Only the browser knows how tall a card is |

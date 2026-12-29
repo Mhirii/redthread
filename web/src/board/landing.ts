@@ -1,7 +1,7 @@
 /* Where something that is dragged would land, and what it lines up with. Plain functions: they know
    nothing of the mouse. */
 import type { Home } from "../generated/board/Home";
-import { DRAG, PROBLEM_HEAD, PROBLEM_PADDING } from "../theme/sizes";
+import { CARD_GAP, CARD_WIDTH, DRAG, PROBLEM_HEAD, PROBLEM_PADDING } from "../theme/sizes";
 import type { Box, Point } from "./arrange";
 import type { Placed } from "./layout";
 import type { ProblemLook } from "./look";
@@ -60,7 +60,13 @@ export function landCard(placed: Placed, id: string, at: Point): Landing | null 
   if (!card) return null;
   const box = { ...card.box, ...at };
   const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  const into = placed.problems.find((spot) => holds(spot.box, middle));
+  const { problems } = placed;
+  // Beside the last card too, because a problem is only as wide as its cards.
+  const into =
+    problems.find((spot) => holds(spot.box, middle)) ??
+    problems.find(({ box: { width, ...rest } }) =>
+      holds({ ...rest, width: width + CARD_GAP.x + CARD_WIDTH }, middle),
+    );
   if (!into) return null;
   const { x, y } = into.box;
   // Never over the problem's name or outside its edge.

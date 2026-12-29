@@ -227,6 +227,7 @@
   }
   .fan-card[data-up] .fan-face {
     transform: translateY(-34px) scale(1.12);
+    transition-timing-function: var(--ease-spring);
   }
   .fan-card:focus-visible {
     outline: none;
@@ -244,6 +245,23 @@
   }
   .fan[data-leaving] .fan-card {
     animation: fan-fold var(--speed-base) forwards;
+  }
+  /* The picked one comes forward while the others go back. */
+  .fan[data-leaving] .fan-card[data-picked] {
+    z-index: 2;
+    animation: none;
+  }
+  .fan-card[data-picked] .fan-face {
+    animation: fan-pick var(--speed-base) var(--ease-out) forwards;
+  }
+  @keyframes fan-pick {
+    60% {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+      transform: translateY(-60px) scale(1.3);
+    }
   }
   @keyframes fan-veil {
     from {

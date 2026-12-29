@@ -1456,6 +1456,18 @@
       "detective": "Detective"
     }
   },
+  "motion": {
+    "title": "Movement",
+    "hint": "Whether cards, files and threads move, in this browser.",
+    "names": {
+      "system": "As my computer says",
+      "always": "Always",
+      "never": "Never"
+    },
+    "still": "Your computer asks for less movement, so everything stands still.",
+    "turnOn": "Turn it on",
+    "leave": "Leave it like this"
+  },
   "password": {
     "title": "Change password",
     "current": "Current password",
@@ -1600,7 +1612,7 @@
       "effects": {
         "name": "Low effects",
         "what": "Threads are plain curves and don't move. Easier for an old computer.",
-        "calm": "On because your system asks for less motion. Threads are plain curves and don't move.",
+        "calm": "On because movement is off. Threads are plain curves and don't move.",
         "slow": "On because the board was slow on this computer. Threads are plain curves and don't move.",
         "unable": "Always on here, because this browser can't draw moving threads."
       },

@@ -1,8 +1,9 @@
 import { create } from "zustand";
 
+import { isStill, motionStore } from "./motion";
+
 /** In this browser only: it depends on the computer, not on the person. */
 const KEY = "redthread.low-effects";
-const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
 function remembered(): boolean | null {
   try {
@@ -16,7 +17,7 @@ function remembered(): boolean | null {
 type Effects = {
   /** What the person switched it to. Null until they do. */
   chosen: boolean | null;
-  /** The system asks for less movement. */
+  /** Nothing moves, as the computer or the person wants it. */
   calm: boolean;
   /** Frames took too long. */
   slow: boolean;
@@ -29,7 +30,7 @@ type Effects = {
 
 export const useEffects = create<Effects>()((set) => ({
   chosen: remembered(),
-  calm: reduced.matches,
+  calm: isStill(motionStore.getState()),
   slow: false,
   unable: false,
   choose: (chosen) => {
@@ -48,8 +49,8 @@ export const useEffects = create<Effects>()((set) => ({
   },
 }));
 
-reduced.addEventListener("change", () => {
-  useEffects.setState({ calm: reduced.matches });
+motionStore.subscribe((state) => {
+  useEffects.setState({ calm: isStill(state) });
 });
 
 /** Plain curves, and nothing that moves or costs time. */

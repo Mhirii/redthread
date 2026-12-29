@@ -103,7 +103,7 @@ Pending proposals stay proposals in the data. The board only draws them as dashe
 
 ### Board
 
-- Problems lie in three columns. Inside one, cards run from left to right: symptoms and changes, hypotheses, root causes and questions, recommendations and notes. Cards are 280 wide.
+- Problems fill a board of 16 to 9, each as wide as its columns of cards. Inside one, cards run from left to right: symptoms and changes, hypotheses, root causes and questions, recommendations and notes. Cards are 280 wide.
 - A problem shows its name, how many cards wait for the viewer, and "Explained: ..." once a root cause is confirmed.
 - **Zoom.** Above 62% cards show everything. From 62 to 34% they show the icon and a larger title. Below 34% they are coloured blocks. Problem names grow as you zoom out and the cards make room for them, so text and cards never overlap.
 - **Links.** Only red threads show by default. Selecting a card shows its own links and fades cards that aren't connected. A thread into another problem shows only while one of its cards is selected.
@@ -121,7 +121,7 @@ Pending proposals stay proposals in the data. The board only draws them as dashe
 
 ### Stacks and the fan
 
-- Files sit under their card. Hovering for 200 ms, tapping or `F` fans them out like a hand of cards. Picking one opens the card at that file. The fan closes when the pointer leaves both.
+- Files sit under their card. Their sheets slide out when pointed at. Hovering for 200 ms, tapping or `F` fans them out like a hand of cards. Picking one opens the card at that file. The fan closes when the pointer leaves both.
 - Failures that follow from a symptom are stacked and fanned the same way.
 
 ### Opened card

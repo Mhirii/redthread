@@ -4,11 +4,12 @@ import { type ReactNode, useState } from "react";
 import { Card, type CardTag } from "../src/board/Card";
 import type { CardLook } from "../src/board/look";
 import { Problem } from "../src/board/Problem";
-import { EmptyBoard, NotLive } from "../src/board/Said";
+import { EmptyBoard, NotLive, StandsStill } from "../src/board/Said";
 import { useWires } from "../src/board/useWires";
 import { Wires } from "../src/board/wires";
 import type { Links } from "../src/board/threads";
 import { useEffects } from "../src/state/effects";
+import { chooseMotion } from "../src/state/motion";
 import { Button } from "../src/ui/Button";
 import { Choice } from "../src/ui/Choice";
 import { ChooseFiles } from "../src/ui/DropArea";
@@ -70,6 +71,9 @@ export function Said() {
       </div>
       <div className="relative h-24">
         <EmptyBoard canAdd={false} />
+      </div>
+      <div className="relative h-24">
+        <StandsStill onAnswer={chooseMotion} />
       </div>
     </div>
   );

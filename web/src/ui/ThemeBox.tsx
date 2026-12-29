@@ -9,6 +9,7 @@ import { showTheme, type Theme, themeStore } from "../state/theme";
 import { text } from "../text/en";
 import { boxLook } from "./box";
 import { ErrorNotice } from "./Notice";
+import { PickMotion } from "./PickMotion";
 
 const words = text.theme;
 
@@ -116,6 +117,7 @@ export function ThemeBox() {
         }}
       />
       <ErrorNotice error={choose.error} />
+      <PickMotion />
     </section>
   );
 }

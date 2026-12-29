@@ -14,7 +14,7 @@ const fullHeight = (card: CardLook, heights: Heights) =>
 
 export type Placed = {
   problems: { problem: ProblemLook; box: Box }[];
-  cards: (Spot & { card: CardLook; height: number; inProblem: Box; problemHeight: number })[];
+  cards: (Spot & { card: CardLook; height: number; inProblem: Box; around: Box })[];
 };
 
 export function layOut(problems: readonly ProblemLook[], heights: Heights): Placed {
@@ -47,7 +47,7 @@ export function layOut(problems: readonly ProblemLook[], heights: Heights): Plac
         height: heights.get(card.id) ?? 0,
         inProblem: { x, y, ...size },
         box: { x: box.x + x, y: box.y + y, ...size },
-        problemHeight: box.height,
+        around: box,
       });
     }
   }

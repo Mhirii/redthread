@@ -1,11 +1,11 @@
 /* Where everything on the board stands. A plain function: the same sizes and places always give the
    same board, and what a person placed is where they put it. It writes nothing. */
 import {
+  BOARD_SHAPE,
   CARD_GAP,
   CARD_GAP_LEAST,
   CARD_WIDTH,
   COLUMN_DROP,
-  PROBLEM_COLUMNS,
   PROBLEM_GAP,
   PROBLEM_HEAD,
   PROBLEM_LEAST_HEIGHT,
@@ -32,14 +32,10 @@ export type Problem = {
   cards: readonly Card[];
   /** On the board, when a person placed it. */
   place: Point | null;
-  /** The board's column it stood in before, so that it doesn't jump when another one grows. */
-  column?: number;
 };
 
 export type ArrangedProblem = {
   box: Box;
-  /** The board's column, to hand in again next time. Null when a person placed it. */
-  column: number | null;
   /** Inside the problem, by card. */
   cards: Map<string, Point>;
 };
@@ -140,50 +136,94 @@ function arrangeCards(cards: readonly Card[], top: number): Map<string, Box> {
   return done;
 }
 
-const FOUR_COLUMNS = 2 * PROBLEM_PADDING + 4 * CARD_WIDTH + 3 * CARD_GAP.x;
+const ONE_COLUMN = 2 * PROBLEM_PADDING + CARD_WIDTH;
+const GAP: Gap = { x: PROBLEM_GAP, y: PROBLEM_GAP };
+
+type Sized = { id: string; width: number; height: number };
+
+/** Each at the highest free place, and there as far left as it goes, on a board this wide. */
+function fill(
+  problems: readonly Sized[],
+  placed: readonly Box[],
+  across: number,
+): Map<string, Box> {
+  const taken = [...placed];
+  const boxes = new Map<string, Box>();
+  const starts = new Set([0]);
+  for (const { x, width } of placed) if (x + width >= 0) starts.add(x + width + GAP.x);
+  for (const { id, width, height } of problems) {
+    let best: Box | null = null;
+    for (const x of starts) {
+      if (x > 0 && x + width > across) continue;
+      const box = below({ x, y: 0, width, height }, taken, GAP);
+      if (!best || box.y < best.y || (box.y === best.y && box.x < best.x)) best = box;
+    }
+    if (!best) continue;
+    boxes.set(id, best);
+    taken.push(best);
+    starts.add(best.x + width + GAP.x);
+  }
+  return boxes;
+}
+
+/** How large it can be shown on a screen of the board's shape. */
+function sizeOnScreen(boxes: readonly Box[]): number {
+  const left = Math.min(...boxes.map(({ x }) => x));
+  const top = Math.min(...boxes.map(({ y }) => y));
+  const right = Math.max(...boxes.map(({ x, width }) => x + width));
+  const bottom = Math.max(...boxes.map(({ y, height }) => y + height));
+  return Math.min(BOARD_SHAPE.width / (right - left), BOARD_SHAPE.height / (bottom - top));
+}
+
+/** As wide as shows all of it largest. */
+function fillBest(problems: readonly Sized[], placed: readonly Box[]): Map<string, Box> {
+  const widest = Math.max(ONE_COLUMN, ...problems.map(({ width }) => width));
+  // Behind all that is placed, too.
+  const right = Math.max(0, ...placed.map(({ x, width }) => x + width + GAP.x));
+  const inOneRow = problems.reduce((sum, { width }) => sum + width + GAP.x, right - GAP.x);
+  const all = [...problems, ...placed];
+  const area = all.reduce((sum, one) => sum + (one.width + GAP.x) * (one.height + GAP.y), 0);
+  // No gaps at all would make it this wide. With gaps it is never twice that.
+  const least = Math.sqrt((area * BOARD_SHAPE.width) / BOARD_SHAPE.height);
+  let best = new Map<string, Box>();
+  let size = 0;
+  for (let across = widest; ; across += ONE_COLUMN + GAP.x) {
+    if (across >= least / 2 || across >= inOneRow) {
+      const boxes = fill(problems, placed, across);
+      const now = sizeOnScreen([...placed, ...boxes.values()]);
+      if (now > size) [best, size] = [boxes, now];
+    }
+    if (across >= inOneRow || across > right + 2 * least) return best;
+  }
+}
 
 /** Every problem and every card. The order of the lists is the order on the board. */
 export function arrange(problems: readonly Problem[]): Map<string, ArrangedProblem> {
   const filled = problems.map((problem) => {
     const cards = arrangeCards(problem.cards, Math.max(PROBLEM_HEAD, problem.headHeight));
-    let width = FOUR_COLUMNS;
+    let width = ONE_COLUMN;
     let height = Math.max(PROBLEM_LEAST_HEIGHT, problem.headHeight);
     for (const card of cards.values()) {
       width = Math.max(width, card.x + card.width + PROBLEM_PADDING);
       height = Math.max(height, card.y + card.height + PROBLEM_PADDING);
     }
-    return { problem, cards, width, height };
+    return { id: problem.id, place: problem.place, cards, width, height };
   });
 
-  const gap = { x: PROBLEM_GAP, y: PROBLEM_GAP };
   const placed: Item[] = [];
-  for (const { problem, width, height } of filled) {
-    if (problem.place) placed.push({ id: problem.id, box: { ...problem.place, width, height } });
+  for (const { id, place, width, height } of filled) {
+    if (place) placed.push({ id, box: { ...place, width, height } });
   }
-  const boxes = keepPlaced(placed, gap, null);
-  const inTheWay = [...boxes.values()];
-
-  const free = filled.filter(({ problem }) => !problem.place);
-  const step = Math.max(FOUR_COLUMNS, ...free.map(({ width }) => width)) + PROBLEM_GAP;
-  const tops = Array.from({ length: PROBLEM_COLUMNS }, () => 0);
-  const columns = new Map<string, number>();
-  for (const { problem, width, height } of free) {
-    const before = problem.column;
-    const column =
-      before !== undefined && before in tops ? before : tops.indexOf(Math.min(...tops));
-    const start = { x: column * step, y: tops[column] ?? 0, width, height };
-    const box = below(start, inTheWay, gap);
-    boxes.set(problem.id, box);
-    columns.set(problem.id, column);
-    tops[column] = box.y + box.height + PROBLEM_GAP;
-  }
+  const kept = keepPlaced(placed, GAP, null);
+  const free = filled.filter(({ place }) => !place);
+  const boxes = new Map([...kept, ...(free.length > 0 ? fillBest(free, [...kept.values()]) : [])]);
 
   const arranged = new Map<string, ArrangedProblem>();
-  for (const { problem, cards } of filled) {
-    const box = boxes.get(problem.id);
+  for (const { id, cards } of filled) {
+    const box = boxes.get(id);
     if (!box) continue;
-    const points = new Map([...cards].map(([id, { x, y }]) => [id, { x, y }]));
-    arranged.set(problem.id, { box, column: columns.get(problem.id) ?? null, cards: points });
+    const points = new Map([...cards].map(([card, { x, y }]) => [card, { x, y }]));
+    arranged.set(id, { box, cards: points });
   }
   return arranged;
 }

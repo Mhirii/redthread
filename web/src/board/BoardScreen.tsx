@@ -13,10 +13,12 @@ import {
   useRef,
   useState,
 } from "react";
+import { useStore } from "zustand";
 
 import type { CampaignBoard, Job } from "../api/board";
 import type { Op } from "../generated/board/Op";
 import { type Opened, useBoardState } from "../state/board";
+import { chooseMotion, isUnanswered, motionStore } from "../state/motion";
 import { fill, text } from "../text/en";
 import { DRAG, ZOOM_LEAST, ZOOM_MOST, ZOOM_STEP } from "../theme/sizes";
 import { Button } from "../ui/Button";
@@ -44,7 +46,7 @@ import { decisionsOf, isBusy, isWaiting, isWorking, tagsOf, withoutFiles } from 
 import { withCardAt, withProblemAt } from "./landing";
 import { type Heights, layOut, sceneOf } from "./layout";
 import { LinkingBar, WhichWay } from "./Linking";
-import { EmptyBoard, NotLive } from "./Said";
+import { EmptyBoard, NotLive, StandsStill } from "./Said";
 import { fadedBy, type ProblemLook, runName } from "./look";
 import { type Direction, nearest, nextProblem } from "./move";
 import { LOOSE_TYPE, LooseFiles } from "./LooseFiles";
@@ -156,6 +158,7 @@ export function BoardScreen({
   /** One answer at a time. */
   const deciding = useRef(false);
   const showButton = useRef<HTMLDivElement>(null);
+  const isStillUnanswered = useStore(motionStore, isUnanswered);
   const [keysOpen, setKeysOpen] = useState(false);
   /** The suggestion that someone says why not to. */
   const [explaining, setExplaining] = useState<string | null>(null);
@@ -901,6 +904,14 @@ export function BoardScreen({
           </svg>
           {isEmpty ? <EmptyBoard canAdd={parts.change} /> : null}
           {live === false ? <NotLive /> : null}
+          {isStillUnanswered ? (
+            <StandsStill
+              onAnswer={(motion) => {
+                chooseMotion(motion);
+                focusBoard();
+              }}
+            />
+          ) : null}
           {linking ? (
             <LinkingBar
               line={
@@ -1116,7 +1127,7 @@ export function BoardScreen({
             // Someone may be typing in the panel meanwhile.
             const lost = activeElement === document.body || activeElement?.closest(".fan");
             spread(null);
-            if (fan.byKey || lost) focusBoard();
+            if ((fan.byKey && !opened) || lost) focusBoard();
           }}
         />
       ) : null}

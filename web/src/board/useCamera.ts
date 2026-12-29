@@ -3,6 +3,7 @@
 import type { ReactFlowInstance } from "@xyflow/react";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 
+import { isStill, motionStore } from "../state/motion";
 import { fill, text } from "../text/en";
 import { CARD_GAP, ZOOM_TO_READ } from "../theme/sizes";
 import { BOARD_MOVES } from "../theme/times";
@@ -22,7 +23,7 @@ import {
 } from "./camera";
 import type { BoardNode } from "./nodes";
 
-const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const calm = () => isStill(motionStore.getState());
 
 /** `all` is the box around everything. `onLook` hears of every movement. */
 export function useCamera(all: Box, onLook: (view: View) => void) {

@@ -53,8 +53,8 @@ Seven sizes: 13, 14, 16, 20, 26, 32 and 44. Nothing is smaller than 13.
 
 - `speed-fast` for hover, `speed-base` for things that open, `speed-slow` for things that move on the board, `speed-thread` for the thread being drawn.
 - Motion shows what changed or where something went. Nothing moves to look lively.
-- `ease-spring` overshoots once, and only when a card lands or files fan out.
-- With reduced motion, everything is simply there.
+- `ease-spring` overshoots once, and only when a card lands, or files fan out and one of them rises.
+- With reduced motion, everything is simply there, unless the person chose otherwise.
 
 ## Words
 

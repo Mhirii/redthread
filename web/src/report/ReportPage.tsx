@@ -356,7 +356,7 @@ export function ReportPage(props: Props) {
           <Outline written={written} at={at} onGo={goTo} />
           <main
             data-scrolls
-            className="relative scroll-smooth p-2 motion-reduce:scroll-auto lg:overflow-y-auto lg:px-5 lg:pt-6 lg:pb-20"
+            className="relative scroll-smooth p-2 still:scroll-auto lg:overflow-y-auto lg:px-5 lg:pt-6 lg:pb-20"
           >
             <Document
               key={version}
