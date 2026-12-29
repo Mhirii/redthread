@@ -906,6 +906,23 @@
       "write": "Write it",
       "noAi": "It uses the fixed sentences. An AI can improve them later."
     },
+    "strip": {
+      "label": "How each run went",
+      "over": "{count} over a limit",
+      "none": "None over a limit",
+      "noLimits": "No limits"
+    },
+    "standing": {
+      "label": "Where the report stands",
+      "limits": {
+        "one": "{count} limit without a cause",
+        "many": "{count} limits without a cause"
+      },
+      "ideas": {
+        "one": "{count} idea stays on the board",
+        "many": "{count} ideas stay on the board"
+      }
+    },
     "outline": "Sections",
     "parts": {
       "summary": "Summary",

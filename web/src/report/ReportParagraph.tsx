@@ -9,6 +9,8 @@ import { Source } from "../ui/Source";
 const words = text.report;
 /** More of them would hide the text. The others are listed beside the report. */
 const MOST_SOURCES = 3;
+/** A headline with more letters than this would fill the page. */
+const LONG = 140;
 
 export type Editing = {
   campaign: CampaignBoard;
@@ -76,7 +78,7 @@ export function ReportParagraph(props: Props) {
       onKeyDown={leave}
       data-sentence={id}
       className={`-mx-4 rounded-m px-4 py-2 wrap-anywhere outline-none has-[[contenteditable]:focus-visible]:outline-3 has-[[contenteditable]:focus-visible]:outline-solid has-[[contenteditable]:focus-visible]:outline-focus ${
-        lead ? "title text-2xl" : "text-lg"
+        lead ? `title ${written.length > LONG ? "text-2xl" : "text-3xl"}` : "text-lg"
       } ${current === id ? "tint-hover" : ""} ${isMarked ? "border-l-3 border-symptom pl-3.25" : ""}`}
     >
       <span

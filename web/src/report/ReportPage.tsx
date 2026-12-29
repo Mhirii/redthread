@@ -23,10 +23,12 @@ import { Findings, Fixes } from "./Findings";
 import { forClient } from "./clientSees";
 import { HiddenLines } from "./HiddenLine";
 import { MeasuredTable } from "./MeasuredTable";
-import { Outline, useOutline } from "./Outline";
+import { Outline, Standing, useOutline } from "./Outline";
 import { type Editing, ReportParagraph } from "./ReportParagraph";
 import { comparedTitle } from "./exported";
 import { type Looking, Results } from "./Results";
+import { RunStrip } from "./RunStrip";
+import { useAppearing } from "./useAppearing";
 import { hiding, showing } from "./showing";
 
 const words = text.report;
@@ -94,16 +96,21 @@ type DocumentProps = {
   looking: Looking;
   onLook: (looking: Looking) => void;
   editing: Editing;
+  /** The parts come one after the other. */
+  appears: boolean;
 };
 
-function Document({ written, client, spokes, looking, onLook, editing }: DocumentProps) {
+function Document({ written, client, spokes, looking, onLook, editing, appears }: DocumentProps) {
   const { title, from, to, runs, lead, stats, summary, how, sentences } = written;
   const which = client ? words.client.version : words.version;
   const paragraph = (id: string) => (
     <ReportParagraph key={id} sentence={sentences[id]} {...editing} />
   );
   return (
-    <article className="relative mx-auto max-w-205 overflow-hidden rounded-l border border-border-control bg-surface-panel px-5 py-8 text-ink shadow-float lg:px-8 lg:py-12 xl:px-15.5">
+    <article
+      data-appears={appears || undefined}
+      className="report-page relative mx-auto max-w-205 overflow-hidden rounded-l border border-border-control bg-surface-panel px-5 py-8 text-ink shadow-float lg:px-8 lg:py-12 xl:px-15.5"
+    >
       <LineWork
         spokes={spokes}
         look="absolute -top-25 -right-24 size-72 opacity-20 max-lg:hidden"
@@ -111,11 +118,11 @@ function Document({ written, client, spokes, looking, onLook, editing }: Documen
       <h2
         data-part="summary"
         tabIndex={-1}
-        className="relative max-w-140 title scroll-mt-20 text-3xl wrap-anywhere outline-none lg:text-4xl"
+        className="relative max-w-140 scroll-mt-20 font-semibold wrap-anywhere outline-none"
       >
         {title}
       </h2>
-      <p className="mt-2 text-ink-muted">
+      <p className="text-ink-muted">
         {from === null || to === null
           ? which
           : fill(day(from) === day(to) ? words.aboutDay : words.about, {
@@ -125,11 +132,12 @@ function Document({ written, client, spokes, looking, onLook, editing }: Documen
               version: which,
             })}
       </p>
-      <div className="mt-6 mb-6">
+      <div className="mt-3 mb-5">
         <ReportParagraph sentence={sentences[lead]} lead {...editing} />
       </div>
+      {runs.length > 0 ? <RunStrip runs={runs} /> : null}
       {stats.length > 0 ? (
-        <div className="mb-4 border-y border-border-soft py-4">
+        <div className="mb-4 border-b border-border-soft py-4">
           <Stats stats={stats} />
         </div>
       ) : null}
@@ -204,7 +212,10 @@ export function ReportPage(props: Props) {
   const [sentence, setSentence] = useState<string | null>(null);
   const [card, setCard] = useState<string | null>(null);
   const [explaining, setExplaining] = useState<string | null>(null);
+  /** All that the report leaves out is shown beside it. */
+  const [isMore, setMore] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const standing = useRef<HTMLElement>(null);
   /** What the focus goes back to. */
   const from = useRef<HTMLElement | null>(null);
   const { scroller, at, onScroll, goTo } = useOutline();
@@ -212,7 +223,11 @@ export function ReportPage(props: Props) {
   const { ask, dialog } = useConfirm();
   const isOld = newRuns.length > 0 || changed > 0;
   const toHeading = () => {
-    heading.current?.focus();
+    // Once it is there, or gone.
+    requestAnimationFrame(() => {
+      const isShown = heading.current?.checkVisibility();
+      (isShown ? heading.current : standing.current)?.focus();
+    });
   };
   const show = (id: string) => {
     if (document.activeElement instanceof HTMLElement) from.current = document.activeElement;
@@ -220,11 +235,15 @@ export function ReportPage(props: Props) {
     toHeading();
   };
   const isWritten = written !== null;
-  const wasWritten = useRef(isWritten);
+  const { appears, appear } = useAppearing();
+  /** Someone pressed "Write it" here. One that was written before is simply there. */
+  const asked = useRef(false);
   // The button that asked for it is gone.
   const onWritten = useEffectEvent(() => {
-    if (isWritten && !wasWritten.current) goTo("summary");
-    wasWritten.current = isWritten;
+    if (!asked.current) return;
+    asked.current = false;
+    goTo("summary");
+    appear();
   });
   useEffect(() => {
     if (isWritten) onWritten();
@@ -340,6 +359,8 @@ export function ReportPage(props: Props) {
             ]}
             chosen={version}
             onChoose={(value) => {
+              asked.current = false;
+              setMore(false);
               setSentence(null);
               setCard(null);
               if (isVersion(value)) onVersion(value);
@@ -353,7 +374,27 @@ export function ReportPage(props: Props) {
           onScrollCapture={onScroll}
           className="report-columns relative min-h-0 flex-1 max-lg:overflow-y-auto"
         >
-          <Outline written={written} at={at} onGo={goTo} />
+          <Outline written={written} at={at} onGo={goTo}>
+            {report.client ? null : (
+              <Standing
+                report={report}
+                place={standing}
+                onUpdate={() => {
+                  onWrite();
+                  toHeading();
+                }}
+                onMore={() => {
+                  if (document.activeElement instanceof HTMLElement) {
+                    from.current = document.activeElement;
+                  }
+                  setSentence(null);
+                  setCard(null);
+                  setMore(true);
+                  toHeading();
+                }}
+              />
+            )}
+          </Outline>
           <main
             data-scrolls
             className="relative scroll-smooth p-2 still:scroll-auto lg:overflow-y-auto lg:px-5 lg:pt-6 lg:pb-20"
@@ -366,6 +407,7 @@ export function ReportPage(props: Props) {
               looking={looking}
               onLook={onLook}
               editing={editing}
+              appears={appears}
             />
           </main>
           <Beside
@@ -374,6 +416,7 @@ export function ReportPage(props: Props) {
             card={card}
             sentence={sentence}
             heading={heading}
+            open={isMore}
             onClient={onClient}
             onUpdate={() => {
               onWrite();
@@ -390,16 +433,23 @@ export function ReportPage(props: Props) {
             onSource={show}
             onOpen={onOpen}
             onClose={() => {
-              const back = card ? from.current : null;
+              const back = card || (isMore && !sentence) ? from.current : null;
               if (card) setCard(null);
-              else setSentence(null);
+              else if (sentence) setSentence(null);
+              else setMore(false);
               if (back?.isConnected) back.focus();
               else toHeading();
             }}
           />
         </div>
       ) : (
-        <Empty report={report} onWrite={onWrite} />
+        <Empty
+          report={report}
+          onWrite={() => {
+            asked.current = true;
+            onWrite();
+          }}
+        />
       )}
       {dialog}
       {explaining ? (

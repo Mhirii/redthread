@@ -106,6 +106,11 @@ test("a report is written from the board, and a sentence shows what it rests on"
   await expect(beside.getByRole("button", { name: "Login fails" })).toBeVisible();
   await expect(beside.getByRole("table").first()).toBeVisible();
 
+  // How the run went, at a glance.
+  const strip = page.getByRole("list", { name: words.strip.label });
+  await expect(strip.getByRole("listitem")).toHaveCount(1);
+  await expect(strip).toContainText(words.strip.over.replace("{count}", "3"));
+
   // Each run has its chart, and the numbers of the downloaded file.
   const report = page.getByRole("article");
   await expect(report.getByRole("slider", { name: /average response time/iu })).toBeVisible();
@@ -190,10 +195,11 @@ test("own words stay after an update, and what changed is marked until someone s
   await expect.poll(async () => (await analysis()).result, { timeout: 60_000 }).toBeTruthy();
 
   await page.goto(`/campaigns/${campaign}/report`);
-  await expect(beside).toContainText(words.beside.newRun.replace("{run}", "Run 2"));
+  const standing = page.getByRole("region", { name: words.standing.label });
+  await expect(standing).toContainText(words.beside.newRun.replace("{run}", "Run 2"));
   await expect(report.getByText("Run 2")).toHaveCount(0);
   await button(page, words.beside.update).click();
-  await expect(beside).toContainText(words.beside.upToDate);
+  await expect(standing).toContainText(words.beside.upToDate);
   await expect(report.getByText("Run 2").first()).toBeVisible();
   await expect(field(mine)).toBeVisible();
   await expectAccessible(page);

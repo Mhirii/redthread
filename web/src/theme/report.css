@@ -12,6 +12,21 @@
       grid-template-columns: 218px minmax(0, 1fr) 340px;
     }
   }
+  .run-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
+  }
+  /* It was just written. Any key shows all of it. */
+  .report-page[data-appears] > * {
+    animation: part-appears var(--speed-slow) var(--ease-out) backwards;
+    animation-delay: calc(var(--turn, 0) * var(--speed-base));
+  }
+  @keyframes part-appears {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
   /* What a sentence asks for, until someone writes it. */
   [data-sentence] [data-empty]:empty::before {
     content: attr(data-empty);

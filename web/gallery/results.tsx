@@ -5,6 +5,8 @@ import { ApiFailure } from "../src/api/client";
 import type { AnalysisResult } from "../src/generated/analysis/AnalysisResult";
 import type { ReadSla } from "../src/generated/ReadSla";
 import type { Slas as Rules } from "../src/generated/analysis/Slas";
+import type { RunReport } from "../src/api/report";
+import { RunStrip } from "../src/report/RunStrip";
 import { text } from "../src/text/en";
 import { Choice } from "../src/ui/Choice";
 import { AgainstBaseline } from "../src/ui/AgainstBaseline";
@@ -39,6 +41,30 @@ const past: PastRun[] = [
   { id: "6", name: "Stress 2", start, load: "1,500 users", over: null },
 ];
 
+const reported = (one: PastRun): RunReport => ({
+  ...one,
+  lasts: run.lasts,
+  leftOut: null,
+  gaps: [],
+  views: [
+    {
+      scenario: null,
+      ran: "",
+      at: [...at],
+      users: [...users],
+      time: [...p90],
+      hits: [],
+      errors: [],
+      observed: [],
+      says: [],
+      concludes: null,
+      rows: [],
+      table: null,
+      verdict: "",
+    },
+  ],
+});
+
 /** A chart with every line, and with a time that is left out of the numbers. */
 export const Charts = () => (
   <>
@@ -50,6 +76,7 @@ export const Charts = () => (
       ]}
     />
     <RunTimeline runs={past} />
+    <RunStrip runs={past.map(reported)} />
     <RunChart
       label="Users, response time, hits and errors from 14:00 to 15:00"
       start={start}
