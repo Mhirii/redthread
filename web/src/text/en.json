@@ -968,7 +968,7 @@
         },
         "how": "Press a name to draw its curve below, and once more to take it away.",
         "find": "Find a curve",
-        "none": "No curve has this in its name."
+        "none": "No curve and no file has this in its name."
       },
       "outside": "Nothing in {name} was measured during the run. If its times look right, check their timezone."
     }
