@@ -8,7 +8,7 @@ Known gaps left for later, one line each.
 - **"Connect" that refuses at once** (`web/src/board/connect.ts`): seen on two cards before another one could be chosen. The reason isn't known.
 - **A suggestion with several changes** (`web/src/board/ReviewBar.tsx`): only the first one shows while it is reviewed.
 - **Search on the board** (`web/src/board/BoardScreen.tsx`): it dims the others, but doesn't count the matches or go to them before Enter.
-- **Showing many cards to the client** (`web/src/report/ShowMany.tsx`): each card still has to be opened and checked before, one after the other. The list opens from the report only, and "Make internal again" is gone with its message. When a colleague changes a card while the dialog is open, everything is refused without its name, or the new text goes out if they checked it too.
+- **Showing many cards to the client** (`web/src/report/ShowMany.tsx`): each card still has to be checked on its own, one after the other. The list opens from the report only, and "Make internal again" is gone with its message. When a colleague changes a card while the dialog is open, everything is refused without its name, or the new text goes out if they checked it too.
 - **Undo after a colleague's change** (`web/src/board/`): when the newest step can't be undone because a colleague changed the same card, the older steps can't be undone either.
 - **History of a card** (`crates/service/src/board.rs`): it reads every change of the board. With 3,200 changes that takes about 1.2 s.
 - **A long text while the server restarts** (`web/src/api/boardApi.ts`): it is sent twice, and lost when both fail.

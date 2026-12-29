@@ -421,3 +421,56 @@ test("a recommendation that isn't connected to a cause isn't counted, and the pa
   await button(page, words.beside.update).click();
   await expect(page.getByRole("article")).toContainText(FIX);
 });
+
+test("a card that nobody has checked is checked, ticked and shown in the same list, by keyboard", async ({
+  page,
+  email,
+}) => {
+  const { campaign, change, cause, home } = await explained(page, email);
+  const FIX = "Make the session store larger";
+  const { many } = words.client;
+  const { publish, check } = text.board.panel;
+  const fix = randomUUID();
+  const kind = { type: "recommendation", status: "open", effort: "", values: [] };
+  await change(newCard(home, fix, FIX, kind));
+  const rationale = {
+    rationale: "",
+    rationale_by: { type: "person" },
+    side_by: { type: "person" },
+  };
+  await change({
+    type: "add_link",
+    id: randomUUID(),
+    from: fix,
+    to: cause,
+    level: "internal",
+    content: { kind: "fixes", ...rationale },
+  });
+
+  await page.goto(`/campaigns/${campaign}/report?version=client`);
+  await button(page, many.open).press("Enter");
+  const list = page.getByRole("dialog", { name: many.title });
+  const box = list.getByRole("checkbox", { name: FIX });
+  await expect(box).toBeDisabled();
+  await expect(box).toHaveAccessibleDescription(new RegExp(check.checkFirst, "u"));
+  const done = list.getByRole("button", { name: check.done, description: FIX });
+  await expect(done).toBeVisible();
+  await expectAccessible(page);
+
+  await done.press("Enter");
+  await expect(box).toBeEnabled();
+  await expect(box).toBeFocused();
+  await expect(box).not.toBeChecked();
+  await expect(done).toHaveCount(0);
+  await expectAccessible(page);
+  await page.keyboard.press("Space");
+  await expect(box).toBeChecked();
+  await list.getByRole("button", { name: many.next }).press("Enter");
+  const asked = page.getByRole("alertdialog");
+  await expect(asked).toContainText(FIX);
+  await asked.getByRole("button", { name: publish.confirm }).press("Enter");
+  await expect(button(page, many.open)).toBeFocused();
+  await button(page, many.open).press("Enter");
+  await expect(list).toBeVisible();
+  await expect(box).toHaveCount(0);
+});

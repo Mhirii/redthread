@@ -254,8 +254,8 @@ export function ReportPage(props: Props) {
   useEffect(() => {
     if (isWritten) onWritten();
   }, [isWritten]);
-  const act = async (ops: readonly Op[], message: string) => {
-    if (await change(ops, message, false)) onShown();
+  const act = async (ops: readonly Op[], message: string, canUndo = false) => {
+    if (await change(ops, message, canUndo)) onShown();
   };
   const onClient = {
     onShow: (choices: readonly Choosable[], by: HTMLElement) => {
@@ -285,6 +285,8 @@ export function ReportPage(props: Props) {
     onHide: (choice: Choosable) => {
       void act(hiding(report.client?.choices ?? [], choice), saved.wasPublic);
     },
+    onCheck: async ({ card: id }: Choosable) =>
+      act([{ type: "verify", item: { type: "node", id } }], saved.checked, true),
     onAnswer: (proposal: string, yes: boolean, id: string, by: HTMLElement) => {
       const answer = async (more: readonly Op[]) => {
         const said = yes ? saved.public : text.board.review.denied;

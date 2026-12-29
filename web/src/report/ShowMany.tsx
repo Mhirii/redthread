@@ -5,10 +5,10 @@ import { useActions } from "../board/backend";
 import { fill, text } from "../text/en";
 import { counted } from "../text/when";
 import { Button } from "../ui/Button";
-import { Checkbox } from "../ui/Checkbox";
 import { useConfirm } from "../ui/Confirm";
 import { FormDialog } from "../ui/FormDialog";
 import { toast } from "../ui/toast";
+import { CheckRow } from "./CheckRow";
 import { chosenOf, comingAlong, type HiddenCard, hiddenCards } from "./hiddenCards";
 import { showing } from "./showing";
 
@@ -20,6 +20,8 @@ type ListProps = {
   cards: readonly HiddenCard[];
   ticked: ReadonlySet<string>;
   onChange: (ticked: Set<string>) => void;
+  /** Someone has checked this card. */
+  onCheck: (card: string) => Promise<unknown>;
 };
 
 /** What a row says under its name. */
@@ -36,7 +38,7 @@ function hintOf(card: HiddenCard, bringer: HiddenCard | undefined, nameOf: (id: 
   return lines.filter(Boolean).join(" ");
 }
 
-function CardTicks({ cards, ticked, onChange }: ListProps) {
+function CardTicks({ cards, ticked, onChange, onCheck }: ListProps) {
   const along = comingAlong(cards, ticked);
   const nameOf = (id: string) => cards.find((card) => card.id === id)?.name ?? "";
   const groups = [
@@ -57,11 +59,12 @@ function CardTicks({ cards, ticked, onChange }: ListProps) {
           const hint = hintOf(card, bringer, nameOf);
           return (
             <div key={id} className="border-b border-border-soft last:border-b-0">
-              <Checkbox
+              <CheckRow
                 label={name}
                 {...(hint ? { hint } : {})}
                 ticked={!blocked && (ticked.has(id) || bringer !== undefined)}
                 disabled={blocked !== null || bringer !== undefined}
+                onCheck={blocked === "unchecked" ? async () => onCheck(id) : undefined}
                 onChange={(on) => {
                   const next = new Set(ticked);
                   if (on) next.add(id);
@@ -84,7 +87,8 @@ type DialogProps = ListProps & {
 };
 
 /** Which cards the client should see. Nothing is shown here yet. */
-export function ShowManyDialog({ cards, ticked, onChange, onContinue, ...props }: DialogProps) {
+export function ShowManyDialog({ onContinue, ...all }: DialogProps) {
+  const { cards, ticked, onChange, onCheck, ...props } = all;
   const [isMissing, setMissing] = useState(false);
   const causes = cards.filter(({ kind, blocked }) => kind === "root_cause" && !blocked);
   const count = chosenOf(cards, ticked).length;
@@ -116,7 +120,7 @@ export function ShowManyDialog({ cards, ticked, onChange, onContinue, ...props }
         </output>
       </div>
       <div className="max-h-100 overflow-y-auto rounded-m border border-border-control px-3 py-2">
-        <CardTicks cards={cards} ticked={ticked} onChange={onChange} />
+        <CardTicks cards={cards} ticked={ticked} onChange={onChange} onCheck={onCheck} />
       </div>
     </FormDialog>
   );
@@ -187,6 +191,9 @@ export function ShowMany({ campaign }: { campaign: CampaignBoard }) {
           cards={cards}
           ticked={ticked}
           onChange={setTicked}
+          onCheck={async (id) =>
+            change([{ type: "verify", item: { type: "node", id } }], saved.checked)
+          }
           onContinue={askFor}
           onClose={() => {
             setOpen(false);

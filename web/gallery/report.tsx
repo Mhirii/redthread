@@ -148,6 +148,7 @@ export function ManyCards() {
           cards={hiddenCards(campaign)}
           ticked={ticked}
           onChange={setTicked}
+          onCheck={async () => Promise.resolve()}
           onContinue={close}
           onClose={close}
           onClosed={() => false}
