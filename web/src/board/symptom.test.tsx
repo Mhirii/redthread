@@ -142,6 +142,7 @@ test("the client is shown the same before it is published", () => {
   expect(shown).toContain("8.3% without what failed after it");
   expect(shown).toContain(">POST /login<");
   expect(shown).toContain(">Steady load<");
+  expect(shown).toContain(">, which ran from 14:10 to 14:50<");
 });
 
 test("the card names the first error, and opened it has all of them", () => {

@@ -318,9 +318,10 @@ function Phases({ phases, several }: Pick<Detail, "phases"> & Pick<Look, "severa
       {/* oxlint-disable-next-line jsx-a11y/no-redundant-roles -- without its dots, Safari takes it for no list */}
       <ul role="list" aria-label={title}>
         {phases.map(({ id, name, from, to }) => (
-          <li key={id} className="flex gap-2">
-            <span className="tabular-nums">{fill(words.during, { from, to })}</span>
-            <span className="text-ink-muted">{name}</span>
+          <li key={id}>
+            <span>{name}</span>
+            {/* The time is that of the phase, and not when the problem began. */}
+            <span className="text-ink-muted tabular-nums">{fill(words.during, { from, to })}</span>
           </li>
         ))}
       </ul>

@@ -2097,7 +2097,7 @@
       "showAll": "Show all",
       "showFewer": "Show fewer",
       "showLess": "Show less",
-      "during": "{from} to {to}",
+      "during": ", which ran from {from} to {to}",
       "everyRun": "Over each whole run",
       "allowed": "Allowed: {amount}",
       "expected": "Expected: {amount}",
