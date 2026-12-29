@@ -63,7 +63,7 @@ Served by the binary in `server` or `all` mode, and authenticated with a token p
 
 Shipped with Redthread as a Claude Code plugin, together with the MCP connection. The plugin version matches the server version.
 
-**The address and the token** are asked for once, when the plugin is installed. Claude Code keeps the token in its own safe place. A hook at the start of each session hands both to the scripts of the plugin, `upload.sh` and `download.sh`. A third one, `watch.sh`, needs neither. The token never goes through the conversation, and no command shows it.
+**The address and the token** are given once, with `/plugin configure redthread@redthread`. Claude Code keeps the token in its own safe place. A hook at the start of each session hands both to the scripts of the plugin, `upload.sh` and `download.sh`. A third one, `watch.sh`, needs neither. The token never goes through the conversation, and no command shows it.
 
 | Skill | Loaded | What it does |
 |---|---|---|

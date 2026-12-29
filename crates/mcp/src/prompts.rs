@@ -30,7 +30,12 @@ const TYPED: &str = "$ARGUMENTS";
 const ABOUT: &str = "about";
 
 /// What only the plugin has, and what an agent without it does instead.
-const INSTEAD: [(&str, &str); 12] = [
+const INSTEAD: [(&str, &str); 13] = [
+    (
+        "`/plugin configure redthread@redthread` changes both, and Claude Code has to start again \
+         after it.",
+        "Check the address and the token in the settings of your MCP connection, and start again.",
+    ),
     (
         ", and run `git` plainly, one command at a time: then nobody has to approve them.",
         ".",
