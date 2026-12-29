@@ -68,9 +68,9 @@ Only after D has done its first criterion, each at most 40 minutes, in this orde
 | E3 | **`/redthread:watch-folder <folder>`**: each new ZIP or folder in it goes through `analyze-test` by itself, once it has stopped growing. | app-tryout |
 | E4 | **"Copy for Claude Code"** on a run and on an opened card: puts the right command with the IDs in the clipboard, such as `/redthread:investigate-run …`. One button each, in the look of the ones beside it. | drawings-and-ai |
 
-- [ ] E1: with a small made-up application with a slow query, the recommendation names the right file and line.
-- [ ] E2: a script with three faults put in on purpose gives these three, and a good one gives none.
-- [ ] E3: a ZIP dropped while it watches is on the board without another word.
+- [x] E1: with a small made-up application with a slow query, the recommendation names the right file and line. (A job that takes 12 connections for a slow query and never gives them back: file, line and commit in 40 seconds.)
+- [x] E2: a script with three faults put in on purpose gives these three, and a good one gives none. (Statistical mode, a name that is only a variable, an extractor without a default. The good one has a name with an ID and a listener that does nothing, and neither is named. The first good one had a check that was too loose, and it found that.)
+- [x] E3: a ZIP dropped while it watches is on the board without another word. (Two runs in nested folders, with spaces and accents in the names: cause confirmed and report saved after 4 minutes, and it went on watching.)
 - [ ] E4: the copied text works as it is in Claude Code.
 
 ## Decided after a second look (22:40)
