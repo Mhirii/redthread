@@ -6,6 +6,7 @@ use crate::drift::Drift;
 use crate::left_out::is_left_out;
 use crate::rhythm::Rhythm;
 use crate::series::{Bucket, Grid};
+use crate::shares::Recorded;
 use crate::{Error, Run};
 
 impl Run {
@@ -14,10 +15,11 @@ impl Run {
         phases: &[MeasuredPhase],
         left_out: &[TimeWindow],
         judged: Option<&Judged>,
+        recorded: Option<&Recorded>,
     ) -> Result<Vec<Clue>, Error> {
         let limit = self.hidden_limit(phases, left_out).await?;
         let mut clues: Vec<Clue> = limit.into_iter().collect();
-        clues.extend(self.shares(phases, left_out, judged).await?);
+        clues.extend(self.shares(phases, left_out, judged, recorded).await?);
         clues.extend(self.over_time_of_level(phases, left_out).await?);
         Ok(clues)
     }

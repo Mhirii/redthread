@@ -12,6 +12,8 @@ const WORKING = { timeout: 20_000 };
 
 const canvas = (page) => page.getByRole("application", { name: board.keys });
 const side = (page) => page.getByRole("complementary", { name: beside.label });
+/** Under the outline: whether it is up to date, and what it leaves out. */
+const standing = (page) => page.getByRole("region", { name: words.standing.label });
 const outline = (page) => page.getByRole("navigation", { name: words.outline });
 const said = (page, name) => page.locator(`[data-sentence="${name}"]`);
 const field = (page, name) => said(page, name).getByRole("textbox", { name: words.paragraph });
@@ -134,12 +136,12 @@ test("own words stay, and a reopened card marks what rests on it", async ({ page
   const mark = fill(words.changed, { card: MISSING });
   await expect(said(page, "lead")).toContainText(mark);
   await expect(page.getByText(words.findings.reopened)).toBeVisible();
-  await expect(side(page)).toContainText(beside.moved);
+  await expect(standing(page)).toContainText(beside.moved);
   await expectAccessible(page);
 
   await button(page, beside.update).press("Enter");
   await expect(page.getByText(counted(words.saved.own, 1), { exact: true })).toBeVisible();
-  await expect(side(page)).toContainText(beside.upToDate);
+  await expect(standing(page)).toContainText(beside.upToDate);
   await expect(field(page, "lead")).toHaveText("The shop is too slow at 1,500 users.");
   await expect(
     heading(page, "1. Login stops when the token service runs out of memory"),
@@ -172,12 +174,39 @@ test("a new run offers an update", async ({ page }) => {
   await expect(button(page, fill(board.reconcile.left, { count: 8 }))).toBeVisible(WORKING);
   await toReport(page);
   // The report looks again while the work goes on.
-  await expect(side(page)).toContainText(fill(beside.newRun, { run: "Stress 2" }));
-  await expect(page.getByText(fill(beside.covers.many, { count: 6, all: 7 }))).toBeVisible();
+  await expect(standing(page)).toContainText(fill(beside.newRun, { run: "Stress 2" }));
+  await expect(standing(page)).toContainText(fill(beside.covers.many, { count: 6, all: 7 }));
   await button(page, words.update).click();
   await expect(page.getByText(counted(words.tests, 7))).toBeVisible();
   // Nobody said yet that a fix was made.
   await expect(heading(page, words.compared.neutral)).toBeVisible();
+  // The limits without a cause can still be reached, and closed again.
+  await expect(side(page)).toHaveCount(0);
+  const limits = standing(page).getByRole("button", { name: /without a cause$/u });
+  await limits.press("Enter");
   await expect(side(page)).toContainText("Refund");
+  await button(page, beside.close).press("Enter");
+  await expect(side(page)).toHaveCount(0);
+  await expect(limits).toBeFocused();
   await expectAccessible(page);
+});
+
+test("the parts appear one after the other once, and any key shows all of them", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await button(page, words.empty.write).press("Enter");
+  const article = page.locator(".report-page");
+  await expect(article).toHaveAttribute("data-appears", "true");
+  await page.keyboard.press("Shift");
+  await expect(article).not.toHaveAttribute("data-appears");
+  const strip = page.getByRole("list", { name: words.strip.label });
+  await expect(strip.getByRole("listitem")).toHaveCount(6);
+  await expect(strip).toContainText(fill(words.strip.over, { count: 5 }));
+
+  // One that was written before is simply there.
+  await toBoard(page);
+  await toReport(page);
+  await expect(article).toBeVisible();
+  await expect(article).not.toHaveAttribute("data-appears");
 });

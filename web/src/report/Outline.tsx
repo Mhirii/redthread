@@ -1,7 +1,9 @@
-import { useRef, useState } from "react";
+import { type ReactNode, type RefObject, useRef, useState } from "react";
 
-import type { Written } from "../api/report";
+import type { Report, Written } from "../api/report";
 import { fill, text } from "../text/en";
+import { counted } from "../text/when";
+import { News, Own } from "./Beside";
 
 const words = text.report;
 /** A part counts as read once its title is this far from the top, in pixels. */
@@ -31,10 +33,16 @@ export function useOutline() {
   return { scroller, at, onScroll, goTo };
 }
 
-type Props = { written: Written; at: string; onGo: (part: string) => void };
+type Props = {
+  written: Written;
+  at: string;
+  onGo: (part: string) => void;
+  /** What stands below it. */
+  children: ReactNode;
+};
 
 /** Every part of the report, and where the reader is. Only where there is room for it. */
-export function Outline({ written, at, onGo }: Props) {
+export function Outline({ written, at, onGo, children }: Props) {
   const { parts } = words;
   const findings = written.findings.map(({ card, title }, index) => ({
     id: `finding-${card}`,
@@ -50,28 +58,69 @@ export function Outline({ written, at, onGo }: Props) {
     { id: "fixes", name: parts.fixes, below: false },
   ];
   return (
-    <nav
-      aria-label={words.outline}
-      className="on-board relative overflow-y-auto py-6 pr-3 pl-5 max-xl:hidden"
+    <div className="on-board relative overflow-y-auto py-6 pr-3 pl-5 max-xl:hidden">
+      <nav aria-label={words.outline}>
+        <ul className="flex flex-col">
+          {all.map(({ id, name, below }) => (
+            <li key={id}>
+              <button
+                type="button"
+                // Or Safari's Tab key skips it.
+                tabIndex={0}
+                aria-current={at === id ? "true" : undefined}
+                onClick={() => {
+                  onGo(id);
+                }}
+                className={`w-full cursor-pointer rounded-m py-2 pr-3 text-left wrap-anywhere text-on-board-muted hover:text-on-board aria-[current]:font-semibold aria-[current]:tint-hover aria-[current]:text-on-board ${below ? "pl-6 text-sm" : "pl-3"}`}
+              >
+                <span className="line-clamp-2">{name}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      {children}
+    </div>
+  );
+}
+
+type StandingProps = {
+  report: Report;
+  place: RefObject<HTMLElement | null>;
+  onUpdate: () => void;
+  /** Shows all of it beside the report. */
+  onMore: () => void;
+};
+
+/** Whether it is up to date, and what it leaves out. */
+export function Standing({ report, place, onUpdate, onMore }: StandingProps) {
+  const { standing } = words;
+  const { withoutCause, left } = report;
+  const lines = [
+    ...(withoutCause.length > 0 ? [counted(standing.limits, withoutCause.length)] : []),
+    counted(standing.ideas, left.ideas),
+  ];
+  return (
+    <section
+      ref={place}
+      tabIndex={-1}
+      aria-label={standing.label}
+      className="mt-6 pl-3 text-sm outline-none"
     >
-      <ul className="flex flex-col">
-        {all.map(({ id, name, below }) => (
-          <li key={id}>
-            <button
-              type="button"
-              // Or Safari's Tab key skips it.
-              tabIndex={0}
-              aria-current={at === id ? "true" : undefined}
-              onClick={() => {
-                onGo(id);
-              }}
-              className={`w-full cursor-pointer rounded-m py-2 pr-3 text-left wrap-anywhere text-on-board-muted hover:text-on-board aria-[current]:font-semibold aria-[current]:tint-hover aria-[current]:text-on-board ${below ? "pl-6 text-sm" : "pl-3"}`}
-            >
-              <span className="line-clamp-2">{name}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </nav>
+      <News onBoard report={report} onUpdate={onUpdate} />
+      <Own report={report} />
+      {lines.map((line) => (
+        <button
+          key={line}
+          type="button"
+          // Or Safari's Tab key skips it.
+          tabIndex={0}
+          onClick={onMore}
+          className="block min-h-(--control-s) w-full cursor-pointer text-left text-on-board-muted hover:text-on-board"
+        >
+          {line}
+        </button>
+      ))}
+    </section>
   );
 }

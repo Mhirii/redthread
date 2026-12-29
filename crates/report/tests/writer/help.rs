@@ -336,6 +336,7 @@ pub fn result(from: i64, failures: u64) -> AnalysisResult {
         ],
         scenarios: Vec::new(),
         clues: Vec::new(),
+        recorded: None,
         time_split: Vec::new(),
     }
 }

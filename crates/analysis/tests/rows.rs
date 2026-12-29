@@ -334,6 +334,23 @@ fn a_token_in_a_label_is_in_no_file() {
     }
 }
 
+#[test]
+fn what_the_tester_saves_is_written_but_no_credential() {
+    let results = "timeStamp,elapsed,label,success,Hostname,authToken,\"pod\",zone\n\
+        1772528400000,10,Search,true,load-1,planted-1,app-7f,west\n\
+        1772528401000,10,Search,true,load-1,planted-2,,west\n";
+    let written = written(
+        &script(b"<jmeterTestPlan><hashTree/></jmeterTestPlan>"),
+        &[results.as_bytes()],
+    );
+    let rows = sorted(read(&written.rows));
+    let saved = |row: &Line| [row["recorded_as"].clone(), row["recorded"].clone()];
+    assert_eq!(saved(&rows[0]), ["pod", "app-7f"]);
+    assert_eq!(saved(&rows[1]), [NONE, NONE]);
+    let planted = written.rows.windows(7).any(|bytes| bytes == b"planted");
+    assert!(!planted, "a token is in the file");
+}
+
 /// A disk with room for the start of a file only.
 struct Full {
     room: usize,

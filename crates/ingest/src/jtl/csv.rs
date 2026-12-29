@@ -13,7 +13,7 @@ use jiff::Timestamp;
 use super::columns::{Columns, detect};
 use super::nested::{Nesting, Tally, kind, millis, whole};
 use super::time::{Clock, span};
-use super::{Column, Layout, Row, Settings, Summary};
+use super::{Column, Layout, Recorded, Row, Settings, Summary};
 use crate::Error;
 use crate::input::Text;
 
@@ -238,7 +238,7 @@ struct Parsed<'a> {
 fn parse<'a>(
     fields: &'a Fields,
     line: u64,
-    columns: &Columns,
+    columns: &'a Columns,
     clock: &Clock,
     settings: &Settings,
 ) -> Option<Parsed<'a>> {
@@ -261,6 +261,10 @@ fn parse<'a>(
     let (start, end) = span(stamp.at, elapsed, idle, settings.stamp)?;
     let message = get(Column::Message);
     let url = get(Column::Url).filter(|url| !url.is_empty() && *url != "null");
+    let recorded = columns.recorded.as_ref().map(|(at, column)| Recorded {
+        column,
+        value: fields.get(*at).trim(),
+    });
     let row = Row {
         line,
         kind: kind(message, get(Column::DataType).unwrap_or(""), url),
@@ -280,6 +284,7 @@ fn parse<'a>(
         latency: optional(get(Column::Latency), millis)?,
         connect: optional(get(Column::Connect), millis)?,
         idle,
+        recorded: recorded.filter(|one| !matches!(one.value, "" | "null")),
     };
     Some(Parsed {
         row,

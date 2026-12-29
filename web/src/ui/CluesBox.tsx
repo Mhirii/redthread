@@ -50,6 +50,7 @@ function placeOf(by: SharedBy, files: readonly RunFile[]): string {
   const { places } = words.shared;
   if (by.type === "load_generator") return fill(places.load_generator, { name: by.name });
   if (by.type === "file") return fill(places.file, { name: fileName(by.number, files) });
+  if (by.type === "recorded") return fill(places.recorded, { column: by.column, name: by.value });
   return fill(by.names.length === 1 ? places.user : places.users, { names: by.names.join(", ") });
 }
 
@@ -131,6 +132,8 @@ export function CluesBox({ result, files }: Props) {
   const { clues } = result;
   if (clues.length === 0) return null;
   const nameOf = namesIn(result);
+  // Something stands out, and where it came from can't be seen in these results.
+  const isUnknown = result.recorded === null && clues.every(({ seen }) => seen.type !== "shared");
   return (
     <section aria-labelledby="clues" className={`flex flex-col gap-2 ${boxLook}`}>
       <h2 id="clues" className="title text-xl">
@@ -154,6 +157,7 @@ export function CluesBox({ result, files }: Props) {
           );
         })}
       </List>
+      {isUnknown ? <p className="text-sm text-ink-muted">{words.record}</p> : null}
     </section>
   );
 }

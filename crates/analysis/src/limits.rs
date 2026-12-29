@@ -96,6 +96,8 @@ pub(crate) const SHARE_SAMPLES: u64 = 50;
 pub(crate) const SHARE_TIMES: f64 = 1.2;
 pub(crate) const SHARE_INCIDENTS: usize = 10;
 pub(crate) const SHARE_USERS: usize = 3;
+/// With more different values than this, what the tester saved is no place such as a pod.
+pub(crate) const RECORDED: usize = 50;
 
 /// Regular spikes: a request is slow at so many times its median and so many milliseconds above it,
 /// and a bucket when so many of its requests are, of at least so many.

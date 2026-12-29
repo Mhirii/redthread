@@ -13,6 +13,9 @@ use crate::script::{
 /// Median of a request refused for lack of a token.
 const REFUSED_MEDIAN: SignedDuration = SignedDuration::from_millis(15);
 const SCRIPT_MEDIAN: SignedDuration = SignedDuration::from_millis(2);
+/// What answers the requests in turn. The second one can be slow.
+pub(crate) const PODS: [&str; 3] = ["app-5c", "app-7f", "app-9b"];
+const SLOW_POD: usize = 1;
 const ERROR_BYTES: u32 = 214;
 
 /// Something wrong with the server, for requests that start in `[from, until)`.
@@ -45,6 +48,8 @@ pub(crate) enum Effect {
     Full { users: i32, wait: SignedDuration },
     /// The pauses between requests get as much longer as there are more users than `users`.
     Paces { users: i32 },
+    /// The same as `Takes`, but only from one of the pods.
+    SlowPod { percent: i32 },
     /// So much more time after the first byte.
     Lingers { extra: SignedDuration },
 }
@@ -113,6 +118,8 @@ pub(crate) struct Row {
     pub group: usize,
     pub thread: u32,
     pub iteration: u64,
+    /// Its place in [`PODS`].
+    pub pod: usize,
 }
 
 pub(crate) struct Thread {
@@ -327,6 +334,7 @@ impl Worker<'_> {
             group: self.group,
             thread: self.number,
             iteration,
+            pod: (u64::from(self.number) + iteration) as usize % PODS.len(),
         };
         match &one.kind {
             Kind::Groovy { sets, .. } => {
@@ -447,6 +455,7 @@ impl Worker<'_> {
             .filter(|fault| fault.covers(&row.element, row.thread, row.start))
             .fold(http.median, |median, fault| match fault.effect {
                 Effect::Takes { percent } => median * percent / 100,
+                Effect::SlowPod { percent } if row.pod == SLOW_POD => median * percent / 100,
                 Effect::Climbs { percent, during } => {
                     let since = row.start.duration_since(fault.from).min(during);
                     let share = since.as_secs_f64() / during.as_secs_f64();
@@ -459,7 +468,10 @@ impl Worker<'_> {
                 Effect::Full { users, wait } => {
                     median + wait * (self.users(row.start) - users).max(0) / users
                 }
-                Effect::Fails { .. } | Effect::Paces { .. } | Effect::Lingers { .. } => median,
+                Effect::Fails { .. }
+                | Effect::Paces { .. }
+                | Effect::SlowPod { .. }
+                | Effect::Lingers { .. } => median,
             })
     }
 
@@ -624,6 +636,7 @@ impl Worker<'_> {
             group: self.group,
             thread: self.number,
             iteration,
+            pod: children.last().map_or(0, |row| row.pod),
         }
     }
 

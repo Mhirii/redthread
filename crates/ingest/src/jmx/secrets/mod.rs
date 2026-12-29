@@ -10,7 +10,8 @@ mod code;
 mod names;
 mod text;
 
-use names::{is_secret_name, is_secret_setting};
+pub(crate) use names::is_secret_name;
+use names::is_secret_setting;
 use text::{Kind, clean, clean_secret};
 
 /// Stands where a credential was.

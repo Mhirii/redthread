@@ -402,7 +402,7 @@ function Gallery() {
       <Part name="ScriptState">
         <Scripts />
       </Part>
-      <Part name="RunChart, RunTimeline and Stats">
+      <Part name="RunChart, RunTimeline, RunStrip and Stats">
         <Charts />
       </Part>
       <Part name="RunResults">

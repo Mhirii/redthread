@@ -6,10 +6,11 @@ use std::rc::Rc;
 
 use redthread_core::ElementId;
 use redthread_ingest::jmx::clean_label;
-use redthread_ingest::jtl::{self, Row, Settings, Summary};
+use redthread_ingest::jtl::{self, Recorded, Row, Settings, Summary};
 use redthread_script::{Checked, Checker, Dependencies, Labels, Match, Matcher, Script};
 
 use crate::Error;
+use crate::limits::RECORDED;
 use crate::tables::{Held, Needs, Rows, Start, Table};
 
 /// Different texts that are remembered. A label can have a number in it that never comes back.
@@ -74,6 +75,7 @@ impl<'a, W: Write + Send> RunWriter<'a, W> {
             labels: HashMap::new(),
             texts: HashSet::new(),
             injectors: HashMap::new(),
+            recorded: HashSet::new(),
             held: HashMap::new(),
             matched: HashMap::new(),
             result: Ok(()),
@@ -126,6 +128,9 @@ struct File<'a, 'w, W: Write + Send> {
     texts: HashSet<Rc<str>>,
     /// By thread.
     injectors: HashMap<Rc<str>, Option<Rc<str>>>,
+    /// Different values that the tester saved. After too many, no more are written: they are no
+    /// place that requests can share.
+    recorded: HashSet<Rc<str>>,
     /// Rows without an answer from the matcher.
     held: HashMap<u64, Held>,
     /// Rows with an answer that the checker hasn't placed yet.
@@ -157,8 +162,18 @@ impl<W: Write + Send> File<'_, '_, W> {
             bytes: row.bytes,
             latency: row.latency,
             connect: row.connect,
+            recorded: row.recorded.and_then(|one| self.recorded(one)),
         };
         self.held.insert(number, held);
+    }
+
+    fn recorded(&mut self, one: Recorded) -> Option<(Rc<str>, Rc<str>)> {
+        if self.recorded.len() > RECORDED {
+            return None;
+        }
+        let value = self.text(one.value);
+        self.recorded.insert(value.clone());
+        Some((self.text(one.column), value))
     }
 
     fn label(&mut self, label: &str) -> Rc<str> {

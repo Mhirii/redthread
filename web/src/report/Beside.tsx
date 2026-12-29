@@ -86,7 +86,14 @@ type Actions = {
   onClose: () => void;
 };
 
-function News({ report, onUpdate }: { report: Report; onUpdate: () => void }) {
+type NewsProps = {
+  report: Report;
+  onUpdate: () => void;
+  /** Under the outline, where the board shows through. */
+  onBoard?: boolean;
+};
+
+export function News({ report, onUpdate, onBoard = false }: NewsProps) {
   const { newRuns, changed, board } = report;
   const button = (
     <Button look="main" onClick={onUpdate}>
@@ -114,7 +121,7 @@ function News({ report, onUpdate }: { report: Report; onUpdate: () => void }) {
   }
   return (
     <p className="flex items-center gap-2 border-t border-border-soft py-2">
-      <span className="text-good">
+      <span className={onBoard ? "text-on-board-good" : "text-good"}>
         <Icon name="check" />
       </span>
       {words.upToDate}
@@ -123,12 +130,12 @@ function News({ report, onUpdate }: { report: Report; onUpdate: () => void }) {
 }
 
 /** How many sentences an update leaves alone. */
-function Own({ report: { written } }: { report: Report }) {
+export function Own({ report: { written } }: { report: Report }) {
   const own = Object.values(written?.sentences ?? {}).filter(({ edited }) => edited).length;
   if (own === 0) return null;
   return (
     <p className="flex gap-2 border-t border-border-soft py-2">
-      <span className="mt-0.5 text-ink-muted">
+      <span className="mt-0.5 opacity-70">
         <Icon name="person" />
       </span>
       {counted(words.own, own)}
@@ -316,20 +323,23 @@ type Props = {
   card: string | null;
   sentence: string | null;
   heading: RefObject<HTMLHeadingElement | null>;
+  /** Someone asked what else there is to know. Without that, it only stands under the outline. */
+  open: boolean;
   onClient: ClientActions;
 } & Actions;
 
 /** What the text rests on, and what the editor has to know about it. */
 export function Beside(props: Props) {
-  const { campaign, report, card, sentence, heading, onClient, ...actions } = props;
+  const { campaign, report, card, sentence, heading, open, onClient, ...actions } = props;
   const chosen = sentence === null ? undefined : report.written?.sentences[sentence];
   const kind = card ? kindOf(campaign, card) : null;
+  const isIdle = !card && !chosen && !open && !report.client;
   return (
     <aside
       aria-label={words.label}
-      className="relative border-border-card bg-surface-panel p-4 text-ink max-lg:border-t lg:overflow-y-auto lg:border-l"
+      className={`${isIdle ? "xl:hidden" : ""} relative border-border-card bg-surface-panel p-4 text-ink max-lg:border-t lg:overflow-y-auto lg:border-l`}
     >
-      {card || chosen ? (
+      {card || chosen || open ? (
         <div className="mb-3">
           <Button size="s" onClick={actions.onClose}>
             {words.close}

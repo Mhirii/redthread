@@ -250,6 +250,7 @@ impl Sample {
             latency: self.latency,
             connect: self.connect,
             idle: self.idle,
+            recorded: None,
         }
     }
 }
