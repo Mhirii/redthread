@@ -68,6 +68,7 @@ async fn analyzed(desk: &Desk, pool: &PgPool, findings: &Findings) {
         left_out: Vec::new(),
         figures: own.figures.clone(),
         own_failures: 0,
+        own_failures_decide: false,
         main: None,
         judged: Some(Judged {
             verdicts: SlaVerdicts {
@@ -117,6 +118,7 @@ fn failing(of: SampleOf, window: TimeWindow) -> Incident {
         normal: share(0),
         worst: share(40),
         whole_level: false,
+        whole_test: false,
     };
     Incident {
         signal: Signal::Errors,

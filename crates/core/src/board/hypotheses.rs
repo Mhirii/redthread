@@ -12,7 +12,7 @@ use super::{
     LinkContent, LinkId, LinkKind, NodeContent, NodeId, NodeKind, Op, Proposal, ProposalId,
     ProposalStatus, RunId, Seq, is_stale,
 };
-use crate::{FailureCode, Incident, Millis, Signal, TimeWindow, UserId};
+use crate::{FailureCode, Incident, Millis, Signal, TimeWindow, Timeout, UserId};
 
 /// Codes that JMeter makes up itself start with this, and end with the name of an exception.
 const NOT_HTTP: &str = "Non HTTP response code: ";
@@ -87,18 +87,36 @@ pub fn hypotheses_for(
     mut new_id: impl FnMut() -> u128,
 ) -> Vec<Op> {
     let script = Script::of(findings);
+    let card_of = |incident: &Incident| {
+        let card = script.card(incident, main_sign(incident)?);
+        card.made_before(board, known, &[])
+    };
     let mut ops = Vec::new();
     let mut symptoms = Vec::new();
+    let mut found = Vec::new();
     for incident in &findings.incidents {
-        let card = main_sign(incident)
-            .map(|main| script.card(incident, main))
-            .and_then(|card| card.made_before(board, known, &[]));
-        let Some(card) = card else { continue };
+        let Some(card) = card_of(incident) else {
+            continue;
+        };
         // A removed one, or one this person can't see, would take a clue away from the others.
         if board.node_for(Some(user), card).is_ok() {
             symptoms.push((incident.window, card));
         }
-        let mut guesses = Vec::from_iter(from_failures(&script, incident, &words.hypotheses));
+        let guess = from_failures(&script, incident, &words.hypotheses);
+        found.extend(guess.map(|(guess, failures)| (card, guess, failures)));
+        for timeout in &incident.timeouts {
+            // It only explains one request here, which may have a card of its own.
+            let is_its_own = script.gave_up(incident).is_some();
+            let mut others = findings.incidents.iter().filter(|_| !is_its_own);
+            let own = others.find(|it| {
+                script.is_only_about(it, &timeout.of)
+                    && overlap(it.window, incident.window).is_some()
+            });
+            let own = own.and_then(card_of);
+            let guess = gives_up(&script, timeout, &words.hypotheses.gives_up);
+            found.extend(own.map(|card| (card, guess, timeout.failures)));
+        }
+        let mut guesses = Vec::new();
         if matches!(
             incident.signal,
             Signal::Errors | Signal::Sla | Signal::Latency
@@ -120,6 +138,28 @@ pub fn hypotheses_for(
             );
             ops.extend(new);
         }
+    }
+    let is_seen = |card: NodeId| board.node_for(Some(user), card).is_ok();
+    found.retain(|(card, ..)| is_seen(*card));
+    // The one that explains most comes first, and the same one isn't said about the others too.
+    found.sort_by_key(|(.., failures)| Reverse(*failures));
+    let of_run = known.iter().filter(|it| it.run == findings.run);
+    let of_run: BTreeSet<NodeId> = of_run.map(|it| it.card).collect();
+    let mut said = BTreeSet::new();
+    for (card, guess, _) in found {
+        let counts = |other| is_seen(other) && of_run.contains(&other);
+        if !said.insert(guess.title.clone()) || is_on_another(board, card, &guess.title, counts) {
+            continue;
+        }
+        let new = suggestion(
+            board,
+            user,
+            (findings.run, card),
+            guess,
+            &mut new_id,
+            ops.len(),
+        );
+        ops.extend(new);
     }
     for clue in &findings.beside.clues {
         let Some(guess) = from_clue(&script, clue, &words.hypotheses.clues) else {
@@ -165,28 +205,20 @@ fn suggests(op: &Op, card: NodeId, title: &str) -> bool {
     matches!(op, Op::Propose { ops, .. } if is_cause(ops, card, title))
 }
 
-/// The first rule that fits. What failed because of something else doesn't count.
+/// The first rule that fits, and how many failures it explains. What failed because of something
+/// else doesn't count.
 fn from_failures(
     script: &Script<'_>,
     incident: &Incident,
     words: &HypothesisWords,
-) -> Option<Guess> {
+) -> Option<(Guess, u64)> {
     let mut signs = incident.signs.iter();
     if !signs.any(|it| Trouble::of(it.measure) == Trouble::Fails) {
         return None;
     }
-    let guess = |words: &GuessWords, seen: String, sure| Guess {
-        title: words.title.clone(),
-        seen,
-        settles: words.settles.clone(),
-        sure,
-    };
-    if let Some(timeout) = incident.timeouts.first() {
-        let words = &words.gives_up;
-        let seen = words.seen.replace("{seconds}", &seconds(timeout.after));
-        let name = shorten(script.name(&timeout.of), NAME_IN_TITLE);
-        let seen = seen.replace("{name}", &name);
-        return Some(guess(words, seen, Confidence::High));
+    if let Some(timeout) = script.gave_up(incident) {
+        let guess = gives_up(script, timeout, &words.gives_up);
+        return Some((guess, timeout.failures));
     }
     let first = incident.codes.iter().filter(|it| !it.is_consequence);
     let first: Vec<&FailureCode> = first.collect();
@@ -215,7 +247,41 @@ fn from_failures(
         let code = codes.collect::<Vec<_>>().join(", ");
         let seen = words.seen.replace("{count}", &count.to_string());
         let seen = seen.replace("{all}", &all.to_string());
-        Some(guess(words, seen.replace("{code}", &code), sure))
+        let seen = seen.replace("{code}", &code);
+        Some((guess(words, seen, sure), count))
+    })
+}
+
+fn gives_up(script: &Script<'_>, timeout: &Timeout, words: &GuessWords) -> Guess {
+    let seen = words.seen.replace("{seconds}", &seconds(timeout.after));
+    let name = shorten(script.name(&timeout.of), NAME_IN_TITLE);
+    guess(words, seen.replace("{name}", &name), Confidence::High)
+}
+
+fn guess(words: &GuessWords, seen: String, sure: Confidence) -> Guess {
+    Guess {
+        title: words.title.clone(),
+        seen,
+        settles: words.settles.clone(),
+        sure,
+    }
+}
+
+/// Whether this cause is already suggested for a card other than this one, and still counts.
+fn is_on_another(
+    board: &Board,
+    card: NodeId,
+    title: &str,
+    counts: impl Fn(NodeId) -> bool,
+) -> bool {
+    board.proposals.values().any(|it| match it.ops.as_slice() {
+        [Op::AddNode { .. }, Op::AddLink { to, .. }] if *to != card => {
+            is_cause(&it.ops, *to, title)
+                && it.status != ProposalStatus::Withdrawn
+                && (it.status != ProposalStatus::Pending || !is_stale(board, it))
+                && counts(*to)
+        }
+        _ => false,
     })
 }
 

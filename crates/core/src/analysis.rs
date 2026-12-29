@@ -357,6 +357,10 @@ pub struct AnalysisResult {
     /// memory left.
     #[serde(default)]
     pub own_failures: u64,
+    /// The run breaks its limits, and would keep all of them without those. Without confirmed
+    /// limits, they are at least half of its failures.
+    #[serde(default)]
+    pub own_failures_decide: bool,
     /// `None` without rows.
     pub main: Option<MainAction>,
     /// `None` until a person confirmed the limits.
@@ -397,8 +401,9 @@ pub struct RunLoad {
     pub planned: Option<PlannedUsers>,
     /// In any 10 s.
     pub most_users: u64,
-    /// Of the time that users were there, the part in which they had no request running. `None`
-    /// when the results only have user actions.
+    /// Of the time that users were on their way through the script, the part in which they had no
+    /// request running. The wait before they start it again doesn't count. `None` when the results
+    /// don't show it, such as when they only have user actions.
     pub without_request: Option<Ratio>,
 }
 
@@ -739,6 +744,9 @@ pub enum Breaks {
 pub struct Timeout {
     pub of: SampleOf,
     pub after: Millis,
+    /// How many of its failures took about that long. 0 in older results.
+    #[serde(default)]
+    pub failures: u64,
 }
 
 /// Failed requests that ended with the same code. A board keeps them too, so no name here changes.

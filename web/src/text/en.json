@@ -750,7 +750,7 @@
         "out_of_ports": "the load generator ran out of ports or open files",
         "lost_remote": "a remote load generator was lost"
       },
-      "own": "the load generator had failures of its own",
+      "own": "some failures come from the load generator itself",
       "alone": {
         "short": "{name} stands out from the other load generators",
         "why": "Most of the slow or failed requests came from it, so it may be slow itself."
@@ -762,7 +762,7 @@
       "pauses": {
         "short": "users seem to make almost no pauses",
         "title": "Users seem to make almost no pauses",
-        "why": "Real people read and type between two requests. The same number of them sends far fewer."
+        "why": "Real people read and type between two requests. The same number of them sends far fewer. The wait before a user starts over doesn't count."
       },
       "few": {
         "one": "1 action has too few requests to judge its limits",
@@ -780,7 +780,7 @@
         "log": "Not checked: the load generator itself, because there is no JMeter log.",
         "load": "Not checked: users and pauses, because this result doesn't say enough about them.",
         "planned": "Not checked: whether all planned users ran, because the plan isn't known.",
-        "pauses": "Not checked: the pauses of the users, because the results only have user actions."
+        "pauses": "Not checked: the pauses of the users, because the results don't show them."
       }
     },
     "ownFailures": {
@@ -958,6 +958,10 @@
         "faster": "Compared with {baseline}, {action} was {percent}% faster.",
         "tooFew": "{action} had too few samples to judge.",
         "leftOut": "The time from {start} to {end} is not included in these numbers.",
+        "neverArrived": {
+          "one": "{count} failed request never reached the server, because the load generator had no ports or no memory left. The numbers still count it.",
+          "many": "{count} failed requests never reached the server, because the load generator had no ports or no memory left. The numbers still count them."
+        },
         "allActions": "All user actions",
         "allRequests": "All requests",
         "within": "{action} > {request}",
@@ -2383,19 +2387,19 @@
     },
     "reconcile": {
       "name": "Reconcile",
-      "countOne": "Reconcile 1 new run",
-      "count": "Reconcile {count} new runs",
+      "countOne": "Reconcile 1 run",
+      "count": "Reconcile {count} runs",
       "running": "Reconciling",
       "left": "{count} to decide",
       "waits": "Waits for an AI",
       "upToDate": "Up to date",
       "nothing": "Nothing new since the last time",
       "close": "Close",
-      "newRun": "1 new run",
-      "newRuns": "{count} new runs",
-      "newFrom": "The board doesn't have these results yet.",
+      "newRun": "1 run to reconcile",
+      "newRuns": "{count} runs to reconcile",
+      "newFrom": "These results haven't been compared with the rest of the board yet.",
       "how": "Reconcile reads everything again, old and new, and lists what should change. New measurements go straight in. Anything that changes a conclusion waits for you.",
-      "runs": "The new runs",
+      "runs": "The runs",
       "keepWorking": "You can keep working while it runs.",
       "title": "What changed",
       "needOne": "1 needs your decision.",

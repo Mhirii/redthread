@@ -43,19 +43,11 @@ const logsOf = (files: readonly RunFile[]): LogReport[] =>
 function fromLoadGenerator(result: AnalysisResult, logs: readonly LogReport[]): Reason[] {
   const problems = [...new Set(logs.flatMap((log) => log.problems.map((one) => one.problem)))];
   const { kinds, what } = text.loadGenerator;
-  const { own_failures: own, clues } = result;
+  const { own_failures: own, own_failures_decide: decides, clues } = result;
   const alone = clues.flatMap(({ seen }) =>
     seen.type === "shared" && seen.by.type === "load_generator" ? [seen.by.name] : [],
   );
   return [
-    ...problems.map((problem) => ({
-      id: problem,
-      short: words.log[problem],
-      title: kinds[problem],
-      why: what[problem],
-      isStrong: true,
-      isInLog: true as const,
-    })),
     ...(own > 0
       ? [
           {
@@ -63,10 +55,19 @@ function fromLoadGenerator(result: AnalysisResult, logs: readonly LogReport[]): 
             short: words.own,
             title: counted(text.results.ownFailures, own),
             why: text.results.ownFailures.why,
-            isStrong: true,
+            isStrong: decides,
           },
         ]
       : []),
+    ...problems.map((problem) => ({
+      id: problem,
+      short: words.log[problem],
+      title: kinds[problem],
+      why: what[problem],
+      // Without ports, only the failures in the results are wrong. The others change times too.
+      isStrong: problem !== "out_of_ports" || own === 0 || decides,
+      isInLog: true as const,
+    })),
     ...[...new Set(alone)].map((name) => ({
       id: `alone ${name}`,
       short: fill(words.alone.short, { name }),

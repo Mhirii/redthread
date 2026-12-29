@@ -5,4 +5,8 @@ import type { SampleOf } from "./SampleOf";
 /**
  * Most failures of a request took as long as each other, so something gave up then.
  */
-export type Timeout = { of: SampleOf, after: Millis, };
+export type Timeout = { of: SampleOf, after: Millis, 
+/**
+ * How many of its failures took about that long. 0 in older results.
+ */
+failures: number, };

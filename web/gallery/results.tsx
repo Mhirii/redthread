@@ -429,7 +429,7 @@ export const Trusting = () => (
   <>
     {[
       { ...stressResult, clues: [], own_failures: 0, judged: null },
-      { ...stressResult, own_failures: 37, load: JUDGED_LOAD },
+      { ...stressResult, own_failures: 37, own_failures_decide: true, load: JUDGED_LOAD },
     ].map((result) => (
       <Trust
         key={result.own_failures}

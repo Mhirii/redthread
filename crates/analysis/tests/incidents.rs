@@ -1295,6 +1295,8 @@ async fn failures_that_take_as_long_as_each_other_are_a_timeout() {
     };
     assert_eq!(found.name(&timeout.of), "Users > A0");
     assert!((30_000..30_150).contains(&timeout.after.0), "{timeout:?}");
+    // 2 of 3 of the 300 that failed.
+    assert_eq!(timeout.failures, 200);
 }
 
 #[tokio::test]

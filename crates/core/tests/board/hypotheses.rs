@@ -87,6 +87,7 @@ fn each_kind_of_failure_gives_its_hypothesis() {
     slow.incidents[0].timeouts = vec![Timeout {
         of: SampleOf::Element(SESSION),
         after: Millis(30_021),
+        failures: 9,
     }];
     assert_eq!(
         only(&slow),
@@ -133,10 +134,126 @@ fn a_504_after_a_fixed_time_is_one_suggestion() {
     found.incidents[0].timeouts = vec![Timeout {
         of: SampleOf::Element(SESSION),
         after: Millis(30_000),
+        failures: 10,
     }];
     let (campaign, ops) = suggested(&found);
     assert_eq!(ops.len(), 1);
     assert_eq!(campaign.board.proposals().len(), 1);
+}
+
+/// So many failures of a request took 30 s.
+fn gave_up(of: ElementId, failures: u64) -> Timeout {
+    Timeout {
+        of: SampleOf::Element(of),
+        after: Millis(30_000),
+        failures,
+    }
+}
+
+/// The title of the card that each suggestion is linked to, and what was seen.
+fn linked(found: &Findings) -> Vec<(String, String)> {
+    let (campaign, ops) = suggested(found);
+    let all = ops.iter().map(|op| {
+        let Op::Propose { ops, reason, .. } = op else {
+            panic!("not a suggestion: {op:?}");
+        };
+        let [_, Op::AddLink { to, .. }] = &ops[..] else {
+            panic!("no link: {ops:?}");
+        };
+        let title = campaign.board.nodes()[to].content.title.clone();
+        (title, reason.clone())
+    });
+    all.collect()
+}
+
+#[test]
+fn a_timeout_of_a_few_failures_does_not_explain_the_others() {
+    // The login is refused, and 9 of 10 failures of the page took 30 s.
+    let mut found = findings(vec![incident(
+        vec![fails(SESSION), fails(ME)],
+        window(100, 200),
+    )]);
+    found.incidents[0].codes = failed(&[("401", 130, false), ("504", 10, false)]).incidents[0]
+        .codes
+        .clone();
+    found.incidents[0].timeouts = vec![gave_up(ME, 9)];
+    assert_eq!(linked(&found), []);
+    let (campaign, _) = suggested(&found);
+    let card = campaign.board.nodes().values().next().unwrap();
+    let NodeKind::Symptom { cut_off, .. } = card.content.kind else {
+        panic!("not a symptom: {card:?}");
+    };
+    assert_eq!(cut_off, None);
+
+    // The page has a card of its own at that time.
+    found
+        .incidents
+        .push(incident(vec![slow(ME)], window(100, 200)));
+    let [(card, seen)] = &linked(&found)[..] else {
+        panic!("not one suggestion");
+    };
+    assert!(card.contains("slow"), "{card}");
+    assert!(seen.contains("took 30 s"), "{seen}");
+}
+
+#[test]
+fn requests_that_give_up_after_the_same_time_count_together() {
+    let mut found = failed(&[("504", 100, false)]);
+    found.incidents[0].signs.push(fails(ME));
+    found.incidents[0].timeouts = vec![gave_up(SESSION, 30), gave_up(ME, 30)];
+    assert_eq!(linked(&found).len(), 1);
+}
+
+#[test]
+fn the_same_cause_is_suggested_for_one_card_only() {
+    let mut found = findings(vec![
+        incident(vec![fails(SESSION)], window(100, 200)),
+        incident(vec![fails(ME)], window(300, 400)),
+    ]);
+    for (nth, failures) in [(0, 5), (1, 50)] {
+        let of = [SESSION, ME][nth];
+        found.incidents[nth].samples = failures;
+        found.incidents[nth].timeouts = vec![gave_up(of, failures)];
+    }
+    // `suggested` also checks that nothing is added the second time.
+    let (campaign, ops) = suggested(&found);
+    let [Op::Propose { ops, .. }] = &ops[..] else {
+        panic!("not one suggestion: {ops:?}");
+    };
+    let [_, Op::AddLink { to, .. }] = &ops[..] else {
+        panic!("no link: {ops:?}");
+    };
+    let NodeKind::Symptom { time, .. } = &campaign.board.nodes()[to].content.kind else {
+        panic!("not a symptom");
+    };
+    assert_eq!(time.unwrap().window, window(300, 400));
+}
+
+#[test]
+fn the_same_cause_in_a_later_run_is_suggested_too() {
+    let first = failed(&[("503", 20, false)]);
+    let (mut campaign, ops) = suggested(&first);
+    assert_eq!(ops.len(), 1);
+    let mut later = failed(&[("503", 5_000, false)]);
+    later.run = RunId(first.run.0 + 1);
+    later.runs[0].run = later.run;
+    let mut ids = 20_000;
+    let mut new_id = || {
+        ids += 1;
+        ids
+    };
+    let cards = cards_for_incidents(
+        &campaign.board,
+        ANA,
+        &later,
+        &[],
+        &[],
+        &words(),
+        &mut new_id,
+    );
+    campaign.try_do(&algorithm(Some(ANA)), cards.ops).unwrap();
+    let ops = hypotheses_for(&campaign.board, ANA, &later, &cards.cards, &words(), new_id);
+    assert_eq!(ops.len(), 1);
 }
 
 #[test]

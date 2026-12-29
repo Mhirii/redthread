@@ -11,11 +11,13 @@ use super::{
 };
 use crate::{
     FailureCode, Figures, Incident, Limit, Measure, Millis, Phase, SampleOf, ScriptElement, Sign,
-    Signal, Skipped, TimeWindow, UserId,
+    Signal, Skipped, TimeWindow, Timeout, UserId,
 };
 
 /// The most of a name in a title, so that the rest of the sentence always fits.
 pub(super) const NAME_IN_TITLE: usize = 120;
+/// Percent by which two times can differ and still be one timeout.
+const SAME_TIME: u64 = 5;
 
 /// What the analysis says about a run, as far as its cards need it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -342,6 +344,46 @@ impl<'a> Script<'a> {
         }
     }
 
+    /// The time after which at least half of what failed first was given up, with the request that
+    /// did so most. A few requests that take as long as each other don't explain all the others.
+    pub(super) fn gave_up<'b>(&self, incident: &'b Incident) -> Option<&'b Timeout> {
+        let first = incident.codes.iter().filter(|it| !it.is_consequence);
+        let first: u64 = first.map(|it| it.failures).sum();
+        // Without codes, the results only have user actions.
+        let all = if first == 0 { incident.samples } else { first };
+        let counts = |it: &&Timeout| {
+            let mut signs = incident.signs.iter();
+            let fails =
+                signs.any(|sign| sign.of == it.of && Trouble::of(sign.measure) == Trouble::Fails);
+            fails && (first == 0 || !self.is_user_action(&it.of))
+        };
+        let timeouts: Vec<&Timeout> = incident.timeouts.iter().filter(counts).collect();
+        // The first of several, so that it is the same one every time.
+        let most = timeouts.iter().rev().max_by_key(|it| it.failures)?;
+        let same = timeouts
+            .iter()
+            .filter(|it| it.after.0.abs_diff(most.after.0) * 100 <= most.after.0 * SAME_TIME);
+        let same: u64 = same.map(|it| it.failures).sum();
+        (same > 0 && same * 2 >= all).then_some(most)
+    }
+
+    fn is_user_action(&self, of: &SampleOf) -> bool {
+        match of {
+            SampleOf::Element(id) => self.own.get(*id).is_some_and(|it| it.is_user_action),
+            SampleOf::Label(_) => false,
+        }
+    }
+
+    /// Whether an incident is about this request and nothing else.
+    pub(super) fn is_only_about(&self, incident: &Incident, of: &SampleOf) -> bool {
+        let subject = self.subject(of);
+        main_sign(incident).is_some_and(|main| main.of == *of)
+            && incident
+                .signs
+                .iter()
+                .all(|it| self.subject(&it.of) == subject)
+    }
+
     /// A user action says more in a title than one of its requests.
     fn title(&self, incident: &Incident, main: &Sign, words: &IncidentWords) -> String {
         let trouble = Trouble::of(main.measure);
@@ -404,8 +446,7 @@ impl<'a> Script<'a> {
                 .collect(),
             affected: names.map(|name| shorten(name, SHORT_TEXT_CHARS)).collect(),
             codes: codes(incident),
-            // The first one, because the signs are in the order of the script.
-            cut_off: incident.timeouts.first().map(|timeout| timeout.after),
+            cut_off: self.gave_up(incident).map(|timeout| timeout.after),
         }
     }
 

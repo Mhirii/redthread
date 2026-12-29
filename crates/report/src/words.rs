@@ -179,6 +179,7 @@ pub(crate) struct ResultWords {
     pub faster: String,
     pub too_few: String,
     pub left_out: String,
+    pub never_arrived: Counted,
     pub all_actions: String,
     pub all_requests: String,
     pub within: String,

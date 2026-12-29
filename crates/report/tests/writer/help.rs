@@ -327,6 +327,7 @@ pub fn result(from: i64, failures: u64) -> AnalysisResult {
             figures(RARE, UserAction, 12, 0, 2_000),
         ],
         own_failures: 0,
+        own_failures_decide: false,
         main: None,
         judged: None,
         elements: vec![

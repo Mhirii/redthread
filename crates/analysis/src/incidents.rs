@@ -1056,9 +1056,12 @@ impl Finder<'_> {
             let failures = self.failure_times.get(of)?.iter();
             let failures = failures.filter(|(at, ..)| buckets.contains(at));
             let failures = failures.map(|&(_, elapsed, failures)| (elapsed, failures));
-            let after = timeout(failures.collect())?;
-            let of = of.clone();
-            Some(Timeout { of, after })
+            let (after, failures) = timeout(failures.collect())?;
+            Some(Timeout {
+                of: of.clone(),
+                after,
+                failures,
+            })
         });
         timeouts.collect()
     }
@@ -1399,8 +1402,8 @@ fn failure_times(series: &Series) -> Vec<(usize, u64, u64)> {
 }
 
 /// The time after which most of these failures were given up. They come as milliseconds, and how
-/// many took that long.
-fn timeout(mut times: Vec<(u64, u64)>) -> Option<Millis> {
+/// many took that long. The answer also says how many were given up then.
+fn timeout(mut times: Vec<(u64, u64)>) -> Option<(Millis, u64)> {
     times.sort_unstable();
     let all: u64 = times.iter().map(|(_, failures)| failures).sum();
     times.retain(|(elapsed, _)| *elapsed >= TIMEOUT);
@@ -1422,7 +1425,8 @@ fn timeout(mut times: Vec<(u64, u64)>) -> Option<Millis> {
         return None;
     }
     let median = Percentile::new(MEDIAN).ok()?;
-    Some(Millis(nearest_rank(&times[same], most, median)))
+    let after = Millis(nearest_rank(&times[same], most, median));
+    Some((after, most))
 }
 
 /// To compare two of the same measure.

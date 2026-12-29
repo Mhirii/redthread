@@ -99,7 +99,11 @@ impl<'a> Writer<'a> {
     }
 
     fn section(&self, scenario: Option<String>, scope: &Scope, table: Option<Table>) -> Section {
-        let mut sentences = self.sentences(scope);
+        let mut sentences = Vec::new();
+        if scenario.is_none() {
+            sentences.extend(self.never_arrived());
+        }
+        sentences.extend(self.sentences(scope));
         if scenario.is_none() {
             sentences.extend(self.left_out());
         }
@@ -123,6 +127,15 @@ impl<'a> Writer<'a> {
 
     fn list(&self, names: &[String]) -> String {
         self.words.report.written.list.of(names, MOST_NAMES)
+    }
+
+    /// The failures of the load generator itself. The numbers still count them, so it is said first.
+    fn never_arrived(&self) -> Option<Sentence> {
+        let own = self.result.own_failures;
+        let line = &self.words.report.written.results.never_arrived;
+        let line = line.of(usize::try_from(own).unwrap_or(usize::MAX));
+        let text = fill(line, &[("count", &count(own))]);
+        (own > 0).then(|| Sentence::measured(About::kind("never_arrived"), text))
     }
 
     /// The time that a person took out of the numbers of this run.
