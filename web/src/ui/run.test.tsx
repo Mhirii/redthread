@@ -161,6 +161,7 @@ test("every reason for a refusal is a whole sentence", () => {
     { code: "not_a_log" },
     { code: "no_times" },
     { code: "no_numbers" },
+    { code: "too_many_series", limit: 50 },
     { code: "jmeter_results" },
     { code: "duplicate", of: "gone" },
   ];

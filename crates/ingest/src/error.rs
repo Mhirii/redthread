@@ -64,6 +64,8 @@ pub enum Error {
     NoTimes,
     #[error("no column holds numbers. Export the metrics with one column for each")]
     NoNumbers,
+    #[error("the file has more than {limit} series. Show fewer in the panel, and export it again")]
+    TooManySeries { limit: usize },
     #[error("these are the results of JMeter. Give the file a name that ends in .jtl")]
     JmeterResults,
 }

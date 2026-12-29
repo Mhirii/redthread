@@ -135,7 +135,8 @@ Found while checking how far the work is. None of this is planned or has to be d
 - **The time from the picture itself** (`web/src/board/newFile.ts`): it only comes from the name of the file or from a person.
 - **Text files as evidence** (`web/src/board/newFile.ts`): the real board takes pictures only.
 - **A cause without text** (`crates/report/src/findings.rs`): when neither the cause nor its symptom has a text or a measured value, the report says "No cause is confirmed yet", although its summary names the cause.
-- **Metrics** (`web/src/ui/MetricsBox.tsx`): choosing which curves show, units, one cursor for all charts, metrics with one row for each value, and queries on them.
+- **Metrics** (`web/src/ui/MetricsBox.tsx`): choosing which curves show, units, one cursor for all charts, and queries on them.
+- **Metrics from other tools** (`crates/ingest/src/metrics/`): from Dynatrace, values such as `< 0.001mCores`, which are left out. From Grafana, times with AM and PM, currencies, and bits or other units that change from row to row, whose values are left out.
 - **A curve on a card about several runs** (`web/src/board/adding.ts`): the list has the curves of the first run only, also when the time comes from another one. Only an agent makes such cards.
 - **A curve on a card** (`web/src/board/`): two curves in one drawing, a line for a limit, and choosing its time by hand.
 - **Pictures nobody uses** (`crates/storage/src/files.rs`): one whose card was never saved, or was removed, stays until its project is deleted.
