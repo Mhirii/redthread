@@ -56,6 +56,13 @@ export const workspacesQuery = queryOptions({ queryKey: ["workspaces"], queryFn:
 
 export const projectsQuery = queryOptions({ queryKey: ["projects"], queryFn: api.projects });
 
+/** For editors only. */
+export const releasesQuery = (project: string) =>
+  queryOptions({
+    queryKey: ["projects", project, "releases"],
+    queryFn: async () => api.releases(project),
+  });
+
 export const projectQuery = (id: string) =>
   queryOptions({ queryKey: ["projects", id], queryFn: async () => api.project(id) });
 

@@ -20,37 +20,37 @@ use crate::{Error, Run};
 
 /// Names from the thread group down, and which one of those with the same names. An ID changes with
 /// every edit of the script.
-type Path = (Vec<String>, usize);
+pub(crate) type Path = (Vec<String>, usize);
 
 /// What two runs are compared by. It is stored, and one that can't be read any more counts as none.
 #[derive(Serialize, Deserialize)]
 pub struct Summary {
-    phases: Vec<Phase>,
+    pub(crate) phases: Vec<Phase>,
     /// In the order of the script.
-    elements: Vec<(Path, Element)>,
+    pub(crate) elements: Vec<(Path, Element)>,
 }
 
 #[derive(Serialize, Deserialize)]
-struct Element {
-    id: ElementId,
-    kind: SampleKind,
+pub(crate) struct Element {
+    pub id: ElementId,
+    pub kind: SampleKind,
     /// One for each phase, without the time that is left out.
-    parts: Vec<Part>,
+    pub parts: Vec<Part>,
     /// The same with all of the run, which incidents go by.
-    everything: Vec<Part>,
+    pub everything: Vec<Part>,
     /// How far its median moves on its own, as a share of the lowest one.
     #[serde(default)]
-    alone: Option<f64>,
+    pub alone: Option<f64>,
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
-struct Part {
-    samples: u64,
+pub(crate) struct Part {
+    pub samples: u64,
     /// Without those that go back to another failure.
-    failures: u64,
-    worked: u64,
+    pub failures: u64,
+    pub worked: u64,
     /// Of the samples that worked, in milliseconds.
-    median: f64,
+    pub median: f64,
 }
 
 impl Run {

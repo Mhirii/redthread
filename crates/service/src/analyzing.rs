@@ -57,10 +57,10 @@ struct Findings {
 
 /// What the other runs of the campaign are compared with when this one is the baseline.
 #[derive(Serialize, Deserialize)]
-struct Reference {
+pub(crate) struct Reference {
     /// The objects of its scripts in S3. Files of one project with the same content share theirs.
-    scripts: Vec<String>,
-    summary: Summary,
+    pub scripts: Vec<String>,
+    pub summary: Summary,
 }
 
 impl Reference {

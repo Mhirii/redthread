@@ -574,7 +574,48 @@ impl Store {
     }
 }
 
+/// A run with results, for the history of its project.
+pub struct PastRunRow {
+    pub id: RunId,
+    pub campaign: CampaignId,
+    pub campaign_name: String,
+    pub number: i32,
+    pub name: Option<String>,
+    /// `None` while it is analyzed, and when it couldn't be.
+    pub summary: Option<JsonValue>,
+}
+
 impl Store {
+    /// The newest runs of a project that have results, with what they are compared by.
+    pub async fn past_runs(&self, project: ProjectId, most: i64) -> Result<Vec<PastRunRow>> {
+        type Row = (Uuid, Uuid, String, i32, Option<String>, Option<JsonValue>);
+        let rows: Vec<Row> = sqlx::query_as(
+            "SELECT runs.id, campaigns.id, campaigns.name, runs.number, runs.name,
+                 CASE WHEN analyses.state = 'read' THEN analyses.summary END
+             FROM runs
+             JOIN campaigns ON campaigns.id = runs.campaign_id
+             JOIN analyses ON analyses.run_id = runs.id
+             WHERE campaigns.project_id = $1 AND analyses.state <> 'refused'
+             ORDER BY runs.created_at DESC LIMIT $2",
+        )
+        .bind(Uuid::from_u128(project.0))
+        .bind(most)
+        .fetch_all(&self.pool)
+        .await?;
+        let rows = rows.into_iter();
+        let rows = rows.map(
+            |(id, campaign, campaign_name, number, name, summary)| PastRunRow {
+                id: RunId(id.as_u128()),
+                campaign: CampaignId(campaign.as_u128()),
+                campaign_name,
+                number,
+                name,
+                summary,
+            },
+        );
+        Ok(rows.collect())
+    }
+
     /// Where the rows of the last result are. `None` when the run has none.
     pub async fn stored_rows(&self, run: RunId) -> Result<Option<AnalysisKeys>> {
         let row: Option<(String, String)> = sqlx::query_as(

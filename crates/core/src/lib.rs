@@ -7,6 +7,7 @@ mod campaign;
 mod dependency;
 mod file;
 mod reading;
+mod releases;
 mod script;
 mod script_results;
 mod theme;
@@ -38,6 +39,7 @@ pub use reading::{
     MetricsReport, MissingColumn, Packing, ReadOutcome, ReadSettings, ReadingState, Refusal,
     RowTime, TimeFormat,
 };
+pub use releases::{NearlyAllSlower, Release, ReleaseLine, ReleaseRun, Releases, SlowerByStep};
 pub use script::{
     Assertion, Check, CheckedResults, Comparison, ElementKind, Expected, GroupLoad, LoadShape,
     Loops, OnError, Order, QueryLanguage, ResponsePart, ScriptElement, Setting, Stage,

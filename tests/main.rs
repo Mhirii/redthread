@@ -18,6 +18,7 @@ mod obliterating;
 mod projects;
 mod reading;
 mod reconciling;
+mod releases;
 mod reports;
 mod requests;
 mod roles;

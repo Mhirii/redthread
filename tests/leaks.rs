@@ -179,6 +179,7 @@ impl Hidden {
                 "/api/workspaces/{id}" | "/api/workspaces/{id}/projects" => vec![&workspace],
                 "/api/projects/{id}"
                 | "/api/projects/{id}/campaigns"
+                | "/api/projects/{id}/releases"
                 | "/api/projects/{id}/contents"
                 | "/api/projects/{id}/obliteration" => vec![&project],
                 "/api/campaigns/{id}"

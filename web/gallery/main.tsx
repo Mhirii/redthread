@@ -40,6 +40,7 @@ import { Asking, Reconciling, Reviewing, SayingWhy, Suggested } from "./suggesti
 import { Adding, Bar, Cards, Problems, Said, SmallParts, Threads, Ways } from "./board";
 import { Slides, Ticking } from "./client";
 import { Deleting } from "./deletion";
+import { ReleaseAfterRelease } from "./releases";
 import { ManyCards, Paragraphs, Picking, ReportFiles } from "./report";
 import { Charts, ComparedRuns, Putting, Results, Slas, Trusting } from "./results";
 import { FileRows, Guesses, Logs, Scripts } from "./run";
@@ -430,6 +431,11 @@ function Gallery() {
       <Part name="Runs beside each other">
         <RouterContextProvider router={router}>
           <ComparedRuns />
+        </RouterContextProvider>
+      </Part>
+      <Part name="Releases">
+        <RouterContextProvider router={router}>
+          <ReleaseAfterRelease />
         </RouterContextProvider>
       </Part>
       <Part name="RunResults">

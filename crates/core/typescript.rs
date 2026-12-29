@@ -10,8 +10,8 @@ use ts_rs::{Config, TS, TypeVisitor};
 
 use crate::{
     AgentRequest, AnalysisResult, Board, CausePair, Changes, HistoryEntry, Message, MovedEdges, Op,
-    OpRecord, Proposal, ReadOutcome, ReadSettings, ReconcileFact, ScriptRefusal, ScriptResults,
-    Slas,
+    OpRecord, Proposal, ReadOutcome, ReadSettings, ReconcileFact, Releases, ScriptRefusal,
+    ScriptResults, Slas,
 };
 
 /// The first line ts-rs writes, which tells its files from the others in the folder.
@@ -75,6 +75,7 @@ fn analysis(files: &mut Files) {
     files.visit::<Slas>();
     files.visit::<AnalysisResult>();
     files.visit::<MovedEdges>();
+    files.visit::<Releases>();
 }
 
 #[test]

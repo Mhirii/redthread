@@ -16,6 +16,7 @@ mod mcp;
 mod observe;
 mod origin;
 mod phases;
+mod releases;
 mod reports;
 mod requests;
 mod routes;
