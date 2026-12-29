@@ -58,16 +58,19 @@ export function namingOf({ signs, signal }: Incident, { elements }: AnalysisResu
   return { main, trouble, subject: subjectOf(main.of, elements), others: subjects.size - 1 };
 }
 
+type Window = Incident["window"];
+const isSame = (one: Window, other: Window) => one.start === other.start && one.end === other.end;
+
 /** The number on its card: a broken limit about the same thing goes before the main sign. */
-function shownOf({ signs }: Incident, main: Sign): Sign {
-  const broken = signs.find(
+function shownOf({ signs, window }: Incident, main: Sign): Sign {
+  // The value of the whole test doesn't belong to a shorter time.
+  const isLonger = (sign: Sign) => sign.whole_test && !isSame(sign.window, window);
+  const same = signs.filter(
     (sign) =>
-      typeof sign.measure !== "string" &&
-      "limit" in sign.measure &&
-      keyOf(sign.of) === keyOf(main.of) &&
-      troubleOf(sign) === troubleOf(main),
+      keyOf(sign.of) === keyOf(main.of) && troubleOf(sign) === troubleOf(main) && !isLonger(sign),
   );
-  return broken ?? main;
+  const broken = same.find(({ measure }) => typeof measure !== "string" && "limit" in measure);
+  return broken ?? (isLonger(main) ? same[0] : null) ?? main;
 }
 
 function measureOf({ measure, normal }: Sign): string {
@@ -116,7 +119,7 @@ function detailOf(incident: Incident, main: Sign, result: AnalysisResult): strin
   const { window, codes, began } = incident;
   const where = incident.phases.map((at) => phases[at] ?? "").join(", ");
   const when =
-    main.whole_test && main.window.start === window.start && main.window.end === window.end
+    main.whole_test && isSame(main.window, window)
       ? words.wholeTest
       : fill(words.when, { start: hour(window.start), end: hour(window.end), phases: where });
   const first = began ?? codes.find(({ is_consequence: later, code }) => !later && code !== "");

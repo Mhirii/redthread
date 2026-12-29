@@ -26,7 +26,11 @@ pub fn stats(facts: &Facts, words: &Words) -> Vec<Stat> {
         let (broken, checked) = (judged.names.len().to_string(), judged.checked.to_string());
         all.push(Stat {
             value: fill(&lines.part, &[("part", &broken), ("all", &checked)]),
-            name: lines.over.clone(),
+            name: if judged.tests > 1 {
+                lines.over_in_some.clone()
+            } else {
+                lines.over.clone()
+            },
         });
     }
     if let Some(furthest) = judged.furthest {

@@ -117,8 +117,22 @@ fn a_limit_broken_during_the_whole_test_has_no_time() {
         }
     }
     let text = file(&desk.sight(Client, &CHAIN), &runs, Some(&limits()), Client);
-    let line = "During the whole test, the error rate of POST /api/session reached 40%.";
+    let line = "Over the whole test, the error rate of POST /api/session was 40%.";
     assert!(text.contains(line), "{text}");
+    // It doesn't belong to a shorter time.
+    for run in &mut runs {
+        let judged = run.result.judged.as_mut().unwrap();
+        for incident in &mut judged.detected.incidents {
+            for sign in &mut incident.signs {
+                if matches!(sign.measure, Measure::Limit(_)) {
+                    sign.window = window(0, 24 * 60 + 13);
+                    sign.worst = share(170_000);
+                }
+            }
+        }
+    }
+    let text = file(&desk.sight(Client, &CHAIN), &runs, Some(&limits()), Client);
+    assert!(!text.contains("17%"), "{text}");
 }
 
 #[test]
@@ -244,7 +258,8 @@ fn the_summary_says_how_each_run_went_and_what_changed() {
 fn both_reports_say_first_what_never_reached_the_server() {
     let desk = Desk::default();
     let mut runs = runs(true);
-    let line = "1,200 failed requests never reached the server";
+    let line =
+        "1,200 failed requests never reached the server, or not with everything they needed,";
     for version in [Internal, Client] {
         let of = |runs: &[_]| file(&desk.sight(version, &[]), runs, Some(&limits()), version);
         assert!(!of(&runs).contains("never reached"));
@@ -400,6 +415,8 @@ fn each_scenario_has_its_own_table_and_sentences() {
     let text = file(&desk.sight(Internal, &[]), &runs, Some(&limits()), Internal);
     assert!(text.contains("| Shoppers | 2 | 75.0% |"));
     let run = part(&text, "### Load test");
+    let failed = "23.08% of requests and 0.06% of user actions failed.";
+    assert!(part(&text, "## Summary").contains(failed), "{text}");
     // The totals are never the sum of the rows, which count some samples twice.
     in_order(
         run,

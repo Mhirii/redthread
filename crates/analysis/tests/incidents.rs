@@ -1203,6 +1203,21 @@ async fn a_limit_broken_in_nearly_all_of_the_test_is_so_from_start_to_end() {
         let (start, end) = seconds(incident.window);
         assert!(start == 0 && end >= 3_590, "{start} {end}");
     }
+    // More of it in the middle, and its value is that of the whole run, as in the tables.
+    let busy = results(1, 3_600, 60, |_, _, second| {
+        let is_busy = (1_200..2_400).contains(&second);
+        (if is_busy { 1_000 } else { 400 }, true)
+    });
+    let found_busy = found(script(1).as_bytes(), busy.as_bytes(), slas).await;
+    let signs = found_busy.incidents.iter().flat_map(|one| &one.signs);
+    let whole: Vec<Amount> = signs
+        .filter(|one| one.whole_test)
+        .map(|one| one.worst)
+        .collect();
+    let all = Amount::Time {
+        millis: Millis(600),
+    };
+    assert_eq!(whole, [all]);
     // What is fine for the first minutes breaks at a time. With few users, nobody sees it at first.
     let whole = async |results: String| {
         let found = found(script(1).as_bytes(), results.as_bytes(), slas).await;

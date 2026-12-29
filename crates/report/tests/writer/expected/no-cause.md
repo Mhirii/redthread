@@ -6,7 +6,7 @@ Performance tests of Web shop.
 
 We ran 2 tests between 3 March 2026 and 4 March 2026.
 
-2 of 2 checked actions broke an agreed limit: Login and Pay.
+2 of 2 checked actions broke an agreed limit in at least one test: Login and Pay.
 
 Pay was furthest over: the error rate was 27.27%, and 1% is allowed.
 
@@ -34,7 +34,7 @@ Averages and percentiles are exact, over every sample. They come from version 5 
 
 Limits met.
 
-| Action | Failed (%) | Requests | Average (s) | p90 (s) | p95 (s) | p99 (s) |
+| Action | Failed (%) | Times run | Average (s) | p90 (s) | p95 (s) | p99 (s) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Login | 0.0 | 1,500 | 0.90 | 1.62 | 1.98 | – |
 | Pay | 0.0 | 1,100 | 1.10 | 1.98 | 2.42 | – |
@@ -56,7 +56,7 @@ Compared with Run 1, Login was 20% faster.
 
 Delete the account had too few samples to judge.
 
-| Action | Failed (%) | Requests | Average (s) | p90 (s) | p95 (s) | p99 (s) |
+| Action | Failed (%) | Times run | Average (s) | p90 (s) | p95 (s) | p99 (s) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Login | **20.0** | 1,500 | 0.90 | 1.62 | 1.98 | – |
 | Pay | **27.3** | 1,100 | 1.10 | 1.98 | 2.42 | – |

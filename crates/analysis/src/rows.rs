@@ -105,6 +105,21 @@ impl<'a, W: Write + Send> RunWriter<'a, W> {
     }
 }
 
+/// As JMeter writes it when the request itself had no port.
+const NO_PORTS: &str = "Non HTTP response code: java.net.BindException";
+
+/// A page that came, but a part of it could not be asked for: the load generator had no ports left. The
+/// code is that of the page, and only the message says it.
+fn code<'a>(row: &Row<'a>) -> Option<&'a str> {
+    let code = row.code.filter(|code| !code.is_empty())?;
+    let has_come = code.starts_with(['2', '3']);
+    let says = |text: Option<&str>| text.is_some_and(|text| text.contains("BindException"));
+    if !row.success && has_come && (says(row.message) || says(row.failure)) {
+        return Some(NO_PORTS);
+    }
+    Some(code)
+}
+
 /// What a failure says about itself. The server's own words say little about an answer that came, so
 /// there the assertion comes first.
 fn message<'a>(row: &Row<'a>) -> Option<&'a str> {
@@ -152,7 +167,7 @@ impl<W: Write + Send> File<'_, '_, W> {
             elapsed: row.elapsed,
             pauses: row.idle,
             label: self.label(row.label),
-            code: (row.code.filter(|code| !code.is_empty())).map(|code| self.text(code)),
+            code: code(row).map(|code| self.text(code)),
             message: message(row).map(|message| self.label(message)),
             success: row.success,
             thread,

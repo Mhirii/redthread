@@ -61,6 +61,8 @@ pub(crate) struct Broken {
 
 /// What the limits come to, over all runs.
 pub(crate) struct Judged {
+    /// The tests that could be judged.
+    pub tests: usize,
     /// How many requests and user actions have one.
     pub checked: usize,
     /// Those that broke one.
@@ -90,11 +92,13 @@ pub(crate) fn judged(facts: &Facts, words: &Words) -> Judged {
     let mut checked: BTreeSet<String> = BTreeSet::new();
     let mut names: Vec<String> = Vec::new();
     let mut furthest: Option<Broken> = None;
+    let mut tests = 0;
     for run in facts.runs.iter().filter(|it| !it.is_spoiled()) {
         let Some(judged) = &run.result.judged else {
             continue;
         };
         let known = Names::of(&run.result);
+        let mut is_judged = false;
         for verdict in &judged.verdicts.verdicts {
             let of = SampleOf::Element(verdict.element);
             let Some(name) = known.clear(&of, &written.results.within) else {
@@ -104,6 +108,7 @@ pub(crate) fn judged(facts: &Facts, words: &Words) -> Judged {
             if outcome == Outcome::TooFew {
                 continue;
             }
+            is_judged = true;
             checked.insert(name.clone());
             if outcome != Outcome::Broken {
                 continue;
@@ -119,8 +124,10 @@ pub(crate) fn judged(facts: &Facts, words: &Words) -> Judged {
                 furthest = Some(Broken { name, verdict });
             }
         }
+        tests += usize::from(is_judged);
     }
     Judged {
+        tests,
         checked: checked.len(),
         names,
         furthest,
@@ -131,6 +138,7 @@ fn verdict(facts: &Facts, words: &Words) -> Vec<Sentence> {
     let written = &words.report.written;
     let lines = &written.summary;
     let Judged {
+        tests,
         checked: all,
         names,
         furthest,
@@ -159,8 +167,14 @@ fn verdict(facts: &Facts, words: &Words) -> Vec<Sentence> {
         ("value", &value),
         ("limit", &most),
     ];
+    // Not that all of it broke in each of them.
+    let broke = if tests > 1 {
+        &lines.broke_in_some
+    } else {
+        &lines.broke
+    };
     vec![
-        Sentence::measured(About::kind("limits"), fill(lines.broke.of(all), &values)),
+        Sentence::measured(About::kind("limits"), fill(broke.of(all), &values)),
         Sentence::measured(About::kind("furthest"), fill(&lines.furthest, &furthest)),
     ]
 }

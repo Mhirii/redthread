@@ -875,7 +875,7 @@
     "ownFailures": {
       "one": "{count} failure comes from the load generator itself",
       "many": "{count} failures come from the load generator itself",
-      "why": "It had no ports or no memory left, so these requests never reached the server. The figures below still count them."
+      "why": "It had no ports or no memory left, so these requests never reached the server, or not with everything they needed. The figures below still count them."
     },
     "state": {
       "working": "The run is being analyzed. Its numbers show up here by themselves.",
@@ -971,6 +971,7 @@
       "stats": {
         "part": "{part} of {all}",
         "over": "actions over a limit",
+        "overInSome": "actions over a limit in at least one test",
         "furthest": "{metric} of {action}, {limit} is allowed",
         "failed": "of requests failed in {run}",
         "users": "users at the same time, at most",
@@ -992,6 +993,10 @@
         "broke": {
           "one": "{broken} of {count} checked action broke an agreed limit: {names}.",
           "many": "{broken} of {count} checked actions broke an agreed limit: {names}."
+        },
+        "brokeInSome": {
+          "one": "{broken} of {count} checked action broke an agreed limit in at least one test: {names}.",
+          "many": "{broken} of {count} checked actions broke an agreed limit in at least one test: {names}."
         },
         "furthest": "{action} was furthest over: {metric} was {value}, and {limit} is allowed.",
         "causes": {
@@ -1019,6 +1024,7 @@
           "many": "{broken} of {count} checked requests went over a limit"
         },
         "failed": "{failed} of requests failed",
+        "failedBoth": "{failed} of requests and {actions} of user actions failed",
         "verdict": {
           "loadGenerator": "can't be judged, because the load generator itself had problems",
           "noLimits": "no verdict, because no limits were set",
@@ -1066,7 +1072,7 @@
       },
       "results": {
         "when": "From {start} to {end}",
-        "wholeTest": "During the whole test",
+        "wholeTest": "Over the whole test, {metric} of {request} was {value}.",
         "reached": "{when}, {metric} of {request} reached {value}.",
         "fell": "{when}, {metric} of {request} fell to {value}.",
         "allowed": "{limit} is allowed.",
@@ -1090,8 +1096,8 @@
         "tooFew": "{action} had too few samples to judge.",
         "leftOut": "The time from {start} to {end} is not included in these numbers.",
         "neverArrived": {
-          "one": "{count} failed request never reached the server, because the load generator had no ports or no memory left. The numbers still count it.",
-          "many": "{count} failed requests never reached the server, because the load generator had no ports or no memory left. The numbers still count them."
+          "one": "{count} failed request never reached the server, or not with everything it needed, because the load generator had no ports or no memory left. The numbers still count it.",
+          "many": "{count} failed requests never reached the server, or not with everything they needed, because the load generator had no ports or no memory left. The numbers still count them."
         },
         "allActions": "All user actions",
         "allRequests": "All requests",
@@ -1140,10 +1146,7 @@
     "slides": {
       "next": "{title} ({number})",
       "scenario": "{run}: {scenario}",
-      "more": {
-        "one": "{count} more row is in the Markdown file.",
-        "many": "{count} more rows are in the Markdown file."
-      },
+      "rows": "{shown} of {count} rows are shown, those over a limit first.",
       "users": "Users",
       "average": "Average response time (s)",
       "chart": "Users and average response time of {run}",
@@ -1493,6 +1496,7 @@
       "columns": {
         "failed": "Failed (%)",
         "hits": "Requests",
+        "times": "Times run",
         "average": "Average (s)",
         "p90": "p90 (s)",
         "p95": "p95 (s)",

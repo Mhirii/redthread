@@ -765,7 +765,7 @@
   /* Detective: the board is wood, and each kind of card is its own piece of paper. */
   [data-theme="detective"] {
     & .problem {
-      outline: calc(max(1, var(--pixel)) * 1.5px) dashed var(--border-group);
+      outline: calc(max(1, var(--pixel)) * 1.5px) solid var(--border-group);
       background-color: transparent;
     }
     & .problem-edit {

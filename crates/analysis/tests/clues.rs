@@ -600,6 +600,19 @@ async fn failures_of_the_load_generator_decide_only_when_nothing_else_breaks_a_l
     let errors = "default: { error_rate: 0.01 }";
     assert_eq!(decide(own, errors).await, (50, true));
     assert_eq!(decide(both, errors).await, (50, false));
+    // A page that came without a part of it, for want of a port. The server's own words don't count.
+    let said = async |code: &str| {
+        let (script, rows) = loops([0, 0, 0], both);
+        let bind = "Non HTTP response message: java.net.BindException";
+        let rows = rows
+            .replace("responseCode,", "responseCode,responseMessage,")
+            .replace(&format!(",{BIND},"), &format!(",{code},{bind},"))
+            .replace(",500,Users", ",500,Error,Users")
+            .replace(",200,Users", ",200,OK,Users");
+        let result = result_of(script.as_bytes(), &[rows.as_bytes()], None, &[]).await;
+        result.own_failures
+    };
+    assert_eq!((said("200").await, said("500").await), (50, 0));
     // The slow ones aren't those that never left.
     let slow = "default: { avg_ms: 50, error_rate: 0.01 }";
     assert_eq!(decide(own, slow).await, (50, false));

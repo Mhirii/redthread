@@ -79,7 +79,7 @@ input.toggle.toggle{appearance:none;position:relative;display:block;flex:none;wi
 .board{position:relative;background:var(--surface-board);color:var(--on-board)}
 [data-theme=casebook] .board{background-image:radial-gradient(var(--board-dot) 1px,transparent 1.3px);background-size:24px 24px}
 [data-theme=detective] .board{background:radial-gradient(ellipse at 45% 35%,var(--board-light),var(--surface-board) 75%)}
-.problem{position:relative;border-radius:var(--radius-l);background:color-mix(in srgb,var(--on-board) 5%,transparent);color:var(--on-board);padding:var(--space-20) var(--space-32) var(--space-32)}[data-theme=detective] .problem{background:none;outline:1.5px dashed var(--border-group)}.problem.is-target{outline:3px solid var(--focus-on-board)}
+.problem{position:relative;border-radius:var(--radius-l);background:color-mix(in srgb,var(--on-board) 5%,transparent);color:var(--on-board);padding:var(--space-20) var(--space-32) var(--space-32)}[data-theme=detective] .problem{background:none;outline:1.5px solid var(--border-group)}.problem.is-target{outline:3px solid var(--focus-on-board)}
 .landing{border:2.5px dashed var(--focus-on-board);border-radius:var(--radius-m);background:color-mix(in srgb,var(--focus-on-board) 12%,transparent)}
 .link-dot{position:absolute;right:-11px;top:50%;width:22px;height:22px;margin-top:-11px;border:3px solid var(--surface-board);border-radius:var(--radius-full);background:var(--focus-on-board);cursor:crosshair}
 .tag{position:absolute;top:-13px;right:12px;padding:var(--space-2) var(--space-8);border-radius:var(--radius-full);background:var(--tone,var(--on-board));color:var(--on-tag);font:600 var(--text-sm)/var(--lead-sm) var(--font-ui);box-shadow:var(--shadow-card);z-index:5}

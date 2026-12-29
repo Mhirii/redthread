@@ -57,7 +57,7 @@ How each part looks and behaves is under "Report" in [HANDOFF.md](../design/HAND
 - The client's version doesn't name a request inside a user action, unless it has a limit of its own. It names the user action when that had the same trouble, and otherwise says "Submit order (one of its requests)".
 - It also leaves out slow moments that ended, broke no limit and stayed at half of the lowest limit or below.
 - The share of users of a scenario is what the script says. Without that, it is measured, from the most users of each at one time. Without either, the column isn't there. With several runs, all shares are those of the newest, because those of different runs don't add up.
-- Failures of the load generator itself come first in the results of their run, in both versions and in the same words: how many, and that they never reached the server.
+- Failures of the load generator itself come first in the results of their run, in both versions and in the same words: how many, and that they never reached the server, or not with everything they needed.
 - Time left out of the numbers is shaded, and the report says so. Only time that a confirmed card marks as invalid can be left out, never ramp-up. It is left out in whole buckets of 10 s, and cut where it reaches into the ramp-up. This is the only exception to "Nothing is excluded" in [pipeline.md](pipeline.md).
 
 **Text**
@@ -100,7 +100,8 @@ Exports always use the team's own style, whatever theme someone uses. The format
 - **Times** in a file are in the timezone of the stored report, or else of whoever downloads it. The file names it once.
 - A run without current results is left out, and the app says so before the download.
 - **The slides:** title, summary, "How we tested", then for each run its chart, its sentences and the table of the whole run, one for each scenario, for each finding and for each recommendation. There is no preview. The summary has up to three big numbers, but not when its stored sentences are older or a person's, because the two could disagree.
-- **Nothing gets smaller or is cut off.** What doesn't fit goes to a second slide, "(2)". A table has at most 10 rows, those over a limit first, and says how many more the Markdown file has.
+- **Nothing gets smaller or is cut off.** What doesn't fit goes to a second slide, "(2)". A table has at most 10 rows, those over a limit first, and says how many of how many rows are shown.
+- **What is counted has its own name.** A table with user actions only says "Times run", one with requests says "Requests". With more than one judged test, what broke a limit did so "in at least one test".
 - **The chart** is a real one that can be restyled: users on the left, average response time on the right, over the time of day. It has at most 300 points, each with the most users and the average over all its samples. Time that is left out is a gap. Its numbers can't be edited in PowerPoint.
 - **A finding shows** the first screenshot among the evidence of its cards, or else the chart of the run of its first symptom, with the time it began. A client always gets the chart, because the board never tells them which file is behind a piece of evidence.
 - The file is written by `crates/report/src/slides/`. Its colours and typeface are only in `parts/theme.xml` there.
