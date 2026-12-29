@@ -154,7 +154,6 @@ Found while checking how far the work is. None of this is planned or has to be d
 - With many logins, "AI agents" and "Password" stand far down on the page "You". The list could show only the newest logins.
 - The red curve of "The whole test" counts failed user actions, so a request outside of them is missing there. All failed requests over time would need another number in the result.
 - `scripts/replicas.mjs` fails by chance at "a page moved to the other server" when both pages open on the server that stays. It should stop the server that a page is on.
-- **The chart of the whole test** (`web/src/ui/PhasesBox.tsx`): the name of a short problem beside its bar instead of before it, and the label of the limit, which the handle of the last edge can cover.
 - **What failed because of a problem** (`web/src/ui/incident.ts`, `crates/report/src/results.rs`): the run page counts user actions and requests, the report only requests.
 - **Failures of JMeter itself** (`web/src/ui/incident.ts`): the code and the message repeat "Non HTTP response", and the name of the exception would be enough.
 - **The small charts of the report** can end with a jump, because the last seconds have few requests.
