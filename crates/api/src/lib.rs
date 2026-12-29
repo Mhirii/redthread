@@ -22,6 +22,7 @@ mod requests;
 mod routes;
 mod search;
 mod text;
+mod to_fetch;
 mod tokens;
 
 use std::net::{IpAddr, SocketAddr};

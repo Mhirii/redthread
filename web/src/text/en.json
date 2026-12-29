@@ -334,6 +334,37 @@
     }
   },
   "runs": {
+    "toFetch": {
+      "title": "To fetch: {count}",
+      "label": "Data to fetch",
+      "intro": "This data would help to find out why. The times are in {zone}.",
+      "what": {
+        "server_metrics": "Metrics of the servers",
+        "load_generator_log": "jmeter.log of the load generator"
+      },
+      "time": "{from} to {to}",
+      "inZone": "{time} ({zone})",
+      "compare": "To compare: {time}, {run}",
+      "why": {
+        "hypothesis": "Is \"{title}\" true?",
+        "suggested": "Is \"{title}\" true?",
+        "question": "Nobody has answered this yet.",
+        "no_cause_yet": "\"{title}\" has no possible cause yet.",
+        "load_generator": "Without it, nobody knows whether the load generator had problems."
+      },
+      "here": "Added already: {files}",
+      "more": "Show {count} more",
+      "copyAll": "Copy the list",
+      "copied": "Copied. Send it to whoever has the data.",
+      "notCopied": "Your browser only copies over HTTPS. Mark the list and copy it by hand.",
+      "copy": {
+        "title": "Data we need to find out what went wrong in the performance test \"{campaign}\":",
+        "run": "Test: {run}",
+        "time": "Time: {time}",
+        "compare": "To compare: {time}",
+        "why": "Why: {why}"
+      }
+    },
     "tab": "{name} – Redthread",
     "title": "Runs",
     "loading": "Lining up the runs.",

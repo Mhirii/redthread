@@ -74,6 +74,7 @@ pub use script_gaps::ScriptAnswer;
 pub use searching::{Found, FoundCard, FoundFile};
 pub use sessions::Session;
 pub use suggesting::Refusal;
+pub use to_fetch::DataToFetch;
 pub use token::{ACCESS_LIFETIME, JwtKey, REFRESH_LIFETIME, ShortKey};
 pub use tokens::{CreatedToken, Token};
 pub use workspaces::Workspace;

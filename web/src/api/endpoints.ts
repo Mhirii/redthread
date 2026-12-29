@@ -29,6 +29,7 @@ import type { ReadSla } from "../generated/ReadSla";
 import type { ReportChoices } from "../generated/ReportChoices";
 import type { ReportPage } from "../generated/ReportPage";
 import type { Run } from "../generated/Run";
+import type { DataToFetch } from "../generated/DataToFetch";
 import type { RunAnalysis } from "../generated/RunAnalysis";
 import type { RunFile } from "../generated/RunFile";
 import type { RunWithFiles } from "../generated/RunWithFiles";
@@ -128,6 +129,9 @@ export function createApi(client: Client) {
       read<Campaign[]>(await client("GET", `/api/projects/${of(project)}/campaigns`)),
     releases: async (project: string) =>
       read<Releases>(await client("GET", `/api/projects/${of(project)}/releases`)),
+    /** For editors only. */
+    toFetch: async (campaign: string) =>
+      read<DataToFetch>(await client("GET", `/api/campaigns/${of(campaign)}/to-fetch`)),
     campaign: async (id: string) => read<Campaign>(await client("GET", `/api/campaigns/${of(id)}`)),
     createCampaign: async (project: string, name: string) =>
       read<Campaign>(await client("POST", `/api/projects/${of(project)}/campaigns`, { name })),

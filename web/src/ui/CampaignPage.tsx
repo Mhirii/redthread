@@ -32,6 +32,7 @@ import { RowLink } from "./RowLink";
 import { DropHere } from "./RunFiles";
 import { aboutRun, runName } from "./runName";
 import { type ComparedRun, RunsTable, Said } from "./RunsTable";
+import { ToFetch } from "./ToFetch";
 import { comparedRuns, isWaitingForScript, type Verdict, verdictOf } from "./compareRuns";
 
 const words = text.runs;
@@ -148,6 +149,9 @@ export function CampaignPage({
           </div>
         ) : null}
         {!isAsking && columns.length > 0 ? <RunsTable runs={columns} /> : null}
+        {!isAsking && !isEmpty && project.data.role !== "view" ? (
+          <ToFetch campaign={id} name={name} runs={runs.data} withResults={columns.length} />
+        ) : null}
         {!isAsking && listed.length > 0 ? (
           <section aria-labelledby="others" className={`flex flex-col gap-4 ${boxLook}`}>
             <h2 id="others" className="title text-xl">
