@@ -11,8 +11,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::incidents::{attributed, share, time};
 use crate::left_out::is_left_out;
-use crate::limits::{COMPARED_SAMPLES, MEDIAN, MORE_ERRORS, WORSE, WORSE_TIMES};
-use crate::series::{Bucket, Grid, Series, Times};
+use crate::limits::{
+    COMPARED_SAMPLES, MEDIAN, MORE_ERRORS, NOISE_LEVEL, NOISE_PARTS, NOISE_SAMPLES, WORSE,
+    WORSE_TIMES,
+};
+use crate::series::{Bucket, Grid, Series, Times, is_level};
 use crate::{Error, Run};
 
 /// Names from the thread group down, and which one of those with the same names. An ID changes with
@@ -35,6 +38,9 @@ struct Element {
     parts: Vec<Part>,
     /// The same with all of the run, which incidents go by.
     everything: Vec<Part>,
+    /// How far its median moves on its own, as a share of the lowest one.
+    #[serde(default)]
+    alone: Option<f64>,
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
@@ -61,6 +67,7 @@ impl Run {
         if let (Some(span), Some(median)) = (self.span(), median) {
             let grid = Grid::new(span, phases);
             let attributed = attributed(&grid, cascades, |_| true);
+            let level = longest_level(&grid, phases, left_out);
             let each = |series: Series| {
                 let SampleOf::Element(id) = series.of else {
                     return;
@@ -94,6 +101,7 @@ impl Run {
                         parts(left_out)
                     },
                     everything,
+                    alone: moved_alone(&series, &level, median),
                 };
                 found.insert(id, element);
             };
@@ -137,10 +145,14 @@ impl Summary {
             let mut found = Vec::new();
             for (path, element) in &self.elements {
                 if let Some(before) = others.get(path) {
-                    let shown = element.differences(at, element.parts[at], before.parts[other]);
+                    let shown = element.differences(
+                        at,
+                        (element.parts[at], before.parts[other]),
+                        before.alone,
+                    );
                     differences.extend(shown.into_iter().map(|(difference, _)| difference));
                     let (now, before) = (element.everything[at], before.everything[other]);
-                    found.extend(element.differences(at, now, before));
+                    found.extend(element.differences(at, (now, before), None));
                 }
             }
             incidents.extend(incident(at, phase, &found));
@@ -161,13 +173,71 @@ impl Summary {
             phases: phases.clone().filter(has_any).collect(),
             differences,
             incidents,
+            noise: baseline.noise(),
         }
+    }
+
+    /// The middle one of all requests. User actions hold their requests.
+    fn noise(&self) -> Option<u32> {
+        let requests = self.elements.iter().map(|(_, one)| one);
+        let requests = requests.filter(|one| one.kind == SampleKind::Request);
+        let mut moved: Vec<f64> = requests.filter_map(|one| one.alone).collect();
+        moved.sort_unstable_by(f64::total_cmp);
+        moved.get(moved.len() / 2).copied().map(percent)
     }
 }
 
+/// Never less than it is.
+fn percent(share: f64) -> u32 {
+    (share * 100.0).ceil() as u32
+}
+
+/// The buckets of the longest level that counts, or none when it is too short.
+fn longest_level(grid: &Grid, phases: &[Phase], left_out: &[TimeWindow]) -> Vec<usize> {
+    let levels = (0..phases.len()).filter(|at| is_level(&phases[*at]));
+    let buckets = levels.map(|level| {
+        let counts =
+            |at: &usize| grid.phases[*at] == Some(level) && !is_left_out(left_out, grid.at(*at));
+        (0..grid.buckets).filter(counts).collect::<Vec<_>>()
+    });
+    let longest = buckets.max_by_key(Vec::len);
+    longest
+        .filter(|level| level.len() >= NOISE_LEVEL)
+        .unwrap_or_default()
+}
+
+/// Between equal parts of a level. `None` when one of them has too few samples.
+fn moved_alone(series: &Series, level: &[usize], median: Percentile) -> Option<f64> {
+    if level.is_empty() {
+        return None;
+    }
+    let part = |nth: usize| {
+        let (from, to) = (nth * level.len(), (nth + 1) * level.len());
+        let buckets = &level[from / NOISE_PARTS..to / NOISE_PARTS];
+        let times = Times::of(buckets.iter().map(|at| &series.buckets[*at].worked));
+        (times.samples >= NOISE_SAMPLES).then(|| times.percentile(median))
+    };
+    let medians = (0..NOISE_PARTS).map(part).collect::<Option<Vec<f64>>>()?;
+    let lowest = medians.iter().copied().reduce(f64::min)?;
+    let highest = medians.iter().copied().reduce(f64::max)?;
+    (lowest > 0.0).then_some(highest / lowest - 1.0)
+}
+
 impl Element {
-    /// What is clearly better or worse in a phase, with its samples there.
-    fn differences(&self, phase: usize, part: Part, before: Part) -> Vec<(Difference, Part)> {
+    /// What is clearly better or worse in a phase, with its samples there. `alone` is how far the
+    /// median moves in the baseline.
+    fn differences(
+        &self,
+        phase: usize,
+        (part, before): (Part, Part),
+        alone: Option<f64>,
+    ) -> Vec<(Difference, Part)> {
+        let (low, high) = (
+            part.median.min(before.median),
+            part.median.max(before.median),
+        );
+        let is_less = |alone: &f64| high < low * (1.0 + alone);
+        let alone = alone.filter(is_less).map(percent);
         let difference = |measure, before, now, is_better| {
             let difference = Difference {
                 of: SampleOf::Element(self.id),
@@ -177,6 +247,7 @@ impl Element {
                 before,
                 now,
                 is_better,
+                moved_alone: alone.filter(|_| measure != Measure::Errors),
             };
             (difference, part)
         };

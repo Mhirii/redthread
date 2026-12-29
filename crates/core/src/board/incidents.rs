@@ -5,9 +5,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use super::{
-    Amount, BatchKind, Board, Consequence, ElementId, Home, Level, Measured, NodeContent, NodeId,
-    NodeKind, ObservedTime, Op, OpRecord, Part, ProblemId, RunId, SHORT_TEXT_CHARS, SymptomPhase,
-    TITLE_CHARS, TimeSource,
+    Amount, BatchKind, Board, Consequence, ElementId, Home, HypothesisWords, Level, Measured,
+    NodeContent, NodeId, NodeKind, ObservedTime, Op, OpRecord, Part, ProblemId, RunId,
+    SHORT_TEXT_CHARS, SymptomPhase, TITLE_CHARS, TimeSource,
 };
 use crate::{
     FailureCode, Figures, Incident, Limit, Measure, Millis, Phase, SampleOf, ScriptElement, Sign,
@@ -74,6 +74,7 @@ pub struct IncidentWords {
     pub lost_remote: String,
     /// The name of the lines of its log.
     pub from_log: String,
+    pub hypotheses: HypothesisWords,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -288,6 +289,10 @@ impl<'a> Script<'a> {
 
     pub(super) fn path(&self, of: &SampleOf) -> Vec<String> {
         self.own.path(of)
+    }
+
+    pub(super) fn name<'b>(&'b self, of: &'b SampleOf) -> &'b str {
+        self.own.name(of)
     }
 
     /// The problem of the newest card about the same, in any run, that this person sees.

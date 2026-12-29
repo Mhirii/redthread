@@ -2,7 +2,8 @@
 
 use redthread_core::{
     Action, Actor, Batch, BatchId, FileId, IncidentWords, LoadProblem, NodeKind, Op, ReadOutcome,
-    ReadingState, RunId, Viewer, cards_for_incidents, cards_for_load_problems, change, visible_to,
+    ReadingState, RunId, Viewer, cards_for_incidents, cards_for_load_problems, change,
+    hypotheses_for, visible_to,
 };
 use uuid::Uuid;
 
@@ -14,8 +15,8 @@ const ALGORITHM: &str = "detection";
 const VERSION: &str = "1";
 
 impl Service {
-    /// Gives every incident of the newest result and every problem of the load generator a card, unless it has one or had one that a
-    /// person removed. Answers with how many cards are new. The same batch a second time adds
+    /// Gives every incident of the newest result and every problem of the load generator a card,
+    /// unless it has one or had one that a person removed, and suggests what may have caused it. Answers with how many cards are new. The same batch a second time adds
     /// nothing and counts those of the first that this person still sees.
     pub async fn put_incidents_on_board(
         &self,
@@ -41,6 +42,8 @@ impl Service {
                     seen.nodes().contains_key(id)
                         && matches!(content.kind, NodeKind::Symptom { .. })
                 }
+                // They are cards on the board too.
+                Op::Propose { .. } => true,
                 _ => false,
             });
             return Ok(added.count());
@@ -66,10 +69,6 @@ impl Service {
         let load =
             cards_for_load_problems(&open.board, run, &logs, &known_load, &log, words, new_id);
         let ops: Vec<Op> = load.ops.into_iter().chain(new.ops).collect();
-        if ops.is_empty() {
-            open.save_beside().await?;
-            return Ok(0);
-        }
         let batch = Batch {
             id: batch,
             campaign,
@@ -80,13 +79,34 @@ impl Service {
             },
             at: now(),
         };
-        let (board, records) = change(&open.board, &batch, Action::Do(ops))?;
+        let mut board = open.board.clone();
+        let mut records = Vec::new();
+        if !ops.is_empty() {
+            (board, records) = change(&board, &batch, Action::Do(ops))?;
+        }
+        // A card that came back counts with its new time.
+        let is_new = |card| new.cards.iter().any(|it| it.card == card);
+        let mut all = known.clone();
+        all.retain(|it| !is_new(it.card));
+        all.extend(new.cards.iter().cloned());
+        let guesses = hypotheses_for(&board, user, &findings, &all, words, new_id);
+        let is_suggestion = |it: &&Op| matches!(it, Op::Propose { .. });
+        let suggestions = guesses.iter().filter(is_suggestion).count();
+        if !guesses.is_empty() {
+            let (with_them, suggested) = change(&board, &batch, Action::Do(guesses))?;
+            board = with_them;
+            records.extend(suggested);
+        }
+        if records.is_empty() {
+            open.save_beside().await?;
+            return Ok(0);
+        }
         open.add_incident_cards(&new.cards).await?;
         open.add_load_cards(&load.cards).await?;
         open.save(&board, &records).await?;
         let (seq, cards) = (board.seq().0, new.cards.len() + load.cards.len());
-        tracing::info!(%user, %campaign, %run, seq, cards, "incidents were put on the board");
-        Ok(cards)
+        tracing::info!(%user, %campaign, %run, seq, cards, suggestions, "incidents were put on the board");
+        Ok(cards + suggestions)
     }
 
     /// What the logs of a run say about the load generator.

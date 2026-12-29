@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, LazyLock};
 
-use redthread_core::IncidentWords;
+use redthread_core::{GuessWords, HypothesisWords, IncidentWords};
 use redthread_service::{ReportWords, ServiceError};
 use serde_json::Value;
 
@@ -102,7 +102,15 @@ impl ReplacedText {
     /// What the server itself writes: the titles of cards for incidents, and why it suggests
     /// something about them.
     pub(crate) fn incident_words(&self) -> IncidentWords {
-        let line = |name| self.line(&format!("incidents.{name}"));
+        let line = |name: &str| self.line(&format!("incidents.{name}"));
+        let guess = |name| {
+            let of = |part| line(&format!("hypotheses.{name}.{part}"));
+            GuessWords {
+                title: of("title"),
+                seen: of("seen"),
+                settles: of("settles"),
+            }
+        };
         IncidentWords {
             fails: line("fails"),
             more_fail: line("moreFail"),
@@ -120,6 +128,13 @@ impl ReplacedText {
             out_of_ports: line("outOfPorts"),
             lost_remote: line("lostRemote"),
             from_log: line("fromLog"),
+            hypotheses: HypothesisWords {
+                gives_up: guess("givesUp"),
+                no_room: guess("noRoom"),
+                refuses: guess("refuses"),
+                gateway: guess("gateway"),
+                overloaded: guess("overloaded"),
+            },
         }
     }
 

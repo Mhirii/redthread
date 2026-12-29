@@ -146,17 +146,18 @@ const logins = (line) =>
     return `${START + second * 1000},${elapsed},Login,${code},${message},Users 1-${(second % 40) + 1},${success}`;
   });
 
-/** Puts what a run found on the board, and opens its only card. */
-async function openOnlyCard(page) {
+/** Puts what a run found on the board, and opens its only card. The others are only suggested. */
+async function openOnlyCard(page, { suggested = 0, title = "Login" } = {}) {
   await expect(page.getByText(put.ready)).toBeVisible(WORKED_OUT);
   await button(page, put.button).click();
   const card = page.locator(".react-flow .card");
-  await expect(card).toHaveCount(1);
+  await expect(card).toHaveCount(1 + suggested);
   const board = text.board;
   const search = page.getByRole("searchbox", { name: board.find });
-  await search.fill("Login");
+  await search.fill(title);
   await search.press("Enter");
-  await expect(card).toHaveAttribute("data-current", "true");
+  const symptom = page.locator('.react-flow .card[data-kind="symptom"]');
+  await expect(symptom).toHaveAttribute("data-current", "true");
   const canvas = page.getByRole("application", { name: board.keys });
   await canvas.press("Escape");
   await canvas.press("Enter");
@@ -195,7 +196,8 @@ test("a login that gives up after 30 s says so on its card", async ({ page, emai
       logins((second) => (second >= 300 && second % 2 === 0 ? gone : null)),
     ),
   );
-  const { panel } = await openOnlyCard(page);
+  // The suggestion names the login too.
+  const { panel } = await openOnlyCard(page, { suggested: 1, title: "Login fails" });
   const { cutOff } = text.board.panel.codes;
   await expect(panel.getByText(fill(cutOff, { time: "30 s" }))).toBeVisible();
 });
@@ -679,5 +681,55 @@ test("edges close together don't cross, and each says its time", async ({ page, 
   await page.reload();
   await expect(edges).toHaveCount(5);
   expect([await at(0), await at(1)]).toEqual([first, second + BUCKET]);
+  await expectAccessible(page);
+});
+
+/** The elapsed time of a request doubles, in rows that `counts` picks by their time. */
+function slower(rows, label, counts) {
+  const change = (row) => {
+    const [at, elapsed, name, ...rest] = row.split(",");
+    if (name !== label || !counts(Number(at))) return row;
+    return [at, Math.round(Number(elapsed) * 2), name, ...rest].join(",");
+  };
+  return rows.split("\n").map(change).join("\n");
+}
+
+test("a difference that the baseline has on its own may not be real", async ({ page, email }) => {
+  test.slow();
+  const label = "GET /api/items";
+  const rows = read("clean-run", "results.jtl");
+  const times = rows
+    .split("\n")
+    .slice(1, -1)
+    .map((row) => Number(row.split(",")[0]));
+  // Its median stays that of the first two thirds.
+  const late = Math.min(...times) + ((Math.max(...times) - Math.min(...times)) * 2) / 3;
+  const made = (counts) => ({
+    ...file("clean-run", "results.jtl"),
+    buffer: Buffer.from(slower(rows, label, counts)),
+  });
+  const run = await openRun(page, email);
+  await describeRun(page, run, "Restless", "baseline");
+  await saveLimits(page, "clean-run");
+  await choose(
+    page,
+    made((at) => at > late),
+    file("clean-run", "script.jmx"),
+  );
+  await expect(stat(page, stats.over)).toHaveText(/^\d+ of \d+$/u, WORKED_OUT);
+
+  const { campaign } = (await (await page.request.get(`/api/runs/${run}`)).json()).run;
+  const body = { name: "Slow", kind: null };
+  const reply = await send(page, "POST", `/api/campaigns/${campaign}/runs`, body);
+  await page.goto(`/runs/${(await reply.json()).id}`);
+  await expect(heading(page, "Slow")).toBeVisible();
+  await choose(
+    page,
+    made(() => true),
+    file("clean-run", "script.jmx"),
+  );
+  await expect(comparison(page)).toContainText(/a typical request moved by \d+%/u, WORKED_OUT);
+  const row = comparison(page).getByRole("listitem").filter({ hasText: label }).first();
+  await expect(row).toContainText(/May not be real: it moved by \d+% within the baseline/u);
   await expectAccessible(page);
 });

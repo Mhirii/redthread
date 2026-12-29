@@ -4,9 +4,10 @@
 use std::collections::BTreeMap;
 
 use redthread_core::{
-    Amount, AnalysisResult, Breaks, Course, Detected, Edges, ElementId, Findings, GroupedBy,
-    Incident, Judged, Measure, MeasuredPhase, Phase, PhaseKind, PhaseSource, Ratio, Role,
-    RunFigures, RunId, SampleOf, ScriptResults, Sign, Signal, SlaVerdicts, TimeWindow, Timestamp,
+    Amount, AnalysisResult, Breaks, Course, Detected, Edges, ElementId, FailureCode, Findings,
+    GroupedBy, Incident, Judged, Measure, MeasuredPhase, Phase, PhaseKind, PhaseSource, Ratio,
+    Role, RunFigures, RunId, SampleOf, ScriptResults, Sign, Signal, SlaVerdicts, TimeWindow,
+    Timestamp,
 };
 use redthread_testgen::expected::Expected;
 use redthread_testgen::{Scenario, generate};
@@ -406,4 +407,55 @@ async fn a_problem_of_the_load_generator_gets_one_card_with_its_lines(
     assert_eq!(reply.json(), json!({ "cards": 2 }));
     assert_eq!(click(&mut desk.editor, &run).await, 0);
     assert_eq!(board(&desk.editor, &desk.campaign).await, shown);
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_rule_suggests_a_cause_that_one_undo_takes_away_and_a_no_settles(
+    options: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut desk = Desk::new(&database).await;
+    let (run, campaign) = (desk.run.clone(), desk.campaign.clone());
+    let pool = options.connect_with(database.clone()).await.unwrap();
+    let mut incident = failing(SampleOf::Label("Pay".to_owned()), window(10_000, 40_000));
+    incident.codes = vec![FailureCode {
+        code: "504".to_owned(),
+        message: "Gateway Timeout".to_owned(),
+        failures: 12,
+        is_consequence: false,
+    }];
+    analyzed(&desk, &pool, &findings(&run, vec![incident])).await;
+    // The symptom, and what is suggested about it.
+    assert_eq!(click(&mut desk.editor, &run).await, 2);
+
+    let shown = board(&desk.editor, &campaign).await;
+    let proposals = shown["proposals"].as_object().unwrap();
+    let [suggestion] = proposals.keys().collect::<Vec<_>>()[..] else {
+        panic!("not one suggestion: {proposals:?}");
+    };
+    let changes = format!("{campaign}/board/changes");
+    let body = json!({ "batch": new_id(), "accept": [suggestion] });
+    let reply = desk.editor.send("POST", &changes, Some(body)).await;
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    let shown = board(&desk.editor, &campaign).await;
+    assert_eq!(shown["nodes"].as_object().unwrap().len(), 2);
+    let links: Vec<_> = shown["links"].as_object().unwrap().values().collect();
+    assert_eq!(links.len(), 1);
+    assert_eq!(links[0]["content"]["kind"], "causes");
+
+    let undo = json!({ "batch": new_id() });
+    let path = format!("{campaign}/board/undo");
+    let reply = desk.editor.send("POST", &path, Some(undo)).await;
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    let shown = board(&desk.editor, &campaign).await;
+    assert_eq!(shown["nodes"].as_object().unwrap().len(), 1);
+    assert_eq!(shown["links"], json!({}));
+
+    let deny = json!([{ "type": "decide_proposal", "id": suggestion, "accepted": false }]);
+    let body = json!({ "batch": new_id(), "ops": deny });
+    let reply = desk.editor.send("POST", &changes, Some(body)).await;
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    assert_eq!(click(&mut desk.editor, &run).await, 0);
+    let shown = board(&desk.editor, &campaign).await;
+    assert_eq!(shown["proposals"].as_object().unwrap().len(), 1);
 }

@@ -64,6 +64,11 @@ pub(crate) const WORSE_TIMES: f64 = 1.2;
 pub(crate) const WORSE: f64 = 20.0;
 pub(crate) const MORE_ERRORS: f64 = 0.01;
 pub(crate) const COMPARED_SAMPLES: u64 = 200;
+/// What a request does on its own: the medians of so many equal parts of the longest level, which
+/// has at least so many buckets.
+pub(crate) const NOISE_PARTS: usize = 5;
+pub(crate) const NOISE_LEVEL: usize = 30;
+pub(crate) const NOISE_SAMPLES: u64 = 30;
 
 /// Stretches that share one in so many parts of the shorter one belong together.
 pub(crate) const SHARED: i64 = 2;

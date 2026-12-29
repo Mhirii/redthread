@@ -414,6 +414,7 @@ pub fn runs(with_limits: bool) -> Vec<ReportRun> {
             before: time(before),
             now: time(now),
             is_better: now < before,
+            moved_alone: None,
         };
         load.judged = judged(
             vec![
@@ -438,6 +439,7 @@ pub fn runs(with_limits: bool) -> Vec<ReportRun> {
                     phases: vec![0, 1],
                     differences: vec![slower(PAY, 1_000, 1_340), slower(LOGIN, 1_000, 800)],
                     incidents: Vec::new(),
+                    noise: None,
                 },
             }),
         );

@@ -17,7 +17,7 @@ import { fill, text } from "../text/en";
 import type { Bar } from "../ui/Bars";
 import { againstLimit, amountNumber, amountText } from "./amounts";
 import { seesLink } from "./links";
-import { type CardKind, clockText, newlyAgainst, runName, runsOf } from "./look";
+import { type CardKind, clockText, newlyAgainst, runName, runsOf, suggestedBy } from "./look";
 import { isStale } from "./proposals";
 import { acceptedLinks, linksOf } from "./threads";
 
@@ -170,7 +170,10 @@ export function filesOf({ board, me }: CampaignBoard, card: string): FileLook[] 
 
 /** Everyone who made it or put something on it. */
 function makersOf(campaign: CampaignBoard, { node, proposal }: Found, files: FileLook[]) {
-  if (!node) return { byRobot: true, makers: words.suggestedByAi };
+  if (!node) {
+    const makers = proposal ? suggestedBy(proposal.actor) : text.board.states.suggested;
+    return { byRobot: true, makers };
+  }
   const by = node.suggested_by ?? proposal?.actor ?? node.added.by;
   if (by.type === "agent") return { byRobot: true, makers: words.foundByAi };
   if (by.type === "algorithm") return { byRobot: true, makers: words.foundByRedthread };
@@ -403,7 +406,8 @@ export function detailOf(campaign: CampaignBoard, id: string): Detail | null {
     outdated: level === "public" && !checked ? (proven ? "changed" : "reopened") : null,
     checkAgain: newlyAgainst(campaign.board, id),
     decision: state === null || !node ? null : state === "open" ? "open" : "decided",
-    why: proposal?.reason ?? "",
+    // The card of a rule says it itself.
+    why: proposal && proposal.reason !== content.body ? proposal.reason : "",
     runs: campaign.runs.flatMap(({ id: run, name }) =>
       name && runsOf(content)?.includes(run) ? [name] : [],
     ),

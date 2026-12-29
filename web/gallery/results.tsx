@@ -3,6 +3,7 @@ import { useState } from "react";
 import { measured, newRun } from "../src/api/fake/newRun";
 import { ApiFailure } from "../src/api/client";
 import type { AnalysisResult } from "../src/generated/analysis/AnalysisResult";
+import type { Compared } from "../src/generated/analysis/Compared";
 import type { ReadSla } from "../src/generated/ReadSla";
 import type { Slas as Rules } from "../src/generated/analysis/Slas";
 import type { RunReport } from "../src/api/report";
@@ -217,6 +218,14 @@ const MOVED: MovableEdges = {
   onBack: () => {},
 };
 
+/** The last request also moved within the baseline, by more than it differs. */
+const restless = (compared: Compared): Compared => {
+  const { comparison } = compared;
+  const [last, ...others] = comparison.differences.toReversed();
+  const moved = last ? [...others.toReversed(), { ...last, moved_alone: 210 }] : [];
+  return { ...compared, comparison: { ...comparison, differences: moved } };
+};
+
 /** The results of a real run in one state at a time, because they have the same headings. */
 export function Results() {
   const [state, setState] = useState("done");
@@ -243,7 +252,7 @@ export function Results() {
           <MetricsBox result={result} curves={METRICS} files={files} />
         ) : null}
         {result && compared ? (
-          <AgainstBaseline result={result} compared={compared} baseline="Average 1" />
+          <AgainstBaseline result={result} compared={restless(compared)} baseline="Average 1" />
         ) : null}
       </RunResults>
     </>

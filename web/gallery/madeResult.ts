@@ -191,6 +191,7 @@ export const comparedResult: AnalysisResult = {
       comparison: {
         users: 800,
         baseline_users: 400,
+        noise: 6,
         compared: 3,
         elements: 5,
         phases: [1, 3],
@@ -203,6 +204,7 @@ export const comparedResult: AnalysisResult = {
             before: { type: "time", millis: 300 },
             now: { type: "time", millis: 480 },
             is_better: false,
+            moved_alone: null,
           },
           {
             of: pay,
@@ -212,6 +214,7 @@ export const comparedResult: AnalysisResult = {
             before: { type: "share", ratio: 200 },
             now: { type: "share", ratio: 80_000 },
             is_better: false,
+            moved_alone: null,
           },
           {
             of: { element: "export-2" },
@@ -221,6 +224,7 @@ export const comparedResult: AnalysisResult = {
             before: { type: "time", millis: 2_040 },
             now: { type: "time", millis: 700 },
             is_better: true,
+            moved_alone: null,
           },
         ],
         incidents: [],

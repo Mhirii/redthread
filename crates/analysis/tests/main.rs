@@ -4,6 +4,7 @@ mod cascades;
 mod clues;
 mod figures;
 mod incidents;
+mod noise;
 mod phases;
 mod query;
 mod rows;

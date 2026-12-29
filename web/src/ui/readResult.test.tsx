@@ -247,6 +247,20 @@ test("what got better or worse says where, with before and now", () => {
   ]);
 });
 
+test("a difference below what the baseline does alone may not be real", () => {
+  const differences = against.comparison.differences.map((one) => ({ ...one, moved_alone: 210 }));
+  const shown = compared({ comparison: { ...against.comparison, differences } });
+  expect(shown).toContain(
+    "Median 700 ms, 2 s in the baseline. May not be real: it moved by 210% within the baseline.",
+  );
+  expect(shown.join(" ")).toContain("a typical request moved by 6%");
+  // An older version stored neither.
+  const { noise: _, ...older } = against.comparison;
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- what is really stored
+  const before = compared({ comparison: older as typeof against.comparison });
+  expect(before.join(" ")).not.toContain("typical request");
+});
+
 test("other scripts and another load are said, each when it is so", () => {
   const { otherScripts } = text.results.against;
   const load = "This run had 800 users at most, and the baseline 400.";

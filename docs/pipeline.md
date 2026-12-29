@@ -228,6 +228,7 @@ One detector finds spikes, bursts and change points, in fixed windows of 30 s. I
 - Worse is a median that is 20% and 20 ms slower, or an error rate one point higher, with 200 samples on both sides. Each worse phase is one incident.
 - Better is the same the other way round: the baseline would be worse than this run. It is listed, and is no incident.
 - The output says how many requests and user actions could be compared, and which phases couldn't.
+- **Noise floor:** the longest level of the baseline is cut into five equal parts. How far the median of a request moves between them is what it does on its own. The page gives the middle value of all requests, and a note beside a slower or faster median that differs by less than that. It hides nothing and changes no verdict, because two whole runs usually differ by more. Without a level of 5 minutes, or with fewer than 30 samples in a part, it says nothing.
 - When the peak users differ by over 10%, the comparison is only for information. The output also says when the scripts differ.
 
 **Worth a look:** a run says by itself what stands out, also without limits. Each clue has its numbers, how sure it is and what would speak against it, and never says "because". Silence is the default.
@@ -265,7 +266,7 @@ One detector finds spikes, bursts and change points, in fixed windows of 30 s. I
 
 1. The user clicks Reconcile, or an agent starts it through MCP. While a file of the campaign is still read or a run analyzed, it is refused and names them. Without a new result, nothing is written.
 2. What was measured goes straight on the board: a card for each new incident, and new numbers on the cards that are there. What a person wrote stays.
-3. What follows from it for sure is only suggested: that a card shows the same problem as in an earlier run, and that a card can go because its incident is no longer in the results of its run.
+3. What follows from it for sure is only suggested: that a card shows the same problem as in an earlier run, and that a card can go because its incident is no longer in the results of its run. A cause that the failures point at is suggested too ([domain.md](domain.md#what-an-ai-or-algorithm-may-do)).
 4. The answer has facts, such as a problem that is inside its limit in a newer run. That changes no card, because the older run still had it.
 5. One `AgentRequest` for the whole board is left for the user's AI, which gets the same facts. A second one isn't added while the first waits.
 6. The AI goes through the board and the runs, and suggests the rest: links to add, hypotheses weakened, nodes to merge, times to set.

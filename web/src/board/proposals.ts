@@ -397,8 +397,6 @@ function plainly(campaign: CampaignBoard, ops: readonly Op[], op: Op): About | n
     }
     case "add_link": {
       const { from, to } = op;
-      // One of them is gone, such as after an undo of the Reconcile that asked.
-      if (op.content.kind === "recurs" && !(board.nodes[from] && board.nodes[to])) return null;
       const { connect } = text.board;
       const sentences = {
         causes: connect.explains,
@@ -485,12 +483,22 @@ function headline(reason: string, name: string): { title: string; why: string } 
   return name ? { title: name, why: first } : { title: first, why: "" };
 }
 
+function hasItsCards(board: Board, ops: readonly Op[]): boolean {
+  const added = new Set(ops.flatMap((op) => (op.type === "add_node" ? [op.id] : [])));
+  return ops.every(
+    (op) =>
+      op.type !== "add_link" || [op.from, op.to].every((id) => added.has(id) || board.nodes[id]),
+  );
+}
+
 /** What a suggestion asks for, or null when nobody has to decide on it here. */
 export function askedBy(campaign: CampaignBoard, id: ProposalId): Asked | null {
   const { board } = campaign;
   const proposal = board.proposals[id];
   if (!proposal || !asksInFull(proposal)) return null;
-  const { ops, reason, publish_case } = proposal;
+  const { ops, reason, publish_case, actor } = proposal;
+  // What a rule linked is gone, such as after an undo of the step that also suggested it.
+  if (actor.type === "algorithm" && !hasItsCards(board, ops)) return null;
   const found = aboutOf(campaign, ops);
   if (!found) return null;
   const { what, card, change, name, unchecked = false } = found;

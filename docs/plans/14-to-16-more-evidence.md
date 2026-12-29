@@ -65,18 +65,18 @@ Each is one pull request.
 
 **In:** a `.log`, plain or packed, is a log of JMeter. Its warnings and errors are grouped by their text without numbers, each with how often, the first and last time, and its first line. Three problems of the load generator are recognized: out of memory, no free ports or files left, and a remote load generator that was lost. The run page has a box "Load generator" with these first, then the most frequent groups. It says "Nothing wrong in the log" when there is nothing. Values that the script page hides are hidden here too. The timezone works as in part 1. **Out:** garbage collection logs, threads that never started, the clocks of several load generators, a search in the log, and other logs, such as the application's. **Files:** `crates/ingest/src/log.rs` (new), `crates/core/src/` (`file.rs`, `reading.rs`), a migration, `crates/storage/src/` (as in part 1), `crates/service/src/` (`files.rs`, `reading.rs`), `crates/api/src/files.rs`, `web/src/ui/` (`LogBox.tsx` new, `RunPage.tsx`, `RunFileRow.tsx`, `GuessedForYou.tsx`, `guessRun.ts`), `en.json`, made-up logs in `crates/ingest/tests/`, `web/e2e/jmeter-log.spec.mjs` (new). **Done when:**
 
-- [ ] A made-up log with an `OutOfMemoryError` gives that problem with its time, and one with only normal lines gives none (`crates/ingest/tests/log.rs`).
-- [ ] The same warning a hundred times with other numbers is one group with a count of 100 (same place).
-- [ ] After the upload, the run page names the problem and its time (`jmeter-log.spec.mjs`).
-- [ ] For a line with `?token=abc`, no group and no first line holds `abc` (`crates/ingest/tests/log.rs`).
+- [x] A made-up log with an `OutOfMemoryError` gives that problem with its time, and one with only normal lines gives none (`crates/ingest/tests/log.rs`).
+- [x] The same warning a hundred times with other numbers is one group with a count of 100 (same place).
+- [x] After the upload, the run page names the problem and its time (`jmeter-log.spec.mjs`).
+- [x] For a line with `?token=abc`, no group and no first line holds `abc` (`crates/ingest/tests/log.rs`).
 
 ### 5. Its problems on the board
 
 **In:** "Put on the board" also gives each of the three problems a card: a symptom such as "The load generator ran out of memory", internal, with its time, in a problem of its own. Up to 20 lines of the log hang under it as evidence. For that, an algorithm may add evidence from a file, and link it to its own symptom, which the rules refuse today. When it overlaps the time of another symptom of the run, the opened card of that symptom says "The load generator had a problem at the same time" and links to it. The second time adds nothing. **Out:** leaving the time out of the numbers by itself, links that the app draws, and cards for ordinary warnings. **Files:** `crates/core/src/board/` (`incidents.rs`, `who.rs`), a migration for `incident_cards.signal`, `crates/service/src/` (`incidents.rs`, `findings.rs`, `evidence.rs`), `crates/storage/src/`, `web/src/board/` (`detail.ts`, `CardPanel.tsx`), `en.json`, `tests/incidents.rs`, `web/e2e/jmeter-log.spec.mjs`. **Done when:**
 
-- [ ] A run with a log that has an `OutOfMemoryError` gets one card for it, with its lines as evidence, and none when it is done again (`tests/incidents.rs`).
-- [ ] The opened card shows the lines of the log, the one with the error in red (`jmeter-log.spec.mjs`).
-- [ ] The opened card of a slow login at the same time names the load generator's problem, and that of a symptom at another time doesn't (`jmeter-log.spec.mjs`).
+- [x] A run with a log that has an `OutOfMemoryError` gets one card for it, with its lines as evidence, and none when it is done again (`tests/incidents.rs`).
+- [x] The opened card shows the lines of the log, the one with the error in red (`jmeter-log.spec.mjs`).
+- [x] The opened card of a slow login at the same time names the load generator's problem, and that of a symptom at another time doesn't (`jmeter-log.spec.mjs`).
 
 ## Decided for Ahmed
 

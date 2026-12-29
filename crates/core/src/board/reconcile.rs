@@ -10,7 +10,7 @@ use super::{
     Action, Actor, Amount, Batch, Board, Confidence, Field, Filled, Findings, IncidentCard,
     IncidentWords, Level, LinkContent, LinkId, LinkKind, Measured, NodeId, NodeKind, Op, OpError,
     OpRecord, Proposal, ProposalId, ProposalStatus, RunFigures, RunId, Seq, TimeSource, Viewer,
-    cards_for_incidents, change, is_stale, visible_to,
+    cards_for_incidents, change, hypotheses_for, is_stale, visible_to,
 };
 use crate::{Incident, Measure, Phase, Signal, Skipped, TimeWindow, Timestamp, UserId};
 
@@ -229,6 +229,15 @@ impl<F: FnMut() -> u128> Work<'_, F> {
         let added: BTreeSet<NodeId> = new.cards.iter().map(|it| it.card).collect();
         self.known.retain(|it| !added.contains(&it.card));
         self.known.extend(new.cards);
+        let guesses = hypotheses_for(
+            &self.board,
+            self.user,
+            findings,
+            &self.known,
+            self.words,
+            &mut self.new_id,
+        );
+        self.perform(guesses)?;
 
         let about = self.assign(&found);
         let cards = about.iter().filter_map(|(id, at)| {

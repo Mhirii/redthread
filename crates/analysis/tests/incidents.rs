@@ -17,16 +17,16 @@ use redthread_script::{Dependencies, Script};
 use redthread_testgen::expected::{Expected, IncidentKind};
 use redthread_testgen::{Scenario, generate};
 
-struct Found {
-    incidents: Vec<Incident>,
-    notes: Vec<Note>,
-    summary: Summary,
+pub struct Found {
+    pub incidents: Vec<Incident>,
+    pub notes: Vec<Note>,
+    pub summary: Summary,
     /// Names from the thread group down.
     paths: HashMap<ElementId, String>,
 }
 
 impl Found {
-    fn name<'a>(&'a self, of: &'a SampleOf) -> &'a str {
+    pub fn name<'a>(&'a self, of: &'a SampleOf) -> &'a str {
         match of {
             SampleOf::Element(element) => &self.paths[element],
             SampleOf::Label(label) => label,
@@ -34,7 +34,7 @@ impl Found {
     }
 }
 
-async fn found(script: &[u8], results: &[u8], slas: &str) -> Found {
+pub async fn found(script: &[u8], results: &[u8], slas: &str) -> Found {
     let jmx = jmx::read(Cursor::new(script), &Limits::JMX).expect("the script is read");
     let script = Script::new(&jmx, &[]).expect("the script is followed");
     let folder = tempfile::tempdir().expect("a folder");
@@ -248,10 +248,10 @@ async fn a_regression_only_shows_against_the_baseline() {
 }
 
 const START: i64 = 1_772_528_400_000;
-const NO_LIMIT: &str = "default: { avg_ms: 1000000 }";
+pub const NO_LIMIT: &str = "default: { avg_ms: 1000000 }";
 
 /// One thread group with so many requests, `A0` and up.
-fn script(requests: usize) -> String {
+pub fn script(requests: usize) -> String {
     let request = |at| format!(r#"<HTTPSamplerProxy testname="A{at}" enabled="true"/><hashTree/>"#);
     let requests: String = (0..requests).map(request).collect();
     format!(
@@ -265,7 +265,7 @@ fn script(requests: usize) -> String {
 
 /// The results of 100 users, who start `per_minute` samples of each request, evenly. Gives the
 /// milliseconds and the success of each by request, number in its window of 30 s, and second.
-fn results(
+pub fn results(
     requests: usize,
     seconds: i64,
     per_minute: i64,

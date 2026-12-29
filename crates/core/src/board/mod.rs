@@ -11,6 +11,7 @@ mod entered;
 mod error;
 mod format;
 mod history;
+mod hypotheses;
 mod ids;
 mod incidents;
 mod item;
@@ -40,6 +41,7 @@ pub use conversation::*;
 pub use error::OpError;
 pub use format::{ReadError, read_record, write_record};
 pub use history::{Happened, HistoryEntry, has_card, history};
+pub use hypotheses::{GuessWords, HypothesisWords, hypotheses_for};
 pub use ids::*;
 pub use incidents::{
     Findings, IncidentCard, IncidentWords, NewCards, RunFigures, cards_for_incidents,

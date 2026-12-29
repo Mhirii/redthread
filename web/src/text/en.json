@@ -549,6 +549,8 @@
       "place": "{action}, {phase}",
       "errors": "{now} errors without consequences, {before} in the baseline",
       "median": "Median {now}, {before} in the baseline",
+      "noise": "Within the baseline alone, a typical request moved by {percent}%. Smaller differences mean nothing, and two whole runs usually differ by more.",
+      "mayNotBeReal": "May not be real: it moved by {percent}% within the baseline.",
       "slower": "Slower",
       "faster": "Faster",
       "moreErrors": "More errors",
@@ -1600,6 +1602,7 @@
     },
     "states": {
       "suggested": "Suggested by AI",
+      "suggestedByRedthread": "Suggested by Redthread",
       "confirmed": "Confirmed",
       "ruledOut": "Ruled out",
       "open": "Open",
@@ -1696,7 +1699,6 @@
       "you": "You",
       "foundByAi": "Found by AI",
       "foundByRedthread": "Found by Redthread",
-      "suggestedByAi": "Suggested by AI",
       "and": "{people} and {last}",
       "title": "Title",
       "text": "Text",
@@ -1757,7 +1759,7 @@
         "discussion": "Discussion",
         "history": "History"
       },
-      "why": "Why the AI thinks so",
+      "why": "Why this was suggested",
       "showAll": "Show all",
       "showFewer": "Show fewer",
       "showLess": "Show less",
@@ -2133,10 +2135,10 @@
       "stop": "Stop reviewing",
       "accepted": "Accepted. It is on the board as open.",
       "acceptedChange": "Accepted",
-      "denied": "Denied. The AI won't suggest it again.",
+      "denied": "Denied. It won't be suggested again.",
       "done": "All reviewed",
       "left": "Done. {count} left for later.",
-      "stale": "This has changed since the AI looked at it. You can only deny it, and ask again.",
+      "stale": "This has changed since it was suggested. You can only deny it, and ask again.",
       "why": {
         "say": "Say why",
         "title": "Why not?",
@@ -2303,7 +2305,34 @@
     "outOfMemory": "The load generator ran out of memory",
     "outOfPorts": "The load generator ran out of network ports or open files",
     "lostRemote": "A remote load generator was lost",
-    "fromLog": "Log of the load generator"
+    "fromLog": "Log of the load generator",
+    "hypotheses": {
+      "givesUp": {
+        "title": "Something gives up after a fixed time",
+        "seen": "Most failures of {name} took about {seconds} s.",
+        "settles": "Whose timeout has this value: JMeter, the gateway or the application?"
+      },
+      "noRoom": {
+        "title": "The load generator ran out of ports or memory",
+        "seen": "{count} of the {all} failures that came first ended with {code}, which JMeter reports about itself.",
+        "settles": "Do they go away with a second load generator?"
+      },
+      "refuses": {
+        "title": "A rate limit refuses requests",
+        "seen": "{count} of the {all} failures that came first ended with {code}, too many requests.",
+        "settles": "Is there a limit for each address or user?"
+      },
+      "gateway": {
+        "title": "A gateway gave up on what is behind it",
+        "seen": "{count} of the {all} failures that came first ended with {code}, which a gateway answers.",
+        "settles": "Does the log of the application have these requests?"
+      },
+      "overloaded": {
+        "title": "The service was overloaded or down",
+        "seen": "{count} of the {all} failures that came first ended with {code}, service unavailable.",
+        "settles": "Did it restart, or refuse because it was full?"
+      }
+    }
   },
   "notFound": {
     "tab": "No page here – Redthread",

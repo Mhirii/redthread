@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use super::apply::{Entry, change_role};
 use super::sight::Subject;
+use super::stale::is_stale;
 use super::who::{first_level, may_explain, may_withdraw};
 use super::{
     Actor, BeforeAfter, Board, CardRole, Consequence, EvidenceContent, Filled, Home,
@@ -264,7 +265,8 @@ impl Rules<'_> {
             }
             Op::WithdrawProposal { id } => {
                 let proposal = board.proposal_for(self.user, *id)?;
-                refuse_if(!may_withdraw(self.actor, proposal), OpError::NotAllowed)?;
+                let may = may_withdraw(self.actor, proposal, is_stale(board, proposal));
+                refuse_if(!may, OpError::NotAllowed)?;
                 let waiting = proposal.status == ProposalStatus::Pending;
                 refuse_if(!waiting, OpError::AlreadyDecidedProposal)?;
             }
