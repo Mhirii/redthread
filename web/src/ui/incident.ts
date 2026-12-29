@@ -57,6 +57,18 @@ export function namingOf({ signs, signal }: Incident, { elements }: AnalysisResu
   return { main, trouble, subject: subjectOf(main.of, elements), others: subjects.size - 1 };
 }
 
+/** The number on its card: a broken limit about the same thing goes before the main sign. */
+function shownOf({ signs }: Incident, main: Sign): Sign {
+  const broken = signs.find(
+    (sign) =>
+      typeof sign.measure !== "string" &&
+      "limit" in sign.measure &&
+      keyOf(sign.of) === keyOf(main.of) &&
+      troubleOf(sign) === troubleOf(main),
+  );
+  return broken ?? main;
+}
+
 function measureOf({ measure, normal }: Sign): string {
   const usual = (name: string) => fill(words.usual, { name, value: freeText(normal) });
   const percentile = (percent: number) => fill(cards.percentile, { percent: String(percent) });
@@ -121,6 +133,7 @@ export function incidentsOf(result: AnalysisResult): IncidentLook[] {
     if (!naming) return [];
     const { main, trouble, subject, others } = naming;
     const [one, many] = TITLES[trouble];
+    const shown = shownOf(incident, main);
     return [
       {
         id: `${incident.signal} ${incident.window.start} ${keyOf(main.of)}`,
@@ -130,8 +143,8 @@ export function incidentsOf(result: AnalysisResult): IncidentLook[] {
           count: amount(others),
         }),
         detail: detailOf(incident, main, phases),
-        worst: freeText(main.worst),
-        measure: measureOf(main),
+        worst: freeText(shown.worst),
+        measure: measureOf(shown),
         tone: TONES[trouble],
         window: incident.window,
       },

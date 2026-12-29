@@ -50,7 +50,9 @@ test("the headline has as many as the figure below it, and only a time that all 
     run: { ...one.run, outcome: "broken" },
   }));
   expect(overOf(judgedOf(alsoBroken)).over).toBe(2);
-  expect(runSays(alsoBroken)).toBe("Pay and Report are over their limits, over the whole run.");
+  expect(runSays(alsoBroken)).toBe(
+    "Pay and Report are over their limits when the whole run is counted.",
+  );
   // What is only over in a phase is no part of either.
   const inPhase = withVerdicts(wrongResult, (one) =>
     one.element === "report"
@@ -73,14 +75,14 @@ test("a limit broken during the whole test has no time", () => {
   }));
   const detected = { ...judged.detected, incidents };
   const always = { ...wrongResult, judged: { ...judged, detected } };
-  expect(runSays(always)).toBe("Pay is over its limit, over the whole run.");
+  expect(runSays(always)).toBe("Pay is over its limit when the whole run is counted.");
   expect(incidentsOf(always)[0]?.detail).toBe(
     "During the whole test. 220 times 503 Service Unavailable. 60 more failed because of it.",
   );
 });
 
 test("a limit broken without an incident is over it in the whole run, or in a phase", () => {
-  expect(runSays(stressResult)).toBe("Pay is over its limit, over the whole run.");
+  expect(runSays(stressResult)).toBe("Pay is over its limit when the whole run is counted.");
   const inPhase = withVerdicts(stressResult, (one) => ({
     ...one,
     run: { ...one.run, outcome: "kept" },
@@ -90,7 +92,7 @@ test("a limit broken without an incident is over it in the whole run, or in a ph
     ...one,
     run: { ...one.run, outcome: "broken" },
   }));
-  expect(runSays(both)).toBe("Pay and Report are over their limits, over the whole run.");
+  expect(runSays(both)).toBe("Pay and Report are over their limits when the whole run is counted.");
 });
 
 test("kept limits say so, and what is left to look at", () => {
@@ -153,6 +155,26 @@ test("an incident has its number, its worst value, its time and what came after"
     tone: "cause",
   });
   expect(third).toMatchObject({ title: "Buyers > Export and 1 more are slow", tone: "symptom" });
+});
+
+const share = (ratio: number) => ({ type: "share" as const, ratio });
+
+test("a problem with a broken limit has the number of its card", () => {
+  const judged = judgedOf(wrongResult);
+  const [first] = judged.detected.incidents;
+  const [sign] = first?.signs ?? [];
+  if (!first || !sign) throw new Error("It has an incident");
+  const errors = { ...sign, measure: "errors" as const, normal: share(0), worst: share(688_000) };
+  const limit = { limit: { error_rate: 10_000 } };
+  const broken = { ...sign, measure: limit, normal: share(10_000), worst: share(608_000) };
+  const looks = (signs: (typeof first)["signs"]) => {
+    const incidents = [{ ...first, signal: "errors" as const, signs }];
+    const detected = { ...judged.detected, incidents };
+    return incidentsOf({ ...wrongResult, judged: { ...judged, detected } })[0];
+  };
+  expect(looks([errors, broken])).toMatchObject({ worst: "60.8%", measure: "errors, 1% allowed" });
+  const other = { ...broken, of: { element: "report" } };
+  expect(looks([errors, other])).toMatchObject({ worst: "68.8%", measure: "errors, usually 0%" });
 });
 
 test("the chart has six bars at most, and says how many more there are", () => {

@@ -780,7 +780,7 @@ test("the page says first what went wrong, and marks its time in the chart", asy
   const { result } = await (await page.request.get(`/api/runs/${run}/analysis`)).json();
   const { incidents } = result.judged.detected;
   expect(incidents.length).toBeGreaterThan(0);
-  await expect(page.getByText(/^Login.* over the whole run\.$/u)).toBeInViewport();
+  await expect(page.getByText(/^Login.* when the whole run is counted\.$/u)).toBeInViewport();
 
   const wrong = page.getByRole("region", { name: words.incidents.title });
   const rows = wrong.getByRole("listitem");

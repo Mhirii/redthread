@@ -524,6 +524,7 @@
       "whole": "The whole test",
       "allowed": "{limit} allowed",
       "failures": "Failures in 10 s",
+      "failedActions": "Failed user actions in 10 s",
       "guessed": "Guessed from the script and the users. Drag an edge if it's off.",
       "moved": "You moved them.",
       "back": "Back to the guess",
@@ -718,8 +719,8 @@
       "break": "{names} break their limits from {time}.",
       "breaksAt": "{names} breaks its limits from {time}, at {users} users.",
       "breakAt": "{names} break their limits from {time}, at {users} users.",
-      "isOver": "{names} is over its limit, over the whole run.",
-      "areOver": "{names} are over their limits, over the whole run.",
+      "isOver": "{names} is over its limit when the whole run is counted.",
+      "areOver": "{names} are over their limits when the whole run is counted.",
       "isOverIn": "{names} is over its limit in {phase}.",
       "areOverIn": "{names} are over their limits, first in {phase}."
     },

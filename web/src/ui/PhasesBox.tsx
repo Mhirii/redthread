@@ -133,13 +133,17 @@ type ChartProps = Props & {
 
 /** Older results don't say when what failed. */
 function failuresOf({ scenarios }: AnalysisResult, { points }: MainAction): ChartLine[] {
-  const all = scenarios[0]?.points;
+  const whole = scenarios[0];
+  const all = whole?.points;
   if (!all?.some(({ failures }) => failures > 0)) return [];
   const failures = new Map(all.map((point) => [point.at, point.failures]));
   return [
     {
       what: "errors",
-      name: words.failures,
+      // With user actions, a request outside of them isn't in these numbers.
+      name: whole?.rows.some(({ kind }) => kind === "user_action")
+        ? words.failedActions
+        : words.failures,
       side: null,
       values: points.map(({ at }) => failures.get(at) ?? 0),
     },

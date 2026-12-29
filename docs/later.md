@@ -152,3 +152,10 @@ Found while checking how far the work is. None of this is planned or has to be d
 - **Users counted once** (`crates/analysis/src/load.rs`): several files that each hold the total of all, the same results uploaded twice, totals when each user stays under about 90 s, one file cut in two (it counts as two load generators), and pauses when two load generators share the names of their threads or when the results hide some requests.
 - **Slides** (`crates/report/src/slides/`): the template of the team, PDF, a preview, charts for scenarios, before and after, speaker notes, editing the numbers of a chart in PowerPoint (needs an Excel file inside), hits and errors as lines, phases and marked times in the chart, log lines and tables as evidence, WebP screenshots, and published screenshots in the client's version.
 - With many logins, "AI agents" and "Password" stand far down on the page "You". The list could show only the newest logins.
+- The red curve of "The whole test" counts failed user actions, so a request outside of them is missing there. All failed requests over time would need another number in the result.
+- `scripts/replicas.mjs` fails by chance at "a page moved to the other server" when both pages open on the server that stays. It should stop the server that a page is on.
+- **The chart of the whole test** (`web/src/ui/PhasesBox.tsx`): the name of a short problem beside its bar instead of before it, and the label of the limit, which the handle of the last edge can cover.
+- **What failed because of a problem** (`web/src/ui/incident.ts`, `crates/report/src/results.rs`): the run page counts user actions and requests, the report only requests.
+- **Failures of JMeter itself** (`web/src/ui/incident.ts`): the code and the message repeat "Non HTTP response", and the name of the exception would be enough.
+- **The small charts of the report** can end with a jump, because the last seconds have few requests.
+- **The frame of the keyboard focus** shows around "Report" at the top when the page opens.
