@@ -1,4 +1,4 @@
-import { queryOptions, type UseQueryResult } from "@tanstack/react-query";
+import { queryOptions, skipToken, type UseQueryResult } from "@tanstack/react-query";
 
 import { type Demo, fakeApi, fakeReport } from "./fake";
 import { ApiFailure } from "./client";
@@ -6,6 +6,8 @@ import { api } from "./index";
 import type { Obliteration } from "../generated/Obliteration";
 import type { Version } from "./report";
 import type { RunAnalysis } from "../generated/RunAnalysis";
+import type { MetricCurve } from "../generated/MetricCurve";
+import type { RunFile } from "../generated/RunFile";
 import type { RunWithFiles } from "../generated/RunWithFiles";
 import { PROGRESS_ASKS, RESULT_ASKS } from "../theme/times";
 
@@ -121,6 +123,30 @@ export const analysisQuery = (run: string, waitsForScript = false) =>
     queryFn: async () => api.analysis(run),
     refetchInterval: ({ state }) => asksAfter(state.data, waitsForScript),
   });
+
+export const hasCurves = ({ kind, state, left_out }: RunFile) =>
+  kind === "metrics" && state === "read" && !left_out;
+
+const isOnItsWay = ({ kind, state, left_out }: RunFile) =>
+  kind === "metrics" && !left_out && state !== "refused" && state !== "failed";
+
+/** The curves of a run's metrics in a time. Asked for again when a file is read in another way.
+ *  Without such a file, there is nothing to ask for. */
+export const metricsQuery = (
+  run: string,
+  files: readonly RunFile[],
+  time: { start: number; end: number } | null,
+) => {
+  const read = files.filter(hasCurves).map(({ id, settings }) => [id, settings] as const);
+  return queryOptions({
+    queryKey: ["metrics", run, time, read],
+    queryFn: time && read.length > 0 ? async () => api.metrics(run, time) : skipToken,
+    staleTime: Infinity,
+    // Until it is there again after another choice, and not once the last file is gone.
+    placeholderData: (before: MetricCurve[] | undefined) =>
+      files.some(isOnItsWay) ? before : undefined,
+  });
+};
 
 /** The script of a run with its results. Only asked for when it is up to date. */
 export const scriptQuery = (run: string) =>

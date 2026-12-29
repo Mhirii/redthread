@@ -130,7 +130,7 @@ fn parts(text: &str) -> Option<Parts> {
 }
 
 /// Whether this looks like a time at all.
-pub(super) fn is_time(text: &str) -> bool {
+pub(crate) fn is_time(text: &str) -> bool {
     match value(text) {
         Some(Value::Millis(millis)) => millis.is_some(),
         Some(Value::Text(_)) => true,
@@ -140,7 +140,7 @@ pub(super) fn is_time(text: &str) -> bool {
 
 /// What the sampled times say about the format.
 #[derive(Default)]
-pub(super) struct Formats {
+pub(crate) struct Formats {
     millis: u64,
     text: u64,
     year_first: u64,
@@ -151,7 +151,7 @@ pub(super) struct Formats {
 }
 
 impl Formats {
-    pub(super) fn add(&mut self, text: &str, line: u64) {
+    pub(crate) fn add(&mut self, text: &str, line: u64) {
         match value(text) {
             Some(Value::Millis(Some(_))) => self.millis += 1,
             Some(Value::Text(parts)) => {
@@ -180,7 +180,7 @@ impl Formats {
     }
 
     /// `None` when no sampled value was a time.
-    pub(super) fn decide(&self, settings: &Settings) -> Result<Option<TimeFormat>, Error> {
+    pub(crate) fn decide(&self, settings: &Settings) -> Result<Option<TimeFormat>, Error> {
         if self.millis >= self.text {
             return Ok((self.millis > 0).then_some(TimeFormat::Milliseconds));
         }
@@ -200,23 +200,25 @@ impl Formats {
 }
 
 /// Reads times of one format.
-pub(super) struct Clock {
+pub(crate) struct Clock {
     pub(super) format: TimeFormat,
     zone: TimeZone,
     zone_given: bool,
     /// A time without an offset was read as UTC.
-    pub(super) guessed: bool,
+    pub(crate) guessed: bool,
 }
 
 /// A time, and whether reading it took a guess at the zone.
 #[derive(Clone, Copy)]
-pub(super) struct Moment {
-    pub(super) at: Timestamp,
-    pub(super) guessed: bool,
+pub(crate) struct Moment {
+    pub(crate) at: Timestamp,
+    pub(crate) guessed: bool,
+    /// It is written without an offset, whether a zone was given or not.
+    pub(crate) without_zone: bool,
 }
 
 impl Clock {
-    pub(super) fn new(format: TimeFormat, settings: &Settings) -> Self {
+    pub(crate) fn new(format: TimeFormat, settings: &Settings) -> Self {
         Self {
             format,
             zone: settings.zone.clone().unwrap_or(TimeZone::UTC),
@@ -226,7 +228,7 @@ impl Clock {
     }
 
     /// `None` when the text isn't a time of this format.
-    pub(super) fn read(&self, text: &str) -> Option<Moment> {
+    pub(crate) fn read(&self, text: &str) -> Option<Moment> {
         let order = match self.format {
             TimeFormat::Milliseconds => {
                 let Value::Millis(Some(millis)) = value(text)? else {
@@ -235,6 +237,7 @@ impl Clock {
                 return Some(Moment {
                     at: Timestamp::from_millisecond(millis).ok()?,
                     guessed: false,
+                    without_zone: false,
                 });
             }
             TimeFormat::Text(order) => order,
@@ -272,6 +275,7 @@ impl Clock {
         Some(Moment {
             at,
             guessed: parts.offset.is_none() && !self.zone_given,
+            without_zone: parts.offset.is_none(),
         })
     }
 }

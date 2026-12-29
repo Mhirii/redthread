@@ -26,6 +26,18 @@ function Found({ outcome }: { outcome: Exclude<ReadOutcome, { kind: "refused" }>
   if (outcome.kind === "jmx") {
     return <FileLine sign="good">{counted(words.elements, outcome.elements)}</FileLine>;
   }
+  if (outcome.kind === "metrics") {
+    return (
+      <>
+        <FileLine sign="good">
+          {counted(words.curves, outcome.columns.length)} {counted(words.rows, outcome.rows)}
+        </FileLine>
+        {outcome.broken > 0 ? (
+          <FileLine sign="look">{counted(words.broken, outcome.broken)}</FileLine>
+        ) : null}
+      </>
+    );
+  }
   const { rows, layout, broken, cut_off, missing } = outcome;
   const how =
     layout.kind === "xml"
@@ -156,7 +168,7 @@ export function RunFileRow({ file, files }: { file: RunFile; files: readonly Run
       <>
         {leaveOut}
         {canChange ? press(words.makeMain, { main_script: true }) : null}
-        {refused ? null : (
+        {refused || file.kind === "metrics" ? null : (
           <span className="flex items-center">
             <RowLink to="/runs/$run/script" params={{ run: file.run }}>
               {text.parsed.link}

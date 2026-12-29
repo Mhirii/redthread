@@ -2,6 +2,7 @@ import type { ChangePassword } from "../generated/ChangePassword";
 import type { DescribeRun } from "../generated/DescribeRun";
 import type { ReadSettings } from "../generated/reading/ReadSettings";
 import type { LoginRequest } from "../generated/LoginRequest";
+import { METRICS_NAME } from "./sendFile";
 
 function field(form: FormData, name: string): string {
   const value = form.get(name);
@@ -23,6 +24,8 @@ export function runDescription(form: FormData, kind: DescribeRun["kind"]): Descr
   return { name: field(form, "name").trim() || null, kind };
 }
 
+export const browserZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 /** Nothing said about how to read a file, so everything is found out or guessed. */
 export const asItComes: ReadSettings = {
   timezone: null,
@@ -30,3 +33,8 @@ export const asItComes: ReadSettings = {
   row_time: "start",
   accept_broken: false,
 };
+
+/** Tools that write metrics often leave the timezone out, and then it is most likely that of
+ *  whoever exported them. Counts only when the file has none. */
+export const settingsFor = (name: string): ReadSettings =>
+  METRICS_NAME.test(name) ? { ...asItComes, timezone: browserZone() } : asItComes;

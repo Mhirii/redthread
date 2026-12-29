@@ -153,6 +153,7 @@ function Opened({ state }: { state: State }) {
       ai={ai}
       onOpen={nothing}
       onConnect={nothing}
+      onCurve={() => {}}
       onFiles={nothing}
       edit={{ onRight: nothing, onChange: nothing }}
       onEditProblem={nothing}

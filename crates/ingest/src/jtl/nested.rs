@@ -172,16 +172,16 @@ pub(super) fn millis(text: &str) -> Option<SignedDuration> {
 
 /// What has been counted so far.
 #[derive(Default)]
-pub(super) struct Tally {
-    pub(super) rows: u64,
-    pub(super) nested: u64,
-    pub(super) broken: u64,
-    pub(super) broken_lines: Vec<u64>,
-    pub(super) cut_off: bool,
+pub(crate) struct Tally {
+    pub(crate) rows: u64,
+    pub(crate) nested: u64,
+    pub(crate) broken: u64,
+    pub(crate) broken_lines: Vec<u64>,
+    pub(crate) cut_off: bool,
 }
 
 impl Tally {
-    pub(super) fn broken(&mut self, line: u64) {
+    pub(crate) fn broken(&mut self, line: u64) {
         self.broken += 1;
         if self.broken_lines.len() < FIRST_BROKEN {
             self.broken_lines.push(line);
@@ -189,13 +189,13 @@ impl Tally {
     }
 
     /// The broken line or sample that the file ends in.
-    pub(super) fn cut_off(&mut self, line: u64) {
+    pub(crate) fn cut_off(&mut self, line: u64) {
         self.cut_off = true;
         self.broken(line);
     }
 
     /// Refuses a file with more than 1% broken.
-    pub(super) fn check(&self, accept: bool) -> Result<(), Error> {
+    pub(crate) fn check(&self, accept: bool) -> Result<(), Error> {
         // A cut off end doesn't count against the file.
         let broken = self.broken - u64::from(self.cut_off);
         let total = self.rows + self.nested + self.broken;

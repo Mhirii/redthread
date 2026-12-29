@@ -58,6 +58,12 @@ pub enum Error {
         "{broken} of {total} lines are broken, more than 1%, first on line {first}. The results would mislead. Export the file again, or choose to continue without those lines"
     )]
     TooManyBroken { broken: u64, total: u64, first: u64 },
+    #[error("no column holds times. Export the metrics with the time in the first column")]
+    NoTimes,
+    #[error("no column holds numbers. Export the metrics with one column for each")]
+    NoNumbers,
+    #[error("these are the results of JMeter. Give the file a name that ends in .jtl")]
+    JmeterResults,
 }
 
 impl From<std::io::Error> for Error {

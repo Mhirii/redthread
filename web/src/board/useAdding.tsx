@@ -1,7 +1,8 @@
 /* Everything a person puts on the board: files, cards, and what is said about them. */
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
-import type { CampaignBoard } from "../api/board";
+import type { CampaignBoard, CurveChoice } from "../api/board";
+import type { EvidenceContent } from "../generated/board/EvidenceContent";
 import type { Op } from "../generated/board/Op";
 import { fill, text } from "../text/en";
 import { toast } from "../ui/toast";
@@ -17,7 +18,7 @@ import {
 } from "./adding";
 import { useActions, useBackend } from "./backend";
 import type { FileLook } from "./detail";
-import { FileDialog, KnownFileDialog } from "./FileDialog";
+import { CurveDialog, FileDialog, KnownFileDialog } from "./FileDialog";
 import { newId } from "./ids";
 import type { ProblemLook } from "./look";
 import { type NewFile, readNewFile } from "./newFile";
@@ -28,6 +29,7 @@ const words = text.board.adding;
 
 type Asked =
   | { type: "file"; file: NewFile; card: string | null }
+  | { type: "curve"; curve: CurveChoice; run: string; card: string }
   | { type: "loose"; id: string; card: string | null }
   | { type: "change"; file: FileLook; card: string }
   | { type: "card"; problem: string | null; run: string | null }
@@ -156,6 +158,32 @@ export function useAdding({ campaign, problems, onAdded, onClosed }: Options) {
         onClosed={onClosed}
       />
     );
+  } else if (asked?.type === "curve") {
+    const { curve, run, card } = asked;
+    const { file, column, window } = curve;
+    dialog = (
+      <CurveDialog
+        campaign={campaign}
+        problems={problems}
+        old={false}
+        run={run}
+        curve={curve}
+        start={{ name: column, card, side: "ai", body: "", time: null, strokes: [] }}
+        onSave={(form) => {
+          setAsked(null);
+          const content: EvidenceContent = {
+            type: "drawing",
+            kind: "curve",
+            source: { type: "file", file, lines: [], columns: [column], window, highlight: [] },
+          };
+          // It stays about its own run, also when the form puts it on a card of another one.
+          const added = { id: newId(), name: column, content, run };
+          void change(addOps(campaign, added, form), form.card ? done.one : done.loose);
+        }}
+        onClose={close}
+        onClosed={onClosed}
+      />
+    );
   } else if (asked?.type === "loose" || asked?.type === "change") {
     const id = asked.type === "loose" ? asked.id : asked.file.id;
     const known = asked.type === "change" ? asked.file : null;
@@ -233,6 +261,9 @@ export function useAdding({ campaign, problems, onAdded, onClosed }: Options) {
       const kind = nodes[card]?.content.kind.type;
       if (isFile(campaign, id) && kind && takesFiles(kind)) setAsked({ type: "loose", id, card });
       else toast({ message: words.loose.cantHold });
+    },
+    addCurve: (curve: CurveChoice, run: string, card: string) => {
+      setAsked({ type: "curve", curve, run, card });
     },
     changeFile: (file: FileLook, card: string) => {
       setAsked({ type: "change", file, card });

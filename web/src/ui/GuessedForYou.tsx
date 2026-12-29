@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "../api";
+import { browserZone } from "../api/forms";
 import { runQuery } from "../api/queries";
 import type { RunFile } from "../generated/RunFile";
 import { fill, text } from "../text/en";
@@ -22,10 +23,24 @@ type Guess = {
 
 /** What a file didn't say, and how it was read. */
 function guessesAbout({ id, name, settings, outcome, left_out, state }: RunFile): Guess[] {
-  if (left_out || state !== "read" || outcome?.kind !== "jtl") return [];
-  const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (left_out || state !== "read" || (outcome?.kind !== "jtl" && outcome?.kind !== "metrics"))
+    return [];
+  const here = browserZone();
   const guesses: Guess[] = [];
-  if (outcome.zone_guessed && here !== "UTC") {
+  // Metrics say it by themselves, or came with the timezone of whoever sent them.
+  if (outcome.kind === "metrics") {
+    const zone = settings.timezone ?? "UTC";
+    if (outcome.without_zone && !(zone === "UTC" && here === "UTC")) {
+      const other = zone === "UTC" ? here : null;
+      guesses.push({
+        key: `${id} zone`,
+        title: zone === "UTC" ? fill(words.utc, { name }) : fill(words.zone, { name, zone }),
+        why: words.noZone,
+        other: other ? fill(words.useZone, { zone: other }) : words.useUtcInstead,
+        settings: { ...settings, timezone: other },
+      });
+    }
+  } else if (outcome.zone_guessed && here !== "UTC") {
     guesses.push({
       key: `${id} zone`,
       title: fill(words.utc, { name }),

@@ -11,7 +11,7 @@ use redthread_core::{
 };
 use redthread_ingest::Limits;
 use redthread_ingest::jtl::{self, Column, Layout, Row};
-use redthread_storage::{Bytes, ObjectError, Objects};
+use redthread_storage::{Bytes, FileRow, ObjectError, Objects};
 use tokio::runtime::Handle;
 use tokio::time::{Instant, timeout_at};
 use tracing::{Instrument, Span, info_span};
@@ -79,6 +79,23 @@ impl Service {
             }
             Source::File {
                 file,
+                columns,
+                window,
+                ..
+            } if kind == DrawingKind::Curve => {
+                let reading = self.read_curve(run, file, &columns, window);
+                Ok(
+                    match reading
+                        .instrument(info_span!("read curve", %run, %file))
+                        .await?
+                    {
+                        Some(drawing) => Evidence::Drawing { drawing },
+                        None => Evidence::Missing,
+                    },
+                )
+            }
+            Source::File {
+                file,
                 lines,
                 columns,
                 window,
@@ -131,20 +148,8 @@ impl Service {
         let Some(file) = file else {
             return Ok(None);
         };
-        let gone = Arc::new(AtomicBool::new(false));
-        let _end = SetWhenDropped(Arc::clone(&gone));
-        let input = Remote {
-            objects: Arc::clone(&self.files.objects),
-            key: file.object_key,
-            size: file.size,
-            at: 0,
-            piece: Bytes::new(),
-            piece_at: 0,
-            server: Handle::current(),
-            gone,
-            broken: Arc::new(AtomicBool::new(false)),
-            enough: Arc::new(AtomicBool::new(false)),
-        };
+        let input = Remote::new(&self.files.objects, &file);
+        let _end = SetWhenDropped::new(&input);
         let settings = jtl_settings(&file.settings, Limits::JTL);
         let span = Span::current();
         let work = tokio::task::spawn_blocking(move || {
@@ -326,7 +331,14 @@ fn value_of(row: &Row, column: Column) -> Option<String> {
     }
 }
 
-struct SetWhenDropped(Arc<AtomicBool>);
+/// Also stops the thread when the question itself is dropped.
+pub(crate) struct SetWhenDropped(Arc<AtomicBool>);
+
+impl SetWhenDropped {
+    pub(crate) fn new(input: &Remote) -> Self {
+        Self(Arc::clone(&input.gone))
+    }
+}
 
 impl Drop for SetWhenDropped {
     fn drop(&mut self) {
@@ -335,7 +347,7 @@ impl Drop for SetWhenDropped {
 }
 
 /// A file in S3, read piece by piece from a thread that may wait.
-struct Remote {
+pub(crate) struct Remote {
     objects: Arc<dyn Objects>,
     key: String,
     size: u64,
@@ -349,6 +361,28 @@ struct Remote {
     broken: Arc<AtomicBool>,
     /// The rows that are wanted are read.
     enough: Arc<AtomicBool>,
+}
+
+impl Remote {
+    /// Inside the async threads.
+    pub(crate) fn new(objects: &Arc<dyn Objects>, file: &FileRow) -> Self {
+        Self {
+            objects: Arc::clone(objects),
+            key: file.object_key.clone(),
+            size: file.size,
+            at: 0,
+            piece: Bytes::new(),
+            piece_at: 0,
+            server: Handle::current(),
+            gone: Arc::new(AtomicBool::new(false)),
+            broken: Arc::new(AtomicBool::new(false)),
+            enough: Arc::new(AtomicBool::new(false)),
+        }
+    }
+
+    pub(crate) fn broken(&self) -> Arc<AtomicBool> {
+        Arc::clone(&self.broken)
+    }
 }
 
 impl Read for Remote {

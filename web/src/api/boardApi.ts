@@ -17,7 +17,8 @@ import type { Run } from "../generated/Run";
 import type { BoardApi, CampaignBoard, Fact, Parts, Undone, UndoRefusal, Work } from "./board";
 import { ApiFailure, type Failure } from "./client";
 import { api } from "./index";
-import { isHidden } from "./queries";
+import { hasCurves, isHidden } from "./queries";
+import { timeOf } from "../ui/readResult";
 import { asItComes } from "./forms";
 import { inLocalTime } from "./reading";
 import { AT_ONCE, createTurns, PICTURE_NAME, sendFile } from "./sendFile";
@@ -340,6 +341,25 @@ export function openBoard(campaign: string, client: QueryClient): OpenBoard {
       const reading = await api.reading(campaign, card);
       if (reading.type !== "picture") return inLocalTime(reading);
       return { type: "picture", src: await api.content(reading.file) };
+    },
+    curves: async (run, time) => {
+      const { files } = await api.run(run);
+      const read = files.filter(hasCurves);
+      if (read.length === 0) return [];
+      const { result } = time ? { result: null } : await api.analysis(run);
+      const ofRun = result && result.phases.length > 0 ? timeOf(result) : null;
+      return read.flatMap(({ id, name, outcome }) => {
+        if (outcome?.kind !== "metrics" || outcome.first === null || outcome.last === null)
+          return [];
+        const window = time ?? ofRun ?? { start: outcome.first, end: outcome.last };
+        return outcome.columns.map((column) => ({ file: id, from: name, column, window }));
+      });
+    },
+    curve: async (run, { file, column, window }) => {
+      const curves = await api.metrics(run, window);
+      const points = curves.find((one) => one.file === file && one.name === column)?.points ?? [];
+      if (points.length === 0) return { type: "missing" };
+      return { type: "drawing", drawing: { kind: "curve", points, limit: null, unit: "" } };
     },
     upload: async (file, run) => {
       const newest = now().runs.toSorted((a, b) => b.number - a.number)[0];

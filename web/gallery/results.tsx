@@ -8,6 +8,7 @@ import { text } from "../src/text/en";
 import { Choice } from "../src/ui/Choice";
 import { AgainstBaseline } from "../src/ui/AgainstBaseline";
 import { AnalysisState } from "../src/ui/AnalysisState";
+import { MetricsBox } from "../src/ui/MetricsBox";
 import type { MovableEdges } from "../src/ui/PhasesBox";
 import { PutOnBoard } from "../src/ui/PutOnBoard";
 import { RunChart } from "../src/ui/RunChart";
@@ -16,6 +17,8 @@ import { type PastRun, RunTimeline } from "../src/ui/RunTimeline";
 import { SlaBars } from "../src/ui/SlaBars";
 import { SlaBox } from "../src/ui/SlaBox";
 import { Stats } from "../src/ui/Stats";
+import { timeOf } from "../src/ui/readResult";
+import { files } from "./run";
 import { comparedResult, labelResult, stressResult } from "./madeResult";
 import { toast } from "../src/ui/toast";
 
@@ -67,6 +70,11 @@ const ANALYSES = [
     name: "Compared",
     analysis: { state: "read", result: comparedResult, edges: null },
   },
+  {
+    value: "metrics",
+    name: "With metrics",
+    analysis: { state: "read", result: stressResult, edges: null },
+  },
   { value: "moved", name: "Moved", analysis: { state: "read", result: stressResult, edges: null } },
   {
     value: "limits",
@@ -95,6 +103,18 @@ const ANALYSES = [
     analysis: { state: "failed", result: stressResult, edges: null },
   },
 ] as const;
+
+const NAMES = ["cpu", "heap_mb", "db_pool", "threads", "gc_ms", "disk", "net_in", "net_out"];
+/** More than fit, and a file that was measured on another day. */
+const CURVES = [...NAMES, "sockets", "swap"].map((name, index) => {
+  const { start: from, end } = timeOf(stressResult);
+  const points = Array.from({ length: 60 }, (_, step): [number, number] => [
+    from + ((end - from) * step) / 60,
+    (index + 1) * Math.min(20, 3 + step / 2 + ((step * 7) % 4)),
+  ]);
+  return { file: "metrics.csv", name, points };
+});
+const METRICS = [...CURVES, { file: "words.csv", name: "cpu", points: [] }];
 
 /** They stay where they are here. */
 const MOVED: MovableEdges = {
@@ -127,6 +147,9 @@ export function Results() {
         limits={result ? <SlaBars result={result} /> : null}
         {...(state === "moved" ? { edges: MOVED } : {})}
       >
+        {result && state === "metrics" ? (
+          <MetricsBox result={result} curves={METRICS} files={files} />
+        ) : null}
         {result && compared ? (
           <AgainstBaseline result={result} compared={compared} baseline="Average 1" />
         ) : null}

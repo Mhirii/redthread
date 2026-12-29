@@ -9,6 +9,8 @@ pub const MAX_PARTS: u64 = 10_000;
 pub enum FileKind {
     Jtl,
     Jmx,
+    /// Numbers over time from a monitoring tool. Shown beside the results, and never part of them.
+    Metrics,
     /// A screenshot, which a card shows as evidence. It says nothing about the results.
     Picture,
 }
@@ -25,6 +27,7 @@ impl FileKind {
         match plain.rsplit_once('.')?.1 {
             "jtl" => Some(Self::Jtl),
             "jmx" => Some(Self::Jmx),
+            "csv" => Some(Self::Metrics),
             // Nothing unpacks one before it is shown.
             "png" | "jpg" | "jpeg" | "webp" if plain == name => Some(Self::Picture),
             _ => None,
@@ -35,6 +38,7 @@ impl FileKind {
         match self {
             Self::Jtl => "jtl",
             Self::Jmx => "jmx",
+            Self::Metrics => "metrics",
             Self::Picture => "picture",
         }
     }
@@ -64,7 +68,7 @@ impl FromStr for FileKind {
     type Err = UnknownFileWord;
 
     fn from_str(text: &str) -> Result<Self, UnknownFileWord> {
-        [Self::Jtl, Self::Jmx, Self::Picture]
+        [Self::Jtl, Self::Jmx, Self::Metrics, Self::Picture]
             .into_iter()
             .find(|kind| kind.as_str() == text)
             .ok_or(UnknownFileWord)
@@ -104,11 +108,11 @@ mod tests {
             assert_eq!(FileKind::of(name), Some(FileKind::Jtl), "{name}");
         }
         assert_eq!(FileKind::of("plan.jmx"), Some(FileKind::Jmx));
+        assert_eq!(FileKind::of("cpu.csv.gz"), Some(FileKind::Metrics));
         for name in ["a.png", "A.JPG", "a.jpeg", "a.b.webp"] {
             assert_eq!(FileKind::of(name), Some(FileKind::Picture), "{name}");
         }
         for name in [
-            "a.csv",
             "a.log",
             "a.zip",
             "a.gz",

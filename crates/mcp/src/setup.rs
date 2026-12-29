@@ -123,8 +123,8 @@ pub(crate) const TOOLS: &[Named] = &[
     named(
         "upload_file",
         What::UploadFile,
-        "Announces a JTL or JMX file of a run, also packed as .gz or .zip, and gives a shell \
-         script that sends it. Save the script to a file and run it with sh, where the file is and \
+        "Announces a file of a run, also packed as .gz or .zip: its JTL, its JMX, or a .csv with \
+         metrics such as CPU or connections over time. Gives a shell script that sends it. Save the script to a file and run it with sh, where the file is and \
          the variable REDTHREAD_TOKEN holds your token. It needs curl. If it stops, run the same \
          script again: it sends only the parts that are missing. Don't call this tool again for \
          that, because it would announce a second file.",
@@ -239,8 +239,8 @@ fn explained(error: ServiceError) -> Failure {
              choose another name."
         }
         ServiceError::UnsupportedFile => {
-            "Only JTL and JMX files can be uploaded. The name must end in .jtl or .jmx, and .gz \
-             or .zip may follow."
+            "Only JTL and JMX files, and metrics as CSV, can be uploaded. The name must end in \
+             .jtl, .jmx or .csv, and .gz or .zip may follow."
         }
         ServiceError::EmptyFile => "The file is empty.",
         ServiceError::FileTooBig => {
@@ -410,7 +410,8 @@ async fn upload_file(
     let name = path.rsplit('/').next().unwrap_or(&path);
     if FileKind::of(name) == Some(FileKind::Picture) {
         return Err(Failure::Refused(
-            "Only a person can add a picture, on the board. Send a JTL or a JMX here.".to_owned(),
+            "Only a person can add a picture, on the board. Send a JTL, a JMX or a CSV here."
+                .to_owned(),
         ));
     }
     let settings = Default::default();

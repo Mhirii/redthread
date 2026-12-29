@@ -1,10 +1,12 @@
 /* What the first tab of the opened card shows. */
+import type { CurveChoice } from "../api/board";
 import type { BeforeAfter } from "../generated/board/BeforeAfter";
 import { fill, LOCALE, text } from "../text/en";
 import { Bars } from "../ui/Bars";
 import { Button } from "../ui/Button";
 import { ChooseFiles } from "../ui/DropArea";
 import { Icon } from "../ui/Icon";
+import { Menu } from "../ui/Menu";
 import { PanelPart } from "../ui/SidePanel";
 import { Table } from "../ui/Table";
 import { takesFiles } from "./adding";
@@ -318,10 +320,33 @@ type Props = {
   onConnect: (() => void) | null;
   onFiles: ((files: File[]) => void) | null;
   edit: FileEdit | null;
+  /** Those that can be added. */
+  curves: readonly CurveChoice[];
+  onCurve: (curve: CurveChoice) => void;
 };
 
+/** Which of the curves in the metrics of the run belongs under this card. */
+export function AddCurve({ curves, onCurve }: Pick<Props, "curves" | "onCurve">) {
+  if (curves.length === 0) return null;
+  const { curve: open, curveOf } = text.board.adding.file;
+  const isOneFile = new Set(curves.map(({ file }) => file)).size === 1;
+  return (
+    <Menu
+      rows={curves.map((curve) => ({
+        id: `${curve.file} ${curve.column}`,
+        words: isOneFile ? curve.column : fill(curveOf, { column: curve.column, name: curve.from }),
+        onPick: () => {
+          onCurve(curve);
+        },
+      }))}
+    >
+      <Button>{open}</Button>
+    </Menu>
+  );
+}
+
 export function PanelEvidence({ detail, shown, onShow, onOpen, onConnect, ...props }: Props) {
-  const { onFiles, edit } = props;
+  const { onFiles, edit, curves, onCurve } = props;
   const { parts } = useBackend();
   const { why, bars, failed, affected, phases, values, files, neighbours } = detail;
   const { kind, settle, ruledOut, answer, effort } = detail;
@@ -351,8 +376,9 @@ export function PanelEvidence({ detail, shown, onShow, onOpen, onConnect, ...pro
       />
       {files.length > 0 ? <Files files={files} shown={shown} onShow={onShow} edit={edit} /> : null}
       {onFiles && !detail.suggested && takesFiles(kind) ? (
-        <div className="mb-6">
+        <div className="mb-6 flex flex-wrap gap-2">
           <ChooseFiles onFiles={onFiles}>{text.board.adding.file.attach}</ChooseFiles>
+          <AddCurve curves={curves} onCurve={onCurve} />
         </div>
       ) : null}
       <Clock files={files} moment={detail.moment} />

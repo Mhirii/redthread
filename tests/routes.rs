@@ -181,6 +181,10 @@ async fn closed_routes_show_nothing_of_another_workspace(
             ("GET", "/api/runs/{id}/script" | "/api/runs/{id}/analysis") => {
                 same_as_unknown(&mut intruder, &method, path, &run, None).await;
             }
+            ("GET", "/api/runs/{id}/metrics") => {
+                let path = format!("{path}?start=0&end=1");
+                same_as_unknown(&mut intruder, &method, &path, &run, None).await;
+            }
             ("PUT", "/api/runs/{id}/phases") => {
                 let body = json!({ "edges": [0], "guess": [] });
                 same_as_unknown(&mut intruder, &method, path, &run, Some(&body)).await;

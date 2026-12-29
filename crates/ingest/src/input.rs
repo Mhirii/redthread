@@ -32,6 +32,11 @@ impl Limits {
         bytes: 50_000_000,
         ..Self::JTL
     };
+    pub const METRICS: Self = Self {
+        bytes: 50 * 1024 * 1024,
+        depth: 1,
+        value_bytes: 1024 * 1024,
+    };
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

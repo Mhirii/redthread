@@ -4,8 +4,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use redthread_core::{
-    Action, BatchId, CampaignId, Confidence, Home, ItemId, Level, NodeContent, NodeId, NodeKind,
-    Op, OpError, ProblemId, ProposalId, PublishCase, Seq, Visibility,
+    Action, BatchId, CampaignId, Confidence, DrawingKind, EvidenceContent, Home, ItemId, Level,
+    NodeContent, NodeId, NodeKind, Op, OpError, ProblemId, ProposalId, PublishCase, Seq, Source,
+    Visibility,
 };
 use redthread_service::{AuthContext, DRAWING_COLUMNS, Refusal, Service, ServiceError};
 use rmcp::model::JsonObject;
@@ -236,8 +237,9 @@ fn propose_ops_schema() -> JsonObject {
              source is {{type: file, file, lines: [{{first, last}}], columns: [name], window: \
              {{start, end}}, highlight: [{{first, last}}]}} or {{type: query, sql}}, which needs \
              the run of the card, and its time {{window: {{start, end}}}} when it reads rows: the \
-             same as from and to in query_run. Say in its body what it shows. Try a query with \
-             query_run first.\n{DRAWING_COLUMNS}",
+             same as from and to in query_run. For a curve of a metrics file, name its run, the \
+             file, one of its columns (get_job_status names them), and the window to show. Say in \
+             its body what it shows. Try a query with query_run first.\n{DRAWING_COLUMNS}",
         ),
     });
     object(
@@ -413,6 +415,7 @@ impl Desk<'_> {
                 "reason is empty. Say why, with the run, the time and the number.",
             ));
         }
+        self.check_curves(&ops).await?;
         let fills_in = |op: &Op| {
             matches!(
                 op,
@@ -441,6 +444,31 @@ impl Desk<'_> {
             "new": new,
             "position": position,
         }))
+    }
+
+    /// Otherwise only the card would say that the file has no such column.
+    async fn check_curves(&self, ops: &[Op]) -> Result<()> {
+        for op in ops {
+            let content = match op {
+                Op::SetEvidence { content, .. } => content,
+                Op::AddNode { content, .. } => match &content.kind {
+                    NodeKind::Evidence { content, .. } => content,
+                    _ => continue,
+                },
+                _ => continue,
+            };
+            if let EvidenceContent::Drawing {
+                kind: DrawingKind::Curve,
+                source: Source::File { file, columns, .. },
+            } = content
+            {
+                self.service
+                    .check_curve(self.context, self.campaign, *file, columns)
+                    .await
+                    .map_err(|error| explained(error, ""))?;
+            }
+        }
+        Ok(())
     }
 
     async fn add_note(&self, arguments: &Arguments<'_>) -> Result<Value> {
@@ -595,6 +623,8 @@ fn explained(error: ServiceError, not_allowed: &str) -> Failure {
                  conclude from it goes into the body.",
             );
         }
+        // It names columns of a file that this agent may read.
+        ServiceError::NoDrawing(why) => return refused(why.for_the_caller()),
         ServiceError::Board(error) => match error {
             // These have a sentence for every tool.
             OpError::NotFound | OpError::Damaged(_) => return error_of(*error),
