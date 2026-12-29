@@ -505,6 +505,7 @@
     },
     "chart": {
       "none": "–",
+      "span": "{name}, {start} to {end}",
       "axes": {
         "users": "Users",
         "time": "Time",
@@ -730,6 +731,51 @@
       "usual": "{name}, usually {value}",
       "more": "And {count} more, in the list.",
       "mark": "Show its time in the chart"
+    },
+    "trust": {
+      "dont": "Don't rely on these numbers: {why}.",
+      "care": "Read these numbers with care: {why}.",
+      "none": "Nothing found that speaks against this test.",
+      "more": { "one": "And 1 more reason.", "many": "And {count} more reasons." },
+      "reasons": "Reasons to doubt this test",
+      "toLog": "Show the log",
+      "log": {
+        "out_of_memory": "the load generator ran out of memory",
+        "out_of_ports": "the load generator ran out of ports or open files",
+        "lost_remote": "a remote load generator was lost"
+      },
+      "own": "the load generator had failures of its own",
+      "alone": {
+        "short": "{name} stands out from the other load generators",
+        "why": "Most of the slow or failed requests came from it, so it may be slow itself."
+      },
+      "users": {
+        "short": "{most} of {planned} planned users",
+        "why": "The load was lower than the script plans, so the application may do worse under the full one."
+      },
+      "pauses": {
+        "short": "users seem to make almost no pauses",
+        "title": "Users seem to make almost no pauses",
+        "why": "Real people read and type between two requests. The same number of them sends far fewer."
+      },
+      "few": {
+        "one": "1 action has too few requests to judge its limits",
+        "many": "{count} actions have too few requests to judge their limits",
+        "why": "A handful of requests can be fast or slow by chance."
+      },
+      "script": {
+        "short": "without a script, names and load are guessed",
+        "title": "Without a script, names and load are guessed",
+        "why": "Add the script of this test to compare it with what was planned."
+      },
+      "once": "The file seems to hold the total of {count} load generators already, so users were counted once.",
+      "property": "The script plans {planned} users unless a property says otherwise, and {most} ran.",
+      "unchecked": {
+        "log": "Not checked: the load generator itself, because there is no JMeter log.",
+        "load": "Not checked: users and pauses, because this result doesn't say enough about them.",
+        "planned": "Not checked: whether all planned users ran, because the plan isn't known.",
+        "pauses": "Not checked: the pauses of the users, because the results only have user actions."
+      }
     },
     "ownFailures": {
       "one": "{count} failure comes from the load generator itself",
@@ -1688,6 +1734,12 @@
     "keys": "Board. Arrow keys move between cards, question mark lists all keys.",
     "runs": "Show run",
     "allRuns": "All runs",
+    "strip": {
+      "label": "The whole test of {run}",
+      "open": "Show the chart",
+      "close": "Hide the chart",
+      "more": { "one": "And 1 more", "many": "And {count} more" }
+    },
     "newRun": "+ New run",
     "run": "Run {number}",
     "find": "Find a card",

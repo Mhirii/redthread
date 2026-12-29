@@ -1,6 +1,6 @@
 # Trust, the chart on the board, and slides
 
-Status: approved. Parts 1, 4 and 5 are done. Three ideas in five parts, each at most 2 hours from the first line of code to the merge, with tests, one review and the pull request. Written against `main` at `301d75dc` and the open branches of tonight.
+Status: approved. All parts are done. Three ideas in five parts, each at most 2 hours from the first line of code to the merge, with tests, one review and the pull request. Written against `main` at `301d75dc` and the open branches of tonight.
 
 | Part | | Hours | Needs on `main` |
 |---|---|---:|---|
@@ -60,9 +60,9 @@ Two notes in the list are no doubts: "The file already held the total of 2 load 
 **Out of scope.** The board, the report, MCP, a score, overruling it, answers of half the size, the same test data for everyone.
 
 **Acceptance criteria**
-- [ ] Out of memory in the log gives "Don't rely on these numbers", and the reason leads to the log.
-- [ ] The clean run says that nothing was found, and that no log was there to check.
-- [ ] An older result without `load` says that users and pauses weren't checked, and the line changes when the log is read after the results.
+- [x] Out of memory in the log gives "Don't rely on these numbers", and the reason leads to the log.
+- [x] The clean run says that nothing was found, and that no log was there to check.
+- [x] An older result without `load` says that users and pauses weren't checked, and the line changes when the log is read after the results.
 
 **Tests.** Unit tests of one pure function, `trustOf(result, files)`, with both sides of each row. One browser test. **Files.** New `web/src/ui/{trust.ts,Trust.tsx}`, `ui/{RunPage,Happened,RunResults}.tsx`. **Hours.** 0.75 code, 0.25 tests, 0.25 review and pull request.
 
@@ -78,9 +78,9 @@ Two notes in the list are no doubts: "The file already held the total of 2 load 
 **Out of scope.** Two runs in one chart, moving phases here, small charts in cards. Viewers get no strip: they may not see numbers of whole runs.
 
 **Acceptance criteria**
-- [ ] Each accepted symptom of the run with a time has a bar or is in "more", and none of another run.
-- [ ] A bar opens its card by mouse and by keyboard. At 1440 × 900 the strip takes at most a third of the height.
-- [ ] A viewer sees no strip, and the page asks for no analysis. A run without results has one line instead of a chart.
+- [x] Each accepted symptom of the run with a time has a bar or is in "more", and none of another run.
+- [x] A bar opens its card by mouse and by keyboard. At 1440 × 900 the strip takes at most a third of the height.
+- [x] A viewer sees no strip, and the page asks for no analysis. A run without results has one line instead of a chart.
 
 **Tests.** A unit test from cards to bars, a browser test that picks, presses and closes. **Files.** New `web/src/board/RunStrip.tsx`, `board/{BoardScreen,LiveBoard}.tsx`, `ui/{RunChart,PhasesBox}.tsx`, `docs/frontend.md`. **Hours.** 1.1 code, 0.35 tests, 0.3 review and pull request.
 

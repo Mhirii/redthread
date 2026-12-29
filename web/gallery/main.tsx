@@ -41,7 +41,7 @@ import { Adding, Bar, Cards, Problems, Said, SmallParts, Threads, Ways } from ".
 import { Slides, Ticking } from "./client";
 import { Deleting } from "./deletion";
 import { ManyCards, Paragraphs, Picking, ReportFiles } from "./report";
-import { Charts, ComparedRuns, Putting, Results, Slas } from "./results";
+import { Charts, ComparedRuns, Putting, Results, Slas, Trusting } from "./results";
 import { FileRows, Guesses, Logs, Scripts } from "./run";
 import { Tree, WhatWasRead } from "./script";
 import { Symptoms } from "./symptom";
@@ -459,6 +459,9 @@ function Gallery() {
       <Part name="Slide">
         <Slides />
       </Part>
+      <section aria-label="Trust" className="on-board min-w-0">
+        <Trusting />
+      </section>
       <section aria-label="TopBar" className="on-board min-w-0">
         <Bar />
       </section>

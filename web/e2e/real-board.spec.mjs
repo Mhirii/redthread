@@ -681,6 +681,18 @@ test("someone who may only look sees what is shared, and nothing to change it", 
   await change({ type: "verify", item: item(shown) });
   await panel.getByRole("tab", { name: tab.measurements }).click();
   await expect(panel).toContainText("Twenty connections.");
+
+  // The numbers of the whole run aren't theirs, so nothing asks for them.
+  const asked = [];
+  theirs.on("request", (one) => asked.push(new URL(one.url()).pathname));
+  await theirs.goto(`/campaigns/${campaign}/board?run=1`);
+  await expect(card(theirs, "Checkout is slow")).toBeVisible();
+  const { strip } = words;
+  await expect(theirs.getByRole("region", { name: strip.label.replace("{run}", "") })).toHaveCount(
+    0,
+  );
+  expect(asked.filter((one) => one.endsWith("/analysis"))).toEqual([]);
+
   await change({ type: "set_level", item: item(shown), level: "internal" });
   await expect(theirs.getByText(words.nothingShared)).toBeVisible();
   await context.close();

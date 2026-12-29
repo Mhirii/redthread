@@ -64,12 +64,14 @@ Motion shows what changed or where something went. The more often something happ
 
 - **On every page** (`ui/PageBar`): Redthread, the way here, inside a campaign "Runs", "Board" and "Report" (not for a viewer), the page's main button, and "You" (the sessions page, which also leads to the demo boards and "About").
 - **Top bar:** campaign name, runs, the three links, search, "N for you", AI, Reconcile, and Write report until it is written. Picking a run or searching fades the other cards and never hides them. With more than seven choices, the runs are a list instead of a row. "For you" filters to the suggestions and questions that wait for this person.
+- **The whole test:** with a run chosen, its chart is under the bar, with a bar for each of the first three symptoms on the board that have a time. Pressing one opens its card, and an opened card marks its time. The others are in a list. It can be hidden, which this browser remembers. Clients don't get it.
 - **Corner:** map, zoom, fit, undo, redo, loose files, add card, keys, and "Tidy up" once something was placed by hand.
 - The switch for the board-wide history mode comes with that mode. It isn't designed yet.
 
 ## The page of a run
 
 - **On top:** one sentence says how it went (`ui/runSays`), beside four numbers. It never sounds like a pass when a limit wasn't checked, or while something newer is being analyzed.
+- **Whether the test can be used** (`ui/trustOf`): one line under that sentence, about the test and never about the application. It says "Don't rely on these numbers" or "Read these numbers with care" with a reason, or that nothing speaks against the test, and never "trusted". Behind it are all reasons and what nobody could check, such as without a log.
 - **What happened:** the whole test in one chart, with the limit, the failures and a numbered bar for each of the first six problems. "What went wrong" lists them all, and pointing at one, or focusing it, marks its time in the chart.
 - **Files and settings:** opens by itself while something needs a decision or nothing was analyzed yet. Whoever works there stays there when results come.
 

@@ -23,6 +23,7 @@ import { type ComparedRun, RunsTable } from "../src/ui/RunsTable";
 import { type PastRun, RunTimeline } from "../src/ui/RunTimeline";
 import { SlaBars } from "../src/ui/SlaBars";
 import { SlaBox } from "../src/ui/SlaBox";
+import { Trust } from "../src/ui/Trust";
 import { Stats } from "../src/ui/Stats";
 import { TimeSplit } from "../src/ui/TimeSplit";
 import { timeOf } from "../src/ui/readResult";
@@ -133,6 +134,24 @@ export const Charts = () => (
         { what: "errors", name: "Errors", side: "right", values: failed.map((one) => one * 900) },
       ]}
       parts={[{ from: 2_400_000, to: 3_000_000, name: "left out", tint: "muted" }]}
+    />
+    <RunChart
+      label="Users and response time from 14:00 to 15:00, above a board"
+      start={start}
+      lasts={run.lasts}
+      at={at}
+      lines={[
+        { what: "users", name: "Users", side: "left", values: users },
+        { what: "time", name: "p90", side: "right", values: p90 },
+      ]}
+      low
+      spans={[
+        { id: "a", number: null, name: "Pay fails", from: 600_000, to: 900_000, tone: "cause" },
+        { id: "b", number: null, name: "Search is slow", from: 3e6, to: 3.5e6, tone: "symptom" },
+      ]}
+      onSpan={() => {
+        // It opens a card on the board.
+      }}
     />
   </>
 );
@@ -382,6 +401,33 @@ const BARS = {
 } as const;
 
 /** What the button waits for, and pressing it: it adds three cards, works forever, or fails. */
+const JUDGED_LOAD = {
+  generators: 2,
+  counted_once: true,
+  planned: { users: 500, by_property: false },
+  most_users: 200,
+  without_request: 20_000,
+};
+
+/** Nothing against the test, and a test that nobody should rely on. */
+export const Trusting = () => (
+  <>
+    {[
+      { ...stressResult, clues: [], own_failures: 0, judged: null },
+      { ...stressResult, own_failures: 37, load: JUDGED_LOAD },
+    ].map((result) => (
+      <Trust
+        key={result.own_failures}
+        result={result}
+        files={[]}
+        onLog={() => {
+          // There is no log here.
+        }}
+      />
+    ))}
+  </>
+);
+
 export const Putting = () => (
   <>
     {Object.entries(BARS).map(([state, more]) => (

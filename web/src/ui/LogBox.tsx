@@ -72,7 +72,7 @@ export function LogBox({ files }: { files: readonly RunFile[] }) {
   if (logs.length === 0) return null;
   return (
     <section aria-labelledby="load-generator" className={`flex flex-col gap-4 ${boxLook}`}>
-      <h2 id="load-generator" className="title text-xl">
+      <h2 id="load-generator" tabIndex={-1} className="title text-xl outline-none">
         {words.title}
       </h2>
       {logs.map(({ id, name, log }) => (

@@ -50,6 +50,35 @@ test("a log says that the load generator ran out of memory, and when", async ({ 
   await expect(problem).toContainText(fill(words.once, { time: "15:31:07" }), { timeout: 20_000 });
 });
 
+const clean = (name) => ({
+  name,
+  mimeType: "text/plain",
+  buffer: readFileSync(path.join(process.env.E2E_SCENARIOS, "clean-run", name)),
+});
+
+test("a run says first whether its numbers can be used", async ({ page, email }) => {
+  test.slow();
+  const { trust } = text.results;
+  await openRun(page, email);
+  await choose(page, clean("results.jtl"), clean("script.jmx"));
+  const line = page.getByText(trust.none);
+  await expect(line).toBeVisible({ timeout: 40_000 });
+  await line.click();
+  await expect(page.getByText(trust.unchecked.log)).toBeVisible();
+  await expectAccessible(page);
+
+  // The log comes after the results.
+  await choose(page, log("jmeter.log", FULL));
+  await expect(
+    page.getByText(fill(trust.dont, { why: trust.log.out_of_memory }), { exact: false }),
+  ).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(trust.unchecked.log)).toHaveCount(0);
+  await expectAccessible(page);
+  await button(page, trust.toLog).press("Enter");
+  await expect(page.getByRole("heading", { name: words.title })).toBeFocused();
+  await expect(page.getByRole("region", { name: words.title })).toBeInViewport();
+});
+
 test("a log without trouble says so, and another file is refused", async ({ page, email }) => {
   await openRun(page, email);
   await choose(page, log("jmeter.log", [START]), log("app.log", ["Started in 3 s"]));

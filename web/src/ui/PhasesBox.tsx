@@ -125,6 +125,10 @@ type ChartProps = Props & {
   marked?: { start: number; end: number } | null;
   /** With the limit and the failures of all actions. */
   full?: boolean;
+  /** Where there is little room. */
+  low?: boolean;
+  /** Makes each of the spans a button. */
+  onSpan?: (id: string, how: { byKey: boolean }) => void;
 };
 
 /** Older results don't say when what failed. */
@@ -142,7 +146,17 @@ function failuresOf({ scenarios }: AnalysisResult, { points }: MainAction): Char
   ];
 }
 
-function PhaseChart({ result, main, edges, spans, marked, full = false }: ChartProps) {
+/** Users and the p90 of the main action over the phases of a run. */
+export function PhaseChart({
+  result,
+  main,
+  edges,
+  spans,
+  marked,
+  full = false,
+  low = false,
+  onSpan,
+}: ChartProps) {
   const { phases, judged } = result;
   const { start, end } = timeOf(result);
   const lasts = end - start;
@@ -177,6 +191,8 @@ function PhaseChart({ result, main, edges, spans, marked, full = false }: ChartP
       // What is left out has no name here. The line below says what it means.
       parts={partsOf(result)}
       spans={spans ?? []}
+      onSpan={onSpan}
+      low={low}
       marked={marked ? { from: marked.start - start, to: marked.end - start } : null}
     >
       {edges && phases.length > 1 ? (

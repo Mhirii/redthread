@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { api } from "../api";
 import {
@@ -38,6 +39,7 @@ import { Numbers } from "./RunResults";
 import { runSays } from "./runSays";
 import { ScriptState } from "./ScriptState";
 import { Tabs } from "./Tabs";
+import { Trust } from "./Trust";
 import { useKeptFocus } from "./useKeptFocus";
 import { useMovedEdges } from "./useMovedEdges";
 
@@ -179,6 +181,20 @@ export function RunPage({ run: id }: { run: string }) {
             <p className="title text-2xl wrap-anywhere">{runSays(result, analysis.data.state)}</p>
           </div>
           {result ? <Numbers result={result} onBoard /> : null}
+          {result ? (
+            <Trust
+              result={result}
+              files={files}
+              onLog={() => {
+                flushSync(() => {
+                  setChosen("happened");
+                });
+                const log = document.querySelector<HTMLElement>("#load-generator");
+                log?.scrollIntoView();
+                log?.focus({ preventScroll: true });
+              }}
+            />
+          ) : null}
         </header>
         <AnalysisState
           analysis={analysis.data}
