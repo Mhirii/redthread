@@ -63,7 +63,8 @@ pub use redthread_ingest::Limits;
 pub use redthread_report::{Table, Wording, Words as ReportWords};
 pub use redthread_storage::{Left, ObjectError, RequestRow as Request, UnfinishedRun};
 pub use reports::{
-    FileRun, Hidden, ReportFile, StoredReport, StoredSection, StoredSentence, Unexplained,
+    FileRun, Hidden, ReportFile, ReportFormat, StoredReport, StoredSection, StoredSentence,
+    Unexplained,
 };
 pub use requests::{ClaimError, Outcome, Work};
 pub use script_gaps::ScriptAnswer;

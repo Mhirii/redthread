@@ -27,9 +27,15 @@ export function useNotTaken(run: string) {
   return useUploads((state) => state.notTaken).filter((one) => one.run === run);
 }
 
+/** It counts for nothing until a person says what to do with it. */
+const needsSomeone = ({ state, left_out }: RunFile) =>
+  !left_out && (state === "refused" || state === "failed");
+
 export function RunFiles({ run, files }: { run: string; files: readonly RunFile[] }) {
   const add = useAddFiles(run, files);
   const notTaken = useNotTaken(run);
+  // Among many files, nobody would look for it further down.
+  const inOrder = files.toSorted((a, b) => Number(needsSomeone(b)) - Number(needsSomeone(a)));
   return (
     <section
       aria-labelledby="files"
@@ -39,7 +45,7 @@ export function RunFiles({ run, files }: { run: string; files: readonly RunFile[
         {words.title}
       </h2>
       <List label={words.title}>
-        {files.map((file) => (
+        {inOrder.map((file) => (
           <RunFileRow key={file.id} file={file} files={files} />
         ))}
         {notTaken.map((one) => (
@@ -71,15 +77,20 @@ export function RunFiles({ run, files }: { run: string; files: readonly RunFile[
   );
 }
 
-/** Before the first file. */
+/** Before the first file of a run. */
 export function NoFiles({ run }: { run: string }) {
   const add = useAddFiles(run, []);
+  return <DropHere onFiles={add} />;
+}
+
+/** The place to drop files, and what each of them is for. */
+export function DropHere({ onFiles }: { onFiles: (files: File[]) => void }) {
   return (
     <div className="flex flex-col gap-8">
       <div className="flex min-h-80 flex-col items-center justify-center gap-4 rounded-l border-2 border-dashed border-on-board-muted p-8 text-center on-board in-data-over:border-focus-on-board">
         <h2 className="title text-2xl">{words.drop}</h2>
         <p className="text-on-board-muted">{words.dropHow}</p>
-        <ChooseFiles look="main" onFiles={add}>
+        <ChooseFiles look="main" onFiles={onFiles}>
           {words.choose}
         </ChooseFiles>
       </div>

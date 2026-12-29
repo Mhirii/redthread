@@ -85,7 +85,7 @@ export function SessionsList({ sessions }: { sessions: Session[] }) {
   const { ask, dialog } = useConfirm();
   return (
     <>
-      <List label={words.title}>
+      <List label={words.list}>
         {sessions.map((session) => (
           <SessionRow key={session.id} session={session} ask={ask} />
         ))}

@@ -6,7 +6,6 @@ import { boxLook } from "./box";
 import type { IncidentLook } from "./incident";
 import { barsOf, Incidents } from "./Incidents";
 import { type MovableEdges, WholeTest } from "./PhasesBox";
-import { OwnFailures } from "./RunResults";
 import { SlaBars } from "./SlaBars";
 import { TimeSplit } from "./TimeSplit";
 
@@ -38,7 +37,6 @@ export function Happened({
   const isJudged = (result.judged?.verdicts.verdicts.length ?? 0) > 0;
   return (
     <div className="flex flex-col gap-4">
-      <OwnFailures result={result} />
       {result.main ? (
         <WholeTest
           result={result}

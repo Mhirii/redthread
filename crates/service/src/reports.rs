@@ -10,8 +10,9 @@ use redthread_core::{
     ReportVersion, Role, RunId, Section, change,
 };
 use redthread_report::{
-    Facts, Part, Report, ReportRun, RunFacts, Said, Sight, Stat, Table, WithoutCause, Wording,
-    Words, as_stored, markdown, new_runs, stats, updates, what_matters, without_cause, write,
+    Facts, Part, Picture, Report, ReportRun, RunFacts, Said, Sight, Stat, Table, WithoutCause,
+    Wording, Words, as_stored, markdown, new_runs, screenshots, slides, stats, updates,
+    what_matters, without_cause, write,
 };
 use redthread_storage::{RunFiles, RunRow, StoredResult};
 use tracing::{Instrument, info_span};
@@ -27,7 +28,22 @@ const VERSION: &str = "1";
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReportFile {
     pub name: String,
-    pub text: String,
+    pub bytes: Vec<u8>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReportFormat {
+    Markdown,
+    PowerPoint,
+}
+
+impl ReportFormat {
+    fn end(self) -> &'static str {
+        match self {
+            Self::Markdown => "md",
+            Self::PowerPoint => "pptx",
+        }
+    }
 }
 
 /// What someone should know before a file goes out.
@@ -355,13 +371,13 @@ impl Service {
         })
     }
 
-    /// As one Markdown file. Its times are in this time zone, or in that of the stored report.
+    /// As one file. Its times are in this time zone, or in that of the stored report.
     /// Without a choice, every run with results is in it.
     pub async fn report_file(
         &self,
         context: &AuthContext,
         campaign: CampaignId,
-        version: ReportVersion,
+        (version, format): (ReportVersion, ReportFormat),
         chosen: Option<&BTreeSet<RunId>>,
         timezone: &str,
         words: &Words,
@@ -381,8 +397,15 @@ impl Service {
         {
             zone = zone_of(&own)?;
         }
-        let text = info_span!("write report").in_scope(|| {
-            let sight = Sight::new(&board, version);
+        let sight = Sight::new(&board, version);
+        let pictures = match format {
+            ReportFormat::Markdown => BTreeMap::new(),
+            ReportFormat::PowerPoint => {
+                let pictures = self.pictures(campaign, &sight);
+                pictures.instrument(info_span!("fetch pictures")).await?
+            }
+        };
+        let bytes: Result<Vec<u8>> = info_span!("write report").in_scope(|| {
             let mut runs = measured.runs;
             let every = runs.len();
             runs.retain(|it| chosen.is_none_or(|chosen| chosen.contains(&it.id)));
@@ -398,19 +421,61 @@ impl Service {
                 zone: &zone,
             };
             let report = as_stored(write(&facts, words), version, &board, runs.len() == every);
-            markdown(&report, version == ReportVersion::Internal, words)
+            Ok(match format {
+                ReportFormat::Markdown => {
+                    markdown(&report, version == ReportVersion::Internal, words).into_bytes()
+                }
+                ReportFormat::PowerPoint => slides(&report, &facts, pictures, words)
+                    .map_err(|_| ServiceError::Internal("the slides can't be packed"))?,
+            })
         });
+        let bytes = bytes?;
         let kind = name_of(version);
         global::meter("redthread")
             .u64_counter("redthread.reports.written")
             .build()
-            .add(1, &[KeyValue::new("version", kind)]);
-        let (user, bytes) = (context.user(), text.len());
-        tracing::info!(%user, %campaign, version = kind, bytes, "a report was written");
+            .add(
+                1,
+                &[
+                    KeyValue::new("version", kind),
+                    KeyValue::new("format", format.end()),
+                ],
+            );
+        let (user, size) = (context.user(), bytes.len());
+        let end = format.end();
+        tracing::info!(%user, %campaign, version = kind, format = end, bytes = size, "a report was written");
         Ok(ReportFile {
-            name: format!("{}.md", found.name),
-            text,
+            name: format!("{}.{end}", found.name),
+            bytes,
         })
+    }
+
+    /// The first screenshot of each finding that a slide can show. One that can't be read is left
+    /// out, and the chart of the run stands there.
+    async fn pictures(
+        &self,
+        campaign: CampaignId,
+        sight: &Sight,
+    ) -> Result<BTreeMap<NodeId, Picture>> {
+        let mut pictures = BTreeMap::new();
+        for (cause, files) in screenshots(sight) {
+            for id in files {
+                let Some(file) = self.picture_of(campaign, id).await? else {
+                    continue;
+                };
+                let bytes = self
+                    .files
+                    .objects
+                    .read(&file.object_key, 0..file.size)
+                    .await;
+                let picture = bytes.ok().and_then(|it| Picture::read(it.to_vec()));
+                if let Some(picture) = picture {
+                    pictures.insert(cause, picture);
+                    break;
+                }
+            }
+        }
+        Ok(pictures)
     }
 
     /// What the file for the client leaves without a reason. Private cards aren't counted.

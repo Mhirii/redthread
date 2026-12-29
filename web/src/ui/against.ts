@@ -83,14 +83,27 @@ export function shareInTable(ratio: number, { limit, isOver }: Against): string 
   return near(value, against, 2, (digits) => fill(units.share, { number: value.toFixed(digits) }));
 }
 
+/** With as many digits as say on which side of the limit it is. */
+const secondsOf = (millis: number, limit: number, isOver: boolean, unit: string) => {
+  const value = millis / SECOND;
+  return near(value, { limit: limit / SECOND, isOver }, 1, inUnit(unit, value));
+};
+
 /** Both in the unit of the limit, so that they can be compared at a glance. */
 export function timeOfLimit(millis: number, limit: number, isOver: boolean): string {
   const allowed = exactTime(limit);
   if (limit < SECOND) return fill(words.of, { value: amount(millis), limit: allowed });
   if (millis < SMALL) return fill(words.of, { value: exactTime(millis), limit: allowed });
-  const value = millis / SECOND;
-  const shown = near(value, { limit: limit / SECOND, isOver }, 1, inUnit("{number}", value));
-  return fill(words.of, { value: shown, limit: allowed });
+  const value = secondsOf(millis, limit, isOver, "{number}");
+  return fill(words.of, { value, limit: allowed });
+}
+
+/** The same without the limit, for where that stands once for a whole row. */
+export function timeBesideLimit(millis: number, { limit, isOver }: Against): string {
+  if (limit === null) return timeText(millis, { limit, isOver });
+  if (limit < SECOND) return fill(units.milliseconds, { number: amount(millis) });
+  if (millis < SMALL) return exactTime(millis);
+  return secondsOf(millis, limit, isOver, units.seconds);
 }
 
 /** Which limit it is, with what was measured, such as "p95 2.1 s". */

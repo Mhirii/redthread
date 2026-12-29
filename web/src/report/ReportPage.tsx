@@ -31,6 +31,7 @@ import { type Looking, Results } from "./Results";
 import { RunStrip } from "./RunStrip";
 import { useAppearing } from "./useAppearing";
 import { hiding, showing } from "./showing";
+import { ShowMany } from "./ShowMany";
 
 const words = text.report;
 
@@ -352,6 +353,7 @@ export function ReportPage(props: Props) {
   const tools = (
     <>
       {end}
+      {version === "client" && report.client?.onBoard ? <ShowMany campaign={campaign} /> : null}
       {written && isOld ? (
         <Button
           onClick={() => {

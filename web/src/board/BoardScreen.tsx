@@ -57,6 +57,7 @@ import { ReconcilePanel } from "./ReconcilePanel";
 import { ReviewBar, saidOf } from "./ReviewBar";
 import { connectedTo, linksOf } from "./threads";
 import { Lands } from "./Lands";
+import { RunStrip } from "./RunStrip";
 import { useAdding, usePaste } from "./useAdding";
 import { useCamera } from "./useCamera";
 import { useDrag } from "./useDrag";
@@ -107,6 +108,8 @@ type Props = {
   report?: ReactNode;
   /** False while it can't hear of changes. */
   live?: boolean;
+  /** Whether the whole test of the chosen run is above the board. */
+  strip?: boolean;
   shown: Shown;
   onShow: (shown: Shown) => void;
 };
@@ -128,6 +131,7 @@ export function BoardScreen({
   newRun,
   report,
   live,
+  strip = false,
   shown,
   onShow,
 }: Props) {
@@ -831,6 +835,15 @@ export function BoardScreen({
         <Runs {...runChoice} />
         {newRun}
       </TopBar>
+      {strip && run ? (
+        <RunStrip
+          key={run.id}
+          campaign={campaign}
+          run={run}
+          opened={opened?.card ?? null}
+          onOpen={open}
+        />
+      ) : null}
       <main className="relative flex min-h-0 flex-1">
         <div ref={area} className="relative min-w-0 flex-1" {...hover}>
           <div

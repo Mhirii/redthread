@@ -379,6 +379,36 @@ pub struct AnalysisResult {
     /// results don't say.
     #[serde(default)]
     pub time_split: Vec<TimeSplit>,
+    /// `None` in older results, and when the rows don't say how many threads there were.
+    #[serde(default)]
+    pub load: Option<RunLoad>,
+}
+
+/// What the load really was, next to what the script planned.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct RunLoad {
+    /// Load generators, as far as the files and the names of the threads tell them apart.
+    pub generators: u32,
+    /// Some file already held the users of all its load generators in every row, so they weren't
+    /// added up once more.
+    pub counted_once: bool,
+    /// `None` when the script doesn't say it, such as when loops end the test.
+    pub planned: Option<PlannedUsers>,
+    /// In any 10 s.
+    pub most_users: u64,
+    /// Of the time that users were there, the part in which they had no request running. `None`
+    /// when the results only have user actions.
+    pub without_request: Option<Ratio>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct PlannedUsers {
+    /// At once, on all load generators together.
+    pub users: u64,
+    /// The default of a property, for which the command line may have given another number.
+    pub by_property: bool,
 }
 
 /// Something in a run that is worth a look.

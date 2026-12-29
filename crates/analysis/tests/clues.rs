@@ -458,3 +458,43 @@ async fn a_clean_run_stays_silent_with_any_seed() {
         assert_eq!(clues, [], "{seed}");
     }
 }
+
+#[tokio::test]
+async fn the_load_is_told_beside_the_plan() {
+    let load = |result: &AnalysisResult| result.load.expect("the load");
+    let share = |result| {
+        load(result)
+            .without_request
+            .expect("the pauses")
+            .millionths()
+    };
+    let (paused, results) = with(Trouble::SlowGenerator).await;
+    let (script, _) = troubled(Trouble::SlowGenerator, 1).expect("a run");
+    assert_eq!(load(&paused).generators, 2);
+    assert!(!load(&paused).counted_once);
+    let twice = load(&paused).planned.expect("a plan");
+
+    // The same script on one load generator, which a person stopped after a minute.
+    let clean = generate(Scenario::CleanRun, 1).expect("a run");
+    assert_eq!(clean.script, script);
+    let short: Vec<u8> = {
+        let text = String::from_utf8(clean.results.clone()).expect("UTF-8");
+        let kept = text.lines().take(100).map(|line| format!("{line}\n"));
+        kept.collect::<String>().into_bytes()
+    };
+    let stopped = result(&script, &short).await;
+    let planned = load(&stopped).planned.expect("a plan");
+    assert_eq!(twice.users, planned.users * 2);
+    assert!(load(&stopped).most_users < planned.users);
+
+    let clean = result(&script, &clean.results).await;
+    assert_eq!(load(&clean).planned, Some(planned));
+    assert_eq!(load(&clean).most_users, planned.users);
+    assert!(!planned.by_property);
+    assert!(share(&clean) > 300_000, "{}", share(&clean));
+    let (restless, _) = with(Trouble::NoPauses).await;
+    assert!(share(&restless) < 50_000, "{}", share(&restless));
+
+    let without_script = result(&[], &results).await;
+    assert_eq!(load(&without_script).planned, None);
+}

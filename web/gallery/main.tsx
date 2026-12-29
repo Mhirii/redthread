@@ -23,6 +23,7 @@ import { IconButton } from "../src/ui/IconButton";
 import { List, ListRow } from "../src/ui/List";
 import { Loading } from "../src/ui/Loading";
 import { NamedRow } from "../src/ui/NamedRow";
+import { NameDialog } from "../src/ui/NameDialog";
 import { NameForm } from "../src/ui/NameForm";
 import { Notice } from "../src/ui/Notice";
 import { Password } from "../src/ui/Password";
@@ -39,8 +40,8 @@ import { Asking, Reconciling, Reviewing, SayingWhy, Suggested } from "./suggesti
 import { Adding, Bar, Cards, Problems, Said, SmallParts, Threads, Ways } from "./board";
 import { Slides, Ticking } from "./client";
 import { Deleting } from "./deletion";
-import { Paragraphs, Picking, ReportFiles } from "./report";
-import { Charts, Putting, Results, Slas } from "./results";
+import { ManyCards, Paragraphs, Picking, ReportFiles } from "./report";
+import { Charts, ComparedRuns, Putting, Results, Slas, Trusting } from "./results";
 import { FileRows, Guesses, Logs, Scripts } from "./run";
 import { Tree, WhatWasRead } from "./script";
 import { Symptoms } from "./symptom";
@@ -121,9 +122,10 @@ function Dialogs() {
   );
 }
 
-/** Projects and campaigns in their list, and the form for a new one. */
+/** Campaigns in their list, and the form and the dialog for a new one. */
 function Names() {
   const [name, setName] = useState("Checkout Q3");
+  const [isAsking, setIsAsking] = useState(false);
   return (
     <>
       <RouterContextProvider router={router}>
@@ -155,6 +157,26 @@ function Names() {
         error={new ApiFailure("name_taken")}
         onName={() => {}}
       />
+      <Row>
+        <Button
+          onClick={() => {
+            setIsAsking(true);
+          }}
+        >
+          New project
+        </Button>
+      </Row>
+      {isAsking ? (
+        <NameDialog
+          title="New project"
+          label="Name of the project"
+          submit="Create the project"
+          onName={async () => Promise.reject(new ApiFailure("name_taken"))}
+          onClose={() => {
+            setIsAsking(false);
+          }}
+        />
+      ) : null}
     </>
   );
 }
@@ -405,6 +427,11 @@ function Gallery() {
       <Part name="RunChart, RunTimeline, RunStrip and Stats">
         <Charts />
       </Part>
+      <Part name="Runs beside each other">
+        <RouterContextProvider router={router}>
+          <ComparedRuns />
+        </RouterContextProvider>
+      </Part>
       <Part name="RunResults">
         <Results />
       </Part>
@@ -423,12 +450,18 @@ function Gallery() {
       <Part name="ReportFileDialog">
         <ReportFiles />
       </Part>
+      <Part name="ShowManyDialog">
+        <ManyCards />
+      </Part>
       <Part name="Checkbox and hidden lines">
         <Ticking />
       </Part>
       <Part name="Slide">
         <Slides />
       </Part>
+      <section aria-label="Trust" className="on-board min-w-0">
+        <Trusting />
+      </section>
       <section aria-label="TopBar" className="on-board min-w-0">
         <Bar />
       </section>

@@ -110,8 +110,7 @@ test("the sessions page offers to log out and to change the password", () => {
   const markup = render(<SessionsPage onLoggedOut={() => {}} />);
   expect(markup).toContain(">Log out<");
   expect(markup).toContain(">Log out everywhere else<");
-  expect(inputs(markup)).toEqual(["current", "new"]);
-  expect(markup).toContain("At least 12 characters.");
+  expect(markup).toContain(">Change password<");
   expect(passwordChange(form({ current: "old", new: "new" }))).toEqual({
     current: "old",
     new: "new",

@@ -34,7 +34,7 @@ Login first, so nothing is ever built without it. Then the parser, then a check 
 | 17 | Zip export and history mode | P2 | 9, 12 | to do |
 | 18 | JMeter and OctoPerf calculation methods | P3 | 10 | to do |
 | 19 | Tempo, Grafana and Dynatrace imports | P3 | 15 | to do |
-| 20 | PowerPoint and PDF export | P3 | 12 | to do |
+| 20 | PowerPoint and PDF export | P3 | 12 | PowerPoint is done, without a template. PDF is to do |
 | 21 | Built-in AI | P3 | 11 | to do |
 | 22 | Helm chart and full role management | P3 | 2 | to do |
 | 23 | Before the first client: licence, pricing, and checking that the name is free (domain, GitHub, trademark) | P3 | 13 | to do |

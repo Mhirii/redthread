@@ -270,3 +270,92 @@ test("the client's version has its own words, and a dashed line for what is hidd
   await expect(field(WHY)).toBeVisible();
   await expect(field(theirs)).toHaveCount(0);
 });
+
+const nodeItem = (id) => ({ type: "node", id });
+const newCard = (home, id, title, kind) => ({
+  type: "add_node",
+  id,
+  home: { problem: home, place: null },
+  level: "internal",
+  content: { title, body: "", by_person: [], kind },
+});
+
+test("many cards are shown to the client in one step, and hidden again in one", async ({
+  page,
+  email,
+}) => {
+  test.slow();
+  const { run, campaign, change, symptom, cause } = await explained(page, email);
+  const { many } = words.client;
+  const { publish, check } = text.board.panel;
+  const [home, second, idea] = [randomUUID(), randomUUID(), randomUUID()];
+  await change(
+    { type: "add_problem", id: home, name: "Database", place: null },
+    newCard(home, second, "The pool is too small", {
+      type: "root_cause",
+      runs: [run],
+      confirmed: null,
+      left_out: null,
+    }),
+    newCard(home, idea, "Maybe the network", {
+      type: "hypothesis",
+      runs: [run],
+      status: { type: "open" },
+      would_settle: "",
+      left_out: null,
+    }),
+    { type: "set_cause", id: second, confirmed: true },
+    ...[symptom, cause, second].map((id) => ({ type: "verify", item: nodeItem(id) })),
+  );
+  const levels = async () => {
+    // The board comes as a stream, and its first message is all of it.
+    const { board } = await page.evaluate(
+      async (address) =>
+        new Promise((resolve) => {
+          const source = new EventSource(address);
+          source.addEventListener("board", ({ data }) => {
+            source.close();
+            resolve(JSON.parse(data));
+          });
+        }),
+      `/api/campaigns/${campaign}/board`,
+    );
+    return [symptom, cause, second, idea].map((id) => board.nodes[id].visibility.level);
+  };
+
+  await page.goto(`/campaigns/${campaign}/report?version=client`);
+  let steps = 0;
+  page.on("request", (request) => {
+    if (request.url().endsWith("/board/changes")) steps += 1;
+  });
+  await button(page, many.open).press("Enter");
+  const list = page.getByRole("dialog", { name: many.title });
+  await expect(list.getByRole("checkbox", { checked: true })).toHaveCount(0);
+  await expect(list.getByRole("checkbox", { name: "Maybe the network" })).toBeDisabled();
+  await expect(list).toContainText(check.confirmFirst);
+  await expectAccessible(page);
+  await list.getByRole("button", { name: many.next }).press("Enter");
+  await expect(list).toContainText(many.none);
+  await list.getByRole("button", { name: many.allCauses }).press("Enter");
+  await expect(list.getByRole("checkbox", { checked: true })).toHaveCount(3);
+  await expect(list.getByRole("checkbox", { name: "Login fails" })).toBeDisabled();
+  await expect(list).toContainText(many.comesWith.replace("{card}", CAUSE));
+  await expectAccessible(page);
+
+  await list.getByRole("button", { name: many.next }).press("Enter");
+  const asked = page.getByRole("alertdialog");
+  const titles = ["Login fails", CAUSE, "The pool is too small"];
+  await Promise.all(titles.map(async (title) => expect(asked).toContainText(title)));
+  await expect(asked).not.toContainText("Maybe the network");
+  expect(await levels()).toEqual(["internal", "internal", "internal", "internal"]);
+  await expect(asked.getByRole("button", { name: publish.keep })).toBeFocused();
+  await expectAccessible(page);
+  await asked.getByRole("button", { name: publish.confirm }).press("Enter");
+  await expect(button(page, many.open)).toBeFocused();
+  await expect.poll(levels).toEqual(["public", "public", "public", "internal"]);
+  expect(steps).toBe(1);
+
+  await button(page, many.hideAgain).click();
+  await expect.poll(levels).toEqual(["internal", "internal", "internal", "internal"]);
+  expect(steps).toBe(2);
+});

@@ -12,15 +12,18 @@ import {
 import { fill, text } from "../text/en";
 import { LOADING_WAITS } from "../theme/times";
 import { boxLook } from "./box";
+import { Button } from "./Button";
 import { CantShow } from "./CantShow";
 import { DeleteProject } from "./DeleteProject";
 import { List } from "./List";
 import { LoadingScreen } from "./LoadingScreen";
 import { NamedRow } from "./NamedRow";
+import { NameDialog } from "./NameDialog";
 import { NameForm } from "./NameForm";
 import { PageBar } from "./PageBar";
 import { PageTitle } from "./PageTitle";
 import { RowLink } from "./RowLink";
+import { toast } from "./toast";
 
 const words = text.campaigns;
 
@@ -72,6 +75,7 @@ export function ProjectPage({
   const queries = useQueryClient();
   // Asking again would put "no page here" in the place of what the person still reads.
   const [going, setGoing] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   const project = useQuery({ ...projectQuery(id), enabled: !going });
   const campaigns = useQuery({ ...campaignsQuery(id), enabled: !going });
   const broken = whatIsMissing(project, campaigns);
@@ -85,8 +89,37 @@ export function ProjectPage({
       <PageBar project={{ id, name }} here={null} />
       <main className="mx-auto flex max-w-200 flex-col gap-6 p-6 pb-20">
         <header className="flex flex-col gap-2 on-board">
-          <PageTitle tab={fill(words.tab, { name })}>{name}</PageTitle>
+          <div className="flex items-end justify-between gap-4">
+            <PageTitle tab={fill(words.tab, { name })}>{name}</PageTitle>
+            {editor ? (
+              <Button
+                aria-label={fill(text.names.renameWhat, { name })}
+                onClick={() => {
+                  setRenaming(true);
+                }}
+              >
+                {text.names.rename}
+              </Button>
+            ) : null}
+          </div>
         </header>
+        {renaming ? (
+          <NameDialog
+            title={fill(text.names.renameWhat, { name })}
+            label={text.names.newName}
+            submit={text.names.save}
+            now={name}
+            onName={async (next) => {
+              const renamed = await api.renameProject(id, next);
+              queries.setQueryData(projectQuery(id).queryKey, renamed);
+              await queries.invalidateQueries(projectsQuery);
+              toast({ message: text.names.renamed });
+            }}
+            onClose={() => {
+              setRenaming(false);
+            }}
+          />
+        ) : null}
         <section aria-label={words.title} className={`flex flex-col gap-4 ${boxLook}`}>
           <h2 className="title text-xl">{words.title}</h2>
           {campaigns.data.length > 0 ? (

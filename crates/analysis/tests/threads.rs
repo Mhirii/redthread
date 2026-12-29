@@ -179,3 +179,138 @@ async fn more_than_the_limits_allow_is_an_error() {
     };
     assert!(open(&script, &[results], &small).await.is_err());
 }
+
+const THREAD: &str = "threadName";
+
+fn group_of(thread: &str) -> &str {
+    thread.rsplit_once(' ').map_or(thread, |(group, _)| group)
+}
+
+/// The results of two load generators, with the threads counted again from the rows: those of its
+/// own load generator, or in `totals` those of both. A thread is there from its first row to its
+/// last. Only the first `percent` of the second one's threads are kept.
+fn two_generators(percent: u32, totals: bool) -> (Vec<u8>, String, [String; 2]) {
+    type Row = BTreeMap<String, String>;
+    let data = [3, 4].map(|seed| generate(Scenario::CleanRun, seed).expect("a scenario"));
+    let mut rows: Vec<(usize, i64, Row)> = Vec::new();
+    let mut there: BTreeMap<(usize, String), (i64, i64)> = BTreeMap::new();
+    for (generator, data) in data.iter().enumerate() {
+        let lines = csv::Reader::from_reader(data.results.as_slice()).into_deserialize();
+        for line in lines {
+            let line: Row = line.expect("testgen writes sound CSV");
+            let thread = line[THREAD].clone();
+            let number: u32 = thread
+                .rsplit('-')
+                .next()
+                .map_or(0, |one| one.parse().expect("one"));
+            let of_group = if thread.contains("Shoppers") { 30 } else { 10 };
+            if generator == 1 && number > (of_group * percent / 100).max(1) {
+                continue;
+            }
+            let number = |column: &str| line[column].parse::<i64>().expect("a number");
+            let start = number("timeStamp");
+            let end = start + number("elapsed") + number("IdleTime");
+            let known = there.entry((generator, thread)).or_insert((start, end));
+            *known = (known.0.min(start), known.1.max(end));
+            rows.push((generator, end, line));
+        }
+    }
+    rows.sort_by_key(|(_, end, _)| *end);
+    let columns: Vec<String> = csv::Reader::from_reader(data[0].results.as_slice())
+        .headers()
+        .map(|header| header.iter().map(str::to_owned).collect())
+        .expect("a header");
+    let writer = || {
+        let mut writer = csv::Writer::from_writer(Vec::new());
+        writer.write_record(&columns).expect("a line");
+        writer
+    };
+    let (mut together, mut apart) = (writer(), [writer(), writer()]);
+    for (generator, end, mut row) in rows {
+        let group = group_of(&row[THREAD]).to_owned();
+        let count = |all: bool, group: Option<&str>| {
+            let threads = there.iter().filter(|((of, thread), (start, stop))| {
+                (all || *of == generator)
+                    && group.is_none_or(|group| group_of(thread) == group)
+                    && (*start..=*stop).contains(&end)
+            });
+            threads.count().to_string()
+        };
+        let write = |to: &mut csv::Writer<Vec<u8>>, row: &mut Row, all| {
+            row.insert("allThreads".to_owned(), count(all, None));
+            row.insert("grpThreads".to_owned(), count(all, Some(&group)));
+            to.write_record(columns.iter().map(|column| &row[column]))
+                .expect("a line");
+        };
+        write(&mut apart[generator], &mut row, false);
+        let name = format!("load-{}-{}", generator + 1, row[THREAD]);
+        row.insert(THREAD.to_owned(), name);
+        write(&mut together, &mut row, totals);
+    }
+    let text = |writer: csv::Writer<Vec<u8>>| {
+        String::from_utf8(writer.into_inner().expect("all lines")).expect("UTF-8")
+    };
+    let [first, _] = data;
+    (first.script, text(together), apart.map(text))
+}
+
+/// All 40 users are there at once, two seconds before the first 10 s end.
+#[tokio::test]
+async fn totals_are_noticed_when_every_user_starts_at_once() {
+    const JMX: &str = r#"<jmeterTestPlan><hashTree>
+      <TestPlan testname="Plan" enabled="true"/><hashTree>
+        <ThreadGroup testname="Group" enabled="true"/><hashTree>
+          <HTTPSamplerProxy testname="Search" enabled="true"/><hashTree/>
+        </hashTree>
+      </hashTree>
+    </hashTree></jmeterTestPlan>"#;
+    const START: i64 = 1_772_528_408_000;
+    let jmx = jmx::read(Cursor::new(JMX), &Limits::JMX).expect("the script is read");
+    let script = Script::new(&jmx, &[]).expect("the script is followed");
+    for (says, users) in [(40, 40), (20, 40)] {
+        let mut file =
+            "timeStamp,elapsed,label,threadName,success,grpThreads,allThreads\n".to_owned();
+        for round in 0..30 {
+            for thread in 0..40 {
+                let (generator, number) = (thread / 20 + 1, thread % 20 + 1);
+                let start = START + round * 3_000;
+                file += &format!(
+                    "{start},3000,Search,load-{generator}-Group 1-{number},true,{says},{says}\n"
+                );
+            }
+        }
+        let run = open(&script, &[file], &Resources::default()).await;
+        let (run, _folder) = run.expect("the run is opened");
+        let threads = run.threads(None).await.expect("the threads");
+        assert_eq!(threads.values().max(), Some(&users), "{says}");
+    }
+}
+
+/// Some tools write the total of all load generators into every row of the merged file.
+#[tokio::test]
+async fn a_file_that_holds_totals_counts_each_user_once() {
+    for (percent, totals) in [(100, true), (100, false), (10, true), (10, false)] {
+        let (script, together, apart) = two_generators(percent, totals);
+        let jmx = jmx::read(Cursor::new(&script), &Limits::JMX).expect("the script is read");
+        let script = Script::new(&jmx, &[]).expect("the script is followed");
+        let one = open(&script, &[together], &Resources::default()).await;
+        let two = open(&script, &apart, &Resources::default()).await;
+        let ((one, _first), (two, _second)) = (one.expect("one file"), two.expect("two files"));
+        let is_group = |kind| matches!(kind, ElementKind::ThreadGroup);
+        let groups = script.elements.iter().filter(|one| is_group(one.kind));
+        for group in groups.map(|group| Some(group.id)).chain([None]) {
+            let threads = one.threads(group).await.expect("the threads");
+            let expected = two.threads(group).await.expect("the threads");
+            let about = format!("{percent}%, totals: {totals}, {group:?}");
+            assert_eq!(threads.values().max(), expected.values().max(), "{about}");
+            assert!(threads.keys().eq(expected.keys()), "{about}");
+            for (at, users) in &threads {
+                assert!(
+                    users.abs_diff(expected[at]) <= 1,
+                    "{about} at {at:?}: {users}, {}",
+                    expected[at]
+                );
+            }
+        }
+    }
+}

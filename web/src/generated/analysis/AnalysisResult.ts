@@ -9,6 +9,7 @@ import type { MeasuredPhase } from "./MeasuredPhase";
 import type { NamedElement } from "./NamedElement";
 import type { Phase } from "./Phase";
 import type { PhaseSource } from "./PhaseSource";
+import type { RunLoad } from "./RunLoad";
 import type { Scenario } from "./Scenario";
 import type { TimeSplit } from "./TimeSplit";
 import type { TimeWindow } from "./TimeWindow";
@@ -74,4 +75,8 @@ recorded: string | null,
  * Of the requests that took the most time altogether, the longest first. Empty when the
  * results don't say.
  */
-time_split: Array<TimeSplit>, };
+time_split: Array<TimeSplit>, 
+/**
+ * `None` in older results, and when the rows don't say how many threads there were.
+ */
+load: RunLoad | null, };

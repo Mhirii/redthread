@@ -10,6 +10,7 @@ mod paragraphs;
 mod results;
 mod runs;
 mod sight;
+mod slides;
 mod stats;
 mod stored;
 mod summary;
@@ -26,6 +27,7 @@ pub use facts::{
 pub use markdown::markdown;
 pub use paragraphs::{paragraph_ids, updates};
 pub use sight::Sight;
+pub use slides::{Picture, screenshots, slides};
 pub use stats::{Stat, stats};
 pub use stored::{Said, Wording, as_stored, new_runs};
 pub use words::Words;

@@ -8,7 +8,7 @@ Known gaps left for later, one line each.
 - **"Connect" that refuses at once** (`web/src/board/connect.ts`): seen on two cards before another one could be chosen. The reason isn't known.
 - **A suggestion with several changes** (`web/src/board/ReviewBar.tsx`): only the first one shows while it is reviewed.
 - **Search on the board** (`web/src/board/BoardScreen.tsx`): it dims the others, but doesn't count the matches or go to them before Enter.
-- **Showing many cards to the client** (`web/src/board/CardPanel.tsx`): it takes five or six presses for each, also for a card that its author wrote.
+- **Showing many cards to the client** (`web/src/report/ShowMany.tsx`): each card still has to be opened and checked before, one after the other. The list opens from the report only, and "Make internal again" is gone with its message. When a colleague changes a card while the dialog is open, everything is refused without its name, or the new text goes out if they checked it too.
 - **Undo after a colleague's change** (`web/src/board/`): when the newest step can't be undone because a colleague changed the same card, the older steps can't be undone either.
 - **History of a card** (`crates/service/src/board.rs`): it reads every change of the board. With 3,200 changes that takes about 1.2 s.
 - **A long text while the server restarts** (`web/src/api/boardApi.ts`): it is sent twice, and lost when both fail.
@@ -70,7 +70,6 @@ Known gaps left for later, one line each.
 
 ## Upload and storage
 
-- **Users of merged results** (`crates/analysis/src/`): when a file already holds the total of several load generators, the users are added up once more as soon as there is a script. So a comparison can say that the load was different.
 - **Leaving the page right after choosing a file** (`web/src/state/uploads.ts`): the upload is cut off.
 - **Pages during an analysis** (`crates/service/src/analyzing.rs`): with one computer for all, they took more than 3 s to load.
 - **An upload that starts together with an obliteration** (`crates/storage/src/obliterations.rs`): it can leave parts in S3 without a row. The bucket rule in the README removes them.
@@ -149,3 +148,6 @@ Found while checking how far the work is. None of this is planned or has to be d
 - **Metrics that moved, and full ones** (`web/src/ui/movedMetrics.ts`, `crates/core/src/board/full.rs`): another incident than the first, which metric moved first, the delay between two curves, the real limit of a pool, metrics that fall or are at 0, and the curve as evidence of the suggestion.
 - **Noise floor** (`crates/analysis/src/baseline.rs`): repeated runs that a person marks as the same test, error rates, and the noise of the newer run.
 - **Hypotheses from clues** (`crates/core/src/board/from_clues.rs`): a clue together with a full metric, rules for users and pods, one that overlaps a symptom for only a moment, and a symptom between two regular spikes, which gets "A scheduled job" too.
+- **Users counted once** (`crates/analysis/src/load.rs`): several files that each hold the total of all, the same results uploaded twice, totals when each user stays under about 90 s, one file cut in two (it counts as two load generators), and pauses when two load generators share the names of their threads or when the results hide some requests.
+- **Slides** (`crates/report/src/slides/`): the template of the team, PDF, a preview, charts for scenarios, before and after, speaker notes, editing the numbers of a chart in PowerPoint (needs an Excel file inside), hits and errors as lines, phases and marked times in the chart, log lines and tables as evidence, WebP screenshots, and published screenshots in the client's version.
+- With many logins, "AI agents" and "Password" stand far down on the page "You". The list could show only the newest logins.

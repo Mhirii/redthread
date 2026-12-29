@@ -97,8 +97,7 @@
   "sessions": {
     "tab": "You – Redthread",
     "title": "You",
-    "list": "Sessions",
-    "intro": "Everywhere your account is logged in.",
+    "list": "Where you are logged in",
     "loading": "Loading sessions…",
     "retry": "Try again",
     "detail": "{kind}. Last used {lastUsed}, logged in {created}.",
@@ -174,7 +173,8 @@
     "renameWhat": "Rename {name}",
     "save": "Save the name",
     "keep": "Keep the old one",
-    "renamed": "Renamed"
+    "renamed": "Renamed",
+    "cancel": "Cancel"
   },
   "projects": {
     "tab": "Projects – Redthread",
@@ -259,6 +259,7 @@
     "empty": "No campaigns yet. A campaign holds the runs that belong together, such as all tests before one release.",
     "nothingYet": "No campaigns yet.",
     "new": "New campaign",
+    "newIn": "New campaign in {name}",
     "name": "Name of the campaign",
     "create": "Create the campaign"
   },
@@ -270,7 +271,7 @@
     "broken": "This campaign can't be shown.",
     "brokenOne": "This run can't be shown.",
     "new": "New run",
-    "empty": "No runs yet. Start one and drop its files.",
+    "empty": "No runs yet. The files you drop make the first one.",
     "unnamed": "Run {number}",
     "made": "Made on {created}.",
     "kinds": {
@@ -299,7 +300,38 @@
     "kind": "Type",
     "save": "Save",
     "saved": "Saved",
-    "guess": "from the file name"
+    "guess": "from the file name",
+    "count": { "one": "1 run", "many": "{count} runs" },
+    "others": "Other runs",
+    "table": {
+      "label": "The runs beside each other",
+      "p90": "p90 of each action",
+      "allowed": "{limit} allowed",
+      "users": { "one": "1 user", "many": "{count} users" },
+      "failedRequests": "Failed requests",
+      "none": "–",
+      "isOver": "over a limit",
+      "samples": { "one": "1 sample, too few to say", "many": "{count} samples, too few to say" },
+      "kept": "All limits kept",
+      "over": "{over} of {all} over a limit",
+      "tooFew": "Too few samples to say",
+      "partly": {
+        "one": "None over, 1 can't be judged",
+        "many": "None over, {count} can't be judged"
+      },
+      "inPhase": "Over a limit in one phase",
+      "isOverInPhase": "over in one phase",
+      "whichScript": "Which script did it run?",
+      "noLimits": "No limits yet",
+      "noScript": "No limits checked, no script",
+      "noResults": "No results",
+      "refused": "No results that can be read",
+      "failed": "Couldn't be analyzed",
+      "working": "Being analyzed",
+      "again": "Being analyzed again",
+      "loading": "Looking it up",
+      "broken": "Couldn't be loaded"
+    }
   },
   "files": {
     "title": "Files",
@@ -473,6 +505,7 @@
     },
     "chart": {
       "none": "–",
+      "span": "{name}, {start} to {end}",
       "axes": {
         "users": "Users",
         "time": "Time",
@@ -699,6 +732,51 @@
       "more": "And {count} more, in the list.",
       "mark": "Show its time in the chart"
     },
+    "trust": {
+      "dont": "Don't rely on these numbers: {why}.",
+      "care": "Read these numbers with care: {why}.",
+      "none": "Nothing found that speaks against this test.",
+      "more": { "one": "And 1 more reason.", "many": "And {count} more reasons." },
+      "reasons": "Reasons to doubt this test",
+      "toLog": "Show the log",
+      "log": {
+        "out_of_memory": "the load generator ran out of memory",
+        "out_of_ports": "the load generator ran out of ports or open files",
+        "lost_remote": "a remote load generator was lost"
+      },
+      "own": "the load generator had failures of its own",
+      "alone": {
+        "short": "{name} stands out from the other load generators",
+        "why": "Most of the slow or failed requests came from it, so it may be slow itself."
+      },
+      "users": {
+        "short": "{most} of {planned} planned users",
+        "why": "The load was lower than the script plans, so the application may do worse under the full one."
+      },
+      "pauses": {
+        "short": "users seem to make almost no pauses",
+        "title": "Users seem to make almost no pauses",
+        "why": "Real people read and type between two requests. The same number of them sends far fewer."
+      },
+      "few": {
+        "one": "1 action has too few requests to judge its limits",
+        "many": "{count} actions have too few requests to judge their limits",
+        "why": "A handful of requests can be fast or slow by chance."
+      },
+      "script": {
+        "short": "without a script, names and load are guessed",
+        "title": "Without a script, names and load are guessed",
+        "why": "Add the script of this test to compare it with what was planned."
+      },
+      "once": "The file seems to hold the total of {count} load generators already, so users were counted once.",
+      "property": "The script plans {planned} users unless a property says otherwise, and {most} ran.",
+      "unchecked": {
+        "log": "Not checked: the load generator itself, because there is no JMeter log.",
+        "load": "Not checked: users and pauses, because this result doesn't say enough about them.",
+        "planned": "Not checked: whether all planned users ran, because the plan isn't known.",
+        "pauses": "Not checked: the pauses of the users, because the results only have user actions."
+      }
+    },
     "ownFailures": {
       "one": "{count} failure comes from the load generator itself",
       "many": "{count} failures come from the load generator itself",
@@ -915,9 +993,26 @@
         "more": "{names} and {count} more"
       }
     },
+    "slides": {
+      "next": "{title} ({number})",
+      "scenario": "{run}: {scenario}",
+      "more": {
+        "one": "{count} more row is in the Markdown file.",
+        "many": "{count} more rows are in the Markdown file."
+      },
+      "users": "Users",
+      "average": "Average response time (s)",
+      "chart": "Users and average response time of {run}",
+      "began": "{run}. It began at {time}."
+    },
     "file": {
       "open": "Download report",
-      "what": "One Markdown file. It opens in any text editor.",
+      "what": "Markdown opens in any text editor. PowerPoint has a chart of each run, and shorter tables.",
+      "format": "As",
+      "formats": {
+        "markdown": "Markdown",
+        "pptx": "PowerPoint"
+      },
       "download": "Download",
       "cancel": "Cancel",
       "counting": "Looking for what the client can't see.",
@@ -1138,7 +1233,29 @@
         "goTo": "Go to the text",
         "noNames": "No title or number of a hidden card was found in your own words."
       },
-      "onBoard": "The client gets this text as a file. It is written from what is public on the board. To show more, publish a card there and update the text."
+      "onBoard": "The client gets this text as a file. It is written from what is public on the board. To show more, use \"Show to the client\" and update the text.",
+      "many": {
+        "open": "Show to the client",
+        "title": "Show cards to the client",
+        "how": "Only cards that a person has checked can be shown. You see what the client will read before anything is shown.",
+        "allCauses": "All root causes with their chain",
+        "causes": "Root causes",
+        "symptoms": "Symptoms",
+        "others": "Other cards",
+        "brings": "With it: {cards}.",
+        "stays": "Not confirmed or checked yet, so it stays with your team: {cards}.",
+        "comesWith": "Comes with \"{card}\".",
+        "count": {
+          "one": "{count} card chosen",
+          "many": "{count} cards chosen"
+        },
+        "none": "Choose at least one card.",
+        "nothing": "No card is left to show.",
+        "next": "Continue",
+        "cancel": "Cancel",
+        "shown": "The client can see these {count} cards now",
+        "hideAgain": "Make internal again"
+      }
     },
     "export": {
       "open": "Export",
@@ -1583,7 +1700,8 @@
     "leave": "Leave it like this"
   },
   "password": {
-    "title": "Change password",
+    "title": "Password",
+    "cancel": "Keep the old one",
     "current": "Current password",
     "new": "New password",
     "hint": "At least 12 characters.",
@@ -1616,6 +1734,12 @@
     "keys": "Board. Arrow keys move between cards, question mark lists all keys.",
     "runs": "Show run",
     "allRuns": "All runs",
+    "strip": {
+      "label": "The whole test of {run}",
+      "open": "Show the chart",
+      "close": "Hide the chart",
+      "more": { "one": "And 1 more", "many": "And {count} more" }
+    },
     "newRun": "+ New run",
     "run": "Run {number}",
     "find": "Find a card",

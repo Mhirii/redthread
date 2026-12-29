@@ -4,6 +4,7 @@
 mod help;
 mod leaks;
 mod paragraphs;
+mod slides;
 
 use std::path::PathBuf;
 

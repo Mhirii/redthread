@@ -4177,12 +4177,15 @@ version = "0.0.0"
 name = "redthread-report"
 version = "0.0.0"
 dependencies = [
+ "flate2",
  "jiff",
  "proptest",
+ "quick-xml 0.43.0",
  "redthread-core",
  "serde",
  "serde_json",
  "sha2",
+ "zip",
 ]
 
 [[package]]

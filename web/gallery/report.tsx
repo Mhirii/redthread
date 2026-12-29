@@ -9,6 +9,8 @@ import { Button } from "../src/ui/Button";
 import { PickOne } from "../src/ui/PickOne";
 import { BeforeDownload, ReportFileDialog } from "../src/ui/ReportFileDialog";
 import { toast } from "../src/ui/toast";
+import { hiddenCards } from "../src/report/hiddenCards";
+import { ShowManyDialog } from "../src/report/ShowMany";
 
 const { campaign } = checkoutStart();
 const card = (name: string) => storyCards().get(name)?.id ?? "";
@@ -117,6 +119,38 @@ export function ReportFiles() {
           onClose={() => {
             setOpen(false);
           }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** The list before anything is shown. */
+export function ManyCards() {
+  const [open, setOpen] = useState(false);
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const close = () => {
+    setOpen(false);
+  };
+  return (
+    <>
+      <div>
+        <Button
+          onClick={() => {
+            setOpen(true);
+          }}
+        >
+          Show many cards
+        </Button>
+      </div>
+      {open ? (
+        <ShowManyDialog
+          cards={hiddenCards(campaign)}
+          ticked={ticked}
+          onChange={setTicked}
+          onContinue={close}
+          onClose={close}
+          onClosed={() => false}
         />
       ) : null}
     </>

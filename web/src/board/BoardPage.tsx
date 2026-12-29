@@ -53,6 +53,8 @@ type Props = {
   newRun?: ReactNode;
   report?: ReactNode;
   live?: boolean;
+  /** Whether the whole test of the chosen run is above the board. */
+  strip?: boolean;
   shown: Shown;
   onShow: (shown: Shown) => void;
 };

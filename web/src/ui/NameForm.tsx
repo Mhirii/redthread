@@ -22,7 +22,7 @@ type Props = {
   children?: ReactNode;
 };
 
-const isAboutTheName = (error: Error | null) =>
+export const isAboutTheName = (error: Error | null) =>
   error instanceof ApiFailure && (error.code === "bad_name" || error.code === "name_taken");
 
 /** Asks for the name of a project or a campaign. */

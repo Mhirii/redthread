@@ -14,6 +14,8 @@ const words = text.report.file;
 const choices = text.report.export;
 
 type Version = ReportChoices["version"];
+/** The end of its name says what kind of file it is. */
+export type FileEnd = "md" | "pptx";
 /** One of the two lengths, or the IDs that someone ticked. */
 type Runs = "every" | "what_matters" | string[];
 type Known = Pick<Unexplained, "runs">;
@@ -81,13 +83,14 @@ type Props = {
   facts: Unexplained | null;
   error: Error | null;
   /** Nothing goes to a client before its facts were there to read. */
-  onDownload: (version: Version, runs: Runs) => void;
+  onDownload: (version: Version, runs: Runs, end: FileEnd) => void;
   onClose: () => void;
 };
 
 /** For whom, and how much. */
 export function ReportFileDialog({ first = "internal", facts, error, onDownload, onClose }: Props) {
   const [version, setVersion] = useState<Version>(first);
+  const [end, setEnd] = useState<FileEnd>("md");
   const [chosen, setChosen] = useState<Runs | null>(null);
   const runs = chosen ?? (version === "client" ? "what_matters" : "every");
   return (
@@ -97,7 +100,7 @@ export function ReportFileDialog({ first = "internal", facts, error, onDownload,
       submit={words.download}
       cancel={words.cancel}
       onSubmit={() => {
-        onDownload(version, runs);
+        onDownload(version, runs, end);
       }}
       onClose={onClose}
     >
@@ -113,6 +116,20 @@ export function ReportFileDialog({ first = "internal", facts, error, onDownload,
             chosen={version}
             onChoose={(value) => {
               setVersion(value === "client" ? "client" : "internal");
+            }}
+          />
+        </div>
+        <div className="grid gap-1.5">
+          <span className="font-medium">{words.format}</span>
+          <PickOne
+            label={words.format}
+            options={[
+              { value: "md", name: words.formats.markdown },
+              { value: "pptx", name: words.formats.pptx },
+            ]}
+            chosen={end}
+            onChoose={(value) => {
+              setEnd(value === "pptx" ? "pptx" : "md");
             }}
           />
         </div>

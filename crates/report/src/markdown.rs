@@ -25,7 +25,7 @@ pub fn markdown(report: &Report, is_internal: bool, words: &Words) -> String {
     parts.join("\n\n") + "\n"
 }
 
-fn heading(part: Part, words: &Words) -> &str {
+pub(crate) fn heading(part: Part, words: &Words) -> &str {
     let names = &words.report.parts;
     match part {
         Part::Summary => &names.summary,

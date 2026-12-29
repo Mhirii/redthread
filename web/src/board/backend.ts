@@ -86,8 +86,9 @@ function whyNot(
 }
 
 export type Actions = {
-  /** One action, taken back in one step. Says whether it worked. */
-  change: (ops: readonly Op[], message: string, canUndo?: boolean) => Promise<boolean>;
+  /** One action, taken back in one step. Says whether it worked. What an undo can't take back can
+   *  have a button of its own. */
+  change: (ops: readonly Op[], message: string, canUndo?: boolean | Press) => Promise<boolean>;
   /** A yes to suggestions makes their changes. */
   decide: (
     proposals: readonly string[],
@@ -156,7 +157,8 @@ export function useActions(): Actions {
       attempt(async () => {
         const backend = await api();
         show(await backend.change(ops));
-        sayDone(message, canUndo);
+        if (typeof canUndo === "boolean") sayDone(message, canUndo);
+        else say(message, canUndo);
       }),
     decide: (proposals, accepted, message, canUndo = true, onWhy) =>
       attempt(async () => {

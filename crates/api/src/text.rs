@@ -266,8 +266,8 @@ mod tests {
                 BadLine::Placeholder,
             ),
             (
-                "sessions.intro",
-                r#""{label} is logged in here""#,
+                "password.hint",
+                r#""At least 12 characters, {label}""#,
                 BadLine::Placeholder,
             ),
             ("errors.internal", r#""""#, BadLine::Empty),
@@ -286,7 +286,7 @@ mod tests {
         let file = r#"{
             "sessions.revokeName": "{lastUsed}: {label} { }",
             "errors.internal": "Call us",
-            "sessions.intro": ""
+            "password.hint": ""
         }"#;
         assert!(ReplacedText::parse(file).unwrap().bad.is_empty());
     }

@@ -16,6 +16,7 @@ use redthread_core::{ElementId, ElementKind, TimeWindow, Timestamp};
 use redthread_script::Script;
 
 use crate::Error;
+use crate::load::{self, Threads};
 use crate::read::times;
 
 /// In milliseconds. All that is counted over time is counted in whole ones.
@@ -55,6 +56,31 @@ pub struct Run {
     pub(crate) context: SessionContext,
     memory: Arc<PeakRecordingPool>,
     span: Option<TimeWindow>,
+    pub(crate) names: Threads,
+}
+
+/// Those of each file and load generator. Without a script, or when only one made the file, it has
+/// no name.
+pub(crate) type Injectors = BTreeMap<(u32, String), Counts>;
+
+/// The most threads and the last number of them in each 10 s in which a sample ends.
+#[derive(Default)]
+pub(crate) struct Counts(BTreeMap<i64, (u64, u64)>);
+
+impl Counts {
+    /// Only the end of a sample says how many there are, so in between it stays the same.
+    pub(crate) fn at(&self, bucket: i64) -> u64 {
+        match self.0.range(..=bucket).next_back() {
+            Some((&at, &(most, _))) if at == bucket => most,
+            Some((_, &(_, last))) => last,
+            None => 0,
+        }
+    }
+
+    fn add(&mut self, at: i64, most: u64, last: u64) {
+        let counts = self.0.entry(at).or_default();
+        *counts = (counts.0.max(most), counts.1.max(last));
+    }
 }
 
 impl Run {
@@ -90,10 +116,12 @@ impl Run {
             register(&context, name, &path).await?;
         }
         let span = span(&context, SPAN).await?;
+        let names = load::threads(&context, &injectors(&context, None).await?).await?;
         Ok(Self {
             context,
             memory,
             span,
+            names,
         })
     }
 
@@ -134,30 +162,24 @@ impl Run {
 
     /// The most active threads in each bucket of 10 s, of one thread group or of the whole test.
     /// Only the end of a sample says how many there are, so in between it stays the same. JMeter
-    /// counts those of one injector, so all injectors are added up.
+    /// counts those of one injector, so all injectors are added up. In a file that already holds the
+    /// total in every row, they count once.
     pub async fn threads(
         &self,
         group: Option<ElementId>,
     ) -> Result<BTreeMap<Timestamp, u64>, Error> {
-        let table = self.context.sql(THREADS_OF).await?;
-        let group = ScalarValue::Utf8(group.map(|group| group.to_string()));
-        let table = table.with_param_values(vec![("group", group)])?;
-        let mut injectors: BTreeMap<(u32, String), BTreeMap<i64, (u64, u64)>> = BTreeMap::new();
-        for batch in table.collect().await? {
-            let file = as_uint32_array(batch.column(0))?;
-            let injector = as_string_array(batch.column(1))?;
-            let at = as_timestamp_millisecond_array(batch.column(2))?;
-            let most = as_uint32_array(batch.column(3))?;
-            let last = as_uint32_array(batch.column(4))?;
-            for row in 0..batch.num_rows() {
-                let injector = (file.value(row), injector.value(row).to_owned());
-                let counts = injectors.entry(injector).or_default();
-                let count = (most.value(row).into(), last.value(row).into());
-                counts.insert(at.value(row), count);
+        let mut injectors: Injectors = BTreeMap::new();
+        for ((file, injector), counts) in self::injectors(&self.context, group).await? {
+            let is_total = self.names.totals.contains(&file);
+            let injector = if is_total { String::new() } else { injector };
+            let together = injectors.entry((file, injector)).or_default();
+            for (at, (most, last)) in counts.0 {
+                together.add(at, most, last);
             }
         }
         let mut threads: BTreeMap<Timestamp, u64> = BTreeMap::new();
         for counts in injectors.into_values() {
+            let counts = counts.0;
             let mut following = counts.keys().copied().skip(1);
             for (&at, &(most, last)) in &counts {
                 *threads.entry(Timestamp::from_millis(at)).or_default() += most;
@@ -169,6 +191,30 @@ impl Run {
         }
         Ok(threads)
     }
+}
+
+async fn injectors(context: &SessionContext, group: Option<ElementId>) -> Result<Injectors, Error> {
+    let table = context.sql(THREADS_OF).await?;
+    let group = ScalarValue::Utf8(group.map(|group| group.to_string()));
+    let table = table.with_param_values(vec![("group", group)])?;
+    let mut injectors: Injectors = BTreeMap::new();
+    for batch in table.collect().await? {
+        let file = as_uint32_array(batch.column(0))?;
+        let injector = as_string_array(batch.column(1))?;
+        let at = as_timestamp_millisecond_array(batch.column(2))?;
+        let most = as_uint32_array(batch.column(3))?;
+        let last = as_uint32_array(batch.column(4))?;
+        for row in 0..batch.num_rows() {
+            let injector = (file.value(row), injector.value(row).to_owned());
+            let counts = injectors.entry(injector).or_default();
+            counts.add(
+                at.value(row),
+                most.value(row).into(),
+                last.value(row).into(),
+            );
+        }
+    }
+    Ok(injectors)
 }
 
 /// Every row with its end, which comes after the pauses that its time leaves out, and with the

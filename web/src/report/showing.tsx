@@ -1,12 +1,13 @@
 import type { CampaignBoard } from "../api/board";
 import type { Choosable, Unsaid } from "../api/report";
-import { shownWith } from "../board/detail";
+import { shownWith, titleOf } from "../board/detail";
 import { ShownSeveral } from "../board/Shown";
+import { threadsToKnown } from "./hiddenCards";
 
 /** What the dialog says, and the changes that it makes. */
 export function showing(
   campaign: CampaignBoard,
-  choices: readonly Choosable[],
+  choices: readonly Pick<Choosable, "shows">[],
   unsaid: readonly Unsaid[],
 ) {
   const { board } = campaign;
@@ -17,7 +18,16 @@ export function showing(
     !cards.includes(from) || !cards.includes(to);
   const outside = links.filter(({ link, known }) => {
     const found = board.links[link];
-    return !known && found !== undefined && isOutside(found);
+    if (!found || !isOutside(found)) return false;
+    // One that was shown before is seen again with its card.
+    return !known || isNew(found.from) || isNew(found.to);
+  });
+  const threads = threadsToKnown(campaign, cards.filter(isNew)).flatMap((id) => {
+    const isSaid = outside.some(
+      ({ link, thread }) => thread && [board.links[link]?.from, board.links[link]?.to].includes(id),
+    );
+    if (isSaid) return [];
+    return [{ link: `thread ${id}`, card: titleOf(campaign, id), thread: true, known: false }];
   });
   const items = [
     ...cards.filter(isNew).map((id) => ({ type: "node", id }) as const),
@@ -34,7 +44,7 @@ export function showing(
         campaign={campaign}
         says={[...new Set(says)]}
         cards={cards.filter(isNew)}
-        links={outside}
+        links={[...outside, ...threads]}
       />
     ),
   };

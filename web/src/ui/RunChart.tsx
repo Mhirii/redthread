@@ -1,7 +1,7 @@
 import { type PointerEvent, type ReactNode, useRef } from "react";
 
 import { amountText } from "../board/amounts";
-import { LOCALE, text } from "../text/en";
+import { fill, LOCALE, text } from "../text/en";
 import { hour, moment } from "../text/when";
 import { roundUp } from "./measured";
 
@@ -39,7 +39,8 @@ export type ChartLine = {
 /** Something that went wrong, as a bar on the same time. */
 export type ChartSpan = {
   id: string;
-  number: number;
+  /** Null when nothing else has the same number. */
+  number: number | null;
   name: string;
   from: number;
   to: number;
@@ -60,6 +61,8 @@ type Props = {
   parts?: readonly ChartPart[];
   /** Under the chart, on the same time. */
   spans?: readonly ChartSpan[];
+  /** Makes each of them a button. */
+  onSpan?: ((id: string, how: { byKey: boolean }) => void) | undefined;
   /** This time stands out. */
   marked?: { from: number; to: number } | null;
   /** A picture, such as on a slide. Nothing in it can be pressed. */
@@ -117,21 +120,36 @@ function LimitLine({ line }: { line: ChartLine }) {
 }
 
 /** A name that begins late is written to the left of the end of its bar, or it would be cut off. */
-function SpanRow({ span, lasts }: { span: ChartSpan; lasts: number }) {
-  const { number, name, from, to, tone } = span;
+type RowProps = Pick<Props, "onSpan" | "start" | "lasts"> & { span: ChartSpan };
+
+function SpanRow({ span, start, lasts, onSpan }: RowProps) {
+  const { id, number, name, from, to, tone } = span;
   const isLate = from / lasts > LATE;
   const place = isLate ? { right: share(lasts - to, lasts) } : { left: share(from, lasts) };
-  return (
-    <div className="relative h-6 text-sm">
-      <div
+  const bar = (
+    <>
+      <span
         className={`absolute inset-y-0.5 min-w-1 rounded-s opacity-30 ${TONES[tone].bar}`}
         style={{ left: share(from, lasts), width: share(to - from, lasts) }}
       />
-      <div className="absolute inset-y-0 flex max-w-1/2 items-center gap-1.5 px-1" style={place}>
-        <NumberMark number={number} tone={tone} />
+      <span className="absolute inset-y-0 flex max-w-1/2 items-center gap-1.5 px-1" style={place}>
+        {number === null ? null : <NumberMark number={number} tone={tone} />}
         <span className="truncate font-semibold">{name}</span>
-      </div>
-    </div>
+      </span>
+    </>
+  );
+  if (!onSpan) return <div className="relative h-6 text-sm">{bar}</div>;
+  return (
+    <button
+      type="button"
+      aria-label={fill(words.span, { name, start: hour(start + from), end: hour(start + to) })}
+      onClick={({ detail }) => {
+        onSpan(id, { byKey: detail === 0 });
+      }}
+      className="relative block h-6 w-full cursor-pointer rounded-s text-sm hover:tint-hover"
+    >
+      {bar}
+    </button>
   );
 }
 
@@ -170,7 +188,9 @@ function Axis({ line, low }: { line: ChartLine; low: boolean }) {
       {line.what === "metric" ? (
         <div className="h-6" />
       ) : (
-        <div className="h-8 font-semibold whitespace-nowrap">{words.axes[line.what]}</div>
+        <div className={`font-semibold whitespace-nowrap ${low ? "h-6" : "h-8"}`}>
+          {words.axes[line.what]}
+        </div>
       )}
       <div className={`relative ${low ? "h-20" : "h-40"}`}>
         {HALVES.map((part) => (
@@ -196,6 +216,7 @@ export function RunChart({
   lines,
   parts,
   spans,
+  onSpan,
   marked = null,
   still,
   low = false,
@@ -240,7 +261,7 @@ export function RunChart({
     <figure ref={chart} className={`flex flex-col ${low ? "gap-1" : "gap-2"}`}>
       <div className="overflow-x-auto">
         <div
-          className={`flex ${low ? "pr-15" : ""} ${lines.length > 2 ? "min-w-140" : "min-w-70"}`}
+          className={`flex ${low && right.length === 0 ? "pr-15" : ""} ${lines.length > 2 ? "min-w-140" : "min-w-70"}`}
         >
           {left.map((line) => (
             <Axis key={line.what} line={line} low={low} />
@@ -371,10 +392,10 @@ export function RunChart({
               ))}
             </div>
             {spans && spans.length > 0 ? (
-              // The list beside it says the same.
-              <div aria-hidden="true" className="flex flex-col pt-1">
+              // Unless they are buttons, the list beside it says the same.
+              <div aria-hidden={onSpan ? undefined : true} className="flex flex-col pt-1">
                 {spans.map((span) => (
-                  <SpanRow key={span.id} span={span} lasts={lasts} />
+                  <SpanRow key={span.id} span={span} start={start} lasts={lasts} onSpan={onSpan} />
                 ))}
               </div>
             ) : null}

@@ -21,8 +21,9 @@ pub use analysis::{
     Course, Detected, Difference, Edges, FailureCode, Figures, GroupedBy, Incident, Judged, Limit,
     LimitCheck, Limits, MainAction, Measure, MeasuredPhase, MovedEdges, NamedElement,
     NotAPercentile, Note, NoteKind, Outage, Outcome, Percentile, Phase, PhaseKind, PhaseSource,
-    Phases, Ramp, SampleKind, SampleOf, Scenario, ScenarioPoint, ScenarioRow, Seen, SharedBy, Sign,
-    Signal, SlaVerdict, SlaVerdicts, Slas, TimePoint, TimeSplit, Timeout, Totals,
+    Phases, PlannedUsers, Ramp, RunLoad, SampleKind, SampleOf, Scenario, ScenarioPoint,
+    ScenarioRow, Seen, SharedBy, Sign, Signal, SlaVerdict, SlaVerdicts, Slas, TimePoint, TimeSplit,
+    Timeout, Totals,
 };
 pub use board::*;
 pub use campaign::{BadName, MAX_NAME_LENGTH, RunKind, UnknownRunKind, clean_name};

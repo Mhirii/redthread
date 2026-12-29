@@ -9,7 +9,7 @@ import type { Unexplained } from "../generated/Unexplained";
 import { text } from "../text/en";
 import { Button } from "./Button";
 import type { ButtonLook } from "./buttonLook";
-import { ReportFileDialog, runsOf } from "./ReportFileDialog";
+import { type FileEnd, ReportFileDialog, runsOf } from "./ReportFileDialog";
 
 /** Hands a file to the browser, which puts it where downloads go. */
 function save(file: Blob, name: string) {
@@ -27,9 +27,10 @@ function OpenDialog({ campaign, first, onClose }: DialogProps) {
   const facts = useQuery(unexplainedQuery(campaign.id));
   const known = facts.isFetching ? null : (facts.data ?? null);
   const download = useMutation({
-    mutationFn: async (choices: ReportChoices) => api.reportFile(campaign.id, choices),
-    onSuccess: (file) => {
-      save(file, `${campaign.name}.md`);
+    mutationFn: async ({ end, choices }: { end: FileEnd; choices: ReportChoices }) =>
+      api.reportFile(campaign.id, end, choices),
+    onSuccess: (file, { end }) => {
+      save(file, `${campaign.name}.${end}`);
       onClose();
     },
   });
@@ -38,11 +39,12 @@ function OpenDialog({ campaign, first, onClose }: DialogProps) {
       first={first}
       facts={known}
       error={download.error ?? (facts.isFetching ? null : facts.error)}
-      onDownload={(version, runs) => {
+      onDownload={(version, runs, end) => {
         if (download.isPending) return;
         const { timeZone: timezone } = Intl.DateTimeFormat().resolvedOptions();
         const start = (from: Unexplained) => {
-          download.mutate({ version, runs: runsOf(from, version, runs).join(","), timezone });
+          const chosen = runsOf(from, version, runs).join(",");
+          download.mutate({ end, choices: { version, runs: chosen, timezone } });
         };
         if (known) {
           start(known);

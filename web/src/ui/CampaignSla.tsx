@@ -10,9 +10,11 @@ import { SlaBox } from "./SlaBox";
 /** The limits of a real campaign. Those of the last one don't count until someone saves them. */
 export function CampaignSla({
   campaign: { id, sla },
+  short = false,
   children,
 }: {
   campaign: Campaign;
+  short?: boolean;
   /** How a run compares with them. */
   children?: ReactNode;
 }) {
@@ -20,6 +22,7 @@ export function CampaignSla({
   const from = sla?.from ?? text.results.sla.earlier;
   return (
     <SlaBox
+      short={short}
       sla={sla?.confirmed ? sla.rules : null}
       {...(sla && !sla.confirmed ? { last: { campaign: from, sla: sla.rules } } : {})}
       onChange={async (rules) => {

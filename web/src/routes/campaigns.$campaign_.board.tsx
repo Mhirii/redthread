@@ -40,6 +40,8 @@ function Shown({ id: campaign, board, live }: { id: string; board: CampaignBoard
       campaign={board}
       title={about.data?.name}
       live={live}
+      // A client isn't given the numbers of whole runs.
+      strip={!isClient}
       newRun={
         isClient ? (
           <BarLink look="quiet" to="/projects/$project" params={{ project: board.project.id }}>

@@ -308,6 +308,34 @@ fn delay(shape: &LoadShape) -> Option<i64> {
     }
 }
 
+/// Enough for any test, and small enough to count with.
+const FOREVER: i64 = 10 * 365 * 24 * 3_600_000;
+
+/// The most threads that the main groups have at once by their own schedule, and whether a property
+/// can change them. `None` when loops end a group, or when the groups don't run together.
+pub(crate) fn most_planned(script: &Script) -> Option<(u64, bool)> {
+    let main = script.load.iter().filter(|load| load.stage == Stage::Main);
+    let main: Vec<&GroupLoad> = main.collect();
+    if main.len() > 1 && script.one_group_at_a_time {
+        return None;
+    }
+    let plans = main.iter().map(|load| {
+        let shape = load.shape.as_ref()?;
+        if ends_by_loops(shape) {
+            return None;
+        }
+        Plan::new(shape, FOREVER)
+    });
+    let plans: Vec<Plan> = plans.collect::<Option<_>>()?;
+    // Nobody leaves before a group ends, so the most are there right before one of the ends.
+    let users = |since: i64| -> u64 { plans.iter().map(|plan| plan.users(since)).sum() };
+    let most = plans.iter().map(|plan| users(plan.end - 1)).max()?;
+    let by_property = main
+        .iter()
+        .any(|load| script.load_may_differ.contains(&load.element));
+    (most > 0).then_some((most, by_property))
+}
+
 /// How long that takes, the script can't say.
 fn ends_by_loops(shape: &LoadShape) -> bool {
     match shape.loops.value {
