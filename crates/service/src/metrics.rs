@@ -19,7 +19,7 @@ use crate::reading::jtl_settings;
 use crate::{AuthContext, QueryError, Result, Service, ServiceError};
 
 /// How many values of a curve are kept. A chart has no room for more.
-const MOST_POINTS: usize = 500;
+pub const MOST_POINTS: usize = 500;
 
 /// One column of a file with metrics.
 #[derive(Clone, Debug, PartialEq)]
@@ -28,22 +28,40 @@ pub struct MetricCurve {
     pub name: String,
     /// In order of time. Of each stretch, only the highest value.
     pub points: Vec<(Timestamp, f64)>,
+    /// `None` when nothing was measured in this time.
+    pub spread: Option<Spread>,
+}
+
+/// What a curve holds in a time, over every value and not only those that are kept.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Spread {
+    pub first: Timestamp,
+    pub last: Timestamp,
+    pub lowest: f64,
+    pub average: f64,
+    pub highest: f64,
 }
 
 impl Service {
-    /// The curves of all files of a run that were read and count, between two moments.
+    /// The curves of all files of a run that were read and count, or of only one, between
+    /// two moments. Each has at
+    /// most so many values, and never more than [`MOST_POINTS`].
     pub async fn metrics(
         &self,
         context: &AuthContext,
         run: RunId,
+        only: Option<FileId>,
         window: TimeWindow,
+        most: usize,
     ) -> Result<Vec<MetricCurve>> {
         self.require_run_role(context, run).await?;
         let files = self.store.files(run).await?;
         let mut curves = Vec::new();
-        for file in files.into_iter().filter(has_curves) {
+        let is_wanted = |file: &FileRow| only.is_none_or(|only| only == file.id);
+        let files = files.into_iter().filter(is_wanted);
+        for file in files.filter(has_curves) {
             let id = file.id;
-            let reading = self.read_curves(file, window);
+            let reading = self.read_curves(file, window, most);
             curves.extend(
                 reading
                     .instrument(info_span!("read metrics", %run, file = %id))
@@ -90,7 +108,7 @@ impl Service {
         let Some(window) = window.or_else(|| whole_time(&file)) else {
             return Ok(None);
         };
-        let curves = self.read_curves(file, window).await?;
+        let curves = self.read_curves(file, window, MOST_POINTS).await?;
         let found = curves.into_iter().find(|curve| curve.name == name);
         Ok(found
             .filter(|curve| !curve.points.is_empty())
@@ -106,15 +124,17 @@ impl Service {
         &self,
         file: FileRow,
         window: TimeWindow,
+        most: usize,
     ) -> Result<Vec<MetricCurve>> {
         let asked = Instant::now();
         let place = self.questions.take(asked).await?;
+        let most = most.clamp(1, MOST_POINTS);
         let input = Remote::new(&self.files.objects, &file);
         let _end = SetWhenDropped::new(&input);
         let span = Span::current();
         let work = tokio::task::spawn_blocking(move || {
             let _place = place;
-            span.in_scope(|| curves(input, &file.settings, file.id, window))
+            span.in_scope(|| curves(input, &file.settings, file.id, window, most))
         });
         timeout_at(asked + QUERY_TIME, work)
             .await
@@ -166,13 +186,16 @@ fn curves(
     settings: &ReadSettings,
     file: FileId,
     window: TimeWindow,
+    most: usize,
 ) -> Result<Vec<MetricCurve>> {
     let broken = input.broken();
     let mut found: Vec<Highest> = Vec::new();
     let settings = jtl_settings(settings, Limits::METRICS);
     let read = metrics::read(input, &settings, |at, values| {
         let at = Timestamp::from_millis(at.as_millisecond());
-        found.resize_with(found.len().max(values.len()), || Highest::over(window));
+        found.resize_with(found.len().max(values.len()), || {
+            Highest::over(window, most)
+        });
         for (highest, value) in found.iter_mut().zip(values) {
             if let Some(value) = value {
                 highest.add(at, *value);
@@ -191,21 +214,56 @@ fn curves(
             file,
             name,
             points: found.get(place).map(Highest::points).unwrap_or_default(),
+            spread: found.get(place).and_then(|highest| highest.spread.found()),
         })
         .collect())
+}
+
+/// Every value of a curve in a time, put together. `average` stands for the sum until the end.
+#[derive(Default)]
+struct Together {
+    spread: Option<Spread>,
+    count: u64,
+}
+
+impl Together {
+    fn add(&mut self, at: Timestamp, value: f64) {
+        self.count += 1;
+        let spread = self.spread.get_or_insert(Spread {
+            first: at,
+            last: at,
+            lowest: value,
+            average: 0.0,
+            highest: value,
+        });
+        spread.first = spread.first.min(at);
+        spread.last = spread.last.max(at);
+        spread.lowest = spread.lowest.min(value);
+        spread.highest = spread.highest.max(value);
+        spread.average += value;
+    }
+
+    fn found(&self) -> Option<Spread> {
+        let spread = self.spread?;
+        // Far fewer values than an f64 counts exactly.
+        let average = spread.average / self.count as f64;
+        Some(Spread { average, ..spread })
+    }
 }
 
 /// The highest value of each stretch of a time.
 struct Highest {
     window: TimeWindow,
     stretches: Vec<Option<(Timestamp, f64)>>,
+    spread: Together,
 }
 
 impl Highest {
-    fn over(window: TimeWindow) -> Self {
+    fn over(window: TimeWindow, most: usize) -> Self {
         Self {
             window,
-            stretches: vec![None; MOST_POINTS],
+            stretches: vec![None; most],
+            spread: Together::default(),
         }
     }
 
@@ -214,8 +272,9 @@ impl Highest {
         if !(start..=end).contains(&at) {
             return;
         }
+        self.spread.add(at, value);
         let since = |to: Timestamp| i128::from(to.as_millis()) - i128::from(start.as_millis());
-        let stretch = since(at) * MOST_POINTS as i128 / (since(end) + 1);
+        let stretch = since(at) * self.stretches.len() as i128 / (since(end) + 1);
         let stretch = usize::try_from(stretch).ok();
         let Some(highest) = stretch.and_then(|stretch| self.stretches.get_mut(stretch)) else {
             return;
@@ -238,7 +297,7 @@ mod tests {
     fn the_highest_value_of_each_stretch_stays() {
         let at = Timestamp::from_millis;
         let window = TimeWindow::new(at(1_000), at(1_000_999)).unwrap();
-        let mut highest = Highest::over(window);
+        let mut highest = Highest::over(window, MOST_POINTS);
         // Two thousand milliseconds for each of the 500 stretches.
         for millis in 0..1_000_000 {
             let value = if millis == 1_234 { 9.0 } else { 1.0 };
@@ -250,13 +309,17 @@ mod tests {
         assert_eq!(points.len(), MOST_POINTS);
         assert_eq!(points[0], (at(2_234), 9.0));
         assert_eq!(points[1], (at(3_000), 1.0));
+        let spread = highest.spread.found().unwrap();
+        assert_eq!((spread.first, spread.last), (at(1_000), at(1_000_999)));
+        assert_eq!((spread.lowest, spread.highest), (1.0, 9.0));
+        assert!((spread.average - 1.000_008).abs() < 1e-9);
     }
 
     #[test]
     fn few_values_all_stay() {
         let at = Timestamp::from_millis;
         let window = TimeWindow::new(at(0), at(1_200_000)).unwrap();
-        let mut highest = Highest::over(window);
+        let mut highest = Highest::over(window, MOST_POINTS);
         for step in 0..=120 {
             highest.add(at(step * 10_000), 1.0);
         }

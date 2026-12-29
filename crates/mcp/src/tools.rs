@@ -14,7 +14,8 @@ use tracing::field::Empty;
 use tracing::{Instrument, Span};
 
 use crate::{
-    Caller, board, queries, reconciling, reports, requests, results, scripts, setup, suggest,
+    Caller, board, curves, queries, reconciling, reports, requests, results, scripts, setup,
+    suggest,
 };
 
 #[derive(Clone, Copy)]
@@ -26,6 +27,7 @@ pub(crate) enum What {
     DescribeRun,
     ListIncidents,
     CompareRuns,
+    GetMetrics,
     Reconcile,
     Suggest(suggest::What),
     Setup(setup::What),
@@ -81,8 +83,9 @@ const TOOLS: [Named; 7] = [
         what: What::GetBoard,
         description: "An overview of a campaign's board: its problems, its cards with title and \
                       state, and its position, which grows with every change. Use get_node for \
-                      one card.",
-        arguments: Expects::Known(&[Argument::Campaign]),
+                      one card. A board with very many cards is cut without full, notes and \
+                      evidence first.",
+        arguments: Expects::Known(&[Argument::Campaign, Argument::Full]),
     },
     Named {
         name: "get_node",
@@ -102,8 +105,9 @@ const TOOLS: [Named; 7] = [
     Named {
         name: "describe_run",
         what: What::DescribeRun,
-        description: "What a run measured: its phases, its totals, and what broke a limit. Times \
-                      are in milliseconds. With full, every request and user action of the whole \
+        description: "What a run measured: how it went (verdict), whether its numbers can be used \
+                      (trust), how much load it takes (capacity), what stands out (clues), its \
+                      phases, its totals, and what broke a limit. Times are in milliseconds. With full, every request and user action of the whole \
                       run and of each scenario.",
         arguments: Expects::Known(&[Argument::Run, Argument::Full]),
     },
@@ -128,6 +132,7 @@ const TOOLS: [Named; 7] = [
 fn all() -> impl Iterator<Item = &'static Named> {
     let more = suggest::TOOLS.iter().chain(setup::TOOLS);
     let more = more.chain(requests::TOOLS).chain(queries::TOOLS);
+    let more = more.chain(curves::TOOLS);
     let more = more
         .chain(reconciling::TOOLS)
         .chain(reports::TOOLS)
@@ -358,6 +363,7 @@ async fn run(
         What::DescribeRun => results::describe_run(service, context, arguments).await,
         What::ListIncidents => results::list_incidents(service, context, arguments).await,
         What::CompareRuns => results::compare_runs(service, context, arguments).await,
+        What::GetMetrics => curves::get_metrics(service, context, arguments).await,
         What::Reconcile => reconciling::reconcile(service, context, arguments, &caller.words).await,
         What::Suggest(what) => suggest::run(service, context, what, arguments).await,
         What::Setup(what) => setup::run(service, context, what, arguments, &caller.address).await,

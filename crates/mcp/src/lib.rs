@@ -4,6 +4,7 @@
 //! own token, and `api` turns it into the [`AuthContext`].
 
 mod board;
+mod curves;
 mod queries;
 mod reconciling;
 mod reports;
@@ -11,8 +12,10 @@ mod requests;
 mod results;
 mod scripts;
 mod setup;
+mod short;
 mod suggest;
 mod tools;
+mod trust;
 
 use std::sync::Arc;
 
@@ -43,7 +46,8 @@ Redthread is a detective board for performance tests. A project holds campaigns,
 holds runs and one board. On the board, symptoms, evidence and ideas lead to a root cause.
 
 Start with list_projects. Then get_board shows a campaign's board, and describe_run what a run \
-measured. Both are short and give the IDs to go on with. query_run asks one run anything else. \
+measured. Both are short and give the IDs to go on with. get_metrics \
+has what was measured beside a run. query_run asks one run anything else. \
 list_requests has what your user asked in the app.
 
 Rules:

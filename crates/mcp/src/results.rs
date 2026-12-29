@@ -4,17 +4,22 @@
 use std::collections::BTreeMap;
 
 use redthread_core::{
-    AnalysisResult, ElementId, Incident, Outcome, Role, RunId, SampleOf, ScenarioRow, Sign,
+    AnalysisResult, Capacity, Clue, ElementId, Incident, Outcome, ReadingState, Role, RunId,
+    SampleOf, ScenarioRow, Seen, Sign, WhyUnknown,
 };
-use redthread_service::{AuthContext, Run, RunAnalysis, Service, ServiceError};
+use redthread_service::{AuthContext, File, Run, RunAnalysis, Service, ServiceError};
 use serde_json::{Value, json};
 
+use crate::short::{shorten, shorten_each};
 use crate::tools::{Arguments, Result};
+use crate::trust;
 
 /// How many signs an incident has in the short version.
 const SIGNS: usize = 3;
 /// How many differences a comparison has in the short version.
 const DIFFERENCES: usize = 20;
+/// How many consequences an incident has in an answer that would be too long.
+const CONSEQUENCES: usize = 5;
 
 pub(crate) async fn list_projects(service: &Service, context: &AuthContext) -> Result<Value> {
     let mut projects = Vec::new();
@@ -49,10 +54,11 @@ struct Read {
     answer: Value,
     /// `None` until its files are read.
     result: Option<AnalysisResult>,
+    files: Vec<File>,
 }
 
 async fn read(service: &Service, context: &AuthContext, id: RunId) -> Result<Read> {
-    let (run, ..) = service.run(context, id).await?;
+    let (run, files, _) = service.run(context, id).await?;
     let RunAnalysis { state, result, .. } = service.analysis(context, id).await?;
     let result = result.map(serde_json::from_value).transpose();
     let result =
@@ -62,10 +68,23 @@ async fn read(service: &Service, context: &AuthContext, id: RunId) -> Result<Rea
         "campaign": run.campaign,
         "state": state.map(|state| state.as_str()),
     });
-    if result.is_none() {
-        answer["hint"] = json!("There are no results yet. Its files are missing or being read.");
+    let hint = match (&result, state) {
+        (Some(_), Some(ReadingState::Read)) => None,
+        (Some(_), Some(ReadingState::Waiting | ReadingState::Reading)) => Some(
+            "It is being analyzed again, and these numbers are from before. Ask get_job_status, \
+             and call this again once it is done.",
+        ),
+        (Some(_), _) => Some("The last analysis failed, and these numbers are from before."),
+        (None, _) => Some("There are no results yet. Its files are missing or being read."),
+    };
+    if let Some(hint) = hint {
+        answer["hint"] = json!(hint);
     }
-    Ok(Read { answer, result })
+    Ok(Read {
+        answer,
+        result,
+        files,
+    })
 }
 
 /// The names from the thread group down.
@@ -92,17 +111,61 @@ fn named<T: serde::Serialize>(
     value
 }
 
+/// With a name for the request that it is about.
+fn clue(names: &BTreeMap<ElementId, String>, clue: &Clue) -> Value {
+    match &clue.seen {
+        Seen::Shared { of, .. } | Seen::FailureRhythm { of, .. } | Seen::Drift { of, .. } => {
+            named(names, of, clue)
+        }
+        Seen::HiddenLimit { .. } | Seen::Rhythm { .. } => json!(clue),
+    }
+}
+
+/// How much load it takes, as the page of the run says it.
+fn capacity(names: &BTreeMap<ElementId, String>, result: &AnalysisResult, files: &[File]) -> Value {
+    let Some(found) = &result.capacity else {
+        return Value::Null;
+    };
+    if trust::load_generator_spoils(result, files) {
+        return json!(Capacity::Unknown {
+            why: WhyUnknown::LoadGenerator
+        });
+    }
+    let mut value = json!(found);
+    if let Capacity::UpTo { broke, .. } | Capacity::NotAt { broke, .. } = found {
+        value["broke"]["names"] = broke.of.iter().map(|of| name(names, of)).collect();
+    }
+    value
+}
+
 pub(crate) async fn describe_run(
     service: &Service,
     context: &AuthContext,
     arguments: &Arguments<'_>,
 ) -> Result<Value> {
     let (id, full) = (arguments.id("run")?, arguments.full()?);
-    let Read { mut answer, result } = read(service, context, id).await?;
+    let Read {
+        mut answer,
+        result,
+        files,
+    } = read(service, context, id).await?;
     let Some(result) = result else {
         return Ok(answer);
     };
     let names = names(&result);
+    let of_element = |id: ElementId| name(&names, &SampleOf::Element(id));
+    answer["verdict"] = json!(match answer["hint"].as_str() {
+        // It says that the numbers are from before.
+        Some(before) => format!(
+            "{before} Back then: {}",
+            trust::verdict(&result, of_element)
+        ),
+        None => trust::verdict(&result, of_element),
+    });
+    answer["trust"] = trust::trust(&result, &files);
+    answer["load"] = json!(result.load);
+    answer["capacity"] = capacity(&names, &result, &files);
+    answer["clues"] = result.clues.iter().map(|it| clue(&names, it)).collect();
     let row = |row: &ScenarioRow| named(&names, &row.of, row);
     let phases = result.phases.iter().map(|it| &it.phase);
     answer["phases"] = json!(phases.collect::<Vec<_>>());
@@ -145,9 +208,19 @@ pub(crate) async fn describe_run(
         }
     };
     if result.judged.is_none() {
-        answer["hint"] = json!(NOT_JUDGED);
+        add_hint(&mut answer, NOT_JUDGED);
+    }
+    if !full {
+        shorten(&mut answer, &["over_a_limit", "scenarios", "clues"]);
     }
     Ok(answer)
+}
+
+/// Only when there isn't a more important one already: numbers from before come first.
+fn add_hint(answer: &mut Value, hint: &str) {
+    if answer["hint"].is_null() {
+        answer["hint"] = json!(hint);
+    }
 }
 
 const NOT_JUDGED: &str = "Incidents and comparisons need confirmed limits for the campaign. Set \
@@ -184,13 +257,15 @@ pub(crate) async fn list_incidents(
     arguments: &Arguments<'_>,
 ) -> Result<Value> {
     let (id, full) = (arguments.id("run")?, arguments.full()?);
-    let Read { mut answer, result } = read(service, context, id).await?;
+    let Read {
+        mut answer, result, ..
+    } = read(service, context, id).await?;
     let Some(result) = result else {
         return Ok(answer);
     };
     let names = names(&result);
     let Some(judged) = &result.judged else {
-        answer["hint"] = json!(NOT_JUDGED);
+        add_hint(&mut answer, NOT_JUDGED);
         return Ok(answer);
     };
     let detected = &judged.detected;
@@ -205,6 +280,9 @@ pub(crate) async fn list_incidents(
             value
         });
         answer["notes"] = notes.collect();
+    } else {
+        shorten_each(&mut answer, "incidents", "consequences", CONSEQUENCES);
+        shorten(&mut answer, &["incidents"]);
     }
     Ok(answer)
 }
@@ -215,14 +293,16 @@ pub(crate) async fn compare_runs(
     arguments: &Arguments<'_>,
 ) -> Result<Value> {
     let (id, full) = (arguments.id("run")?, arguments.full()?);
-    let Read { mut answer, result } = read(service, context, id).await?;
+    let Read {
+        mut answer, result, ..
+    } = read(service, context, id).await?;
     let Some(result) = result else {
         return Ok(answer);
     };
     let names = names(&result);
     let against = result.judged.as_ref().map(|judged| &judged.against);
     let Some(against) = against else {
-        answer["hint"] = json!(NOT_JUDGED);
+        add_hint(&mut answer, NOT_JUDGED);
         return Ok(answer);
     };
     let Some(against) = against else {
@@ -251,5 +331,9 @@ pub(crate) async fn compare_runs(
         "differences": differences.collect::<Vec<_>>(),
         "all_differences": found.differences.len(),
     });
+    if !full {
+        shorten_each(&mut answer, "against.worse", "consequences", CONSEQUENCES);
+        shorten(&mut answer, &["against.differences", "against.worse"]);
+    }
     Ok(answer)
 }

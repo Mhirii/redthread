@@ -589,7 +589,8 @@ impl Service {
                 let logs = logs.get(&run.id).into_iter().flatten();
                 let mut problems = logs.flat_map(|(_, problems)| problems);
                 runs.push(ReportRun {
-                    load_generator_decides: problems.any(|it| decides(it.kind, &result)),
+                    load_generator_decides: problems
+                        .any(|it| load_generator_decides(it.kind, &result)),
                     id: run.id,
                     name: run.name.clone(),
                     number: run.number,
@@ -620,7 +621,7 @@ fn may_write(context: &AuthContext, version: ReportVersion) -> Result<()> {
 
 /// As the page of the run says it. Without ports, only the failures in the results are wrong. The
 /// others change times too.
-fn decides(problem: LoadProblemKind, result: &AnalysisResult) -> bool {
+pub fn load_generator_decides(problem: LoadProblemKind, result: &AnalysisResult) -> bool {
     problem != LoadProblemKind::OutOfPorts || result.own_failures == 0 || result.own_failures_decide
 }
 

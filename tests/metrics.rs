@@ -235,3 +235,80 @@ async fn a_metric_that_is_full_is_suggested_as_the_cause(
     let said = suggestion.to_string();
     assert!(said.contains(&format!("{POOL} was at its limit")), "{said}");
 }
+
+#[sqlx::test(migrations = false)]
+async fn an_agent_finds_the_curve_that_was_full_when_it_began(
+    _: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut desk = Desk::new(&database).await;
+    let data = generate(Scenario::PoolSaturation, 1).unwrap();
+    desk.upload("results.jtl", &data.results).await;
+    desk.upload("script.jmx", &data.script).await;
+    let limits = json!({ "default": { "average": null, "percentiles": { "95": 1000 },
+        "error_rate": 10_000 }, "overrides": {} });
+    let path = format!("{}/sla", desk.campaign);
+    let reply = desk.editor.send("PUT", &path, Some(limits)).await;
+    assert!(reply.status < 300, "{}", reply.body);
+    let (_, token) = desk.editor.create_token("Agent", false).await;
+    let mut agent = Client::agent(desk.server.address, &token);
+    let run = last(&desk.run).to_owned();
+
+    let none = agent.tool("get_metrics", json!({ "run": run })).await;
+    let none = none.unwrap();
+    assert_eq!(none["curves"], json!([]));
+    assert!(none["hint"].as_str().unwrap().contains("upload_file"));
+
+    let file = send_metrics(&mut desk, &data).await;
+    let found = agent.tool("list_incidents", json!({ "run": run })).await;
+    let window = &found.unwrap()["incidents"][0]["window"];
+    let began = window["start"].as_i64().unwrap();
+    let all = agent.tool("get_metrics", json!({ "run": run })).await;
+    let all = all.unwrap();
+    let curves = all["curves"].as_array().unwrap();
+    assert_eq!(curves.len(), 3);
+    let pool = curves.iter().find(|one| one["name"] == POOL).unwrap();
+    assert_eq!(pool["file"], last(&file));
+    assert_eq!(pool["file_name"], "metrics.csv");
+    assert_eq!(pool["highest"], 20.0);
+    let [lowest, average] = ["lowest", "average"].map(|it| pool[it].as_f64().unwrap());
+    assert!(lowest < average && average < 20.0, "{pool}");
+    assert!(pool["points"].is_null());
+
+    let asked = json!({
+        "run": run, "curves": [POOL], "from": began, "to": began + 120_000,
+    });
+    let near = agent.tool("get_metrics", asked).await.unwrap();
+    let points = near["curves"][0]["points"].as_array().unwrap();
+    assert!((12..=13).contains(&points.len()), "{near}");
+    assert!(
+        points.iter().filter(|one| one[1] == 20.0).count() > 6,
+        "{near}"
+    );
+
+    // What there is, when something else was asked for.
+    let refused = async |agent: &mut Client, asked: Value| {
+        agent.tool("get_metrics", asked).await.unwrap_err()
+    };
+    let why = refused(&mut agent, json!({ "run": run, "curves": ["pool"] })).await;
+    assert!(why.contains("no curve pool") && why.contains(POOL), "{why}");
+    let why = refused(&mut agent, json!({ "run": run, "from": 1, "to": 2 })).await;
+    let first = desk.file(&file).await["outcome"]["first"].to_string();
+    assert!(why.contains(&first), "{why}");
+    let why = refused(&mut agent, json!({ "run": run, "from": 1 })).await;
+    assert!(why.contains("both"), "{why}");
+
+    // Without a timezone they are read as UTC, and someone is told.
+    desk.set(&file, as_it_comes(), false).await;
+    desk.server.work().await;
+    let status = agent.tool("get_job_status", json!({ "run": run })).await;
+    let notes = status.unwrap()["notes"].to_string();
+    assert!(
+        notes.contains(last(&file)) && notes.contains("timezone"),
+        "{notes}"
+    );
+
+    let (_, public) = desk.editor.create_token("Public", true).await;
+    let mut public = Client::agent(desk.server.address, &public);
+    refused(&mut public, json!({ "run": run })).await;
+}

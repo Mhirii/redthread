@@ -40,7 +40,7 @@ fn listed(result: &Value) -> Vec<&str> {
 }
 
 /// The tools that only read.
-const READING: [&str; 13] = [
+const READING: [&str; 14] = [
     "list_projects",
     "get_board",
     "get_node",
@@ -51,6 +51,7 @@ const READING: [&str; 13] = [
     "get_job_status",
     "list_requests",
     "query_run",
+    "get_metrics",
     "get_report_context",
     "get_script_model",
     "list_script_gaps",
@@ -282,6 +283,25 @@ async fn the_results_are_those_of_the_app(_: PgPoolOptions, database: PgConnectO
             with_incidents += named.as_array().unwrap().len();
         }
 
+        // What the page of the run says at first sight, and nothing too long to read.
+        assert!(brief["verdict"].as_str().unwrap().ends_with('.'));
+        assert!(["yes", "with_care", "no"].contains(&brief["trust"]["rely"].as_str().unwrap()));
+        assert_eq!(brief["load"], stored["load"]);
+        assert_eq!(brief["capacity"]["type"], stored["capacity"]["type"]);
+        assert_eq!(
+            as_stored(brief["clues"].clone(), &["name"]),
+            stored["clues"]
+        );
+        for tool in ["describe_run", "list_incidents", "compare_runs"] {
+            let size = agent
+                .tool(tool, short.clone())
+                .await
+                .unwrap()
+                .to_string()
+                .len();
+            assert!(size <= 40_000, "{scenario:?} {tool}: {size}");
+        }
+
         let against = &judged["against"];
         let compared = agent.tool("compare_runs", full).await.unwrap();
         if scenario == Scenario::CleanRun {
@@ -314,6 +334,54 @@ async fn the_results_are_those_of_the_app(_: PgPoolOptions, database: PgConnectO
         with_differences += all;
     }
     assert!(with_incidents > 0 && with_differences > 0);
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_board_with_very_many_cards_is_cut_and_counted(
+    _: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut desk = Desk::new(&database).await;
+    let (_, token) = desk.editor.create_token("Laptop", false).await;
+    let mut agent = Client::agent(desk.server.address, &token);
+    let problem = Uuid::new_v4().to_string();
+    let mut ops = vec![json!({
+        "type": "add_problem", "id": problem, "name": "Slow", "place": null,
+    })];
+    let titled = |number: usize, kind: Value| {
+        json!({
+            "type": "add_node", "id": Uuid::new_v4().to_string(),
+            "home": { "problem": problem, "place": null }, "level": null,
+            "content": {
+                "title": format!("Card {number}"), "body": "", "by_person": [], "kind": kind,
+            },
+        })
+    };
+    ops.extend((0..250).map(|number| titled(number, json!({ "type": "note" }))));
+    ops.push(titled(
+        250,
+        json!({
+            "type": "hypothesis", "runs": [desk.run.rsplit('/').next().unwrap()],
+            "status": { "type": "open" },
+            "would_settle": "", "left_out": null,
+        }),
+    ));
+    let body = json!({ "batch": Uuid::new_v4().to_string(), "ops": ops });
+    let path = format!("{}/board/changes", desk.campaign);
+    let reply = desk.editor.send("POST", &path, Some(body)).await;
+    assert_eq!(reply.status, 200, "{}", reply.body);
+
+    let campaign = desk.campaign.rsplit('/').next().unwrap();
+    let asked = json!({ "campaign": campaign });
+    let short = agent.tool("get_board", asked).await.unwrap();
+    assert!(short.to_string().len() <= 40_000);
+    assert_eq!(short["cards"][0]["type"], "hypothesis");
+    let kept = short["cards"].as_array().unwrap().len();
+    assert_eq!(short["left_out"]["cards"], 251 - kept);
+    assert!(short["hint"].as_str().unwrap().contains("full"));
+    let asked = json!({ "campaign": campaign, "full": true });
+    let full = agent.tool("get_board", asked).await.unwrap();
+    assert_eq!(full["cards"].as_array().unwrap().len(), 251);
 }
 
 /// How often each tool ended in each way.
