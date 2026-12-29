@@ -7,8 +7,8 @@ use std::io::Cursor;
 
 use redthread_analysis::{Resources, Run, RunWriter, read_slas};
 use redthread_core::{
-    AnalysisResult, Capacity, Cascades, Clue, Confidence, GroupedBy, HowItBroke, MeasuredPhase,
-    PhaseKind, Ratio, SampleKind, SampleOf, Seen, SharedBy, TimeWindow, Timestamp,
+    AnalysisResult, Capacity, Clue, Confidence, GroupedBy, HowItBroke, MeasuredPhase, PhaseKind,
+    Ratio, SampleKind, SampleOf, Seen, SharedBy, TimeWindow, Timestamp,
 };
 use redthread_ingest::Limits;
 use redthread_ingest::jmx;
