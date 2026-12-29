@@ -243,7 +243,7 @@ One detector finds spikes, bursts and change points, in fixed windows of 30 s. I
 - The output says how many requests and user actions could be compared, and which phases couldn't.
 - **Noise floor:** the longest level of the baseline is cut into five equal parts. How far the median of a request moves between them is what it does on its own. The page gives the middle value of all requests, and a note beside a slower or faster median that differs by less than that. It hides nothing and changes no verdict, because two whole runs usually differ by more. Without a level of 5 minutes, or with fewer than 30 samples in a part, it says nothing.
 - **Runs that differ as a whole** have no noise floor and no such notes. That is so when at least 90% of 3 or more requests moved by over 5% in the same direction, or when a typical one of them moved by over 20%. Less than 20 ms is no change. The page then says that almost every request got faster or slower, or that the runs differ. Each request counts with its median in the phase with the most samples in both runs.
-- When the peak users differ by over 10%, the comparison is only for information. The output also says when the scripts differ.
+- When the peak users differ by over 10%, the comparison is only for information. The output also says when the scripts differ. It compares what they say, so a script out of a ZIP is the same as a loose one.
 
 **Worth a look:** a run says by itself what stands out, also without limits. Each clue has its numbers, how sure it is and what would speak against it, and never says "because". Silence is the default.
 

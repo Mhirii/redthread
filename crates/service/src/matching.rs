@@ -19,6 +19,7 @@ use redthread_script::{
 use redthread_storage::{
     Bytes, Corrections, Matching, MatchingFile, MatchingId, ObjectError, StorageError,
 };
+use sha2::{Digest, Sha256};
 use tracing::Instrument;
 use uuid::Uuid;
 
@@ -172,6 +173,15 @@ pub(crate) struct ScriptFile {
     name: String,
     chosen: bool,
     jmx: Jmx,
+}
+
+impl ScriptFile {
+    /// A hash of what it says, however it was packed.
+    pub(crate) fn content(&self) -> String {
+        let hash = Sha256::digest(format!("{:?}", self.jmx.elements));
+        hash.iter()
+            .fold(String::new(), |text, byte| format!("{text}{byte:02x}"))
+    }
 }
 
 /// The script of a run with everything it includes.
