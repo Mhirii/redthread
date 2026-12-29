@@ -1211,6 +1211,10 @@
       "write": "Write it",
       "noAi": "It uses the fixed sentences. An AI can improve them later."
     },
+    "unconnected": {
+      "one": "{count} recommendation isn't in the report, because it isn't connected to a confirmed cause. Connect it on the board.",
+      "many": "{count} recommendations aren't in the report, because they aren't connected to a confirmed cause. Connect them on the board."
+    },
     "strip": {
       "label": "How each run went",
       "over": "{count} over a limit",

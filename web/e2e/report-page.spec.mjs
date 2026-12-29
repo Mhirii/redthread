@@ -78,7 +78,7 @@ async function explained(page, email) {
     },
     { type: "set_cause", id: cause, confirmed: true },
   );
-  return { run, campaign, change, symptom, cause };
+  return { run, campaign, change, symptom, cause, home };
 }
 
 const sentence = (page, said) =>
@@ -358,4 +358,66 @@ test("many cards are shown to the client in one step, and hidden again in one", 
   await button(page, many.hideAgain).click();
   await expect.poll(levels).toEqual(["internal", "internal", "internal", "internal"]);
   expect(steps).toBe(2);
+});
+
+test("a recommendation that isn't connected to a cause isn't counted, and the page says so", async ({
+  page,
+  email,
+}) => {
+  const { campaign, change, cause, home } = await explained(page, email);
+  const FIX = "Make the session store larger";
+  const fix = randomUUID();
+  await change({
+    type: "add_node",
+    id: fix,
+    home: { problem: home, place: null },
+    level: "internal",
+    content: {
+      title: FIX,
+      body: "",
+      by_person: [],
+      kind: { type: "recommendation", status: "open", effort: "", values: [] },
+    },
+  });
+  await page.goto(`/campaigns/${campaign}/report`);
+  const said = page.getByText(words.unconnected.one.replace("{count}", "1"));
+  const which = page.getByRole("group", { name: words.client.which });
+  const counts = (count) => page.getByText(words.empty.fixes.many.replace("{count}", count));
+  await expect(counts("0")).toBeVisible();
+  await expect(said).toBeVisible();
+  await expectAccessible(page);
+
+  await button(page, words.empty.write).click();
+  await expect(heading(page, words.parts.fixes)).toBeVisible();
+  await expect(said.filter({ visible: true })).toHaveCount(1);
+  await expect(page.getByRole("article")).not.toContainText(FIX);
+  await expectAccessible(page);
+  const downloaded = page.waitForEvent("download");
+  await button(page, words.file.open).click();
+  await button(page, words.file.download).click();
+  const got = await readFile(await (await downloaded).path(), "utf8");
+  expect(got).not.toContain("connected to a confirmed cause");
+  // The client's version doesn't talk about it.
+  await which.getByText(text.board.panel.level.client).click();
+  await expect(button(page, words.empty.write)).toBeVisible();
+  await expect(said).toHaveCount(0);
+  await which.getByText(text.board.panel.level.internal).click();
+  await expect(said.filter({ visible: true })).toHaveCount(1);
+
+  await change({
+    type: "add_link",
+    id: randomUUID(),
+    from: fix,
+    to: cause,
+    level: "internal",
+    content: {
+      kind: "fixes",
+      rationale: "",
+      rationale_by: { type: "person" },
+      side_by: { type: "person" },
+    },
+  });
+  await expect(said).toHaveCount(0);
+  await button(page, words.beside.update).click();
+  await expect(page.getByRole("article")).toContainText(FIX);
 });
