@@ -236,6 +236,28 @@ impl Service {
         Ok(created)
     }
 
+    /// Gives a run a name and a kind that it doesn't have yet. What is there stays, and so does
+    /// the baseline of the campaign: then nothing changes, and the answer is false.
+    pub async fn fill_run(
+        &self,
+        context: &AuthContext,
+        run: RunId,
+        name: Option<&str>,
+        kind: Option<RunKind>,
+    ) -> Result<(Run, bool)> {
+        self.require_run_role(context, run).await?;
+        let name = name.map(clean_name).transpose()?;
+        let (row, is_filled) = self
+            .store
+            .fill_run(run, name, kind)
+            .await?
+            .ok_or(ServiceError::NotFound)?;
+        if is_filled {
+            tracing::info!(user = %context.user(), %run, "a run got a name or a kind");
+        }
+        Ok((row.into(), is_filled))
+    }
+
     /// Replaces the name and the type of a run.
     pub async fn describe_run(
         &self,

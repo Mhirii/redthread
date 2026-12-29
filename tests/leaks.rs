@@ -517,10 +517,12 @@ async fn nothing_unchecked_gets_public(_: PgPoolOptions, database: PgConnectOpti
 }
 
 /// The tools that set something up.
-const SETS_UP: [&str; 6] = [
+const SETS_UP: [&str; 8] = [
     "create_project",
     "create_campaign",
     "create_run",
+    "update_run",
+    "set_phases",
     "set_sla",
     "upload_file",
     "set_file_settings",
@@ -530,6 +532,7 @@ const SETS_UP: [&str; 6] = [
 fn setting_up(ids: &Value) -> Value {
     let mut asked = json!({
         "name": "", "default": {}, "path": "/notes.txt", "size": 4, "timezone": "Nowhere",
+        "edges": [],
     });
     let all = ids.as_object().unwrap().clone();
     asked.as_object_mut().unwrap().extend(all);
@@ -613,6 +616,15 @@ async fn every_tool(hidden: &Hidden, agent: &mut Client) -> Vec<(String, Result<
             ]
             .map(|run| json!({ "run": run, "content_hash": "0", "reads": [], "sets": ["a"] }))
             .to_vec(),
+            "search" => vec![json!({ "project": project, "words": TEAM })],
+            "download_report" => ["internal", "client"]
+                .map(|version| {
+                    json!({
+                        "campaign": campaign, "version": version, "format": "markdown",
+                        "path": "/tmp/report.md",
+                    })
+                })
+                .to_vec(),
             "query_run" => [hidden.run.as_str(), shown]
                 .map(|run| json!({ "run": run, "sql": "SELECT label FROM counts" }))
                 .to_vec(),
@@ -721,6 +733,7 @@ async fn every_tool_keeps_what_is_hidden(_: PgPoolOptions, database: PgConnectOp
                 "compare_runs",
                 "get_metrics",
                 "query_run",
+                "download_report",
             ];
             if of_run.iter().any(|tool| name.starts_with(tool)) {
                 assert!(answer.is_err(), "{name}: {answer:?}");

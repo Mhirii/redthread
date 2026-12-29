@@ -17,7 +17,7 @@ use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use uuid::Uuid;
 
 /// The computer of an agent: its files, and a `curl` that notes what it is called with.
-struct Laptop {
+pub(crate) struct Laptop {
     folder: PathBuf,
     token: String,
     server: String,
@@ -30,7 +30,7 @@ impl Drop for Laptop {
 }
 
 impl Laptop {
-    fn new(server: &TestServer, token: &str) -> Self {
+    pub(crate) fn new(server: &TestServer, token: &str) -> Self {
         let folder = std::env::temp_dir().join(format!("redthread-setup-{}", Uuid::new_v4()));
         fs::create_dir_all(folder.join("bin")).unwrap();
         let curl = folder.join("bin/curl");
@@ -46,13 +46,13 @@ impl Laptop {
         }
     }
 
-    fn write(&self, name: &str, data: &[u8]) -> PathBuf {
+    pub(crate) fn write(&self, name: &str, data: &[u8]) -> PathBuf {
         let path = self.folder.join(name);
         fs::write(&path, data).unwrap();
         path
     }
 
-    fn start(&self, answer: &Value) -> Child {
+    pub(crate) fn start(&self, answer: &Value) -> Child {
         let text = answer["script"].as_str().unwrap();
         assert!(text.contains(PUBLIC_URL) && !text.contains(&self.token));
         // The servers under test aren't at the address they believe they have.
@@ -79,7 +79,7 @@ impl Laptop {
     }
 
     /// Waits without stopping the server, which runs in the same thread.
-    async fn finish(&self, mut script: Child) {
+    pub(crate) async fn finish(&self, mut script: Child) {
         let status = loop {
             if let Some(status) = script.try_wait().unwrap() {
                 break status;
@@ -89,7 +89,7 @@ impl Laptop {
         assert!(status.success(), "{}", self.read("said"));
     }
 
-    async fn upload(&self, agent: &mut Client, run: &Value, path: &Path) -> Value {
+    pub(crate) async fn upload(&self, agent: &mut Client, run: &Value, path: &Path) -> Value {
         let answer = agent.tool("upload_file", asking(run, path)).await.unwrap();
         self.finish(self.start(&answer)).await;
         answer["file"].clone()

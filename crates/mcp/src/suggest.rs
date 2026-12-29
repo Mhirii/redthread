@@ -232,7 +232,7 @@ fn propose_ops_schema() -> JsonObject {
              ops of the same call use that name. The answer gives the real IDs. Everything else \
              is named by its ID. Times are in milliseconds since 1970, UTC.\n\
              What evidence shows is never values, a text or a drawing that you made. It names what \
-             to read, and the app reads it: {{type: file, file}} for a screenshot, or {{type: \
+             to read, and the app reads it: {{type: file, file}} for a screenshot that upload_file sent, or {{type: \
              drawing, kind, source}}. kind is curve, log, trace, values, bars, heat, plan or code. \
              source is {{type: file, file, lines: [{{first, last}}], columns: [name], window: \
              {{start, end}}, highlight: [{{first, last}}]}} or {{type: query, sql}}, which needs \
@@ -415,7 +415,7 @@ impl Desk<'_> {
                 "reason is empty. Say why, with the run, the time and the number.",
             ));
         }
-        self.check_curves(&ops).await?;
+        self.check_evidence(&ops).await?;
         let fills_in = |op: &Op| {
             matches!(
                 op,
@@ -446,8 +446,8 @@ impl Desk<'_> {
         }))
     }
 
-    /// Otherwise only the card would say that the file has no such column.
-    async fn check_curves(&self, ops: &[Op]) -> Result<()> {
+    /// Otherwise only the card would say that there is no such picture, or no such column.
+    async fn check_evidence(&self, ops: &[Op]) -> Result<()> {
         for op in ops {
             let content = match op {
                 Op::SetEvidence { content, .. } => content,
@@ -457,6 +457,17 @@ impl Desk<'_> {
                 },
                 _ => continue,
             };
+            if let EvidenceContent::File { file } = content
+                && !self
+                    .service
+                    .check_picture(self.context, self.campaign, *file)
+                    .await?
+            {
+                return Err(refused(
+                    "This file isn't a picture of this campaign that has arrived. Send a \
+                     screenshot with upload_file, and run its script to the end first.",
+                ));
+            }
             if let EvidenceContent::Drawing {
                 kind: DrawingKind::Curve,
                 source: Source::File { file, columns, .. },

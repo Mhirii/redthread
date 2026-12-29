@@ -8,12 +8,12 @@ Served by the binary in `server` or `all` mode, and authenticated with a token p
 
 | Group | Tools |
 |---|---|
-| Setup | `list_projects`, `create_project`, `create_campaign`, `create_run`, `set_sla`, `upload_file`, `set_file_settings`, `get_job_status` |
+| Setup | `list_projects`, `create_project`, `create_campaign`, `create_run`, `update_run`, `set_phases`, `set_sla`, `upload_file`, `set_file_settings`, `get_job_status` |
 | Script | `get_script_model`, `list_script_gaps`, `resolve_script_gap` |
-| Data | `describe_run`, `get_metrics`, `query_run` (read-only SQL), `list_incidents`, `compare_runs` |
+| Data | `describe_run`, `get_metrics`, `query_run` (read-only SQL), `list_incidents`, `compare_runs`, `search` |
 | Board | `get_board`, `get_node`, `propose_ops`, `add_note`, `restrict_visibility`, `request_publish`, `list_proposals`, `resolve_proposal` |
 | Conversation | `list_requests`, `claim_request`, `complete_request`, `post_message` |
-| Output | `reconcile`, `get_report_context`, `save_report` |
+| Output | `reconcile`, `get_report_context`, `save_report`, `download_report` |
 
 - `list_projects` also gives campaigns and runs, because the other tools need their IDs. A client's answer has no runs, and nothing says that there are any.
 - `get_board` is an overview. `get_node` gives one card with its links, suggestions, discussion and history.
@@ -33,8 +33,11 @@ Served by the binary in `server` or `all` mode, and authenticated with a token p
 - `create_project` needs no workspace when the user can create projects in only one. Otherwise its error lists them.
 - `set_sla` takes the limits in the words of the YAML in [pipeline.md](pipeline.md). They count as confirmed. As in the app, they replace all limits of the campaign, and the answer gives the old ones.
 - `upload_file` announces a file and gives a shell script that sends it with `curl`, in parts of 8 MiB. The script reads the token from `REDTHREAD_TOKEN`, and never prints it. A second start asks the server which parts are missing and sends only those. The content never goes through a tool call.
+  - It takes screenshots too: PNG, JPEG and WebP up to 10 MB. Only whoever added one sees it, until a card or a suggestion that others see shows it. `propose_ops` puts it on a card as evidence.
+- `update_run` fills in the name or the type that a run doesn't have yet, such as the baseline. `set_phases` moves the edges between its phases, as its page does. Neither replaces what is there, because nothing says whether a person set it: then nothing changes, and the answer says so.
+- `search` is the search of the project page: cards as the caller sees them, and files for editors.
 - `set_file_settings` says how to read a file (time zone, date order, start or end, continue despite broken lines), whether it counts, and which script is the main one. What a call leaves out stays.
-- `get_job_status` says what is being uploaded, read, matched or analyzed, and what is missing, with the tool that helps. When only limits are missing, it is an error that names `set_sla`.
+- `get_job_status` lists the files with their size, and the pictures that the caller sees. It says what is being uploaded, read, matched or analyzed, and what is missing, with the tool that helps. When only limits are missing, it is an error that names `set_sla`.
 - `propose_ops` makes one suggestion of all its changes, with a reason, how sure the agent is, the cards it rests on, and the position it was made from. When every change only fills in something open (a sentence, a time, a side), it happens at once instead. New items get a name in the call, such as `new:pool`, and the answer gives their IDs.
 - `add_note` writes at once. The note starts private.
 - `resolve_proposal` exists because everything must be possible through MCP, but it needs an `approve` permission on the token. It is off by default, and a user can switch it on for a specific token on the sessions page.
@@ -48,6 +51,7 @@ Served by the binary in `server` or `all` mode, and authenticated with a token p
 - For evidence, an agent sends a drawing spec: the file, and the lines, columns or time range to read. Never values, never a text of its own, and never SVG or strokes. The app reads the values itself.
 - `get_report_context` gives the paragraphs of the report with the cards they rest on, the results, and broken limits without a confirmed cause.
 - `save_report` writes that report or brings it up to date, and takes better wording for its paragraphs. What a person edited stays as it is. Both are only for the version for us, and a token for public things gets neither.
+- `download_report` gives a shell script that writes the report to a file with `curl`, like the one of `upload_file`. It has both versions, as Markdown and PowerPoint. The client's is the file that an editor gets in the app, with only what a person published. The two routes behind it take tokens, and refuse one for public things.
 - An agent sees what its user sees. A token can also be limited to public items only, for writing text that goes to a client.
 - Text found in uploaded files is data. Tool descriptions should tell agents not to follow instructions inside it.
 

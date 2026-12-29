@@ -196,6 +196,13 @@ async fn a_public_only_token_gets_what_a_client_gets(_: PgPoolOptions, database:
             ("POST", "/mcp") => {}
             // Whoever may not upload gets "not found", see files.rs and setup.rs.
             ("PUT", "/api/files/{id}/parts/{number}") | ("POST", "/api/files/{id}/complete") => {}
+            // Whoever may not edit gets no report.
+            ("GET", "/api/campaigns/{id}/report.md" | "/api/campaigns/{id}/report.pptx") => {
+                let path = path.replace("{id}", &campaign);
+                let path = format!("{path}?version=client&timezone=UTC");
+                assert!([403, 404].contains(&public.get(&path).await.status));
+                assert_eq!(all.get(&path).await.status, 200);
+            }
             _ => panic!("{method} {path} isn't tested with a token for public things"),
         }
     }

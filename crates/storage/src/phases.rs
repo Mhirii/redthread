@@ -81,6 +81,15 @@ impl Store {
         Ok(true)
     }
 
+    /// Whether some are kept, also those that don't count because the files changed since.
+    pub async fn has_moved_edges(&self, run: RunId) -> Result<bool> {
+        let found = sqlx::query_scalar("SELECT EXISTS (SELECT FROM phase_edges WHERE run_id = $1)");
+        Ok(found
+            .bind(Uuid::from_u128(run.0))
+            .fetch_one(&self.pool)
+            .await?)
+    }
+
     /// Goes back to the guess. False when nobody had moved anything.
     pub async fn forget_edges(&self, run: RunId) -> Result<bool> {
         let run = Uuid::from_u128(run.0);

@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::fmt;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -6,8 +7,9 @@ use std::time::Duration;
 use jiff::SignedDuration;
 use jiff::tz::TimeZone;
 use redthread_core::{
-    FileId, FileKind, FileState, ReadOutcome, ReadSettings, ReadingState, RunId, ScriptRefusal,
-    Timestamp, clean_name, part_count, part_length,
+    CampaignId, EvidenceContent, FileId, FileKind, FileState, NodeKind, Op, ReadOutcome,
+    ReadSettings, ReadingState, RunId, ScriptRefusal, Timestamp, Viewer, clean_name, part_count,
+    part_length, visible_to,
 };
 use redthread_ingest::Limits;
 use redthread_storage::{Bytes, FileRow, NewFile, ObjectError, Objects};
@@ -170,7 +172,8 @@ fn check_settings(settings: &ReadSettings) -> Result<()> {
 }
 
 impl Service {
-    /// Like a run, a file doesn't exist for a viewer.
+    /// Like a run, a file doesn't exist for a viewer. A picture only exists for whoever added it,
+    /// and for those who see a card or a suggestion that shows it.
     pub(crate) async fn require_file(
         &self,
         context: &AuthContext,
@@ -178,7 +181,68 @@ impl Service {
     ) -> Result<FileRow> {
         let row = self.store.file(file).await?.ok_or(ServiceError::NotFound)?;
         self.hide_unless_editor(context, row.project).await?;
+        if row.kind == FileKind::Picture
+            && row.by != context.user()
+            && !self
+                .shown_pictures(context, row.run)
+                .await?
+                .contains(&row.id)
+        {
+            return Err(ServiceError::NotFound);
+        }
         Ok(row)
+    }
+
+    /// The pictures that something shows on the board as this person sees it.
+    async fn shown_pictures(&self, context: &AuthContext, run: RunId) -> Result<BTreeSet<FileId>> {
+        let Some(run) = self.store.run(run).await? else {
+            return Ok(BTreeSet::new());
+        };
+        let board = self.store.board(run.campaign).await?;
+        let board = visible_to(&board, Viewer::Team(context.user()));
+        let of_content = |content: &EvidenceContent| match content {
+            EvidenceContent::File { file } => Some(*file),
+            _ => None,
+        };
+        let of_node = |kind: &NodeKind| match kind {
+            NodeKind::Evidence { content, .. } => of_content(content),
+            _ => None,
+        };
+        let cards = board.nodes().values();
+        let cards = cards.filter_map(|node| of_node(&node.content.kind));
+        let ops = board.proposals().values().flat_map(|it| &it.ops);
+        let suggested = ops.filter_map(|op| match op {
+            Op::AddNode { content, .. } => of_node(&content.kind),
+            Op::SetEvidence { content, .. } => of_content(content),
+            _ => None,
+        });
+        Ok(cards.chain(suggested).collect())
+    }
+
+    /// The pictures of a run that this person added, or sees on the board.
+    pub async fn run_pictures(&self, context: &AuthContext, run: RunId) -> Result<Vec<File>> {
+        self.require_run_role(context, run).await?;
+        let files = self.store.files(run).await?.into_iter();
+        let pictures: Vec<_> = files.filter(|it| it.kind == FileKind::Picture).collect();
+        if pictures.is_empty() {
+            return Ok(Vec::new());
+        }
+        let shown = self.shown_pictures(context, run).await?;
+        let theirs = pictures
+            .into_iter()
+            .filter(|it| it.by == context.user() || shown.contains(&it.id));
+        Ok(theirs.map(File::from).collect())
+    }
+
+    /// Whether a card of this campaign can show this file as a picture.
+    pub async fn check_picture(
+        &self,
+        context: &AuthContext,
+        campaign: CampaignId,
+        file: FileId,
+    ) -> Result<bool> {
+        self.require_file(context, file).await?;
+        Ok(self.picture_of(campaign, file).await?.is_some())
     }
 
     /// A run with its files, and what is still missing of each.

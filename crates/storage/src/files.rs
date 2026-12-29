@@ -28,6 +28,8 @@ pub struct FileRow {
     pub project: ProjectId,
     pub name: String,
     pub kind: FileKind,
+    /// Who added it.
+    pub by: UserId,
     pub size: u64,
     pub injector: Option<String>,
     pub state: FileState,
@@ -70,6 +72,7 @@ struct Row {
     project_id: Uuid,
     name: String,
     kind: String,
+    created_by: Uuid,
     size: i64,
     injector: Option<String>,
     state: String,
@@ -95,6 +98,7 @@ fn read(row: Row) -> Result<FileRow> {
         project: ProjectId(row.project_id.as_u128()),
         name: row.name,
         kind: row.kind.parse().map_err(|_| broken())?,
+        by: UserId(row.created_by.as_u128()),
         size: row.size.try_into().map_err(|_| broken())?,
         injector: row.injector,
         state: row.state.parse().map_err(|_| broken())?,
@@ -115,7 +119,8 @@ fn read(row: Row) -> Result<FileRow> {
 }
 
 /// One file (`$1`) or all those of a run (`$2`).
-const FILES: &str = "SELECT f.id, f.run_id, c.project_id, f.name, f.kind, f.size, f.injector,
+const FILES: &str =
+    "SELECT f.id, f.run_id, c.project_id, f.name, f.kind, f.created_by, f.size, f.injector,
             f.state, f.object_key, f.upload_id, f.reading, f.bytes_read, f.read_settings,
             f.left_out, f.main_script, f.outcome,
             ARRAY(SELECT number FROM file_parts

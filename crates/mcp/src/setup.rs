@@ -2,7 +2,8 @@
 
 use redthread_core::{
     CampaignId, DateOrder, FileId, FileKind, FileState, Limits, PART_SIZE, ProjectId, ReadOutcome,
-    ReadingState, Refusal, Role, RowTime, RunId, RunKind, ScriptRefusal, Slas, part_count,
+    ReadingState, Refusal, Role, RowTime, RunId, RunKind, ScriptRefusal, Slas, Timestamp,
+    part_count,
 };
 use redthread_service::{AuthContext, Campaign, File, RunScript, Service, ServiceError};
 use rmcp::model::JsonObject;
@@ -16,6 +17,8 @@ pub(crate) enum What {
     CreateProject,
     CreateCampaign,
     CreateRun,
+    UpdateRun,
+    SetPhases,
     SetSla,
     UploadFile,
     SetFileSettings,
@@ -41,7 +44,8 @@ pub(crate) const TOOLS: &[Named] = &[
         What::GetJobStatus,
         "How far the files of a run are: being uploaded, read, matched with the script, or \
          analyzed. `missing` says what stops it and which tool helps. While `working` is true, ask \
-         again after some seconds. Once `done` is true, go on with describe_run and \
+         again after some seconds. `files` and `pictures` list what is there, with its size, so that \
+         you don't send a file twice. Once `done` is true, go on with describe_run and \
          list_incidents. When only limits are missing, it is an error.",
         Expects::Known(&[Argument::Run]),
     ),
@@ -89,6 +93,46 @@ pub(crate) const TOOLS: &[Named] = &[
         }),
     ),
     named(
+        "update_run",
+        What::UpdateRun,
+        "Gives a run the name or the type that it doesn't have yet, such as baseline once you know \
+         which run is the reference. Then the others are compared with it. What is there stays, \
+         because a person may have set it, and so does the baseline of a campaign that has one: \
+         then nothing changes, and the answer says what is there.",
+        Expects::Schema(|| {
+            let kinds = RunKind::ALL.map(RunKind::as_str);
+            let properties = json!({
+                "run": id("The ID of a run, from list_projects or create_run."),
+                "name": name(),
+                "kind": {
+                    "type": "string", "enum": kinds,
+                    "description": "What it was meant to measure.",
+                },
+            });
+            schema(properties, &["run"])
+        }),
+    ),
+    named(
+        "set_phases",
+        What::SetPhases,
+        "Moves the edges between the phases of a run, when describe_run shows that they were \
+         guessed wrong, such as a ramp-up that ends too early. Give all edges, also those that \
+         stay. The run is analyzed again after it. When someone moved them before, nothing \
+         changes, and the answer says so.",
+        Expects::Schema(|| {
+            let properties = json!({
+                "run": id("The ID of a run, from list_projects or create_run."),
+                "edges": {
+                    "type": "array", "items": { "type": "integer" }, "minItems": 1,
+                    "description": "Where one phase ends and the next begins, in milliseconds \
+                                    since 1970, in the order of time. One less than there are \
+                                    phases. Each phase keeps at least 10 s.",
+                },
+            });
+            schema(properties, &["run", "edges"])
+        }),
+    ),
+    named(
         "set_sla",
         What::SetSla,
         "Sets the limits of a campaign. They count as confirmed at once, and all its runs are \
@@ -124,7 +168,9 @@ pub(crate) const TOOLS: &[Named] = &[
         "upload_file",
         What::UploadFile,
         "Announces a file of a run, also packed as .gz or .zip: its JTL, its JMX, its jmeter.log, \
-         or a .csv with metrics such as CPU or connections over time. Gives a shell script that \
+         a .csv with metrics such as CPU or connections over time, or, not packed, a screenshot \
+         as .png, .jpg or .webp with at most 10 MB. Only your user sees a screenshot until a card \
+         shows it: put it on one with propose_ops. Gives a shell script that \
          sends it. Save the script to a file and run it with sh, where the file is and \
          the variable REDTHREAD_TOKEN holds your token. It needs curl. If it stops, run the same \
          script again: it sends only the parts that are missing. Don't call this tool again for \
@@ -223,6 +269,8 @@ pub(crate) async fn run(
         What::CreateProject => create_project(service, context, arguments).await,
         What::CreateCampaign => create_campaign(service, context, arguments).await,
         What::CreateRun => create_run(service, context, arguments).await,
+        What::UpdateRun => update_run(service, context, arguments).await,
+        What::SetPhases => set_phases(service, context, arguments).await,
         What::SetSla => set_sla(service, context, arguments).await,
         What::UploadFile => upload_file(service, context, arguments, address).await,
         What::SetFileSettings => set_file_settings(service, context, arguments).await,
@@ -240,12 +288,21 @@ fn explained(error: ServiceError) -> Failure {
              choose another name."
         }
         ServiceError::UnsupportedFile => {
-            "Only JTL and JMX files, a log of JMeter, and metrics as CSV, can be uploaded. The \
-             name must end in .jtl, .jmx, .log or .csv, and .gz or .zip may follow."
+            "Only JTL and JMX files, a log of JMeter, metrics as CSV, and pictures can be \
+             uploaded. The name must end in .jtl, .jmx, .log or .csv, and .gz or .zip may follow, \
+             or in .png, .jpg, .jpeg or .webp."
         }
         ServiceError::EmptyFile => "The file is empty.",
+        ServiceError::BadEdges(_) => {
+            "The phases can't be split there. Give one edge less than there are phases, in the \
+             order of time and inside the run, with at least 10 s between them."
+        }
+        ServiceError::PhasesChanged => {
+            "The run is still being read or analyzed. Ask get_job_status, and try again once it \
+             is done."
+        }
         ServiceError::FileTooBig => {
-            "The file is bigger than this server takes. Pack it as .gz, or ask whoever runs the \
+            "The file is bigger than this server takes. A picture has at most 10 MB. Pack it as .gz, or ask whoever runs the \
              server to raise the limit."
         }
         ServiceError::UnknownTimezone => {
@@ -333,6 +390,51 @@ async fn create_run(
     }))
 }
 
+async fn update_run(
+    service: &Service,
+    context: &AuthContext,
+    arguments: &Arguments<'_>,
+) -> Result<Value> {
+    let run: RunId = arguments.id("run")?;
+    let name: Option<String> = arguments.read("name")?;
+    let kind: Option<RunKind> = arguments.read("kind")?;
+    let filled = service.fill_run(context, run, name.as_deref(), kind).await;
+    let (now, is_filled) = filled.map_err(explained)?;
+    let mut answer = json!({
+        "changed": is_filled,
+        "run": now.id,
+        "number": now.number,
+        "name": now.name,
+        "kind": now.kind,
+    });
+    if !is_filled {
+        answer["hint"] = json!(
+            "Nothing changed: it has another name or type already, or another run is the baseline. \
+             A person may have set that, so only your user changes it, in the app."
+        );
+    }
+    Ok(answer)
+}
+
+async fn set_phases(
+    service: &Service,
+    context: &AuthContext,
+    arguments: &Arguments<'_>,
+) -> Result<Value> {
+    let run: RunId = arguments.id("run")?;
+    let edges: Vec<i64> = arguments.read("edges")?;
+    let edges = edges.into_iter().map(Timestamp::from_millis).collect();
+    let moved = service.move_phases_once(context, run, edges).await;
+    let is_moved = moved.map_err(explained)?;
+    let hint = if is_moved {
+        "The run is analyzed again now. Ask get_job_status until it is done."
+    } else {
+        "Nothing changed: these edges were moved before, maybe by a person. Your user can move \
+         them on the page of the run, or go back to the guess there."
+    };
+    Ok(json!({ "changed": is_moved, "run": run, "hint": hint }))
+}
+
 /// In the words that `set_sla` takes.
 fn limits_of(campaign: &Campaign) -> Value {
     let Some(sla) = &campaign.sla else {
@@ -409,12 +511,13 @@ async fn upload_file(
         ));
     }
     let name = path.rsplit('/').next().unwrap_or(&path);
-    if FileKind::of(name) == Some(FileKind::Picture) {
-        return Err(Failure::Refused(
-            "Only a person can add a picture, on the board. Send a JTL, a JMX or a CSV here."
-                .to_owned(),
-        ));
-    }
+    let hint = if FileKind::of(name) == Some(FileKind::Picture) {
+        "Save the script to a file and run it with sh. If it stops, run it again. Then put the \
+         picture on a card as evidence, with propose_ops and {type: file, file}."
+    } else {
+        "Save the script to a file and run it with sh. If it stops, run it again. Then ask \
+         get_job_status."
+    };
     let settings = Default::default();
     let started = service.start_upload(context, run, name, size, injector.as_deref(), &settings);
     let started = started.await.map_err(explained)?;
@@ -423,13 +526,12 @@ async fn upload_file(
         "name": started.name,
         "parts": part_count(size),
         "script": script(address, started.id, &path, size),
-        "hint": "Save the script to a file and run it with sh. If it stops, run it again. Then \
-                 ask get_job_status.",
+        "hint": hint,
     }))
 }
 
 /// As one word of a shell, whatever is in it.
-fn quoted(text: &str) -> String {
+pub(crate) fn quoted(text: &str) -> String {
     format!("'{}'", text.replace('\'', r"'\''"))
 }
 
@@ -532,6 +634,7 @@ fn about(file: &File) -> Value {
         "file": file.id,
         "name": file.name,
         "kind": file.kind.as_str(),
+        "size": file.size,
         "state": file.reading.map_or(FileState::Uploading.as_str(), ReadingState::as_str),
         "settings": file.settings,
         "left_out": file.left_out,
@@ -633,6 +736,7 @@ async fn get_job_status(
 ) -> Result<Value> {
     let id: RunId = arguments.id("run")?;
     let (run, files, script) = service.run(context, id).await?;
+    let pictures = service.run_pictures(context, id).await?;
     let analysis = service.analysis_state(context, id).await?;
     let campaign = service.campaign(context, run.campaign).await?;
 
@@ -662,7 +766,14 @@ async fn get_job_status(
 
     if !campaign.sla.is_some_and(|sla| sla.confirmed) {
         if missing.is_empty() && !working {
-            return Err(Failure::Refused(NO_LIMITS.to_owned()));
+            // Also here, so that nobody sends a file twice.
+            let there = files.iter().chain(&pictures);
+            let there = there.map(|it| format!("{} ({} bytes, {})", it.name, it.size, it.id));
+            let there: Vec<_> = there.collect();
+            let there = there.join(", ");
+            return Err(Failure::Refused(format!(
+                "{NO_LIMITS} The run has these files, and all are read: {there}."
+            )));
         }
         missing.push(NO_LIMITS.to_owned());
     }
@@ -699,6 +810,7 @@ async fn get_job_status(
         "missing": missing,
         "notes": notes,
         "files": files.iter().map(about).collect::<Vec<_>>(),
+        "pictures": pictures.iter().map(about).collect::<Vec<_>>(),
         "script": script.map(|script| json!({
             "state": script.state.as_str(), "refusal": script.refusal,
         })),

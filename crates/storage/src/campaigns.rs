@@ -281,6 +281,52 @@ impl Store {
         Ok(id.map(|id: Uuid| ProjectId(id.as_u128())))
     }
 
+    /// Fills in what is empty. False when something else is there already, or another run is the
+    /// baseline: then nothing changes. `None` when the run is gone.
+    pub async fn fill_run(
+        &self,
+        run: RunId,
+        name: Option<&str>,
+        kind: Option<RunKind>,
+    ) -> Result<Option<(RunRow, bool)>> {
+        let run = Uuid::from_u128(run.0);
+        let mut transaction = self.pool.begin().await?;
+        let Some(campaign) = lock_campaign(&mut transaction, run).await? else {
+            return Ok(None);
+        };
+        let before = baseline_of(&mut transaction, campaign).await?;
+        let found: Option<Row> = sqlx::query_as(
+            "SELECT id, campaign_id, number, name, kind, created_at FROM runs WHERE id = $1",
+        )
+        .bind(run)
+        .fetch_optional(&mut *transaction)
+        .await?;
+        let Some(found) = found.map(read_run).transpose()? else {
+            return Ok(None);
+        };
+        let name_fits = found.name.is_none() || name.is_none() || found.name.as_deref() == name;
+        let kind_fits = found.kind.is_none() || kind.is_none() || found.kind == kind;
+        let is_other = before.is_some_and(|before| before != run);
+        if !name_fits || !kind_fits || (kind == Some(RunKind::Baseline) && is_other) {
+            return Ok(Some((found, false)));
+        }
+        let row: Row = sqlx::query_as(
+            "UPDATE runs SET name = coalesce(name, $2), kind = coalesce(kind, $3) WHERE id = $1
+             RETURNING id, campaign_id, number, name, kind, created_at",
+        )
+        .bind(run)
+        .bind(name)
+        .bind(kind.map(RunKind::as_str))
+        .fetch_one(&mut *transaction)
+        .await?;
+        if baseline_of(&mut transaction, campaign).await? != before {
+            ask_campaign(&mut transaction, campaign, None).await?;
+        }
+        tell(&mut transaction, campaign, None).await?;
+        transaction.commit().await?;
+        Ok(Some((read_run(row)?, true)))
+    }
+
     /// Asks for the analysis of every run of the campaign again when another one is the baseline
     /// now. `None` when the run is gone.
     pub async fn describe_run(
