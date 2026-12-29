@@ -1,7 +1,7 @@
 /* New run on the real upload: files go to the server and S3, and a worker reads them. */
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { crc32 } from "node:zlib";
+import { crc32, deflateRawSync } from "node:zlib";
 
 import {
   button,
@@ -31,25 +31,37 @@ const rowOf = (page, name) =>
 // The page offers the timezone of whoever looks at it.
 test.use({ timezoneId: "Europe/Zurich" });
 
-/** A .zip with one file in it, as it is. */
-function zipped(name, { name: inside, buffer }) {
-  const called = Buffer.from(inside);
-  const about = Buffer.alloc(26);
-  about.writeUInt16LE(20, 0);
-  about.writeUInt32LE(crc32(buffer), 10);
-  about.writeUInt32LE(buffer.length, 14);
-  about.writeUInt32LE(buffer.length, 18);
-  about.writeUInt16LE(called.length, 22);
-  const first = Buffer.concat([Buffer.from("PK\x03\x04"), about, called, buffer]);
-  const made = Buffer.from([20, 0]);
-  const list = Buffer.concat([Buffer.from("PK\x01\x02"), made, about, Buffer.alloc(14), called]);
+/** A .zip with these files, each packed or as it is. */
+function zipped(name, inside, isPacked = false) {
+  const files = [];
+  const list = [];
+  let start = 0;
+  for (const { name: one, buffer } of inside) {
+    const called = Buffer.from(one);
+    const data = isPacked ? deflateRawSync(buffer) : buffer;
+    const about = Buffer.alloc(26);
+    about.writeUInt16LE(20, 0);
+    about.writeUInt16LE(isPacked ? 8 : 0, 4);
+    about.writeUInt32LE(crc32(buffer), 10);
+    about.writeUInt32LE(data.length, 14);
+    about.writeUInt32LE(buffer.length, 18);
+    about.writeUInt16LE(called.length, 22);
+    const made = Buffer.from([20, 0]);
+    const place = Buffer.alloc(14);
+    place.writeUInt32LE(start, 10);
+    list.push(Buffer.from("PK\x01\x02"), made, about, place, called);
+    const file = Buffer.concat([Buffer.from("PK\x03\x04"), about, called, data]);
+    files.push(file);
+    start += file.length;
+  }
+  const all = Buffer.concat(list);
   const end = Buffer.alloc(22);
   end.write("PK\x05\x06", "latin1");
-  end.writeUInt16LE(1, 8);
-  end.writeUInt16LE(1, 10);
-  end.writeUInt32LE(list.length, 12);
-  end.writeUInt32LE(first.length, 16);
-  return { name, mimeType: "application/zip", buffer: Buffer.concat([first, list, end]) };
+  end.writeUInt16LE(inside.length, 8);
+  end.writeUInt16LE(inside.length, 10);
+  end.writeUInt32LE(all.length, 12);
+  end.writeUInt32LE(start, 16);
+  return { name, mimeType: "application/zip", buffer: Buffer.concat([...files, all, end]) };
 }
 
 /** Three parts of 8 MiB, the last one short. */
@@ -112,8 +124,52 @@ test("a zip says itself that it holds results", async ({ page, email }) => {
   await openRun(page, email);
   await openTab(page, "files");
   const inside = jtl("inside.jtl", ["1772528400000,12,Pay,Buyers 1-1,true"]);
-  await choose(page, zipped("results.zip", inside));
+  await choose(page, zipped("results.zip", [inside]));
   await expect(rowOf(page, "results.jtl.zip")).toContainText("1 request.", { timeout: 20_000 });
+});
+
+test("a zip with results, script and log gives the same run as the three files", async ({
+  page,
+  email,
+}) => {
+  const log = {
+    name: "jmeter.log",
+    mimeType: "text/plain",
+    buffer: Buffer.from("2026-03-03 09:00:00,000 INFO o.a.j.JMeter: Version 5.6.3\n"),
+  };
+  const files = [sample("structure.jtl"), sample("structure.jmx"), log];
+  const resultOf = async (run, chosen) => {
+    await openTab(page, "files");
+    await choose(page, ...chosen);
+    const said = [/^\d+ requests\./, /^\d+ elements\.$/, /^1 entry in the log\.$/];
+    const lines = said.map((one) => expect(page.getByText(one)).toBeVisible({ timeout: 20_000 }));
+    await Promise.all(lines);
+    const analysis = async () => (await page.request.get(`/api/runs/${run}/analysis`)).json();
+    await expect.poll(async () => (await analysis()).result, { timeout: 60_000 }).toBeTruthy();
+    return (await analysis()).result;
+  };
+  const alone = await resultOf(await openRun(page, email), files);
+  await page.getByRole("link", { name: "Checkout Q3" }).click();
+  await button(page, text.runs.new).click();
+  await expect(heading(page, "Run 2")).toBeVisible();
+  const other = { name: "report/index.html", buffer: Buffer.from("<html/>") };
+  const inFolder = files.map(({ name, buffer }) => ({ name: `out/${name}`, buffer }));
+  const second = /runs\/([^/?#]+)/u.exec(page.url())[1];
+  const together = await resultOf(second, [zipped("run.zip", [...inFolder, other], true)]);
+  expect(together).toEqual(alone);
+  await expect(rowOf(page, "run.zip")).toContainText("Left out of this ZIP: report/index.html.");
+  await expect(rowOf(page, "structure.jtl.gz")).toBeVisible();
+});
+
+test("a zip without results says what is missing", async ({ page, email }) => {
+  await openRun(page, email);
+  await openTab(page, "files");
+  const others = ["a.html", "b.txt"].map((name) => ({ name, buffer: Buffer.from("nothing") }));
+  await choose(page, zipped("report.zip", others));
+  await expect(page.getByText(text.files.zip.nothing)).toBeVisible();
+  await choose(page, zipped("plan.zip", [sample("structure.jmx"), ...others]));
+  await expect(page.getByText(text.files.zip.noResults)).toBeVisible();
+  await expectAccessible(page);
 });
 
 test("a file is chosen, left out and taken back with the keyboard alone", async ({

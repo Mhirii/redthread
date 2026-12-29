@@ -399,12 +399,17 @@ impl<'a> Script<'a> {
             (Trouble::Fewer, 0) => &words.fewer,
             (Trouble::Fewer, _) => &words.more_fewer,
         };
-        let subject = self.subject(&main.of);
-        let name = shorten(without_number(self.own.name(&subject)), NAME_IN_TITLE);
+        let name = self.subject_name(&main.of);
         let title = sentence
             .replace("{count}", &more.to_string())
             .replace("{name}", &name);
         shorten(&title, TITLE_CHARS)
+    }
+
+    /// What it is called in a title.
+    pub(super) fn subject_name(&self, of: &SampleOf) -> String {
+        let subject = self.subject(of);
+        shorten(without_number(self.own.name(&subject)), NAME_IN_TITLE)
     }
 
     /// The user action around it, or the thing itself.

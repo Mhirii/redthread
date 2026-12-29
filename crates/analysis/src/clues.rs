@@ -1,8 +1,10 @@
 //! What stands out in a run without anyone asking. Silence is the default.
 
-use redthread_core::{Clue, Judged, MeasuredPhase, PhaseKind, SampleKind, TimeWindow};
+use redthread_core::{Cascades, Clue, Judged, MeasuredPhase, PhaseKind, SampleKind, TimeWindow};
+use redthread_script::Script;
 
 use crate::drift::Drift;
+use crate::failing;
 use crate::left_out::is_left_out;
 use crate::rhythm::Rhythm;
 use crate::series::{Bucket, Grid};
@@ -12,6 +14,8 @@ use crate::{Error, Run};
 impl Run {
     pub(crate) async fn clues(
         &self,
+        script: &Script,
+        cascades: &Cascades,
         phases: &[MeasuredPhase],
         left_out: &[TimeWindow],
         judged: Option<&Judged>,
@@ -20,13 +24,18 @@ impl Run {
         let limit = self.hidden_limit(phases, left_out).await?;
         let mut clues: Vec<Clue> = limit.into_iter().collect();
         clues.extend(self.shares(phases, left_out, judged, recorded).await?);
-        clues.extend(self.over_time_of_level(phases, left_out).await?);
+        clues.extend(
+            self.over_time_of_level(script, cascades, phases, left_out)
+                .await?,
+        );
         Ok(clues)
     }
 
     /// What repeats or grows on the longest level.
     async fn over_time_of_level(
         &self,
+        script: &Script,
+        cascades: &Cascades,
         phases: &[MeasuredPhase],
         left_out: &[TimeWindow],
     ) -> Result<Vec<Clue>, Error> {
@@ -66,7 +75,11 @@ impl Run {
             drift.add(&series.of, &kept);
         });
         each.await?;
-        Ok(rhythm.clue().into_iter().chain(drift.clue()).collect())
+        let codes = self.codes(&grid, script, cascades).await?;
+        let counted: Vec<usize> = on_level.iter().copied().filter(|at| counts(at)).collect();
+        let failing = failing::clue(&codes, &grid, &counted);
+        let clues = failing.into_iter().chain(rhythm.clue());
+        Ok(clues.chain(drift.clue()).collect())
     }
 }
 

@@ -61,6 +61,22 @@ pub(super) fn from_clue(script: &Script<'_>, clue: &Clue, words: &ClueWords) -> 
             let values = [("times", times.to_string()), ("seconds", seconds(middle))];
             guess(&words.job, &values, Confidence::Medium)
         }
+        Seen::FailureRhythm {
+            of,
+            shortest,
+            longest,
+            at,
+            ..
+        } => {
+            let minutes = Millis(shortest.0.midpoint(longest.0) / 60);
+            let values = [
+                ("times", at.len().to_string()),
+                // With one digit after the point, like seconds.
+                ("minutes", seconds(minutes)),
+                ("name", script.subject_name(of)),
+            ];
+            guess(&words.regular_failures, &values, Confidence::Medium)
+        }
         Seen::Drift { of, from, to, .. } => {
             let values = [
                 ("from", from.0.to_string()),

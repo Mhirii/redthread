@@ -421,7 +421,7 @@ fn from_generator(name: &str) -> Seen {
 /// Its title, what was seen, and how sure it is.
 type Wanted = Option<(String, String, Confidence)>;
 
-fn each_clue() -> [(Seen, Wanted); 7] {
+fn each_clue() -> [(Seen, Wanted); 8] {
     let shared = |by| match from_generator("") {
         Seen::Shared {
             of,
@@ -486,6 +486,21 @@ fn each_clue() -> [(Seen, Wanted); 7] {
                 first: Timestamp::from_millis(0),
             },
             says("A job", "9 times, every 120 s", Confidence::Medium),
+        ),
+        (
+            Seen::FailureRhythm {
+                of: SampleOf::Element(SESSION),
+                shortest: Millis(410_000),
+                longest: Millis(430_000),
+                at: [0, 420_000, 840_000].map(Timestamp::from_millis).into(),
+                failures: 36,
+                codes: Vec::new(),
+            },
+            says(
+                "A job fails it",
+                "Login: 3 times, every 7 min",
+                Confidence::Medium,
+            ),
         ),
         (
             Seen::Drift {

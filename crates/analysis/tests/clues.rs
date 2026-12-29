@@ -7,8 +7,8 @@ use std::io::Cursor;
 
 use redthread_analysis::{Resources, Run, RunWriter, read_slas};
 use redthread_core::{
-    AnalysisResult, Cascades, Clue, Confidence, GroupedBy, PhaseKind, Ratio, SampleKind, SampleOf,
-    Seen, SharedBy, TimeWindow, Timestamp,
+    AnalysisResult, Clue, Confidence, GroupedBy, PhaseKind, Ratio, SampleKind, SampleOf, Seen,
+    SharedBy, TimeWindow, Timestamp,
 };
 use redthread_ingest::Limits;
 use redthread_ingest::jmx;
@@ -40,21 +40,27 @@ async fn result_of(
     let dependencies = Dependencies::new(&script);
     let mut writer = RunWriter::new(&script, &dependencies, create("rows"), create("needs"))
         .expect("the files are begun");
+    let mut files = Vec::new();
     for one in results {
         let file = writer.add(Cursor::new(one), &Settings::default());
-        file.expect("the results are read");
+        files.push(file.expect("the results are read"));
     }
     writer.finish().expect("the files are written");
     let (rows, resources) = (folder.path().join("rows"), Resources::default());
     let run = Run::new(&script, &rows, folder.path(), &resources).await;
     let run = run.expect("the run is opened");
-    let nothing = Cascades {
-        outages: Vec::new(),
-        attributed: Vec::new(),
-        skipped: Vec::new(),
-    };
+    let needs = folder.path().join("needs");
+    let cascades = run.cascades(&script, &dependencies, &needs, &files).await;
+    let cascades = cascades.expect("the cascades");
     let slas = slas.map(|slas| read_slas(slas).expect("the limits are read"));
-    let result = run.result(&script, grouped_by, &nothing, slas.as_ref(), None, left_out);
+    let result = run.result(
+        &script,
+        grouped_by,
+        &cascades,
+        slas.as_ref(),
+        None,
+        left_out,
+    );
     result.await.expect("the result")
 }
 
@@ -122,6 +128,7 @@ async fn other_runs_stay_silent() {
         Trouble::LargeAnswers,
         Trouble::UnevenSpikes,
         Trouble::FourSpikes,
+        Trouble::RandomFailures,
     ] {
         assert_eq!(with(trouble).await.0.clues, [], "{trouble:?}");
     }
@@ -405,6 +412,34 @@ async fn spikes_every_two_minutes_are_seen() {
     let start = found.phases[0].phase.window.start().as_millis();
     let after = first.as_millis() - start;
     assert!((120_000..=140_000).contains(&after), "{after}");
+}
+
+#[tokio::test]
+async fn logins_that_fail_every_seven_minutes_are_seen() {
+    let (found, _) = with(Trouble::RegularFailures).await;
+    let [clue] = &found.clues[..] else {
+        panic!("not one clue: {:?}", found.clues);
+    };
+    let Seen::FailureRhythm {
+        of: SampleOf::Element(element),
+        shortest,
+        longest,
+        at,
+        failures,
+        codes,
+    } = &clue.seen
+    else {
+        panic!("another clue: {clue:?}");
+    };
+    let names = found.elements.iter().find(|one| one.id == *element);
+    let name = names.and_then(|one| one.names.last());
+    assert_eq!(name.map(String::as_str), Some("POST /api/session"));
+    assert!(shortest.0 >= 410_000 && longest.0 <= 430_000, "{clue:?}");
+    assert_eq!((at.len(), clue.confidence), (3, Confidence::Low));
+    let [code] = &codes[..] else {
+        panic!("not one code: {codes:?}");
+    };
+    assert_eq!((code.code.as_str(), code.failures), ("503", *failures));
 }
 
 #[tokio::test]

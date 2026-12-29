@@ -145,6 +145,7 @@ impl ReplacedText {
                     generator: guess("generator"),
                     file: line("hypotheses.generator.file"),
                     job: guess("job"),
+                    regular_failures: guess("regularFailures"),
                     fills: guess("fills"),
                 },
             },

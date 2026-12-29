@@ -29,7 +29,7 @@ export function shortName(name: string): string {
 }
 
 /** The user action around it, or the thing itself: it says more than one of its requests. */
-function subjectOf(of: SampleOf, elements: AnalysisResult["elements"]): SampleOf {
+export function subjectOf(of: SampleOf, elements: AnalysisResult["elements"]): SampleOf {
   if (!("element" in of)) return of;
   const at = elements.findIndex(({ id }) => id === of.element);
   const names = elements[at]?.names ?? [];

@@ -2,9 +2,9 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import { runQuery } from "../api/queries";
 import type { RunFile } from "../generated/RunFile";
-import { addFiles, forget, useUploads } from "../state/uploads";
+import { addFiles, forget, type NotTaken, useUploads } from "../state/uploads";
 import { fill, text } from "../text/en";
-import { size } from "../text/size";
+import { amount, size } from "../text/size";
 import { boxLook } from "./box";
 import { Button } from "./Button";
 import { ChooseFiles } from "./DropArea";
@@ -25,6 +25,17 @@ export function useAddFiles(run: string, files: readonly RunFile[]) {
 
 export function useNotTaken(run: string) {
   return useUploads((state) => state.notTaken).filter((one) => one.run === run);
+}
+
+const NAMED = 5;
+
+function whyNotTaken(one: NotTaken): string {
+  if (!("zip" in one)) return whatWentWrong(new ApiFailure(one.failure));
+  const names = one.names.slice(0, NAMED).join(", ");
+  const others = one.names.length - NAMED;
+  return others > 0
+    ? fill(words.zip.leftOutMore, { names, count: amount(others) })
+    : fill(words.zip[one.zip], { names });
 }
 
 /** It counts for nothing until a person says what to do with it. */
@@ -52,7 +63,7 @@ export function RunFiles({ run, files }: { run: string; files: readonly RunFile[
           <ListRow
             key={one.key}
             title={one.name}
-            detail={whatWentWrong(new ApiFailure(one.failure))}
+            detail={whyNotTaken(one)}
             end={
               <>
                 <span className="text-sm text-ink-muted">{size(one.size)}</span>

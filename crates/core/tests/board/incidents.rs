@@ -52,6 +52,10 @@ pub fn words() -> IncidentWords {
                 generator: guess("Load generator", "{share}% from {name}, {all}% of all"),
                 file: "file {number}".to_owned(),
                 job: guess("A job", "{times} times, every {seconds} s"),
+                regular_failures: guess(
+                    "A job fails it",
+                    "{name}: {times} times, every {minutes} min",
+                ),
                 fills: guess("Fills up", "{name}: {from} to {to}"),
             },
         },

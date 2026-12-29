@@ -18,7 +18,7 @@ use crate::{DefaultMethod, Error, Method, Run};
 
 /// The version of our calculation. It grows with every change that can give other rows or another
 /// result for the same files.
-pub const CALCULATION: i32 = 18;
+pub const CALCULATION: i32 = 19;
 
 const PERCENTILES: [Percentile; 2] = [Percentile::P90, Percentile::P95];
 
@@ -109,7 +109,14 @@ impl Run {
         };
         let recorded = self.recorded().await?;
         let clues = self
-            .clues(&measured, &left_out, judged.as_ref(), recorded.as_ref())
+            .clues(
+                script,
+                cascades,
+                &measured,
+                &left_out,
+                judged.as_ref(),
+                recorded.as_ref(),
+            )
             .await?;
         Ok(AnalysisResult {
             grouped_by,

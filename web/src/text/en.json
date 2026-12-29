@@ -341,7 +341,14 @@
     "choose": "Choose files",
     "remove": "Remove",
     "drop": "Drop the results and the script here",
-    "dropHow": "All at once, in any order. Each can be zipped on its own.",
+    "dropHow": "All at once, in any order, or together in one ZIP.",
+    "zip": {
+      "leftOut": "Left out of this ZIP: {names}. Only .jtl, .jmx, .log and .csv files are read, and no ZIP in a ZIP.",
+      "leftOutMore": "Left out of this ZIP: {names} and {count} more. Only .jtl, .jmx, .log and .csv files are read, and no ZIP in a ZIP.",
+      "locked": "Not everything in this ZIP can be opened. Pack it as a plain ZIP without a password.",
+      "nothing": "This ZIP holds no results. Add the .jtl that the test wrote, or a ZIP with it.",
+      "noResults": "This ZIP holds no results, only what goes with them. Add the .jtl that the test wrote."
+    },
     "needs": {
       "results": {
         "name": "Results, .jtl",
@@ -836,6 +843,13 @@
         "between": "Slow every {from} to {to}, {times} times",
         "detail": "First at {first}. Many requests at the same time, for a minute at most.",
         "against": "Does a job, a cleanup or a backup run at these times? Does the script send in waves?"
+      },
+      "failureRhythm": {
+        "title": "{name} fails about every {time}, {times} times",
+        "at": "At {times}.",
+        "more": "At {times} and {count} more times.",
+        "code": "{count} times {code}.",
+        "against": "Does a job or a restart run at these times? Does a token or a session end after this time? Does the script itself wait that long?"
       },
       "drift": {
         "title": "{request} rose steadily from {from} to {to}",
@@ -2540,6 +2554,11 @@
         "title": "A scheduled job slows it down",
         "seen": "Many requests were slow at once, {times} times, about every {seconds} s.",
         "settles": "Does a job, a cleanup or a backup run at these times? Does the script send in waves?"
+      },
+      "regularFailures": {
+        "title": "A scheduled job or a time limit makes it fail",
+        "seen": "{name} failed for a short moment {times} times, about every {minutes} min.",
+        "settles": "Does a job, a restart or a cleanup run at these times? Does a token, a session or a connection end after this time?"
       },
       "fills": {
         "title": "Something fills up during the test",
