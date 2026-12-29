@@ -9,13 +9,14 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::setup::schema;
+use crate::setup::{quoted, schema};
 use crate::tools::{Argument, Arguments, Expects, Failure, Named, Result};
 
 #[derive(Clone, Copy)]
 pub(crate) enum What {
     GetReportContext,
     SaveReport,
+    DownloadReport,
 }
 
 pub(crate) const TOOLS: &[Named] = &[
@@ -35,9 +36,21 @@ pub(crate) const TOOLS: &[Named] = &[
         description: "Writes the report of a campaign for the team, or brings it up to date, from \
                       what is confirmed on the board. With wording, it only changes the words of \
                       paragraphs that are there. Keep every name, number and time, and add nothing \
-                      that its cards don't say. A paragraph that a person edited stays theirs. The \
+                      that its cards don't say. The one empty paragraph asks what was tested on: \
+                      fill it from what the files or your user say about the environment. A paragraph that a person edited stays theirs. The \
                       version for the client is made in the app.",
         arguments: Expects::Schema(save_report_schema),
+    },
+    Named {
+        name: "download_report",
+        what: crate::tools::What::Reports(What::DownloadReport),
+        description: "Gives a shell script that puts the report on your disk, as Markdown or as \
+                      PowerPoint. The version internal is for the team. The version client has \
+                      only what a person published, and is the same file that your user gets in the \
+                      app: let your user read it before it goes to a client. Save the script to a \
+                      file and run it with sh, where the variable REDTHREAD_TOKEN holds your \
+                      token. It needs curl, and it replaces a file that is there already.",
+        arguments: Expects::Reading(download_report_schema),
     },
 ];
 
@@ -81,6 +94,37 @@ fn save_report_schema() -> JsonObject {
     )
 }
 
+fn download_report_schema() -> JsonObject {
+    schema(
+        json!({
+            "campaign": {
+                "type": "string", "format": "uuid",
+                "description": "The ID of a campaign, from list_projects.",
+            },
+            "version": { "type": "string", "enum": ["internal", "client"] },
+            "format": { "type": "string", "enum": ["markdown", "powerpoint"] },
+            "path": {
+                "type": "string",
+                "description": "The full path of the file to write on your side, which ends in .md \
+                                or .pptx.",
+            },
+            "timezone": {
+                "type": "string",
+                "description": "Such as Europe/Zurich, for a report that isn't written yet. UTC \
+                                when left out.",
+            },
+        }),
+        &["campaign", "version", "format", "path"],
+    )
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Format {
+    Markdown,
+    PowerPoint,
+}
+
 #[derive(Deserialize)]
 struct Reworded {
     paragraph: Uuid,
@@ -93,6 +137,7 @@ pub(crate) async fn run(
     what: What,
     arguments: &Arguments<'_>,
     words: Option<&ReportWords>,
+    address: &str,
 ) -> Result<Value> {
     let words = words.ok_or(ServiceError::Internal(
         "a sentence of the report is missing",
@@ -108,6 +153,7 @@ pub(crate) async fn run(
             let context = context.clone().with_model(arguments.read("model")?);
             save(service, &context, campaign, arguments, words).await
         }
+        What::DownloadReport => download(service, context, campaign, arguments, address).await,
     }
 }
 
@@ -159,6 +205,81 @@ async fn save(
         "without_cause": names(&report),
         "hint": "Your user reads it on the report page of the campaign, and can edit it there.",
     }))
+}
+
+async fn download(
+    service: &Service,
+    context: &AuthContext,
+    campaign: CampaignId,
+    arguments: &Arguments<'_>,
+    address: &str,
+) -> Result<Value> {
+    let version: ReportVersion = arguments.read("version")?;
+    let format: Format = arguments.read("format")?;
+    let path: String = arguments.read("path")?;
+    let zone: Option<String> = arguments.read("timezone")?;
+    let zone = zone.as_deref().unwrap_or("UTC");
+    let is_odd = |letter: char| !letter.is_ascii_alphanumeric() && !"/_+-".contains(letter);
+    if zone.contains(is_odd) {
+        return Err(Failure::Refused(
+            "timezone must be a name such as Europe/Zurich.".to_owned(),
+        ));
+    }
+    if path.trim().is_empty() || path.chars().any(char::is_control) {
+        return Err(Failure::Refused(
+            "path must be the full path of a file, without line breaks.".to_owned(),
+        ));
+    }
+    // Whoever may not have the file learns it here, and not from the script.
+    let missing = service.unexplained(context, campaign).await?;
+    let ending = match format {
+        Format::Markdown => "md",
+        Format::PowerPoint => "pptx",
+    };
+    let which = match version {
+        ReportVersion::Internal => "internal",
+        ReportVersion::Client => "client",
+    };
+    let zone = zone.replace('+', "%2B").replace('/', "%2F");
+    let from = format!("/api/campaigns/{campaign}/report.{ending}?version={which}&timezone={zone}");
+    let mut answer = json!({
+        "script": script(&format!("{address}{from}"), &path),
+        "path": from,
+        "runs_without_results": missing.waiting,
+        "hint": "Save the script to a file and run it with sh.",
+    });
+    if version == ReportVersion::Client {
+        // What the client's file leaves without a reason.
+        answer["causes_not_shown"] = json!(missing.causes);
+        answer["limits_without_reason"] = json!(missing.limits);
+    }
+    Ok(answer)
+}
+
+/// Writes beside the file first, so that a stop leaves no half of it. The token goes to curl
+/// through a file descriptor, where no list of processes shows it.
+fn script(url: &str, path: &str) -> String {
+    let (url, path) = (quoted(url), quoted(path));
+    format!(
+        r#"#!/bin/sh
+# Gets a report from Redthread.
+set +x
+url={url}
+file={path}
+: "${{REDTHREAD_TOKEN:?must hold your token}}"
+
+status=$(curl -sS --connect-timeout 20 --max-time 300 -K /dev/fd/3 -o "$file.part" -w '%{{http_code}}' "$url" 3<<END
+header = "Authorization: Bearer $REDTHREAD_TOKEN"
+END
+)
+if [ "$status" != 200 ]; then
+  echo "The server refused it with status $status." >&2
+  rm -f "$file.part"
+  exit 1
+fi
+mv -f "$file.part" "$file" && echo "The report is in $file."
+"#
+    )
 }
 
 fn names(report: &StoredReport) -> Vec<&str> {

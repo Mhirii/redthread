@@ -7,7 +7,7 @@ use std::time::Instant;
 use opentelemetry::{KeyValue, global};
 use redthread_core::OpError;
 use redthread_service::{Service, ServiceError};
-use rmcp::model::{CallToolResult, ContentBlock, JsonObject, Tool, ToolAnnotations};
+use rmcp::model::{CallToolResult, ContentBlock, JsonObject, MetaObject, Tool, ToolAnnotations};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use tracing::field::Empty;
@@ -36,6 +36,9 @@ pub(crate) enum What {
     Reports(reports::What),
     Scripts(scripts::What),
 }
+
+/// Claude Code puts a longer answer into a file. Without this, that is from 50,000 characters on.
+const LONGEST_FULL: usize = 200_000;
 
 /// What a tool wants to know.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -202,7 +205,16 @@ impl Named {
         schema.insert("required".to_owned(), json!(needed));
         schema.insert("additionalProperties".to_owned(), json!(false));
         let reads = ToolAnnotations::new().read_only(true).open_world(false);
-        Tool::new(self.name, description, Arc::new(schema)).with_annotations(reads)
+        let tool = Tool::new(self.name, description, Arc::new(schema)).with_annotations(reads);
+        if arguments.contains(&Argument::Full) {
+            let longest = (
+                "anthropic/maxResultSizeChars".to_owned(),
+                json!(LONGEST_FULL),
+            );
+            tool.with_meta(MetaObject([longest].into_iter().collect()))
+        } else {
+            tool
+        }
     }
 }
 
@@ -372,7 +384,7 @@ async fn run(
         What::Scripts(what) => scripts::run(service, context, what, arguments).await,
         What::Reports(what) => {
             let words = caller.report_words.as_deref();
-            reports::run(service, context, what, arguments, words).await
+            reports::run(service, context, what, arguments, words, &caller.address).await
         }
     }
 }

@@ -1,6 +1,6 @@
 //! Tools that ask the results of a run with SQL.
 
-use redthread_core::{RunId, TimeWindow, Timestamp};
+use redthread_core::{Piece, ProjectId, RunId, TimeWindow, Timestamp};
 use redthread_service::{
     AuthContext, Cell, Cut, MAX_ANSWER_BYTES, MAX_ANSWER_ROWS, QUERY_TIME, QueryError, Service,
     ServiceError,
@@ -13,12 +13,14 @@ use crate::tools::{self, Arguments, Expects, Failure, Named, Result};
 #[derive(Clone, Copy)]
 pub(crate) enum What {
     QueryRun,
+    Search,
 }
 
-pub(crate) const TOOLS: &[Named] = &[Named {
-    name: "query_run",
-    what: tools::What::Queries(What::QueryRun),
-    description: "Asks the results of one run with a SELECT of DataFusion's SQL. Look at \
+pub(crate) const TOOLS: &[Named] = &[
+    Named {
+        name: "query_run",
+        what: tools::What::Queries(What::QueryRun),
+        description: "Asks the results of one run with a SELECT of DataFusion's SQL. Look at \
                   describe_run and list_incidents first. It knows three tables. \
                   counts: how many samples took how long, for each 10 s: bucket (a time), kind, \
                   element, label (only without an element), elapsed, samples, failures. It is \
@@ -36,8 +38,30 @@ pub(crate) const TOOLS: &[Named] = &[Named {
                   requests. element is the ID that describe_run names. An answer has at most 500 \
                   rows and 256 KiB, and `cut` says when there was more. A query ends after 30 s, \
                   and two run at once.",
-    arguments: Expects::Reading(arguments),
-}];
+        arguments: Expects::Reading(arguments),
+    },
+    Named {
+        name: "search",
+        what: tools::What::Queries(What::Search),
+        description: "Finds cards and files in all campaigns of a project by the words in them, such as \
+                  an error message, a request or a metric. Every word has to be there. At most 30 \
+                  cards and 30 files, the best first, and `more` says when there are others.",
+        arguments: Expects::Reading(search_arguments),
+    },
+];
+
+fn search_arguments() -> JsonObject {
+    crate::setup::schema(
+        json!({
+            "project": {
+                "type": "string", "format": "uuid",
+                "description": "The ID of a project, from list_projects.",
+            },
+            "words": { "type": "string", "description": "One or more words, or parts of them." },
+        }),
+        &["project", "words"],
+    )
+}
 
 fn arguments() -> JsonObject {
     let time = |which: &str| {
@@ -81,7 +105,46 @@ pub(crate) async fn run(
 ) -> Result<Value> {
     match what {
         What::QueryRun => query_run(service, context, arguments).await,
+        What::Search => search(service, context, arguments).await,
     }
+}
+
+async fn search(
+    service: &Service,
+    context: &AuthContext,
+    arguments: &Arguments<'_>,
+) -> Result<Value> {
+    let project: ProjectId = arguments.id("project")?;
+    let words: String = arguments.read("words")?;
+    let found = service.search(context, project, &words).await?;
+    let text = |line: &[Piece]| line.iter().map(|it| it.text.as_str()).collect::<String>();
+    let cards = found.cards.iter().map(|card| {
+        json!({
+            "id": card.id,
+            "title": card.title,
+            "type": card.kind,
+            "campaign": card.campaign,
+            "campaign_name": card.campaign_name,
+            "line": text(&card.line),
+        })
+    });
+    let files = found.files.iter().map(|file| {
+        json!({
+            "id": file.id,
+            "name": file.name,
+            "kind": file.kind.as_str(),
+            "run": file.run,
+            "run_number": file.run_number,
+            "run_name": file.run_name,
+            "campaign_name": file.campaign_name,
+            "line": text(&file.line),
+        })
+    });
+    Ok(json!({
+        "cards": cards.collect::<Vec<_>>(),
+        "files": files.collect::<Vec<_>>(),
+        "more": found.more,
+    }))
 }
 
 async fn query_run(

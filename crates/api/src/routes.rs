@@ -244,12 +244,12 @@ pub(crate) fn routes() -> Vec<Route<AppState>> {
             "/api/campaigns/{id}/board/cards/{card}/reading",
             get(evidence::reading),
         ),
-        closed(
+        closed_or_token(
             Method::GET,
             "/api/campaigns/{id}/report.md",
             get(reports::markdown),
         ),
-        closed(
+        closed_or_token(
             Method::GET,
             "/api/campaigns/{id}/report.pptx",
             get(reports::slides),

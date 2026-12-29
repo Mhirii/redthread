@@ -1,5 +1,6 @@
 //! The report of a real analysis on the board and as a file, for us and for a client.
 
+use crate::setup::Laptop;
 use std::collections::BTreeSet;
 use std::io::{Cursor, Read};
 
@@ -770,6 +771,16 @@ async fn an_agent_writes_the_report_and_rewords_it(_: PgPoolOptions, database: P
     cascade.update("internal").await;
     assert!(cascade.file("internal").await.contains(better));
 
+    // What was tested on is empty until someone says it, and an agent may.
+    let blank = paragraphs.iter().find(|it| it["text"] == "").unwrap();
+    let environment = "Four pods with 2 GB each.";
+    let filled = json!({
+        "campaign": campaign,
+        "wording": [{ "paragraph": blank["id"], "text": environment }],
+    });
+    agent.tool("save_report", filled).await.unwrap();
+    assert!(cascade.file("internal").await.contains(environment));
+
     // What a person says about it stays.
     cascade
         .edit(better, "The table of sessions has no index.")
@@ -862,4 +873,181 @@ async fn slides_show_the_run_and_the_screenshot_of_a_finding(
     for hidden in [POOL, "Internal version", "The plan of the query"] {
         assert!(!theirs.contains(hidden), "{hidden}");
     }
+}
+
+#[sqlx::test(migrations = false)]
+async fn an_agent_adds_a_screenshot_and_takes_the_report_along(
+    _: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut cascade = Cascade::new(&database).await;
+    let campaign = cascade.desk.campaign.rsplit('/').next().unwrap().to_owned();
+    let run = cascade.desk.run.rsplit('/').next().unwrap().to_owned();
+    let (token_id, token) = cascade.desk.editor.create_token("Laptop", false).await;
+    let path = format!("/api/tokens/{token_id}");
+    let allowed = json!({ "approve": true });
+    let reply = cascade.desk.editor.send("PUT", &path, Some(allowed)).await;
+    assert!(reply.status < 300, "{}", reply.body);
+    let mut agent = Client::agent(cascade.desk.server.address, &token);
+    let laptop = Laptop::new(&cascade.desk.server, &token);
+
+    let start = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".as_slice();
+    let picture = [start, &800_u32.to_be_bytes(), &600_u32.to_be_bytes()].concat();
+    let shot = laptop.write("pool.png", &picture);
+    let file = laptop.upload(&mut agent, &json!(run), &shot).await;
+    let ours = json!({ "run": run });
+    let status = agent.tool("get_job_status", ours.clone()).await.unwrap();
+    assert_eq!(status["pictures"][0]["file"], file);
+    assert_eq!(status["pictures"][0]["size"], picture.len());
+    // Nobody else sees it yet, although they may edit here.
+    let mut ben = cascade.desk.member("ben", Role::Edit).await;
+    let (_, other) = ben.create_token("Laptop", false).await;
+    let mut other = Client::agent(cascade.desk.server.address, &other);
+    let status = other.tool("get_job_status", ours.clone()).await.unwrap();
+    assert_eq!(status["pictures"], json!([]));
+    let download = format!("/api/files/{}/download", file.as_str().unwrap());
+    assert_eq!(ben.get(&download).await.status, 404);
+
+    let position = agent
+        .tool("get_board", json!({ "campaign": campaign }))
+        .await;
+    let ops = json!([
+        { "type": "add_node", "id": "new:shot", "home": null, "content": {
+            "title": "The pool was full", "body": "", "kind": {
+                "type": "evidence", "run": run,
+                "time": { "window": { "start": 1_772_528_400_000_i64, "end": 1_772_528_460_000_i64 } },
+                "content": { "type": "file", "file": file },
+            },
+        } },
+        { "type": "add_link", "id": "new:link", "from": "new:shot", "to": cascade.cause,
+          "content": { "kind": "supports", "rationale": "It is full." } },
+    ]);
+    let asked = json!({
+        "campaign": campaign, "position": position.unwrap()["position"], "ops": ops,
+        "reason": "The dashboard shows it.", "how_sure": "high", "rests_on": [cascade.cause],
+    });
+    let answer = agent.tool("propose_ops", asked.clone()).await.unwrap();
+    if answer["outcome"] == "waits_for_a_decision" {
+        let yes = json!({
+            "campaign": campaign, "proposal": answer["suggestion"], "accept": true,
+        });
+        agent.tool("resolve_proposal", yes).await.unwrap();
+    }
+    let status = other.tool("get_job_status", ours).await.unwrap();
+    assert_eq!(status["pictures"][0]["file"], file);
+    // One that never arrived can't be shown.
+    let mut lost = asked;
+    lost["ops"][0]["content"]["kind"]["content"]["file"] = json!(new_id());
+    agent.tool("propose_ops", lost).await.unwrap_err();
+
+    for (version, format, name) in [
+        ("internal", "powerpoint", "team's own.pptx"),
+        ("client", "markdown", "client.md"),
+    ] {
+        let path = laptop.write(name, b"old");
+        let asked = json!({
+            "campaign": campaign, "version": version, "format": format, "path": path,
+            "timezone": "Europe/Zurich",
+        });
+        let answer = agent.tool("download_report", asked).await.unwrap();
+        laptop.finish(laptop.start(&answer)).await;
+        let file = std::fs::read(path).unwrap();
+        if format == "markdown" {
+            let app = cascade.file(version).await;
+            assert_eq!(String::from_utf8(file).unwrap(), app);
+            continue;
+        }
+        let mut zip = ZipArchive::new(Cursor::new(file)).unwrap();
+        let mut parts = Vec::new();
+        for at in 0..zip.len() {
+            let mut content = Vec::new();
+            zip.by_index(at).unwrap().read_to_end(&mut content).unwrap();
+            parts.push(content);
+        }
+        assert!(parts.contains(&picture));
+    }
+
+    let (_, public) = cascade.desk.editor.create_token("Client", true).await;
+    let mut public = Client::agent(cascade.desk.server.address, &public);
+    let asked = json!({
+        "campaign": campaign, "version": "client", "format": "markdown", "path": "/tmp/x.md",
+    });
+    public.tool("download_report", asked).await.unwrap_err();
+    let upload = json!({ "run": run, "path": "/tmp/x.png", "size": 20 });
+    public.tool("upload_file", upload).await.unwrap_err();
+}
+
+#[sqlx::test(migrations = false)]
+async fn an_agent_says_what_a_run_was_and_replaces_nothing(
+    _: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut cascade = Cascade::new(&database).await;
+    let (_, token) = cascade.desk.editor.create_token("Laptop", false).await;
+    let mut agent = Client::agent(cascade.desk.server.address, &token);
+    let campaign = cascade.desk.campaign.rsplit('/').next().unwrap().to_owned();
+    let first = cascade.desk.run.rsplit('/').next().unwrap().to_owned();
+    let kind = |run: &str, kind: &str| json!({ "run": run, "kind": kind });
+    let set = agent.tool("update_run", kind(&first, "baseline")).await;
+    assert_eq!(set.unwrap()["changed"], true);
+    let again = agent
+        .tool("update_run", kind(&first, "load"))
+        .await
+        .unwrap();
+    assert_eq!(
+        (&again["changed"], &again["kind"]),
+        (&json!(false), &json!("baseline"))
+    );
+
+    let new = json!({ "campaign": campaign });
+    let second = agent.tool("create_run", new).await.unwrap()["run"].clone();
+    let second = second.as_str().unwrap().to_owned();
+    // There is one baseline already.
+    let other = agent.tool("update_run", kind(&second, "baseline")).await;
+    assert_eq!(other.unwrap()["changed"], false);
+    let set = agent.tool("update_run", kind(&second, "load")).await;
+    assert_eq!(set.unwrap()["changed"], true);
+    let data = generate(Scenario::LoginCascade, 2).unwrap();
+    let path = std::mem::replace(&mut cascade.desk.run, format!("/api/runs/{second}"));
+    cascade.desk.upload("results.jtl", &data.results).await;
+    cascade.desk.upload("script.jmx", &data.script).await;
+    cascade.desk.server.work().await;
+    let asked = json!({ "run": second });
+    let compared = agent.tool("compare_runs", asked).await.unwrap();
+    assert!(compared.to_string().contains(&first), "{compared}");
+
+    let result = cascade
+        .desk
+        .editor
+        .get(&format!("{path}/analysis"))
+        .await
+        .json();
+    let phases = result["result"]["phases"].as_array().unwrap();
+    let starts = phases
+        .iter()
+        .skip(1)
+        .map(|it| it["phase"]["window"]["start"].as_i64().unwrap());
+    let edges: Vec<i64> = starts.map(|at| at + 10_000).collect();
+    let bad = json!({ "run": first, "edges": [1] });
+    agent.tool("set_phases", bad).await.unwrap_err();
+    let moved = json!({ "run": first, "edges": edges });
+    let answer = agent.tool("set_phases", moved.clone()).await.unwrap();
+    assert_eq!(answer["changed"], true);
+    let answer = agent.tool("set_phases", moved).await.unwrap();
+    assert_eq!(answer["changed"], false);
+
+    let project = cascade.desk.project().await;
+    let project = project.rsplit('/').next().unwrap();
+    let words = json!({ "project": project, "words": "index sessions" });
+    let found = agent.tool("search", words).await.unwrap();
+    assert_eq!(found["cards"][0]["id"], cascade.cause);
+
+    let (_, public) = cascade.desk.editor.create_token("Client", true).await;
+    let mut public = Client::agent(cascade.desk.server.address, &public);
+    public
+        .tool("update_run", kind(&second, "load"))
+        .await
+        .unwrap_err();
+    let edges = json!({ "run": first, "edges": [1, 2] });
+    public.tool("set_phases", edges).await.unwrap_err();
 }
