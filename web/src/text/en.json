@@ -2488,6 +2488,8 @@
       "many": "AI, {count} suggestions",
       "connected": "An AI is connected",
       "notConnected": "No AI connected",
+      "listening": "An agent is listening. It takes what you ask now.",
+      "lastCall": "No agent is listening. The last one was here on {when}.",
       "how": "Through MCP, with your account. It suggests, and decides only if you let it.",
       "without": "Everything still works. What you ask waits in line until one connects.",
       "close": "Close",

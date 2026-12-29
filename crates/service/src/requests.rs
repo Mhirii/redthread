@@ -20,6 +20,8 @@ use crate::{AuthContext, Result, Service, ServiceError};
 pub(crate) const SILENCE: SignedDuration = SignedDuration::from_mins(10);
 /// An AI counts as connected for this long after its last call.
 const CONNECTED: SignedDuration = SignedDuration::from_mins(5);
+/// One that waits for requests calls again at least this often.
+const LISTENING: SignedDuration = SignedDuration::from_mins(1);
 /// While an agent waits for a request.
 const BETWEEN_LOOKS: Duration = Duration::from_secs(1);
 /// Older ones are in the discussion of their card.
@@ -53,6 +55,10 @@ pub enum Outcome {
 #[derive(Debug)]
 pub struct Work {
     pub connected: bool,
+    /// An agent called so recently that it takes what is asked now.
+    pub listening: bool,
+    /// When an agent last called.
+    pub last_call: Option<Timestamp>,
     /// The newest first.
     pub requests: Vec<RequestRow>,
     /// The runs with a result that the board doesn't have yet.
@@ -96,12 +102,20 @@ impl Service {
             Some(row) => Some(answer(&self.store.board(campaign).await?, user, row)),
             None => None,
         };
+        let last_call = self.store.last_call(user).await?;
+        let at = now();
+        let within = |time: SignedDuration| {
+            let since = last_call.map(|call| at.as_millis() - call.as_millis());
+            since.is_some_and(|since| since < time.as_secs() * 1000)
+        };
         Ok(Work {
             requests: requests.await?,
             news: self.store.runs_with_news(campaign).await?,
             reconciled,
-            connected: self.store.has_active_token(user, CONNECTED).await?,
-            at: now(),
+            connected: within(CONNECTED),
+            listening: within(LISTENING),
+            last_call,
+            at,
         })
     }
 

@@ -363,7 +363,7 @@ export function CardPanel({
   const recheck = jobs.find(({ request }) => request.kind === "reverify") ?? null;
   const questions = jobs.filter(({ request }) => request.kind === "ask");
   const reading = questions.find(isWorking);
-  const connected = work?.connected ?? false;
+  const listening = work?.listening ?? false;
   const { ai: aiWords } = text.board;
   const startTalk = () => {
     showTab("discussion");
@@ -614,7 +614,7 @@ export function CardPanel({
                 onRecheck={() => {
                   void askAi(
                     { kind: "reverify", prompt: "", card: id },
-                    connected ? aiWords.rechecking : aiWords.waits,
+                    listening ? aiWords.rechecking : aiWords.waits,
                   );
                 }}
                 onAsk={startTalk}
@@ -706,7 +706,7 @@ export function CardPanel({
                     : (prompt) =>
                         askAi(
                           { kind: "ask", prompt, card: id },
-                          connected ? aiWords.asked : aiWords.waits,
+                          listening ? aiWords.asked : aiWords.waits,
                         )
                 }
               />

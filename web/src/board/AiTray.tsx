@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 
 import type { CampaignBoard, Job, Work } from "../api/board";
 import { fill, text } from "../text/en";
+import { when } from "../text/when";
 import { WORK_LOOKS } from "../theme/times";
 import { BarLink } from "../ui/BarLink";
 import { Button } from "../ui/Button";
@@ -124,7 +125,7 @@ type Props = {
 export function AiTray({ campaign, work, suggestions, within, ...props }: Props) {
   const { onOpen, onStop, onReview, onConnect } = props;
   const [open, setOpen] = useState(false);
-  const { connected, jobs, at } = work;
+  const { connected, listening, last_call: lastCall, jobs, at } = work;
   const busy = jobs.filter(isWaiting);
   // A Reconcile ends in its own panel.
   const finished = jobs.filter(({ result }) => Boolean(result)).slice(0, MOST_FINISHED);
@@ -161,6 +162,14 @@ export function AiTray({ campaign, work, suggestions, within, ...props }: Props)
       within={within}
       content={
         <div className="-mx-1 mt-3 min-h-0 overflow-y-auto px-1">
+          {listening ? (
+            <p className="flex items-center gap-2 pb-3 text-info">
+              <span className="size-2 flex-none rounded-full bg-info" />
+              {words.listening}
+            </p>
+          ) : lastCall === null ? null : (
+            <p className="pb-3 text-ink-muted">{fill(words.lastCall, { when: when(lastCall) })}</p>
+          )}
           {busy.length > 0 ? (
             <ul aria-label={words.running}>{rows(busy)}</ul>
           ) : (
