@@ -19,6 +19,7 @@ import type { MovableEdges } from "../src/ui/PhasesBox";
 import { PutOnBoard } from "../src/ui/PutOnBoard";
 import { RunChart } from "../src/ui/RunChart";
 import { RunResults } from "../src/ui/RunResults";
+import { type ComparedRun, RunsTable } from "../src/ui/RunsTable";
 import { type PastRun, RunTimeline } from "../src/ui/RunTimeline";
 import { SlaBars } from "../src/ui/SlaBars";
 import { SlaBox } from "../src/ui/SlaBox";
@@ -66,6 +67,47 @@ const reported = (one: PastRun): RunReport => ({
     },
   ],
 });
+
+const column = (
+  number: number,
+  name: string | null,
+  {
+    files: counts = {},
+    ...more
+  }: Omit<ComparedRun, "listed"> & {
+    files?: Partial<ComparedRun["listed"]["files"]>;
+  },
+): ComparedRun => ({
+  listed: {
+    run: {
+      id: `compared-${number}`,
+      campaign: "campaign",
+      number,
+      name,
+      kind: null,
+      created_at: new Date(start).toISOString(),
+    },
+    files: { working: 0, read: 2, stopped: 0, ...counts },
+  },
+  ...more,
+});
+
+/** Runs beside each other: without limits, over a limit, without a script, and analyzed again. */
+export const ComparedRuns = () => (
+  <RunsTable
+    runs={[
+      column(1, "Baseline", {
+        analysis: { state: "read", result: { ...stressResult, judged: null }, edges: null },
+      }),
+      column(2, "Stress", { analysis: { state: "read", result: stressResult, edges: null } }),
+      column(3, null, { analysis: { state: "read", result: labelResult, edges: null } }),
+      column(4, "After the fix", {
+        analysis: { state: "reading", result: comparedResult, edges: null },
+        files: { stopped: 1 },
+      }),
+    ]}
+  />
+);
 
 /** A chart with every line, and with a time that is left out of the numbers. */
 export const Charts = () => (

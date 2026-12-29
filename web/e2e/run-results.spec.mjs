@@ -127,6 +127,33 @@ test("a login cascade shows the numbers of its expected file", async ({ page, em
   await expect(bar(page, "T03_My account")).toContainText(consequences);
   await expect(page.getByText(words.ownFailures.why)).toHaveCount(0);
   await expectAccessible(page);
+
+  // The page of the campaign says the same.
+  const bars = page.getByRole("list", { name: sla.actions }).getByRole("listitem");
+  const onRun = await bars.allTextContents();
+  const over = await stat(page, stats.over).textContent();
+  await page.getByRole("link", { name: "Checkout Q3", exact: true }).click();
+  const table = page.getByRole("table", { name: text.runs.table.label });
+  await expect(table.getByRole("columnheader").last()).toContainText(over);
+  await expect(table.getByRole("row").last()).toContainText(`${percent}%`);
+  const rows = await table
+    .locator("tbody tr")
+    .evaluateAll((all) =>
+      all
+        .slice(0, -1)
+        .map((row) => [
+          row.querySelector("th").firstChild.textContent,
+          row.querySelector("td").textContent.match(/[\d.,]+/u)[0],
+        ]),
+    );
+  expect(rows).toHaveLength(onRun.length);
+  // The run shows the worst first, and the campaign keeps the order of the script. Each is used once.
+  for (const [name, value] of rows) {
+    const at = onRun.findIndex((one) => one.startsWith(name) && one.includes(value));
+    expect(at, `${name}, ${value} in ${onRun.join(" | ")}`).toBeGreaterThanOrEqual(0);
+    onRun.splice(at, 1);
+  }
+  expect(onRun).toEqual([]);
 });
 
 /** Rows with codes, as JMeter writes them. */

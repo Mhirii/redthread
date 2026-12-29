@@ -270,7 +270,7 @@
     "broken": "This campaign can't be shown.",
     "brokenOne": "This run can't be shown.",
     "new": "New run",
-    "empty": "No runs yet. Start one and drop its files.",
+    "empty": "No runs yet. The files you drop make the first one.",
     "unnamed": "Run {number}",
     "made": "Made on {created}.",
     "kinds": {
@@ -299,7 +299,38 @@
     "kind": "Type",
     "save": "Save",
     "saved": "Saved",
-    "guess": "from the file name"
+    "guess": "from the file name",
+    "count": { "one": "1 run", "many": "{count} runs" },
+    "others": "Other runs",
+    "table": {
+      "label": "The runs beside each other",
+      "p90": "p90 of each action",
+      "allowed": "{limit} allowed",
+      "users": { "one": "1 user", "many": "{count} users" },
+      "failedRequests": "Failed requests",
+      "none": "–",
+      "isOver": "over a limit",
+      "samples": { "one": "1 sample, too few to say", "many": "{count} samples, too few to say" },
+      "kept": "All limits kept",
+      "over": "{over} of {all} over a limit",
+      "tooFew": "Too few samples to say",
+      "partly": {
+        "one": "None over, 1 can't be judged",
+        "many": "None over, {count} can't be judged"
+      },
+      "inPhase": "Over a limit in one phase",
+      "isOverInPhase": "over in one phase",
+      "whichScript": "Which script did it run?",
+      "noLimits": "No limits yet",
+      "noScript": "No limits checked, no script",
+      "noResults": "No results",
+      "refused": "No results that can be read",
+      "failed": "Couldn't be analyzed",
+      "working": "Being analyzed",
+      "again": "Being analyzed again",
+      "loading": "Looking it up",
+      "broken": "Couldn't be loaded"
+    }
   },
   "files": {
     "title": "Files",

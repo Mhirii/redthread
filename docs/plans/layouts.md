@@ -1,6 +1,6 @@
 # Layouts and movement
 
-Status: approved. Parts 1, 3, 5, 8 and 9 are done.
+Status: approved. Parts 1, 3, 5, 7 and 8 are done.
 
 ## Goal
 Each page answers first what somebody came to find out, and the board moves the way the prototype promised. Each part is the smallest version that works, 2 hours at most from the first line of code to the merge. Ahmed chooses afterwards where to put more effort.

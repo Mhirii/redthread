@@ -147,6 +147,12 @@ Pending proposals stay proposals in the data. The board only draws them as dashe
 - Every answer cites its files. If it can't know, it says what it would need.
 - Without an AI everything works. Questions wait in line, and the tray says so.
 
+### Campaign
+
+- One table: a column for each run and a row for each user action with its p90, so that it shows which run broke what and whether the fix helped. The newest six runs with files have a column as soon as they have numbers. All others are listed below, each with what it waits for or why it has none.
+- What breaks a limit is filled, bold and has an icon. The numbers are the ones on the page of the run. It never says which run is better, because the load differs.
+- Without a run, the page is the place to drop files. They make the first run and open it.
+
 ### New run
 
 - One page: drop everything at once. Each file shows its progress and what was read from it, and the results appear as soon as they can.

@@ -71,15 +71,20 @@ export function RunFiles({ run, files }: { run: string; files: readonly RunFile[
   );
 }
 
-/** Before the first file. */
+/** Before the first file of a run. */
 export function NoFiles({ run }: { run: string }) {
   const add = useAddFiles(run, []);
+  return <DropHere onFiles={add} />;
+}
+
+/** The place to drop files, and what each of them is for. */
+export function DropHere({ onFiles }: { onFiles: (files: File[]) => void }) {
   return (
     <div className="flex flex-col gap-8">
       <div className="flex min-h-80 flex-col items-center justify-center gap-4 rounded-l border-2 border-dashed border-on-board-muted p-8 text-center on-board in-data-over:border-focus-on-board">
         <h2 className="title text-2xl">{words.drop}</h2>
         <p className="text-on-board-muted">{words.dropHow}</p>
-        <ChooseFiles look="main" onFiles={add}>
+        <ChooseFiles look="main" onFiles={onFiles}>
           {words.choose}
         </ChooseFiles>
       </div>
