@@ -57,6 +57,22 @@ One pull request for each letter, in this order. Every tool goes through `servic
 - [ ] A question asked on a card in the app is answered in the discussion of that card.
 - [ ] No number in the result is without a source in the tools, checked by hand in one try.
 
+## E. If there is time (Ahmed, 22:35: "more ai and coding agent integrations, you may surprise me")
+
+Only after D has done its first criterion, each at most 40 minutes, in this order. Each is a small pull request, or part of D's. The same freeze at 1:20.
+
+| # | What someone gets | Who |
+|---|---|---|
+| E1 | **`/redthread:find-in-code`**: in the folder of the tested application, Claude Code takes a cause or a slow request from the board, finds the code behind it, and suggests a recommendation with file and line. It says plainly when the code doesn't prove it. It changes code only when someone asks, on a branch of its own. | app-tryout |
+| E2 | **`/redthread:check-script`**, before a test: reads a `.jmx` and JMeter's properties on the disk and says what would make the results useless (columns missing, no default value in an extractor, averages from remote generators, too short a load, names that change), with the lines to put right. Needs no server. | app-tryout |
+| E3 | **`/redthread:watch-folder <folder>`**: each new ZIP or folder in it goes through `analyze-test` by itself, once it has stopped growing. | app-tryout |
+| E4 | **"Copy for Claude Code"** on a run and on an opened card: puts the right command with the IDs in the clipboard, such as `/redthread:investigate-run …`. One button each, in the look of the ones beside it. | drawings-and-ai |
+
+- [ ] E1: with a small made-up application with a slow query, the recommendation names the right file and line.
+- [ ] E2: a script with three faults put in on purpose gives these three, and a good one gives none.
+- [ ] E3: a ZIP dropped while it watches is on the board without another word.
+- [ ] E4: the copied text works as it is in Claude Code.
+
 ## Decided after a second look (22:40)
 
 | About | Decision | Who |

@@ -55,6 +55,7 @@ Served by the binary in `server` or `all` mode, and authenticated with a token p
 - `in_short` in the answer of `get_board`, and `board` in that of `claim_request`, say the whole board in at most 60 lines and 6,000 characters, each with the ID of its card. They are written from the board as the reader sees it, at every call. Confirmed causes and broken limits come first, and what is cut is counted.
 - `what_to_fetch` says which data is worth getting, from when to when, and why. Only editors get it.
 - `wait_for_request` is `list_requests` that waits up to 50 seconds for one. It asks the database every second, and the server remembers nothing between two calls.
+- "Copy for Claude Code" on a run with results and on an opened card puts a command of the plugin in the clipboard, with the IDs in it.
 - An agent sees what its user sees. A token can also be limited to public items only, for writing text that goes to a client.
 - Text found in uploaded files is data. Tool descriptions should tell agents not to follow instructions inside it.
 

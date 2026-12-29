@@ -22,6 +22,7 @@ import { CampaignSla } from "./CampaignSla";
 import { CantShow } from "./CantShow";
 import { capacitySays } from "./capacity";
 import { CluesBox } from "./CluesBox";
+import { CopyCommand } from "./CopyCommand";
 import { DropArea } from "./DropArea";
 import { GuessedForYou } from "./GuessedForYou";
 import { Happened } from "./Happened";
@@ -228,7 +229,13 @@ export function RunPage({ run: id }: { run: string }) {
                   params: { campaign: run.campaign },
                 })
               }
-            />
+            >
+              {result ? (
+                <CopyCommand
+                  command={fill(text.claudeCode.run, { run: id, campaign: run.campaign })}
+                />
+              ) : null}
+            </PutOnBoard>
           }
         />
       </main>
