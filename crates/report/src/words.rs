@@ -184,14 +184,40 @@ pub(crate) struct SummaryWords {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct RunLineWords {
     pub went: String,
+    pub both: String,
     pub kept: Counted,
+    pub broke: Counted,
     pub kept_requests: Counted,
+    pub broke_requests: Counted,
     pub failed: String,
+    pub verdict: VerdictWords,
+    pub means: MeansWords,
     pub changed: String,
     pub failed_requests: Direction,
     pub actions_over: Direction,
     pub requests_over: Direction,
     pub users: Direction,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct VerdictWords {
+    pub load_generator: String,
+    pub no_limits: String,
+    pub too_few_samples: String,
+    pub unchecked: String,
+    pub not_met: String,
+    pub not_met_overall: String,
+    pub not_at_every_load: String,
+    pub met_overall: String,
+    pub met_as_far: String,
+    pub met: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct MeansWords {
+    pub handled: String,
+    pub not_handled: String,
+    pub baseline: String,
 }
 
 #[derive(Clone, Debug, Deserialize)]

@@ -209,6 +209,9 @@ fn every_sentence_of_the_report_is_on_a_slide() {
         ]
     );
     assert!(slides[0].contains(&"Internal version".to_owned()));
+    // The verdict stands below the chart, and only there.
+    let verdict = |slide: usize| slides[slide].contains(&"Limits not met.".to_owned());
+    assert!(verdict(5) && !verdict(6));
     let all: BTreeSet<&str> = slides.iter().flatten().map(String::as_str).collect();
     for section in report(&sight, &runs, Some(&limits())).sections {
         for line in section.sentences.iter().flat_map(|it| it.text.lines()) {
@@ -218,6 +221,9 @@ fn every_sentence_of_the_report_is_on_a_slide() {
     // The finding has no screenshot, so it shows its run.
     assert!(parts.contains_key("ppt/charts/chart8.xml"));
     assert!(all.contains("Load test. It began at 10:08."));
+    // Below the chart of each run.
+    assert!(slides[3].contains(&"Limits met.".to_owned()));
+    assert!(slides[5].contains(&"Limits not met.".to_owned()));
     // Over the limit, so red and bold.
     let table = xml(&parts, "ppt/slides/slide7.xml");
     let (before, _) = table.split_once("<a:t>20.0</a:t>").unwrap();

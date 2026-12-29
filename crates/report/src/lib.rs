@@ -15,6 +15,7 @@ mod slides;
 mod stats;
 mod stored;
 mod summary;
+mod verdict;
 mod words;
 
 use std::collections::BTreeSet;

@@ -88,7 +88,7 @@ pub(crate) fn judged(facts: &Facts, words: &Words) -> Judged {
     let mut checked: BTreeSet<String> = BTreeSet::new();
     let mut names: Vec<String> = Vec::new();
     let mut furthest: Option<Broken> = None;
-    for run in facts.runs {
+    for run in facts.runs.iter().filter(|it| !it.is_spoiled()) {
         let Some(judged) = &run.result.judged else {
             continue;
         };

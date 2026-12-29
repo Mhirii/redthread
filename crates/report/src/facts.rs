@@ -67,6 +67,11 @@ impl ReportRun {
         self.name.clone().unwrap_or_else(unnamed)
     }
 
+    /// Its results say nothing about the application, by its log or by what failed.
+    pub(crate) fn is_spoiled(&self) -> bool {
+        self.load_generator_decides || self.result.own_failures_decide
+    }
+
     /// `None` when nothing ran.
     pub(crate) fn window(&self) -> Option<TimeWindow> {
         let phases = &self.result.phases;

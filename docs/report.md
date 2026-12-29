@@ -24,7 +24,7 @@ Markdown is the single source.
 
 Written from the board, section by section:
 
-1. **Summary**, with the verdict against the SLAs, one line for each run and how much it takes ([pipeline.md](pipeline.md)), and what changed from each run to the next
+1. **Summary**, with the verdict against the SLAs, a verdict in words for each run and how much it takes ([pipeline.md](pipeline.md)), and what changed from each run to the next
 2. **How we tested:** runs, load model, environment
 3. **Results**, per run and per scenario, compared with the baseline
 4. **Findings**, one per confirmed cause, from symptom to root cause
@@ -37,6 +37,14 @@ How each part looks and behaves is under "Report" in [HANDOFF.md](../design/HAND
 - The report holds confirmed hypotheses and root causes, their recommendations, and measurements. Open ideas, questions and ruled out ideas never appear, in no version and no export.
 - If a limit is broken and no cause is confirmed, the report gives the number and the limit, and says nothing about why. The editor sees these listed as "Limits without a cause".
 - An assumption behind an unanswered question is shown to the editor next to the report, never in it.
+
+**The verdict of a run**
+
+- It says whether the limits were met, how many of the checked user actions went over one, and the share of failed requests. The verdict alone stands again under "Results" and below the chart on its slide.
+- "Not met over the whole test" is for a run that kept its limits at its highest load, such as one with a slow ramp-up. "Met over the whole test, but not at every load" is the other way round. "As far as they could be checked" is for one with too few samples somewhere, or with steps that never ran.
+- A run whose load generator had problems can't be judged. Then nothing else in the summary speaks about its limits.
+- A load test handled its load only when it met all its limits at the highest load that was held, and when its failures were checked or there were none. It didn't when a load is known at which they broke. Other kinds of runs say nothing about it, but a baseline that broke its limits says that.
+- It never says "ready", "passed" or "failed", because whether that is enough is for a person to say.
 
 **Results**
 

@@ -5,6 +5,7 @@ mod help;
 mod leaks;
 mod paragraphs;
 mod slides;
+mod verdict;
 
 use std::path::PathBuf;
 
@@ -215,8 +216,8 @@ fn the_summary_says_how_each_run_went_and_what_changed() {
     in_order(
         summary,
         &[
-            "Login cascade: 0 of 2 user actions kept their limits and 23.08% of requests failed.",
-            "Clean run: 2 of 2 user actions kept their limits and 0% of requests failed.",
+            "Login cascade: limits not met. 2 of 2 checked actions went over a limit, and 23.08% of requests failed.",
+            "Clean run: limits met. All 2 checked actions stayed within their limits, and 0% of requests failed.",
             "From Login cascade to Clean run, failed requests fell from 23.08% to 0% and user \
              actions over a limit fell from 2 to 0.",
         ],
@@ -230,7 +231,7 @@ fn the_summary_says_how_each_run_went_and_what_changed() {
     // Without limits there is only the other half.
     runs[1].result.judged = None;
     let text = of(&runs);
-    assert!(text.contains("Clean run: 0% of requests failed."));
+    assert!(text.contains("couldn't be checked. 0% of requests failed."));
     assert!(!text.contains("over a limit fell"));
     // Nothing changed, so nothing is said.
     let same = vec![runs[0].clone(), runs[0].clone()];
@@ -462,7 +463,7 @@ fn the_summary_says_how_much_each_run_takes() {
         in_order(
             part(&text(&runs, version), "## Summary"),
             &[
-                "Load test: 0 of 2 user actions",
+                "Load test: limits not met. 2 of 2 checked actions",
                 "Kept its limits up to 800 users and 46 requests/s. 1 limit couldn't be checked there. At 1,000 users, Login went over.",
             ],
         );

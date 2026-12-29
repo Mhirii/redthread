@@ -20,6 +20,7 @@ use crate::facts::Facts;
 use crate::findings::first_symptom;
 use crate::markdown::heading;
 use crate::summary::summary;
+use crate::verdict::Verdict;
 use crate::words::{Words, fill};
 use crate::{Cell, Place, Report, Section, Sight, Stat, Table, stats};
 
@@ -89,6 +90,7 @@ impl Writer<'_> {
             number = if now == Some(part) { number + 1 } else { 1 };
             now = Some(part);
             let name = heading(part, self.words);
+            let mut below = None;
             let mut own = Pages::new(name, &section.heading);
             match &section.place {
                 Place::HowWeTested => own.title = name.to_owned(),
@@ -110,8 +112,14 @@ impl Writer<'_> {
                     own.title = fill(&self.words.report.slides.scenario, &values);
                 }
                 Place::Results { run, .. } => {
-                    if let Some(visual) = self.chart(*run) {
+                    below = self.verdict(*run).filter(|verdict| {
+                        let mut said = section.sentences.iter();
+                        said.any(|it| it.text == *verdict)
+                    });
+                    if let Some(visual) = self.chart_with(*run, below.clone()) {
                         own.whole(visual);
+                    } else {
+                        below = None;
                     }
                 }
                 Place::Finding { cause } => {
@@ -130,7 +138,7 @@ impl Writer<'_> {
                     own.title = self.numbered(number, &section.heading);
                 }
             }
-            self.fill(&mut own, section);
+            self.fill(&mut own, section, below.as_deref());
             slides.extend(own.done(&self.words.report.slides.next));
         }
         slides
@@ -142,8 +150,10 @@ impl Writer<'_> {
         fill(&self.words.report.numbered, &values)
     }
 
-    fn fill(&self, pages: &mut Pages, section: &Section) {
-        for sentence in &section.sentences {
+    /// Without the sentence that stands below its chart.
+    fn fill(&self, pages: &mut Pages, section: &Section, below: Option<&str>) {
+        let sentences = section.sentences.iter();
+        for sentence in sentences.filter(|it| below != Some(it.text.as_str())) {
             // An empty line only sets paragraphs apart, and each line is one here.
             for line in sentence.text.lines().map(str::trim) {
                 if !line.is_empty() {
@@ -207,6 +217,19 @@ impl Writer<'_> {
             chart,
             caption: None,
         })
+    }
+
+    fn verdict(&self, run: RunId) -> Option<String> {
+        let run = self.facts.runs.iter().find(|it| it.id == run)?;
+        Some(Verdict::of(run, self.facts).alone(self.words))
+    }
+
+    fn chart_with(&self, run: RunId, below: Option<String>) -> Option<Visual> {
+        let mut visual = self.chart(run)?;
+        if let Visual::Chart { caption, .. } = &mut visual {
+            *caption = below;
+        }
+        Some(visual)
     }
 
     /// With the run and the time that a finding is about below it.

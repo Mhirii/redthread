@@ -12,6 +12,7 @@ use crate::facts::{Facts, ReportRun};
 use crate::names::Names;
 use crate::numbers::{Clock, beside, count, metric, percent, seconds};
 use crate::summary::MOST_NAMES;
+use crate::verdict::Verdict;
 use crate::words::{Words, fill};
 use crate::{About, Cell, Column, Place, Section, Sentence, Table};
 
@@ -44,6 +45,7 @@ impl Scope<'_> {
 
 struct Writer<'a> {
     run: &'a ReportRun,
+    verdict: Verdict,
     result: &'a AnalysisResult,
     names: Names<'a>,
     baseline: Option<String>,
@@ -66,6 +68,7 @@ impl<'a> Writer<'a> {
         });
         Self {
             run,
+            verdict: Verdict::of(run, facts),
             result,
             only_actions: facts.sight.version == ReportVersion::Client && names.has_actions(),
             with_messages: facts.sight.version == ReportVersion::Internal,
@@ -105,6 +108,8 @@ impl<'a> Writer<'a> {
         let mut sentences = Vec::new();
         if scenario.is_none() {
             sentences.extend(self.never_arrived());
+            let verdict = self.verdict.alone(self.words);
+            sentences.push(Sentence::measured(About::kind("verdict"), verdict));
         }
         sentences.extend(self.sentences(scope));
         if scenario.is_none() {

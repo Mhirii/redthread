@@ -1000,16 +1000,42 @@
         }
       },
       "runs": {
-        "went": "{run}: {what}.",
+        "went": "{run}: {verdict}.",
+        "both": "{first}, and {second}.",
         "kept": {
-          "one": "{kept} of {count} user action kept its limits",
-          "many": "{kept} of {count} user actions kept their limits"
+          "one": "The {count} checked action stayed within its limits",
+          "many": "All {count} checked actions stayed within their limits"
+        },
+        "broke": {
+          "one": "{broken} of {count} checked action went over a limit",
+          "many": "{broken} of {count} checked actions went over a limit"
         },
         "keptRequests": {
-          "one": "{kept} of {count} request kept its limits",
-          "many": "{kept} of {count} requests kept their limits"
+          "one": "The {count} checked request stayed within its limits",
+          "many": "All {count} checked requests stayed within their limits"
+        },
+        "brokeRequests": {
+          "one": "{broken} of {count} checked request went over a limit",
+          "many": "{broken} of {count} checked requests went over a limit"
         },
         "failed": "{failed} of requests failed",
+        "verdict": {
+          "loadGenerator": "can't be judged, because the load generator itself had problems",
+          "noLimits": "no verdict, because no limits were set",
+          "tooFewSamples": "can't be judged, because there were too few samples",
+          "unchecked": "can't be judged, because the limits couldn't be checked",
+          "notMet": "limits not met",
+          "notMetOverall": "limits not met over the whole test",
+          "notAtEveryLoad": "limits met over the whole test, but not at every load",
+          "metOverall": "limits met over the whole test",
+          "metAsFar": "limits met, as far as they could be checked",
+          "met": "limits met"
+        },
+        "means": {
+          "handled": "The application handled this load of {users} within the agreed limits.",
+          "notHandled": "The application didn't handle this load, up to {users}, within the agreed limits.",
+          "baseline": "The limits were already broken in the run that the others are compared with."
+        },
         "changed": "From {before} to {after}, {what}.",
         "failedRequests": {
           "fell": "failed requests fell from {before} to {after}",
