@@ -46,6 +46,11 @@ figures: Array<Figures>,
  */
 own_failures: number, 
 /**
+ * The run breaks its limits, and would keep all of them without those. Without confirmed
+ * limits, they are at least half of its failures.
+ */
+own_failures_decide: boolean, 
+/**
  * `None` without rows.
  */
 main: MainAction | null, 

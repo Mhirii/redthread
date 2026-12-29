@@ -230,6 +230,7 @@ function analyze(points: Points, sla: Slas | null, edges: readonly number[]): An
     guess: phases.map(({ phase }) => phase),
     left_out: [],
     own_failures: 0,
+    own_failures_decide: false,
     recorded: null,
     clues: [],
     time_split: [],

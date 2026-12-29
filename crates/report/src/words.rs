@@ -168,6 +168,7 @@ pub(crate) struct HowWords {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ResultWords {
     pub when: String,
+    pub whole_test: String,
     pub reached: String,
     pub fell: String,
     pub allowed: String,
@@ -178,6 +179,7 @@ pub(crate) struct ResultWords {
     pub faster: String,
     pub too_few: String,
     pub left_out: String,
+    pub never_arrived: Counted,
     pub all_actions: String,
     pub all_requests: String,
     pub within: String,

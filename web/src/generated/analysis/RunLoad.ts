@@ -24,7 +24,8 @@ planned: PlannedUsers | null,
  */
 most_users: number, 
 /**
- * Of the time that users were there, the part in which they had no request running. `None`
- * when the results only have user actions.
+ * Of the time that users were on their way through the script, the part in which they had no
+ * request running. The wait before they start it again doesn't count. `None` when the results
+ * don't show it, such as when they only have user actions.
  */
 without_request: Ratio | null, };

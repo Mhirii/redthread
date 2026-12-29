@@ -2,4 +2,8 @@
 import type { TimeSource } from "./TimeSource";
 import type { TimeWindow } from "./TimeWindow";
 
-export type ObservedTime = { window: TimeWindow, source: TimeSource, };
+export type ObservedTime = { window: TimeWindow, source: TimeSource, 
+/**
+ * Whether it was there during nearly all of the test. Then the window is the whole run.
+ */
+whole_test?: boolean, };

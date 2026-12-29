@@ -159,6 +159,7 @@ pub fn symptom(run: RunId, from: i64) -> NodeKind {
         time: Some(ObservedTime {
             window: window(from, from + 5),
             source: TimeSource::Data,
+            whole_test: false,
         }),
         measured: Some(Measured {
             metric: "errors".to_owned(),
@@ -297,6 +298,7 @@ fn sign(of: ElementId, measure: Measure, normal: Amount, worst: Amount) -> Sign 
         normal,
         worst,
         whole_level: false,
+        whole_test: false,
     }
 }
 
@@ -325,6 +327,7 @@ pub fn result(from: i64, failures: u64) -> AnalysisResult {
             figures(RARE, UserAction, 12, 0, 2_000),
         ],
         own_failures: 0,
+        own_failures_decide: false,
         main: None,
         judged: None,
         elements: vec![
@@ -441,6 +444,7 @@ pub fn runs(with_limits: bool) -> Vec<ReportRun> {
                     differences: vec![slower(PAY, 1_000, 1_340), slower(LOGIN, 1_000, 800)],
                     incidents: Vec::new(),
                     noise: None,
+                    as_a_whole: None,
                 },
             }),
         );

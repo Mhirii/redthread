@@ -237,6 +237,11 @@ const ANALYSES = [
     name: "What happened",
     analysis: { state: "read", result: wrongResult, edges: null },
   },
+  {
+    value: "faster",
+    name: "Faster as a whole",
+    analysis: { state: "read", result: comparedResult, edges: null },
+  },
   { value: "moved", name: "Moved", analysis: { state: "read", result: stressResult, edges: null } },
   {
     value: "limits",
@@ -297,6 +302,12 @@ const restless = (compared: Compared): Compared => {
   return { ...compared, comparison: { ...comparison, differences: moved } };
 };
 
+/** Almost every request got faster, so nothing is noise. */
+const faster = (compared: Compared): Compared => ({
+  ...compared,
+  comparison: { ...compared.comparison, noise: null, as_a_whole: "faster" },
+});
+
 type ResultProps = { state: string; result: AnalysisResult | null };
 
 function AllResults({ state, result }: ResultProps) {
@@ -313,7 +324,11 @@ function AllResults({ state, result }: ResultProps) {
         <MetricsBox result={result} curves={METRICS} files={files} />
       ) : null}
       {result && compared ? (
-        <AgainstBaseline result={result} compared={restless(compared)} baseline="Average 1" />
+        <AgainstBaseline
+          result={result}
+          compared={state === "faster" ? faster(compared) : restless(compared)}
+          baseline="Average 1"
+        />
       ) : null}
     </RunResults>
   );
@@ -414,7 +429,7 @@ export const Trusting = () => (
   <>
     {[
       { ...stressResult, clues: [], own_failures: 0, judged: null },
-      { ...stressResult, own_failures: 37, load: JUDGED_LOAD },
+      { ...stressResult, own_failures: 37, own_failures_decide: true, load: JUDGED_LOAD },
     ].map((result) => (
       <Trust
         key={result.own_failures}

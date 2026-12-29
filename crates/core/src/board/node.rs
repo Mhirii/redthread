@@ -202,6 +202,9 @@ pub enum TimeSource {
 pub struct ObservedTime {
     pub window: TimeWindow,
     pub source: TimeSource,
+    /// Whether it was there during nearly all of the test. Then the window is the whole run.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub whole_test: bool,
 }
 
 /// The number on a symptom, its limit, and one value per run for the small line.
@@ -405,6 +408,7 @@ mod tests {
                     time: Some(ObservedTime {
                         window: TimeWindow::new(at(1), at(2)).unwrap(),
                         source: TimeSource::Data,
+                        whole_test: false,
                     }),
                     measured: Some(Measured {
                         metric: "p95".to_owned(),

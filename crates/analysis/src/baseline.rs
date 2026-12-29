@@ -3,8 +3,8 @@
 use std::collections::{BTreeMap, HashMap};
 
 use redthread_core::{
-    AgainstBaseline, Amount, Breaks, Cascades, Course, Difference, ElementId, Incident, Measure,
-    Percentile, Phase, PhaseKind, SampleKind, SampleOf, Sign, TimeWindow,
+    AgainstBaseline, Amount, AsAWhole, Breaks, Cascades, Course, Difference, ElementId, Incident,
+    Measure, Percentile, Phase, PhaseKind, SampleKind, SampleOf, Sign, TimeWindow,
 };
 use redthread_script::Script;
 use serde::{Deserialize, Serialize};
@@ -12,8 +12,8 @@ use serde::{Deserialize, Serialize};
 use crate::incidents::{attributed, share, time};
 use crate::left_out::is_left_out;
 use crate::limits::{
-    COMPARED_SAMPLES, MEDIAN, MORE_ERRORS, NOISE_LEVEL, NOISE_PARTS, NOISE_SAMPLES, WORSE,
-    WORSE_TIMES,
+    COMPARED_SAMPLES, MEDIAN, MORE_ERRORS, NOISE_LEVEL, NOISE_PARTS, NOISE_SAMPLES, WHOLE_LITTLE,
+    WHOLE_MOVED, WHOLE_REQUESTS, WHOLE_SAME, WORSE, WORSE_TIMES,
 };
 use crate::series::{Bucket, Grid, Series, Times, is_level};
 use crate::{Error, Run};
@@ -162,6 +162,12 @@ impl Summary {
             let parts = others.get(path).zip(same);
             parts.is_some_and(|(other, same)| is_enough(element.parts[at], other.parts[same]))
         };
+        let as_a_whole = self.as_a_whole(baseline, &others);
+        if as_a_whole.is_some() {
+            for one in &mut differences {
+                one.moved_alone = None;
+            }
+        }
         let phases = 0..self.phases.len();
         let in_any = |one: &&(Path, Element)| phases.clone().any(|at| is_compared(one, at));
         let has_any = |at: &usize| self.elements.iter().any(|one| is_compared(one, *at));
@@ -173,8 +179,54 @@ impl Summary {
             phases: phases.clone().filter(has_any).collect(),
             differences,
             incidents,
-            noise: baseline.noise(),
+            noise: baseline.noise().filter(|_| as_a_whole.is_none()),
+            as_a_whole,
         }
+    }
+
+    /// By the median of each request, in the phase with the most of its samples in both runs.
+    fn as_a_whole(&self, baseline: &Self, others: &BTreeMap<&Path, &Element>) -> Option<AsAWhole> {
+        let same: Vec<(usize, usize)> = (0..self.phases.len())
+            .filter_map(|at| Some((at, same_phase(&baseline.phases, &self.phases, at)?)))
+            .collect();
+        let requests = self.elements.iter();
+        let requests = requests.filter(|(_, one)| one.kind == SampleKind::Request);
+        // Above 1 it is slower.
+        let times = requests.filter_map(|(path, element)| {
+            let before = others.get(path)?;
+            let parts = same.iter();
+            let parts = parts.map(|&(at, other)| (element.parts[at], before.parts[other]));
+            let samples = |(now, before): &(Part, Part)| now.worked.min(before.worked);
+            let most = parts.max_by_key(samples)?;
+            let (now, before) = most;
+            let is_known =
+                samples(&most) >= COMPARED_SAMPLES && now.median > 0.0 && before.median > 0.0;
+            // A few milliseconds are no change, however fast it is.
+            let is_moved = (now.median - before.median).abs() >= WORSE;
+            is_known.then_some(if is_moved {
+                now.median / before.median
+            } else {
+                1.0
+            })
+        });
+        let times: Vec<f64> = times.collect();
+        if times.len() < WHOLE_REQUESTS {
+            return None;
+        }
+        let nearly_all = |is_it: &dyn Fn(f64) -> bool| {
+            let count = times.iter().filter(|times| is_it(**times)).count();
+            count * 100 >= times.len() * WHOLE_SAME
+        };
+        if nearly_all(&|times| times > 1.0 + WHOLE_LITTLE) {
+            return Some(AsAWhole::Slower);
+        }
+        if nearly_all(&|times| times * (1.0 + WHOLE_LITTLE) < 1.0) {
+            return Some(AsAWhole::Faster);
+        }
+        let mut moved: Vec<f64> = times.iter().map(|one| one.max(1.0 / one) - 1.0).collect();
+        moved.sort_unstable_by(f64::total_cmp);
+        let typical = moved.get((moved.len() - 1) / 2)?;
+        (*typical > WHOLE_MOVED).then_some(AsAWhole::Mixed)
     }
 
     /// The middle one of all requests. User actions hold their requests.
@@ -285,6 +337,7 @@ fn incident(at: usize, phase: &Phase, found: &[(Difference, Part)]) -> Option<In
         normal: one.before,
         worst: one.now,
         whole_level: false,
+        whole_test: false,
     };
     Some(Incident {
         signal,

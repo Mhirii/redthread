@@ -100,6 +100,25 @@ fn a_confirmed_chain_is_one_finding_until_its_cause_is_open_again() {
 }
 
 #[test]
+fn a_limit_broken_during_the_whole_test_has_no_time() {
+    let mut desk = login_cascade();
+    desk.act(vec![confirm(false)]).unwrap();
+    let mut runs = runs(true);
+    for run in &mut runs {
+        let judged = run.result.judged.as_mut().unwrap();
+        for incident in &mut judged.detected.incidents {
+            for sign in &mut incident.signs {
+                sign.whole_test = true;
+                sign.window = incident.window;
+            }
+        }
+    }
+    let text = file(&desk.sight(Client, &CHAIN), &runs, Some(&limits()), Client);
+    let line = "During the whole test, the error rate of POST /api/session reached 40%.";
+    assert!(text.contains(line), "{text}");
+}
+
+#[test]
 fn a_client_gets_from_the_symptom_to_the_cause_across_an_internal_step() {
     let mut desk = login_cascade();
     for id in [SYMPTOM, CAUSE] {
@@ -216,6 +235,29 @@ fn the_summary_says_how_each_run_went_and_what_changed() {
     // Nothing changed, so nothing is said.
     let same = vec![runs[0].clone(), runs[0].clone()];
     assert!(!of(&same).contains("From Login cascade to"));
+}
+
+#[test]
+fn both_reports_say_first_what_never_reached_the_server() {
+    let desk = Desk::default();
+    let mut runs = runs(true);
+    let line = "1,200 failed requests never reached the server";
+    for version in [Internal, Client] {
+        let of = |runs: &[_]| file(&desk.sight(version, &[]), runs, Some(&limits()), version);
+        assert!(!of(&runs).contains("never reached"));
+        runs[1].result.own_failures = 1_200;
+        let text = of(&runs);
+        assert_eq!(text.matches(line).count(), 1, "{text}");
+        // Before everything else about that run, and not beside the other one.
+        let (before, _) = text.split_once(line).unwrap();
+        let heading = before.trim_end().lines().next_back().unwrap();
+        assert!(heading.starts_with('#'), "{heading}");
+        assert!(
+            heading.contains(runs[1].name.as_deref().unwrap()),
+            "{heading}"
+        );
+        runs[1].result.own_failures = 0;
+    }
 }
 
 #[test]

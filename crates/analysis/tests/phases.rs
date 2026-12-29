@@ -291,6 +291,31 @@ async fn threads_that_die_do_not_end_a_level() {
 }
 
 #[tokio::test]
+async fn users_who_leave_bit_by_bit_are_the_ramp_down() {
+    use PhaseKind::{Climb, RampDown, Steady, Step};
+    // 100 users, and at the end 10 fewer every 80 s.
+    let leaving = |length: i64| {
+        move |second: i64| match second - length {
+            ..0 => 100,
+            after => 90 - after / 80 * 10,
+        }
+    };
+    let (kinds, starts) = seen(3_240, leaving(3_000)).await;
+    assert_eq!(kinds, [Steady, RampDown]);
+    assert_eq!(starts, [0, 3_000, 3_240]);
+    // Compared with a short level, 80 s are a step of their own.
+    let (kinds, _) = seen(680, leaving(600)).await;
+    assert_eq!(kinds, [Step, Step]);
+    // And a pause on the way up always is.
+    let pause = |second: i64| match second {
+        ..80 => 50,
+        80..100 => second,
+        _ => 100,
+    };
+    assert_eq!(seen(3_000, pause).await.0, [Step, Climb, Step]);
+}
+
+#[tokio::test]
 async fn a_slow_climb_is_no_staircase() {
     use PhaseKind::{RampUp, Steady, Step};
     // One user every 20 s, and 10 users every 100 s.

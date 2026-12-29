@@ -71,7 +71,7 @@ Motion shows what changed or where something went. The more often something happ
 ## The page of a run
 
 - **On top:** one sentence says how it went (`ui/runSays`), beside four numbers. It never sounds like a pass when a limit wasn't checked, or while something newer is being analyzed.
-- **Whether the test can be used** (`ui/trustOf`): one line under that sentence, about the test and never about the application. It says "Don't rely on these numbers" or "Read these numbers with care" with a reason, or that nothing speaks against the test, and never "trusted". Behind it are all reasons and what nobody could check, such as without a log.
+- **Whether the test can be used** (`ui/trustOf`): one line under that sentence, about the test and never about the application. It says "Don't rely on these numbers" or "Read these numbers with care" with a reason, or that nothing speaks against the test, and never "trusted". Failures of the load generator itself only say "Don't rely" when the run would keep its limits without them, or when they are at least half of all failures and there are no limits. The wait before a user starts the script again is no pause. Behind it are all reasons and what nobody could check, such as without a log.
 - **What happened:** the whole test in one chart, with the limit, the failures and a numbered bar for each of the first six problems. "What went wrong" lists them all, and pointing at one, or focusing it, marks its time in the chart.
 - **Files and settings:** opens by itself while something needs a decision or nothing was analyzed yet. Whoever works there stays there when results come.
 

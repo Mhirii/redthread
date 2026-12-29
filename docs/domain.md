@@ -252,11 +252,13 @@ Everything they want to change is a suggestion, except this:
 
 | Seen | Hypothesis | Sure |
 |---|---|---|
-| Most failures of a request took the same time | Something gives up after a fixed time | High |
+| At least half took the same time | Something gives up after a fixed time | High |
 | At least half are a `BindException` or an `OutOfMemoryError` of JMeter | The load generator ran out of ports or memory | High |
 | At least half are 429 | A rate limit refuses requests | High |
 | At least half are 502 or 504 | A gateway gave up on what is behind it | Medium |
 | At least half are 503 | The service was overloaded or down | Low |
+
+When only one request of a symptom gave up after a fixed time, that doesn't explain the others. The hypothesis then goes to the card of that request at that time, and nowhere without one. The same hypothesis comes up once in a run: for the card where it explains most failures.
 
 Besides, a metric of the run that reached its highest value at most 5 minutes before an incident about slowness or errors, with as many users, and stayed there, gives "{metric} may be full". It is medium sure, or low when both began at the same time. An incident gets two of them at most.
 

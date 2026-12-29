@@ -498,3 +498,124 @@ async fn the_load_is_told_beside_the_plan() {
     let without_script = result(&[], &results).await;
     assert_eq!(load(&without_script).planned, None);
 }
+
+/// One user goes through 3 requests of 100 ms again and again, and waits so long before each one.
+fn loops(waits: [i64; 3], code: impl Fn(i64, usize) -> &'static str) -> (String, String) {
+    let requests = (0..3)
+        .map(|at| format!(r#"<HTTPSamplerProxy testname="A{at}" enabled="true"/><hashTree/>"#));
+    let script = format!(
+        r#"<jmeterTestPlan><hashTree><TestPlan testname="Plan" enabled="true"/><hashTree>
+        <ThreadGroup testname="Users" enabled="true"/><hashTree>{}</hashTree>
+        </hashTree></hashTree></jmeterTestPlan>"#,
+        requests.collect::<String>()
+    );
+    let mut rows =
+        "timeStamp,elapsed,label,responseCode,threadName,success,grpThreads,allThreads\n"
+            .to_owned();
+    let mut at = 1_772_528_400_000_i64;
+    for round in 0..200 {
+        for (request, wait) in waits.into_iter().enumerate() {
+            at += wait;
+            let code = code(round, request);
+            let success = code == "200";
+            writeln!(rows, "{at},100,A{request},{code},Users 1-1,{success},1,1").expect("a row");
+            at += 100;
+        }
+    }
+    (script, rows)
+}
+
+#[tokio::test]
+async fn the_wait_before_the_next_round_is_no_pause() {
+    let share = async |waits| {
+        let (script, rows) = loops(waits, |_, _| "200");
+        let result = result(script.as_bytes(), rows.as_bytes()).await;
+        result.load.expect("the load").without_request
+    };
+    // 10 s before the script starts again, and nothing between its requests.
+    assert_eq!(share([10_000, 0, 0]).await, Ratio::new(0).ok());
+    let paused = share([10_000, 100, 100]).await.expect("the pauses");
+    assert!(
+        (390_000..410_000).contains(&paused.millionths()),
+        "{paused:?}"
+    );
+}
+
+#[tokio::test]
+async fn failures_of_the_load_generator_decide_only_when_nothing_else_breaks_a_limit() {
+    const BIND: &str = "Non HTTP response code: java.net.BindException";
+    let decide = async |code: fn(i64, usize) -> &'static str, slas| {
+        let (script, rows) = loops([0, 0, 0], code);
+        let rows = [rows.as_bytes()];
+        let result = result_of(script.as_bytes(), &rows, Some(slas), &[]).await;
+        (result.own_failures, result.own_failures_decide)
+    };
+    let own = |round, request| {
+        if round % 4 == 0 && request == 1 {
+            BIND
+        } else {
+            "200"
+        }
+    };
+    let both = |round, request| match (round % 4, request) {
+        (0, 1) => BIND,
+        (1, 1) => "500",
+        _ => "200",
+    };
+    let errors = "default: { error_rate: 0.01 }";
+    assert_eq!(decide(own, errors).await, (50, true));
+    assert_eq!(decide(both, errors).await, (50, false));
+    // The slow ones aren't those that never left.
+    let slow = "default: { avg_ms: 50, error_rate: 0.01 }";
+    assert_eq!(decide(own, slow).await, (50, false));
+    let (_, rows) = loops([0, 0, 0], own);
+    let (script, _) = loops([0, 0, 0], both);
+    let result = result_of(script.as_bytes(), &[rows.as_bytes()], None, &[]).await;
+    assert!(result.own_failures_decide, "all failures, and no limits");
+    let (_, rows) = loops([0, 0, 0], |round, _| if round == 0 { BIND } else { "500" });
+    let result = result_of(script.as_bytes(), &[rows.as_bytes()], None, &[]).await;
+    assert!(!result.own_failures_decide, "a few of many");
+    // Without a broken limit there is nothing to change.
+    assert_eq!(
+        decide(own, "default: { error_rate: 0.5 }").await,
+        (50, false)
+    );
+}
+
+#[tokio::test]
+async fn several_of_the_load_generator_in_one_action_are_one_failed_action() {
+    const BIND: &str = "Non HTTP response code: java.net.BindException";
+    let requests = (0..3)
+        .map(|at| format!(r#"<HTTPSamplerProxy testname="A{at}" enabled="true"/><hashTree/>"#));
+    let script = format!(
+        r#"<jmeterTestPlan><hashTree><TestPlan testname="Plan" enabled="true"/><hashTree>
+        <ThreadGroup testname="Users" enabled="true"/><hashTree>
+        <TransactionController testname="Buy" enabled="true"/><hashTree>{}</hashTree>
+        </hashTree></hashTree></hashTree></jmeterTestPlan>"#,
+        requests.collect::<String>()
+    );
+    let mut rows =
+        "timeStamp,elapsed,label,responseCode,threadName,success,grpThreads,allThreads\n"
+            .to_owned();
+    let mut at = 1_772_528_400_000_i64;
+    for round in 0..200 {
+        // 4 of the load generator, and 8 of the application.
+        let code = match round {
+            0..4 => BIND,
+            4..12 => "500",
+            _ => "200",
+        };
+        let (begin, success) = (at, code == "200");
+        for request in 0..3 {
+            writeln!(rows, "{at},100,A{request},{code},Users 1-1,{success},1,1").expect("a row");
+            at += 100;
+        }
+        writeln!(rows, "{begin},300,Buy,,Users 1-1,{success},1,1").expect("a row");
+    }
+    let slas = Some("default: { error_rate: 0.03 }");
+    let result = result_of(script.as_bytes(), &[rows.as_bytes()], slas, &[]).await;
+    assert_eq!(
+        (result.own_failures, result.own_failures_decide),
+        (12, false)
+    );
+}

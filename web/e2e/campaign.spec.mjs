@@ -62,6 +62,7 @@ function resultOf({ users, p90, errors }, index) {
     left_out: [],
     figures,
     own_failures: 0,
+    own_failures_decide: false,
     main: {
       of: { element: "e3" },
       kind: "user_action",

@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use datafusion::arrow::array::{ArrayRef, StringBuilder};
+use datafusion::arrow::array::{ArrayRef, Int64Builder, StringBuilder};
 use datafusion::arrow::record_batch::RecordBatch;
 use datafusion::common::ScalarValue;
 use datafusion::common::cast::{as_string_array, as_timestamp_millisecond_array, as_uint32_array};
@@ -264,17 +264,25 @@ const THREADS_OF: &str = "
     FROM threads
     WHERE thread_group IS NOT DISTINCT FROM $group";
 
-/// The kind and the thread group of each element that has rows. The kind is in the words of `rows`.
+/// The kind and the thread group of each element that has rows, its place in the script, and what it
+/// is in directly inside the thread group, or itself. The kind is in the words of `rows`.
 fn elements(script: &Script) -> Result<RecordBatch, Error> {
     let mut groups: HashMap<ElementId, ElementId> = HashMap::new();
     let mut ids = StringBuilder::new();
     let mut kinds = StringBuilder::new();
     let mut thread_groups = StringBuilder::new();
+    let (mut places, mut parts) = (Int64Builder::new(), StringBuilder::new());
+    let mut part_of: HashMap<ElementId, ElementId> = HashMap::new();
     // What is around an element comes before it.
-    for one in &script.elements {
+    for (place, one) in (0_i64..).zip(&script.elements) {
         let around = one.parent.and_then(|parent| groups.get(&parent));
         let group = around.copied().unwrap_or(one.id);
         groups.insert(one.id, group);
+        let part = one.parent.and_then(|parent| part_of.get(&parent).copied());
+        let part = part.unwrap_or(one.id);
+        if one.parent.is_some() {
+            part_of.insert(one.id, part);
+        }
         let kind = match one.kind {
             ElementKind::Transaction { .. } => "transaction",
             ElementKind::Sampler => "request",
@@ -283,11 +291,15 @@ fn elements(script: &Script) -> Result<RecordBatch, Error> {
         ids.append_value(one.id.to_string());
         kinds.append_value(kind);
         thread_groups.append_value(group.to_string());
+        places.append_value(place);
+        parts.append_value(part.to_string());
     }
-    let columns: [(&str, ArrayRef); 3] = [
+    let columns: [(&str, ArrayRef); 5] = [
         ("element", Arc::new(ids.finish())),
         ("kind", Arc::new(kinds.finish())),
         ("thread_group", Arc::new(thread_groups.finish())),
+        ("place", Arc::new(places.finish())),
+        ("part", Arc::new(parts.finish())),
     ];
     Ok(RecordBatch::try_from_iter(columns)?)
 }

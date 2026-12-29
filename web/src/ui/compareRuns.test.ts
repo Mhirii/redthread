@@ -50,8 +50,20 @@ test("a cell is over by any limit, and says which when it isn't the p90", () => 
   expect(pay?.cells[0]).toEqual({
     value: "1.8 s",
     isOver: true,
-    besides: ["p95 2 s", "4% errors", words.isOverInPhase],
+    besides: ["p95 2 s", "4% errors"],
   });
+  // Only what the whole run keeps is over in a phase.
+  const { judged } = stressResult;
+  const [p90] = judged?.verdicts.verdicts ?? [];
+  if (!judged || !p90) throw new Error("the made-up result has verdicts");
+  const besides = (phases: typeof p90.phases) => {
+    const verdicts = { ...judged.verdicts, verdicts: [{ ...p90, phases }] };
+    return actionRows([{ ...only(stressResult, "pay"), judged: { ...judged, verdicts } }])[0]
+      ?.cells[0]?.besides;
+  };
+  const broken = { ...p90.run, outcome: "broken" as const };
+  expect(besides([null, broken, null, p90.run])).toEqual(["over in one phase"]);
+  expect(besides([null, broken, null, broken])).toEqual(["over in 2 phases"]);
   expect(report?.cells[0]?.isOver).toBe(false);
   expect(report?.cells[0]?.besides).toEqual(["12 samples, too few to say"]);
 });
@@ -81,7 +93,7 @@ test("a run only keeps its limits when the server could say so", () => {
   });
   const [p90] = verdicts;
   if (!p90) throw new Error("the made-up result has verdicts");
-  expect(says("read", withVerdicts([p90]))).toBe(words.inPhase);
+  expect(says("read", withVerdicts([p90]))).toBe(words.inPhase.one);
   const inAll = { ...p90, phases: [] };
   // An action that never ran and a name that nothing has are in the made-up result.
   expect(says("read", withVerdicts([inAll]))).toBe("None over, 2 can't be judged");

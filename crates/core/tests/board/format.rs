@@ -190,6 +190,7 @@ fn findings_bring_everything_but_a_time_that_a_person_set() {
     let by_hand = Some(ObservedTime {
         window: window(5, 9),
         source: TimeSource::Human,
+        whole_test: false,
     });
     for (set, kept) in [(None, found), (by_hand, by_hand)] {
         let mut campaign = Campaign::default();

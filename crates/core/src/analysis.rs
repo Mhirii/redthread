@@ -357,6 +357,10 @@ pub struct AnalysisResult {
     /// memory left.
     #[serde(default)]
     pub own_failures: u64,
+    /// The run breaks its limits, and would keep all of them without those. Without confirmed
+    /// limits, they are at least half of its failures.
+    #[serde(default)]
+    pub own_failures_decide: bool,
     /// `None` without rows.
     pub main: Option<MainAction>,
     /// `None` until a person confirmed the limits.
@@ -397,8 +401,9 @@ pub struct RunLoad {
     pub planned: Option<PlannedUsers>,
     /// In any 10 s.
     pub most_users: u64,
-    /// Of the time that users were there, the part in which they had no request running. `None`
-    /// when the results only have user actions.
+    /// Of the time that users were on their way through the script, the part in which they had no
+    /// request running. The wait before they start it again doesn't count. `None` when the results
+    /// don't show it, such as when they only have user actions.
     pub without_request: Option<Ratio>,
 }
 
@@ -689,6 +694,9 @@ pub struct Sign {
     /// Whether the worst is that of a whole level, and not of a minute in it. Only for limits.
     #[serde(default)]
     pub whole_level: bool,
+    /// Whether the limit is broken in nearly all of the test. Then its window is the whole run.
+    #[serde(default)]
+    pub whole_test: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -736,6 +744,9 @@ pub enum Breaks {
 pub struct Timeout {
     pub of: SampleOf,
     pub after: Millis,
+    /// How many of its failures took about that long. 0 in older results.
+    #[serde(default)]
+    pub failures: u64,
 }
 
 /// Failed requests that ended with the same code. A board keeps them too, so no name here changes.
@@ -852,6 +863,22 @@ pub struct AgainstBaseline {
     /// usually differ by more. `None` when the baseline is too short to say it.
     #[serde(default)]
     pub noise: Option<u32>,
+    /// Set when the runs differ as a whole. Then there is no noise to speak of.
+    #[serde(default)]
+    pub as_a_whole: Option<AsAWhole>,
+}
+
+/// How the requests of two runs that differ as a whole moved.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum AsAWhole {
+    /// Nearly all of them.
+    Faster,
+    /// Nearly all of them.
+    Slower,
+    /// A typical one moved far, but not all in the same direction.
+    Mixed,
 }
 
 impl AgainstBaseline {

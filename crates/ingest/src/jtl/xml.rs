@@ -9,7 +9,7 @@ use quick_xml::escape::resolve_predefined_entity;
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::reader::Reader;
 
-use super::nested::{Tally, kind, millis, whole};
+use super::nested::{Tally, kind, millis, millis_or_none, whole};
 use super::time::{Clock, Formats, span};
 use super::{Column, Layout, Row, RowKind, Settings, Summary, TimeFormat};
 use crate::Error;
@@ -544,15 +544,15 @@ impl<F: FnMut(&Row)> State<'_, F> {
                     number(sample.all_threads.is_some(), &mut sample.broken);
                 }
                 Column::Latency => {
-                    sample.latency = millis(value);
+                    sample.latency = millis_or_none(value);
                     number(sample.latency.is_some(), &mut sample.broken);
                 }
                 Column::Idle => {
-                    sample.idle = millis(value);
+                    sample.idle = millis_or_none(value);
                     number(sample.idle.is_some(), &mut sample.broken);
                 }
                 Column::Connect => {
-                    sample.connect = millis(value);
+                    sample.connect = millis_or_none(value);
                     number(sample.connect.is_some(), &mut sample.broken);
                 }
                 Column::Url | Column::Failure => {}

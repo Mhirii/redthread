@@ -92,7 +92,12 @@ type RunNames = Map<RunId, string>;
 
 function whenOf({ kind }: NodeContent, names: RunNames): CardLook["when"] {
   if (kind.type === "symptom") {
-    const time = kind.time ? clock.format(kind.time.window.start) : words.card.noTime;
+    const { time: at } = kind;
+    const time = at?.whole_test
+      ? words.card.wholeTest
+      : at
+        ? clock.format(at.window.start)
+        : words.card.noTime;
     return { run: names.get(kind.run) ?? "", time };
   }
   if (kind.type !== "change") return null;

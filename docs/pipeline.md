@@ -18,6 +18,7 @@ Try hard first, then fail clearly.
 - Detect the format: CSV or XML, delimiter, header or none, timestamp format, encoding, compressed or not. The encoding is UTF-8, UTF-16 or the one an XML file declares, and a CSV line that is none of them is read as Windows-1252. Compressed means gzip, or a ZIP holding exactly one file.
 - Without a header, work out the columns from their content and JMeter's default order.
 - Skip broken lines, such as a last line cut off by a crash. Count them and show the count.
+- `IdleTime`, `Latency` and `Connect` below zero count as 0, and the line is kept: JMeter works them out from two clocks. The start and the duration have to be right.
 - A quote that never closes costs its own line, not the rest of the file. At the very end of a file it may be a message cut off by a crash, so the lines after it go with it.
 - Redirects and embedded resources, which JMeter writes next to their request, are counted but aren't rows of their own. A row is one when it has the request's name and the next number, and starts before the request ends. It can end a little later, because JMeter corrects the clock for each result. Ones named by their address must also end inside it.
 - A time without a timezone is read in the one the user gives. Without one it is read as UTC, and marked as guessed.
@@ -181,7 +182,7 @@ The numbers above are only examples.
 
 Nothing is excluded, except time that a person leaves out. Some problems only show during ramp-up: cold caches, slow autoscaling, connection storms.
 
-- A **level** is 60 s or more in which the users change by at most 1% of the peak. It goes on while no more than 5% of its users are lost, because threads die. Three or more in a row that each rise by less than 5% of the peak are a slow climb, and only the last counts.
+- A **level** is 60 s or more in which the users change by at most 1% of the peak. It goes on while no more than 5% of its users are lost, because threads die. Three or more in a row that each rise by less than 5% of the peak are a slow climb, and only the last counts. After the level with the most users, a level with fewer only counts when it lasts at least a tenth as long. Otherwise it is part of the ramp-down, because users often leave one after the other.
 - The phases of a run are the ramp-up before the first level, each level, each climb between two, and the ramp-down after the last. If the users still rise after it, that is a climb too. One level is called steady load, several are steps. Without a level, the time from the first to the last 95% of the peak counts as one.
 - The load of the main thread groups in the JMX gives them, checked against the active threads in the JTL. If the threads are more than 30 s off plan, they win and the output says so. Without a usable plan, they decide alone. That is so when a property sets the load, when loops end the test, or when the groups run one after the other. Without either, the run is one phase.
 - Phases start and end on whole buckets of 10 s. A ramp-up or ramp-down of a single one joins the level next to it. They don't leave gaps.
@@ -213,6 +214,8 @@ One detector finds spikes, bursts and change points, in fixed windows of 30 s. I
 | SLA | One window of 60 s over the limit, with 30 samples, and 3 failures for an error limit. Two others in a row end it. |
 
 - A response time or error limit that is broken over a **whole level**, by the verdict of its phase, is an incident even when no window shows it: what is always slow has itself as normal, and what runs rarely has too few samples in a window. There is one per user action, and levels in a row are one. It is left out when an incident already has such a sign for the user action in that level, or for what is inside it and is behind at least half. An error limit needs 3 failures that don't go back to something outside.
+- **During the whole test:** a limit that is broken in at least 90% of the windows with enough samples is one incident from the start of the run to its end, and the card, the page and the report say so instead of a time. These are the shortest windows of 1, 2, 5 or 10 minutes of which at least half have enough samples, and at least 3 of them, the first ones at the start of the test. When the first two are within the limit, the incident keeps the time at which it breaks.
+- **What failed because of it** began in the time of the incident. An outage that began more than 30 s before an incident isn't counted as its consequence.
 - **Cut off:** when at least 20 failures of a request in an incident, and at least half of them, took the same time within 1%, and that is 1 s or more, the incident says after how long.
 - **Error codes:** an incident about failures has the codes of its requests with their counts, those that go back to another failure apart, and the most frequent message of each. After an answer with 2xx or 3xx, the message is that of the assertion, otherwise that of the response.
 - **The load generator's own failures** have `BindException` or `OutOfMemoryError` in their code: it had no ports or no memory left. The result counts them for the whole run, and the page of the run says so above its figures.
@@ -236,6 +239,7 @@ One detector finds spikes, bursts and change points, in fixed windows of 30 s. I
 - Better is the same the other way round: the baseline would be worse than this run. It is listed, and is no incident.
 - The output says how many requests and user actions could be compared, and which phases couldn't.
 - **Noise floor:** the longest level of the baseline is cut into five equal parts. How far the median of a request moves between them is what it does on its own. The page gives the middle value of all requests, and a note beside a slower or faster median that differs by less than that. It hides nothing and changes no verdict, because two whole runs usually differ by more. Without a level of 5 minutes, or with fewer than 30 samples in a part, it says nothing.
+- **Runs that differ as a whole** have no noise floor and no such notes. That is so when at least 90% of 3 or more requests moved by over 5% in the same direction, or when a typical one of them moved by over 20%. Less than 20 ms is no change. The page then says that almost every request got faster or slower, or that the runs differ. Each request counts with its median in the phase with the most samples in both runs.
 - When the peak users differ by over 10%, the comparison is only for information. The output also says when the scripts differ.
 
 **Worth a look:** a run says by itself what stands out, also without limits. Each clue has its numbers, how sure it is and what would speak against it, and never says "because". Silence is the default.

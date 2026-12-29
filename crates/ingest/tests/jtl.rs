@@ -578,6 +578,25 @@ fn stamp_at_the_end() {
 }
 
 #[test]
+fn times_below_zero_count_as_zero() {
+    let header = "timeStamp,elapsed,label,success,Latency,IdleTime,Connect";
+    let text = format!(
+        "{header}\n{T},500,a,true,-1,-87,-2\n{T},-500,b,true,1,1,1\n{T},500,c,true,1,-x,1\n"
+    );
+    let xml = format!(
+        r#"<testResults><httpSample ts="{T}" t="500" lb="a" s="true" lt="-1" it="-87" ct="-2"/>
+        <httpSample ts="{T}" t="-500" lb="b" s="true" lt="1" it="1" ct="1"/>
+        <httpSample ts="{T}" t="500" lb="c" s="true" lt="1" it="-x" ct="1"/></testResults>"#
+    );
+    for text in [text, xml] {
+        let (summary, rows) = parse_with(text.as_bytes(), &accept()).unwrap();
+        assert_eq!(labels(&rows), ["a"]);
+        assert_eq!(summary.broken, 2);
+        assert_eq!((rows[0].start, rows[0].elapsed), (T, 500));
+    }
+}
+
+#[test]
 fn hostile_numbers() {
     let huge = "18446744073709551615";
     let lines = [

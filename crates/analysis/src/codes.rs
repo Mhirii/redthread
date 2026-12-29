@@ -5,7 +5,8 @@ use std::ops::Range;
 
 use datafusion::arrow::array::{Array, StringArray};
 use redthread_core::{
-    Attributed, Cascades, ElementId, ElementKind, FailureCode, Incident, Limit, Measure, SampleOf,
+    Amount, Attributed, Cascades, ElementId, ElementKind, FailureCode, Incident, Limit, Measure,
+    Outcome, SampleOf, SlaVerdict, SlaVerdicts,
 };
 use redthread_script::Script;
 
@@ -84,12 +85,53 @@ impl Run {
         })
     }
 
-    /// Failures that the load generator made itself, for want of ports or memory.
-    pub(crate) async fn own_failures(&self) -> Result<u64, Error> {
-        let answer = self.context.sql(OWN_FAILURES).await?.collect().await?;
-        let count = answer.first().map(|batch| integers(batch, 0)).transpose()?;
-        Ok(count.map_or(0, |count| count.value(0).unsigned_abs()))
+    /// Failures that the load generator made itself, for want of ports or memory, of each request.
+    pub(crate) async fn own_failures(&self) -> Result<HashMap<SampleOf, u64>, Error> {
+        let mut own = HashMap::new();
+        for batch in self.context.sql(OWN_FAILURES).await?.collect().await? {
+            let (elements, labels) = (texts(&batch, 0)?, texts(&batch, 1)?);
+            let failures = integers(&batch, 2)?;
+            for row in 0..batch.num_rows() {
+                let of = sample_of(&elements, &labels, row)?;
+                own.insert(of, failures.value(row).unsigned_abs());
+            }
+        }
+        Ok(own)
     }
+}
+
+/// Whether the run breaks limits, and would keep all of them without these failures. A time that is
+/// over its limit stays so, because a request that never left is no slow one. Several of them can be in
+/// the same user action, so an action only counts as many as its request with the most.
+pub(crate) fn passes_without(
+    own: &HashMap<SampleOf, u64>,
+    verdicts: &SlaVerdicts,
+    script: &Script,
+) -> bool {
+    let keeps = |verdict: &SlaVerdict| {
+        let (Limit::ErrorRate(limit), Amount::Share { ratio }) =
+            (verdict.limit, verdict.run.measured)
+        else {
+            return false;
+        };
+        let of_it = own.iter().filter(|(of, _)| match of {
+            SampleOf::Element(it) => {
+                *it == verdict.element || script.is_inside(*it, verdict.element)
+            }
+            SampleOf::Label(_) => false,
+        });
+        let own = of_it.map(|(_, failures)| *failures).max().unwrap_or(0);
+        let samples = u128::from(verdict.run.samples);
+        let failures = (u128::from(ratio.millionths()) * samples + 500_000) / 1_000_000;
+        let failures = failures.saturating_sub(own.into());
+        let samples = samples.saturating_sub(own.into());
+        failures * 1_000_000 <= u128::from(limit.millionths()) * samples
+    };
+    let broken = verdicts.verdicts.iter();
+    let mut broken = broken
+        .filter(|it| it.run.outcome == Outcome::Broken)
+        .peekable();
+    broken.peek().is_some() && broken.all(keeps)
 }
 
 fn sample_of(elements: &StringArray, labels: &StringArray, row: usize) -> Result<SampleOf, Error> {
@@ -184,7 +226,9 @@ const MESSAGES: &str = "
 
 /// What Java calls it when a machine has no ports or memory left.
 const OWN_FAILURES: &str = "
-    SELECT count(*)
+    SELECT timed.element, CASE WHEN timed.element IS NULL THEN timed.label END AS label,
+           count(*) AS failures
     FROM timed LEFT JOIN elements ON elements.element = timed.element
     WHERE NOT timed.success AND coalesce(elements.kind, timed.kind) <> 'transaction'
-      AND (timed.code LIKE '%BindException%' OR timed.code LIKE '%OutOfMemoryError%')";
+      AND (timed.code LIKE '%BindException%' OR timed.code LIKE '%OutOfMemoryError%')
+    GROUP BY 1, 2";

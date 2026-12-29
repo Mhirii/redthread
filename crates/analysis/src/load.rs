@@ -17,29 +17,57 @@ pub(crate) struct Threads {
     generators: usize,
     /// The files in which every row already holds the threads of all load generators.
     pub(crate) totals: BTreeSet<u32>,
-    /// Of the time that threads were there, the part without a request.
+    /// Of the time that threads were on their way through the script, the part without a request.
     without_request: Option<Ratio>,
 }
 
-/// A thread is there from its first row to its last. Requests that run at once in one thread can
-/// add up to more than its time.
+/// A thread is there from its first row to its last, and on its way from its first request to its
+/// last, without the waits before it starts the script again. Then it goes back to an earlier
+/// request in another part of its thread group, or to its first one. Going back inside a part is a
+/// loop there. A thread that only waits like that shows no pauses, so it doesn't count. Requests
+/// that run at once in one thread can add up to more than its time.
 const THREADS: &str = "
     SELECT file, injector, since, until, requests,
-           greatest(last_end - first_start, 0) AS there,
-           least(running, greatest(last_end - first_start, 0)) AS running
+           CASE WHEN steps > 0 THEN on_its_way ELSE 0 END AS there,
+           CASE WHEN steps > 0 THEN least(running, on_its_way) ELSE 0 END AS running
     FROM (
-        SELECT timed.file, coalesce(timed.injector, '') AS injector, timed.thread,
-               arrow_cast(min(timed.started_in), 'Int64') AS since,
-               arrow_cast(max(timed.ended_in), 'Int64') AS until,
+        SELECT file, injector, thread,
+               arrow_cast(min(started_in), 'Int64') AS since,
+               arrow_cast(max(ended_in), 'Int64') AS until,
                count(*) FILTER (WHERE is_request) AS requests,
-               arrow_cast(min(timed.start) FILTER (WHERE is_request), 'Int64') AS first_start,
-               arrow_cast(max(timed.ended) FILTER (WHERE is_request), 'Int64') AS last_end,
-               sum(arrow_cast(timed.elapsed, 'Int64')) FILTER (WHERE is_request) AS running
+               count(*) FILTER (WHERE is_request AND before IS NOT NULL AND NOT starts_again)
+                   AS steps,
+               greatest(max(ended) FILTER (WHERE is_request)
+                        - min(start) FILTER (WHERE is_request)
+                        - coalesce(sum(greatest(start - before, 0))
+                                       FILTER (WHERE is_request AND starts_again), 0), 0)
+                   AS on_its_way,
+               sum(elapsed) FILTER (WHERE is_request) AS running
         FROM (
-            SELECT timed.*, coalesce(elements.kind, timed.kind) = 'request' AS is_request
-            FROM timed LEFT JOIN elements ON elements.element = timed.element
-        ) AS timed
-        WHERE timed.thread IS NOT NULL
+            SELECT *, before IS NOT NULL AND coalesce(
+                       place <= place_before
+                       AND (part <> part_before OR part = element OR place = first_place), false)
+                   AS starts_again
+            FROM (
+                SELECT *,
+                       max(ended) OVER (PARTITION BY file, injector, thread, is_request ORDER BY start, ended
+                           ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS before,
+                       lag(place) OVER (PARTITION BY file, injector, thread, is_request ORDER BY start, ended) AS place_before,
+                       lag(part) OVER (PARTITION BY file, injector, thread, is_request ORDER BY start, ended) AS part_before,
+                       min(place) OVER (PARTITION BY file, injector, thread, is_request) AS first_place
+                FROM (
+                    SELECT timed.file, coalesce(timed.injector, '') AS injector, timed.thread,
+                           timed.started_in, timed.ended_in, timed.element,
+                           arrow_cast(timed.start, 'Int64') AS start,
+                           arrow_cast(timed.ended, 'Int64') AS ended,
+                           arrow_cast(timed.elapsed, 'Int64') AS elapsed,
+                           coalesce(elements.kind, timed.kind) = 'request' AS is_request,
+                           elements.place, elements.part
+                    FROM timed LEFT JOIN elements ON elements.element = timed.element
+                    WHERE timed.thread IS NOT NULL
+                )
+            )
+        )
         GROUP BY 1, 2, 3
     )";
 

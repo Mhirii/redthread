@@ -400,6 +400,7 @@ fn ai_keeps_what_a_person_entered() {
         time: Some(ObservedTime {
             window: window(3, 4),
             source: TimeSource::Ai,
+            whole_test: false,
         }),
     };
     let ops = vec![

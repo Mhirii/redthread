@@ -55,6 +55,7 @@ const logged = (problems: LogReport["problems"], change: Partial<RunFile> = {}):
   },
   ...change,
 });
+const ports = [{ problem: "out_of_ports", count: 1, first: 0, last: 0, line: 3 } as const];
 const memory = [{ problem: "out_of_memory", count: 1, first: 0, last: 0, line: 3 } as const];
 const ids = (...given: Parameters<typeof trustOf>) => trustOf(...given).reasons.map(({ id }) => id);
 
@@ -101,11 +102,21 @@ test("a problem in the log is a strong reason, as soon as the log is read and un
   expect(ids(clean, [logged(memory, { state: "reading", outcome: null })])).toEqual([]);
 });
 
-test("failures of the load generator itself are a strong reason", () => {
-  expect(trustOf({ ...clean, own_failures: 37 }, [])).toMatchObject({
+test("failures of the load generator itself are a strong reason when they decide the verdict", () => {
+  const own = { ...clean, own_failures: 37, own_failures_decide: true };
+  expect(trustOf(own, [])).toMatchObject({
     isStrong: true,
     reasons: [{ id: "own", title: "37 failures come from the load generator itself" }],
   });
+  // The run breaks its limits without them too.
+  const found = trustOf({ ...own, own_failures_decide: false }, [logged(ports)]);
+  expect(found.reasons).toMatchObject([
+    { id: "own", isStrong: false },
+    { id: "out_of_ports", isStrong: false },
+  ]);
+  expect(found.says).toBe(
+    "Read these numbers with care: some failures come from the load generator itself. And 1 more reason.",
+  );
 });
 
 test("too few users are a reason below 90% of the plan, and a strong one below half", () => {

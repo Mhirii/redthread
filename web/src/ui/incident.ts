@@ -91,13 +91,15 @@ const TITLES = {
 } as const;
 const TONES: Record<Trouble, Tone> = { fails: "cause", slow: "symptom", fewer: "muted" };
 
-function detailOf(incident: Incident, phases: readonly string[]): string {
+function detailOf(incident: Incident, main: Sign, phases: readonly string[]): string {
   const { window, codes, consequences } = incident;
   const where = incident.phases.map((at) => phases[at] ?? "").join(", ");
   const first = codes.find(({ is_consequence: later, code }) => !later && code !== "");
   const after = Object.values(consequences).reduce((all, count) => all + count, 0);
   return [
-    fill(words.when, { start: hour(window.start), end: hour(window.end), phases: where }),
+    main.whole_test && main.window.start === window.start && main.window.end === window.end
+      ? words.wholeTest
+      : fill(words.when, { start: hour(window.start), end: hour(window.end), phases: where }),
     first
       ? fill(words.code, {
           count: amount(first.failures),
@@ -127,7 +129,7 @@ export function incidentsOf(result: AnalysisResult): IncidentLook[] {
           name: shortName(nameOf(subject)),
           count: amount(others),
         }),
-        detail: detailOf(incident, phases),
+        detail: detailOf(incident, main, phases),
         worst: freeText(main.worst),
         measure: measureOf(main),
         tone: TONES[trouble],

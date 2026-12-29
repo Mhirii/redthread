@@ -115,6 +115,7 @@ fn sign(id: ElementId, measure: Measure, normal: Amount, worst: Amount) -> Sign 
         normal,
         worst,
         whole_level: false,
+        whole_test: false,
     }
 }
 
@@ -260,6 +261,28 @@ fn held(node: &Node) -> Held<'_> {
 }
 
 #[test]
+fn a_card_says_when_a_limit_was_broken_during_the_whole_test() {
+    let mut found = login();
+    let limit = Measure::Limit(Limit::ErrorRate(Ratio::new(10_000).unwrap()));
+    let mut always = sign(LOGIN, limit, share(1), share(40));
+    always.whole_test = true;
+    found.incidents[0].signs = vec![always.clone()];
+    found.incidents[0].signal = Signal::Sla;
+    let whole = |found: &Findings| {
+        let mut desk = Desk::default();
+        desk.click(ANA, found).unwrap();
+        let NodeKind::Symptom { time, .. } = desk.only().content.kind else {
+            panic!("not a symptom");
+        };
+        time.unwrap().whole_test
+    };
+    assert!(whole(&found));
+    // A burst in it has its own time.
+    found.incidents[0].window = window(120, 130);
+    assert!(!whole(&found));
+}
+
+#[test]
 fn a_failed_login_is_one_card_with_what_failed_because_of_it() {
     let mut found = login();
     found.incidents[0].consequences = [(ME, 7), (LOGIN, 12), (ACCOUNT, 7)].into();
@@ -276,6 +299,7 @@ fn a_failed_login_is_one_card_with_what_failed_because_of_it() {
     let data = ObservedTime {
         window: window(100, 200),
         source: TimeSource::Data,
+        whole_test: false,
     };
     assert_eq!((run, time), (RUN, Some(data)));
     let held = held(card);

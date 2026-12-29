@@ -10,6 +10,7 @@ use redthread_core::{
 };
 use redthread_script::Script;
 
+use crate::codes::passes_without;
 use crate::left_out::{is_left_out, left_out};
 use crate::run::{BUCKET, down_to_bucket, up_to_bucket};
 use crate::slas::inside_actions;
@@ -17,7 +18,7 @@ use crate::{DefaultMethod, Error, Method, Run};
 
 /// The version of our calculation. It grows with every change that can give other rows or another
 /// result for the same files.
-pub const CALCULATION: i32 = 17;
+pub const CALCULATION: i32 = 18;
 
 const PERCENTILES: [Percentile; 2] = [Percentile::P90, Percentile::P95];
 
@@ -94,6 +95,18 @@ impl Run {
             Some(main) => Some(self.main(main).await?),
             None => None,
         };
+        let own = self.own_failures().await?;
+        let own_failures: u64 = own.values().sum();
+        let own_failures_decide = match verdicts {
+            Some(verdicts) => passes_without(&own, verdicts, script),
+            None => {
+                let requests = figures
+                    .iter()
+                    .filter(|it| it.kind != SampleKind::UserAction);
+                let failures: u64 = requests.map(|it| it.failures).sum();
+                own_failures > 0 && own_failures * 2 >= failures
+            }
+        };
         let recorded = self.recorded().await?;
         let clues = self
             .clues(&measured, &left_out, judged.as_ref(), recorded.as_ref())
@@ -109,7 +122,8 @@ impl Run {
             load: self.load(script).await?,
             left_out,
             figures,
-            own_failures: self.own_failures().await?,
+            own_failures,
+            own_failures_decide,
             main,
             judged,
             scenarios,

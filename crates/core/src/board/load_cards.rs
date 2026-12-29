@@ -100,6 +100,7 @@ pub fn cards_for_load_problems(
         let time = Some(ObservedTime {
             window: found.window,
             source: TimeSource::Data,
+            whole_test: false,
         });
         let problem = ProblemId(new_id());
         new.ops.push(Op::AddProblem {

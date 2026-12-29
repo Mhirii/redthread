@@ -11,7 +11,7 @@ use encoding_rs::WINDOWS_1252;
 use jiff::Timestamp;
 
 use super::columns::{Columns, detect};
-use super::nested::{Nesting, Tally, kind, millis, whole};
+use super::nested::{Nesting, Tally, kind, millis, millis_or_none, whole};
 use super::time::{Clock, span};
 use super::{Column, Layout, Recorded, Row, Settings, Summary};
 use crate::Error;
@@ -257,7 +257,7 @@ fn parse<'a>(
         return None;
     };
     let threads = |text: &str| u32::try_from(whole(text)?).ok();
-    let idle = optional(get(Column::Idle), millis)?;
+    let idle = optional(get(Column::Idle), millis_or_none)?;
     let (start, end) = span(stamp.at, elapsed, idle, settings.stamp)?;
     let message = get(Column::Message);
     let url = get(Column::Url).filter(|url| !url.is_empty() && *url != "null");
@@ -281,8 +281,8 @@ fn parse<'a>(
         sent_bytes: optional(get(Column::SentBytes), whole)?,
         group_threads: optional(get(Column::GroupThreads), threads)?,
         all_threads: optional(get(Column::AllThreads), threads)?,
-        latency: optional(get(Column::Latency), millis)?,
-        connect: optional(get(Column::Connect), millis)?,
+        latency: optional(get(Column::Latency), millis_or_none)?,
+        connect: optional(get(Column::Connect), millis_or_none)?,
         idle,
         recorded: recorded.filter(|one| !matches!(one.value, "" | "null")),
     };
