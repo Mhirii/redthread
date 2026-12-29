@@ -25,7 +25,10 @@ export function MoreCurves({ files, nameOf, isPicked, onPick }: Props) {
   const isMany = count > MANY;
   const wanted = isMany ? looked.trim().toLowerCase() : "";
   const found = files.flatMap(({ file, curves }) => {
-    const own = curves.filter(({ name }) => name.toLowerCase().includes(wanted));
+    // In some exports only the file says what is measured, and its curves are named after servers.
+    const own = nameOf(file).toLowerCase().includes(wanted)
+      ? curves
+      : curves.filter(({ name }) => name.toLowerCase().includes(wanted));
     return own.length > 0 ? [{ file, curves: own }] : [];
   });
   return (

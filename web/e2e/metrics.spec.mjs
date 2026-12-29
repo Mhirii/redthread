@@ -168,15 +168,21 @@ test("each file gets a curve, and the others are drawn from a list, by keyboard"
     .split(/\r?\n/u)
     .slice(1)
     .map((line) => line.split(",")[0]);
-  const made = (name, count) => {
-    const names = Array.from({ length: count }, (_, nth) => `${name}_${nth + 1}`);
+  const made = (name, count, curve = name) => {
+    const names = Array.from({ length: count }, (_, nth) => `${curve}_${nth + 1}`);
     const rows = times.map((time, row) => [time, ...names.map((_, nth) => row + nth)].join(","));
     const buffer = Buffer.from([["time", ...names].join(","), ...rows].join("\n"));
     return { name: `${name}.csv`, mimeType: "text/csv", buffer };
   };
-  await choose(page, file("results.jtl"), made("cpu", 24), made("gc", 2), made("threads", 5));
+  await choose(
+    page,
+    file("results.jtl"),
+    made("cpu", 24),
+    made("gc", 2),
+    made("threads", 5, "server"),
+  );
   await Promise.all(
-    ["cpu_1", "gc_1", "threads_1"].map(async (name) =>
+    ["cpu_1", "gc_1", "server_1"].map(async (name) =>
       expect(chart(page, name)).toBeVisible(WORKED_OUT),
     ),
   );
@@ -193,6 +199,11 @@ test("each file gets a curve, and the others are drawn from a list, by keyboard"
   const field = box(page).getByLabel(find);
   await field.fill("no such curve");
   await expect(box(page).getByText(none)).toBeVisible();
+  // Only the file's name has this word. Three of its curves have a place already.
+  await field.fill("Threads");
+  const servers = box(page).getByRole("region", { name: "threads.csv" }).getByRole("button");
+  await expect(servers).toHaveText(["server_4", "server_5"]);
+  await expect(wanted).toBeHidden();
   await field.fill("CPU_2");
   // cpu_20 to cpu_24, because cpu_2 has a place already.
   const found = box(page).getByRole("region", { name: "cpu.csv" }).getByRole("button");
