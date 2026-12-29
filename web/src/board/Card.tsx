@@ -120,9 +120,12 @@ type Props = {
   /** For what points at it. */
   id?: string;
   tag?: CardTag | undefined;
+  /** It just came to the board, or its seal did. */
+  lands?: boolean;
+  sealLands?: boolean;
 };
 
-export function Card({ card, height, current = false, faded = false, id, tag }: Props) {
+export function Card({ card, height, current = false, faded = false, id, tag, ...news }: Props) {
   const { kind, state, title, body, when, value, runsLine, stack, author } = card;
   const { without, error, about, foundBy } = card;
   const sealed = kind === "root_cause" && state === "confirmed";
@@ -139,6 +142,7 @@ export function Card({ card, height, current = false, faded = false, id, tag }: 
       data-state={state}
       data-current={current || undefined}
       data-faded={faded || undefined}
+      data-lands={news.lands || undefined}
       style={height === undefined ? undefined : { height }}
     >
       {tag?.reading ? <span className="card-reading" /> : null}
@@ -196,7 +200,7 @@ export function Card({ card, height, current = false, faded = false, id, tag }: 
         </div>
       ) : null}
       {sealed ? (
-        <span className="card-seal">
+        <span className="card-seal" data-lands={news.sealLands || undefined}>
           <Seal />
           <Icon name="check" size={18} />
         </span>

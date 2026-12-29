@@ -118,8 +118,44 @@
   .board[data-dragging] {
     cursor: grabbing;
   }
+  /* The board arranges itself. What was held is let go where it stands. */
+  .board .react-flow__node {
+    transition: transform var(--speed-slow) var(--ease-out);
+  }
   .board[data-dragging] .react-flow__node {
-    transition: transform var(--speed-base) var(--ease-out);
+    transition-duration: var(--speed-base);
+  }
+  .board .react-flow__node.held {
+    transition: none;
+  }
+  /* Threads are at the end of the way already, so they come back when the cards are. */
+  .board[data-gliding] :is(.wires, .hung) {
+    animation: wires-back var(--speed-slow);
+  }
+  @keyframes wires-back {
+    from,
+    60% {
+      opacity: 0;
+    }
+  }
+  .card[data-lands] {
+    animation: card-lands var(--speed-slow) var(--ease-spring);
+  }
+  @keyframes card-lands {
+    from {
+      opacity: 0;
+      box-shadow: var(--shadow-float);
+      transform: scale(1.12) rotate(1deg);
+    }
+  }
+  .card-seal[data-lands] {
+    animation: seal-lands var(--speed-slow) var(--ease-spring);
+  }
+  @keyframes seal-lands {
+    from {
+      opacity: 0;
+      transform: scale(2) rotate(-14deg);
+    }
   }
   .board[data-dragging] [style*="translate:"] .card {
     box-shadow: var(--shadow-float);

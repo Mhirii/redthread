@@ -13,6 +13,7 @@ import type { Placed } from "./layout";
 import type { CardLook } from "./look";
 import { Problem } from "./Problem";
 import type { Held } from "./useDrag";
+import { Landing, sealOf } from "./useLanding";
 
 type CardNode = Node<{ card: CardLook; height: number; inProblem: Box; around: Box }, "card">;
 type ProblemNode = Node<{ name: string; line: string; box: Box }, "problem">;
@@ -33,6 +34,7 @@ function CardSpot({ id, data }: NodeProps<CardNode>) {
   const current = useBoardState((state) => state.current === id);
   const faded = use(FadedCards).has(id);
   const tag = use(CardTags).get(id);
+  const landing = use(Landing);
   const canLink = use(EditProblem) !== null && data.card.state !== "suggested";
   const { card, height, inProblem, around } = data;
   const spotElement = useRef<HTMLDivElement>(null);
@@ -61,6 +63,8 @@ function CardSpot({ id, data }: NodeProps<CardNode>) {
         faded={faded}
         id={cardElementId(id)}
         tag={tag}
+        lands={landing.has(id)}
+        sealLands={landing.has(sealOf(id))}
       />
       {canLink ? <span aria-hidden="true" className="link-dot" /> : null}
     </div>
@@ -136,6 +140,11 @@ export function nodesOf({ problems, cards }: Placed, held: Held | null): BoardNo
       style: { pointerEvents: "none" },
     })),
   ];
+  if (!held) return nodes;
+  // It is let go where it stands, so it doesn't glide there from where it was.
+  for (const node of nodes) {
+    if (node.id === held.id || node.parentId === held.id) node.className = "held";
+  }
   if (!follows) return nodes;
   return nodes.map((node) => {
     if (node.id !== follows.id) return node;

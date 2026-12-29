@@ -1,5 +1,13 @@
-import { type KeyboardEvent, type ReactNode, type Ref, useId } from "react";
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  type Ref,
+  useId,
+  useLayoutEffect,
+  useRef,
+} from "react";
 
+import { isStill, motionStore } from "../state/motion";
 import { IconButton } from "./IconButton";
 
 type Props = {
@@ -17,9 +25,38 @@ type Props = {
   ref?: Ref<HTMLElement>;
 };
 
+/** The page has its room back at once, and a picture of the panel slides out over it. */
+function slideOut(panel: HTMLElement) {
+  if (isStill(motionStore.getState())) return;
+  const { left, top, width, height } = panel.getBoundingClientRect();
+  const picture = panel.cloneNode(true);
+  if (!(picture instanceof HTMLElement)) return;
+  queueMicrotask(() => {
+    // Another one has taken its place.
+    if (panel.isConnected || document.querySelector(".side-panel")) return;
+    picture.classList.replace("side-panel", "panel-leaves");
+    picture.inert = true;
+    picture.ariaHidden = "true";
+    for (const [side, size] of Object.entries({ left, top, width, height })) {
+      picture.style.setProperty(side, `${size}px`);
+    }
+    picture.addEventListener("animationend", () => {
+      picture.remove();
+    });
+    document.body.append(picture);
+  });
+}
+
 /** One thing, opened beside a page that stays usable. */
 export function SidePanel({ top, end, title, head, children, close, onClose, ref }: Props) {
   const titleId = useId();
+  const slot = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const panel = slot.current?.parentElement;
+    return () => {
+      if (panel) slideOut(panel);
+    };
+  }, []);
   const onKeyDown = (event: KeyboardEvent) => {
     // A list or a field inside it closes first.
     if (event.key !== "Escape" || event.defaultPrevented) return;
@@ -36,7 +73,7 @@ export function SidePanel({ top, end, title, head, children, close, onClose, ref
       onKeyDown={onKeyDown}
       className="side-panel z-(--layer-panel) flex min-h-0 flex-none flex-col border-l border-border-control bg-surface-panel text-ink focus-visible:-outline-offset-2"
     >
-      <div className="flex-none px-5 pt-3">
+      <div ref={slot} className="flex-none px-5 pt-3">
         <div className="flex items-center gap-2 text-sm text-ink-muted">
           {top}
           <span className="ml-auto flex flex-none items-center gap-1">

@@ -193,3 +193,48 @@ test("Enter opens the card and closes a fan that the mouse opened", async ({ pag
   await expect(page.locator(".side-panel")).toBeVisible();
   await expect(page.locator(".fan")).toHaveCount(0);
 });
+
+test("a new card lands, the others glide, and nothing does on a board that opens", async ({
+  page,
+  email,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  /** Every animation of the board, by its name. */
+  await page.addInitScript(() => {
+    globalThis.animated = [];
+    addEventListener("animationstart", (event) => globalThis.animated.push(event.animationName));
+    addEventListener("transitionrun", ({ target, propertyName }) => {
+      if (target.matches?.(".react-flow__node") && propertyName === "transform") {
+        globalThis.animated.push("glide");
+      }
+    });
+  });
+  const animated = () => page.evaluate(() => globalThis.animated);
+  await logIn(page, email);
+  await openDemo(page);
+  await page.waitForTimeout(800);
+  const opening = await animated();
+  for (const name of ["card-lands", "seal-lands", "glide"]) expect(opening).not.toContain(name);
+
+  await goTo(page, "Checkout p90");
+  await canvas(page).press("n");
+  const form = page.getByRole("dialog").filter({ has: page.locator("form") });
+  await form.getByRole("textbox").first().fill("A lock on the orders");
+  await form.locator("form").evaluate((element) => element.requestSubmit());
+  await expect(card(page, "A lock on the orders")).toBeVisible();
+  await expect
+    .poll(async () => (await animated()).filter((one) => one === "card-lands"))
+    .toHaveLength(1);
+  // The others made room for a card that someone moved, and go back when that is undone.
+  await canvas(page).press("Alt+ArrowUp");
+  await canvas(page).press("Alt+ArrowUp");
+  await expect.poll(animated).toContain("glide");
+
+  // A panel that closes slides out, and the board is there at once.
+  await canvas(page).press("Enter");
+  await expect(page.locator(".side-panel")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".side-panel")).toHaveCount(0);
+  await expect.poll(animated).toContain("panel-out");
+  await expect(page.locator(".panel-leaves")).toHaveCount(0);
+});
