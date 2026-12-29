@@ -55,13 +55,19 @@ Served by the binary in `server` or `all` mode, and authenticated with a token p
 
 Shipped with Redthread as a Claude Code plugin, together with the MCP connection. The plugin version matches the server version.
 
+**The address and the token** are asked for once, when the plugin is installed. Claude Code keeps the token in its own safe place. A hook at the start of each session hands both to the scripts of the plugin, `upload.sh` and `download.sh`. The token never goes through the conversation, and no command shows it.
+
 | Skill | Loaded | What it does |
 |---|---|---|
 | `redthread` | First, for anything about Redthread | Everything needed to operate the MCP well, and when to load the others |
+| `analyze-test` | By name, or when someone gives files | Everything, from a folder of files to a finished board and the report, with one question at most |
+| `answer-requests` | By name | Waits for what is asked in the app, and answers it there |
 | `investigate-run` | On demand | What to check first, what counts as proof, when to stop |
 | `compare-campaign` | On demand | The baseline against the other runs, and what changed between them |
 | `fill-script-gaps` | On demand | Read the Groovy scripts and say what they set |
 | `write-report` | On demand | Client or internal report, with the visibility rules and the rules in [report.md](report.md) |
+
+The agent `sceptic` belongs to the plugin too. It tries to disprove each cause before it is suggested, and changes nothing.
 
 **What `redthread` holds**, in at most about 200 lines:
 

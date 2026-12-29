@@ -2,5 +2,20 @@
   "name": "redthread",
   "displayName": "Redthread",
   "version": "0.0.0",
-  "description": "Find out with Redthread why a performance test was slow or failed, and write its report"
+  "description": "Give Redthread the files of a performance test, find out why it was slow or failed, and get the board and the report",
+  "userConfig": {
+    "address": {
+      "type": "string",
+      "title": "Address",
+      "description": "The address of Redthread, such as http://localhost:8080, without a slash at the end",
+      "default": "http://localhost:8080"
+    },
+    "token": {
+      "type": "string",
+      "title": "Token",
+      "description": "From the sessions page in Redthread, under AI agents",
+      "sensitive": true,
+      "required": true
+    }
+  }
 }

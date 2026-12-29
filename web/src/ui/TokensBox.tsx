@@ -104,8 +104,8 @@ function TokenRow({ token, ask }: { token: Session; ask: Ask }) {
   );
 }
 
-/** Where the server answers agents. It is the address that this page came from. */
-const address = () => `${window.location.origin}/mcp`;
+/** Where this server is. Agents are answered below it, at /mcp. */
+const address = () => window.location.origin;
 
 /** What most agents read as their settings. */
 const setup = (token: string) =>
@@ -114,7 +114,7 @@ const setup = (token: string) =>
       mcpServers: {
         redthread: {
           type: "http",
-          url: address(),
+          url: `${address()}/mcp`,
           headers: { Authorization: `Bearer ${token}` },
         },
       },

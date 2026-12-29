@@ -44,24 +44,27 @@ Everyone else is added the same way, with the role `view`, `edit` or `admin`. `d
 
 ## Connect an AI
 
-An AI works with Redthread through its MCP server, as you, and only suggests: you decide on the board. The plugin for Claude Code brings the connection and four skills.
+Claude Code can do a whole test for you: from the files to a board with the causes and a PowerPoint report. It works as you, and never shows anything to a client.
 
-1. On the sessions page, create a token.
-2. Give Claude Code the address and the token, in the shell that starts it:
-
-   ```sh
-   export REDTHREAD_URL=http://localhost:8080
-   export REDTHREAD_TOKEN=<the token>
-   ```
-
-3. In Claude Code, add the plugin from this repo:
+1. In Claude Code, install the plugin from this repo:
 
    ```
    /plugin marketplace add <the folder or address of this repo>
    /plugin install redthread@redthread
    ```
 
-Then ask it for what you want, such as "Put the results in this folder into Redthread and find out why the login fails". The skills are in [skills/](skills/). Another agent connects as described in [mcp.md](docs/mcp.md).
+2. It asks for the address and a token, once. Create the token on the sessions page, under "AI agents". For an agent that should work alone, also switch on "May accept suggestions" there. Without it, everything it finds waits for your yes on the board.
+
+Start Claude Code again after it. To change the address or the token later, use `/plugin configure redthread@redthread`.
+
+| Then type | It |
+|---|---|
+| `/redthread:analyze-test <folder or ZIP>` | Uploads everything, finds the causes, fills the board and saves the report beside the files. It asks one question at most, such as for the limits |
+| `/redthread:answer-requests` | Stays, and answers what you ask on the cards in the app, until you stop it |
+
+Claude Code may ask before it uses a tool of Redthread. To allow them all for good, add this to `permissions.allow` in `~/.claude/settings.json`: `"mcp__plugin_redthread_redthread"`.
+
+Or ask in your own words, such as "Why does the login fail in the last run?". The skills are in [skills/](skills/). Another agent connects as described in [mcp.md](docs/mcp.md).
 
 ## HTTPS
 
