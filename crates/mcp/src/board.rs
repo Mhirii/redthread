@@ -9,6 +9,7 @@ use redthread_core::{
 use redthread_service::{AuthContext, Service, ServiceError};
 use serde_json::{Value, json};
 
+use crate::short::shorten;
 use crate::tools::{Arguments, Result};
 
 /// In one word, what a card is and how far it got.
@@ -94,6 +95,7 @@ pub(crate) async fn get_board(
     arguments: &Arguments<'_>,
 ) -> Result<Value> {
     let id: CampaignId = arguments.id("campaign")?;
+    let full = arguments.full()?;
     let campaign = service.campaign(context, id).await?;
     let page = service.read_board(context, id).await?;
     let board = &page.board;
@@ -106,14 +108,27 @@ pub(crate) async fn get_board(
     });
     let waiting = board.proposals().values();
     let waiting = waiting.filter(|it| it.status == ProposalStatus::Pending);
-    Ok(json!({
+    let mut cards: Vec<&Node> = board.nodes().values().collect();
+    if !full {
+        // What is cut is at the end.
+        cards.sort_by_key(|node| match &node.content.kind {
+            NodeKind::Evidence { .. } => 1,
+            NodeKind::Note => 2,
+            _ => 0,
+        });
+    }
+    let mut answer = json!({
         "campaign": { "id": id, "name": campaign.name },
         "role": page.project.role,
         "position": board.seq(),
         "problems": problems.collect::<Vec<_>>(),
-        "cards": board.nodes().values().map(short).collect::<Vec<_>>(),
+        "cards": cards.into_iter().map(short).collect::<Vec<_>>(),
         "waiting_suggestions": waiting.count(),
-    }))
+    });
+    if !full {
+        shorten(&mut answer, &["cards", "problems"]);
+    }
+    Ok(answer)
 }
 
 fn link(board: &Board, link: &Link, card: NodeId) -> Value {

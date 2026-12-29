@@ -10,7 +10,7 @@ Served by the binary in `server` or `all` mode, and authenticated with a token p
 |---|---|
 | Setup | `list_projects`, `create_project`, `create_campaign`, `create_run`, `set_sla`, `upload_file`, `set_file_settings`, `get_job_status` |
 | Script | `get_script_model`, `list_script_gaps`, `resolve_script_gap` |
-| Data | `describe_run`, `query_run` (read-only SQL), `list_incidents`, `compare_runs` |
+| Data | `describe_run`, `get_metrics`, `query_run` (read-only SQL), `list_incidents`, `compare_runs` |
 | Board | `get_board`, `get_node`, `propose_ops`, `add_note`, `restrict_visibility`, `request_publish`, `list_proposals`, `resolve_proposal` |
 | Conversation | `list_requests`, `claim_request`, `complete_request`, `post_message` |
 | Output | `reconcile`, `get_report_context`, `save_report` |
@@ -18,6 +18,9 @@ Served by the binary in `server` or `all` mode, and authenticated with a token p
 - `list_projects` also gives campaigns and runs, because the other tools need their IDs. A client's answer has no runs, and nothing says that there are any.
 - `get_board` is an overview. `get_node` gives one card with its links, suggestions, discussion and history.
 - `describe_run`, `list_incidents` and `compare_runs` give the stored numbers of the app, short first. With `full`, they give everything.
+  - Without `full`, no answer of these three or of `get_board` is over 40 KB. What would be too long loses the ends of its lists: `left_out` counts what is missing in each, and `hint` says how to get it. `get_board` cuts notes and evidence first.
+  - `describe_run` begins with what the page of the run says at first sight: `verdict` in a sentence, `trust` (whether the numbers can be used, and why not), `load`, `capacity` and `clues`.
+- `get_metrics` gives the curves of a run's files of metrics, read as for its page: file, name, unit, and the first and last time, lowest, average and highest value during the run. With names, up to 10 of them come with at most 300 values each, the highest of each stretch of time. A name or a time that isn't there gives a sentence with what there is.
 - `query_run` runs one `SELECT` on the three Parquet files of one run that the caller sees: `rows`, `needs` and `counts`. They are read right from S3, in pieces.
   - **Reading only.** Anything that writes, creates, copies or sets something is refused, and so is every other table, file, address and function that makes rows, such as `generate_series`. Each refusal is a sentence.
   - **A query on `rows` needs a time window**, given beside the SQL. `rows` then holds only what started in it, both ends included. `counts` and `needs` aren't limited by it.

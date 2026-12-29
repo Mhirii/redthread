@@ -7,7 +7,7 @@ use redthread_core::{
 use redthread_storage::StoredResult;
 use serde::de::DeserializeOwned;
 
-use crate::metrics::has_curves;
+use crate::metrics::{MOST_POINTS, has_curves};
 use crate::{Result, Service, ServiceError};
 
 impl Service {
@@ -102,7 +102,7 @@ impl Service {
         let mut metrics = Vec::new();
         for file in self.store.files(run).await?.into_iter().filter(has_curves) {
             let id = file.id;
-            match self.read_curves(file, window).await {
+            match self.read_curves(file, window, MOST_POINTS).await {
                 Ok(curves) => metrics.extend(curves.into_iter().map(|it| Metric {
                     name: it.name,
                     points: it.points,

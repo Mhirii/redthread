@@ -15,7 +15,7 @@ use redthread_core::{
     FileId, FileKind, PART_SIZE, ReadOutcome, ReadSettings, ReadingState, RunId, ScriptRefusal,
     TimeWindow, Timestamp,
 };
-use redthread_service::{AuthContext, Download, ServiceError};
+use redthread_service::{AuthContext, Download, MOST_POINTS, ServiceError};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ts_rs::TS;
@@ -360,7 +360,10 @@ pub(crate) async fn metrics(
         state.service.run(&context, run).await?;
         return Err(ApiError::BadRequest);
     };
-    let curves = state.service.metrics(&context, run, window).await?;
+    let curves = state
+        .service
+        .metrics(&context, run, None, window, MOST_POINTS)
+        .await?;
     let curves = curves.into_iter().map(|curve| MetricCurve {
         file: curve.file,
         name: curve.name,

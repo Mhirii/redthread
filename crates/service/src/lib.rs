@@ -50,7 +50,7 @@ pub use campaigns::{Campaign, CampaignSla, Run};
 pub use drawings::{DRAWING_COLUMNS, Drawing, Evidence};
 pub use files::{Download, File, Files, RunAnalysis, RunScript};
 pub use live::{BoardChange, BoardEvent, BoardPage, OpenPage};
-pub use metrics::MetricCurve;
+pub use metrics::{MOST_POINTS, MetricCurve, Spread};
 pub use operator::{Operator, OperatorError, WorkerJobs};
 pub use password::{MIN_PASSWORD_LENGTH, WeakPassword};
 pub use projects::Project;
@@ -66,7 +66,7 @@ pub use redthread_report::{Table, Wording, Words as ReportWords};
 pub use redthread_storage::{Left, ObjectError, RequestRow as Request, UnfinishedRun};
 pub use reports::{
     FileRun, Hidden, ReportFile, ReportFormat, StoredReport, StoredSection, StoredSentence,
-    Unexplained,
+    Unexplained, load_generator_decides,
 };
 pub use requests::{ClaimError, Outcome, Work};
 pub use script_gaps::ScriptAnswer;

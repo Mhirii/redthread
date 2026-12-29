@@ -602,9 +602,11 @@ async fn every_tool(hidden: &Hidden, agent: &mut Client) -> Vec<(String, Result<
             "get_node" => [&hidden.public, &hidden.internal, &hidden.private]
                 .map(|card| json!({ "campaign": campaign, "card": card }))
                 .to_vec(),
-            "describe_run" | "list_incidents" | "compare_runs" => [hidden.run.as_str(), shown]
-                .map(|run| json!({ "run": run, "full": true }))
-                .to_vec(),
+            "describe_run" | "list_incidents" | "compare_runs" | "get_metrics" => {
+                [hidden.run.as_str(), shown]
+                    .map(|run| json!({ "run": run, "full": true }))
+                    .to_vec()
+            }
             "get_script_model" | "list_script_gaps" | "resolve_script_gap" => [
                 hidden.run.as_str(),
                 shown,
@@ -717,6 +719,7 @@ async fn every_tool_keeps_what_is_hidden(_: PgPoolOptions, database: PgConnectOp
                 "describe_run",
                 "list_incidents",
                 "compare_runs",
+                "get_metrics",
                 "query_run",
             ];
             if of_run.iter().any(|tool| name.starts_with(tool)) {

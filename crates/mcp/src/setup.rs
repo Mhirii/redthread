@@ -678,6 +678,9 @@ async fn get_job_status(
         let is_guessed = match &file.outcome {
             Some(ReadOutcome::Jtl(report)) => report.zone_guessed,
             Some(ReadOutcome::Log(report)) => report.zone_guessed,
+            Some(ReadOutcome::Metrics(report)) => {
+                report.without_zone && file.settings.timezone.is_none()
+            }
             _ => false,
         };
         if is_guessed {

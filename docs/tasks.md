@@ -32,6 +32,7 @@ Login first, so nothing is ever built without it. Then the parser, then a check 
 | 16 | Screenshots as evidence ([plan](plans/14-to-16-more-evidence.md), part 3) | P2 | 9 | done |
 | After 14 and 15 | What a run says without anyone asking: clues on the run page, and hypotheses without an AI ([plan](plans/analysis-ideas.md)) | P2 | 14, 15 | in progress |
 | After 16 | Files that describe themselves, and a search that finds them ([plan](plans/files-that-describe-themselves.md)) | P2 | 14, 15, 16 | in progress |
+| After 20 | The AI does the whole job through MCP: it sees everything, does everything, and knows what matters ([plan](plans/ai-does-the-work.md)) | P1 | 11, 20 | in progress |
 | 17 | Zip export and history mode | P2 | 9, 12 | to do |
 | 18 | JMeter and OctoPerf calculation methods | P3 | 10 | to do |
 | 19 | Tempo, Grafana and Dynatrace imports | P3 | 15 | to do |
