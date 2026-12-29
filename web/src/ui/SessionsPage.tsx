@@ -24,6 +24,7 @@ type Props = {
   below?: ReactNode;
 };
 
+/** How Redthread looks for this person, and everything that is logged in as them. */
 export function SessionsPage({ onLoggedOut, bar, below }: Props) {
   const queries = useQueryClient();
   const sessions = useQuery(sessionsQuery);
@@ -41,12 +42,9 @@ export function SessionsPage({ onLoggedOut, bar, below }: Props) {
   return (
     <>
       {bar}
-      <main className="mx-auto flex max-w-200 flex-col gap-6 p-6 pb-20">
-        <header className="on-board flex items-start justify-between gap-4">
-          <div>
-            <PageTitle tab={words.tab}>{words.title}</PageTitle>
-            <p className="mt-1 text-on-board-muted">{words.intro}</p>
-          </div>
+      <main className="mx-auto flex max-w-300 flex-col gap-6 p-6 pb-20">
+        <header className="on-board flex items-end justify-between gap-4">
+          <PageTitle tab={words.tab}>{words.title}</PageTitle>
           <Button
             working={logOut.isPending}
             onClick={() => {
@@ -59,60 +57,67 @@ export function SessionsPage({ onLoggedOut, bar, below }: Props) {
         <ErrorNotice error={logOut.error} />
         {dialog}
 
-        <section
-          ref={list}
-          aria-label={words.list}
-          tabIndex={-1}
-          className={`flex flex-col gap-4 ${boxLook}`}
-        >
-          {sessions.data ? (
-            <SessionsList sessions={sessions.data.filter(({ kind }) => kind === "browser")} />
-          ) : null}
-          {sessions.isPending ? <Loading words={words.loading} /> : null}
-          <ErrorNotice
-            error={sessions.error}
-            actions={
-              <Button
-                size="s"
-                onClick={() => {
-                  // The button goes away while it loads.
-                  list.current?.focus();
-                  void sessions.refetch();
-                }}
-              >
-                {words.retry}
-              </Button>
-            }
-          />
-          <ErrorNotice error={revokeOthers.error} />
-          <div>
-            <Button
-              working={revokeOthers.isPending}
-              onClick={(event) => {
-                ask(
-                  event.currentTarget,
-                  {
-                    title: words.othersTitle,
-                    consequence: words.othersConsequence,
-                    keep: words.othersKeep,
-                    confirm: words.othersConfirm,
-                  },
-                  () => {
-                    revokeOthers.mutate();
-                  },
-                );
-              }}
+        <div className="grid items-start gap-6 lg:grid-cols-2">
+          <ThemeBox />
+          <div className="flex min-w-0 flex-col gap-6">
+            <section
+              ref={list}
+              aria-labelledby="logins"
+              tabIndex={-1}
+              className={`flex flex-col gap-4 ${boxLook}`}
             >
-              {words.logOutOthers}
-            </Button>
-          </div>
-        </section>
+              <h2 id="logins" className="title text-xl">
+                {words.list}
+              </h2>
+              {sessions.data ? (
+                <SessionsList sessions={sessions.data.filter(({ kind }) => kind === "browser")} />
+              ) : null}
+              {sessions.isPending ? <Loading words={words.loading} /> : null}
+              <ErrorNotice
+                error={sessions.error}
+                actions={
+                  <Button
+                    size="s"
+                    onClick={() => {
+                      // The button goes away while it loads.
+                      list.current?.focus();
+                      void sessions.refetch();
+                    }}
+                  >
+                    {words.retry}
+                  </Button>
+                }
+              />
+              <ErrorNotice error={revokeOthers.error} />
+              <div>
+                <Button
+                  working={revokeOthers.isPending}
+                  onClick={(event) => {
+                    ask(
+                      event.currentTarget,
+                      {
+                        title: words.othersTitle,
+                        consequence: words.othersConsequence,
+                        keep: words.othersKeep,
+                        confirm: words.othersConfirm,
+                      },
+                      () => {
+                        revokeOthers.mutate();
+                      },
+                    );
+                  }}
+                >
+                  {words.logOutOthers}
+                </Button>
+              </div>
+            </section>
 
-        <ThemeBox />
-        <ChangePasswordForm />
-        {sessions.data ? (
-          <TokensBox tokens={sessions.data.filter(({ kind }) => kind === "token")} />
-        ) : null}
+            {sessions.data ? (
+              <TokensBox tokens={sessions.data.filter(({ kind }) => kind === "token")} />
+            ) : null}
+            <ChangePasswordForm />
+          </div>
+        </div>
         {below}
       </main>
     </>

@@ -71,6 +71,10 @@ test("sessions are managed with the keyboard alone", async ({ page, email, elsew
   await page.keyboard.press("Tab");
   await expect(button(page, text.sessions.logOut)).toBeFocused();
   await page.keyboard.press("Tab");
+  await expect(button(page, text.theme.names.casebook)).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(button(page, text.motion.names.system)).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(revokeButtons(page)).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(dialog.getByRole("button", { name: text.sessions.revokeKeep })).toBeFocused();
@@ -83,10 +87,11 @@ test("sessions are managed with the keyboard alone", async ({ page, email, elsew
   await page.keyboard.press("Tab");
   await expect(button(page, text.sessions.logOutOthers)).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(button(page, text.theme.names.casebook)).toBeFocused();
+  await expect(button(page, text.tokens.new)).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(button(page, text.motion.names.system)).toBeFocused();
-  await page.keyboard.press("Tab");
+  await expect(button(page, text.password.submit)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel(text.password.current, { exact: true })).toBeFocused();
   await page.keyboard.type(password);
   await page.keyboard.press("Tab");
   await expect(button(page, text.fields.showPassword).first()).toBeFocused();
@@ -94,6 +99,7 @@ test("sessions are managed with the keyboard alone", async ({ page, email, elsew
   await page.keyboard.type("a different long password");
   await page.keyboard.press("Enter");
   await expect(page.getByText(text.password.done)).toBeVisible();
+  await expect(button(page, text.password.submit)).toBeFocused();
 });
 
 test("everything is logged out with the keyboard alone", async ({ page, email, elsewhere }) => {
@@ -102,7 +108,7 @@ test("everything is logged out with the keyboard alone", async ({ page, email, e
   await expect(revokeButtons(page)).toHaveCount(1);
   const others = button(page, text.sessions.logOutOthers);
 
-  for (let presses = 0; presses < 3; presses += 1) {
+  for (let presses = 0; presses < 5; presses += 1) {
     // oxlint-disable-next-line no-await-in-loop -- keys are pressed one after another
     await page.keyboard.press("Tab");
   }
@@ -117,7 +123,10 @@ test("everything is logged out with the keyboard alone", async ({ page, email, e
   await expect(others).toBeFocused();
   expect(await other.refresh()).toBe(401);
 
-  await page.keyboard.press("Shift+Tab");
+  for (let presses = 0; presses < 3; presses += 1) {
+    // oxlint-disable-next-line no-await-in-loop -- the same
+    await page.keyboard.press("Shift+Tab");
+  }
   await expect(button(page, text.sessions.logOut)).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(heading(page, text.login.title)).toBeFocused();
@@ -273,6 +282,8 @@ test("the password is changed", async ({ page, email, elsewhere }) => {
   const current = page.getByLabel(text.password.current, { exact: true });
   const next = page.getByLabel(text.password.new, { exact: true });
 
+  await button(page, text.password.submit).click();
+  await expect(current).toBeFocused();
   await current.fill("not the password");
   await next.fill(replacement);
   await button(page, text.password.submit).click();
@@ -290,7 +301,7 @@ test("the password is changed", async ({ page, email, elsewhere }) => {
   await next.fill(replacement);
   await button(page, text.password.submit).click();
   await expect(page.getByText(text.password.done)).toBeVisible();
-  await expect(current).toHaveValue("");
+  await expect(current).toHaveCount(0);
   await expect(revoked(page)).toHaveCount(1);
   expect(await other.refresh()).toBe(401);
 
@@ -337,6 +348,7 @@ test("a toast doesn't cover the field someone types in, in a small window", asyn
   await elsewhere();
   await logInToSessions(page, email);
   await page.setViewportSize({ width: 900, height: 420 });
+  await button(page, text.password.submit).click();
   const field = page.getByLabel(text.password.new, { exact: true });
   await revokeButtons(page).click();
   await dialogOf(page).getByRole("button", { name: text.sessions.revoke, exact: true }).click();
@@ -349,4 +361,21 @@ test("a toast doesn't cover the field someone types in, in a small window", asyn
     const [covers, covered] = await Promise.all([toast.boundingBox(), field.boundingBox()]);
     expect(covered.y + covered.height).toBeLessThan(covers.y);
   }).toPass({ timeout: 1000 });
+});
+
+test("everything about a person fits one screen", async ({ page, email, elsewhere }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await elsewhere();
+  await logInToSessions(page, email);
+  await button(page, text.tokens.new).click();
+  await page.getByLabel(text.tokens.name, { exact: true }).fill("Agent on my computer");
+  await button(page, text.tokens.create).click();
+  await button(page, text.tokens.done).click();
+  await expect(revokeButtons(page)).toHaveCount(2);
+  await expectAccessible(page);
+  await page.evaluate(() => {
+    scrollTo(0, 0);
+  });
+  const last = await button(page, text.password.submit).boundingBox();
+  expect(last.y + last.height).toBeLessThan(900);
 });

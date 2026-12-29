@@ -147,16 +147,25 @@ Pending proposals stay proposals in the data. The board only draws them as dashe
 - Every answer cites its files. If it can't know, it says what it would need.
 - Without an AI everything works. Questions wait in line, and the tray says so.
 
+### Projects
+
+- Everybody starts here. Projects are boxes, two beside each other, with their campaigns as links, so a campaign is one click away. New ones are made in a dialog.
+- The name of a project opens its page, for renaming and deleting.
+
 ### Campaign
 
 - One table: a column for each run and a row for each user action with its p90, so that it shows which run broke what and whether the fix helped. The newest six runs with files have a column as soon as they have numbers. All others are listed below, each with what it waits for or why it has none.
 - What breaks a limit is filled, bold and has an icon. The numbers are the ones on the page of the run. It never says which run is better, because the load differs.
 - Without a run, the page is the place to drop files. They make the first run and open it.
 
+### You
+
+- Two columns: the look and the movement on the left, and on the right where this person is logged in, their AI agents and the password. It fits one screen.
+
 ### New run
 
 - One page: drop everything at once. Each file shows its progress and what was read from it, and the results appear as soon as they can.
-- Broken or unknown files explain themselves and offer to leave them out or use them anyway.
+- Broken or unknown files stand on top, explain themselves and offer to leave them out or use them anyway.
 - Phases are guessed and can be dragged. SLAs come from the campaign. Everything guessed is listed with a way to change it, and nothing has to be answered.
 - "Put it on the board" doesn't change existing conclusions. That is what Reconcile is for.
 

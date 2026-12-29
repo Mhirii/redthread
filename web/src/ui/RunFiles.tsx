@@ -27,9 +27,15 @@ export function useNotTaken(run: string) {
   return useUploads((state) => state.notTaken).filter((one) => one.run === run);
 }
 
+/** It counts for nothing until a person says what to do with it. */
+const needsSomeone = ({ state, left_out }: RunFile) =>
+  !left_out && (state === "refused" || state === "failed");
+
 export function RunFiles({ run, files }: { run: string; files: readonly RunFile[] }) {
   const add = useAddFiles(run, files);
   const notTaken = useNotTaken(run);
+  // Among many files, nobody would look for it further down.
+  const inOrder = files.toSorted((a, b) => Number(needsSomeone(b)) - Number(needsSomeone(a)));
   return (
     <section
       aria-labelledby="files"
@@ -39,7 +45,7 @@ export function RunFiles({ run, files }: { run: string; files: readonly RunFile[
         {words.title}
       </h2>
       <List label={words.title}>
-        {files.map((file) => (
+        {inOrder.map((file) => (
           <RunFileRow key={file.id} file={file} files={files} />
         ))}
         {notTaken.map((one) => (

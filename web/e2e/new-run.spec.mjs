@@ -195,6 +195,13 @@ test("files that can't be used say why, and what to do", async ({ page, email })
   await expect(page.getByText("The times in clear.jtl are in Europe/Zurich")).toBeVisible({
     timeout: 20_000,
   });
+  // The only one that still needs a person is on top.
+  await expect(
+    page
+      .getByRole("listitem")
+      .filter({ hasText: /\.(jtl|jmx)/u })
+      .first(),
+  ).toContainText("notes.jmx");
 });
 
 test("an upload that stopped goes on with what is missing", async ({ page, email }) => {

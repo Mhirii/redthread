@@ -1,6 +1,6 @@
 # Layouts and movement
 
-Status: approved. Parts 1, 3, 5, 7 and 8 are done.
+Status: approved. Parts 1, 3, 5, 7, 8, 9, 10 and 11 are done.
 
 ## Goal
 Each page answers first what somebody came to find out, and the board moves the way the prototype promised. Each part is the smallest version that works, 2 hours at most from the first line of code to the merge. Ahmed chooses afterwards where to put more effort.
@@ -217,12 +217,12 @@ Files that both lanes touch: `en.json` (a block for each part) and `docs/fronten
 **Tests.** The browser tests of projects and banishing, adapted to the dialog. **Files.** `ui/{ProjectsPage,ProjectPage,NamedRow}.tsx`.
 
 ## Part 11: new run and "You"
-**Scope.** A new run opens at the top; today it is scrolled down by 200 px. While it is empty, it only shows the place to drop files and what each file is for. "You" has two columns: look and movement on the left, logins, AI agents and password on the right. **Out of scope.** The upload, a page that keeps its shape while files are read, the login page.
+**Scope.** A new run opens at the top; today it is scrolled down by 200 px. While it is empty, the place to drop files comes first, with what each file is for. The limits and the name stay below it, because they can be set while large files are uploaded. "You" has two columns: look and movement on the left, logins, AI agents and password on the right. **Out of scope.** The upload, a page that keeps its shape while files are read, the login page.
 
 **Acceptance criteria**
-- [ ] A new run opens with its title visible.
-- [ ] A file that needs a decision says so on top, with its buttons.
-- [ ] "You" fits at 1440 × 900 with two sessions and one token.
+- [x] A new run opens with its title visible.
+- [x] A file that needs a decision says so on top, with its buttons.
+- [x] "You" fits at 1440 × 900 with two sessions and one token.
 
 **Tests.** The browser tests of a new run and of the sessions. **Files.** `ui/{RunPage,RunFiles,SessionsPage,ThemeBox}.tsx`.
 

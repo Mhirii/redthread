@@ -24,6 +24,7 @@ async function openProject(page, email, role) {
   manage(["workspace", "create", workspace]);
   manage(["user", "set-role", email, workspace, role]);
   await logIn(page, email);
+  await button(page, text.projects.new).press("Enter");
   await page.getByLabel(text.projects.name, { exact: true }).fill(NAME);
   await page.keyboard.press("Enter");
   await expect(heading(page, NAME)).toBeFocused();

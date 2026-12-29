@@ -16,7 +16,7 @@ type Props = {
   rename?: ((name: string) => Promise<unknown>) | undefined;
 };
 
-/** A project or a campaign in its list. Its name is changed in place. */
+/** A campaign in its list. Its name is changed in place. */
 export function NamedRow({ name, title, detail, rename }: Props) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLSpanElement>(null);

@@ -9,6 +9,7 @@ function Projects() {
   return (
     <ProjectsPage
       onCreated={(project) => void navigate({ to: "/projects/$project", params: { project } })}
+      onCampaign={(campaign) => void navigate({ to: "/campaigns/$campaign", params: { campaign } })}
     />
   );
 }

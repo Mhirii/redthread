@@ -30,6 +30,15 @@ async function nameIt(page, label, name) {
   await page.keyboard.press("Enter");
 }
 
+/** Makes a project on the page of all projects, without the mouse. */
+async function newProject(page, name) {
+  await button(page, text.projects.new).focus();
+  await page.keyboard.press("Enter");
+  await expect(field(page, text.projects.name)).toBeFocused();
+  await page.keyboard.type(name);
+  await page.keyboard.press("Enter");
+}
+
 test("a project, a campaign and a run are made with the keyboard alone", async ({
   page,
   email,
@@ -38,8 +47,12 @@ test("a project, a campaign and a run are made with the keyboard alone", async (
   await logIn(page, email);
   await expect(page.getByText(text.projects.empty)).toBeVisible();
   await expectAccessible(page);
+  await button(page, text.projects.new).press("Enter");
+  await expectAccessible(page);
+  await page.keyboard.press("Escape");
+  await expect(button(page, text.projects.new)).toBeFocused();
 
-  await nameIt(page, text.projects.name, "Webshop");
+  await newProject(page, "Webshop");
   await expect(heading(page, "Webshop")).toBeFocused();
   await expect(page).toHaveTitle(text.campaigns.tab.replace("{name}", "Webshop"));
   await expect(page.getByText(text.campaigns.empty)).toBeVisible();
@@ -80,27 +93,40 @@ test("a project, a campaign and a run are made with the keyboard alone", async (
 
   await link(page, "Webshop").press("Enter");
   await link(page, text.bar.home).press("Enter");
-  await expect(page.getByText(/^1 campaign\. Last run on /)).toBeVisible();
+  await expect(page.getByText(/^Last run on /)).toBeVisible();
+  await expect(link(page, "Checkout Q3")).toBeVisible();
   await expectAccessible(page);
+
+  // The next one is made right here.
+  const more = button(page, text.campaigns.newIn.replace("{name}", "Webshop"));
+  await more.press("Enter");
+  await expect(field(page, text.campaigns.name)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(more).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(field(page, text.campaigns.name)).toBeFocused();
+  await page.keyboard.type("Checkout Q4");
+  await page.keyboard.press("Enter");
+  await expect(heading(page, "Checkout Q4")).toBeFocused();
 });
 
-test("a name is changed in its row, and a taken one says so", async ({ page, email }) => {
+test("a name is changed, and a taken one says so", async ({ page, email }) => {
   workspaceFor(email, "edit");
   await logIn(page, email);
   for (const name of ["Webshop", "Back office"]) {
     // oxlint-disable-next-line no-await-in-loop -- one after the other, as a person would
-    await nameIt(page, text.projects.name, name);
+    await newProject(page, name);
     // oxlint-disable-next-line no-await-in-loop -- one after the other, as a person would
     await expect(heading(page, name)).toBeVisible();
     // oxlint-disable-next-line no-await-in-loop -- one after the other, as a person would
     await link(page, text.bar.home).click();
   }
-  await field(page, text.projects.name).fill("Webshop");
-  await button(page, text.projects.create).click();
+  await newProject(page, "Webshop");
   await expect(page.getByRole("alert")).toHaveText(text.errors.name_taken);
   await expect(field(page, text.projects.name)).toBeFocused();
   await expectAccessible(page);
   await page.reload();
+  await link(page, "Back office").press("Enter");
 
   const rename = button(page, text.names.renameWhat.replace("{name}", "Back office"));
   await rename.focus();
@@ -117,15 +143,26 @@ test("a name is changed in its row, and a taken one says so", async ({ page, ema
 
   await page.keyboard.type("Warehouse");
   await page.keyboard.press("Enter");
-  await expect(link(page, "Warehouse")).toBeVisible();
-  await expect(link(page, "Back office")).toBeHidden();
+  await expect(heading(page, "Warehouse")).toBeVisible();
   await expect(button(page, text.names.renameWhat.replace("{name}", "Warehouse"))).toBeFocused();
+
+  await nameIt(page, text.campaigns.name, "Checkout Q3");
+  await expect(heading(page, "Checkout Q3")).toBeFocused();
+  await link(page, "Warehouse").press("Enter");
+  const row = button(page, text.names.renameWhat.replace("{name}", "Checkout Q3"));
+  await row.press("Enter");
+  await expect(field(page, text.names.newName)).toBeFocused();
+  await page.keyboard.type("Checkout Q4");
+  await page.keyboard.press("Enter");
+  await expect(link(page, "Checkout Q4")).toBeVisible();
+  await expect(link(page, "Checkout Q3")).toBeHidden();
+  await expect(button(page, text.names.renameWhat.replace("{name}", "Checkout Q4"))).toBeFocused();
 });
 
 test("a viewer sees names and can change nothing", async ({ page, email }) => {
   const workspace = workspaceFor(email, "edit");
   await logIn(page, email);
-  await nameIt(page, text.projects.name, "Webshop");
+  await newProject(page, "Webshop");
   await nameIt(page, text.campaigns.name, "Checkout Q3");
   await button(page, text.runs.new).click();
   await expect(heading(page, "Run 1")).toBeVisible();
@@ -136,7 +173,7 @@ test("a viewer sees names and can change nothing", async ({ page, email }) => {
   manage(["user", "set-role", email, workspace, "view"]);
 
   await page.goto("/projects");
-  await expect(page.getByText("1 campaign.", { exact: true })).toBeVisible();
+  await expect(link(page, "Checkout Q3")).toBeVisible();
   await expect(page.getByRole("textbox")).toHaveCount(0);
   await expect(page.getByRole("button")).toHaveCount(0);
   await expectAccessible(page);
@@ -162,13 +199,14 @@ test("someone without any role is told so", async ({ page, email }) => {
 test("a project is made in the workspace that was chosen", async ({ page, email }) => {
   const [one, other] = [workspaceFor(email, "edit"), workspaceFor(email, "admin")];
   await logIn(page, email);
+  await button(page, text.projects.new).click();
   await field(page, text.projects.name).fill("Webshop");
   const names = page.getByRole("group", { name: text.projects.workspace });
   await names.getByRole("button", { name: other }).click();
   await button(page, text.projects.create).click();
   await expect(heading(page, "Webshop")).toBeVisible();
   await link(page, text.bar.home).click();
-  await expect(page.getByText(`0 campaigns. In ${other}.`, { exact: true })).toBeVisible();
+  await expect(page.getByText(`In ${other}.`, { exact: true })).toBeVisible();
   await expect(page.getByText(`In ${one}.`)).toHaveCount(0);
 });
 
@@ -182,7 +220,7 @@ test("what is typed survives a break in the network, and a colleague's change", 
 }) => {
   workspaceFor(email, "edit");
   await logIn(page, email);
-  await nameIt(page, text.projects.name, "Webshop");
+  await newProject(page, "Webshop");
   await expect(heading(page, "Webshop")).toBeVisible();
   await field(page, text.campaigns.name).fill("Checkout");
   const failed = page.waitForEvent("requestfailed");
@@ -211,7 +249,7 @@ test("what is typed survives a break in the network, and a colleague's change", 
 test("a page that couldn't load comes back with one press", async ({ page, email }) => {
   workspaceFor(email, "edit");
   await logIn(page, email);
-  await nameIt(page, text.projects.name, "Webshop");
+  await newProject(page, "Webshop");
   await expect(heading(page, "Webshop")).toBeVisible();
   await page.route("**/api/projects/**", (route) => route.abort());
   await page.reload();
@@ -230,7 +268,7 @@ test("a long word in a name fits a small window", async ({ page, email }) => {
   await logIn(page, email);
   const fits = async () =>
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-  await nameIt(page, text.projects.name, word);
+  await newProject(page, word);
   await expect(heading(page, word)).toBeVisible();
   await fits();
   await nameIt(page, text.campaigns.name, word);

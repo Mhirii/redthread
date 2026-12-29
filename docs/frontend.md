@@ -28,7 +28,7 @@ Each person picks one of three themes. It is saved per user, and Casebook is the
 
 - All three are built. A light version comes later.
 - Detective's cards stand straight. The design tilts them a little, but that blurs their text while zooming and moves the pins off the edge.
-- **The picker is on the sessions page.** The server keeps the choice, so it is the same on every computer, and `GET /api/me` says it after the login. The browser remembers the last one, so the loading and login pages have it too.
+- **The picker is on the page "You" (`/sessions`).** The server keeps the choice, so it is the same on every computer, and `GET /api/me` says it after the login. The browser remembers the last one, so the loading and login pages have it too.
 - **The detective idea lives on the board.** Other pages only take its typefaces and colours.
 - **One set of components, with tokens per theme.** A component never asks which theme is on. Only cards, evidence files and the thread have rules per theme. The PixiJS canvas and the charts read the same tokens.
 - No colour, size, corner, shadow, duration or typeface is written directly in a component. [theme.css](../web/src/theme/theme.css) holds the tokens and the values of each theme.

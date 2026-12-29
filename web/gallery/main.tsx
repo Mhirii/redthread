@@ -23,6 +23,7 @@ import { IconButton } from "../src/ui/IconButton";
 import { List, ListRow } from "../src/ui/List";
 import { Loading } from "../src/ui/Loading";
 import { NamedRow } from "../src/ui/NamedRow";
+import { NameDialog } from "../src/ui/NameDialog";
 import { NameForm } from "../src/ui/NameForm";
 import { Notice } from "../src/ui/Notice";
 import { Password } from "../src/ui/Password";
@@ -121,9 +122,10 @@ function Dialogs() {
   );
 }
 
-/** Projects and campaigns in their list, and the form for a new one. */
+/** Campaigns in their list, and the form and the dialog for a new one. */
 function Names() {
   const [name, setName] = useState("Checkout Q3");
+  const [isAsking, setIsAsking] = useState(false);
   return (
     <>
       <RouterContextProvider router={router}>
@@ -155,6 +157,26 @@ function Names() {
         error={new ApiFailure("name_taken")}
         onName={() => {}}
       />
+      <Row>
+        <Button
+          onClick={() => {
+            setIsAsking(true);
+          }}
+        >
+          New project
+        </Button>
+      </Row>
+      {isAsking ? (
+        <NameDialog
+          title="New project"
+          label="Name of the project"
+          submit="Create the project"
+          onName={async () => Promise.reject(new ApiFailure("name_taken"))}
+          onClose={() => {
+            setIsAsking(false);
+          }}
+        />
+      ) : null}
     </>
   );
 }

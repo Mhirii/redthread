@@ -97,8 +97,7 @@
   "sessions": {
     "tab": "You – Redthread",
     "title": "You",
-    "list": "Sessions",
-    "intro": "Everywhere your account is logged in.",
+    "list": "Where you are logged in",
     "loading": "Loading sessions…",
     "retry": "Try again",
     "detail": "{kind}. Last used {lastUsed}, logged in {created}.",
@@ -174,7 +173,8 @@
     "renameWhat": "Rename {name}",
     "save": "Save the name",
     "keep": "Keep the old one",
-    "renamed": "Renamed"
+    "renamed": "Renamed",
+    "cancel": "Cancel"
   },
   "projects": {
     "tab": "Projects – Redthread",
@@ -259,6 +259,7 @@
     "empty": "No campaigns yet. A campaign holds the runs that belong together, such as all tests before one release.",
     "nothingYet": "No campaigns yet.",
     "new": "New campaign",
+    "newIn": "New campaign in {name}",
     "name": "Name of the campaign",
     "create": "Create the campaign"
   },
@@ -1653,7 +1654,8 @@
     "leave": "Leave it like this"
   },
   "password": {
-    "title": "Change password",
+    "title": "Password",
+    "cancel": "Keep the old one",
     "current": "Current password",
     "new": "New password",
     "hint": "At least 12 characters.",
