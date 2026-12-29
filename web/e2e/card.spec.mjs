@@ -258,3 +258,38 @@ test("a card out of sight comes back before its files fan out", async ({ page })
   await expect(fan(page)).toHaveCount(0);
   await expect(canvas(page)).toBeFocused();
 });
+
+test("a long text shows three lines until someone writes in it, and the buttons stay in sight", async ({
+  page,
+}) => {
+  await openByKey(page, "Missing index on orders");
+  const panelOf = inside(page);
+  const body = panelOf.getByRole("textbox", { name: panel.text });
+  const more = panelOf.getByRole("button", { name: panel.showAll, exact: true });
+  await expect(more).toHaveCount(0);
+  const long = `${"Each checkout scans every row and holds its connection. ".repeat(11)}The end.`;
+  await body.fill(long);
+  await panelOf.getByRole("tab").first().click();
+  const less = panelOf.getByRole("button", { name: panel.showLess, exact: true });
+  await less.click();
+  await expect(more).toBeVisible();
+  const high = () => panelOf.locator(".panel-text").evaluate((element) => element.offsetHeight);
+  expect(await high()).toBeLessThan(100);
+  await expect(press(page, panel.recheck)).toBeInViewport({ ratio: 1 });
+  await expect(panelOf.locator(".file").first()).toBeInViewport({ ratio: 1 });
+  await expectAccessible(page);
+  await more.click();
+  expect(await high()).toBeGreaterThan(150);
+  await less.click();
+  await body.focus();
+  expect(await high()).toBeGreaterThan(150);
+
+  // The cards that it is tied to are in sight beside it.
+  const right = await panelOf.evaluate((element) => element.getBoundingClientRect().left);
+  for (const name of ["Connection pool exhausted", "Add the index"]) {
+    // oxlint-disable-next-line no-await-in-loop -- one card after the other
+    const box = await card(page, name).boundingBox();
+    expect(box?.x).toBeGreaterThanOrEqual(0);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(right);
+  }
+});

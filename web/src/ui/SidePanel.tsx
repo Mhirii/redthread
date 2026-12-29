@@ -31,6 +31,8 @@ function slideOut(panel: HTMLElement) {
   const { left, top, width, height } = panel.getBoundingClientRect();
   const picture = panel.cloneNode(true);
   if (!(picture instanceof HTMLElement)) return;
+  // A copy starts at the top.
+  const scrolled = [...panel.querySelectorAll("*")].map(({ scrollTop }) => scrollTop);
   queueMicrotask(() => {
     // Another one has taken its place.
     if (panel.isConnected || document.querySelector(".side-panel")) return;
@@ -44,6 +46,10 @@ function slideOut(panel: HTMLElement) {
       picture.remove();
     });
     document.body.append(picture);
+    for (const [index, element] of [...picture.querySelectorAll("*")].entries()) {
+      const far = scrolled[index] ?? 0;
+      if (far > 0) element.scrollTop = far;
+    }
   });
 }
 

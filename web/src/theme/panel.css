@@ -19,6 +19,15 @@
     }
   }
 
+  .panel-text {
+    max-height: 3lh;
+    overflow: hidden;
+  }
+  .panel-text[data-open] {
+    max-height: 8lh;
+    overflow-y: auto;
+  }
+
   /* A picture of the one that was closed. */
   .panel-leaves {
     position: fixed;

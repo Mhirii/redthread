@@ -1,11 +1,12 @@
 /* The opened card, beside the board. */
-import { type FormEvent, useEffect, useEffectEvent, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import type { CampaignBoard, CurveChoice } from "../api/board";
 import type { Op } from "../generated/board/Op";
 import type { Verdict } from "../generated/board/Verdict";
 import { type Opened, useBoardState } from "../state/board";
 import { fill, text } from "../text/en";
+import { LINES_FIRST } from "../theme/sizes";
 import { Button } from "../ui/Button";
 import { useConfirm } from "../ui/Confirm";
 import { Icon } from "../ui/Icon";
@@ -52,7 +53,7 @@ function RuleOut({ onSave, onCancel }: { onSave: (reason: string) => void; onCan
     }
   };
   return (
-    <form ref={form} onSubmit={onSubmit} className="mt-3 grid gap-2">
+    <form ref={form} onSubmit={onSubmit} className="grid basis-full gap-2">
       <TextField
         label={words.reason.label}
         hint={words.reason.hint}
@@ -74,6 +75,56 @@ function RuleOut({ onSave, onCancel }: { onSave: (reason: string) => void; onCan
         </Button>
       </div>
     </form>
+  );
+}
+
+/** Three lines of it, until someone asks for more or writes in it. */
+function LongText({ text: written, children }: { text: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const [isLong, setIsLong] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = box.current;
+    if (!element) return undefined;
+    const measure = () => {
+      const line = Number.parseFloat(getComputedStyle(element).lineHeight);
+      setIsLong(element.scrollHeight > LINES_FIRST * line + 1);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- another text can be longer
+  }, [written]);
+  return (
+    <>
+      <div
+        ref={box}
+        data-open={open || undefined}
+        onFocus={() => {
+          setOpen(true);
+        }}
+        className="panel-text mt-1 -mx-1.5 px-1.5 text-lg text-ink-muted"
+      >
+        {children}
+      </div>
+      {isLong ? (
+        <Button
+          size="s"
+          look="quiet"
+          aria-expanded={open}
+          onClick={() => {
+            // Nobody could scroll it back once it is closed.
+            if (open) box.current?.scrollTo(0, 0);
+            setOpen(!open);
+          }}
+        >
+          {open ? words.showLess : words.showAll}
+        </Button>
+      ) : null}
+    </>
   );
 }
 
@@ -110,9 +161,10 @@ function Decisions({ detail, onDecide, onCause }: DecisionsProps) {
   }
   const isCause = kind === "root_cause";
   return (
-    <div ref={buttons} className="mt-3 flex flex-wrap gap-2">
+    <div ref={buttons} className="contents">
       {decision === "decided" ? (
         <Button
+          look="quiet"
           data-decision=""
           onClick={() => {
             onDecide({ type: "open" });
@@ -435,9 +487,14 @@ export function CardPanel({
         <div className="pb-3">
           <div className="title mt-1 text-2xl">
             {detail.amount ? (
-              <div className="flex flex-wrap items-baseline gap-x-3">
-                <p className="text-3xl">{detail.amount}</p>
-                {detail.without ? <Without>{detail.without}</Without> : null}
+              <div className="flex flex-wrap items-center gap-x-3">
+                <p data-kind-colour={kind} className="kind-ink text-4xl">
+                  {detail.amount}
+                </p>
+                <div>
+                  {detail.bars?.limit ? <Without>{detail.bars.limit}</Without> : null}
+                  {detail.without ? <Without>{detail.without}</Without> : null}
+                </div>
               </div>
             ) : null}
             {fixed ? (
@@ -454,7 +511,7 @@ export function CardPanel({
               />
             )}
           </div>
-          <div className="mt-1 -mx-1.5 max-h-50 overflow-y-auto px-1.5 text-lg text-ink-muted">
+          <LongText text={body}>
             {fixed ? (
               <p className="wrap-anywhere">{body}</p>
             ) : (
@@ -469,7 +526,7 @@ export function CardPanel({
                 onDone={focusFirst}
               />
             )}
-          </div>
+          </LongText>
           <Unseen detail={detail} asked={askedForClient} onCheck={parts.change ? check : null} />
           {detail.checkAgain === null ? null : (
             <div className="mt-3">
@@ -512,18 +569,6 @@ export function CardPanel({
               </Notice>
             </div>
           ) : null}
-          {proposal && parts.change ? (
-            <Suggested
-              stale={detail.stale}
-              onDecide={(accepted) => {
-                pressed.current = true;
-                onDecide(proposal, accepted);
-              }}
-            />
-          ) : null}
-          {parts.change ? (
-            <Decisions detail={detail} onDecide={decide} onCause={makeCause} />
-          ) : null}
           {kind === "open_question" && !fixed ? (
             <Answer
               answer={detail.answer}
@@ -532,21 +577,35 @@ export function CardPanel({
               }}
             />
           ) : null}
-          {suggested || kind === "note" || !parts.ai ? null : (
-            <AskTheAi
-              job={recheck}
-              onRecheck={() => {
-                void askAi(
-                  { kind: "reverify", prompt: "", card: id },
-                  connected ? aiWords.rechecking : aiWords.waits,
-                );
-              }}
-              onAsk={startTalk}
-              onStop={(job) => {
-                void stop(job.request.id, aiWords.stopped);
-              }}
-            />
-          )}
+          <div className="mt-3 flex flex-wrap items-center gap-2 empty:hidden">
+            {proposal && parts.change ? (
+              <Suggested
+                stale={detail.stale}
+                onDecide={(accepted) => {
+                  pressed.current = true;
+                  onDecide(proposal, accepted);
+                }}
+              />
+            ) : null}
+            {parts.change ? (
+              <Decisions detail={detail} onDecide={decide} onCause={makeCause} />
+            ) : null}
+            {suggested || kind === "note" || !parts.ai ? null : (
+              <AskTheAi
+                job={recheck}
+                onRecheck={() => {
+                  void askAi(
+                    { kind: "reverify", prompt: "", card: id },
+                    connected ? aiWords.rechecking : aiWords.waits,
+                  );
+                }}
+                onAsk={startTalk}
+                onStop={(job) => {
+                  void stop(job.request.id, aiWords.stopped);
+                }}
+              />
+            )}
+          </div>
         </div>
       }
     >

@@ -56,6 +56,7 @@ Motion shows what changed or where something went. The more often something happ
 - Thread sway isn't on a timer; it settles by itself while the user keeps working.
 - With reduced motion, everything is simply there, unless the person chose otherwise: "Movement" is "As my computer says", "Always" or "Never", beside the theme and in the list of keys. This browser remembers it. While nobody chose and the computer asks for less, the board offers once to turn it on.
 - `data-motion` on the page says `full` or `none`. Style sheets go by it and never by `prefers-reduced-motion`.
+- A card lands when it is added, accepted or dropped. The board glides when it arranges itself, and its threads come back at the end. When a root cause is confirmed, the seal lands and then the thread draws itself. A panel that closes slides out as a picture, so the board has its room back at once. A board that just opened shows none of it.
 - A stack slides its sheets out as soon as it is pointed at, before it fans out. The file that someone picks comes forward while the others fold back.
 - Judge it after an hour of real use, not on first sight. If something gets annoying, shorten it or remove it.
 
@@ -156,15 +157,17 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 
 **What a symptom says**
 
-- The card names the first request or action it is about and counts the others. The opened card lists every name in full, and the phases with their times.
+- The card names the first request or action it is about and counts the others. The opened card starts with three names and shows every one when asked, and the phases with their times.
 - The number without the failures it explains stands beside the full one.
 
 **Opened card**
 
-- A click or Enter opens the card in a panel beside the board. The board makes room for it, and stays usable. Esc, a click on the empty board, a search or another run closes it.
+- A click or Enter opens the card in a panel beside the board. The board makes room for it, and stays usable. The camera shows the card with those it is tied to, the nearest first, as long as all of them can still be read. Esc, a click on the empty board, a search or another run closes it.
 - What a card says is edited where it stands. Enter or leaving saves it, and Esc takes back what was typed. In the longer text, Enter starts a new line and Ctrl+Enter saves.
 - Confirming also counts as checking, because whoever confirms has read it.
 - Choosing Client for something that nobody checked or confirmed says so, with the button that helps. Otherwise it asks first and shows what the client will read. Links to cards that the client already sees are shown with it, and files never are.
+- Its text shows three lines until someone asks for all or writes in it. Under it is one row: the decision first, then what the AI can do.
+- The client is always shown every name and all of the text.
 - If a card that the client sees is changed, the panel says that they still see the old text until someone checks it.
 - "On the same clock" shows up to three measurements of the card on one time axis, when it has two or more over the same time.
 - What an AI says in a discussion points at the file it rests on, or says that it gave none.

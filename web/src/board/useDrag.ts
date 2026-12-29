@@ -117,6 +117,12 @@ export function useDrag({ placed, zoom, version, onCarry, onDrop }: Options) {
     now.landed = next;
     setHeld(next);
   });
+  /** The click comes right after the mouse is let go, if it comes at all. */
+  const forgetDrag = () => {
+    setTimeout(() => {
+      dragged.current = false;
+    });
+  };
   const onUp = useEffectEvent(async (event: globalThis.PointerEvent) => {
     const now = press.current;
     if (!now || event.pointerId !== now.pointer) return;
@@ -124,14 +130,16 @@ export function useDrag({ placed, zoom, version, onCarry, onDrop }: Options) {
     press.current = null;
     if (!landed) return;
     dragged.current = true;
-    // The click comes right after this, if it comes at all.
-    setTimeout(() => {
-      dragged.current = false;
-    });
+    forgetDrag();
     await save(landed);
   });
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     if (event.key !== "Escape" || !held || !(press.current ?? walked.current)) return;
+    if (press.current) {
+      // The mouse is still down, and letting it go opens nothing either.
+      dragged.current = true;
+      addEventListener("pointerup", forgetDrag, { once: true });
+    }
     walked.current = null;
     event.preventDefault();
     event.stopPropagation();

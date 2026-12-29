@@ -70,6 +70,8 @@ test("a failed login becomes one card, with the other failures in its stack", as
   const opened = page.locator(".side-panel");
   await expect(opened).toContainText(panel.foundByRedthread);
   const failed = opened.getByRole("table", { name: panel.failed });
+  // Long lists start with a few.
+  await opened.getByRole("button", { name: panel.showAll, exact: true }).last().click();
   for (const { element } of incident.consequences) {
     const name = element.split(" > ").at(-1);
     // oxlint-disable-next-line no-await-in-loop -- one row after the other
@@ -77,6 +79,6 @@ test("a failed login becomes one card, with the other failures in its stack", as
   }
   await expect(failed.getByRole("rowheader")).toHaveCount(count);
   await expect(opened.getByRole("list", { name: panel.affected })).toBeVisible();
-  await expect(opened.getByRole("table", { name: panel.phases.title })).toBeVisible();
+  await expect(opened.getByRole("list", { name: panel.phases.title })).toBeVisible();
   await expectAccessible(page);
 });

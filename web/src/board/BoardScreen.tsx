@@ -430,7 +430,12 @@ export function BoardScreen({
   const reveal = useEffectEvent((card: Opened["card"]) => {
     const box = cardWith(card)?.box;
     if (reviewed?.card === card) flyTo(reviewed);
-    else if (box) camera.reveal(box);
+    else if (box) {
+      const tied = openedDetail?.neighbours.flatMap(
+        ({ card: other }) => cardWith(other)?.box ?? [],
+      );
+      camera.reveal(box, tied ?? []);
+    }
   });
   const openedCard = opened?.card;
   useEffect(() => {

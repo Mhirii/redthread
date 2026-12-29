@@ -1704,6 +1704,10 @@
         "history": "History"
       },
       "why": "Why the AI thinks so",
+      "showAll": "Show all",
+      "showFewer": "Show fewer",
+      "showLess": "Show less",
+      "during": "{from} to {to}",
       "everyRun": "Over each whole run",
       "allowed": "Allowed: {amount}",
       "expected": "Expected: {amount}",
@@ -1724,10 +1728,7 @@
         "cutOff": "Cut off after {time}"
       },
       "phases": {
-        "title": "Where in the run",
-        "phase": "Phase",
-        "from": "From",
-        "to": "To"
+        "title": "Where in the run"
       },
       "change": "What should change",
       "changed": "What changed",

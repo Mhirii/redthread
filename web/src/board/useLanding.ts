@@ -10,6 +10,8 @@ const NONE: ReadonlySet<string> = new Set();
 /** Cards and seals that land now. */
 export const Landing = createContext(NONE);
 
+const cardOf = (one: string) => one.replace(/^(?:suggested|dropped) /u, "");
+
 export const sealOf = (card: string) => `seal ${card}`;
 
 type Now = {
@@ -36,8 +38,9 @@ export function useLanding({ cards }: Placed, isHeld: boolean, dropped: string |
   const moved = [...there].some(([one, at]) => (now.there.get(one) ?? at) !== at);
   if (added.length > 0 || moved || there.size !== now.there.size) {
     // Another board has nothing in common with this one.
-    const isOther = now.there.size > 0 && added.length === there.size;
-    const names = isOther ? [] : added.map((one) => one.replace(/^(?:suggested|dropped) /u, ""));
+    const known = new Set([...now.there.keys()].map(cardOf));
+    const isOther = known.size > 0 && ![...there.keys()].some((one) => known.has(cardOf(one)));
+    const names = isOther ? [] : added.map(cardOf);
     setNow({
       there,
       lands: names.length > 0 ? new Set([...now.lands, ...names]) : now.lands,
