@@ -47,6 +47,7 @@ impl Desk {
                 phases: it.phases,
                 incidents: it.incidents,
                 skipped: it.skipped,
+                beside: it.beside,
             });
         }
         let batch = self.campaign.batch(&reconciler(user));

@@ -15,7 +15,14 @@ const words = text.results;
 
 const free = { limit: null, isOver: false };
 
-function Numbers({ result }: { result: AnalysisResult }) {
+/** The four numbers that matter most. */
+export function Numbers({
+  result,
+  onBoard = false,
+}: {
+  result: AnalysisResult;
+  onBoard?: boolean;
+}) {
   const totals = totalsOf(result);
   const { areActions, samples, failures, users } = totals;
   const { over, all, tooFew } = result.judged
@@ -23,8 +30,9 @@ function Numbers({ result }: { result: AnalysisResult }) {
     : { over: 0, all: 0, tooFew: 0 };
   const left = withoutConsequences(totals);
   return (
-    <section aria-label={words.numbers} className={boxLook}>
+    <section aria-label={words.numbers} className={onBoard ? "flex-none" : boxLook}>
       <Stats
+        onBoard={onBoard}
         stats={[
           { value: amount(samples), name: areActions ? words.stats.actions : words.stats.requests },
           { value: users > 0 ? amount(users) : words.stats.unknown, name: words.stats.users },
@@ -48,6 +56,16 @@ function Numbers({ result }: { result: AnalysisResult }) {
   );
 }
 
+/** Failed requests that never reached the server. */
+export function OwnFailures({ result: { own_failures: count } }: { result: AnalysisResult }) {
+  if (count === 0) return null;
+  return (
+    <Notice tone="look" title={counted(words.ownFailures, count)}>
+      {words.ownFailures.why}
+    </Notice>
+  );
+}
+
 type Props = {
   /** Null until there is one. The limits can be said before. */
   result: AnalysisResult | null;
@@ -64,11 +82,7 @@ type Props = {
 export function RunResults({ result, limits, limitsFirst = false, edges, children }: Props) {
   return (
     <>
-      {result && result.own_failures > 0 ? (
-        <Notice tone="look" title={counted(words.ownFailures, result.own_failures)}>
-          {words.ownFailures.why}
-        </Notice>
-      ) : null}
+      {result ? <OwnFailures result={result} /> : null}
       {result ? <Numbers result={result} /> : null}
       {limitsFirst ? limits : null}
       {result?.main ? (

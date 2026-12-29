@@ -20,10 +20,10 @@ import { CantShow } from "./CantShow";
 import { Choice } from "./Choice";
 import { List } from "./List";
 import { LoadingScreen } from "./LoadingScreen";
-import { MorePages } from "./MorePages";
 import { NamedRow } from "./NamedRow";
 import { NameForm } from "./NameForm";
 import { ErrorNotice } from "./Notice";
+import { PageBar } from "./PageBar";
 import { PageTitle } from "./PageTitle";
 import { RowLink } from "./RowLink";
 
@@ -98,46 +98,48 @@ export function ProjectsPage({ onCreated }: { onCreated: (project: string) => vo
   const [first, ...others] = workspaces.data.filter(({ role }) => role !== "view");
   const several = workspaces.data.length > 1;
   return (
-    <main className="mx-auto flex max-w-200 flex-col gap-6 p-6 pb-20">
-      <header className="on-board">
-        <PageTitle tab={words.tab}>{words.title}</PageTitle>
-      </header>
-      <section aria-label={words.title} className={boxLook}>
-        {projects.data.length > 0 ? (
-          <List label={words.title}>
-            {projects.data.map((project) => (
-              <NamedRow
-                key={project.id}
-                name={project.name}
-                title={
-                  <RowLink to="/projects/$project" params={{ project: project.id }}>
-                    {project.name}
-                  </RowLink>
-                }
-                detail={aboutProject(project, several)}
-                rename={
-                  project.role === "view"
-                    ? undefined
-                    : async (name) => {
-                        const renamed = await api.renameProject(project.id, name);
-                        queries.setQueryData(projectQuery(project.id).queryKey, renamed);
-                        await queries.invalidateQueries(projectsQuery);
-                      }
-                }
-              />
-            ))}
-          </List>
+    <>
+      <PageBar name={words.title} here={null} />
+      <main className="mx-auto flex max-w-200 flex-col gap-6 p-6 pb-20">
+        <header className="on-board">
+          <PageTitle tab={words.tab}>{words.title}</PageTitle>
+        </header>
+        <section aria-label={words.title} className={boxLook}>
+          {projects.data.length > 0 ? (
+            <List label={words.title}>
+              {projects.data.map((project) => (
+                <NamedRow
+                  key={project.id}
+                  name={project.name}
+                  title={
+                    <RowLink to="/projects/$project" params={{ project: project.id }}>
+                      {project.name}
+                    </RowLink>
+                  }
+                  detail={aboutProject(project, several)}
+                  rename={
+                    project.role === "view"
+                      ? undefined
+                      : async (name) => {
+                          const renamed = await api.renameProject(project.id, name);
+                          queries.setQueryData(projectQuery(project.id).queryKey, renamed);
+                          await queries.invalidateQueries(projectsQuery);
+                        }
+                  }
+                />
+              ))}
+            </List>
+          ) : (
+            <p>{first ? words.empty : words.nothingForYou}</p>
+          )}
+        </section>
+        {first ? <NewProject workspaces={[first, ...others]} onCreated={onCreated} /> : null}
+        {banished.data ? (
+          <BanishedProjects projects={banished.data} />
         ) : (
-          <p>{first ? words.empty : words.nothingForYou}</p>
+          <ErrorNotice error={banished.error} />
         )}
-      </section>
-      {first ? <NewProject workspaces={[first, ...others]} onCreated={onCreated} /> : null}
-      {banished.data ? (
-        <BanishedProjects projects={banished.data} />
-      ) : (
-        <ErrorNotice error={banished.error} />
-      )}
-      <MorePages here="projects" />
-    </main>
+      </main>
+    </>
   );
 }

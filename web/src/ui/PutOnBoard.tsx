@@ -23,6 +23,8 @@ type Props = {
   put: (batch: string) => Promise<{ cards: number }>;
   /** Opens the board. */
   onDone: () => void;
+  /** Beside other things, and not a bar at the end of the page. */
+  inline?: boolean;
 };
 
 /** What is in the way, or null. What a person can do comes before what only takes time. */
@@ -31,7 +33,7 @@ function whatWaits({
   limits,
   undecided,
   script,
-}: Omit<Props, "put" | "onDone">): string | null {
+}: Omit<Props, "put" | "onDone" | "inline">): string | null {
   if (undecided !== null) return fill(words.decide, { name: undecided });
   if (script) return words.script;
   if (analysis === "missing") return words.missing;
@@ -41,7 +43,7 @@ function whatWaits({
 }
 
 /** The bar at the end of a run's page. It adds a card for each incident, and opens the board. */
-export function PutOnBoard({ put, onDone, ...state }: Props) {
+export function PutOnBoard({ put, onDone, inline = false, ...state }: Props) {
   const line = useId();
   const batch = useRef<string | null>(null);
   const send = useMutation({
@@ -56,19 +58,29 @@ export function PutOnBoard({ put, onDone, ...state }: Props) {
     },
   });
   const waits = whatWaits(state);
+  // Only at the end of the page, it is a landmark.
+  const Place = inline ? "section" : "footer";
   return (
-    <footer
+    <Place
       aria-label={words.label}
-      className="sticky bottom-0 z-(--layer-tools) flex flex-col gap-3 border-t border-border-card bg-surface-bar px-8 py-3 text-on-bar"
+      className={
+        inline
+          ? "flex min-w-0 flex-1 basis-80 flex-col items-end gap-2 pb-2"
+          : "sticky bottom-0 z-(--layer-tools) flex flex-col gap-3 border-t border-border-card bg-surface-bar px-8 py-3 text-on-bar"
+      }
     >
       <ErrorNotice error={send.error} />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p id={line} aria-live="polite" className="min-w-0 flex-1 wrap-anywhere text-on-bar-muted">
+      <div className={`flex items-center justify-between gap-3 ${inline ? "" : "flex-wrap"}`}>
+        <p
+          id={line}
+          aria-live="polite"
+          className={`min-w-0 flex-1 wrap-anywhere ${inline ? "text-right text-sm text-on-board-muted" : "text-on-bar-muted"}`}
+        >
           {waits ?? words.ready}
         </p>
         <Button
           look="main"
-          size="l"
+          size={inline ? "m" : "l"}
           disabled={waits !== null}
           working={send.isPending}
           aria-describedby={line}
@@ -79,6 +91,6 @@ export function PutOnBoard({ put, onDone, ...state }: Props) {
           {words.button}
         </Button>
       </div>
-    </footer>
+    </Place>
   );
 }

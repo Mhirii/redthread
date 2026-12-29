@@ -386,6 +386,9 @@ pub struct AnalysisResult {
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Clue {
     pub seen: Seen,
+    /// When it was seen, from the beginning to the end. `None` when nobody knows, as in older results.
+    #[serde(default)]
+    pub window: Option<TimeWindow>,
     pub confidence: Confidence,
 }
 
@@ -793,6 +796,10 @@ pub struct Difference {
     pub before: Amount,
     pub now: Amount,
     pub is_better: bool,
+    /// How far its median moved within the baseline, in percent. Only when that is more than the
+    /// difference.
+    #[serde(default)]
+    pub moved_alone: Option<u32>,
 }
 
 /// A run against the baseline.
@@ -811,6 +818,10 @@ pub struct AgainstBaseline {
     pub differences: Vec<Difference>,
     /// One for each phase that is worse. In its signs, normal is what the baseline has.
     pub incidents: Vec<Incident>,
+    /// How far the median of a typical request moves within the baseline, in percent. Two whole runs
+    /// usually differ by more. `None` when the baseline is too short to say it.
+    #[serde(default)]
+    pub noise: Option<u32>,
 }
 
 impl AgainstBaseline {

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { api } from "../api";
 import {
@@ -17,43 +17,31 @@ import { LOADING_WAITS } from "../theme/times";
 import { AboutRun } from "./AboutRun";
 import { AgainstBaseline } from "./AgainstBaseline";
 import { AnalysisState } from "./AnalysisState";
-import { BoardLink } from "./BoardLink";
-import { boxLook } from "./box";
 import { CampaignSla } from "./CampaignSla";
 import { CantShow } from "./CantShow";
 import { CluesBox } from "./CluesBox";
 import { DropArea } from "./DropArea";
 import { GuessedForYou } from "./GuessedForYou";
+import { Happened } from "./Happened";
 import { LoadingScreen } from "./LoadingScreen";
 import { LogBox } from "./LogBox";
 import { MetricsBox } from "./MetricsBox";
 import { ErrorNotice } from "./Notice";
 import { PageTitle } from "./PageTitle";
+import { CampaignBar } from "./PageBar";
+import { PhasesBox } from "./PhasesBox";
 import { PutOnBoard } from "./PutOnBoard";
 import { NoFiles, RunFiles, useAddFiles, useNotTaken } from "./RunFiles";
 import { timeOf } from "./readResult";
 import { aboutRun, runName } from "./runName";
-import { RunResults } from "./RunResults";
+import { Numbers } from "./RunResults";
+import { runSays } from "./runSays";
 import { ScriptState } from "./ScriptState";
-import { SlaBars } from "./SlaBars";
-import { TimeSplit } from "./TimeSplit";
+import { Tabs } from "./Tabs";
 import { useKeptFocus } from "./useKeptFocus";
 import { useMovedEdges } from "./useMovedEdges";
 
 const words = text.runs;
-
-/** The numbers of each action while there is no verdict that shows them. */
-function Actions({ result }: { result: AnalysisResult }) {
-  const isByLabel = result.grouped_by === "label";
-  return (
-    <section aria-labelledby="actions" className={`flex flex-col gap-3 ${boxLook}`}>
-      <h2 id="actions" className="title text-xl">
-        {isByLabel ? text.results.sla.labels : text.results.sla.actions}
-      </h2>
-      <SlaBars result={result} />
-    </section>
-  );
-}
 
 /** Someone else's new limits come with a new result, so the campaign is asked for again. */
 function useNewLimits(campaign: string | undefined, result: AnalysisResult | null | undefined) {
@@ -78,6 +66,7 @@ function progressOf({ state }: RunAnalysis) {
 export function RunPage({ run: id }: { run: string }) {
   useKeptFocus();
   const navigate = useNavigate();
+  const [chosen, setChosen] = useState<"happened" | "files" | null>(null);
   const found = useQuery(runQuery(id));
   const campaign = useQuery({
     ...campaignQuery(found.data?.run.campaign ?? ""),
@@ -106,7 +95,6 @@ export function RunPage({ run: id }: { run: string }) {
     return <LoadingScreen now={words.loadingOne} wait={LOADING_WAITS} />;
   const { run, script } = found.data;
   const name = runName(run);
-  const isJudged = (result?.judged?.verdicts.verdicts.length ?? 0) > 0;
   const undecided = files.find(
     // Its results don't wait for metrics.
     (file) =>
@@ -121,69 +109,110 @@ export function RunPage({ run: id }: { run: string }) {
   );
   const progress = progressOf(analysis.data);
   const empty = files.length === 0 && notTaken.length === 0;
+  const hasLimits = campaign.data.sla?.confirmed ?? false;
+  const waiting = [undecided !== undefined, waitsForScript, result !== null && !hasLimits];
+  const open = waiting.filter(Boolean).length;
+  // Until someone picks one: what needs a decision, or else what happened.
+  const isRead = result !== null && undecided === undefined && !waitsForScript;
+  const shown = chosen ?? (isRead ? "happened" : "files");
+  const settings = (
+    <div
+      className={empty ? "flex flex-col gap-6" : "grid items-start gap-6 lg:grid-cols-2"}
+      // Whoever types here isn't taken away when the results come.
+      onInput={({ target }) => {
+        if (!(target instanceof HTMLInputElement && target.type === "file")) setChosen("files");
+      }}
+      // Nor whoever decides about a file while there are results already.
+      onFocus={() => {
+        if (result) setChosen("files");
+      }}
+    >
+      <div className="flex min-w-0 flex-col gap-6">
+        {empty ? <NoFiles run={id} /> : <RunFiles run={id} files={files} />}
+        {script ? <ScriptState run={id} script={script} files={files} /> : null}
+        <GuessedForYou files={files} />
+      </div>
+      {/* What someone types about the run stays when the first file changes the page around it. */}
+      <div className="flex min-w-0 flex-col gap-6">
+        <CampaignSla campaign={campaign.data} />
+        <AboutRun run={run} files={files} />
+      </div>
+    </div>
+  );
+  const happened = result ? (
+    <Happened result={result} edges={edges}>
+      <CluesBox result={result} files={files} />
+      {metrics.data ? <MetricsBox result={result} curves={metrics.data} files={files} /> : null}
+      <ErrorNotice error={metrics.error} />
+      {result.main ? <PhasesBox result={result} main={result.main} chart={false} /> : null}
+      {compared ? (
+        <AgainstBaseline
+          result={result}
+          compared={compared}
+          baseline={baseline.data ? runName(baseline.data.run) : null}
+        />
+      ) : null}
+      <LogBox files={files} />
+    </Happened>
+  ) : (
+    <LogBox files={files} />
+  );
   return (
-    <DropArea onFiles={add} className="flex min-h-dvh flex-col">
-      <main className="mx-auto flex w-full max-w-300 flex-1 flex-col gap-6 p-6 pb-20">
-        <header className="flex flex-col gap-2 on-board">
-          <BoardLink to="/campaigns/$campaign" params={{ campaign: campaign.data.id }}>
-            {campaign.data.name}
-          </BoardLink>
-          <PageTitle tab={fill(words.tab, { name })}>{name}</PageTitle>
-          <p className="text-on-board-muted">{aboutRun(run)}</p>
+    <DropArea
+      onFiles={(dropped) => {
+        // What becomes of them is said there.
+        if (result) setChosen("files");
+        add(dropped);
+      }}
+      className="flex min-h-dvh flex-col"
+    >
+      <CampaignBar campaign={campaign.data} here="runs" name={name} />
+      <main className="mx-auto flex w-full max-w-360 flex-1 flex-col gap-4 px-6 py-4 pb-20">
+        <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 on-board">
+          <div className="flex min-w-0 flex-1 basis-120 flex-col gap-1">
+            <div className="flex flex-wrap items-baseline gap-x-3 text-on-board-muted">
+              <PageTitle tab={fill(words.tab, { name })} small>
+                {name}
+              </PageTitle>
+              <p className="text-sm">{aboutRun(run)}</p>
+            </div>
+            <p className="title text-2xl wrap-anywhere">{runSays(result, analysis.data.state)}</p>
+          </div>
+          {result ? <Numbers result={result} onBoard /> : null}
         </header>
-        {/* What someone types about the run stays when the first file changes the page around it. */}
-        <div className={empty ? "flex flex-col gap-6" : "grid items-start gap-6 lg:grid-cols-5"}>
-          <div className="min-w-0 lg:col-span-2">
-            {empty ? <NoFiles run={id} /> : <RunFiles run={id} files={files} />}
-          </div>
-          <div className="flex min-w-0 flex-col gap-6 lg:col-span-3">
-            {script ? <ScriptState run={id} script={script} files={files} /> : null}
-            <AnalysisState
-              analysis={analysis.data}
-              hasLimits={campaign.data.sla?.confirmed ?? false}
-              waitsForScript={waitsForScript}
-              hasResults={files.some((file) => file.kind === "jtl" && !file.left_out)}
-            />
-            <RunResults
-              result={result}
-              {...(edges ? { edges } : {})}
-              limits={
-                <CampaignSla campaign={campaign.data}>
-                  {result && isJudged ? <SlaBars result={result} /> : null}
-                </CampaignSla>
+        <AnalysisState
+          analysis={analysis.data}
+          hasLimits={hasLimits}
+          waitsForScript={waitsForScript}
+          hasResults={files.some((file) => file.kind === "jtl" && !file.left_out)}
+        />
+        <Tabs
+          page
+          label={text.results.tabs.label}
+          chosen={shown}
+          onChoose={setChosen}
+          tabs={[
+            { value: "happened", name: text.results.tabs.happened, content: happened },
+            { value: "files", name: text.results.tabs.files, count: open, content: settings },
+          ]}
+          end={
+            <PutOnBoard
+              inline
+              analysis={progress === "done" && readsLog ? "running" : progress}
+              limits={hasLimits}
+              undecided={undecided?.name ?? null}
+              script={waitsForScript}
+              put={(batch) => api.putOnBoard(id, batch)}
+              onDone={() =>
+                void navigate({
+                  to: "/campaigns/$campaign/board",
+                  params: { campaign: run.campaign },
+                })
               }
-            >
-              {result ? <CluesBox result={result} files={files} /> : null}
-              {result ? <TimeSplit result={result} /> : null}
-              {result && metrics.data ? (
-                <MetricsBox result={result} curves={metrics.data} files={files} />
-              ) : null}
-              <ErrorNotice error={metrics.error} />
-              {result && compared ? (
-                <AgainstBaseline
-                  result={result}
-                  compared={compared}
-                  baseline={baseline.data ? runName(baseline.data.run) : null}
-                />
-              ) : null}
-              {result && !isJudged ? <Actions result={result} /> : null}
-            </RunResults>
-            <LogBox files={files} />
-            <AboutRun run={run} files={files} />
-            <GuessedForYou files={files} />
-          </div>
-        </div>
+            />
+          }
+        />
       </main>
-      <PutOnBoard
-        analysis={progress === "done" && readsLog ? "running" : progress}
-        limits={campaign.data.sla?.confirmed ?? false}
-        undecided={undecided?.name ?? null}
-        script={waitsForScript}
-        put={(batch) => api.putOnBoard(id, batch)}
-        onDone={() =>
-          void navigate({ to: "/campaigns/$campaign/board", params: { campaign: run.campaign } })
-        }
-      />
     </DropArea>
   );
 }

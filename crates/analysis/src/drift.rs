@@ -49,6 +49,7 @@ impl Drift {
         let most = self.rising.into_iter();
         let (of, from, to) = most.max_by(|one, other| rises(one).total_cmp(&rises(other)))?;
         Some(Clue {
+            window: Some(self.window),
             seen: Seen::Drift {
                 of,
                 from: Millis(from as u64),

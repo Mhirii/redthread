@@ -11,6 +11,7 @@ import {
   fillFrom,
   jtl,
   openRun,
+  openTab,
   test,
   text,
 } from "./fixtures.mjs";
@@ -34,6 +35,7 @@ test.use({ timezoneId: "Europe/Zurich" });
 test("a log says that the load generator ran out of memory, and when", async ({ page, email }) => {
   await openRun(page, email);
   await choose(page, log("jmeter.log", FULL));
+  await openTab(page, "happened");
   const box = page.getByRole("region", { name: words.title });
   const problem = box.getByRole("listitem").filter({ hasText: words.kinds.out_of_memory });
   await expect(problem).toContainText(fill(words.once, { time: "14:31:07" }), { timeout: 20_000 });
@@ -42,14 +44,18 @@ test("a log says that the load generator ran out of memory, and when", async ({ 
   await expectAccessible(page);
 
   // The browser is an hour ahead of UTC.
+  await openTab(page, "files");
   await button(page, text.guessed.useUtc).click();
+  await openTab(page, "happened");
   await expect(problem).toContainText(fill(words.once, { time: "15:31:07" }), { timeout: 20_000 });
 });
 
 test("a log without trouble says so, and another file is refused", async ({ page, email }) => {
   await openRun(page, email);
   await choose(page, log("jmeter.log", [START]), log("app.log", ["Started in 3 s"]));
+  await openTab(page, "happened");
   await expect(page.getByText(words.nothing)).toBeVisible({ timeout: 20_000 });
+  await openTab(page, "files");
   await expect(page.getByText(text.refusals.not_a_log)).toBeVisible({ timeout: 20_000 });
   // Results come later, and are read as always.
   await choose(page, jtl("results.jtl", ["1772528400000,12,Pay,Buyers 1-1,true"]));
@@ -81,6 +87,7 @@ async function openLogin(page, email, clock) {
   await choose(page, scenario("results.jtl"), scenario("script.jmx"), log("jmeter.log", lines));
   // The times of the results are in UTC.
   await expect(page.getByText(put.ready)).toBeVisible({ timeout: 60_000 });
+  await openTab(page, "files");
   await button(page, text.guessed.useUtc).click();
   // It is read again.
   await expect(button(page, text.guessed.useUtc)).toHaveCount(0);

@@ -54,9 +54,29 @@ function besides({ figures, verdicts }: MeasuredAction, phases: readonly string[
 
 const p90Of = ({ figures }: MeasuredAction) => figures.percentiles[90] ?? 0;
 
+const limitOf = ({ verdicts }: MeasuredAction): number | null => {
+  const limit = verdicts.find((one) => isP90(one.limit))?.limit;
+  return limit && "percentile" in limit ? limit.percentile[1] : null;
+};
+
+/** What breaks a limit comes first, and then what is closest to one. */
+function badness(action: MeasuredAction): number {
+  const isOver = action.verdicts.some(({ run }) => run.outcome === "broken");
+  const limit = limitOf(action);
+  return (isOver ? 1_000_000 : 0) + (limit ? p90Of(action) / limit : 0);
+}
+
 /** The p90 of each action, and whether the server found it over a limit. */
-export function SlaBars({ result }: { result: AnalysisResult }) {
-  const actions = actionsOf(result);
+export function SlaBars({
+  result,
+  worstFirst = false,
+}: {
+  result: AnalysisResult;
+  /** With a mark at each limit. Otherwise in the order of the script. */
+  worstFirst?: boolean;
+}) {
+  const all = actionsOf(result);
+  const actions = worstFirst ? all.toSorted((a, b) => badness(b) - badness(a)) : all;
   const longest = Math.max(1, ...actions.map(p90Of));
   const phases = phaseNames(result.phases).map(({ short }) => short);
   const verdicts = result.judged?.verdicts;
@@ -73,8 +93,7 @@ export function SlaBars({ result }: { result: AnalysisResult }) {
         bars={actions.map((action) => {
           const p90 = p90Of(action);
           const verdict = action.verdicts.find((one) => isP90(one.limit));
-          const limit =
-            verdict && "percentile" in verdict.limit ? verdict.limit.percentile[1] : null;
+          const limit = limitOf(action);
           return {
             id: action.id,
             name: [action.name, ...besides(action, phases)].join(", "),
@@ -83,6 +102,8 @@ export function SlaBars({ result }: { result: AnalysisResult }) {
                 ? amountText({ type: "time", millis: p90 })
                 : timeOfLimit(p90, limit, verdict?.run.outcome === "broken"),
             share: p90 / longest,
+            // One that is further away than the longest bar has no place.
+            mark: worstFirst && limit !== null && limit <= longest ? limit / longest : null,
             over: action.verdicts.some(({ run }) => run.outcome === "broken"),
           };
         })}

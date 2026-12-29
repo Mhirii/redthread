@@ -15,4 +15,9 @@ phase: number,
 /**
  * What the baseline has.
  */
-before: Amount, now: Amount, is_better: boolean, };
+before: Amount, now: Amount, is_better: boolean, 
+/**
+ * How far its median moved within the baseline, in percent. Only when that is more than the
+ * difference.
+ */
+moved_alone: number | null, };

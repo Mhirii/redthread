@@ -17,6 +17,7 @@ import { FormDialog } from "../src/ui/FormDialog";
 import { KeyHint } from "../src/ui/KeyHint";
 import { Legend } from "../src/ui/Legend";
 import { Menu } from "../src/ui/Menu";
+import { PageBar } from "../src/ui/PageBar";
 import { Pick } from "../src/ui/Pick";
 import { Search } from "../src/ui/Search";
 import { Select } from "../src/ui/Select";
@@ -57,6 +58,25 @@ export function Bar() {
         <Choice label="Show run" options={RUNS} chosen={run} onChoose={setRun} />
       </TopBar>
       <output>Went to: {went}</output>
+    </div>
+  );
+}
+
+const LONG = "with a name that is far too long for the bar and has to be cut off";
+
+/** The bar inside a campaign, and outside of one. */
+export function Ways() {
+  return (
+    <div className="grid grid-cols-1 gap-2">
+      <PageBar
+        project={{ id: "1", name: `A project ${LONG}` }}
+        campaign={{ id: "2", name: `A campaign ${LONG}` }}
+        name={`A run ${LONG}`}
+        here="runs"
+        canReport
+        end={<Button look="main">New run</Button>}
+      />
+      <PageBar project={{ id: "1", name: "Webshop" }} here={null} />
     </div>
   );
 }

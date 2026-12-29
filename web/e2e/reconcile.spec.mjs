@@ -48,7 +48,7 @@ async function secondRun(page, email, scenario) {
   await expect(cards(page)).toHaveCount(1);
   await expect(button(page, reconcile.upToDate)).toBeVisible();
   const board = page.url();
-  await page.getByRole("link", { name: text.board.toRuns }).click();
+  await page.getByRole("link", { name: text.bar.runs, exact: true }).click();
   await button(page, text.runs.new).click();
   await expect(heading(page, "Run 2")).toBeVisible();
   await measure(page, scenario);

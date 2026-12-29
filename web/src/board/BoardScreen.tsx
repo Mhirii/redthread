@@ -1070,7 +1070,7 @@ export function BoardScreen({
             }}
             onEditProblem={adding.editProblem}
             onDecide={(proposal, accepted) => {
-              const one = suggestions.find(({ id }) => id === proposal);
+              const one = [...suggestions, ...decisions.waiting].find(({ id }) => id === proposal);
               if (one) void decideOn(one, accepted);
             }}
             onClose={closePanel}

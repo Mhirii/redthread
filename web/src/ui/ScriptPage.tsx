@@ -1,14 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { runQuery, scriptQuery, whatIsMissing } from "../api/queries";
+import { campaignQuery, runQuery, scriptQuery, whatIsMissing } from "../api/queries";
 import type { ScriptResults } from "../generated/script/ScriptResults";
 import { fill, text } from "../text/en";
 import { LOADING_WAITS } from "../theme/times";
-import { BoardLink } from "./BoardLink";
 import { boxLook } from "./box";
 import { CantShow } from "./CantShow";
 import { LoadingScreen } from "./LoadingScreen";
 import { ErrorNotice, Notice } from "./Notice";
+import { CampaignBar } from "./PageBar";
 import { PageTitle } from "./PageTitle";
 import { runName } from "./runName";
 import { ScriptContext } from "./ScriptContext";
@@ -29,6 +29,11 @@ export function ScriptPage({ run: id }: { run: string }) {
   const answer = useQuery(runQuery(id));
   const isRead = answer.data?.script?.state === "read";
   const script = useQuery({ ...scriptQuery(id), enabled: isRead });
+  // The page also works without the names on the way to it.
+  const campaign = useQuery({
+    ...campaignQuery(answer.data?.run.campaign ?? ""),
+    enabled: answer.data !== undefined,
+  });
   const { steps, chosen, closed, jumps, look, toggle, jump } = useSteps(
     id,
     script.data?.elements ?? NOTHING,
@@ -46,11 +51,9 @@ export function ScriptPage({ run: id }: { run: string }) {
   const isReading = scripts.some((file) => file.state === "waiting" || file.state === "reading");
   return (
     <ScriptContext value={{ run: id, steps, isChanging: isWorking || script.isFetching, jump }}>
+      <CampaignBar campaign={campaign.data} run={{ id, name }} name={words.title} here="runs" />
       <main className="mx-auto flex max-w-300 flex-col gap-6 p-6 pb-20">
         <header className="flex flex-col gap-2 on-board">
-          <BoardLink to="/runs/$run" params={{ run: id }}>
-            {name}
-          </BoardLink>
           <PageTitle tab={fill(words.tab, { name })}>{words.title}</PageTitle>
         </header>
         {isWorking ? (

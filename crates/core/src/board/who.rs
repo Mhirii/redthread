@@ -101,9 +101,11 @@ fn same_algorithm(actor: &Actor, other: &Actor) -> bool {
 }
 
 /// An algorithm takes back its own suggestions, whoever started it. It also takes back those that
-/// an AI made for the person who started it, because what it asked the AI for may be off.
-pub(super) fn may_withdraw(actor: &Actor, proposal: &Proposal) -> bool {
+/// an AI made for the person who started it, because what it asked the AI for may be off. Nobody can accept
+/// a stale one, so any algorithm takes back that of another.
+pub(super) fn may_withdraw(actor: &Actor, proposal: &Proposal, is_stale: bool) -> bool {
     match (actor, &proposal.actor) {
+        (Actor::Algorithm { .. }, Actor::Algorithm { .. }) if is_stale => true,
         (
             Actor::Algorithm {
                 started_by: Some(user),

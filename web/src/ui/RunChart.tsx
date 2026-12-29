@@ -18,12 +18,32 @@ const LOOKS = {
 } as const;
 const TINTS = { change: "bg-change", good: "bg-good", muted: "bg-ink-muted" } as const;
 
+export type Tone = "cause" | "symptom" | "muted";
+const TONES: Record<Tone, { bar: string; edge: string }> = {
+  cause: { bar: "bg-cause", edge: "border-cause" },
+  symptom: { bar: "bg-symptom", edge: "border-symptom" },
+  muted: { bar: "bg-ink-muted", edge: "border-ink-muted" },
+};
+
 export type ChartLine = {
   what: keyof typeof LOOKS;
   name: string;
-  side: "left" | "right";
+  /** Without a side, it has no axis and stays at the bottom. */
+  side: "left" | "right" | null;
   /** Response times are in milliseconds. Null when nothing was measured. */
   values: readonly (number | null)[];
+  /** A dashed line at what is allowed, when it isn't far above the values. */
+  limit?: { value: number; name: string } | null;
+};
+
+/** Something that went wrong, as a bar on the same time. */
+export type ChartSpan = {
+  id: string;
+  number: number;
+  name: string;
+  from: number;
+  to: number;
+  tone: Tone;
 };
 
 /** A phase, or a time that is left out of the numbers. Without a name, it is only shaded. */
@@ -38,6 +58,10 @@ type Props = {
   at: readonly number[];
   lines: readonly ChartLine[];
   parts?: readonly ChartPart[];
+  /** Under the chart, on the same time. */
+  spans?: readonly ChartSpan[];
+  /** This time stands out. */
+  marked?: { from: number; to: number } | null;
   /** A picture, such as on a slide. Nothing in it can be pressed. */
   still?: boolean;
   /** One of several under each other. Its name is above it. */
@@ -51,6 +75,11 @@ const WIDTH = 1000;
 const HEIGHT = 100;
 const QUARTERS = [0, 0.25, 0.5, 0.75, 1];
 const HALVES = [0, 0.5, 1];
+/** How much of the height is for what has no axis. */
+const BOTTOM = 0.25;
+/** A limit that is further away would press the line flat. */
+const isNear = (limit: number, highest: number) => limit <= highest * 3;
+const LATE = 0.6;
 
 const whole = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 });
 function written(what: ChartLine["what"], value: number | null) {
@@ -61,10 +90,61 @@ function written(what: ChartLine["what"], value: number | null) {
 const share = (part: number, all: number) => `${((part / all) * 100).toFixed(2)}%`;
 /** Less than one of something in a second is close to none, and looks like it. Files that lie weeks
  *  apart have more values than one call can take. */
-const mostOf = ({ what, values }: ChartLine) =>
-  roundUp(
-    values.reduce<number>((most, value) => Math.max(most, value ?? 0), what === "time" ? 0 : 1),
+function mostOf({ what, values, side, limit }: ChartLine): number {
+  const highest = values.reduce<number>(
+    (most, value) => Math.max(most, value ?? 0),
+    what === "time" ? 0 : 1,
   );
+  if (side === null) return highest / BOTTOM;
+  return roundUp(limit && isNear(limit.value, highest) ? Math.max(limit.value, highest) : highest);
+}
+
+function LimitLine({ line }: { line: ChartLine }) {
+  const { limit } = line;
+  const most = mostOf(line);
+  if (!limit || limit.value > most) return null;
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-x-0 border-t border-dashed border-ink-muted"
+      style={{ top: share(most - limit.value, most) }}
+    >
+      <span className="absolute right-1.5 bottom-0.5 rounded-s bg-surface-panel px-1 text-sm text-ink-muted">
+        {limit.name}
+      </span>
+    </div>
+  );
+}
+
+/** A name that begins late is written to the left of the end of its bar, or it would be cut off. */
+function SpanRow({ span, lasts }: { span: ChartSpan; lasts: number }) {
+  const { number, name, from, to, tone } = span;
+  const isLate = from / lasts > LATE;
+  const place = isLate ? { right: share(lasts - to, lasts) } : { left: share(from, lasts) };
+  return (
+    <div className="relative h-6 text-sm">
+      <div
+        className={`absolute inset-y-0.5 min-w-1 rounded-s opacity-30 ${TONES[tone].bar}`}
+        style={{ left: share(from, lasts), width: share(to - from, lasts) }}
+      />
+      <div className="absolute inset-y-0 flex max-w-1/2 items-center gap-1.5 px-1" style={place}>
+        <NumberMark number={number} tone={tone} />
+        <span className="truncate font-semibold">{name}</span>
+      </div>
+    </div>
+  );
+}
+
+/** The same number and colour in the list and in the chart. */
+export function NumberMark({ number, tone }: { number: number; tone: Tone }) {
+  return (
+    <span
+      className={`flex h-5 min-w-5 flex-none items-center justify-center rounded-full border-2 bg-surface-panel px-1 text-sm font-semibold text-ink tabular-nums ${TONES[tone].edge}`}
+    >
+      {number}
+    </span>
+  );
+}
 
 function pathOf({ values }: ChartLine, at: readonly number[], lasts: number, most: number) {
   const places = values.flatMap((value, index) => {
@@ -115,6 +195,8 @@ export function RunChart({
   at,
   lines,
   parts,
+  spans,
+  marked = null,
   still,
   low = false,
   children,
@@ -196,6 +278,18 @@ export function RunChart({
                   style={{ left: share(from, lasts), width: share(to - from, lasts) }}
                 />
               ))}
+              {marked ? (
+                <div
+                  data-marked
+                  className="absolute inset-y-0 border-x-2 border-symptom"
+                  style={{
+                    left: share(marked.from, lasts),
+                    width: share(marked.to - marked.from, lasts),
+                  }}
+                >
+                  <div className="size-full bg-symptom opacity-20" />
+                </div>
+              ) : null}
               <svg
                 aria-hidden="true"
                 viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
@@ -218,6 +312,9 @@ export function RunChart({
                       {line.what === "users" ? (
                         <path d={path.area} className="fill-hypothesis stroke-none opacity-10" />
                       ) : null}
+                      {line.side === null ? (
+                        <path d={path.area} className="fill-cause stroke-none opacity-40" />
+                      ) : null}
                       <path
                         d={path.line}
                         strokeWidth={line.what === "hits" ? 1.5 : 2}
@@ -228,6 +325,9 @@ export function RunChart({
                   );
                 })}
               </svg>
+              {lines.map((line) => (
+                <LimitLine key={line.what} line={line} />
+              ))}
               {/* Says and shows the values at one moment, for the mouse and for the arrow keys. */}
               {still ? null : (
                 <input
@@ -270,6 +370,14 @@ export function RunChart({
                 </span>
               ))}
             </div>
+            {spans && spans.length > 0 ? (
+              // The list beside it says the same.
+              <div aria-hidden="true" className="flex flex-col pt-1">
+                {spans.map((span) => (
+                  <SpanRow key={span.id} span={span} lasts={lasts} />
+                ))}
+              </div>
+            ) : null}
           </div>
           {right.map((line) => (
             <Axis key={line.what} line={line} low={low} />

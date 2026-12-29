@@ -11,6 +11,7 @@ import {
   expectAccessible,
   heading,
   openRun,
+  openTab,
   test,
   text,
 } from "./fixtures.mjs";
@@ -31,6 +32,7 @@ async function explained(page, email) {
   const run = await openRun(page, email);
   await choose(page, file("script.jmx"), file("results.jtl"));
   await expect(page.getByText(put.sla)).toBeVisible({ timeout: 20_000 });
+  await openTab(page, "files");
   await page.getByLabel(sla.fields.average).fill("1000");
   await page.getByLabel(sla.fields.p90).fill("2000");
   await page.getByLabel(sla.fields.failed).fill("1");
@@ -139,8 +141,11 @@ test("a report is written from the board, and a sentence shows what it rests on"
   // It is still there after a reload, and the board says that it's written.
   await page.reload();
   await expect(page.getByRole("heading", { name: CAUSE })).toBeVisible();
-  await page.getByRole("link", { name: words.back }).click();
+  await page.getByRole("link", { name: text.bar.board, exact: true }).click();
+  // The board says that it's written: it no longer offers to write it.
+  await expect(page.locator(".react-flow .card").first()).toBeVisible();
   await expect(page.getByRole("link", { name: words.title, exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: words.open, exact: true })).toHaveCount(0);
 });
 
 test("own words stay after an update, and what changed is marked until someone says it's still true", async ({

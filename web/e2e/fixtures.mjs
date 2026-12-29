@@ -121,7 +121,7 @@ export async function logIn(page, email) {
 }
 
 export async function openSessions(page) {
-  await page.getByRole("link", { name: text.more.sessions }).click();
+  await page.getByRole("link", { name: text.bar.you, exact: true }).click();
   await expect(heading(page, text.sessions.title)).toBeFocused();
 }
 
@@ -148,6 +148,10 @@ export async function fillFrom(page, file) {
   await button(page, text.results.sla.file).click();
   await (await picker).setFiles([file]);
 }
+
+/** One of the two parts of a run's page, "happened" or "files". It stays from then on. */
+export const openTab = (page, part) =>
+  page.getByRole("tab", { name: new RegExp(`^${text.results.tabs[part]}`, "u") }).click();
 
 /** Lands on a run without files. */
 export async function openRun(page, email) {

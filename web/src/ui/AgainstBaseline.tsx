@@ -16,6 +16,17 @@ function verdictOf({ measure, is_better: isBetter }: Difference): string {
   return isBetter ? words.faster : words.slower;
 }
 
+function detailOf(one: Difference): string {
+  const { measure, now, before, moved_alone: alone } = one;
+  const line = fill(measure === "errors" ? words.errors : words.median, {
+    now: freeText(now),
+    before: freeText(before),
+  });
+  // Results that an older version stored don't have it.
+  if (typeof alone !== "number") return line;
+  return `${line}. ${fill(words.mayNotBeReal, { percent: amount(alone) })}`;
+}
+
 /** What makes the comparison weaker, one line for each. */
 function doubts({ same_scripts: sameScripts, same_load: sameLoad, comparison }: Compared) {
   const { users, baseline_users: before } = comparison;
@@ -32,7 +43,7 @@ type Props = {
 
 /** What got better or worse since the baseline. The server decides what is a difference. */
 export function AgainstBaseline({ result, compared, baseline }: Props) {
-  const { compared: enough, elements, phases: enoughIn, differences } = compared.comparison;
+  const { compared: enough, elements, phases: enoughIn, differences, noise } = compared.comparison;
   const nameOf = namesIn(result);
   // Two climbs only differ by their users.
   const phases = phaseNames(result.phases).map(({ long }) => long);
@@ -58,6 +69,9 @@ export function AgainstBaseline({ result, compared, baseline }: Props) {
           {fill(words.leftOut, { phases: leftOut.join("; ") })}
         </p>
       ) : null}
+      {enough > 0 && typeof noise === "number" ? (
+        <p className="text-sm text-ink-muted">{fill(words.noise, { percent: amount(noise) })}</p>
+      ) : null}
       {differences.length > 0 ? (
         <ShortList label={words.title} rows={differences}>
           {(one) => (
@@ -67,10 +81,7 @@ export function AgainstBaseline({ result, compared, baseline }: Props) {
                 action: nameOf(one.of),
                 phase: phases[one.phase] ?? "",
               })}
-              detail={fill(one.measure === "errors" ? words.errors : words.median, {
-                now: freeText(one.now),
-                before: freeText(one.before),
-              })}
+              detail={detailOf(one)}
               end={
                 <span className={`font-semibold ${one.is_better ? "text-good" : "text-symptom"}`}>
                   {verdictOf(one)}

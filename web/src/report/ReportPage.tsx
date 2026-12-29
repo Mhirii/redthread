@@ -15,6 +15,7 @@ import { Button } from "../ui/Button";
 import { Choice } from "../ui/Choice";
 import { useConfirm } from "../ui/Confirm";
 import { LineWork } from "../ui/LineWork";
+import { PageBar } from "../ui/PageBar";
 import { Stats } from "../ui/Stats";
 import { Table } from "../ui/Table";
 import { TopBar } from "../ui/TopBar";
@@ -194,8 +195,10 @@ type Props = {
   onKeep: (sentence: string) => void;
   /** Shows a card on the board. */
   onOpen: (card: string) => void;
-  /** The way back to the board. */
-  end: ReactNode;
+  /** The campaign, for the bar of every page. None on the demo. */
+  way?: { id: string; name: string | undefined };
+  /** The demo's way back to the board. */
+  end?: ReactNode;
   /** The way on, once it is written. */
   next: ReactNode;
 };
@@ -206,7 +209,7 @@ const isVersion = (value: string): value is Version => value === "internal" || v
 /** The report as its editor sees it, with the board behind every sentence. */
 export function ReportPage(props: Props) {
   const { campaign, report, looking, onLook, onWrite, onEdit, onKeep, onOpen, end, next } = props;
-  const { version, onVersion, onShown, onNameGap } = props;
+  const { version, onVersion, onShown, onNameGap, way } = props;
   const { written, spokes, newRuns, changed } = report;
   useFollowWork(campaign.board.seq);
   const [sentence, setSentence] = useState<string | null>(null);
@@ -327,47 +330,64 @@ export function ReportPage(props: Props) {
     onEdit,
     onSource: show,
   };
+  // The way back from a version that nobody has written yet.
+  const versions =
+    onVersion && (written || version === "client") ? (
+      <Choice
+        label={words.client.which}
+        options={[
+          { value: "internal", name: level.internal },
+          { value: "client", name: level.client },
+        ]}
+        chosen={version}
+        onChoose={(value) => {
+          asked.current = false;
+          setMore(false);
+          setSentence(null);
+          setCard(null);
+          if (isVersion(value)) onVersion(value);
+        }}
+      />
+    ) : null;
+  const tools = (
+    <>
+      {end}
+      {written && isOld ? (
+        <Button
+          onClick={() => {
+            onWrite();
+            toHeading();
+          }}
+        >
+          {words.update}
+        </Button>
+      ) : null}
+      {written ? next : null}
+    </>
+  );
+  const tab = fill(words.tab, { title: words.title });
   return (
     <div className="flex h-dvh flex-col bg-surface-board">
-      <TopBar
-        title={words.title}
-        tab={fill(words.tab, { title: words.title })}
-        end={
-          <>
-            {end}
-            {written && isOld ? (
-              <Button
-                onClick={() => {
-                  onWrite();
-                  toHeading();
-                }}
-              >
-                {words.update}
-              </Button>
-            ) : null}
-            {written ? next : null}
-          </>
-        }
-      >
-        {/* The way back from a version that nobody has written yet. */}
-        {onVersion && (written || version === "client") ? (
-          <Choice
-            label={words.client.which}
-            options={[
-              { value: "internal", name: level.internal },
-              { value: "client", name: level.client },
-            ]}
-            chosen={version}
-            onChoose={(value) => {
-              asked.current = false;
-              setMore(false);
-              setSentence(null);
-              setCard(null);
-              if (isVersion(value)) onVersion(value);
-            }}
-          />
-        ) : null}
-      </TopBar>
+      {way ? (
+        <PageBar
+          project={campaign.project}
+          campaign={way}
+          name={words.title}
+          tab={tab}
+          here="report"
+          canReport
+          end={
+            <>
+              {versions}
+              {tools}
+            </>
+          }
+        />
+      ) : (
+        <TopBar title={words.title} tab={tab} end={tools}>
+          {versions}
+        </TopBar>
+      )}
       {written ? (
         <div
           ref={scroller}

@@ -157,6 +157,11 @@
       transform: scale(2) rotate(-14deg);
     }
   }
+  /* Even in no time at all, their first moment would be drawn. */
+  [data-motion="none"] :is(.card[data-lands], .card-seal[data-lands]),
+  [data-motion="none"] .board[data-gliding] :is(.wires, .hung) {
+    animation: none;
+  }
   .board[data-dragging] [style*="translate:"] .card {
     box-shadow: var(--shadow-float);
   }

@@ -25,4 +25,9 @@ differences: Array<Difference>,
 /**
  * One for each phase that is worse. In its signs, normal is what the baseline has.
  */
-incidents: Array<Incident>, };
+incidents: Array<Incident>, 
+/**
+ * How far the median of a typical request moves within the baseline, in percent. Two whole runs
+ * usually differ by more. `None` when the baseline is too short to say it.
+ */
+noise: number | null, };

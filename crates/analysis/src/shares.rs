@@ -246,6 +246,7 @@ impl Run {
             .map(|(of, by, count, whole)| {
                 let (among_them, among_all) = count.share_of(&whole);
                 Clue {
+                    window: Some(look.window),
                     confidence: match by {
                         SharedBy::LoadGenerator { .. } | SharedBy::File { .. } => Confidence::High,
                         SharedBy::Recorded { .. } | SharedBy::Users { .. } => Confidence::Medium,

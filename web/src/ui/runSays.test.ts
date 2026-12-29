@@ -1,0 +1,128 @@
+import { expect, test } from "vitest";
+
+import { labelResult, stressResult, wrongResult } from "../../gallery/madeResult";
+import type { AnalysisResult } from "../generated/analysis/AnalysisResult";
+import type { SlaVerdict } from "../generated/analysis/SlaVerdict";
+import { barsOf } from "./Incidents";
+import { incidentsOf } from "./incident";
+import { runSays as saysWith } from "./runSays";
+
+const runSays = (result: AnalysisResult | null) => saysWith(result, "read");
+
+const judgedOf = ({ judged }: AnalysisResult) => {
+  if (!judged) throw new Error("The made-up run has limits");
+  return judged;
+};
+const withVerdicts = (
+  result: AnalysisResult,
+  change: (one: SlaVerdict) => SlaVerdict,
+): AnalysisResult => {
+  const judged = judgedOf(result);
+  const verdicts = judged.verdicts.verdicts.map(change);
+  return { ...result, judged: { ...judged, verdicts: { ...judged.verdicts, verdicts } } };
+};
+const kept = (one: SlaVerdict): SlaVerdict => ({
+  ...one,
+  run: { ...one.run, outcome: "kept" },
+  phases: [],
+});
+
+/** Every limit could be checked, and is kept. */
+const allKept = (result: AnalysisResult): AnalysisResult => {
+  const one = withVerdicts(result, kept);
+  const judged = judgedOf(one);
+  const verdicts = { ...judged.verdicts, without_samples: [], unknown: [] };
+  return { ...one, judged: { ...judged, verdicts } };
+};
+
+test("a limit broken in an incident says since when, and at how many users", () => {
+  expect(runSays(wrongResult)).toBe("Pay breaks its limits from 14:11, at 800 users.");
+  const { main } = wrongResult;
+  const points = (main?.points ?? []).map(({ at, p90 }) => ({ at, p90, users: null }));
+  const unknown = { ...wrongResult, main: main && { ...main, points } };
+  expect(runSays(unknown)).toBe("Pay breaks its limits from 14:11.");
+});
+
+test("a limit broken without an incident is over it in the whole run, or in a phase", () => {
+  expect(runSays(stressResult)).toBe("Pay is over its limit, over the whole run.");
+  const inPhase = withVerdicts(stressResult, (one) => ({
+    ...one,
+    run: { ...one.run, outcome: "kept" },
+  }));
+  expect(runSays(inPhase)).toBe("Pay is over its limit in Step 2.");
+  const both = withVerdicts(stressResult, (one) => ({
+    ...one,
+    run: { ...one.run, outcome: "broken" },
+  }));
+  expect(runSays(both)).toBe("Pay and Report are over their limits, over the whole run.");
+});
+
+test("kept limits say so, and what is left to look at", () => {
+  expect(runSays(allKept(stressResult))).toBe("All limits kept.");
+  expect(runSays(allKept(wrongResult))).toBe("All limits kept. 8 things to look at.");
+  const some = withVerdicts(stressResult, (one) =>
+    one.element === "report" ? { ...one, phases: [] } : kept(one),
+  );
+  expect(runSays(some)).toBe("The limits that could be checked are kept.");
+});
+
+test("what wasn't checked never sounds like a pass", () => {
+  const tooFew = withVerdicts(stressResult, (one) => ({
+    ...one,
+    run: { ...one.run, outcome: "too_few" },
+    phases: [],
+  }));
+  const said = [
+    runSays(null),
+    runSays(labelResult),
+    runSays({ ...stressResult, judged: null }),
+    runSays(tooFew),
+  ];
+  expect(new Set(said).size).toBe(4);
+  for (const line of said) expect(line).not.toMatch(/kept/iu);
+});
+
+test("a limit without results isn't kept, and a part of one that couldn't be checked isn't either", () => {
+  const all = allKept(stressResult);
+  const judged = judgedOf(all);
+  const { verdicts } = judged;
+  const partly = (change: Partial<typeof verdicts>) =>
+    runSays({ ...all, judged: { ...judged, verdicts: { ...verdicts, ...change } } });
+  const only = "The limits that could be checked are kept.";
+  expect(partly({})).toBe("All limits kept.");
+  expect(partly({ without_samples: ["login"] })).toBe(only);
+  const [first] = verdicts.verdicts;
+  if (!first) throw new Error("It has limits");
+  const tooFew: SlaVerdict = { ...first, run: { ...first.run, outcome: "too_few" } };
+  expect(partly({ verdicts: [...verdicts.verdicts, tooFew] })).toBe(only);
+});
+
+test("an older result isn't said to be the newest", () => {
+  const all = allKept(stressResult);
+  expect(saysWith(all, "reading")).toBe("Being analyzed again. These numbers are from before.");
+  expect(saysWith(all, "failed")).toBe("The last analysis failed. These numbers are from before.");
+  expect(saysWith(null, "waiting")).toBe("Being analyzed now.");
+  expect(saysWith(null, "failed")).toBe("The analysis failed, so nothing is known.");
+});
+
+test("an incident has its number, its worst value, its time and what came after", () => {
+  const [first, , third] = incidentsOf(wrongResult);
+  expect(first).toMatchObject({
+    number: 1,
+    title: "Pay fails",
+    worst: "24%",
+    measure: "errors, 1% allowed",
+    detail:
+      "14:11 to 14:15, Step 2. 220 times 503 Service Unavailable. 60 more failed because of it.",
+    tone: "cause",
+  });
+  expect(third).toMatchObject({ title: "Buyers > Export and 1 more are slow", tone: "symptom" });
+});
+
+test("the chart has six bars at most, and says how many more there are", () => {
+  const { spans, more } = barsOf(wrongResult);
+  expect(spans).toHaveLength(6);
+  expect(spans[0]).toMatchObject({ number: 1, from: 660_000, to: 900_000 });
+  expect(more).toBe("And 2 more, in the list.");
+  expect(barsOf(stressResult)).toEqual({ spans: [], more: null });
+});

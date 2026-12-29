@@ -35,6 +35,34 @@ pub fn words() -> IncidentWords {
         out_of_ports: "Out of ports".to_owned(),
         lost_remote: "Lost".to_owned(),
         from_log: "The log".to_owned(),
+        hypotheses: HypothesisWords {
+            gives_up: guess("Gives up", "{name} took {seconds} s"),
+            no_room: guess("No room", "{count} of {all}: {code}"),
+            refuses: guess("Refuses", "{count} of {all}: {code}"),
+            gateway: guess("Gateway", "{count} of {all}: {code}"),
+            overloaded: guess("Overloaded", "{count} of {all}: {code}"),
+            full: FullWords {
+                title: "{name} may be full".to_owned(),
+                before: "{name} at {value}, {seconds} s before".to_owned(),
+                at_once: "{name} at {value}, at the same time".to_owned(),
+                settles: "How to know".to_owned(),
+            },
+            clues: ClueWords {
+                limit: guess("Something is full", "{users} to {most} users: {count}"),
+                generator: guess("Load generator", "{share}% from {name}, {all}% of all"),
+                file: "file {number}".to_owned(),
+                job: guess("A job", "{times} times, every {seconds} s"),
+                fills: guess("Fills up", "{name}: {from} to {to}"),
+            },
+        },
+    }
+}
+
+fn guess(title: &str, seen: &str) -> GuessWords {
+    GuessWords {
+        title: title.to_owned(),
+        seen: seen.to_owned(),
+        settles: "How to know".to_owned(),
     }
 }
 
@@ -147,6 +175,7 @@ pub fn findings(incidents: Vec<Incident>) -> Findings {
             elements: script(),
             figures: vec![figures(SESSION, 10, 300)],
         }],
+        beside: Beside::default(),
     }
 }
 

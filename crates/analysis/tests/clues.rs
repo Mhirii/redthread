@@ -7,8 +7,8 @@ use std::io::Cursor;
 
 use redthread_analysis::{Resources, Run, RunWriter, read_slas};
 use redthread_core::{
-    AnalysisResult, Cascades, Clue, Confidence, GroupedBy, Ratio, SampleKind, SampleOf, Seen,
-    SharedBy, TimeWindow, Timestamp,
+    AnalysisResult, Cascades, Clue, Confidence, GroupedBy, PhaseKind, Ratio, SampleKind, SampleOf,
+    Seen, SharedBy, TimeWindow, Timestamp,
 };
 use redthread_ingest::Limits;
 use redthread_ingest::jmx;
@@ -93,6 +93,7 @@ async fn a_ceiling_is_a_hidden_limit() {
                     most_users,
                 },
             confidence: Confidence::Medium,
+            window: Some(window),
         },
     ] = &found.clues[..]
     else {
@@ -104,6 +105,14 @@ async fn a_ceiling_is_a_hidden_limit() {
         "{seen} instead of {simulated}"
     );
     assert_eq!((*users, *most_users), (40, 60));
+    // From the second step on.
+    let start = found.phases[0].phase.window.start();
+    assert!(window.start() > start, "{window:?}");
+    let last = found
+        .phases
+        .iter()
+        .rfind(|one| one.phase.kind != PhaseKind::RampDown);
+    assert_eq!(Some(window.end()), last.map(|one| one.phase.window.end()));
 }
 
 #[tokio::test]

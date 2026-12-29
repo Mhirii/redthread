@@ -6,6 +6,7 @@ mod entered;
 mod format;
 mod help;
 mod history;
+mod hypotheses;
 mod incidents;
 mod properties;
 mod proposals;

@@ -79,7 +79,7 @@ test("a project, a campaign and a run are made with the keyboard alone", async (
   await expectAccessible(page);
 
   await link(page, "Webshop").press("Enter");
-  await link(page, text.projects.title).press("Enter");
+  await link(page, text.bar.home).press("Enter");
   await expect(page.getByText(/^1 campaign\. Last run on /)).toBeVisible();
   await expectAccessible(page);
 });
@@ -93,7 +93,7 @@ test("a name is changed in its row, and a taken one says so", async ({ page, ema
     // oxlint-disable-next-line no-await-in-loop -- one after the other, as a person would
     await expect(heading(page, name)).toBeVisible();
     // oxlint-disable-next-line no-await-in-loop -- one after the other, as a person would
-    await link(page, text.projects.title).click();
+    await link(page, text.bar.home).click();
   }
   await field(page, text.projects.name).fill("Webshop");
   await button(page, text.projects.create).click();
@@ -167,7 +167,7 @@ test("a project is made in the workspace that was chosen", async ({ page, email 
   await names.getByRole("button", { name: other }).click();
   await button(page, text.projects.create).click();
   await expect(heading(page, "Webshop")).toBeVisible();
-  await link(page, text.projects.title).click();
+  await link(page, text.bar.home).click();
   await expect(page.getByText(`0 campaigns. In ${other}.`, { exact: true })).toBeVisible();
   await expect(page.getByText(`In ${one}.`)).toHaveCount(0);
 });

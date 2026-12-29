@@ -300,6 +300,10 @@ function itemsByProblem({ board }: CampaignBoard): Map<string, Item[]> {
   return items;
 }
 
+/** Rules suggest too, without an AI. */
+export const suggestedBy = ({ type }: Actor): string =>
+  type === "algorithm" ? words.states.suggestedByRedthread : words.states.suggested;
+
 /** One sentence: "Hypothesis: Connection pool exhausted. Confirmed. 8 files." */
 function sentenceOf(look: Omit<CardLook, "sentence">): string {
   const { kind, title, body, value, status, stack, isPrivate, when } = look;
@@ -329,9 +333,7 @@ function lookAtCard(
   const kind = content.kind.type;
   if (kind === "evidence") return null;
   const checkAgain = newlyAgainst(board, id) !== null;
-  const [state, said] = suggested
-    ? (["suggested", words.states.suggested] as const)
-    : stateOf(content);
+  const [state, said] = suggested ? (["suggested", suggestedBy(by)] as const) : stateOf(content);
   const status = checkAgain ? words.states.checkAgain : said;
   const about = aboutOf(content);
   const look = {

@@ -32,6 +32,7 @@ Try hard first, then fail clearly.
 
 - JTL, JMX, logs of JMeter (`.log`), and metrics as `.csv`, each plain, as `.gz`, or as `.zip` with one file. The name decides at the start: `results.jtl.zip` is taken, `results.zip` is not.
 - **Metrics:** the first column whose values are times is the time, and each column of numbers is a curve. The browser sends its timezone, which counts when the times have none, and the run page offers UTC instead. JMeter results named `.csv` are refused with the advice to name them `.jtl`. Metrics never start the matching or the analysis of the run again, and neither waits for them. They are read from the file each time, down to 500 values for each curve, with the highest of each stretch kept.
+- **Metrics that moved:** the box names up to three metrics that left their usual range when the first problem began, and draws them first. The range is that of up to 15 minutes with as many users, until 2 minutes before. It names no cause, because with many metrics some move by chance.
 - **Pictures:** a person adds a PNG, JPEG or WebP to a card, with 10 MB at most. It belongs to the run of the card, or to the newest one when the card has none. It counts as read at once: no job starts, the results of the run stay as they are, and the run doesn't list it.
 - A JTL can have 5 GB (`UPLOAD_LIMIT_GB`), a JMX or a CSV 50 MB, a log 1 GB. Both the announced size and what arrives are checked.
 - An upload without a new part for 7 days (`UPLOAD_RETENTION_DAYS`) is deleted by the hourly cleanup.
@@ -228,6 +229,7 @@ One detector finds spikes, bursts and change points, in fixed windows of 30 s. I
 - Worse is a median that is 20% and 20 ms slower, or an error rate one point higher, with 200 samples on both sides. Each worse phase is one incident.
 - Better is the same the other way round: the baseline would be worse than this run. It is listed, and is no incident.
 - The output says how many requests and user actions could be compared, and which phases couldn't.
+- **Noise floor:** the longest level of the baseline is cut into five equal parts. How far the median of a request moves between them is what it does on its own. The page gives the middle value of all requests, and a note beside a slower or faster median that differs by less than that. It hides nothing and changes no verdict, because two whole runs usually differ by more. Without a level of 5 minutes, or with fewer than 30 samples in a part, it says nothing.
 - When the peak users differ by over 10%, the comparison is only for information. The output also says when the scripts differ.
 
 **Worth a look:** a run says by itself what stands out, also without limits. Each clue has its numbers, how sure it is and what would speak against it, and never says "because". Silence is the default.
@@ -265,7 +267,7 @@ One detector finds spikes, bursts and change points, in fixed windows of 30 s. I
 
 1. The user clicks Reconcile, or an agent starts it through MCP. While a file of the campaign is still read or a run analyzed, it is refused and names them. Without a new result, nothing is written.
 2. What was measured goes straight on the board: a card for each new incident, and new numbers on the cards that are there. What a person wrote stays.
-3. What follows from it for sure is only suggested: that a card shows the same problem as in an earlier run, and that a card can go because its incident is no longer in the results of its run.
+3. What follows from it for sure is only suggested: that a card shows the same problem as in an earlier run, and that a card can go because its incident is no longer in the results of its run. A cause that the failures point at is suggested too ([domain.md](domain.md#what-an-ai-or-algorithm-may-do)).
 4. The answer has facts, such as a problem that is inside its limit in a newer run. That changes no card, because the older run still had it.
 5. One `AgentRequest` for the whole board is left for the user's AI, which gets the same facts. A second one isn't added while the first waits.
 6. The AI goes through the board and the runs, and suggests the rest: links to add, hypotheses weakened, nodes to merge, times to set.

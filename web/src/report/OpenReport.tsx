@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 
 import { api } from "../api";
 import type { CampaignBoard } from "../api/board";
@@ -28,7 +28,6 @@ type Props = {
   looking: Looking;
   onLook: (looking: Looking) => void;
   onOpen: (card: string) => void;
-  end: ReactNode;
 };
 
 /** Both versions of the report of a campaign. It is asked for again whenever the board has moved. */
@@ -77,6 +76,7 @@ export function OpenReport({ id, campaign, version: asked, ...props }: Props) {
       campaign={campaign}
       report={report}
       version={version}
+      way={{ id, name: named.data?.name }}
       onShown={() => {}}
       onNameGap={() => {}}
       onWrite={() => {

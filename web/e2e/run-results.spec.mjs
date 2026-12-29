@@ -12,6 +12,7 @@ import {
   heading,
   jtl,
   openRun,
+  openTab,
   test,
   text,
 } from "./fixtures.mjs";
@@ -146,17 +147,18 @@ const logins = (line) =>
     return `${START + second * 1000},${elapsed},Login,${code},${message},Users 1-${(second % 40) + 1},${success}`;
   });
 
-/** Puts what a run found on the board, and opens its only card. */
-async function openOnlyCard(page) {
+/** Puts what a run found on the board, and opens its only card. The others are only suggested. */
+async function openOnlyCard(page, { suggested = 0, title = "Login" } = {}) {
   await expect(page.getByText(put.ready)).toBeVisible(WORKED_OUT);
   await button(page, put.button).click();
   const card = page.locator(".react-flow .card");
-  await expect(card).toHaveCount(1);
+  await expect(card).toHaveCount(1 + suggested);
   const board = text.board;
   const search = page.getByRole("searchbox", { name: board.find });
-  await search.fill("Login");
+  await search.fill(title);
   await search.press("Enter");
-  await expect(card).toHaveAttribute("data-current", "true");
+  const symptom = page.locator('.react-flow .card[data-kind="symptom"]');
+  await expect(symptom).toHaveAttribute("data-current", "true");
   const canvas = page.getByRole("application", { name: board.keys });
   await canvas.press("Escape");
   await canvas.press("Enter");
@@ -195,7 +197,8 @@ test("a login that gives up after 30 s says so on its card", async ({ page, emai
       logins((second) => (second >= 300 && second % 2 === 0 ? gone : null)),
     ),
   );
-  const { panel } = await openOnlyCard(page);
+  // The suggestion names the login too.
+  const { panel } = await openOnlyCard(page, { suggested: 1, title: "Login fails" });
   const { cutOff } = text.board.panel.codes;
   await expect(panel.getByText(fill(cutOff, { time: "30 s" }))).toBeVisible();
 });
@@ -295,6 +298,7 @@ test("the page says that a run is analyzed and that limits are missing, and show
   await expect(heading(page, sla.actions)).toBeVisible();
   await expectAccessible(page);
 
+  await openTab(page, "files");
   await saveLimits(page, "login-cascade");
   await expect(stat(page, stats.over)).toHaveText(/^3 of \d+$/u, WORKED_OUT);
   await expect(page.getByText(state.noLimits)).toHaveCount(0);
@@ -369,6 +373,7 @@ test("leaving out the only results says so", async ({ page, email }) => {
   await openRun(page, email);
   await choose(page, jtl("few.jtl", ["1772528400000,12,Pay,Buyers 1-1,true"]));
   await expect(stat(page, stats.requests)).toHaveText("1", WORKED_OUT);
+  await openTab(page, "files");
   await page.getByRole("button", { name: text.files.leaveOut }).click();
   await expect(page.getByText(state.noResults)).toBeVisible(WORKED_OUT);
   await expect(page.getByText(state.refused)).toHaveCount(0);
@@ -541,16 +546,18 @@ test("an edge moved by keyboard changes the figures per phase, and stays after a
   await page.reload();
   await expect(secondStart(page)).toHaveText(start);
   await expect(phaseRows(page).first()).toContainText(sla.over);
+  await openTab(page, "files");
   await button(page, sla.changeSla).click();
   const all = page.getByRole("group", { name: sla.all, exact: true });
   await all.getByLabel(sla.fields.p90).fill("1");
   await button(page, sla.save).click();
   await expect(stat(page, stats.over)).not.toHaveText(/^3 of/u, WORKED_OUT);
+  await openTab(page, "happened");
   await expect(secondStart(page)).toHaveText(start);
   await expect(byHand(page)).toBeVisible();
 
   await button(page, phases.back).click();
-  await expect(heading(page, PHASES)).toBeFocused();
+  await expect(heading(page, phases.whole)).toBeFocused();
   await expect(secondStart(page)).toHaveText(guessed);
   await expect(page.getByText(phases.drag, { exact: true })).toBeVisible();
   await expect(page.getByText(state.again)).toHaveCount(0, WORKED_OUT);
@@ -603,12 +610,16 @@ test("an edge of a real run is dragged with the mouse, and only counts for its f
 
   const script = (action) =>
     button(page, fill(text.files.aboutFile, { action, name: "script.jmx" }));
+  await openTab(page, "files");
   await script(text.files.leaveOut).click();
+  await openTab(page, "happened");
   await expect(page.getByText(phases.setAside)).toBeVisible(WORKED_OUT);
   await expect(byHand(page)).toHaveCount(0);
   await expect(button(page, phases.back)).toBeVisible();
   await expectAccessible(page);
+  await openTab(page, "files");
   await script(text.files.useIt).click();
+  await openTab(page, "happened");
   await expect(byHand(page)).toBeVisible(WORKED_OUT);
   await expect(secondStart(page)).toHaveText(moved);
 });
@@ -679,5 +690,86 @@ test("edges close together don't cross, and each says its time", async ({ page, 
   await page.reload();
   await expect(edges).toHaveCount(5);
   expect([await at(0), await at(1)]).toEqual([first, second + BUCKET]);
+  await expectAccessible(page);
+});
+
+/** The elapsed time of a request doubles, in rows that `counts` picks by their time. */
+function slower(rows, label, counts) {
+  const change = (row) => {
+    const [at, elapsed, name, ...rest] = row.split(",");
+    if (name !== label || !counts(Number(at))) return row;
+    return [at, Math.round(Number(elapsed) * 2), name, ...rest].join(",");
+  };
+  return rows.split("\n").map(change).join("\n");
+}
+
+test("a difference that the baseline has on its own may not be real", async ({ page, email }) => {
+  test.slow();
+  const label = "GET /api/items";
+  const rows = read("clean-run", "results.jtl");
+  const times = rows
+    .split("\n")
+    .slice(1, -1)
+    .map((row) => Number(row.split(",")[0]));
+  // Its median stays that of the first two thirds.
+  const late = Math.min(...times) + ((Math.max(...times) - Math.min(...times)) * 2) / 3;
+  const made = (counts) => ({
+    ...file("clean-run", "results.jtl"),
+    buffer: Buffer.from(slower(rows, label, counts)),
+  });
+  const run = await openRun(page, email);
+  await describeRun(page, run, "Restless", "baseline");
+  await saveLimits(page, "clean-run");
+  await choose(
+    page,
+    made((at) => at > late),
+    file("clean-run", "script.jmx"),
+  );
+  await expect(stat(page, stats.over)).toHaveText(/^\d+ of \d+$/u, WORKED_OUT);
+
+  const { campaign } = (await (await page.request.get(`/api/runs/${run}`)).json()).run;
+  const body = { name: "Slow", kind: null };
+  const reply = await send(page, "POST", `/api/campaigns/${campaign}/runs`, body);
+  await page.goto(`/runs/${(await reply.json()).id}`);
+  await expect(heading(page, "Slow")).toBeVisible();
+  await choose(
+    page,
+    made(() => true),
+    file("clean-run", "script.jmx"),
+  );
+  await expect(comparison(page)).toContainText(/a typical request moved by \d+%/u, WORKED_OUT);
+  const row = comparison(page).getByRole("listitem").filter({ hasText: label }).first();
+  await expect(row).toContainText(/May not be real: it moved by \d+% within the baseline/u);
+  await expectAccessible(page);
+});
+
+test("the page says first what went wrong, and marks its time in the chart", async ({
+  page,
+  email,
+}) => {
+  test.slow();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const run = await openCascade(page, email);
+  const { result } = await (await page.request.get(`/api/runs/${run}/analysis`)).json();
+  const { incidents } = result.judged.detected;
+  expect(incidents.length).toBeGreaterThan(0);
+  await expect(page.getByText(/^Login.* over the whole run\.$/u)).toBeInViewport();
+
+  const wrong = page.getByRole("region", { name: words.incidents.title });
+  const rows = wrong.getByRole("listitem");
+  await expect(rows).toHaveCount(incidents.length);
+  await expect(rows.first()).toContainText("Login fails");
+  await expect(rows.first()).toContainText("500");
+  await expect(rows.first()).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("region", { name: phases.whole })).toBeInViewport({ ratio: 1 });
+
+  const marked = page.locator("[data-marked]");
+  await expect(marked).toHaveCount(0);
+  await rows.first().hover();
+  const place = await marked.getAttribute("style");
+  await page.mouse.move(0, 0);
+  await expect(marked).toHaveCount(0);
+  await rows.first().getByRole("button").focus();
+  await expect(marked).toHaveAttribute("style", place);
   await expectAccessible(page);
 });

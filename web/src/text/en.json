@@ -95,8 +95,9 @@
     "submit": "Log in"
   },
   "sessions": {
-    "tab": "Sessions – Redthread",
-    "title": "Sessions",
+    "tab": "You – Redthread",
+    "title": "You",
+    "list": "Sessions",
     "intro": "Everywhere your account is logged in.",
     "loading": "Loading sessions…",
     "retry": "Try again",
@@ -156,9 +157,16 @@
     "setupCopied": "Setup copied",
     "done": "Done"
   },
+  "bar": {
+    "home": "Redthread",
+    "you": "You",
+    "campaign": "Campaign",
+    "runs": "Runs",
+    "board": "Board",
+    "report": "Report"
+  },
   "more": {
-    "label": "More pages",
-    "sessions": "Sessions and password"
+    "label": "More pages"
   },
   "names": {
     "newName": "New name",
@@ -480,6 +488,9 @@
     },
     "phases": {
       "title": "Phases of {action}",
+      "whole": "The whole test",
+      "allowed": "{limit} allowed",
+      "failures": "Failures in 10 s",
       "guessed": "Guessed from the script and the users. Drag an edge if it's off.",
       "moved": "You moved them.",
       "back": "Back to the guess",
@@ -549,6 +560,8 @@
       "place": "{action}, {phase}",
       "errors": "{now} errors without consequences, {before} in the baseline",
       "median": "Median {now}, {before} in the baseline",
+      "noise": "Within the baseline alone, a typical request moved by {percent}%. Smaller differences mean nothing, and two whole runs usually differ by more.",
+      "mayNotBeReal": "May not be real: it moved by {percent}% within the baseline.",
       "slower": "Slower",
       "faster": "Faster",
       "moreErrors": "More errors",
@@ -643,6 +656,49 @@
       "nothing": "Nothing new. The board stays as it is."
     },
     "numbers": "The run in numbers",
+    "tabs": {
+      "label": "Parts of this page",
+      "happened": "What happened",
+      "files": "Files and settings"
+    },
+    "againstLimits": "Against the limits",
+    "says": {
+      "notYet": "Not analyzed yet, so nothing is known.",
+      "now": "Being analyzed now.",
+      "again": "Being analyzed again. These numbers are from before.",
+      "failed": "The analysis failed, so nothing is known.",
+      "before": "The last analysis failed. These numbers are from before.",
+      "noScript": "Without a script, nothing was held against the limits.",
+      "noLimits": "No limits yet, so nobody can say whether it passed.",
+      "nothingChecked": "No limit could be checked.",
+      "kept": "All limits kept.",
+      "keptSome": "The limits that could be checked are kept.",
+      "look": { "one": "1 thing to look at.", "many": "{count} things to look at." },
+      "two": "{first} and {second}",
+      "more": "{first} and {count} more",
+      "breaks": "{names} breaks its limits from {time}.",
+      "break": "{names} break their limits from {time}.",
+      "breaksAt": "{names} breaks its limits from {time}, at {users} users.",
+      "breakAt": "{names} break their limits from {time}, at {users} users.",
+      "isOver": "{names} is over its limit, over the whole run.",
+      "areOver": "{names} are over their limits, over the whole run.",
+      "isOverIn": "{names} is over its limit in {phase}.",
+      "areOverIn": "{names} are over their limits, first in {phase}."
+    },
+    "incidents": {
+      "title": "What went wrong",
+      "none": "Nothing was found.",
+      "when": "{start} to {end}, {phases}.",
+      "code": "{count} times {code}.",
+      "after": {
+        "one": "1 more failed because of it.",
+        "many": "{count} more failed because of it."
+      },
+      "allowed": "{name}, {value} allowed",
+      "usual": "{name}, usually {value}",
+      "more": "And {count} more, in the list.",
+      "mark": "Show its time in the chart"
+    },
     "ownFailures": {
       "one": "{count} failure comes from the load generator itself",
       "many": "{count} failures come from the load generator itself",
@@ -721,6 +777,10 @@
       "title": "Metrics",
       "chart": "{name} from {start} to {end}, with the phases of the run",
       "from": "{name}, {file}",
+      "moved": "{count} of {all} metrics left their usual range when the first problem began. Most of all:",
+      "movedOne": "1 of {all} metrics left its usual range when the first problem began:",
+      "range": "{name}: {now}, before {least} to {most}",
+      "byChance": "With many metrics, some move by chance.",
       "more": "{count} more: {names}",
       "outside": "Nothing in {name} was measured during the run. If its times look right, check their timezone."
     }
@@ -1552,9 +1612,7 @@
     "nothingShared": "Nothing is shared with you yet.",
     "addFirst": "Press N or double-click to add the first card.",
     "notLive": "This board isn't live right now. It tries again by itself.",
-    "toRuns": "Runs and files",
     "toCampaigns": "All campaigns",
-    "open": "Open the board",
     "keys": "Board. Arrow keys move between cards, question mark lists all keys.",
     "runs": "Show run",
     "allRuns": "All runs",
@@ -1600,6 +1658,7 @@
     },
     "states": {
       "suggested": "Suggested by AI",
+      "suggestedByRedthread": "Suggested by Redthread",
       "confirmed": "Confirmed",
       "ruledOut": "Ruled out",
       "open": "Open",
@@ -1696,7 +1755,6 @@
       "you": "You",
       "foundByAi": "Found by AI",
       "foundByRedthread": "Found by Redthread",
-      "suggestedByAi": "Suggested by AI",
       "and": "{people} and {last}",
       "title": "Title",
       "text": "Text",
@@ -1757,7 +1815,7 @@
         "discussion": "Discussion",
         "history": "History"
       },
-      "why": "Why the AI thinks so",
+      "why": "Why this was suggested",
       "showAll": "Show all",
       "showFewer": "Show fewer",
       "showLess": "Show less",
@@ -2133,10 +2191,10 @@
       "stop": "Stop reviewing",
       "accepted": "Accepted. It is on the board as open.",
       "acceptedChange": "Accepted",
-      "denied": "Denied. The AI won't suggest it again.",
+      "denied": "Denied. It won't be suggested again.",
       "done": "All reviewed",
       "left": "Done. {count} left for later.",
-      "stale": "This has changed since the AI looked at it. You can only deny it, and ask again.",
+      "stale": "This has changed since it was suggested. You can only deny it, and ask again.",
       "why": {
         "say": "Say why",
         "title": "Why not?",
@@ -2303,7 +2361,61 @@
     "outOfMemory": "The load generator ran out of memory",
     "outOfPorts": "The load generator ran out of network ports or open files",
     "lostRemote": "A remote load generator was lost",
-    "fromLog": "Log of the load generator"
+    "fromLog": "Log of the load generator",
+    "hypotheses": {
+      "givesUp": {
+        "title": "Something gives up after a fixed time",
+        "seen": "Most failures of {name} took about {seconds} s.",
+        "settles": "Whose timeout has this value: JMeter, the gateway or the application?"
+      },
+      "noRoom": {
+        "title": "The load generator ran out of ports or memory",
+        "seen": "{count} of the {all} failures that came first ended with {code}, which JMeter reports about itself.",
+        "settles": "Do they go away with a second load generator?"
+      },
+      "refuses": {
+        "title": "A rate limit refuses requests",
+        "seen": "{count} of the {all} failures that came first ended with {code}, too many requests.",
+        "settles": "Is there a limit for each address or user?"
+      },
+      "gateway": {
+        "title": "A gateway gave up on what is behind it",
+        "seen": "{count} of the {all} failures that came first ended with {code}, which a gateway answers.",
+        "settles": "Does the log of the application have these requests?"
+      },
+      "overloaded": {
+        "title": "The service was overloaded or down",
+        "seen": "{count} of the {all} failures that came first ended with {code}, service unavailable.",
+        "settles": "Did it restart, or refuse because it was full?"
+      },
+      "limit": {
+        "title": "Something is full: a pool, the CPU or the load generator",
+        "seen": "From {users} to {most} users the run stayed at about {count} requests per second, and each one only waited longer.",
+        "settles": "Check the CPU of the load generator, or repeat with a second one. Does it stop at the same number?"
+      },
+      "generator": {
+        "title": "The load generator is slow, not the application",
+        "seen": "{share}% of the slow or failed ones came from {name}, but only {all}% of all.",
+        "file": "results file {number}",
+        "settles": "Does it run the same scenario, from the same network, as the others?"
+      },
+      "job": {
+        "title": "A scheduled job slows it down",
+        "seen": "Many requests were slow at once, {times} times, about every {seconds} s.",
+        "settles": "Does a job, a cleanup or a backup run at these times? Does the script send in waves?"
+      },
+      "fills": {
+        "title": "Something fills up during the test",
+        "seen": "{name} rose steadily from {from} ms to {to} ms, with the same number of users.",
+        "settles": "The test may fill the database itself. Does it start slow again after a restart, or with the same data?"
+      },
+      "full": {
+        "title": "{name} may be full",
+        "before": "{name} reached {value}, its highest value, {seconds} s before this began, and stayed there.",
+        "atOnce": "{name} reached {value}, its highest value, at the same time as this began, and stayed there.",
+        "settles": "Slow requests also fill a pool. Do requests wait for a free one? Does a higher limit make them fast again?"
+      }
+    }
   },
   "notFound": {
     "tab": "No page here – Redthread",

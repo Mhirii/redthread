@@ -86,7 +86,7 @@ test("a missing chunk reloads the page once", async ({ page, email }) => {
   await expect(page.getByRole("alert")).toHaveText(text.broken.what);
   await expect(heading(page, text.broken.title)).toBeFocused();
   expect(loads).toBe(2);
-  await expect(page.getByRole("link", { name: text.more.sessions })).toBeHidden();
+  await expect(page.getByRole("link", { name: text.bar.you, exact: true })).toBeHidden();
   await expectAccessible(page);
 
   await page.unroute("**/assets/projects.index-*.js");

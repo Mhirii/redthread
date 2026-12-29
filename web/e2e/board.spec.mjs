@@ -1,5 +1,14 @@
 /* The board, on the two demo boards. */
-import { button, expect, expectAccessible, heading, logIn, test, text } from "./fixtures.mjs";
+import {
+  button,
+  expect,
+  expectAccessible,
+  heading,
+  logIn,
+  openSessions,
+  test,
+  text,
+} from "./fixtures.mjs";
 
 const words = text.board;
 const canvas = (page) => page.getByRole("application", { name: words.keys });
@@ -84,7 +93,7 @@ const overlaps = (page) =>
     return { checked: all.length, found };
   });
 
-test("the demo board opens from the projects page, and has no accessibility problem", async ({
+test("the demo board opens from the You page, and has no accessibility problem", async ({
   page,
   email,
 }) => {
@@ -100,6 +109,7 @@ test("the demo board opens from the projects page, and has no accessibility prob
   // The board's libraries come with the board.
   expect(await withReactFlow()).toBe(0);
 
+  await openSessions(page);
   await page.getByRole("link", { name: words.demoLink, exact: true }).click();
   await expect(heading(page, "Checkout Q3")).toBeVisible();
   await expect(cards(page)).toHaveCount(63);

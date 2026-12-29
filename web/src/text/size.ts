@@ -19,3 +19,9 @@ export function size(bytes: number): string {
 }
 
 export const amount = (count: number) => count.toLocaleString(LOCALE);
+
+/** A value of a metric. Small ones, such as shares, keep three digits that count. */
+export const measured = (value: number) =>
+  Math.abs(value) < 10
+    ? value.toLocaleString(LOCALE, { maximumSignificantDigits: 3 })
+    : amount(value);

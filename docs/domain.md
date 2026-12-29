@@ -243,8 +243,33 @@ Everything they want to change is a suggestion, except this:
 - It rests only on cards that are on the board and that its author can see. A change to one of them doesn't make it stale.
 - The app offers a line for the reason after a no, and only who said no can fill it in. An agent gives the reason with its no.
 - It keeps the position at which it was decided, so that an AI can tell what is new since a no.
-- An algorithm can withdraw a suggestion that still waits: its own, or one from the AI of the person who started it, as when a Reconcile is taken back. That is neither a yes nor a no.
+- An algorithm can withdraw a suggestion that still waits: its own, a stale one of another algorithm, or one from the AI of the person who started it, as when a Reconcile is taken back. That is neither a yes nor a no.
 - Only a person can undo and redo.
+
+**Hypotheses from failures and metrics**
+
+"Put it on the board" and Reconcile also suggest a cause for an incident whose failures point at one: a hypothesis with a `causes` link to its symptom. The first rule that fits counts. Failures that go back to another one don't.
+
+| Seen | Hypothesis | Sure |
+|---|---|---|
+| Most failures of a request took the same time | Something gives up after a fixed time | High |
+| At least half are a `BindException` or an `OutOfMemoryError` of JMeter | The load generator ran out of ports or memory | High |
+| At least half are 429 | A rate limit refuses requests | High |
+| At least half are 502 or 504 | A gateway gave up on what is behind it | Medium |
+| At least half are 503 | The service was overloaded or down | Low |
+
+Besides, a metric of the run that reached its highest value at most 5 minutes before an incident about slowness or errors, with as many users, and stayed there, gives "{metric} may be full". It is medium sure, or low when both began at the same time. An incident gets two of them at most.
+
+What stands out in a run ([Worth a look](pipeline.md)) gives one too, when a symptom of the run is at its time. It is linked to the one that overlaps it most. Without one, it stays on the run page.
+
+| Seen | Hypothesis | Sure |
+|---|---|---|
+| Hidden limit | Something is full: a pool, the CPU or the load generator | Low |
+| Most of the slow or failed ones came from one load generator or file | The load generator is slow, not the application | Medium |
+| Regular spikes | A scheduled job slows it down | Medium |
+| Slow drift | Something fills up during the test | Low |
+
+The card says what was seen, and what would settle it. A rule is quiet when the same suggestion for this card waits, was accepted or was denied. One that waits and went stale is taken back, and a new one takes its place. It is found by its title, so titles hold no numbers.
 
 ## Time
 
