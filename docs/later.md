@@ -155,4 +155,3 @@ Found while checking how far the work is. None of this is planned or has to be d
 - The red curve of "The whole test" counts failed user actions, so a request outside of them is missing there. All failed requests over time would need another number in the result.
 - `scripts/replicas.mjs` fails by chance at "a page moved to the other server" when both pages open on the server that stays. It should stop the server that a page is on.
 - **The small charts of the report** can end with a jump, because the last seconds have few requests.
-- **The frame of the keyboard focus** shows around "Report" at the top when the page opens.
