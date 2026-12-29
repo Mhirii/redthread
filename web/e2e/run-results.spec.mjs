@@ -179,6 +179,19 @@ const logins = (line) =>
 /** Puts what a run found on the board, and opens its only card. The others are only suggested. */
 async function openOnlyCard(page, { suggested = 0, title = "Login" } = {}) {
   await expect(page.getByText(put.ready)).toBeVisible(WORKED_OUT);
+  // The command names this run, and is the same text that Claude Code takes.
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async (copied) => {
+      document.body.dataset.copied = copied;
+    };
+  });
+  await button(page, text.claudeCode.copy).click();
+  await expect(page.getByText(text.claudeCode.copied)).toBeVisible();
+  const run = new URL(page.url()).pathname.split("/").at(-1);
+  await expect(page.locator("body")).toHaveAttribute(
+    "data-copied",
+    new RegExp(`^/redthread:investigate-run Run ${run}, campaign [-0-9a-f]{36}$`, "u"),
+  );
   await button(page, put.button).click();
   const card = page.locator(".react-flow .card");
   await expect(card).toHaveCount(1 + suggested);

@@ -621,6 +621,10 @@ export function CardPanel({
                 onStop={(job) => {
                   void stop(job.request.id, aiWords.stopped);
                 }}
+                command={fill(text.claudeCode.card, {
+                  card: id,
+                  campaign: campaign.runs[0]?.campaign ?? campaign.project.name,
+                })}
               />
             )}
           </div>

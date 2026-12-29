@@ -1862,6 +1862,12 @@
       }
     }
   },
+  "claudeCode": {
+    "copy": "Copy for Claude Code",
+    "copied": "Copied. Paste it into Claude Code.",
+    "run": "/redthread:investigate-run Run {run}, campaign {campaign}",
+    "card": "/redthread:redthread Look into card {card} of campaign {campaign}: check what speaks for it and against it, and suggest what follows."
+  },
   "theme": {
     "title": "Theme",
     "intro": "How Redthread looks for you, on every computer.",

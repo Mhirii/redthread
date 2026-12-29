@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { useId, useRef } from "react";
+import { type ReactNode, useId, useRef } from "react";
 
 import { newId } from "../board/ids";
 import { fill, text } from "../text/en";
@@ -23,6 +23,8 @@ type Props = {
   put: (batch: string) => Promise<{ cards: number }>;
   /** Opens the board. */
   onDone: () => void;
+  /** What else can be done with the run. */
+  children?: ReactNode;
   /** Beside other things, and not a bar at the end of the page. */
   inline?: boolean;
 };
@@ -33,7 +35,7 @@ function whatWaits({
   limits,
   undecided,
   script,
-}: Omit<Props, "put" | "onDone" | "inline">): string | null {
+}: Omit<Props, "put" | "onDone" | "inline" | "children">): string | null {
   if (undecided !== null) return fill(words.decide, { name: undecided });
   if (script) return words.script;
   if (analysis === "missing") return words.missing;
@@ -43,7 +45,7 @@ function whatWaits({
 }
 
 /** The bar at the end of a run's page. It adds a card for each incident, and opens the board. */
-export function PutOnBoard({ put, onDone, inline = false, ...state }: Props) {
+export function PutOnBoard({ put, onDone, inline = false, children, ...state }: Props) {
   const line = useId();
   const batch = useRef<string | null>(null);
   const send = useMutation({
@@ -70,14 +72,17 @@ export function PutOnBoard({ put, onDone, inline = false, ...state }: Props) {
       }
     >
       <ErrorNotice error={send.error} />
-      <div className={`flex items-center justify-between gap-3 ${inline ? "" : "flex-wrap"}`}>
+      <div
+        className={`flex items-center justify-between gap-3 ${inline ? "max-sm:flex-wrap max-sm:justify-end" : "flex-wrap"}`}
+      >
         <p
           id={line}
           aria-live="polite"
-          className={`min-w-0 flex-1 wrap-anywhere ${inline ? "text-right text-sm text-on-board-muted" : "text-on-bar-muted"}`}
+          className={`min-w-0 flex-1 wrap-anywhere ${inline ? "text-right text-sm text-on-board-muted max-sm:basis-full" : "text-on-bar-muted"}`}
         >
           {waits ?? words.ready}
         </p>
+        {children}
         <Button
           look="main"
           size={inline ? "m" : "l"}

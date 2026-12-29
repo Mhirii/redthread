@@ -125,6 +125,7 @@ export function Asking() {
                 onRecheck={says("Rechecking")}
                 onAsk={says("Asking")}
                 onStop={says("Stopped")}
+                command="/redthread:redthread"
               />
             ))
           : null}

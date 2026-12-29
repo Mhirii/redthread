@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import type { Job } from "../api/board";
 import { text } from "../text/en";
 import { Button } from "../ui/Button";
+import { CopyCommand } from "../ui/CopyCommand";
 import { Icon } from "../ui/Icon";
 import { Busy } from "../ui/Progress";
 import { TextField } from "../ui/TextField";
@@ -100,10 +101,12 @@ type AskProps = {
   onRecheck: () => void;
   onAsk: () => void;
   onStop: (job: Job) => void;
+  /** For whoever works in Claude Code. */
+  command: string;
 };
 
 /** What the AI can do for this card. */
-export function AskTheAi({ job, onRecheck, onAsk, onStop }: AskProps) {
+export function AskTheAi({ job, onRecheck, onAsk, onStop, command }: AskProps) {
   const { ai } = text.board;
   return (
     <>
@@ -120,6 +123,7 @@ export function AskTheAi({ job, onRecheck, onAsk, onStop }: AskProps) {
         {job ? ai.stop : words.recheck}
       </Button>
       <Button onClick={onAsk}>{words.ask}</Button>
+      <CopyCommand command={command} />
     </>
   );
 }
