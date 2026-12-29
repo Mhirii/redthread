@@ -156,6 +156,58 @@ test("the metric that moved with the first problem comes first", async ({ page, 
   await expectAccessible(page);
 });
 
+test("each file gets a curve, and the others are drawn from a list, by keyboard", async ({
+  page,
+  email,
+}) => {
+  test.slow();
+  await openRun(page, email);
+  const { title, find, none } = words.metrics.more;
+  const times = read("metrics.csv")
+    .trim()
+    .split(/\r?\n/u)
+    .slice(1)
+    .map((line) => line.split(",")[0]);
+  const made = (name, count) => {
+    const names = Array.from({ length: count }, (_, nth) => `${name}_${nth + 1}`);
+    const rows = times.map((time, row) => [time, ...names.map((_, nth) => row + nth)].join(","));
+    const buffer = Buffer.from([["time", ...names].join(","), ...rows].join("\n"));
+    return { name: `${name}.csv`, mimeType: "text/csv", buffer };
+  };
+  await choose(page, file("results.jtl"), made("cpu", 24), made("gc", 2), made("threads", 5));
+  await Promise.all(
+    ["cpu_1", "gc_1", "threads_1"].map(async (name) =>
+      expect(chart(page, name)).toBeVisible(WORKED_OUT),
+    ),
+  );
+  const charts = box(page).getByRole("slider");
+  await expect(charts).toHaveCount(8);
+  const summary = box(page).getByText(fill(title.many, { count: "23" }), { exact: true });
+  const wanted = box(page).getByRole("button", { name: "cpu_20", exact: true });
+  await expect(wanted).toBeHidden();
+
+  await summary.focus();
+  await page.keyboard.press("Enter");
+  await expect(wanted).toBeVisible();
+  await expectAccessible(page);
+  const field = box(page).getByLabel(find);
+  await field.fill("no such curve");
+  await expect(box(page).getByText(none)).toBeVisible();
+  await field.fill("CPU_2");
+  // cpu_20 to cpu_24, because cpu_2 has a place already.
+  const found = box(page).getByRole("region", { name: "cpu.csv" }).getByRole("button");
+  await expect(found).toHaveCount(5);
+  await wanted.press("Enter");
+  await expect(charts).toHaveCount(9);
+  await expect(charts.last()).toHaveAccessibleName(/^cpu_20 from /u);
+  await expect(wanted).toHaveAttribute("aria-pressed", "true");
+  await expect(wanted).toBeFocused();
+  await expectAccessible(page);
+  await wanted.press("Space");
+  await expect(charts).toHaveCount(8);
+  await expect(wanted).toBeFocused();
+});
+
 test("a file without times says so, and the run goes on without it", async ({ page, email }) => {
   await openRun(page, email);
   await openTab(page, "files");
