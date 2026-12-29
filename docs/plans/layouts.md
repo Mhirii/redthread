@@ -72,7 +72,7 @@ Files that both lanes touch: `en.json` (a block for each part) and `docs/fronten
 **Goal.** Within ten seconds: did it pass, what broke, when. **Out of scope.** The chart and the tabs (part 6), opening an incident here, new detection. "Worth a look" from the analysis ideas gets its place under this list.
 
 **Scope**
-- On top one sentence, always one of these: "Checkout and Payment break their limits from 14:31, at 1,200 users." (a broken action that has an incident), "Checkout is over its limit, over the whole run." (broken, but no incident), "All limits kept, 1 thing to look at." (an incident, nothing broken), "All limits kept.", or what is still missing. Beside it four numbers: actions over a limit, failed, users, requests.
+- On top one sentence, always one of these: "Checkout and Payment break their limits from 14:31, at 1,200 users." (a broken action that has an incident), "Checkout is over its limit when the whole run is counted." (broken, but no incident), "All limits kept, 1 thing to look at." (an incident, nothing broken), "All limits kept.", or what is still missing. Beside it four numbers: actions over a limit, failed, users, requests.
 - "What went wrong", directly under it: number, name, worst value, limit, when, error codes, what failed after it. Ten, then "Show all".
 - The branch `preview` already has such a list, `ui/Incidents.tsx`. Take it over, restyle it, and keep its names. The names of cards are made on the server and may differ a little.
 

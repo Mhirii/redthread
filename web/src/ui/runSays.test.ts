@@ -50,7 +50,9 @@ test("the headline has as many as the figure below it, and only a time that all 
     run: { ...one.run, outcome: "broken" },
   }));
   expect(overOf(judgedOf(alsoBroken)).over).toBe(2);
-  expect(runSays(alsoBroken)).toBe("Pay and Report are over their limits, over the whole run.");
+  expect(runSays(alsoBroken)).toBe(
+    "Pay and Report are over their limits when the whole run is counted.",
+  );
   // What is only over in a phase is no part of either.
   const inPhase = withVerdicts(wrongResult, (one) =>
     one.element === "report"
@@ -73,14 +75,14 @@ test("a limit broken during the whole test has no time", () => {
   }));
   const detected = { ...judged.detected, incidents };
   const always = { ...wrongResult, judged: { ...judged, detected } };
-  expect(runSays(always)).toBe("Pay is over its limit, over the whole run.");
+  expect(runSays(always)).toBe("Pay is over its limit when the whole run is counted.");
   expect(incidentsOf(always)[0]?.detail).toBe(
     "During the whole test. 220 times 503 Service Unavailable. 60 more failed because of it.",
   );
 });
 
 test("a limit broken without an incident is over it in the whole run, or in a phase", () => {
-  expect(runSays(stressResult)).toBe("Pay is over its limit, over the whole run.");
+  expect(runSays(stressResult)).toBe("Pay is over its limit when the whole run is counted.");
   const inPhase = withVerdicts(stressResult, (one) => ({
     ...one,
     run: { ...one.run, outcome: "kept" },
@@ -90,7 +92,7 @@ test("a limit broken without an incident is over it in the whole run, or in a ph
     ...one,
     run: { ...one.run, outcome: "broken" },
   }));
-  expect(runSays(both)).toBe("Pay and Report are over their limits, over the whole run.");
+  expect(runSays(both)).toBe("Pay and Report are over their limits when the whole run is counted.");
 });
 
 test("kept limits say so, and what is left to look at", () => {
