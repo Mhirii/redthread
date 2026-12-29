@@ -160,3 +160,7 @@ Found while checking how far the work is. None of this is planned or has to be d
 - The report for a client gives the code of a failure without its message ("most often with 503"). The message could stand beside it, but some say "Internal", and `tests/reports.rs` refuses that word in a client's file.
 - "Release after release": two requests with the same name in one thread group, without a user action around them, can't be told apart in its lines.
 - `motion.spec.mjs`, "a new card lands", failed once in a full run and passed five times alone. A new card has a short time to land in, and on a busy computer it can pass before the card is drawn.
+- An answer to a question on a card also shows as a whole in the message at the bottom of the board, and a long one covers half of it. The message could show the first sentence only.
+- The page "You" is 29 px wider than a phone of 375 px, because of the row of themes.
+- The report says "Not at 20 users" for a group of users that only ran at 40 and 60 users.
+- Under an agent's answer on a card it always says "No source given", because `complete_request` has no field for one. The answer names its files in its text.

@@ -52,10 +52,10 @@ One pull request for each letter, in this order. Every tool goes through `servic
 5. **Setup in two steps**: install the plugin, give address and token once. `README.md`, the plugin and the dialog for a new token say the same.
 6. The four existing skills know the new tools and stay short.
 
-- [ ] A fresh Claude Code with only the plugin goes from a folder of `testgen` files with a known fault to the right confirmed cause and a PowerPoint file, with at most one question.
-- [ ] The same with two runs (baseline and higher load), metrics as CSV and one screenshot.
-- [ ] A question asked on a card in the app is answered in the discussion of that card.
-- [ ] No number in the result is without a source in the tools, checked by hand in one try.
+- [x] A fresh Claude Code with only the plugin goes from a folder of `testgen` files with a known fault to the right confirmed cause and a PowerPoint file, with at most one question. (`pool-saturation` with a clean run: one question, for the limits, then 4 minutes. `login-cascade` as a ZIP with its limits: the right cause without a question, before the PowerPoint could be fetched.)
+- [x] The same with two runs (baseline and higher load), metrics as CSV and one screenshot. (`clean-run` and the trouble `ceiling`, whose metrics and screenshot were drawn by hand: full CPU from 40 users on, no question, 6 minutes.)
+- [x] A question asked on a card in the app is answered in the discussion of that card. (Taken after 2 seconds, answered after 22.)
+- [x] No number in the result is without a source in the tools, checked by hand in one try. (The run with the higher load, and its main times calculated again from `results.jtl`.)
 
 ## E. If there is time (Ahmed, 22:35: "more ai and coding agent integrations, you may surprise me")
 
