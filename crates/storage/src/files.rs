@@ -2,6 +2,7 @@ use jiff::SignedDuration;
 use redthread_core::{
     FileId, FileKind, FileState, ProjectId, ReadOutcome, ReadSettings, ReadingState, RunId, UserId,
 };
+use sqlx::PgConnection;
 use sqlx::types::Json;
 use uuid::Uuid;
 
@@ -114,6 +115,17 @@ const FILES: &str = "SELECT f.id, f.run_id, c.project_id, f.name, f.kind, f.size
      ORDER BY f.created_at, f.id";
 
 // None of these checks who is asking. `service` does.
+pub(crate) async fn files(connection: &mut PgConnection, run: RunId) -> Result<Vec<FileRow>> {
+    sqlx::query_as::<_, Row>(FILES)
+        .bind(None::<Uuid>)
+        .bind(Uuid::from_u128(run.0))
+        .fetch_all(connection)
+        .await?
+        .into_iter()
+        .map(read)
+        .collect()
+}
+
 impl Store {
     /// False when the run is gone.
     pub async fn add_file(&self, file: NewFile<'_>, by: UserId) -> Result<bool> {
@@ -151,14 +163,8 @@ impl Store {
 
     /// In the order they were announced.
     pub async fn files(&self, run: RunId) -> Result<Vec<FileRow>> {
-        sqlx::query_as::<_, Row>(FILES)
-            .bind(None::<Uuid>)
-            .bind(Uuid::from_u128(run.0))
-            .fetch_all(&self.pool)
-            .await?
-            .into_iter()
-            .map(read)
-            .collect()
+        let mut connection = self.pool.acquire().await?;
+        files(&mut connection, run).await
     }
 
     /// Reserves a part for the caller, so that S3 never gets two of the same number. False when it

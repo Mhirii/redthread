@@ -5,6 +5,7 @@ use redthread_core::{
     ReadingState, RunId, Viewer, cards_for_incidents, cards_for_load_problems, change,
     hypotheses_for, visible_to,
 };
+use redthread_storage::FileRow;
 use uuid::Uuid;
 
 use crate::board::now;
@@ -114,13 +115,16 @@ impl Service {
         &self,
         run: RunId,
     ) -> Result<Vec<(FileId, Vec<LoadProblem>)>> {
-        let files = self.store.files(run).await?;
-        let logs = files.into_iter().filter_map(|file| match file.outcome {
-            Some(ReadOutcome::Log(log)) if !file.left_out && file.reading == ReadingState::Read => {
-                Some((file.id, log.problems))
-            }
-            _ => None,
-        });
-        Ok(logs.collect())
+        Ok(problems_in(self.store.files(run).await?))
     }
+}
+
+pub(crate) fn problems_in(files: Vec<FileRow>) -> Vec<(FileId, Vec<LoadProblem>)> {
+    let logs = files.into_iter().filter_map(|file| match file.outcome {
+        Some(ReadOutcome::Log(log)) if !file.left_out && file.reading == ReadingState::Read => {
+            Some((file.id, log.problems))
+        }
+        _ => None,
+    });
+    logs.collect()
 }
