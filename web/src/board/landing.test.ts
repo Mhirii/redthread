@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { checkout } from "../api/fake/checkout";
 import { CARD_WIDTH, PROBLEM_HEAD, PROBLEM_PADDING } from "../theme/sizes";
 import { landCard, landProblem, withCardAt } from "./landing";
-import { layOut } from "./layout";
+import { keepInPlace, layOut } from "./layout";
 import { lookAt } from "./look";
 
 const problems = lookAt(checkout());
@@ -51,4 +51,29 @@ test("a card that goes to another problem leaves its own", () => {
   const [from, into] = withCardAt(problems, card.id, there);
   expect(from?.cards.some(({ id }) => id === card.id)).toBe(false);
   expect(into?.cards.at(-1)).toMatchObject({ id: card.id, place: there.place });
+});
+
+test("the problem that a card goes to stays where it stood", () => {
+  // One card each, so a second column changes how they fill the board.
+  const small = Array.from({ length: 14 }, (_, index) =>
+    Object.assign({}, first.problem, {
+      id: `problem ${index}`,
+      cards: [Object.assign({}, card.card, { id: `card ${index}`, place: null })],
+    }),
+  );
+  const tall = new Map(small.map((_, index) => [`card ${index}`, 150]));
+  const before = layOut(small, tall);
+  const boxIn = (all: typeof before, id: string) =>
+    all.problems.find(({ problem }) => problem.id === id)?.box;
+  let jumped = 0;
+  for (const { id, cards } of small) {
+    const place = { x: PROBLEM_PADDING + 2 * CARD_WIDTH, y: PROBLEM_HEAD };
+    const moved = withCardAt(small, cards[0]?.id ?? "", { problem: id, place });
+    const { x, y } = boxIn(before, id) ?? {};
+    const loose = boxIn(layOut(moved, tall), id);
+    if (loose?.x !== x || loose?.y !== y) jumped += 1;
+    const kept = layOut(keepInPlace(moved, tall, id, before), tall);
+    expect(boxIn(kept, id)).toMatchObject({ x, y });
+  }
+  expect(jumped).toBeGreaterThan(0);
 });

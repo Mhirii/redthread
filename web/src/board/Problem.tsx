@@ -17,10 +17,10 @@ export function Problem({ name, line, end, narrow = false }: Props) {
       <div className="problem-head">
         {/* A client gets no name until it is public. */}
         {name ? (
-          <h2 className="problem-name">
-            {name}
+          <div className="flex items-start">
+            <h2 className="problem-name min-w-0">{name}</h2>
             {end}
-          </h2>
+          </div>
         ) : null}
         <p className="problem-line">{line}</p>
       </div>

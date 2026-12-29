@@ -69,7 +69,7 @@ Motion shows what changed or where something went. The more often something happ
 
 - A problem is as wide as its columns of cards, and one at least. One that is a single card wide has its name on two lines.
 - Problems go to the highest free place, in their order, on a board as wide as fills 16 to 9 best. That shape is the same for everyone, whatever their window.
-- What a person placed never moves. The rest can move when a card is added.
+- What a person placed never moves. The rest can move when a card is added. The problem that a card is dropped in stays where it stood, and counts as placed when it would have moved.
 - A card shows two lines of its text and three of its name. All of it is in the opened card.
 
 ## How the board is drawn

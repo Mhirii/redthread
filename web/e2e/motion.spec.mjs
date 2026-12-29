@@ -182,3 +182,14 @@ test("a long text takes two lines on its card, and all of it is in the opened on
   await card(page, "Many lines").click();
   await expect(page.locator(".side-panel")).toContainText("This is the end.");
 });
+
+test("Enter opens the card and closes a fan that the mouse opened", async ({ page, email }) => {
+  await logIn(page, email);
+  await openDemo(page);
+  await goTo(page, "Connection pool exhausted");
+  await card(page, "Connection pool exhausted").locator(".stack").hover();
+  await expect(page.locator(".fan")).toBeVisible();
+  await canvas(page).press("Enter");
+  await expect(page.locator(".side-panel")).toBeVisible();
+  await expect(page.locator(".fan")).toHaveCount(0);
+});

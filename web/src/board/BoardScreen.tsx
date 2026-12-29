@@ -16,6 +16,7 @@ import {
 import { useStore } from "zustand";
 
 import type { CampaignBoard, Job } from "../api/board";
+import type { Home } from "../generated/board/Home";
 import type { Op } from "../generated/board/Op";
 import { type Opened, useBoardState } from "../state/board";
 import { chooseMotion, isUnanswered, motionStore } from "../state/motion";
@@ -44,7 +45,7 @@ import { KeysDialog } from "./KeysDialog";
 import { newId } from "./ids";
 import { decisionsOf, isBusy, isWaiting, isWorking, tagsOf, withoutFiles } from "./jobs";
 import { withCardAt, withProblemAt } from "./landing";
-import { type Heights, layOut, sceneOf } from "./layout";
+import { type Heights, keepInPlace, layOut, sceneOf } from "./layout";
 import { LinkingBar, WhichWay } from "./Linking";
 import { EmptyBoard, NotLive, StandsStill } from "./Said";
 import { fadedBy, type ProblemLook, runName } from "./look";
@@ -178,6 +179,8 @@ export function BoardScreen({
   const camera = useCamera(all, (view) => {
     wires.look(view);
   });
+  const withHome = (id: string, home: Home) =>
+    keepInPlace(withCardAt(problems, id, home), heights, home.problem, before);
   // Taken apart, or the React Compiler skips this component and every key draws every card again.
   const { frame, canvas, percent, seen, place, ready, start, level, show } = camera;
   const { held, nudge, onPointerDown, onMouseDownCapture, wasDrag } = useDrag({
@@ -196,7 +199,12 @@ export function BoardScreen({
         toast({ message: words.moved.nowhere });
         return false;
       }
-      return change([{ type: "move_node", id: now.id, home: now.home }], words.moved.card);
+      const { id, home } = now;
+      const stays = withHome(id, home).find((problem) => problem.id === home.problem)?.place;
+      const had = problems.find((problem) => problem.id === home.problem)?.place;
+      const move = { type: "move_node", id, home } as const;
+      const keep = { type: "place_problem", id: home.problem, place: stays ?? null } as const;
+      return change(stays && !had ? [move, keep] : [move], words.moved.card);
     },
   });
   // The others make room at once, and go back if it goes elsewhere.
@@ -205,7 +213,7 @@ export function BoardScreen({
     : held.type === "problem"
       ? withProblemAt(problems, held.id, held.place)
       : held.home
-        ? withCardAt(problems, held.id, held.home)
+        ? withHome(held.id, held.home)
         : problems;
   const placed = layOut(moved, heights);
   const follows = held?.dropped === null;
@@ -550,6 +558,7 @@ export function BoardScreen({
     if (event.key === "Enter" && here) {
       // Or it would also press the button that takes the focus.
       event.preventDefault();
+      spread(null);
       if (linking) join(here.id);
       else open(here.id, { byKey: true });
     }
