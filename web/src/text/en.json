@@ -723,6 +723,10 @@
       "title": "Metrics",
       "chart": "{name} from {start} to {end}, with the phases of the run",
       "from": "{name}, {file}",
+      "moved": "{count} of {all} metrics left their usual range when the first problem began. Most of all:",
+      "movedOne": "1 of {all} metrics left its usual range when the first problem began:",
+      "range": "{name}: {now}, before {least} to {most}",
+      "byChance": "With many metrics, some move by chance.",
       "more": "{count} more: {names}",
       "outside": "Nothing in {name} was measured during the run. If its times look right, check their timezone."
     }
@@ -2331,6 +2335,12 @@
         "title": "The service was overloaded or down",
         "seen": "{count} of the {all} failures that came first ended with {code}, service unavailable.",
         "settles": "Did it restart, or refuse because it was full?"
+      },
+      "full": {
+        "title": "{name} may be full",
+        "before": "{name} reached {value}, its highest value, {seconds} s before this began, and stayed there.",
+        "atOnce": "{name} reached {value}, its highest value, at the same time as this began, and stayed there.",
+        "settles": "Slow requests also fill a pool. Do requests wait for a free one? Does a higher limit make them fast again?"
       }
     }
   },

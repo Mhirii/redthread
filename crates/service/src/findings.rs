@@ -1,12 +1,13 @@
 //! What the analysis found in the runs of a campaign, as far as its cards need it.
 
 use redthread_core::{
-    AnalysisResult, CampaignId, Cascades, Findings, GroupedBy, JudgedRun, Newness, Results,
-    RunFigures, RunId, ScriptResults,
+    AnalysisResult, Beside, CampaignId, Cascades, Findings, GroupedBy, JudgedRun, Metric, Newness,
+    Results, RunFigures, RunId, ScriptResults, TimeWindow,
 };
 use redthread_storage::StoredResult;
 use serde::de::DeserializeOwned;
 
+use crate::metrics::has_curves;
 use crate::{Result, Service, ServiceError};
 
 impl Service {
@@ -26,6 +27,7 @@ impl Service {
             incidents: own.incidents,
             skipped: own.skipped,
             runs,
+            beside: own.beside,
         });
         Ok(findings.zip(version))
     }
@@ -58,12 +60,30 @@ impl Service {
                     Some(key) => self.stored::<Cascades>(key).await?,
                     None => None,
                 };
+                let users = result.main.iter().flat_map(|it| &it.points);
+                let users = users.filter_map(|it| Some((it.at, it.users?)));
+                let (first, last) = (result.phases.first(), result.phases.last());
+                let window = first.zip(last).and_then(|(first, last)| {
+                    let (start, end) = (first.phase.window.start(), last.phase.window.end());
+                    TimeWindow::new(start, end).ok()
+                });
+                let metrics = match window {
+                    Some(window) if !judged.detected.incidents.is_empty() => {
+                        self.metrics_beside(stored.run, window).await?
+                    }
+                    _ => Vec::new(),
+                };
+                let beside = Beside {
+                    metrics,
+                    users: users.collect(),
+                };
                 results.judged.push(JudgedRun {
                     run: stored.run,
                     newness: Newness::Known,
                     phases: result.phases.iter().map(|it| it.phase).collect(),
                     incidents: judged.detected.incidents,
                     skipped: cascades.map(|it| it.skipped).unwrap_or_default(),
+                    beside,
                 });
             }
             results.runs.push(RunFigures {
@@ -73,6 +93,23 @@ impl Service {
             });
         }
         Ok(results)
+    }
+
+    /// Whoever calls this has checked who is asking. The board does without a file that can't be
+    /// read in time.
+    async fn metrics_beside(&self, run: RunId, window: TimeWindow) -> Result<Vec<Metric>> {
+        let mut metrics = Vec::new();
+        for file in self.store.files(run).await?.into_iter().filter(has_curves) {
+            let id = file.id;
+            match self.read_curves(file, window).await {
+                Ok(curves) => metrics.extend(curves.into_iter().map(|it| Metric {
+                    name: it.name,
+                    points: it.points,
+                })),
+                Err(error) => tracing::warn!(%run, file = %id, %error, "metrics were left out"),
+            }
+        }
+        Ok(metrics)
     }
 
     pub(crate) async fn stored<T: DeserializeOwned>(&self, key: &str) -> Result<Option<T>> {

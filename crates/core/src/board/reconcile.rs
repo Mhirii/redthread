@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use super::incidents::{Elements, Script, Trouble, main_sign, over_the_run, shared, shown_measure};
 use super::{
-    Action, Actor, Amount, Batch, Board, Confidence, Field, Filled, Findings, IncidentCard,
+    Action, Actor, Amount, Batch, Beside, Board, Confidence, Field, Filled, Findings, IncidentCard,
     IncidentWords, Level, LinkContent, LinkId, LinkKind, Measured, NodeId, NodeKind, Op, OpError,
     OpRecord, Proposal, ProposalId, ProposalStatus, RunFigures, RunId, Seq, TimeSource, Viewer,
     cards_for_incidents, change, hypotheses_for, is_stale, visible_to,
@@ -15,7 +15,7 @@ use super::{
 use crate::{Incident, Measure, Phase, Signal, Skipped, TimeWindow, Timestamp, UserId};
 
 /// The last results of a campaign.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Results {
     /// Every analyzed run, in their order.
     pub runs: Vec<RunFigures>,
@@ -23,7 +23,7 @@ pub struct Results {
     pub judged: Vec<JudgedRun>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct JudgedRun {
     pub run: RunId,
     pub newness: Newness,
@@ -31,6 +31,7 @@ pub struct JudgedRun {
     pub incidents: Vec<Incident>,
     /// Over the whole run.
     pub skipped: Vec<Skipped>,
+    pub beside: Beside,
 }
 
 /// How the result of a run stands to the last Reconcile.
@@ -126,6 +127,7 @@ pub fn reconcile(
             incidents: one.incidents,
             skipped: one.skipped,
             runs,
+            beside: one.beside,
         };
         looks.push(work.measure(&findings, one.newness, log)?);
         runs = findings.runs;

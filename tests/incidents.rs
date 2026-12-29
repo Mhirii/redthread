@@ -4,9 +4,9 @@
 use std::collections::BTreeMap;
 
 use redthread_core::{
-    Amount, AnalysisResult, Breaks, Course, Detected, Edges, ElementId, FailureCode, Findings,
-    GroupedBy, Incident, Judged, Measure, MeasuredPhase, Phase, PhaseKind, PhaseSource, Ratio,
-    Role, RunFigures, RunId, SampleOf, ScriptResults, Sign, Signal, SlaVerdicts, TimeWindow,
+    Amount, AnalysisResult, Beside, Breaks, Course, Detected, Edges, ElementId, FailureCode,
+    Findings, GroupedBy, Incident, Judged, Measure, MeasuredPhase, Phase, PhaseKind, PhaseSource,
+    Ratio, Role, RunFigures, RunId, SampleOf, ScriptResults, Sign, Signal, SlaVerdicts, TimeWindow,
     Timestamp,
 };
 use redthread_testgen::expected::Expected;
@@ -152,6 +152,7 @@ fn findings(run: &str, incidents: Vec<Incident>) -> Findings {
             elements: Vec::new(),
             figures: Vec::new(),
         }],
+        beside: Beside::default(),
     }
 }
 

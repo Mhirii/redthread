@@ -20,6 +20,11 @@ fn last(path: &str) -> &str {
     path.rsplit('/').next().unwrap()
 }
 
+async fn board_of(client: &Client, campaign: &str) -> Value {
+    let mut page = client.follow(&format!("{campaign}/board")).await;
+    page.soon().await.1["board"].clone()
+}
+
 /// As the browser of someone whose clock agrees with the tool sends it.
 async fn send_metrics(desk: &mut Desk, data: &Dataset) -> String {
     let file = path_of(&desk.announce("metrics.csv", data.metrics.len()).await);
@@ -191,4 +196,42 @@ async fn an_agent_suggests_a_curve(_: PgPoolOptions, database: PgConnectOptions)
     let shown = desk.editor.get(&path).await.json();
     assert_eq!(shown["drawing"]["kind"], "curve");
     assert_eq!(shown["drawing"]["points"].as_array().unwrap().len(), 121);
+}
+
+#[sqlx::test(migrations = false)]
+async fn a_metric_that_is_full_is_suggested_as_the_cause(
+    _: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut desk = Desk::new(&database).await;
+    let data = generate(Scenario::PoolSaturation, 1).unwrap();
+    desk.upload("results.jtl", &data.results).await;
+    desk.upload("script.jmx", &data.script).await;
+    let limits = json!({ "default": { "average": null, "percentiles": { "95": 1000 },
+        "error_rate": 10_000 }, "overrides": {} });
+    let path = format!("{}/sla", desk.campaign);
+    let reply = desk.editor.send("PUT", &path, Some(limits)).await;
+    assert!(reply.status < 300, "{}", reply.body);
+    desk.server.work().await;
+    let board = format!("{}/board", desk.run);
+    let click = json!({ "batch": new_id() });
+    let reply = desk.editor.send("POST", &board, Some(click)).await;
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    let campaign = desk.campaign.clone();
+    let before = board_of(&desk.editor, &campaign).await;
+    assert_eq!(before["proposals"], json!({}));
+
+    // They come after the cards.
+    send_metrics(&mut desk, &data).await;
+    let click = json!({ "batch": new_id() });
+    let reply = desk.editor.send("POST", &board, Some(click)).await;
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    let after = board_of(&desk.editor, &campaign).await;
+    let proposals: Vec<_> = after["proposals"].as_object().unwrap().values().collect();
+    // Not the CPU nor the memory.
+    let [suggestion] = proposals[..] else {
+        panic!("not one suggestion: {proposals:?}");
+    };
+    let said = suggestion.to_string();
+    assert!(said.contains(&format!("{POOL} may be full")), "{said}");
 }

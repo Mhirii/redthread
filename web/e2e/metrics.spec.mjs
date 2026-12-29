@@ -8,6 +8,7 @@ import {
   choose,
   expect,
   expectAccessible,
+  fillFrom,
   heading,
   openRun,
   test,
@@ -88,6 +89,30 @@ test("the connections run out under the chart of the run", async ({ page, email 
   const row = page.getByRole("listitem").filter({ hasText: "3 curves" });
   await row.getByRole("button", { name: text.files.leaveOut }).click();
   await expect(box(page)).toHaveCount(0);
+});
+
+test("the metric that moved with the first problem comes first", async ({ page, email }) => {
+  test.slow();
+  await openRun(page, email);
+  const slas = {
+    name: "slas.yaml",
+    mimeType: "text/plain",
+    buffer: Buffer.from(read("slas.yaml")),
+  };
+  await fillFrom(page, slas);
+  await expect(page.getByText(words.sla.filled)).toBeVisible();
+  await button(page, words.sla.save).click();
+  await choose(page, file("results.jtl"), file("metrics.csv"));
+  await expect(chart(page, POOL)).toBeVisible(WORKED_OUT);
+  const moved = box(page).getByRole("listitem");
+  await expect(moved).toHaveCount(1);
+  // 20 is where the pool ends.
+  await expect(moved).toHaveText(new RegExp(`^${POOL}: 20, before \\d+ to \\d+$`, "u"));
+  await expect(box(page).getByText(words.metrics.byChance)).toBeVisible();
+  await expect(box(page).getByRole("slider").first()).toHaveAccessibleName(
+    new RegExp(`^${POOL} from `, "u"),
+  );
+  await expectAccessible(page);
 });
 
 test("a file without times says so, and the run goes on without it", async ({ page, email }) => {

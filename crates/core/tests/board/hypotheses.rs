@@ -178,3 +178,93 @@ fn a_new_one_takes_the_place_of_one_that_went_stale() {
     assert_eq!(new.len(), 1);
     assert!(!is_stale(&campaign.board, new[0]));
 }
+
+/// Every 10 s from 0 to 20 minutes.
+fn every_10_s(value: impl Fn(i64) -> f64) -> Vec<(Timestamp, f64)> {
+    let at = |step: i64| (Timestamp::from_millis(step * 10_000), value(step * 10));
+    (0..=120).map(at).collect()
+}
+
+/// The login is slow from minute 10 on, and this was measured beside it.
+fn slow_beside(metrics: &[(&str, Vec<(Timestamp, f64)>)], users: impl Fn(i64) -> u64) -> Findings {
+    let mut found = findings(vec![incident(
+        vec![fails(SESSION)],
+        window(600_000, 1_200_000),
+    )]);
+    let metric = |(name, points): &(&str, Vec<(Timestamp, f64)>)| Metric {
+        name: (*name).to_owned(),
+        points: points.clone(),
+    };
+    found.beside = Beside {
+        metrics: metrics.iter().map(metric).collect(),
+        users: (0..=20)
+            .map(|minute| (Timestamp::from_millis(minute * 60_000), users(minute)))
+            .collect(),
+    };
+    found
+}
+
+/// Full from this second on.
+fn fills_at(second: i64) -> Vec<(Timestamp, f64)> {
+    every_10_s(move |at| if at >= second { 20.0 } else { 6.0 })
+}
+
+#[test]
+fn a_metric_that_is_full_before_it_gets_slow_is_a_hypothesis() {
+    let same = |_| 50;
+    assert_eq!(
+        only(&slow_beside(&[("connections", fills_at(560))], same)),
+        says(
+            "connections may be full",
+            "connections at 20, 40 s before",
+            Confidence::Medium
+        )
+    );
+    assert_eq!(
+        only(&slow_beside(&[("connections", fills_at(600))], same)),
+        says(
+            "connections may be full",
+            "connections at 20, at the same time",
+            Confidence::Low
+        )
+    );
+}
+
+#[test]
+fn small_values_and_long_names_fit() {
+    let share = every_10_s(|at| if at >= 560 { 0.0412 } else { 0.01 });
+    let long = "pool".repeat(100);
+    let (title, seen, _) = only(&slow_beside(&[(&long, share)], |_| 50)).unwrap();
+    assert!(title.chars().count() <= 200, "{title}");
+    assert!(seen.contains("at 0.0412,"), "{seen}");
+}
+
+#[test]
+fn other_metrics_say_nothing() {
+    let same = |_| 50;
+    let counter = every_10_s(|at| at as f64);
+    let always = every_10_s(|_| 20.0);
+    let none = every_10_s(|_| 0.0);
+    let much_earlier = fills_at(200);
+    let later = fills_at(700);
+    let step = every_10_s(|at| match at {
+        ..560 => 10.0,
+        560..900 => 20.0,
+        _ => 50.0,
+    });
+    let peak = every_10_s(|at| if (590..=600).contains(&at) { 20.0 } else { 6.0 });
+    for (name, points) in [
+        ("counter", counter),
+        ("always", always),
+        ("none", none),
+        ("much earlier", much_earlier),
+        ("later", later),
+        ("peak", peak),
+        ("not the highest of the run", step),
+    ] {
+        assert_eq!(only(&slow_beside(&[(name, points)], same)), None, "{name}");
+    }
+    let more_users = |minute| if minute >= 9 { 50 } else { 20 };
+    let full = [("connections", fills_at(560))];
+    assert_eq!(only(&slow_beside(&full, more_users)), None);
+}

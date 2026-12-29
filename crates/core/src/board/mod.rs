@@ -10,6 +10,7 @@ mod conversation;
 mod entered;
 mod error;
 mod format;
+mod full;
 mod history;
 mod hypotheses;
 mod ids;
@@ -40,8 +41,9 @@ pub use change::{Action, Batch, change};
 pub use conversation::*;
 pub use error::OpError;
 pub use format::{ReadError, read_record, write_record};
+pub use full::{Beside, Metric};
 pub use history::{Happened, HistoryEntry, has_card, history};
-pub use hypotheses::{GuessWords, HypothesisWords, hypotheses_for};
+pub use hypotheses::{FullWords, GuessWords, HypothesisWords, hypotheses_for};
 pub use ids::*;
 pub use incidents::{
     Findings, IncidentCard, IncidentWords, NewCards, RunFigures, cards_for_incidents,

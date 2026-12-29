@@ -146,4 +146,5 @@ Found while checking how far the work is. None of this is planned or has to be d
 - **Regular spikes** (`crates/analysis/src/rhythm.rs`): gaps under 30 s, two rhythms at once, spikes in errors or metrics, and marks in the chart.
 - **Slow drift** (`crates/analysis/src/drift.rs`): falling times, drift of errors or metrics, and how long until a limit breaks.
 - **Hypotheses from failures** (`crates/core/src/board/hypotheses.rs`): rules that a user writes, taking back a suggestion when the results change, one hypothesis for several symptoms, and problems from `jmeter.log`. A reworded title in the operator's text file makes a rule suggest again.
+- **Metrics that moved, and full ones** (`web/src/ui/movedMetrics.ts`, `crates/core/src/board/full.rs`): another incident than the first, which metric moved first, the delay between two curves, the real limit of a pool, metrics that fall or are at 0, and the curve as evidence of the suggestion.
 - **Noise floor** (`crates/analysis/src/baseline.rs`): repeated runs that a person marks as the same test, error rates, and the noise of the newer run.

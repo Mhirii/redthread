@@ -41,6 +41,12 @@ pub fn words() -> IncidentWords {
             refuses: guess("Refuses", "{count} of {all}: {code}"),
             gateway: guess("Gateway", "{count} of {all}: {code}"),
             overloaded: guess("Overloaded", "{count} of {all}: {code}"),
+            full: FullWords {
+                title: "{name} may be full".to_owned(),
+                before: "{name} at {value}, {seconds} s before".to_owned(),
+                at_once: "{name} at {value}, at the same time".to_owned(),
+                settles: "How to know".to_owned(),
+            },
         },
     }
 }
@@ -162,6 +168,7 @@ pub fn findings(incidents: Vec<Incident>) -> Findings {
             elements: script(),
             figures: vec![figures(SESSION, 10, 300)],
         }],
+        beside: Beside::default(),
     }
 }
 

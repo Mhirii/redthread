@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 use super::{
-    Amount, BatchKind, Board, Consequence, ElementId, Home, HypothesisWords, Level, Measured,
-    NodeContent, NodeId, NodeKind, ObservedTime, Op, OpRecord, Part, ProblemId, RunId,
+    Amount, BatchKind, Beside, Board, Consequence, ElementId, Home, HypothesisWords, Level,
+    Measured, NodeContent, NodeId, NodeKind, ObservedTime, Op, OpRecord, Part, ProblemId, RunId,
     SHORT_TEXT_CHARS, SymptomPhase, TITLE_CHARS, TimeSource,
 };
 use crate::{
@@ -15,10 +15,10 @@ use crate::{
 };
 
 /// The most of a name in a title, so that the rest of the sentence always fits.
-const NAME_IN_TITLE: usize = 120;
+pub(super) const NAME_IN_TITLE: usize = 120;
 
 /// What the analysis says about a run, as far as its cards need it.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Findings {
     pub run: RunId,
     pub phases: Vec<Phase>,
@@ -27,6 +27,9 @@ pub struct Findings {
     pub skipped: Vec<Skipped>,
     /// Every analyzed run of the campaign, in their order. This one is always there.
     pub runs: Vec<RunFigures>,
+    /// Its metrics.
+    #[serde(default)]
+    pub beside: Beside,
 }
 
 /// What was measured in one run.
@@ -550,7 +553,7 @@ fn after_number(name: &str) -> Option<&str> {
     (letters <= 3 && is_separated && has_name).then_some(named)
 }
 
-fn shorten(text: &str, most: usize) -> String {
+pub(super) fn shorten(text: &str, most: usize) -> String {
     if text.chars().count() <= most {
         return text.to_owned();
     }

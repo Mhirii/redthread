@@ -3,13 +3,14 @@
 
 use std::collections::BTreeSet;
 
+use super::full::full_metrics;
 use super::incidents::{Script, Trouble, main_sign};
 use super::{
     Board, Confidence, Filled, Findings, HypothesisStatus, IncidentCard, IncidentWords, Level,
     LinkContent, LinkId, LinkKind, NodeContent, NodeId, NodeKind, Op, Proposal, ProposalId,
     ProposalStatus, RunId, Seq, is_stale,
 };
-use crate::{FailureCode, Incident, Millis, UserId};
+use crate::{FailureCode, Incident, Millis, Signal, UserId};
 
 /// Codes that JMeter makes up itself start with this, and end with the name of an exception.
 const NOT_HTTP: &str = "Non HTTP response code: ";
@@ -24,6 +25,18 @@ pub struct GuessWords {
     pub settles: String,
 }
 
+/// The sentences about a metric that is full.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FullWords {
+    /// With `{name}`.
+    pub title: String,
+    /// With `{name}`, `{value}` and `{seconds}`.
+    pub before: String,
+    /// With `{name}` and `{value}`.
+    pub at_once: String,
+    pub settles: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HypothesisWords {
     /// Something gives up after a fixed time.
@@ -34,14 +47,15 @@ pub struct HypothesisWords {
     pub refuses: GuessWords,
     pub gateway: GuessWords,
     pub overloaded: GuessWords,
+    pub full: FullWords,
 }
 
 /// A possible cause of one symptom.
 pub(super) struct Guess {
-    title: String,
-    seen: String,
-    settles: String,
-    sure: Confidence,
+    pub title: String,
+    pub seen: String,
+    pub settles: String,
+    pub sure: Confidence,
 }
 
 /// The suggestions for the incidents of a run whose cards this person sees. `known` holds all cards
@@ -60,9 +74,19 @@ pub fn hypotheses_for(
         let card = main_sign(incident)
             .map(|main| script.card(incident, main))
             .and_then(|card| card.made_before(board, known, &[]));
-        if let Some(card) = card
-            && let Some(guess) = from_failures(&script, incident, &words.hypotheses)
-        {
+        let Some(card) = card else { continue };
+        let mut guesses = Vec::from_iter(from_failures(&script, incident, &words.hypotheses));
+        if matches!(
+            incident.signal,
+            Signal::Errors | Signal::Sla | Signal::Latency
+        ) {
+            guesses.extend(full_metrics(
+                &findings.beside,
+                incident,
+                &words.hypotheses.full,
+            ));
+        }
+        for guess in guesses {
             let new = suggestion(
                 board,
                 user,

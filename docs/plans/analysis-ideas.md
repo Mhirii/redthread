@@ -99,12 +99,12 @@ Each is one pull request. The order is by use for a performance engineer. The ho
 
 ### 3. Metrics that moved
 
-**Goal:** of many curves, see the few that matter first. **In:** the page works it out from the curves and incidents it already has. For the first incident of the list, it takes the 3 to 15 minutes that end 2 minutes before it, as long as the users were within 10% of those in the incident. The 2 minutes are left out because a cause can move first. A metric moved when it has at least 5 values there and 3 in the first 5 minutes of the incident, and each of these is outside the earlier range by more than half its width. The three that moved most come first in the box "Metrics", each with "20, before 1 to 8". A line says of how many metrics they are. **Sure:** it says no cause and makes no card. The line adds: "With many metrics, some move by chance." **Out:** choosing another incident, metrics that moved the other way later, which one moved first, delay between curves. **Files:** `web/src/ui/` (`movedMetrics.ts` new, `MetricsBox.tsx`), `en.json`. **Scenario:** existing, `pool-saturation`.
+**Goal:** of many curves, see the few that matter first. **In:** the page works it out from the curves and incidents it already has. For the incident that began first, it takes the 3 to 15 minutes that end 2 minutes before it, as long as the users were within 10% of those in the incident. The 2 minutes are left out because a cause can move first. A metric moved when it has at least 5 values there and 3 in the first 5 minutes of the incident, and each of these is outside the earlier range by more than half its width. The three that moved most come first in the box "Metrics", each with "20, before 1 to 8". A line says of how many metrics they are. **Sure:** it says no cause and makes no card. The line adds: "With many metrics, some move by chance." **Out:** choosing another incident, metrics that moved the other way later, which one moved first, delay between curves. **Files:** `web/src/ui/` (`movedMetrics.ts` new, `MetricsBox.tsx`), `en.json`. **Scenario:** existing, `pool-saturation`.
 
-- [ ] With `pool-saturation`, the connections come first with both ranges, and CPU and memory aren't named (`metrics.spec.mjs`).
-- [ ] An incident that begins in the ramp-up, without 3 such minutes before it, names none (`movedMetrics.test.ts`).
-- [ ] A curve that follows the users isn't named (`movedMetrics.test.ts`).
-- [ ] Without incidents, the box looks as before (`movedMetrics.test.ts`).
+- [x] With `pool-saturation`, the connections come first with both ranges, and CPU and memory aren't named (`metrics.spec.mjs`).
+- [x] An incident that begins in the ramp-up, without 3 such minutes before it, names none (`movedMetrics.test.ts`).
+- [x] A curve that follows the users isn't named (`movedMetrics.test.ts`).
+- [x] Without incidents, the box looks as before (`movedMetrics.test.ts`).
 
 ### 4. A metric that is full
 
@@ -116,10 +116,10 @@ Each is one pull request. The order is by use for a performance engineer. The ho
 
 At most two metrics for an incident, the one that filled last before it first. The title is "{metric} may be full". The text gives the value and how long before the incident it was reached, or "at the same time" when the difference is less than the time between two values. **Sure:** medium, or low when it isn't clearly earlier. **What would settle it:** "Slow requests also fill a pool. Do requests wait for a free one? Does a higher limit make them fast again?" **Out:** knowing the real limit of a pool, names and units, metrics that are at 0 or fall, the curve as evidence (the button for it is there). **Files:** `crates/core/src/board/hypotheses.rs`, `crates/service/src/` (`metrics.rs`, `incidents.rs`, `reconciling.rs`), `en.json`. **Scenario:** existing, `pool-saturation`.
 
-- [ ] `pool-saturation` with its metrics gives one suggestion that names the connections (`tests/incidents.rs`).
-- [ ] CPU and memory of the same file give none (same place).
-- [ ] A counter that only ever rises, and a metric that is always at its highest, give none (`crates/core/tests/board/hypotheses.rs`).
-- [ ] Metrics that are uploaded after the first "Put on the board" give the suggestion at the second one (`tests/incidents.rs`).
+- [x] `pool-saturation` with its metrics gives one suggestion that names the connections (`tests/metrics.rs`).
+- [x] CPU and memory of the same file give none (same place).
+- [x] A counter that only ever rises, and a metric that is always at its highest, give none (`crates/core/tests/board/hypotheses.rs`).
+- [x] Metrics that are uploaded after the first "Put on the board" give the suggestion at the second one (`tests/metrics.rs`).
 
 ### 5. What the slow ones share
 
