@@ -61,6 +61,18 @@ impl Facts<'_> {
     }
 }
 
+/// So many points at the end of a run can hold fewer samples than usual because it stops.
+const MOST_THIN: usize = 3;
+
+/// Two times the median of the samples in the ten points before those at the end. `None` for a run
+/// that is too short to tell.
+fn twice_the_usual(points: &[ScenarioPoint]) -> Option<u64> {
+    let (_, before) = points[..points.len().checked_sub(MOST_THIN)?].split_last_chunk::<10>()?;
+    let mut samples = before.map(|it| it.samples);
+    samples.sort_unstable();
+    Some(samples[4] + samples[5])
+}
+
 impl ReportRun {
     pub(crate) fn called(&self, words: &Words) -> String {
         let number = self.number.to_string();
@@ -81,18 +93,26 @@ impl ReportRun {
     }
 
     /// What a chart draws of it. The response time ends before the last points when those hold only
-    /// what still ran as the test stopped, because that is mostly what is slow.
+    /// what still ran as the test stopped, because that is mostly what is slow, or only what is
+    /// quick when each user finishes its last round.
     pub(crate) fn drawn(&self, points: &[ScenarioPoint]) -> Vec<ScenarioPoint> {
         let mut points = points.to_vec();
         let last = points.iter().rposition(|it| it.average.is_some());
-        if let Some(last @ 1..) = last {
-            let (before, thin) = (points[last - 1], &mut points[last]);
-            let length = thin.at.as_millis() - before.at.as_millis();
-            let end = thin.at.as_millis() + length;
-            let ends_inside = self.window().is_some_and(|it| it.end().as_millis() < end);
-            if ends_inside || thin.samples * 2 < before.samples {
-                thin.average = None;
-            }
+        let Some(last @ 1..) = last else {
+            return points;
+        };
+        let (before, end) = (points[last - 1], points[last]);
+        let end = end.at.as_millis() * 2 - before.at.as_millis();
+        let ends_inside = self.window().is_some_and(|it| it.end().as_millis() < end);
+        let usual = twice_the_usual(&points[..=last]);
+        let thin = points[..=last].iter().rev().take(MOST_THIN);
+        let thin = match usual {
+            // Less than 80 %.
+            Some(twice) => thin.take_while(|it| it.samples * 10 < twice * 4).count(),
+            None => usize::from(points[last].samples * 2 < before.samples),
+        };
+        for point in &mut points[last + 1 - thin.max(usize::from(ends_inside))..] {
+            point.average = None;
         }
         points
     }
