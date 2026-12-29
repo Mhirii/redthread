@@ -124,14 +124,14 @@ The names below are links to the runs. Pointing at one, or reaching it with the 
 
 **Criteria**
 
-- [ ] Five runs of one test in three campaigns stand in the order in which they ran, also when they were uploaded in another one.
-- [ ] A run with twice the users, and one with other user actions, aren't in the group.
-- [ ] A script with new IDs and one more request stays in the group, and its run says that the script changed.
-- [ ] 410, 440, 480, 520, 570 ms gives the sentence with 39%. 410, 415, 405, 412, 570 and 410, 480, 560, 640, 600 give none.
-- [ ] The same five with a noise floor of 25% give none, and without one they say that it isn't known.
-- [ ] A project with two runs shows the sentence of rule 9.
-- [ ] A viewer gets "not found" from the route and doesn't see the section.
-- [ ] Pictures in light, dark and at 375 px, where the page doesn't scroll to the side.
+- [x] Five runs of one test in three campaigns stand in the order in which they ran, also when they were uploaded in another one.
+- [x] A run with twice the users, and one with other user actions, aren't in the group.
+- [x] A script with new IDs and one more request stays in the group, and its run says that the script changed.
+- [x] 410, 440, 480, 520, 570 ms gives the sentence with 39%. 410, 415, 405, 412, 570 and 410, 480, 560, 640, 600 give none.
+- [x] The same five with a noise floor of 25% give none, and without one they say that it isn't known.
+- [x] A project with two runs shows the sentence of rule 9.
+- [x] A viewer gets "not found" from the route and doesn't see the section.
+- [x] Pictures in light, dark and at 375 px, where the page doesn't scroll to the side.
 
 **Tests:** summaries made by hand in `releases.rs` for rules 2 to 7. One service test with three small runs of `testgen`. The new route in the list of routes and roles.
 

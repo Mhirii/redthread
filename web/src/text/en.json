@@ -261,7 +261,36 @@
     "new": "New campaign",
     "newIn": "New campaign in {name}",
     "name": "Name of the campaign",
-    "create": "Create the campaign"
+    "create": "Create the campaign",
+    "releases": {
+      "title": "Release after release",
+      "loading": "Putting the runs in order.",
+      "broken": "How the runs changed can't be shown.",
+      "none": "Three runs of the same test show here how it changes from release to release.",
+      "leftOut": {
+        "one": "1 run isn't in here, because its analysis isn't done.",
+        "many": "{count} runs aren't in here, because their analysis isn't done."
+      },
+      "test": "{users}, {runs} from {first} to {last}",
+      "users": { "one": "{count} user", "many": "{count} users" },
+      "runs": { "one": "{count} run", "many": "{count} runs" },
+      "slower": "{name} gets slower step by step: {times} ms. That is {percent}% since {since}.",
+      "small": "No step from one run to the next was both 20% and 20 ms or more.",
+      "nearlyAll": "Nearly every action gets slower step by step, a typical one by {percent}% since {since}.",
+      "moreSlower": {
+        "one": "1 more action gets slower too.",
+        "many": "{count} more actions get slower too."
+      },
+      "changed": "The script changed in between.",
+      "noise": "How far it moves on its own isn't known.",
+      "moreLines": { "one": "and 1 more action", "many": "and {count} more actions" },
+      "which": "The runs, from the oldest to the newest",
+      "time": "{time} ms",
+      "gap": "nothing",
+      "about": "{name}, in {campaign}, {time}.",
+      "newScript": "The script changed since the run before.",
+      "point": "Each line begins at 0. Point at a run to see more about it."
+    }
   },
   "runs": {
     "tab": "{name} – Redthread",

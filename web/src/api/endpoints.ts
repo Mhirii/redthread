@@ -35,6 +35,7 @@ import type { RunWithFiles } from "../generated/RunWithFiles";
 import type { ScriptResults } from "../generated/script/ScriptResults";
 import type { Session } from "../generated/Session";
 import type { SlaFile } from "../generated/SlaFile";
+import type { Releases } from "../generated/analysis/Releases";
 import type { Slas } from "../generated/analysis/Slas";
 import type { StepOnBoard } from "../generated/StepOnBoard";
 import type { Stepped } from "../generated/Stepped";
@@ -118,6 +119,8 @@ export function createApi(client: Client) {
       read<Obliteration>(await client("GET", `/api/projects/${of(project)}/obliteration`)),
     campaigns: async (project: string) =>
       read<Campaign[]>(await client("GET", `/api/projects/${of(project)}/campaigns`)),
+    releases: async (project: string) =>
+      read<Releases>(await client("GET", `/api/projects/${of(project)}/releases`)),
     campaign: async (id: string) => read<Campaign>(await client("GET", `/api/campaigns/${of(id)}`)),
     createCampaign: async (project: string, name: string) =>
       read<Campaign>(await client("POST", `/api/projects/${of(project)}/campaigns`, { name })),

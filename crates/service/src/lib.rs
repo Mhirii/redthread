@@ -26,6 +26,7 @@ mod projects;
 mod questions;
 mod reading;
 mod reconciling;
+mod releases;
 mod reports;
 mod requests;
 mod script_gaps;

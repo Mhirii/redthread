@@ -263,6 +263,12 @@ One detector finds spikes, bursts and change points, in fixed windows of 30 s. I
 - A load didn't keep them when a limit is broken in its phase, when an incident about errors, limits or response times lasts until its end, or when a slow drift lies in it. It kept them when at least one limit is kept and no more than that couldn't be checked. Otherwise, it is skipped.
 - Nobody can say without a level, without users in the results, without a script, or when the load generator itself had problems. Those in its log aren't in the result, so the page and the report look there too. Without limits, only the highest load that was held is named.
 
+**Release after release:** how the same test of a project went from run to run, from the summaries that every analysis stores. The project page shows it to editors.
+
+- Two runs are the same test when 80% of the outermost user actions of each have the same names in the other, and their users on the highest level differ by at most 10%. The script file may differ, and the page says so. Runs without a script are left out. A test shows from 3 runs on, with its newest 12, and the two with the newest runs show.
+- Each line is the median of the samples that worked in the level with the most users, for user actions with at least 200 of them in 3 runs.
+- Something gets slower step by step when it did over the newest 4 or more runs, by 20% and 20 ms in all, although no single step was that large. The rise is at least twice what the action moves on its own, three quarters of the steps go up, the last one too, and none is more than half of the rise. It never says why.
+
 **Grouping:** stretches that share at least half of the shorter one become one incident, shown as one symptom node listing the affected transactions. Forty slow requests must not make forty cards. What lasts for a whole level, give or take a minute at each end and a quarter of it, is only joined with what does too, and a limit that is broken for much longer than something else is an incident of its own. Failures explained by an earlier failure are stacked under it ([script-model.md](script-model.md)).
 
 - The error limit of a user action goes with the failing request in it that explains at least half. It joins nothing and is no incident beside it. Without such a sign, the limit is the incident, and each request with a fifth of the failures is named with it.

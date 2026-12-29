@@ -22,6 +22,7 @@ import { NameDialog } from "./NameDialog";
 import { NameForm } from "./NameForm";
 import { PageBar } from "./PageBar";
 import { PageTitle } from "./PageTitle";
+import { Releases } from "./Releases";
 import { RowLink } from "./RowLink";
 import { toast } from "./toast";
 
@@ -149,6 +150,7 @@ export function ProjectPage({
             <p>{editor ? words.empty : words.nothingYet}</p>
           )}
         </section>
+        {editor && !going ? <Releases project={id} /> : null}
         {editor ? <NewCampaign project={id} onCreated={onCreated} /> : null}
         {role === "admin" ? (
           <DeleteProject

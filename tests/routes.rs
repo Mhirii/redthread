@@ -113,7 +113,12 @@ async fn closed_routes_show_nothing_of_another_workspace(
                 let real = workspace.to_string();
                 same_as_unknown(&mut intruder, &method, path, &real, Some(&name)).await;
             }
-            ("GET", "/api/projects/{id}" | "/api/projects/{id}/campaigns") => {
+            (
+                "GET",
+                "/api/projects/{id}"
+                | "/api/projects/{id}/campaigns"
+                | "/api/projects/{id}/releases",
+            ) => {
                 same_as_unknown(&mut intruder, &method, path, &project, None).await;
             }
             ("PUT" | "DELETE", "/api/projects/{id}/banished")
