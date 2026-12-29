@@ -4,9 +4,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use redthread_core::{
     Board, CampaignId, FixStatus, HypothesisStatus, Link, LinkId, Node, NodeId, NodeKind, Proposal,
-    ProposalStatus, Role, Subject, Visibility, is_stale,
+    ProposalStatus, Role, Subject, Visibility, describe, is_stale,
 };
-use redthread_service::{AuthContext, Service, ServiceError};
+use redthread_service::{AuthContext, BoardPage, Service, ServiceError};
 use serde_json::{Value, json};
 
 use crate::short::shorten;
@@ -89,6 +89,30 @@ fn suggestion(board: &Board, proposal: &Proposal) -> Value {
     })
 }
 
+/// The whole board in a few lines, as this person sees it.
+pub(crate) fn in_short(page: &BoardPage, campaign: &str) -> String {
+    let runs = page.runs.iter().map(|run| {
+        let name = run.name.clone().unwrap_or_else(|| match run.number {
+            // A client isn't told how many there are.
+            ..0 => "A run".to_owned(),
+            number => format!("Run {number}"),
+        });
+        let kind = run.kind.map(|it| format!(" ({})", it.as_str()));
+        (run.id, name + &kind.unwrap_or_default())
+    });
+    describe(&page.board, campaign, &runs.collect::<Vec<_>>())
+}
+
+pub(crate) async fn what_to_fetch(
+    service: &Service,
+    context: &AuthContext,
+    arguments: &Arguments<'_>,
+) -> Result<Value> {
+    let campaign: CampaignId = arguments.id("campaign")?;
+    let found = service.to_fetch(context, campaign).await?;
+    Ok(json!({ "rows": found }))
+}
+
 pub(crate) async fn get_board(
     service: &Service,
     context: &AuthContext,
@@ -119,6 +143,7 @@ pub(crate) async fn get_board(
     }
     let mut answer = json!({
         "campaign": { "id": id, "name": campaign.name },
+        "in_short": in_short(&page, &campaign.name),
         "role": page.project.role,
         "position": board.seq(),
         "problems": problems.collect::<Vec<_>>(),

@@ -466,3 +466,35 @@ async fn an_answer_stays_away_from_a_card_out_of_sight(
     less.await.unwrap();
     assert_eq!(ben.get(&path).await.error(), "forbidden");
 }
+
+#[sqlx::test(migrations = false)]
+async fn a_waiting_agent_hears_of_a_question_at_once(_: PgPoolOptions, database: PgConnectOptions) {
+    let mut case = Case::new(&database).await;
+    let none = case
+        .agent
+        .tool("wait_for_request", json!({ "seconds": 0 }))
+        .await;
+    assert_eq!(none.unwrap()["requests"], json!([]));
+
+    let (_, token) = case.desk.editor.create_token("Waiting", false).await;
+    let mut waiting = Client::agent(case.desk.server.address, &token);
+    let (heard, asked) = tokio::join!(
+        async {
+            let heard = waiting.tool("wait_for_request", json!({})).await.unwrap();
+            (heard, std::time::Instant::now())
+        },
+        async {
+            tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+            (case.ask("Is it the pool?").await, std::time::Instant::now())
+        },
+    );
+    assert!(heard.1.duration_since(asked.1).as_secs() < 3);
+    assert_eq!(heard.0["requests"][0]["id"], json!(asked.0));
+
+    // It knows the board when it starts.
+    let request = json!({ "request": asked.0 });
+    let claimed = waiting.tool("claim_request", request).await.unwrap();
+    let board = claimed["board"].as_str().unwrap();
+    // Notes aren't in it.
+    assert_eq!(board, "Checkout. 1 run: Run 1.");
+}

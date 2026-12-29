@@ -599,7 +599,8 @@ async fn every_tool(hidden: &Hidden, agent: &mut Client) -> Vec<(String, Result<
         let asked = match name {
             "list_projects" | "list_requests" => vec![json!({})],
             // There is nothing new to bring, so it changes nothing.
-            "get_board" | "list_proposals" | "reconcile" | "get_report_context" => {
+            "get_board" | "what_to_fetch" | "list_proposals" | "reconcile"
+            | "get_report_context" => {
                 vec![json!({ "campaign": campaign })]
             }
             "get_node" => [&hidden.public, &hidden.internal, &hidden.private]
@@ -616,6 +617,7 @@ async fn every_tool(hidden: &Hidden, agent: &mut Client) -> Vec<(String, Result<
             ]
             .map(|run| json!({ "run": run, "content_hash": "0", "reads": [], "sets": ["a"] }))
             .to_vec(),
+            "wait_for_request" => vec![json!({ "seconds": 0 })],
             "search" => vec![json!({ "project": project, "words": TEAM })],
             "download_report" => ["internal", "client"]
                 .map(|version| {
@@ -757,7 +759,9 @@ async fn every_tool_keeps_what_is_hidden(_: PgPoolOptions, database: PgConnectOp
         &project,
     ];
     for (name, answer) in walk(&elsewhere).await {
-        if name.starts_with("list_projects") || name.starts_with("list_requests") {
+        // They take no ID, and have nothing of this campaign.
+        let lists = ["list_projects", "list_requests", "wait_for_request"];
+        if lists.iter().any(|list| name.starts_with(list)) {
             let answer = answer.unwrap();
             assert!(
                 !answer.contains(campaign.rsplit('/').next().unwrap()),

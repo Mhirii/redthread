@@ -190,6 +190,10 @@ async fn an_agent_only_reads_the_run_it_names(_: PgPoolOptions, database: PgConn
     let answer = agent.tool("query_run", all).await.unwrap();
     assert_eq!(answer["rows"], json!([[60]]));
 
+    // The one function for lists that the tool names.
+    let lists = "SELECT count(*) FROM (SELECT unnest(dependencies) AS one FROM needs)";
+    agent.tool("query_run", ask(lists)).await.unwrap();
+
     // The other run has results too, and nothing of this one names it.
     asked.desk.next_run().await;
     let other = last(&asked.desk.run);
