@@ -55,5 +55,8 @@ export const RESULT_ASKS = 10_000;
 /** How often a board asks whether an AI is still connected. The rest comes by itself. */
 export const CONNECTED_ASKS = 60_000;
 
+/** How long a board relies on what the script of a run calls everything. */
+export const ELEMENTS_LAST = 300_000;
+
 /** How often the demo asks how far its AI is, and how often the seconds go on. */
 export const WORK_LOOKS = 1_000;

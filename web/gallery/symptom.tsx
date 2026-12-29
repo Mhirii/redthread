@@ -26,10 +26,26 @@ const { campaign } = start;
 const SHOWN = "Login fails for 40 s";
 const node = Object.values(campaign.board.nodes).find((one) => one?.content.title === SHOWN);
 
+const ACTIONS = ["Submit order", "Search", "Pay", "Open the basket"];
+/** 200 requests, most of them in one of four user actions. */
+const REQUESTS = Array.from({ length: 200 }, (_, index) => ({
+  id: `request-${index}`,
+  action: index < 160 ? ACTIONS[index % ACTIONS.length] : undefined,
+  name: `POST /step/${index + 1}`,
+}));
+const SHOP = ACTIONS.flatMap((name) => {
+  const inside = REQUESTS.filter(({ action }) => action === name).map(({ id, name: request }) => ({
+    id,
+    names: ["Shoppers", name, request],
+    is_transaction: false,
+  }));
+  return [{ id: name, names: ["Shoppers", name], is_transaction: true }].concat(inside);
+});
+
 const fake: Backend = {
   key: ["gallery", "symptom"],
   parts: DEMO_PARTS,
-  api: () => Promise.resolve(inMemory(start)),
+  api: () => Promise.resolve({ ...inMemory(start), elements: () => Promise.resolve(SHOP) }),
 };
 
 const LONG = "checkout_with_every_item_of_the_basket_and_the_address_of_the_customer_".repeat(2);
@@ -139,6 +155,34 @@ const STATES = {
       null,
     ),
   },
+  many: {
+    name: "Two hundred failures",
+    campaign: finding(
+      "Login fails",
+      {
+        affected: ["POST /login"],
+        consequences: Array.from({ length: 200 }, (_, index) =>
+          failure(`POST /order/${index + 1}`, (index * 37) % 200, index),
+        ),
+      },
+      null,
+    ),
+  },
+  groups: {
+    name: "Requests of user actions",
+    campaign: finding(
+      "Login fails",
+      {
+        affected: ["POST /login"],
+        consequences: REQUESTS.map(({ id, name }, index) => {
+          const one = failure(name, index % 4 === 3 ? 0 : (index * 37) % 200, index);
+          one.element = id;
+          return one;
+        }),
+      },
+      null,
+    ),
+  },
   long: {
     name: "Long names",
     campaign: finding(
@@ -155,7 +199,7 @@ const STATES = {
 type State = keyof typeof STATES;
 const OPTIONS = [
   { value: "client", name: "What the client reads" } as const,
-  ...(["cascade", "memory", "forty", "long"] as const).map((value) => ({
+  ...(["cascade", "memory", "forty", "many", "groups", "long"] as const).map((value) => ({
     value,
     name: STATES[value].name,
   })),
@@ -177,7 +221,15 @@ function Opened({ state }: { state: State }) {
     <CardPanel
       campaign={STATES[state].campaign}
       detail={detail}
-      opened={{ card: detail.id, tab: "evidence", file: null, byKey: false, time: 0 }}
+      opened={{
+        card: detail.id,
+        tab: "evidence",
+        file: null,
+        at: null,
+        row: null,
+        byKey: false,
+        time: 0,
+      }}
       ai={ai}
       onOpen={nothing}
       onConnect={nothing}
@@ -233,6 +285,7 @@ export function Symptoms() {
         <Fan
           byKey
           detail={detail}
+          elements={state === "groups" ? SHOP : []}
           bounds={() => document.documentElement.getBoundingClientRect()}
           onPick={() => {
             setOpen(false);

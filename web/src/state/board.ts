@@ -8,6 +8,10 @@ export type Opened = {
   tab: PanelTab;
   /** The file that is drawn large. Null is the first one. */
   file: string | null;
+  /** The part that it opens at, with all its rows. It takes the focus. */
+  at: "files" | "failed" | null;
+  /** The row of what failed that it opens at instead. */
+  row: string | null;
   /** Then the panel takes the focus. */
   byKey: boolean;
   /** Counts up each time, also for the card that is open already. */
@@ -35,7 +39,10 @@ type BoardState = {
   /** What is typed in the search field. */
   search: string;
   goTo: (card: string | null) => void;
-  open: (card: string, how: { byKey: boolean; file?: string }) => void;
+  open: (
+    card: string,
+    how: { byKey: boolean; file?: string; at?: Opened["at"]; row?: string },
+  ) => void;
   /** Stays on the card. */
   close: () => void;
   showTab: (tab: PanelTab) => void;
@@ -68,10 +75,18 @@ export const useBoardState = create<BoardState>()((set) => ({
   goTo: (current) => {
     set({ current });
   },
-  open: (card, { byKey, file }) => {
+  open: (card, { byKey, file, at, row }) => {
     set(({ opened }) => ({
       current: card,
-      opened: { card, tab: "evidence", file: file ?? null, byKey, time: (opened?.time ?? 0) + 1 },
+      opened: {
+        card,
+        tab: "evidence",
+        file: file ?? null,
+        at: at ?? null,
+        row: row ?? null,
+        byKey,
+        time: (opened?.time ?? 0) + 1,
+      },
     }));
   },
   close: () => {

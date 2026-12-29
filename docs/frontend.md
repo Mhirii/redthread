@@ -140,6 +140,8 @@ The details are under "Behaviour" in [HANDOFF.md](../design/HANDOFF.md#behaviour
 **Stacks**
 
 - Files sit under their card, with a count, and fan out like a hand of cards. Picking one opens the card at that file.
+- A fan has at most 10 cards. When one is raised, all on its right move 24 px further, so that no strip beside it is too small to click. With more, the tenth says how many are left, and opens the card at its table of failures, or at its files, with all of them. Files come first, in their order, in at most six places when something failed too. Then comes what failed most, then what never ran the most.
+- With more than 10, the requests of one user action are one card, with how many there are and the sum of their failures. Which action a request is in comes from the result of its run, loaded when someone reaches the card. Until it is there, each stands alone. The table in the opened card keeps them together.
 - What failed after another failure is stacked and fanned the same way, with a count. What never ran after one is counted beside it. No card says which request it was.
 - "Add it" adds a file in one click. What the AI then fills in is marked until someone checks it.
 - A single file asks what it shows. Several at once are added without a form: onto the card they were dropped on, or as loose files.

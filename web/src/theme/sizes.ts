@@ -111,6 +111,8 @@ export const FAN = {
   edge: 14,
   /** How far the others make room for the one that is lifted. */
   aside: 34,
+  /** All on its right move so far, or a strip beside it would be too small to click. */
+  clear: 24,
 } as const;
 
 /** Over every other card. */

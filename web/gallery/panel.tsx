@@ -274,6 +274,7 @@ export function Fanned() {
       </div>
       {open ? (
         <Fan
+          elements={[]}
           byKey
           detail={detail}
           bounds={() => document.documentElement.getBoundingClientRect()}

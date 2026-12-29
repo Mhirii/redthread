@@ -33,7 +33,14 @@ import { isFile, looseFiles, takesFiles } from "./adding";
 import { AiTray } from "./AiTray";
 import type { Box, Point } from "./arrange";
 import { BoardMap } from "./BoardMap";
-import { useActions, useBackend, useFinished, useWork } from "./backend";
+import {
+  useActions,
+  useBackend,
+  useElements,
+  useElementsAhead,
+  useFinished,
+  useWork,
+} from "./backend";
 import { around } from "./camera";
 import { CardPanel } from "./CardPanel";
 import { linkOp, type Way, waysBetween } from "./connect";
@@ -249,6 +256,8 @@ export function BoardScreen({
     fits?.filter(({ id }) => !missed.has(id)) ?? placed.cards.filter(({ id }) => !left.has(id));
   const openedDetail = opened ? detailOf(campaign, opened.card) : null;
   const fanned = fan ? detailOf(campaign, fan.card) : null;
+  const elements = useElements(campaign, fan?.card ?? current);
+  const reach = useElementsAhead(campaign);
   const decisions = decisionsOf(campaign, work);
   const inReconcile = new Set(decisions.all.map(({ id }) => id));
   const suggestions = waitingOf(
@@ -420,7 +429,7 @@ export function BoardScreen({
   const { line } = pull;
   const hover = useStackHover((id) => {
     if (!fan && !linking) spreadOut(id, false);
-  });
+  }, reach);
   const flyTo = ({ card }: Asked) => {
     // Some are about no card.
     if (!card) return;
@@ -1153,11 +1162,12 @@ export function BoardScreen({
         <Fan
           key={fan.card}
           detail={fanned}
+          elements={elements}
           bounds={() => frame.current?.getBoundingClientRect()}
           byKey={fan.byKey}
-          onPick={(file, byKey) => {
-            open(fanned.id, { byKey, ...(file ? { file } : {}) });
-            if (!byKey) focusBoard();
+          onPick={(picked, byKey) => {
+            open(fanned.id, { byKey, ...picked });
+            if (!byKey && !picked.at) focusBoard();
           }}
           onClosed={() => {
             const { activeElement } = document;

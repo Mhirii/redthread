@@ -123,6 +123,7 @@ Pending proposals stay proposals in the data. The board only draws them as dashe
 
 - Files sit under their card. Their sheets slide out when pointed at. Hovering for 200 ms, tapping or `F` fans them out like a hand of cards. Picking one opens the card at that file. The fan closes when the pointer leaves both.
 - Failures that follow from a symptom are stacked and fanned the same way.
+- With more than 10 cards, the tenth says "+ 179 more" and opens the card at the whole list.
 
 ### Opened card
 

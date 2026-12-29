@@ -18,7 +18,7 @@ import { Tabs } from "../ui/Tabs";
 import { TextField } from "../ui/TextField";
 import { toast } from "../ui/toast";
 import { runOf, timeAround } from "./adding";
-import { useActions, useBackend, useCurves, useTalk, type useWork } from "./backend";
+import { useActions, useBackend, useCurves, useElements, useTalk, type useWork } from "./backend";
 import { type Detail, shownWith, titleOf } from "./detail";
 import { doing, isWaiting, isWorking } from "./jobs";
 import { notForACause } from "./links";
@@ -308,6 +308,7 @@ export function CardPanel({
   const { parts } = useBackend();
   const { talk } = useTalk(detail.id);
   const run = runOf(campaign, detail.id);
+  const elements = useElements(campaign, detail.id);
   const { data: curves } = useCurves(run, timeAround(campaign, detail.id, detail.moment));
   const { work, ask: askAi, stop } = ai;
   const { ask, dialog } = useConfirm();
@@ -326,8 +327,25 @@ export function CardPanel({
     const decision = panel.current?.querySelector<HTMLElement>("[data-decision]");
     (decision ?? panel.current)?.focus({ preventScroll: true });
   };
+  const goToPart = (part: string, row: string | null) => {
+    const start = panel.current?.querySelector<HTMLElement>(`[data-part="${part}"]`);
+    const found =
+      row && start?.parentElement?.querySelector<HTMLElement>(`[data-row="${CSS.escape(row)}"]`);
+    // A row takes no focus otherwise.
+    if (found) found.tabIndex = -1;
+    const heading = found || start;
+    heading?.focus({ preventScroll: true });
+    // Only its tab. `scrollIntoView` would move the board along.
+    const list = heading?.closest('[role="tabpanel"]');
+    if (heading && list) {
+      list.scrollTop += heading.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    }
+  };
   const onOpened = useEffectEvent(() => {
-    if (opened.byKey) focusFirst();
+    const { at, row } = opened;
+    // Once its tab is there.
+    if (at) requestAnimationFrame(() => goToPart(at, row));
+    else if (opened.byKey) focusFirst();
   });
   useEffect(() => {
     onOpened();
@@ -622,6 +640,8 @@ export function CardPanel({
                 <PanelEvidence
                   detail={detail}
                   shown={opened.file}
+                  elements={elements}
+                  whole={opened.at === "failed" ? opened.time : null}
                   onShow={showFile}
                   onOpen={onOpen}
                   onConnect={parts.change ? onConnect : null}

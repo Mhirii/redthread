@@ -227,6 +227,8 @@
     position: absolute;
     transform: rotate(var(--turn));
     transform-origin: 50% 760px;
+    translate: calc(var(--clear, 0) * 1px);
+    transition: translate var(--speed-base) var(--ease-out);
     animation: fan-deal var(--speed-fan) var(--ease-spring) backwards;
     animation-delay: calc(var(--speed-fan) * 0.055 * var(--index));
   }

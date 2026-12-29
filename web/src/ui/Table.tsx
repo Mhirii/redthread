@@ -33,7 +33,7 @@ export function Table({ label, columns, rows, words = false }: Props) {
         </thead>
         <tbody>
           {rows.map(({ id, name, wrong: isWrong = false, cells }) => (
-            <tr key={id} className="border-t border-border-soft">
+            <tr key={id} data-row={id} className="border-t border-border-soft">
               <th
                 scope="row"
                 className={`py-2 pr-3 text-left wrap-anywhere ${isWrong ? "font-semibold text-cause" : "font-normal"}`}

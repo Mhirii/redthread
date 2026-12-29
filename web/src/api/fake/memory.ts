@@ -573,6 +573,7 @@ export function inMemory(given: Start): BoardApi {
       }),
     // No made-up run has metrics.
     curves: async () => Promise.resolve([]),
+    elements: async () => Promise.resolve([]),
     curve: async () => Promise.resolve({ type: "missing" }),
     upload: async (file) => {
       const id = newId();

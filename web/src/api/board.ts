@@ -1,5 +1,6 @@
 /* What a board page needs from the server. `boardApi.ts` has it for a campaign, as far as `Parts`
    says, and `fake/` for the demo. */
+import type { AnalysisResult } from "../generated/analysis/AnalysisResult";
 import type { TimeWindow } from "../generated/board/TimeWindow";
 import type { AgentRequest } from "../generated/board/AgentRequest";
 import type { Amount } from "../generated/board/Amount";
@@ -149,6 +150,8 @@ export type BoardApi = {
   upload: (file: File, run: string | null) => Promise<FileId>;
   /** The curves in the metrics of a run, for a card that has this time. */
   curves: (run: string, time: TimeWindow | null) => Promise<CurveChoice[]>;
+  /** What the script calls everything in the result of a run. Empty without one. */
+  elements: (run: string) => Promise<AnalysisResult["elements"]>;
   /** What evidence with this curve would show. */
   curve: (run: string, choice: CurveChoice) => Promise<Reading>;
   /** Lets the AI read a file and fill in what was left open. `better` is a card that it fits
