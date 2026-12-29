@@ -88,8 +88,10 @@ The agent `sceptic` belongs to the plugin too. It tries to disprove each cause b
 - Three short examples of good calls, and the common errors with their fix
 - A table of the other skills: what each does and when to load it
 
-Agents that don't support skills get the same texts as MCP prompts, and the short rules in the server instructions. All of it is generated from one source in the repo (`skills/`), so the versions can't drift.
+Agents that don't support skills get the same texts as MCP prompts, and the short rules in the server instructions. The prompts are made from the same files in `skills/` when the server is built. Each brings along the skills that it builds on, and leaves out what only the plugin has: its scripts and its permissions. What the agent `sceptic` checks comes along as a part of its own. The scripts for files need the token in `REDTHREAD_TOKEN`, which the person sets. `crates/mcp/src/prompts.rs` holds what stands there instead, so whoever changes such a sentence in a skill changes it there too.
 
-Not there yet: the texts as MCP prompts, and the tests below.
+**The setup** for Claude Code, Cursor, VS Code and Codex can be copied right after a token was made. The documentation of Codex names tools of an MCP server but no prompts, so there an agent may have only the tools and the short rules.
+
+Not there yet: the tests below.
 
 Each skill has a test: a fresh agent with only that skill works on a synthetic run, and the result is checked against the known answer.
