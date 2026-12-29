@@ -80,6 +80,23 @@ impl ReportRun {
         TimeWindow::new(first.phase.window.start(), last.phase.window.end()).ok()
     }
 
+    /// What a chart draws of it. The response time ends before the last points when those hold only
+    /// what still ran as the test stopped, because that is mostly what is slow.
+    pub(crate) fn drawn(&self, points: &[ScenarioPoint]) -> Vec<ScenarioPoint> {
+        let mut points = points.to_vec();
+        let last = points.iter().rposition(|it| it.average.is_some());
+        if let Some(last @ 1..) = last {
+            let (before, thin) = (points[last - 1], &mut points[last]);
+            let length = thin.at.as_millis() - before.at.as_millis();
+            let end = thin.at.as_millis() + length;
+            let ends_inside = self.window().is_some_and(|it| it.end().as_millis() < end);
+            if ends_inside || thin.samples * 2 < before.samples {
+                thin.average = None;
+            }
+        }
+        points
+    }
+
     /// The most at one time. 0 when the results don't say.
     pub(crate) fn users(&self) -> u64 {
         let users = self.result.phases.iter().map(|it| it.phase.users);
@@ -166,7 +183,7 @@ impl RunFacts {
         });
         let lines = run.result.scenarios.iter().map(|it| RunLines {
             scenario: it.name.clone(),
-            points: it.points.clone(),
+            points: run.drawn(&it.points),
         });
         Self {
             id: run.id,

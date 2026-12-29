@@ -794,7 +794,12 @@ async fn slides(cascade: &mut Cascade, version: &str) -> Vec<(String, Vec<u8>)> 
     let (reply, file) = cascade.desk.editor.download(&path).await;
     assert_eq!(reply.status, 200);
     assert!(reply.headers["content-type"].ends_with("presentationml.presentation"));
-    assert!(reply.headers["content-disposition"].contains(".pptx"));
+    // Ours can't be taken for the one of the client.
+    let name = match version {
+        "internal" => "Checkout%20%28internal%29.pptx",
+        _ => "Checkout.pptx",
+    };
+    assert!(reply.headers["content-disposition"].ends_with(&format!("''{name}")));
     let mut zip = ZipArchive::new(Cursor::new(file)).unwrap();
     let all = (0..zip.len()).map(|at| {
         let mut part = zip.by_index(at).unwrap();

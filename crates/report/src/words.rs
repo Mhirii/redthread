@@ -1,5 +1,6 @@
 //! The sentences, as `web/src/text/en.json` has them.
 
+use redthread_core::ReportVersion;
 use serde::Deserialize;
 
 /// Read from the whole file, of which it takes what a report needs.
@@ -8,6 +9,16 @@ pub struct Words {
     pub(crate) report: ReportWords,
     pub(crate) results: RunResultWords,
     pub(crate) runs: RunWords,
+}
+
+impl Words {
+    /// Of a report, without its ending. Ours can't be taken for the one of the client.
+    pub fn file_name(&self, campaign: &str, version: ReportVersion) -> String {
+        match version {
+            ReportVersion::Internal => fill(&self.report.internal_file, &[("name", campaign)]),
+            ReportVersion::Client => campaign.to_owned(),
+        }
+    }
 }
 
 /// What the page of a run says too.
@@ -64,8 +75,10 @@ pub(crate) struct RunWords {
 }
 
 #[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct ReportWords {
     pub version: String,
+    pub internal_file: String,
     pub numbered: String,
     pub parts: PartWords,
     pub how: ScenarioWords,

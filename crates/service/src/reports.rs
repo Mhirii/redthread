@@ -458,7 +458,7 @@ impl Service {
         let end = format.end();
         tracing::info!(%user, %campaign, version = kind, format = end, bytes = size, "a report was written");
         Ok(ReportFile {
-            name: format!("{}.{end}", found.name),
+            name: format!("{}.{end}", words.file_name(&found.name, version)),
             bytes,
         })
     }

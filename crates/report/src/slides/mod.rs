@@ -22,7 +22,7 @@ use crate::markdown::heading;
 use crate::summary::summary;
 use crate::verdict::Verdict;
 use crate::words::{Words, fill};
-use crate::{Cell, Place, Report, Section, Sight, Stat, Table, stats};
+use crate::{About, Cell, Place, Report, Section, Sentence, Sight, Stat, Table, stats};
 
 pub use picture::Picture;
 
@@ -150,10 +150,30 @@ impl Writer<'_> {
         fill(&self.words.report.numbered, &values)
     }
 
+    /// What was found matters most, and at the end it could be alone on a second slide. Only a run
+    /// that says nothing about the application comes before it.
+    fn causes_first(&self, sentences: &mut [&Sentence]) {
+        let causes = About::kind("causes");
+        if !sentences.iter().any(|it| it.about == causes) {
+            return;
+        }
+        let spoiled = self.facts.runs.iter().filter(|it| it.is_spoiled());
+        let spoiled: Vec<About> = spoiled.map(|it| About::kind("went").with(it.id)).collect();
+        sentences.sort_by_key(|it| match &it.about {
+            about if spoiled.contains(about) => 0,
+            about if *about == causes => 1,
+            _ => 2,
+        });
+    }
+
     /// Without the sentence that stands below its chart.
     fn fill(&self, pages: &mut Pages, section: &Section, below: Option<&str>) {
-        let sentences = section.sentences.iter();
-        for sentence in sentences.filter(|it| below != Some(it.text.as_str())) {
+        let mut sentences: Vec<&Sentence> = section.sentences.iter().collect();
+        if section.place == Place::Summary {
+            self.causes_first(&mut sentences);
+        }
+        sentences.retain(|it| below != Some(it.text.as_str()));
+        for sentence in sentences {
             // An empty line only sets paragraphs apart, and each line is one here.
             for line in sentence.text.lines().map(str::trim) {
                 if !line.is_empty() {
@@ -210,7 +230,11 @@ impl Writer<'_> {
         let scenarios = &run.result.scenarios;
         let whole = scenarios.iter().find(|it| it.name.is_none());
         let whole = whole.or_else(|| scenarios.first())?;
-        let chart = Chart::new(&whole.points, &run.result.left_out, self.facts.zone)?;
+        let chart = Chart::new(
+            &run.drawn(&whole.points),
+            &run.result.left_out,
+            self.facts.zone,
+        )?;
         let name = run.called(self.words);
         Some(Visual::Chart {
             about: fill(&self.words.report.slides.chart, &[("run", &name)]),
