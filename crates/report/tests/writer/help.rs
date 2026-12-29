@@ -302,6 +302,12 @@ fn sign(of: ElementId, measure: Measure, normal: Amount, worst: Amount) -> Sign 
     }
 }
 
+/// A user action that is slow, and has nothing to do with what fails.
+pub fn slowness() -> Sign {
+    let p90 = Measure::Percentile(Percentile::P90);
+    sign(PAY, p90, time(900), time(9_000))
+}
+
 pub fn result(from: i64, failures: u64) -> AnalysisResult {
     use SampleKind::{Request, UserAction};
     let named = |id, names: &[&str]| NamedElement {
@@ -396,6 +402,13 @@ pub fn runs(with_limits: bool) -> Vec<ReportRun> {
             ],
             // The first one is the user action around the second.
             consequences: [(PAY, 300), (PAY_POST, 300)].into(),
+            began: Some(Began {
+                request: POST,
+                failures: 120,
+                code: "503".to_owned(),
+                message: "Service Unavailable".to_owned(),
+                later: 300,
+            }),
             samples: 300,
             timeouts: Vec::new(),
             codes: Vec::new(),

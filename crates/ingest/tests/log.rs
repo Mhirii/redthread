@@ -90,10 +90,81 @@ fn messages_that_differ_in_numbers_are_one() {
     };
     assert_eq!((group.level, group.seen.count), (Level::Warning, 100));
     assert!(
-        group.text.contains("Took 0.0 ms for row 0"),
+        group.text.ends_with("Took … ms for row … of …"),
         "{}",
         group.text
     );
+}
+
+/// The text of each group without its class, and how often it was there.
+fn groups(messages: &[&str]) -> Vec<(String, u64)> {
+    let line = |(at, message): (usize, &&str)| {
+        format!("2026-03-02 14:10:{at:02},000 WARN o.a.j.p.Reader: {message}\n")
+    };
+    let text: String = messages.iter().enumerate().map(line).collect();
+    let found = read_text(&text);
+    let counted: u64 = found.groups.iter().map(|group| group.seen.count).sum();
+    assert_eq!(counted + found.others, messages.len() as u64);
+    let groups = found.groups.into_iter();
+    let shown = |text: String| text.replace("o.a.j.p.Reader: ", "");
+    groups
+        .map(|group| (shown(group.text), group.seen.count))
+        .collect()
+}
+
+#[test]
+fn messages_that_differ_in_the_name_of_a_user_are_one() {
+    let names = [
+        "anna.keller",
+        "marc.dubois",
+        "lea",
+        "noah",
+        "mia",
+        "luca",
+        "emma",
+        "leon",
+        "lina",
+        "ben",
+        "sara",
+        "tim",
+    ];
+    let failed = names.map(|name| format!("Login failed for {name} after 3 tries"));
+    let short: Vec<&str> = failed.iter().map(String::as_str).collect();
+    let wanted = "Login failed for … after 3 tries".to_owned();
+    assert_eq!(groups(&short), [(wanted, 12)]);
+    // Also when the message is too long to be shown whole.
+    let long = failed
+        .each_ref()
+        .map(|one| format!("{one} {}", "again ".repeat(80)));
+    let long: Vec<&str> = long.iter().map(String::as_str).collect();
+    let [(text, 12)] = &groups(&long)[..] else {
+        panic!("more than one message");
+    };
+    assert!(text.starts_with("Login failed for … after 3 tries again"));
+    assert!(text.ends_with('…'));
+    // Two names could be anything.
+    assert_eq!(groups(&short[..2]).len(), 2);
+}
+
+#[test]
+fn other_words_that_differ_stay() {
+    let refused = [
+        "Connection refused",
+        "Connection reset",
+        "Connection closed",
+    ];
+    assert_eq!(groups(&refused).len(), 3);
+    let samplers = ["Login", "Pay", "Search", "Basket", "Logout"];
+    let samplers = samplers.map(|name| format!("No answer from sampler: '{name}'"));
+    let samplers: Vec<&str> = samplers.iter().map(String::as_str).collect();
+    assert_eq!(groups(&samplers).len(), 5);
+}
+
+#[test]
+fn an_address_is_never_shown() {
+    let found = groups(&["Mail to anna@bank.example failed", "Took 5 ms"]);
+    assert_eq!(found[0].0, "Mail to … failed");
+    assert_eq!(found[1].0, "Took 5 ms");
 }
 
 #[test]

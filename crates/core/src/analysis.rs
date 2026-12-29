@@ -631,6 +631,9 @@ pub struct Attributed {
     pub is_guess: bool,
     /// What they ended with. Empty when the results don't say.
     pub code: String,
+    /// The load generator itself made the first one fail, for want of ports or memory.
+    #[serde(default)]
+    pub is_own: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -857,6 +860,21 @@ pub struct FailureCode {
     pub is_consequence: bool,
 }
 
+/// The request in which more than half of the later failures of an incident began. Without those of
+/// the load generator itself.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Began {
+    pub request: ElementId,
+    /// Its own, in the time of the incident, without those that go back to another request.
+    pub failures: u64,
+    /// The most frequent one of its own. Empty when the results don't say.
+    pub code: String,
+    pub message: String,
+    /// Requests that failed after it and need it.
+    pub later: u64,
+}
+
 /// Signs at the same time, with what they led to.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -881,6 +899,9 @@ pub struct Incident {
     pub codes: Vec<FailureCode>,
     /// Elements with failures that go back to this, and how many.
     pub consequences: BTreeMap<ElementId, u64>,
+    /// Nothing when no request is behind most of them.
+    #[serde(default)]
+    pub began: Option<Began>,
     /// Failed ones if it is about errors, otherwise all in its time. Those of user actions only
     /// count when no request is affected.
     pub samples: u64,

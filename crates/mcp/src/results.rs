@@ -169,6 +169,10 @@ fn incidents(names: &BTreeMap<ElementId, String>, found: &[Incident], full: bool
             json!({ "element": element, "name": name(names, &of), "failures": failures })
         });
         value["consequences"] = led_to.collect();
+        if let Some(began) = &incident.began {
+            let of = SampleOf::Element(began.request);
+            value["began"]["name"] = json!(name(names, &of));
+        }
         value
     };
     found.iter().map(one).collect()

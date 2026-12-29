@@ -5,8 +5,8 @@ use std::ops::Range;
 
 use datafusion::arrow::array::{Array, StringArray};
 use redthread_core::{
-    Amount, Attributed, Cascades, ElementId, ElementKind, FailureCode, Incident, Limit, Measure,
-    Outcome, SampleOf, SlaVerdict, SlaVerdicts,
+    Amount, Attributed, Began, Cascades, Cause, ElementId, ElementKind, FailureCode, Incident,
+    Limit, Measure, Outcome, SampleOf, SlaVerdict, SlaVerdicts,
 };
 use redthread_script::Script;
 
@@ -98,6 +98,11 @@ impl Run {
         }
         Ok(own)
     }
+}
+
+/// What Java calls it when a machine has no ports or memory left, as in [`OWN_FAILURES`].
+pub(crate) fn is_own(code: &str) -> bool {
+    code.contains("BindException") || code.contains("OutOfMemoryError")
 }
 
 /// Whether the run breaks limits, and would keep all of them without these failures. A time that is
@@ -196,6 +201,43 @@ impl Codes {
         list(found, true)
     }
 
+    /// The request that more than half of these failures go back to, when it failed itself in this
+    /// time.
+    pub(crate) fn began(
+        &self,
+        attributed: &[&Attributed],
+        buckets: &Range<usize>,
+    ) -> Option<Began> {
+        let (mut all, mut by_request) = (0, BTreeMap::new());
+        for one in attributed {
+            if one.is_own || is_own(&one.code) || self.actions.contains(&one.element) {
+                continue;
+            }
+            all += one.failures;
+            if let (Cause::Request(request), false) = (one.cause, one.is_guess) {
+                *by_request.entry(request).or_insert(0) += one.failures;
+            }
+        }
+        let (request, later) = by_request.into_iter().find(|(_, later)| later * 2 > all)?;
+        let of = SampleOf::Element(request);
+        let mut own = Found::default();
+        for (at, code, failures) in self.own.get(&of)? {
+            if buckets.contains(at) && !is_own(code) {
+                self.add(&mut own, &of, code, *failures);
+            }
+        }
+        let own = list(own, false);
+        let failures = own.iter().map(|one| one.failures).sum();
+        let first = own.into_iter().next()?;
+        Some(Began {
+            request,
+            failures,
+            code: first.code,
+            message: first.message,
+            later,
+        })
+    }
+
     fn add(&self, found: &mut Found, of: &SampleOf, code: &str, failures: u64) {
         let all = found.entry(code.to_owned()).or_default();
         all.0 += failures;
@@ -254,3 +296,90 @@ const OWN_FAILURES: &str = "
     WHERE NOT timed.success AND coalesce(elements.kind, timed.kind) <> 'transaction'
       AND (timed.code LIKE '%BindException%' OR timed.code LIKE '%OutOfMemoryError%')
     GROUP BY 1, 2";
+
+#[cfg(test)]
+mod tests {
+    use redthread_core::Timestamp;
+
+    use super::*;
+
+    const LOGIN: ElementId = ElementId(1);
+    const TOKEN: ElementId = ElementId(2);
+    const PAGE: ElementId = ElementId(3);
+    const PORTS: &str = "Non HTTP response code: java.net.BindException";
+
+    /// Requests that failed after this one.
+    fn after(request: ElementId, failures: u64) -> Attributed {
+        let at = Timestamp::from_millis(0);
+        Attributed {
+            cause: Cause::Request(request),
+            cause_at: at,
+            element: PAGE,
+            at,
+            failures,
+            is_guess: false,
+            code: "401".to_owned(),
+            is_own: false,
+        }
+    }
+
+    fn began(attributed: &[Attributed]) -> Option<(ElementId, u64, String, u64)> {
+        let failed = |code: &str, failures| (4, code.to_owned(), failures);
+        let own = [
+            (
+                LOGIN,
+                vec![
+                    failed("503", 20),
+                    failed("500", 7),
+                    (99, "502".to_owned(), 90),
+                ],
+            ),
+            (TOKEN, vec![failed(PORTS, 50), failed("500", 5)]),
+        ];
+        let own = own.map(|(request, all)| (SampleOf::Element(request), all));
+        let codes = Codes {
+            own: own.into(),
+            messages: HashMap::new(),
+            actions: HashSet::new(),
+        };
+        let attributed: Vec<&Attributed> = attributed.iter().collect();
+        let found = codes.began(&attributed, &(0..10))?;
+        Some((found.request, found.failures, found.code, found.later))
+    }
+
+    #[test]
+    fn a_number_goes_to_the_request_behind_more_than_half() {
+        let login = |later| Some((LOGIN, 27, "503".to_owned(), later));
+        assert_eq!(began(&[after(LOGIN, 60), after(TOKEN, 40)]), login(60));
+        assert_eq!(began(&[after(LOGIN, 50), after(TOKEN, 50)]), None);
+        let guess = Attributed {
+            is_guess: true,
+            ..after(LOGIN, 20)
+        };
+        assert_eq!(
+            began(&[after(LOGIN, 40), after(TOKEN, 40), guess.clone()]),
+            None
+        );
+        // A guess is none of its number.
+        assert_eq!(began(&[after(LOGIN, 60), guess]), login(60));
+        assert_eq!(began(&[]), None);
+        // It never failed itself.
+        assert_eq!(began(&[after(PAGE, 60)]), None);
+    }
+
+    #[test]
+    fn failures_of_the_load_generator_are_in_no_number() {
+        let ports = Attributed {
+            is_own: true,
+            ..after(TOKEN, 500)
+        };
+        let later = Attributed {
+            code: PORTS.to_owned(),
+            ..after(LOGIN, 300)
+        };
+        let login = Some((LOGIN, 27, "503".to_owned(), 60));
+        assert_eq!(began(&[after(LOGIN, 60), ports, later]), login);
+        let token = Some((TOKEN, 5, "500".to_owned(), 60));
+        assert_eq!(began(&[after(TOKEN, 60)]), token);
+    }
+}

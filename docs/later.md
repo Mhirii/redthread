@@ -24,6 +24,7 @@ Known gaps left for later, one line each.
 - **Error codes after a Reconcile** (`crates/core/src/board/reconcile.rs`): a card gets its new numbers, and keeps its first codes.
 
 - **Load generator problems and Reconcile** (`crates/service/src/reconciling.rs`): only "Put on the board" makes their cards, and Reconcile neither adds nor updates them.
+- **More than 1,000 different messages in a log** (`crates/ingest/src/log.rs`): names are only put together at the end, so with more than 1,000 user names the count of that message is too low, and what comes later only counts under the others.
 - **A log that is read again in another timezone** (`crates/core/src/board/load_cards.rs`): its card keeps the old time.
 
 ## Report
@@ -156,3 +157,4 @@ Found while checking how far the work is. None of this is planned or has to be d
 - With many logins, "AI agents" and "Password" stand far down on the page "You". The list could show only the newest logins.
 - The red curve of "The whole test" counts failed user actions, so a request outside of them is missing there. All failed requests over time would need another number in the result.
 - `scripts/replicas.mjs` fails by chance at "a page moved to the other server" when both pages open on the server that stays. It should stop the server that a page is on.
+- The report for a client gives the code of a failure without its message ("most often with 503"). The message could stand beside it, but some say "Internal", and `tests/reports.rs` refuses that word in a client's file.

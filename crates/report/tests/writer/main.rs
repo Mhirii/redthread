@@ -261,6 +261,39 @@ fn both_reports_say_first_what_never_reached_the_server() {
 }
 
 #[test]
+fn later_failures_name_the_request_in_which_they_began() {
+    let desk = Desk::default();
+    let mut runs = runs(true);
+    let sight = desk.sight(Internal, &[]);
+    let of = |runs: &[_]| file(&sight, runs, Some(&limits()), Internal);
+    let here = "It failed 120 times, most often with 503 Service Unavailable. \
+                300 later requests that need it failed too.";
+    assert!(of(&runs).contains(here));
+    let incident = |runs: &mut [ReportRun]| {
+        let judged = runs[1].result.judged.as_mut().unwrap();
+        judged.detected.incidents[0].clone()
+    };
+    let mut slow = incident(&mut runs);
+    slow.signal = Signal::Latency;
+    slow.signs = vec![slowness()];
+    let mut tell = |incident| {
+        let judged = runs[1].result.judged.as_mut().unwrap();
+        judged.detected.incidents = vec![incident];
+        of(&runs)
+    };
+    let text = tell(slow.clone());
+    assert!(
+        text.contains("At the same time, POST /api/session"),
+        "{text}"
+    );
+    assert!(text.contains("300 later requests that need it failed too."));
+    // Without such a request there is no number.
+    slow.began = None;
+    let text = tell(slow);
+    assert!(!text.contains("failed too"), "{text}");
+}
+
+#[test]
 fn a_client_gets_rows_of_user_actions_only() {
     let desk = Desk::default();
     let mut runs = cascade_and_clean_run();
@@ -363,6 +396,16 @@ fn each_scenario_has_its_own_table_and_sentences() {
     let second = part(run, "#### Buyers");
     assert!(second.contains("Pay became slower") && !second.contains("Login"));
     assert_eq!(text.matches("POST /api/session reached").count(), 1);
+    // What failed in one scenario is said beside what was slow in another at the same time.
+    let judged = runs[1].result.judged.as_mut().unwrap();
+    let incident = &mut judged.detected.incidents[0];
+    (incident.signal, incident.signs) = (Signal::Latency, vec![slowness()]);
+    let text = file(&desk.sight(Internal, &[]), &runs, Some(&limits()), Internal);
+    let second = part(part(&text, "### Load test"), "#### Buyers");
+    assert!(
+        second.contains("POST /api/session failed 120 times"),
+        "{second}"
+    );
 }
 
 #[test]

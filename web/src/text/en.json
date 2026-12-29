@@ -675,7 +675,11 @@
         "one": "too few to say, 1 sample",
         "many": "too few to say, {count} samples"
       },
-      "neverRan": "{name} has limits, but nothing in the results.",
+      "neverRan": {
+        "one": "1 step with limits never ran: {names}.",
+        "many": "{count} steps with limits never ran: {names}."
+      },
+      "neverRanMore": "{names} and {count} more",
       "unknown": "The limits for {name} aren't checked, because no user action or request that runs in the script has this name.",
       "justOver": "just over {value}",
       "inPhase": "{measured} is over the SLA in {phase}",
@@ -780,9 +784,14 @@
       "when": "{start} to {end}, {phases}.",
       "wholeTest": "During the whole test.",
       "code": "{count} times {code}.",
-      "after": {
-        "one": "1 other request failed because of it.",
-        "many": "{count} other requests failed because of it."
+      "began": {
+        "one": "{request} failed 1 time{code}, and {later}.",
+        "many": "{request} failed {count} times{code}, and {later}."
+      },
+      "with": " with {code}",
+      "later": {
+        "one": "1 later request that needs it failed too",
+        "many": "{count} later requests that need it failed too"
       },
       "allowed": "{name}, {value} allowed",
       "usual": "{name}, usually {value}",
@@ -1006,9 +1015,18 @@
         "reached": "{when}, {metric} of {request} reached {value}.",
         "fell": "{when}, {metric} of {request} fell to {value}.",
         "allowed": "{limit} is allowed.",
-        "failed": {
-          "one": "{count} other request failed as a result.",
-          "many": "{count} other requests failed as a result."
+        "began": {
+          "one": "At the same time, {request} failed {count} time{code}.",
+          "many": "At the same time, {request} failed {count} times{code}."
+        },
+        "beganHere": {
+          "one": "It failed {count} time{code}.",
+          "many": "It failed {count} times{code}."
+        },
+        "mostOften": ", most often with {code}",
+        "later": {
+          "one": "{count} later request that needs it failed too.",
+          "many": "{count} later requests that need it failed too."
         },
         "slowerWithUsers": "{request} became slower with more users, from about {users} on.",
         "slowerUnknown": "{request} became slower with more users.",
@@ -2018,7 +2036,7 @@
       "allowed": "Allowed: {amount}",
       "expected": "Expected: {amount}",
       "over": "outside the limit",
-      "failed": "Failed because of it",
+      "failed": "Failed after another failure",
       "action": "Action",
       "failures": "Failed requests",
       "skipped": "Never ran",
@@ -2189,10 +2207,10 @@
     },
     "fan": {
       "label": "Files of {card}",
-      "failed": "Failed because of it",
+      "failed": "Failed after another failure",
       "failure": "{count} failed",
       "skipped": "{count} never ran",
-      "because": "Because of it"
+      "because": "Never ran after a failure"
     },
     "moved": {
       "card": "Moved",

@@ -142,6 +142,7 @@ pub fn incident(signs: Vec<Sign>, window: TimeWindow) -> Incident {
         phases: vec![1],
         signs,
         consequences: BTreeMap::new(),
+        began: None,
         samples: 12,
         timeouts: Vec::new(),
         codes: Vec::new(),

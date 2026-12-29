@@ -26,7 +26,7 @@ export const FINDINGS: readonly ToldCause[] = [
     title: "A missing index slows down checkout",
     says: [
       {
-        text: "At 1,500 users, checkout took 4.2 s for one customer in ten. The limit is 2 s. Payments slowed down with it, and 30 requests failed as a result.",
+        text: "At 1,500 users, checkout took 4.2 s for one customer in ten. The limit is 2 s. Payments slowed down with it, and 30 requests failed at the same time.",
         on: ["a1"],
       },
       {

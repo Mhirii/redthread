@@ -77,7 +77,7 @@ test("a limit broken during the whole test has no time", () => {
   const always = { ...wrongResult, judged: { ...judged, detected } };
   expect(runSays(always)).toBe("Pay is over its limit when the whole run is counted.");
   expect(incidentsOf(always)[0]?.detail).toBe(
-    "During the whole test. 220 times 503 Service Unavailable. 40 other requests failed because of it.",
+    "During the whole test. POST /pay failed 220 times with 503 Service Unavailable, and 40 later requests that need it failed too.",
   );
 });
 
@@ -151,7 +151,7 @@ test("an incident has its number, its worst value, its time and what came after"
     worst: "24%",
     measure: "errors, 1% allowed",
     detail:
-      "14:11 to 14:15, Step 2. 220 times 503 Service Unavailable. 40 other requests failed because of it.",
+      "14:11 to 14:15, Step 2. POST /pay failed 220 times with 503 Service Unavailable, and 40 later requests that need it failed too.",
     tone: "cause",
   });
   expect(third).toMatchObject({ title: "Buyers > Export and 1 more are slow", tone: "symptom" });
@@ -195,7 +195,9 @@ test("a failure of JMeter itself is only called by its name", () => {
     code: "Non HTTP response code: java.net.BindException",
     message: "Non HTTP response message: Can't assign requested address",
   };
-  const detected = { ...judged.detected, incidents: [{ ...first, codes: [bind] }] };
+  const incident = { ...first, codes: [bind], began: null };
+  const detected = { ...judged.detected, incidents: [incident] };
   const [look] = incidentsOf({ ...wrongResult, judged: { ...judged, detected } });
-  expect(look?.detail).toContain("220 times BindException. 40 other");
+  // Without a request behind most later failures, there is no number of them.
+  expect(look?.detail).toBe("14:11 to 14:15, Step 2. 220 times BindException.");
 });

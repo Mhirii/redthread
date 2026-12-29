@@ -168,6 +168,18 @@ test("the card names the first error, and opened it has all of them", () => {
   for (const line of ["401", "Unauthorized", "5,000"]) expect(later).toContain(`>${line}<`);
 });
 
+const failed = (message: string) => {
+  const code = { code: "200", message, failures: 12, is_consequence: false };
+  return found({ codes: [code] }).look.error;
+};
+
+test("a failed check of the script is no error of the server", () => {
+  expect(failed("Test failed: text expected to contain /Welcome/")).toBe(
+    "Test failed: text expected to contain /Welcome/",
+  );
+  expect(failed("OK")).toBeNull();
+});
+
 test("a card without any of it looks as before", () => {
   const { look, detail } = found({ measured: null });
   expect(look).toMatchObject({ without: null, about: null, error: null, foundBy: null });

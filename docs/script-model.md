@@ -43,7 +43,7 @@ The thread group's "action after a sampler error" matters too. If it starts the 
 
 ## Cascade failures
 
-Login fails, the token is empty, and the next thirty requests return 401. The board shows one symptom, "Login failed", with the other thirty stacked under it as consequences.
+Login fails, the token is empty, and the next thirty requests return 401. The board shows one symptom, "Login failed", with the other thirty stacked under it as "Failed after another failure".
 
 - Attribute a failure to an earlier one only within the same thread and iteration, and only along a dependency. One exception: a request that doesn't run every time, such as a login in a Once Only Controller, counts with its last run in the thread.
 - The JTL doesn't record the iteration, so infer it from sample order within a thread. A row that comes at or before the previous one in the script starts a new iteration, except when a loop repeats it, or a controller mixes the order and it hasn't run yet. A loop repeats up to its count. One that the command line can change, as in `${__P(loops,1)}`, counts as unknown. After an error that starts the next loop, so does the next row.

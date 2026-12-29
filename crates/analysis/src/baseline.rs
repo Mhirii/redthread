@@ -354,6 +354,7 @@ fn incident(at: usize, phase: &Phase, found: &[(Difference, Part)]) -> Option<In
         timeouts: Vec::new(),
         codes: Vec::new(),
         consequences: BTreeMap::new(),
+        began: None,
     })
 }
 

@@ -44,6 +44,7 @@ How each part looks and behaves is under "Report" in [HANDOFF.md](../design/HAND
 - The averages in the chart and the table must match.
 - The client's tables have user actions only, or requests when a run has no user actions. Ours have both.
 - A sentence about a time gives the time and no phase.
+- How many requests failed later is only said together with the request in which most of that began, how often it failed itself, and with which code. When no request is behind more than half of it, nothing is said.
 - Failures of the load generator itself come first in the results of their run, in both versions and in the same words: how many, and that they never reached the server.
 - Time left out of the numbers is shaded, and the report says so. Only time that a confirmed card marks as invalid can be left out, never ramp-up. It is left out in whole buckets of 10 s, and cut where it reaches into the ramp-up. This is the only exception to "Nothing is excluded" in [pipeline.md](pipeline.md).
 
