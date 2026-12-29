@@ -431,3 +431,20 @@ fn a_cause_with_only_a_title_has_a_slide() {
     let slides = said(&parts);
     assert!(slides.iter().any(|it| it[0] == "2. The cache is off"));
 }
+
+#[test]
+fn a_big_zero_is_left_out() {
+    let summary = |runs: &[ReportRun]| {
+        let sight = login_cascade().sight(Internal, &CHAIN);
+        let parts = deck("zero", &sight, runs, BTreeMap::new());
+        said(&parts).swap_remove(1)
+    };
+    let says_failed = |lines: &[String]| {
+        let mut lines = lines.iter();
+        lines.any(|it| it.starts_with("of requests failed in"))
+    };
+    let runs = runs(true);
+    assert!(says_failed(&summary(&runs)));
+    // Nothing failed in the first one.
+    assert!(!says_failed(&summary(&runs[..1])));
+}

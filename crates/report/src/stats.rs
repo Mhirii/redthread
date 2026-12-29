@@ -45,10 +45,12 @@ pub fn stats(facts: &Facts, words: &Words) -> Vec<Stat> {
     let failed = facts.runs.iter();
     let failed = failed.filter_map(|run| Some((failed_of(run)?, run)));
     if let Some((most, run)) = failed.max_by_key(|(share, _)| *share) {
-        all.push(Stat {
-            value: format!("{}%", percent(most)),
-            name: fill(&lines.failed, &[("run", &run.called(words))]),
-        });
+        let value = format!("{}%", percent(most));
+        // A big zero says nothing.
+        if value.contains(|digit| matches!(digit, '1'..='9')) {
+            let name = fill(&lines.failed, &[("run", &run.called(words))]);
+            all.push(Stat { value, name });
+        }
     }
     let users = facts.runs.iter().map(ReportRun::users).max();
     let users = users.unwrap_or_default();

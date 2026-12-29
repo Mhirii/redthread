@@ -82,6 +82,7 @@ Exports always use the team's own style, whatever theme someone uses. The format
 
 - **Choices:** for us or for the client, and which runs. "Every run" and "Only what matters" tick them, and each can then be ticked by hand.
 - **What matters** is a run that broke a limit, one that a finding is about, the baseline, and the latest run, because it says whether a fix helped. When only the latest would be left, it is every run. For a client it is the first choice.
+- **Showing cards to the client:** in the client version, "Show to the client" lists the cards that only the team sees. A root cause brings the way to it along, as far as each card is checked. All of them become public in one step, by the rules in [domain.md](domain.md#visibility). Undo skips it like any other, so the message has a button that makes the same cards internal again.
 - **Times** in a file are in the timezone of the stored report, or else of whoever downloads it. The file names it once.
 - A run without current results is left out, and the app says so before the download.
 - **The slides:** title, summary, "How we tested", then for each run its chart, its sentences and the table of the whole run, one for each scenario, for each finding and for each recommendation. There is no preview. The summary has up to three big numbers, but not when its stored sentences are older or a person's, because the two could disagree.

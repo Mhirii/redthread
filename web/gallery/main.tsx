@@ -39,7 +39,7 @@ import { Asking, Reconciling, Reviewing, SayingWhy, Suggested } from "./suggesti
 import { Adding, Bar, Cards, Problems, Said, SmallParts, Threads, Ways } from "./board";
 import { Slides, Ticking } from "./client";
 import { Deleting } from "./deletion";
-import { Paragraphs, Picking, ReportFiles } from "./report";
+import { ManyCards, Paragraphs, Picking, ReportFiles } from "./report";
 import { Charts, Putting, Results, Slas } from "./results";
 import { FileRows, Guesses, Logs, Scripts } from "./run";
 import { Tree, WhatWasRead } from "./script";
@@ -422,6 +422,9 @@ function Gallery() {
       </Part>
       <Part name="ReportFileDialog">
         <ReportFiles />
+      </Part>
+      <Part name="ShowManyDialog">
+        <ManyCards />
       </Part>
       <Part name="Checkbox and hidden lines">
         <Ticking />

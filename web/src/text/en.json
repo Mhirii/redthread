@@ -1155,7 +1155,29 @@
         "goTo": "Go to the text",
         "noNames": "No title or number of a hidden card was found in your own words."
       },
-      "onBoard": "The client gets this text as a file. It is written from what is public on the board. To show more, publish a card there and update the text."
+      "onBoard": "The client gets this text as a file. It is written from what is public on the board. To show more, use \"Show to the client\" and update the text.",
+      "many": {
+        "open": "Show to the client",
+        "title": "Show cards to the client",
+        "how": "Only cards that a person has checked can be shown. You see what the client will read before anything is shown.",
+        "allCauses": "All root causes with their chain",
+        "causes": "Root causes",
+        "symptoms": "Symptoms",
+        "others": "Other cards",
+        "brings": "With it: {cards}.",
+        "stays": "Not confirmed or checked yet, so it stays with your team: {cards}.",
+        "comesWith": "Comes with \"{card}\".",
+        "count": {
+          "one": "{count} card chosen",
+          "many": "{count} cards chosen"
+        },
+        "none": "Choose at least one card.",
+        "nothing": "No card is left to show.",
+        "next": "Continue",
+        "cancel": "Cancel",
+        "shown": "The client can see these {count} cards now",
+        "hideAgain": "Make internal again"
+      }
     },
     "export": {
       "open": "Export",
