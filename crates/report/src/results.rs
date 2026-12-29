@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use redthread_core::{
-    Amount, AnalysisResult, Difference, Figures, Incident, Limit, Measure, Millis, NoteKind,
+    Amount, AnalysisResult, Began, Difference, Figures, Incident, Limit, Measure, Millis, NoteKind,
     Outcome, Percentile, Ratio, ReportVersion, SampleKind, SampleOf, Scenario, ScenarioRow, Sign,
     Signal, TimeWindow, Totals,
 };
@@ -257,18 +257,36 @@ impl<'a> Writer<'a> {
             about.with(word(incident.signal)).with(start)
         };
         let mut texts = vec![Sentence::measured(about("incident"), text)];
-        // Those of user actions are the same failures once more.
-        let failed = incident.consequences.iter();
-        let failed = failed.filter(|(id, _)| self.names.is_request(&SampleOf::Element(**id)));
-        let failed: u64 = failed.map(|(_, failures)| failures).sum();
-        if failed > 0 {
-            let line = lines
-                .failed
-                .of(usize::try_from(failed).unwrap_or(usize::MAX));
-            let text = fill(line, &[("count", &count(failed))]);
+        let began = incident.began.as_ref();
+        if let Some(text) = began.and_then(|began| self.began(began, &sign.of)) {
             texts.push(Sentence::measured(about("failed"), text));
         }
         Some(texts)
+    }
+
+    /// The request in which most later failures began. `told` is what the sentence before is about. It can be
+    /// in another scenario, because an incident is only told once.
+    fn began(&self, began: &Began, told: &SampleOf) -> Option<String> {
+        let lines = &self.words.report.written.results;
+        let of = SampleOf::Element(began.request);
+        let request = self.name(&of)?;
+        let line = if of == *told {
+            &lines.began_here
+        } else {
+            &lines.began
+        };
+        let code = named(&began.code, &began.message);
+        let code = code.map(|code| fill(&lines.most_often, &[("code", &code)]));
+        let many = |count| usize::try_from(count).unwrap_or(usize::MAX);
+        let values = [
+            ("request", request.as_str()),
+            ("count", &count(began.failures)),
+            ("code", &code.unwrap_or_default()),
+        ];
+        let first = fill(line.of(many(began.failures)), &values);
+        let later = lines.later.of(many(began.later));
+        let later = fill(later, &[("count", &count(began.later))]);
+        Some(format!("{first} {later}"))
     }
 
     fn when(&self, window: TimeWindow) -> String {
@@ -519,4 +537,17 @@ fn millis(amount: Amount) -> Option<u128> {
         Amount::Time { millis } => Some(millis.0.into()),
         _ => None,
     }
+}
+
+/// A failure of JMeter itself is only called by its name. A code such as 200 is none, because a check
+/// of the script failed.
+fn named(code: &str, message: &str) -> Option<String> {
+    if let Some(class) = code.strip_prefix("Non HTTP response code: ") {
+        return class.rsplit('.').next().map(str::to_owned);
+    }
+    let is_good = code.len() == 3 && code.starts_with(['2', '3']);
+    if code.is_empty() || is_good {
+        return None;
+    }
+    Some(format!("{code} {message}").trim_end().to_owned())
 }

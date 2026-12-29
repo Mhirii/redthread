@@ -1,7 +1,7 @@
 //! Reads a log of JMeter: what it warned about, and what went wrong with the load generator
 //! itself.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::{BufRead, Read, Seek};
 
 use jiff::Timestamp;
@@ -18,6 +18,11 @@ const SHOWN: usize = 300;
 /// How many different messages are told apart, and how many of them are returned.
 const KNOWN_GROUPS: usize = 1_000;
 const MOST_GROUPS: usize = 20;
+/// What stands in the place of a word that isn't shown.
+const GONE: &str = "…";
+/// The word after one of these is a name when it is another one in so many messages.
+const BEFORE_NAMES: [&str; 4] = ["for", "user", "username", "account"];
+const NAMES: usize = 3;
 
 #[derive(Debug, Clone)]
 pub struct Settings {
@@ -57,11 +62,11 @@ pub struct Problem {
     pub seen: Seen,
 }
 
-/// Messages that only differ in their numbers.
+/// Messages that only differ in their numbers, or in the name of a user.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Group {
     pub level: Level,
-    /// The first one, without credentials.
+    /// Without credentials, and with "…" for each word that wasn't the same in all of them.
     pub text: String,
     pub seen: Seen,
 }
@@ -210,11 +215,81 @@ fn without_numbers(text: &str) -> String {
 }
 
 fn shown(text: &str) -> String {
-    let clean = clean_text(text.trim_end());
-    match clean.char_indices().nth(SHOWN) {
-        Some((end, _)) => format!("{}…", &clean[..end]),
-        None => clean,
+    cut(clean_text(text.trim_end()))
+}
+
+fn cut(text: String) -> String {
+    match text.char_indices().nth(SHOWN) {
+        Some((end, _)) => format!("{}…", &text[..end]),
+        None => text,
     }
+}
+
+/// The text without the addresses of people.
+fn without_addresses(text: &str) -> String {
+    let is_address = |word: &str| {
+        word.split_once('@').is_some_and(|(name, host)| {
+            !name.is_empty() && !word.contains('/') && host.trim_end_matches('.').contains('.')
+        })
+    };
+    let words = text
+        .split(' ')
+        .map(|word| if is_address(word) { GONE } else { word });
+    words.collect::<Vec<_>>().join(" ")
+}
+
+/// What two messages with as many words have in common.
+fn common(one: &str, other: &str) -> String {
+    let words = one.split(' ').zip(other.split(' '));
+    let words = words.map(|(a, b)| if a == b { a } else { GONE });
+    words.collect::<Vec<_>>().join(" ")
+}
+
+/// Puts messages together that are the same but for the name of a user.
+fn without_names(groups: HashMap<(Level, String), Group>) -> Vec<Group> {
+    let mut names: BTreeMap<(Level, String), BTreeSet<&str>> = BTreeMap::new();
+    for (level, key) in groups.keys() {
+        for (name, rest) in names_in(key) {
+            names.entry((*level, rest)).or_default().insert(name);
+        }
+    }
+    names.retain(|_, names| names.len() >= NAMES);
+    let mut merged: BTreeMap<(Level, String), Group> = BTreeMap::new();
+    for ((level, key), group) in &groups {
+        let mut rests = names_in(key).map(|(_, rest)| (*level, rest));
+        let place = rests.find(|rest| names.contains_key(rest));
+        let place = place.unwrap_or_else(|| (*level, key.clone()));
+        let Some(known) = merged.get_mut(&place) else {
+            merged.insert(place, group.clone());
+            continue;
+        };
+        known.text = common(&known.text, &group.text);
+        let (seen, more) = (&mut known.seen, &group.seen);
+        seen.count += more.count;
+        seen.first = seen.first.min(more.first);
+        seen.last = seen.last.max(more.last);
+        seen.line = seen.line.min(more.line);
+    }
+    merged.into_values().collect()
+}
+
+/// Each word that can be a name, with the message without it.
+fn names_in(message: &str) -> impl Iterator<Item = (&str, String)> {
+    let words: Vec<&str> = message.split(' ').collect();
+    let is_before = |word: &str| {
+        let word = word.trim_end_matches(':');
+        BEFORE_NAMES
+            .iter()
+            .any(|one| word.eq_ignore_ascii_case(one))
+    };
+    let places: Vec<usize> = (1..words.len())
+        .filter(|at| is_before(words[at - 1]))
+        .collect();
+    places.into_iter().map(move |at| {
+        let mut rest = words.clone();
+        rest[at] = GONE;
+        (words[at], rest.join(" "))
+    })
 }
 
 /// Goes through the lines, with their number from 1. Stops when `each` says false.
@@ -316,7 +391,7 @@ impl Reader {
     }
 
     fn group(&mut self, level: Level, text: &str, at: Timestamp, line: u64) {
-        let text = shown(text);
+        let text = without_addresses(&clean_text(text.trim_end()));
         let key = (level, without_numbers(&text));
         let is_full = self.groups.len() >= KNOWN_GROUPS;
         let known = self.groups.get_mut(&key);
@@ -324,7 +399,16 @@ impl Reader {
             self.others += 1;
             return;
         }
-        if let Some(seen) = add(known.map(|known| &mut known.seen), at, line) {
+        if let Some(seen) = add(
+            known.map(|known| {
+                if known.text != text {
+                    known.text = common(&known.text, &text);
+                }
+                &mut known.seen
+            }),
+            at,
+            line,
+        ) {
             self.groups.insert(key, Group { level, text, seen });
         }
     }
@@ -352,9 +436,13 @@ pub fn read(input: impl Read + Seek, settings: &Settings) -> Result<Summary, Err
     let (first, last) = reader.span.ok_or(Error::NotALog)?;
     let mut problems = reader.problems;
     problems.sort_by_key(|problem| (problem.seen.first, problem.seen.line));
-    let mut groups: Vec<Group> = reader.groups.into_values().collect();
+    let mut groups = without_names(reader.groups);
     groups.sort_by_key(|group| (std::cmp::Reverse(group.seen.count), group.seen.line));
     let rest = groups.split_off(groups.len().min(MOST_GROUPS));
+    // Not before: names of different lengths would cut the same message in different places.
+    for group in &mut groups {
+        group.text = cut(std::mem::take(&mut group.text));
+    }
     Ok(Summary {
         entries: reader.entries,
         first,

@@ -61,10 +61,6 @@ impl<'a> Names<'a> {
         !self.actions.is_empty()
     }
 
-    pub fn is_request(&self, of: &SampleOf) -> bool {
-        self.kinds.get(of) == Some(&SampleKind::Request)
-    }
-
     pub fn is_action(&self, of: &SampleOf) -> bool {
         self.kinds.get(of) == Some(&SampleKind::UserAction)
     }

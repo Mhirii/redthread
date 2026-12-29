@@ -120,8 +120,28 @@ test("every broken limit is said, and what couldn't be checked", () => {
   );
   expect(shown).toContain("1.8 of 2 s");
   expect(shown).toContain("Report, too few to say, 12 samples");
-  expect(shown).toContain("Buyers &gt; Refund has limits, but nothing in the results.");
+  expect(shown).toContain("1 step with limits never ran: Buyers &gt; Refund.");
   expect(shown.join(" ")).toContain("The limits for Chekout aren&#x27;t checked");
+});
+
+test("many steps that never ran are one line", () => {
+  const names = ["Refund", "Cancel", "Return", "Rate", "Share", "Print", "Send", "Log out"];
+  const elements = names.map((name) => ({
+    id: name,
+    names: ["Buyers", name],
+    is_transaction: true,
+  }));
+  const { judged } = stressResult;
+  const verdicts = judged && { ...judged.verdicts, without_samples: names };
+  const result: AnalysisResult = {
+    ...stressResult,
+    elements: [...stressResult.elements, ...elements],
+    judged: judged && verdicts ? { ...judged, verdicts } : null,
+  };
+  const said = lines(<SlaBars result={result} />).filter((line) => line.includes("never ran"));
+  expect(said).toEqual([
+    "8 steps with limits never ran: Buyers &gt; Refund, Buyers &gt; Cancel, Buyers &gt; Return and 5 more.",
+  ]);
 });
 
 const check = (millis: number, isOver: boolean): LimitCheck => ({

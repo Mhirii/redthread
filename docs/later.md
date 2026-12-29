@@ -24,6 +24,7 @@ Known gaps left for later, one line each.
 - **Error codes after a Reconcile** (`crates/core/src/board/reconcile.rs`): a card gets its new numbers, and keeps its first codes.
 
 - **Load generator problems and Reconcile** (`crates/service/src/reconciling.rs`): only "Put on the board" makes their cards, and Reconcile neither adds nor updates them.
+- **More than 1,000 different messages in a log** (`crates/ingest/src/log.rs`): names are only put together at the end, so with more than 1,000 user names the count of that message is too low, and what comes later only counts under the others.
 - **A log that is read again in another timezone** (`crates/core/src/board/load_cards.rs`): its card keeps the old time.
 
 ## Report

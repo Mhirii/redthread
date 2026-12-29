@@ -538,6 +538,7 @@ mod tests {
             timeouts: Vec::new(),
             codes: Vec::new(),
             consequences: [].into(),
+            began: None,
             samples: 100,
         };
         let steps = run(&[(200, FAST), (400, FAST)]);

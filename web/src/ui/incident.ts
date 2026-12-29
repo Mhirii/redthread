@@ -1,4 +1,5 @@
 /* What an incident of a run is called and what it says, in the words of the cards. */
+import { checkFailed } from "../board/look";
 import type { AnalysisResult } from "../generated/analysis/AnalysisResult";
 import type { Incident } from "../generated/analysis/Incident";
 import type { SampleOf } from "../generated/analysis/SampleOf";
@@ -87,7 +88,7 @@ export type IncidentLook = {
   /** From 1, the most important first. */
   number: number;
   title: string;
-  /** When, where, what it ended with, and what failed because of it. */
+  /** When, where, what it ended with, and what failed later. */
   detail: string;
   worst: string;
   /** What was measured, and what is allowed or usual. */
@@ -108,39 +109,29 @@ const OWN = "Non HTTP response code: ";
 const failureName = ({ code, message }: { code: string; message: string }) =>
   code.startsWith(OWN)
     ? (code.split(".").at(-1) ?? code).replace(OWN, "")
-    : [code, message].filter(Boolean).join(" ");
+    : (checkFailed({ code, message }) ?? [code, message].filter(Boolean).join(" "));
 
-function detailOf(
-  incident: Incident,
-  main: Sign,
-  { figures, phases: measured }: AnalysisResult,
-): string {
-  const phases = phaseNames(measured).map(({ short }) => short);
-  const { window, codes, consequences } = incident;
+function detailOf(incident: Incident, main: Sign, result: AnalysisResult): string {
+  const phases = phaseNames(result.phases).map(({ short }) => short);
+  const { window, codes, began } = incident;
   const where = incident.phases.map((at) => phases[at] ?? "").join(", ");
-  const first = codes.find(({ is_consequence: later, code }) => !later && code !== "");
-  // Those of user actions are the same failures once more. The report counts like this too.
-  const requests = new Set(
-    figures.filter(({ kind }) => kind === "request").map(({ of }) => keyOf(of)),
-  );
-  const after = Object.entries(consequences).reduce(
-    (all, [element, count]) => (requests.has(keyOf({ element })) ? all + count : all),
-    0,
-  );
-  return [
+  const when =
     main.whole_test && main.window.start === window.start && main.window.end === window.end
       ? words.wholeTest
-      : fill(words.when, { start: hour(window.start), end: hour(window.end), phases: where }),
-    first
-      ? fill(words.code, {
-          count: amount(first.failures),
-          code: failureName(first),
-        })
-      : null,
-    after > 0 ? counted(words.after, after) : null,
-  ]
-    .filter(Boolean)
-    .join(" ");
+      : fill(words.when, { start: hour(window.start), end: hour(window.end), phases: where });
+  const first = began ?? codes.find(({ is_consequence: later, code }) => !later && code !== "");
+  const code = first ? failureName(first) : "";
+  if (began) {
+    const line = fill(counted(words.began, began.failures), {
+      request: shortName(namesIn(result)({ element: began.request })),
+      code: code ? fill(words.with, { code }) : "",
+      later: counted(words.later, began.later),
+    });
+    return `${when} ${line}`;
+  }
+  return first && code
+    ? `${when} ${fill(words.code, { count: amount(first.failures), code })}`
+    : when;
 }
 
 /** Every incident of a run that was judged, the most important first. */

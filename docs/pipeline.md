@@ -98,7 +98,7 @@ Anything uploaded or typed may be an attack.
 
 **Now:** a log is a file of the run. The run page shows what went wrong in it, and matching and analysis neither wait for it nor start again.
 
-- Warnings and errors that only differ in their numbers are one, with how often they came, the first and last time, and the first text. The 20 most frequent are kept, and the others are counted.
+- Warnings and errors that only differ in their numbers are one, with how often they came and the first and last time. "…" stands for each word that wasn't the same in all of them. The same goes for the word after "for", "user", "username" or "account", when at least three messages differ only in it, and an address such as `anna@bank.example` is always "…". The 20 most frequent are kept, and the others are counted.
 - Three problems are recognised, also in a stack trace: out of memory, no free network ports or open files, and a remote load generator that was lost.
 - The times have no timezone. The browser sends its own with the file, and "Guessed for you" offers UTC. An agent that sends none gets UTC, with a note.
 - Credentials go the same way as in a JMX, before anything is kept.
@@ -217,7 +217,8 @@ One detector finds spikes, bursts and change points, in fixed windows of 30 s. I
 
 - A response time or error limit that is broken over a **whole level**, by the verdict of its phase, is an incident even when no window shows it: what is always slow has itself as normal, and what runs rarely has too few samples in a window. There is one per user action, and levels in a row are one. It is left out when an incident already has such a sign for the user action in that level, or for what is inside it and is behind at least half. An error limit needs 3 failures that don't go back to something outside.
 - **During the whole test:** a limit that is broken in at least 90% of the windows with enough samples is one incident from the start of the run to its end, and the card, the page and the report say so instead of a time. These are the shortest windows of 1, 2, 5 or 10 minutes of which at least half have enough samples, and at least 3 of them, the first ones at the start of the test. When the first two are within the limit, the incident keeps the time at which it breaks.
-- **What failed because of it** began in the time of the incident. An outage that began more than 30 s before an incident isn't counted as its consequence.
+- **What failed later** goes back to a failure in the time of the incident. An outage that began more than 30 s before an incident isn't counted as its cause.
+- **Where most of it began:** when more than half of those later failures go back to one request, the incident has its name, its own failures with their most frequent code, and how many of the later ones go back to it. Otherwise it has no such number. Requests only, without guesses. The load generator's own failures, and what goes back to them, don't count. It only says what failed after what, never that a slow request made others fail.
 - **Cut off:** when at least 20 failures of a request in an incident, and at least half of them, took the same time within 1%, and that is 1 s or more, the incident says after how long.
 - **Error codes:** an incident about failures has the codes of its requests with their counts, those that go back to another failure apart, and the most frequent message of each. After an answer with 2xx or 3xx, the message is that of the assertion, otherwise that of the response.
 - **The load generator's own failures** have `BindException` or `OutOfMemoryError` in their code: it had no ports or no memory left. The result counts them for the whole run, and the page of the run says so above its figures.

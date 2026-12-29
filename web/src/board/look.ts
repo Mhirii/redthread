@@ -164,6 +164,18 @@ function measuredBy({ kind }: NodeContent): Pick<CardLook, "value" | "runsLine">
   };
 }
 
+/** With a code such as 200 the server was fine, and a check of the script failed. Then what that check
+ *  said, when it is more than "OK". Null for a real error. */
+export function checkFailed({ code, message }: { code: string; message: string }): string | null {
+  if (!/^[23]\d\d$/.test(code)) return null;
+  return message.trim().toUpperCase() === "OK" ? "" : message.trim();
+}
+
+function errorOf(first: { code: string; message: string } | undefined): string | null {
+  if (!first?.code) return null;
+  return (checkFailed(first) ?? fill(words.card.error, { code: first.code })) || null;
+}
+
 /** What an algorithm wrote about a symptom. The opened card has all of the names. */
 function aboutOf({ kind }: NodeContent): Pick<CardLook, "without" | "about" | "error"> {
   if (kind.type !== "symptom") return { without: null, about: null, error: null };
@@ -174,9 +186,8 @@ function aboutOf({ kind }: NodeContent): Pick<CardLook, "without" | "about" | "e
   const names = more > 0 ? fill(words.card.more, { name: first, count: String(more) }) : first;
   // Three steps of a stress test are one word.
   const kinds = new Set(phases.map((phase) => words.phases[phase.kind]));
-  const code = codes.find(({ is_consequence: later }) => !later)?.code;
   return {
-    error: code ? fill(words.card.error, { code }) : null,
+    error: errorOf(codes.find(({ is_consequence: later }) => !later)),
     without: less ? fill(words.card.without, { amount: amountText(less) }) : null,
     about: first || kinds.size > 0 ? { names, phases: [...kinds].join(", ") } : null,
   };

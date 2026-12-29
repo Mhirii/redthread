@@ -16,6 +16,7 @@ use redthread_core::{
 };
 use redthread_script::{Dependencies, Script};
 
+use crate::codes::is_own;
 use crate::read::{integers, texts, times};
 use crate::run::{BUCKET, down_to_bucket};
 use crate::{Error, FileRead, Run};
@@ -258,6 +259,8 @@ struct First {
     row: u64,
     at: i64,
     is_guess: bool,
+    /// The load generator made it fail.
+    is_own: bool,
 }
 
 /// The last failures of one thread.
@@ -270,7 +273,7 @@ struct Thread {
     waiting: HashMap<ElementId, (u64, i64, String)>,
 }
 
-type Key = (Cause, i64, ElementId, i64, bool, String);
+type Key = (Cause, i64, ElementId, i64, bool, bool, String);
 
 struct Finder<'a> {
     trust: &'a HashMap<DependencyId, bool>,
@@ -335,6 +338,7 @@ impl<'a> Finder<'a> {
                 row: need.row,
                 at: need.start,
                 is_guess: false,
+                is_own: false,
             }
         } else {
             let goes_back = need.counted(self.trust).filter_map(|(row, is_guess)| {
@@ -354,6 +358,7 @@ impl<'a> Finder<'a> {
                 row: need.row,
                 at: need.start,
                 is_guess: false,
+                is_own: is_own(need.code),
             })
         };
         thread.requests.insert(need.element, (need.row, first));
@@ -375,7 +380,7 @@ impl<'a> Finder<'a> {
 
     fn finish(self) -> Vec<Attributed> {
         let attributed = |(key, failures): (Key, u64)| {
-            let (cause, cause_at, element, at, is_guess, code) = key;
+            let (cause, cause_at, element, at, is_guess, is_own, code) = key;
             Attributed {
                 cause,
                 cause_at: Timestamp::from_millis(cause_at),
@@ -384,6 +389,7 @@ impl<'a> Finder<'a> {
                 failures,
                 is_guess,
                 code,
+                is_own,
             }
         };
         self.found.into_iter().map(attributed).collect()
@@ -403,6 +409,7 @@ fn count(found: &mut BTreeMap<Key, u64>, first: First, element: ElementId, start
         element,
         at,
         first.is_guess,
+        first.is_own,
         code.to_owned(),
     );
     *found.entry(key).or_default() += 1;

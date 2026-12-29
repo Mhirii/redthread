@@ -42,7 +42,7 @@ Averages and percentiles are exact, over every sample. They come from version 5 
 
 From 10:08 to 10:13, the error rate of POST /api/session reached 40%. 1% is allowed.
 
-300 other requests failed as a result.
+It failed 120 times, most often with 503 Service Unavailable. 300 later requests that need it failed too.
 
 Pay became slower with more users, from about 120 on.
 

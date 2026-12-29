@@ -150,7 +150,7 @@ Hypothesis status: `open`, `confirmed`, `ruled_out`. Ruling out needs a reason. 
 **What a symptom holds.** All of it is on the card, so nothing about a hidden card has to be looked up elsewhere.
 
 - Its number and its limit, or what is normal in the same run when no limit was broken. Also the number without the failures it explains, and one value per run.
-- The error codes of the requests that failed first, and apart from them those of the requests that failed because of it. Each has its number of failures and its most frequent message, and the card shows the first code. Also after how long requests were cut off, when they were.
+- The error codes of the requests that failed first, and apart from them those of the requests that failed later and need them. Each has its number of failures and its most frequent message, and the card shows the first code. Also after how long requests were cut off, when they were.
 - The names of the requests and user actions it is about, and the phases it was in, each with its kind and time range.
 - The failures it explains, each with its name, how many samples failed and how many never ran. A request without a script has a name but no script element.
 
@@ -617,7 +617,7 @@ pub struct Incident {
     pub phases: Vec<usize>,
     pub signs: Vec<Sign>,
     pub timeouts: Vec<Timeout>, // for the requests in its signs
-    pub codes: Vec<FailureCode>, // of what failed first, then of what failed because of it
+    pub codes: Vec<FailureCode>, // of what failed first, then of what failed later
     pub consequences: BTreeMap<ElementId, u64>, // failures that go back to it
     pub samples: u64, // affected
 }

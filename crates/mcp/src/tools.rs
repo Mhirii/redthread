@@ -110,8 +110,8 @@ const TOOLS: [Named; 7] = [
     Named {
         name: "list_incidents",
         what: What::ListIncidents,
-        description: "What went wrong in a run, the most important first, with what it led to. \
-                      Each has at most 3 signs. With full, all signs, and slowness that is no \
+        description: "What went wrong in a run, the most important first, with what failed later. \
+                      Began is the request in which most of that began. Each has at most 3 signs. With full, all signs, and slowness that is no \
                       incident.",
         arguments: Expects::Known(&[Argument::Run, Argument::Full]),
     },

@@ -1320,6 +1320,7 @@ impl Finder<'_> {
             timeouts: Vec::new(),
             // Those of what failed first come with the rest of its signs.
             codes: self.codes.later(&later),
+            began: self.codes.began(&later, &(first..last)),
             consequences,
         })
     }

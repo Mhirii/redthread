@@ -59,6 +59,16 @@ const limitOf = ({ verdicts }: MeasuredAction): number | null => {
   return limit && "percentile" in limit ? limit.percentile[1] : null;
 };
 
+const NAMED = 3;
+
+/** The first ones by name, and how many more there are. */
+function someOf(elements: AnalysisResult["elements"]): string {
+  const names = elements.slice(0, NAMED).map((one) => one.names.join(" > "));
+  const more = elements.length - names.length;
+  const said = names.join(", ");
+  return more > 0 ? fill(words.neverRanMore, { names: said, count: String(more) }) : said;
+}
+
 /** What breaks a limit comes first, and then what is closest to one. */
 function badness(action: MeasuredAction): number {
   const isOver = action.verdicts.some(({ run }) => run.outcome === "broken");
@@ -109,11 +119,11 @@ export function SlaBars({
         })}
       />
       {hasOthers ? <p className="text-sm text-ink-muted">{words.noStep}</p> : null}
-      {never.map(({ id, names }) => (
-        <p key={id} className="text-sm wrap-anywhere text-ink-muted">
-          {fill(words.neverRan, { name: names.join(" > ") })}
+      {never.length > 0 ? (
+        <p className="text-sm wrap-anywhere text-ink-muted">
+          {fill(counted(words.neverRan, never.length), { names: someOf(never) })}
         </p>
-      ))}
+      ) : null}
       {unknown.map((name) => (
         <p key={name} className="text-sm wrap-anywhere text-ink-muted">
           {fill(words.unknown, { name })}

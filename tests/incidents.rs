@@ -130,6 +130,7 @@ fn failing(of: SampleOf, window: TimeWindow) -> Incident {
         phases: vec![0],
         signs: vec![sign],
         consequences: BTreeMap::new(),
+        began: None,
         samples: 12,
         timeouts: Vec::new(),
         codes: Vec::new(),
