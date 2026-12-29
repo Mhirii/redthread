@@ -253,7 +253,7 @@ pub(crate) fn how_we_tested(facts: &Facts, words: &Words) -> Section {
 
 /// Of the users of a run, for each of its named scenarios. When the script says it for none, it is
 /// measured, by the most users of each at one time. Planned and measured ones are never mixed.
-fn shares(result: &AnalysisResult) -> BTreeMap<&str, Ratio> {
+fn shares_in(result: &AnalysisResult) -> BTreeMap<&str, Ratio> {
     let named = result.scenarios.iter();
     let named = named.filter_map(|it| Some((it.name.as_deref()?, it)));
     let named: Vec<(&str, &Scenario)> = named.collect();
@@ -281,27 +281,31 @@ fn shares(result: &AnalysisResult) -> BTreeMap<&str, Ratio> {
         .collect()
 }
 
-/// Each scenario as the newest run with it has it.
+/// Each scenario as the newest run with it has it. The shares are those of one run, the newest that
+/// has some, because only they add up.
 fn scenarios(facts: &Facts, words: &Words) -> Option<Table> {
     let mut order: Vec<&str> = Vec::new();
-    let mut newest: BTreeMap<&str, (&Scenario, Option<Ratio>)> = BTreeMap::new();
+    let mut newest: BTreeMap<&str, &Scenario> = BTreeMap::new();
+    let mut shares = BTreeMap::new();
     for run in facts.runs {
-        let shares = shares(&run.result);
+        let own = shares_in(&run.result);
+        if !own.is_empty() {
+            shares = own;
+        }
         for scenario in &run.result.scenarios {
             let Some(name) = scenario.name.as_deref() else {
                 continue;
             };
-            let share = shares.get(name).copied();
-            if newest.insert(name, (scenario, share)).is_none() {
+            if newest.insert(name, scenario).is_none() {
                 order.push(name);
             }
         }
     }
-    let has_shares = newest.values().any(|(_, share)| share.is_some());
+    let has_shares = !shares.is_empty();
     let row = |name: &&str| {
-        let (scenario, share) = newest.get(name)?;
+        let scenario = newest.get(name)?;
         let none = || words.report.results.none.clone();
-        let share = share.map(|it| format!("{}%", percent(it)));
+        let share = shares.get(name).map(|it| format!("{}%", percent(*it)));
         let mut row = vec![Cell::plain(*name), Cell::plain(count(scenario.actions))];
         row.extend(has_shares.then(|| Cell::plain(share.unwrap_or_else(none))));
         Some(row)

@@ -82,7 +82,7 @@ The last line is part D's and stays as it is. The first two are one sentence of 
 - [x] A run whose log says "out of memory" says that it can't be judged, although all its limits were kept, and the rest of the summary doesn't say that they were.
 - [x] A run that keeps its limits as a whole and breaks one at its highest load says "but not at every load".
 - [x] The Markdown and the slides have the same words, and the slide with the chart has the verdict below it.
-- [ ] The report page in all three themes and at 375 px, against `design/`.
+- [x] The report page in all three themes and at 375 px, against `design/`.
 
 **Tests:** one table in the tests of the writer, with a run for each row of both tables above. One slide test for the line under the chart. The files in `tests/writer/expected/` and the lines in `main.rs` with "user actions kept their limits" change only in these sentences, and the pull request says so.
 
@@ -121,7 +121,7 @@ From 10:08 to 10:20, the p90 of Submit order reached 11.4 s. 8 s is allowed.
 - [x] A slow minute with 390 ms under a limit of 8 s isn't in the client's file and is in ours. One with 7 s, and one that lasts until the end, are in both.
 - [x] Login, over its limit at the same time, never takes the place of a slow request in Submit order.
 - [x] No request inside a user action is named in the client's Markdown or slides, unless it has a limit of its own. The test looks for every such name of the run.
-- [ ] The report page and one slide looked at, in all three themes and at 375 px, against `design/`.
+- [x] The report page and one slide looked at, in all three themes and at 375 px, against `design/`.
 
 **Tests:** in `tests/writer/main.rs`, one run for the names and the limit, one for short moments. Expected files change only in these sentences, and the pull request says so.
 

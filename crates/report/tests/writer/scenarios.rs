@@ -181,6 +181,13 @@ fn the_share_of_users_is_measured_when_the_script_does_not_say_it() {
     let text = of(&fewer);
     assert!(text.contains("| Buyers | 2 | 26.3% |"), "{text}");
     assert!(text.contains("| Guests | 2 | – |"), "{text}");
+    // Shares of two runs don't add up, so all of them are those of the newest.
+    let mut two = runs.clone();
+    two.extend(runs.clone());
+    two[1].result.scenarios.remove(0);
+    let text = of(&two);
+    assert!(text.contains("| Staff | 2 | – |"), "{text}");
+    assert!(text.contains("| Buyers | 2 | 62.5% |"), "{text}");
     // Planned ones are never mixed with measured ones.
     runs[0].result.scenarios[0].share = Some(Ratio::new(500_000).unwrap());
     let text = of(&runs);

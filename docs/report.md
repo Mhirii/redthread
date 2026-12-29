@@ -56,7 +56,7 @@ How each part looks and behaves is under "Report" in [HANDOFF.md](../design/HAND
 - A sentence about an incident takes a limit only from its worst sign, or from the user action around it, and only for the same kind of trouble. What else went wrong at that time says nothing about it.
 - The client's version doesn't name a request inside a user action, unless it has a limit of its own. It names the user action when that had the same trouble, and otherwise says "Submit order (one of its requests)".
 - It also leaves out slow moments that ended, broke no limit and stayed at half of the lowest limit or below.
-- The share of users of a scenario is what the script says. Without that, it is measured, from the most users of each at one time. Without either, the column isn't there.
+- The share of users of a scenario is what the script says. Without that, it is measured, from the most users of each at one time. Without either, the column isn't there. With several runs, all shares are those of the newest, because those of different runs don't add up.
 - Failures of the load generator itself come first in the results of their run, in both versions and in the same words: how many, and that they never reached the server.
 - Time left out of the numbers is shaded, and the report says so. Only time that a confirmed card marks as invalid can be left out, never ramp-up. It is left out in whole buckets of 10 s, and cut where it reaches into the ramp-up. This is the only exception to "Nothing is excluded" in [pipeline.md](pipeline.md).
 
