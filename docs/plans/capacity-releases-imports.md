@@ -45,7 +45,7 @@ Kept its limits up to 800 users and 46 requests/s. At 1,000 users, Checkout went
 **How**
 
 - `crates/analysis/src/capacity.rs`: one function without I/O over phases, verdicts, incidents and clues. `Run::result` calls it last.
-- `AnalysisResult` gets `capacity: Option<Capacity>` with a default, and `CALCULATION` goes to 19, so stored runs are worked out again. Until then the line is missing.
+- `AnalysisResult` gets `capacity: Option<Capacity>` with a default, and `CALCULATION` goes to 20, so stored runs are worked out again. Until then the line is missing.
 - The sentences stand once in `en.json`, under `results.capacity`. `web/src/ui/capacity.ts` and `crates/report/src/capacity.rs` fill them.
 - The report says it in the summary, right after the sentence of each run, in both versions. The table has it as its first row, "How much it takes".
 - When time gets short, rule 10 goes first, then rule 8.

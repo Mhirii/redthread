@@ -19,7 +19,7 @@ use crate::{DefaultMethod, Error, Method, Run};
 
 /// The version of our calculation. It grows with every change that can give other rows or another
 /// result for the same files.
-pub const CALCULATION: i32 = 19;
+pub const CALCULATION: i32 = 20;
 
 const PERCENTILES: [Percentile; 2] = [Percentile::P90, Percentile::P95];
 
