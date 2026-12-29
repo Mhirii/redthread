@@ -66,6 +66,7 @@ export type RunReport = {
   load: string;
   /** How many actions broke a limit. Null without limits. */
   over: number | null;
+  cannotBeJudged?: boolean;
   /** Not in any number, because a confirmed card says so. */
   leftOut: { from: number; to: number } | null;
   /** All of the time that is left out, which the chart shades. */

@@ -176,8 +176,11 @@ pub(crate) struct ReportedRun {
     /// The most at one time. 0 when the results don't say.
     #[ts(type = "number")]
     users: u64,
-    /// How many requests and user actions broke a limit. `None` without limits.
+    /// How many requests and user actions broke a limit. `None` without limits, and when it can't
+    /// be judged.
     over: Option<usize>,
+    /// There are limits, but nobody can say whether they were met.
+    cannot_be_judged: bool,
     /// Not in any number, because a confirmed card says so.
     #[ts(type = "Array<import(\"./analysis/TimeWindow\").TimeWindow>")]
     left_out: Vec<TimeWindow>,
@@ -288,6 +291,7 @@ impl From<redthread_service::StoredReport> for ReportPage {
             window: it.window,
             users: it.users,
             over: it.over,
+            cannot_be_judged: it.cannot_be_judged,
             left_out: it.left_out,
             lines: it
                 .lines

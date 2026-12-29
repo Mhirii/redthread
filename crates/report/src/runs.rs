@@ -69,9 +69,7 @@ pub(crate) fn each_run(facts: &Facts, words: &Words) -> Vec<Sentence> {
         checked: checked(run, words).filter(|_| !run.is_spoiled()),
         users: run.users(),
     });
-    let all: Vec<Went> = all
-        .filter(|it| it.failed.is_some() || it.checked.is_some())
-        .collect();
+    let all: Vec<Went> = all.filter(|it| !it.run.result.figures.is_empty()).collect();
     let went = all
         .iter()
         .flat_map(|it| [Some(it.sentence(words)), capacity(it.run, words)]);

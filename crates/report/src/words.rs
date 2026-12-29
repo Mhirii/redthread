@@ -200,6 +200,7 @@ pub(crate) struct RunLineWords {
 }
 
 #[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct VerdictWords {
     pub load_generator: String,
     pub no_limits: String,
@@ -214,6 +215,7 @@ pub(crate) struct VerdictWords {
 }
 
 #[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct MeansWords {
     pub handled: String,
     pub not_handled: String,
@@ -261,6 +263,7 @@ pub(crate) struct ResultWords {
     pub all_actions: String,
     pub all_requests: String,
     pub within: String,
+    pub one_of_its: String,
     pub over: String,
 }
 
@@ -269,6 +272,7 @@ pub(crate) struct FindingWords {
     pub measured: String,
     pub limit: String,
     pub usual: String,
+    pub scenarios: String,
     pub others: String,
 }
 

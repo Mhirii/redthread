@@ -11,7 +11,7 @@ pub(crate) struct Names<'a> {
     paths: BTreeMap<ElementId, &'a [String]>,
     order: BTreeMap<ElementId, usize>,
     kinds: BTreeMap<&'a SampleOf, SampleKind>,
-    actions: Vec<&'a [String]>,
+    actions: Vec<(&'a SampleOf, &'a [String])>,
 }
 
 impl<'a> Names<'a> {
@@ -27,7 +27,7 @@ impl<'a> Names<'a> {
             .iter()
             .filter(|(_, kind)| **kind == SampleKind::UserAction);
         let actions = actions.filter_map(|(of, _)| match of {
-            SampleOf::Element(id) => paths.get(id).copied(),
+            SampleOf::Element(id) => Some((*of, *paths.get(id)?)),
             SampleOf::Label(_) => None,
         });
         Self {
@@ -57,6 +57,11 @@ impl<'a> Names<'a> {
         }
     }
 
+    pub fn has_action(&self, name: &str) -> bool {
+        let mut actions = self.actions.iter();
+        actions.any(|(_, path)| path.last().is_some_and(|it| it == name))
+    }
+
     pub fn has_actions(&self) -> bool {
         !self.actions.is_empty()
     }
@@ -73,18 +78,27 @@ impl<'a> Names<'a> {
         }
     }
 
+    /// The user actions around it, the closest first.
+    pub fn around(&self, of: &SampleOf) -> Vec<&'a SampleOf> {
+        let SampleOf::Element(id) = of else {
+            return Vec::new();
+        };
+        let Some(path) = self.paths.get(id) else {
+            return Vec::new();
+        };
+        let around = self.actions.iter();
+        let around = around.filter(|(_, it)| it.len() < path.len() && path.starts_with(it));
+        let mut around: Vec<_> = around.collect();
+        around.sort_by_key(|(_, it)| std::cmp::Reverse(it.len()));
+        around.into_iter().map(|(of, _)| *of).collect()
+    }
+
     /// With the user action around it.
     pub fn long(&self, of: &SampleOf, within: &str) -> Option<String> {
         let name = self.short(of)?;
-        let SampleOf::Element(id) = of else {
-            return Some(name);
-        };
-        let path = *self.paths.get(id)?;
-        let around = self.actions.iter();
-        let around = around.filter(|it| it.len() < path.len() && path.starts_with(it));
-        let action = around.max_by_key(|it| it.len()).and_then(|it| it.last());
-        Some(match action {
-            Some(action) => fill(within, &[("action", action), ("request", &name)]),
+        let action = self.around(of).into_iter().next();
+        Some(match action.and_then(|it| self.short(it)) {
+            Some(action) => fill(within, &[("action", &action), ("request", &name)]),
             None => name,
         })
     }

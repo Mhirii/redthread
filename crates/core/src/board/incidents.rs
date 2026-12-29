@@ -204,14 +204,14 @@ pub(super) fn went_with_an_undo(log: &[OpRecord], card: NodeId) -> bool {
 
 /// What a sentence says about an incident.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(super) enum Trouble {
+pub enum Trouble {
     Fails,
     Slow,
     Fewer,
 }
 
 impl Trouble {
-    pub(super) fn of(measure: Measure) -> Self {
+    pub fn of(measure: Measure) -> Self {
         match measure {
             Measure::Errors | Measure::Limit(Limit::ErrorRate(_)) => Self::Fails,
             Measure::Limit(_) | Measure::Percentile(_) => Self::Slow,
@@ -409,7 +409,7 @@ impl<'a> Script<'a> {
     /// What it is called in a title.
     pub(super) fn subject_name(&self, of: &SampleOf) -> String {
         let subject = self.subject(of);
-        shorten(without_number(self.own.name(&subject)), NAME_IN_TITLE)
+        name_in_title(self.own.name(&subject))
     }
 
     /// The user action around it, or the thing itself.
@@ -586,7 +586,7 @@ pub(super) fn over_the_run(figures: &Figures, measure: Measure) -> Option<Amount
 }
 
 /// Many scripts number their user actions, as in `T01_Login`, `S02_03_Login` or `S04-03 - Login`.
-fn without_number(name: &str) -> &str {
+pub fn without_number(name: &str) -> &str {
     std::iter::successors(Some(name.trim()), |name| after_number(name))
         .last()
         .unwrap_or(name)
@@ -607,6 +607,11 @@ fn after_number(name: &str) -> Option<&str> {
     };
     let has_name = named.contains(char::is_alphabetic);
     (letters <= 3 && is_separated && has_name).then_some(named)
+}
+
+/// As the title of a card has it.
+pub fn name_in_title(name: &str) -> String {
+    shorten(without_number(name), NAME_IN_TITLE)
 }
 
 pub(super) fn shorten(text: &str, most: usize) -> String {

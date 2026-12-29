@@ -317,7 +317,10 @@ impl Service {
         };
         let all = Said::all(&report, version, &board);
         let new = new_runs(&all, measured.runs.iter().map(|it| it.id));
-        let tested = measured.runs.iter().map(|it| RunFacts::of(it, words));
+        let tested = measured
+            .runs
+            .iter()
+            .map(|it| RunFacts::of(it, &facts, words));
         let (new_runs, runs): (Vec<_>, Vec<_>) = tested.partition(|it| new.contains(&it.id));
         // The numbers are of the same runs as the sentences.
         let covered: Vec<ReportRun> = measured

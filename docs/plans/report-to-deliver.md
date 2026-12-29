@@ -71,17 +71,17 @@ The last line is part D's and stays as it is. The first two are one sentence of 
 
 **Criteria**
 
-- [ ] A load test with 5 of 12 user actions over a limit says "limits not met", the 5 of 12, the share of failed requests and that the load wasn't handled.
-- [ ] A load test that keeps all of them at its only level says "limits met" and that the load was handled, with the users of part D's line.
-- [ ] With 40% failed requests and only a limit for p90, it says "limits met" and nothing about handling the load.
-- [ ] A run that is only over its limits because of the ramp-up says "limits not met over the whole test", and nothing about handling the load.
-- [ ] Without a level that was held, nothing is said about handling the load.
-- [ ] A step with limits that never ran makes it "as far as they could be checked".
-- [ ] A run whose log says "out of memory" and the run before it are compared without their limits.
-- [ ] A stress test says "limits not met", and its next sentence is the one of part D.
-- [ ] A run whose log says "out of memory" says that it can't be judged, although all its limits were kept, and the rest of the summary doesn't say that they were.
-- [ ] A run that keeps its limits as a whole and breaks one at its highest load says "but not at every load".
-- [ ] The Markdown and the slides have the same words, and the slide with the chart has the verdict below it.
+- [x] A load test with 5 of 12 user actions over a limit says "limits not met", the 5 of 12, the share of failed requests and that the load wasn't handled.
+- [x] A load test that keeps all of them at its only level says "limits met" and that the load was handled, with the users of part D's line.
+- [x] With 40% failed requests and only a limit for p90, it says "limits met" and nothing about handling the load.
+- [x] A run that is only over its limits because of the ramp-up says "limits not met over the whole test", and nothing about handling the load.
+- [x] Without a level that was held, nothing is said about handling the load.
+- [x] A step with limits that never ran makes it "as far as they could be checked".
+- [x] A run whose log says "out of memory" and the run before it are compared without their limits.
+- [x] A stress test says "limits not met", and its next sentence is the one of part D.
+- [x] A run whose log says "out of memory" says that it can't be judged, although all its limits were kept, and the rest of the summary doesn't say that they were.
+- [x] A run that keeps its limits as a whole and breaks one at its highest load says "but not at every load".
+- [x] The Markdown and the slides have the same words, and the slide with the chart has the verdict below it.
 - [ ] The report page in all three themes and at 375 px, against `design/`.
 
 **Tests:** one table in the tests of the writer, with a run for each row of both tables above. One slide test for the line under the chart. The files in `tests/writer/expected/` and the lines in `main.rs` with "user actions kept their limits" change only in these sentences, and the pull request says so.
@@ -118,9 +118,9 @@ From 10:08 to 10:20, the p90 of Submit order reached 11.4 s. 8 s is allowed.
 
 **Criteria**
 
-- [ ] A slow minute with 390 ms under a limit of 8 s isn't in the client's file and is in ours. One with 7 s, and one that lasts until the end, are in both.
-- [ ] Login, over its limit at the same time, never takes the place of a slow request in Submit order.
-- [ ] No request inside a user action is named in the client's Markdown or slides, unless it has a limit of its own. The test looks for every such name of the run.
+- [x] A slow minute with 390 ms under a limit of 8 s isn't in the client's file and is in ours. One with 7 s, and one that lasts until the end, are in both.
+- [x] Login, over its limit at the same time, never takes the place of a slow request in Submit order.
+- [x] No request inside a user action is named in the client's Markdown or slides, unless it has a limit of its own. The test looks for every such name of the run.
 - [ ] The report page and one slide looked at, in all three themes and at 375 px, against `design/`.
 
 **Tests:** in `tests/writer/main.rs`, one run for the names and the limit, one for short moments. Expected files change only in these sentences, and the pull request says so.
@@ -167,11 +167,11 @@ Over the whole test, the p90 of Submit order was over its limit in 3 scenarios: 
 
 **Criteria**
 
-- [ ] A user action over its p90 limit in three of four scenarios, numbered differently in each, gives one finding with three scenarios and their values.
-- [ ] The same, over its limit in one scenario only, gets no such sentence.
-- [ ] Login, in the same card and over its limit too, isn't named in it.
-- [ ] A cause with three symptoms of the same title names it once, and never says "It also led to" without a name.
-- [ ] Shares are measured when a property sets the users. Those of one run add up to 100%, give or take the rounding. Without users in the results, the table has no such column.
+- [x] A user action over its p90 limit in three of four scenarios, numbered differently in each, gives one finding with three scenarios and their values.
+- [x] The same, over its limit in one scenario only, gets no such sentence.
+- [x] Login, in the same card and over its limit too, isn't named in it.
+- [x] A cause with three symptoms of the same title names it once, and never says "It also led to" without a name.
+- [x] Shares are measured when a property sets the users. Those of one run add up to 100%, give or take the rounding. Without users in the results, the table has no such column.
 - [ ] The report page and the slides of "How we tested" and a finding looked at, in all three themes and at 375 px, against `design/`.
 
 **Tests:** in `tests/writer/main.rs`, one run with four scenarios for all of it. Expected files change only here, and the pull request says so.

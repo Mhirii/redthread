@@ -1096,12 +1096,14 @@
         "allActions": "All user actions",
         "allRequests": "All requests",
         "within": "{action} > {request}",
+        "oneOfIts": "{action} (one of its requests)",
         "over": "Numbers in bold are over an agreed limit."
       },
       "finding": {
         "measured": "{title}: {metric} {value}.",
         "limit": "{title}: {metric} {value}, and {limit} is allowed.",
         "usual": "{title}: {metric} {value}, and {normal} is usual.",
+        "scenarios": "Over the whole test, {metric} of {action} was over its limit in {count} scenarios: {scenarios}.",
         "others": "It also led to: {titles}."
       },
       "fix": {
@@ -1210,7 +1212,8 @@
       "label": "How each run went",
       "over": "{count} over a limit",
       "none": "None over a limit",
-      "noLimits": "No limits"
+      "noLimits": "No limits",
+      "notJudged": "Can't be judged"
     },
     "standing": {
       "label": "Where the report stands",

@@ -2,7 +2,7 @@
 
 use redthread_core::ReportVersion::{Client, Internal};
 use redthread_core::*;
-use redthread_report::{ReportRun, Stat, stats};
+use redthread_report::{ReportRun, RunFacts, Stat, stats};
 
 use crate::help::*;
 use crate::{in_order, part};
@@ -117,6 +117,10 @@ fn each_run_says_whether_it_met_its_limits() {
             with(true, up_to(HowItBroke::OverLimit), &same),
             format!("limits not met. {over} {not_handled}"),
         ),
+        (
+            with(true, up_to(HowItBroke::Drift), &same),
+            format!("limits not met. {over}"),
+        ),
         (with(true, None, &same), format!("limits not met. {over}")),
         (
             with(true, up_to(HowItBroke::OverLimit), &|run| run.kind = Some(RunKind::Stress)),
@@ -168,6 +172,15 @@ fn a_run_that_fails_quickly_handled_nothing() {
         .retain(|it| !matches!(it.limit, Limit::ErrorRate(_)));
     let text = summary(&run, Client);
     assert!(text.contains("Evening: limits met.") && !text.contains("handled this load"));
+    // Results can have user actions only.
+    for figure in &mut run.result.figures {
+        figure.kind = SampleKind::UserAction;
+    }
+    let text = summary(&run, Client);
+    assert!(text.contains("Evening: limits met.") && !text.contains("handled this load"));
+    // And a run without a share of failed requests still has its line.
+    run.load_generator_decides = true;
+    assert!(summary(&run, Client).contains("Evening: can't be judged"));
 }
 
 #[test]
@@ -196,6 +209,8 @@ fn nothing_speaks_about_the_limits_of_a_run_that_cannot_be_judged() {
         calculation: 1,
         zone: &zone,
     };
+    let strip = RunFacts::of(&runs[1], &facts, &words());
+    assert!(strip.cannot_be_judged && strip.over.is_none());
     let stats = stats(&facts, &words());
     assert!(
         stats

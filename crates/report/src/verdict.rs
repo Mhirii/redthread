@@ -1,6 +1,6 @@
 //! Whether a run met its limits, in words, and what that means for the question of its kind.
 
-use redthread_core::{Capacity, HowItBroke, Limit, Limits, Outcome, RunKind, SampleKind};
+use redthread_core::{Capacity, HowItBroke, Limit, Limits, Outcome, RunKind};
 
 use crate::facts::{Facts, ReportRun};
 use crate::numbers::count;
@@ -70,6 +70,13 @@ impl Verdict {
         }
     }
 
+    pub const fn cannot_be_judged(self) -> bool {
+        matches!(
+            self,
+            Self::LoadGenerator | Self::TooFewSamples | Self::Unchecked
+        )
+    }
+
     pub fn words(self, words: &Words) -> &str {
         let lines = &words.report.written.runs.verdict;
         match self {
@@ -120,7 +127,7 @@ impl Verdict {
                 RunKind::Load,
                 Self::NotMet,
                 Some(Capacity::UpTo { broke, .. } | Capacity::NotAt { broke, .. }),
-            ) => Some(with(&lines.not_handled, broke.users)),
+            ) if broke.how == HowItBroke::OverLimit => Some(with(&lines.not_handled, broke.users)),
             (RunKind::Baseline, Self::NotMet, _) => Some(lines.baseline.clone()),
             _ => None,
         }
@@ -137,7 +144,7 @@ fn knows_failures(run: &ReportRun) -> bool {
         .flat_map(|it| &it.verdicts.verdicts);
     let is_checked = verdicts
         .any(|it| matches!(it.limit, Limit::ErrorRate(_)) && it.run.outcome != Outcome::TooFew);
-    let mut requests = run.result.figures.iter();
-    let has_failed = requests.any(|it| it.kind == SampleKind::Request && it.failures > 0);
+    // Results can have user actions only.
+    let has_failed = run.result.figures.iter().any(|it| it.failures > 0);
     is_checked || !has_failed
 }

@@ -3,7 +3,9 @@
 
 mod help;
 mod leaks;
+mod noise;
 mod paragraphs;
+mod scenarios;
 mod slides;
 mod verdict;
 
@@ -292,6 +294,22 @@ fn later_failures_name_the_request_in_which_they_began() {
     slow.began = None;
     let text = tell(slow);
     assert!(!text.contains("failed too"), "{text}");
+}
+
+#[test]
+fn a_client_reads_the_user_action_in_which_later_failures_began() {
+    let desk = Desk::default();
+    let mut runs = runs(true);
+    let judged = runs[1].result.judged.as_mut().unwrap();
+    let mut slow = judged.detected.incidents[0].clone();
+    slow.signal = Signal::Latency;
+    slow.signs = vec![slowness()];
+    judged.detected.incidents = vec![slow];
+    let text = file(&desk.sight(Client, &[]), &runs, Some(&limits()), Client);
+    let began = text.lines().find(|line| line.contains("At the same time,"));
+    let began = began.unwrap_or_else(|| panic!("{text}"));
+    assert!(began.contains("(one of its requests) failed"), "{began}");
+    assert!(!began.contains("POST"), "{began}");
 }
 
 #[test]
