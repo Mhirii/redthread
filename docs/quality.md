@@ -55,7 +55,7 @@ GitHub runs a short, cheap check. The slow work runs locally, so CI fits in half
 | Before opening a pull request | Local, `just check` and `node scripts/e2e.mjs` | The fast set below, and the browser tests in Chromium. GitHub runs neither the Rust tests nor the browser tests on a pull request. | About 10 minutes |
 | Pull request | GitHub, Linux only | The PR set below | About 5 minutes with a warm cache |
 | Before a merge | Local, `just merge-check` | The heavy set below | About 30 minutes |
-| Merge to `main` | GitHub | The main set below | Two jobs of at most 15 minutes |
+| Merge to `main` | GitHub | The main set below | A build, then the tests in four parts, each at most 15 minutes |
 | Before a tag | Local, `just release` | The release set below | As long as it takes |
 | Tag | GitHub | Build and publish, below | About 30 minutes |
 | Daily | GitHub | cargo-deny and the npm audit, since advisories appear without any commit | About 1 minute |
@@ -86,7 +86,7 @@ A new push cancels the run still going for the same pull request. Changes to doc
 **Main set, GitHub**
 
 - clippy, and all Rust tests, including the auth test and the leak test
-- The first job builds and saves the Rust cache, also for pull requests. The second one runs the tests.
+- The first job builds and saves the Rust cache, also for pull requests. The tests then run in four parts side by side, a fourth of them in each. A part that fails doesn't stop the others.
 - Each prints the free disk space at the end.
 
 Changes to docs only skip it.
