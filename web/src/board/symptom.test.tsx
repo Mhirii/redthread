@@ -177,3 +177,12 @@ test("a card without any of it looks as before", () => {
   expect(facts).not.toContain(words.affected);
   expect(facts).not.toContain(words.phases.title);
 });
+
+test("the opened card starts with a few of many names, and the client reads all of them", () => {
+  const { detail } = found({ affected: FORTY });
+  const names = (facts: string) => FORTY.filter((name) => facts.includes(`>${name}<`)).length;
+  const short = renderToStaticMarkup(<Facts short detail={detail} />);
+  expect(names(short)).toBe(3);
+  expect(short).toContain(`>${words.showAll}<`);
+  expect(names(renderToStaticMarkup(<Shown detail={detail} links={[]} />))).toBe(40);
+});

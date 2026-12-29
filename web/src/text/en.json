@@ -669,6 +669,40 @@
         "title": "Stops at about {count} requests per second, from about {users} users",
         "detail": "With {users} users there were hardly more, and each one only waited longer. Something may be full.",
         "against": "The load generator can be the limit too. Check its CPU, or repeat with a second one."
+      },
+      "shared": {
+        "slow": "{share} of the slow ones came from {place}, but only {all} of all",
+        "failed": "{share} of the failed ones came from {place}, but only {all} of all",
+        "detail": "{request}, from {start} to {end}.",
+        "places": {
+          "load_generator": "load generator {name}",
+          "file": "the file {name}",
+          "user": "the user {names}",
+          "users": "the users {names}"
+        },
+        "sameName": "{name}, number {number} of the results",
+        "against": {
+          "load_generator": "Does this load generator run the same scenario, from the same network?",
+          "file": "Does this file come from the same scenario, from the same network?",
+          "users": "Do these users have other test data?"
+        }
+      },
+      "rhythm": {
+        "every": "Slow every {time}, {times} times",
+        "between": "Slow every {from} to {to}, {times} times",
+        "detail": "First at {first}. Many requests at the same time, for a minute at most.",
+        "against": "Does a job, a cleanup or a backup run at these times? Does the script send in waves?"
+      },
+      "drift": {
+        "title": "{request} rose steadily from {from} to {to}",
+        "detail": {
+          "alone": "From {start} to {end}, with the same number of users.",
+          "others": {
+            "one": "From {start} to {end}, with the same number of users. {count} other request did too.",
+            "many": "From {start} to {end}, with the same number of users. {count} other requests did too."
+          }
+        },
+        "against": "The test may fill the database itself. Does it start slow again after a restart, or with the same data?"
       }
     },
     "split": {
@@ -1704,6 +1738,10 @@
         "history": "History"
       },
       "why": "Why the AI thinks so",
+      "showAll": "Show all",
+      "showFewer": "Show fewer",
+      "showLess": "Show less",
+      "during": "{from} to {to}",
       "everyRun": "Over each whole run",
       "allowed": "Allowed: {amount}",
       "expected": "Expected: {amount}",
@@ -1724,10 +1762,7 @@
         "cutOff": "Cut off after {time}"
       },
       "phases": {
-        "title": "Where in the run",
-        "phase": "Phase",
-        "from": "From",
-        "to": "To"
+        "title": "Where in the run"
       },
       "change": "What should change",
       "changed": "What changed",

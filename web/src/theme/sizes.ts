@@ -38,6 +38,13 @@ export const ZOOM_MOST = 1.6;
 export const ZOOM_STEP = 1.3;
 /** What a card is read at when someone goes to it. */
 export const ZOOM_TO_READ = 0.88;
+/** To see the cards it is tied to as well, and still read them all. */
+export const ZOOM_TO_READ_LEAST = 0.63;
+
+/** A long list on the opened card starts with this many. */
+export const ROWS_FIRST = 3;
+/** And its text with this many, as `.panel-text` says too. */
+export const LINES_FIRST = 3;
 
 /** How large a problem's name is drawn at the middle level, and on the screen further out. */
 export const LABEL_MID = 1.5;

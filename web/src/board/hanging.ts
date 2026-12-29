@@ -7,7 +7,7 @@ import "pixi.js/unsafe-eval";
 import { Container, Graphics, Ticker, WebGLRenderer } from "pixi.js";
 
 import { PIN, THREAD_SHADOW, THREAD_WIDTH } from "../theme/sizes";
-import { SLOW_FRAMES, THREAD_DRAWS } from "../theme/times";
+import { BOARD_LANDS, SLOW_FRAMES, THREAD_DRAWS } from "../theme/times";
 import type { Point } from "./arrange";
 import type { View } from "./camera";
 import { type Hanging, lengthOf, pinsOf } from "./paths";
@@ -302,7 +302,9 @@ export async function hang(host: HTMLElement, calm: boolean, onSlow: () => void)
       const starting = calm ? [] : threads.filter(({ id }) => fresh.has(id) && !ropes.has(id));
       if (starting.length > 0) {
         if (drawing) finish();
-        drawing = { ids: new Set(starting.map(({ id }) => id)), since: performance.now() };
+        // After the seal has landed.
+        const since = performance.now() + BOARD_LANDS;
+        drawing = { ids: new Set(starting.map(({ id }) => id)), since };
       }
       const first = Math.min(...starting.map(({ step }) => step));
       const steps = Math.max(...starting.map(({ step }) => step)) - first + 1;

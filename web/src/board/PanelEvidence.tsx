@@ -1,4 +1,6 @@
 /* What the first tab of the opened card shows. */
+import { useState } from "react";
+
 import type { CurveChoice } from "../api/board";
 import type { BeforeAfter } from "../generated/board/BeforeAfter";
 import { fill, LOCALE, text } from "../text/en";
@@ -9,6 +11,7 @@ import { Icon } from "../ui/Icon";
 import { Menu } from "../ui/Menu";
 import { PanelPart } from "../ui/SidePanel";
 import { Table } from "../ui/Table";
+import { ROWS_FIRST } from "../theme/sizes";
 import { takesFiles } from "./adding";
 import { useBackend } from "./backend";
 import { Clock } from "./Clock";
@@ -194,18 +197,70 @@ export const Without = ({ children }: { children: string }) => (
   <p className="font-ui text-sm font-normal text-ink-muted">{children}</p>
 );
 
-/** Every name in full, however many there are. */
-function Affected({ names, several }: { names: readonly string[]; several?: boolean | undefined }) {
+/** Of a long list, the first few until someone asks for all. */
+function useFew<Row>(rows: readonly Row[], short: boolean) {
+  const [all, setAll] = useState(false);
+  const isLong = short && rows.length > ROWS_FIRST;
+  return {
+    few: isLong && !all ? rows.slice(0, ROWS_FIRST) : rows,
+    more: isLong ? (
+      <div className="mt-1">
+        <Button
+          size="s"
+          look="quiet"
+          onClick={() => {
+            setAll(!all);
+          }}
+        >
+          {all ? words.showFewer : words.showAll}
+        </Button>
+      </div>
+    ) : null,
+  };
+}
+
+type Look = {
+  /** Others beside it have the same title. */
+  several?: boolean | undefined;
+  /** Long lists start with a few. The client reads all of them. */
+  short?: boolean | undefined;
+};
+
+function Affected({ names, several, short = false }: Look & { names: readonly string[] }) {
+  const { few, more } = useFew(names, short);
   return (
     <PanelPart title={words.affected} repeats={several}>
       {/* oxlint-disable-next-line jsx-a11y/no-redundant-roles -- without its dots, Safari takes it for no list */}
       <ul role="list" aria-label={words.affected}>
-        {names.map((name) => (
+        {few.map((name) => (
           <li key={name} className="border-t border-border-soft px-2 py-1.5 wrap-anywhere">
             {name}
           </li>
         ))}
       </ul>
+      {more}
+    </PanelPart>
+  );
+}
+
+function Failed({ failed, several, short = false }: Look & Pick<Detail, "failed">) {
+  const { few, more } = useFew(failed, short);
+  const skips = failed.some(({ skipped }) => skipped);
+  return (
+    <PanelPart title={words.failed} repeats={several}>
+      <Table
+        label={words.failed}
+        columns={[words.action, words.failures, ...(skips ? [words.skipped] : [])]}
+        rows={few.map(({ id, name, count, skipped = 0 }) => ({
+          id,
+          name,
+          cells: [
+            { value: number.format(count), wrong: count > 0 },
+            ...(skips ? [{ value: number.format(skipped) }] : []),
+          ],
+        }))}
+      />
+      {more}
     </PanelPart>
   );
 }
@@ -214,23 +269,26 @@ type ErrorsProps = {
   title: string;
   errors: readonly ErrorLook[];
   cutOff?: string | null;
+  /** They failed because of something else. */
+  later?: boolean;
   several?: boolean | undefined;
 };
 
 /** The codes with what they said and how often. */
-function Errors({ title, errors, cutOff, several }: ErrorsProps) {
-  const { code, message, failures, none } = words.codes;
+function Errors({ title, errors, cutOff, later = false, several }: ErrorsProps) {
+  const most = Math.max(...errors.map(({ failures }) => failures), 1);
   return (
     <PanelPart title={title} repeats={several}>
       {errors.length > 0 ? (
-        <Table
-          words={[message]}
+        <Bars
           label={title}
-          columns={[code, message, failures]}
-          rows={errors.map((one) => ({
-            id: one.code,
-            name: one.code || none,
-            cells: [{ value: one.message }, { value: number.format(one.failures) }],
+          bars={errors.map(({ code, message, failures }) => ({
+            id: code,
+            name: code || words.codes.none,
+            note: message,
+            value: number.format(failures),
+            share: failures / most,
+            over: !later,
           }))}
         />
       ) : null}
@@ -239,66 +297,52 @@ function Errors({ title, errors, cutOff, several }: ErrorsProps) {
   );
 }
 
-function Phases({ phases, several }: Pick<Detail, "phases"> & { several?: boolean | undefined }) {
-  const { title, phase, from, to } = words.phases;
+function Phases({ phases, several }: Pick<Detail, "phases"> & Pick<Look, "several">) {
+  const { title } = words.phases;
   return (
     <PanelPart title={title} repeats={several}>
-      <Table
-        label={title}
-        columns={[phase, from, to]}
-        rows={phases.map((one) => ({
-          id: one.id,
-          name: one.name,
-          cells: [{ value: one.from }, { value: one.to }],
-        }))}
-      />
+      {/* oxlint-disable-next-line jsx-a11y/no-redundant-roles -- without its dots, Safari takes it for no list */}
+      <ul role="list" aria-label={title}>
+        {phases.map(({ id, name, from, to }) => (
+          <li key={id} className="flex gap-2">
+            <span className="tabular-nums">{fill(words.during, { from, to })}</span>
+            <span className="text-ink-muted">{name}</span>
+          </li>
+        ))}
+      </ul>
     </PanelPart>
   );
 }
 
 /** What belongs to the card itself, and is shown to the client with it. */
-/** `several` when other cards show theirs beside it. */
-export function Facts({ detail, several }: { detail: Detail; several?: boolean }) {
+export function Facts({ detail, several, short }: Look & { detail: Detail }) {
   const { kind, answer, bars, failed, affected, phases, values, effort } = detail;
   const { codes, cutOff } = detail;
-  const skips = failed.some(({ skipped }) => skipped);
   return (
     <>
+      {phases.length > 0 ? <Phases phases={phases} several={several} /> : null}
       {answer ? (
         <PanelPart title={words.answer} repeats={several}>
           <p className="wrap-anywhere">{answer}</p>
         </PanelPart>
       ) : null}
-      {bars ? (
-        <PanelPart title={words.everyRun} repeats={several}>
-          <Bars label={words.everyRun} bars={bars.bars} overWords={words.over} />
-          {bars.limit ? <p className="mt-2 text-sm text-ink-muted">{bars.limit}</p> : null}
-        </PanelPart>
-      ) : null}
-      {affected.length > 0 ? <Affected names={affected} several={several} /> : null}
       {codes.first.length > 0 || cutOff ? (
         <Errors title={words.codes.title} errors={codes.first} cutOff={cutOff} several={several} />
       ) : null}
-      {codes.later.length > 0 ? (
-        <Errors title={words.codes.later} errors={codes.later} several={several} />
-      ) : null}
-      {phases.length > 0 ? <Phases phases={phases} several={several} /> : null}
-      {failed.length > 0 ? (
-        <PanelPart title={words.failed} repeats={several}>
-          <Table
-            label={words.failed}
-            columns={[words.action, words.failures, ...(skips ? [words.skipped] : [])]}
-            rows={failed.map(({ id, name, count, skipped = 0 }) => ({
-              id,
-              name,
-              cells: [
-                { value: number.format(count), wrong: count > 0 },
-                ...(skips ? [{ value: number.format(skipped) }] : []),
-              ],
-            }))}
-          />
+      {bars ? (
+        <PanelPart title={words.everyRun} repeats={several}>
+          <Bars label={words.everyRun} bars={bars.bars} overWords={words.over} mark={bars.mark} />
+          {/* The panel says it beside the number. */}
+          {bars.limit && !short ? (
+            <p className="mt-2 text-sm text-ink-muted">{bars.limit}</p>
+          ) : null}
         </PanelPart>
       ) : null}
+      {affected.length > 0 ? <Affected names={affected} several={several} short={short} /> : null}
+      {codes.later.length > 0 ? (
+        <Errors title={words.codes.later} errors={codes.later} later several={several} />
+      ) : null}
+      {failed.length > 0 ? <Failed failed={failed} several={several} short={short} /> : null}
       {values.length > 0 ? (
         <Values
           several={several}
@@ -372,6 +416,7 @@ export function PanelEvidence({ detail, shown, onShow, onOpen, onConnect, ...pro
       ) : null}
       {/* A question that can be answered shows it above. */}
       <Facts
+        short
         detail={parts.change && kind === "open_question" ? { ...detail, answer: "" } : detail}
       />
       {files.length > 0 ? <Files files={files} shown={shown} onShow={onShow} edit={edit} /> : null}

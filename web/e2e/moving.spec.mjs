@@ -93,6 +93,7 @@ test("outside every problem a card goes back, and Esc cancels a drag", async ({ 
   await page.keyboard.press("Escape");
   await page.mouse.up();
   expect(await inProblem(page, "Connection pool exhausted", "Checkout is slow")).toEqual(before);
+  await expect(page.locator(".side-panel")).toHaveCount(0);
   await expect(press(page, words.tidy.name)).toHaveCount(0);
 });
 

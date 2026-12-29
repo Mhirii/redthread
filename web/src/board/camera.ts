@@ -11,6 +11,8 @@ import {
   ZOOM_LEAST,
   ZOOM_LEVELS,
   ZOOM_MOST,
+  ZOOM_TO_READ,
+  ZOOM_TO_READ_LEAST,
 } from "../theme/sizes";
 import type { Box, Point } from "./arrange";
 
@@ -101,6 +103,33 @@ export function sees(view: View, box: Box, screen: Size): boolean {
     start.x + box.width * view.zoom <= screen.width &&
     start.y + box.height * view.zoom <= screen.height - bottomAt(view.zoom)
   );
+}
+
+/** Shows a card with as many of those it is tied to as can still be read, the nearest first. Stays
+ *  where it is when that shows them already. */
+export function frameTied(card: Box, tied: readonly Box[], screen: Size, from: View | null): View {
+  const room = {
+    width: screen.width - 2 * FIT_PADDING,
+    height: screen.height - FIT_PADDING - FIT_BOTTOM_MAP,
+  };
+  const zoomFor = (box: Box) => Math.min(room.width / box.width, room.height / box.height);
+  const at = middleOf(card);
+  const away = (box: Box) => Math.hypot(middleOf(box).x - at.x, middleOf(box).y - at.y);
+  let shown = card;
+  for (const box of tied.toSorted((a, b) => away(a) - away(b))) {
+    const both = around([shown, box]);
+    if (zoomFor(both) >= ZOOM_TO_READ_LEAST) shown = both;
+  }
+  const isNear = from !== null && levelOf(from.zoom) === "near";
+  if (isNear && sees(from, shown, screen)) return from;
+  const wanted = isNear ? from.zoom : ZOOM_TO_READ;
+  const zoom = Math.max(ZOOM_TO_READ_LEAST, Math.min(wanted, zoomFor(shown)));
+  const middle = middleOf(shown);
+  return {
+    zoom,
+    x: screen.width / 2 - middle.x * zoom,
+    y: FIT_PADDING + room.height / 2 - middle.y * zoom,
+  };
 }
 
 export function around(boxes: readonly Box[]): Box {

@@ -175,11 +175,10 @@ test("the card of a login cascade says 500, and opened also 401", async ({ page,
     [codes.title, "500", "Internal Server Error"],
     [codes.later, "401", "Unauthorized"],
   ]) {
-    const row = panel.getByRole("table", { name }).getByRole("row", { name: code });
-    // oxlint-disable-next-line no-await-in-loop -- one table after the other
-    await expect(row).toContainText(message);
-    // oxlint-disable-next-line no-await-in-loop -- the same
-    await expect(row.getByRole("cell").last()).toHaveText(/^[1-9][\d,]*$/u);
+    // With one code there is one line instead of a table.
+    const line = panel.getByRole("list", { name }).getByRole("listitem");
+    // oxlint-disable-next-line no-await-in-loop -- one box after the other
+    await expect(line).toHaveText(new RegExp(`^${code}\\s*${message}\\s*[1-9][\\d,]*$`, "u"));
   }
   await expectAccessible(page);
 });
@@ -259,6 +258,18 @@ test("more users who only wait longer are worth a look", async ({ page, email })
     await expect(bars.first()).toContainText(line);
   }
   await expectAccessible(page);
+});
+
+test("a slow load generator is named without any limits", async ({ page, email }) => {
+  await openRun(page, email);
+  const files = [file("slow-generator", "results.jtl"), file("slow-generator", "script.jmx")];
+  await choose(page, ...files);
+  const { shared, title } = words.clues;
+  const box = page.getByRole("region", { name: title });
+  await expect(box.getByRole("listitem")).toHaveCount(1, WORKED_OUT);
+  await expect(box).toContainText(/\d+% of the slow ones came from load generator load-a/u);
+  await expect(box).toContainText(text.board.panel.history.sure.high);
+  await expect(box).toContainText(shared.against.load_generator);
 });
 
 test("the page says that a run is analyzed and that limits are missing, and shows the rest without a reload", async ({

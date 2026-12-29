@@ -70,29 +70,27 @@ type SuggestedProps = { stale: boolean; onDecide: (accepted: boolean) => void };
 export function Suggested({ stale, onDecide }: SuggestedProps) {
   const { review } = text.board;
   return (
-    <div className="mt-3 grid gap-2">
-      {stale ? <p className="text-symptom">{review.stale}</p> : null}
-      <div className="flex gap-2">
-        {stale ? null : (
-          <Button
-            look="main"
-            data-decision=""
-            onClick={() => {
-              onDecide(true);
-            }}
-          >
-            {review.accept}
-          </Button>
-        )}
+    <>
+      {stale ? <p className="basis-full text-symptom">{review.stale}</p> : null}
+      {stale ? null : (
         <Button
+          look="main"
+          data-decision=""
           onClick={() => {
-            onDecide(false);
+            onDecide(true);
           }}
         >
-          {review.deny}
+          {review.accept}
         </Button>
-      </div>
-    </div>
+      )}
+      <Button
+        onClick={() => {
+          onDecide(false);
+        }}
+      >
+        {review.deny}
+      </Button>
+    </>
   );
 }
 
@@ -108,7 +106,7 @@ type AskProps = {
 export function AskTheAi({ job, onRecheck, onAsk, onStop }: AskProps) {
   const { ai } = text.board;
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-2">
+    <>
       {job && isWorking(job) ? <Busy>{doing(job)}</Busy> : null}
       {job && !isWorking(job) ? <span className="text-ink-muted">{ai.waits}</span> : null}
       {/* One button, so that it keeps the focus while it changes. */}
@@ -122,6 +120,6 @@ export function AskTheAi({ job, onRecheck, onAsk, onStop }: AskProps) {
         {job ? ai.stop : words.recheck}
       </Button>
       <Button onClick={onAsk}>{words.ask}</Button>
-    </div>
+    </>
   );
 }

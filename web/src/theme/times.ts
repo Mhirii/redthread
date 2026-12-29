@@ -21,6 +21,9 @@ export const LOADING_IS_SLOW = 5_000;
 /** How long the board takes to get somewhere. The same as `speed-slow`. */
 export const BOARD_MOVES = 420;
 
+/** How long something counts as new on the board. A little longer than it takes to land. */
+export const BOARD_LANDS = 600;
+
 /** How long one part of a big file gets to arrive, which on a slow line takes minutes. */
 export const PART_WAITS = 600_000;
 

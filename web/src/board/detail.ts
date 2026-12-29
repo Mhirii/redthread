@@ -86,7 +86,8 @@ export type Detail = {
   ruledOut: string;
   answer: string;
   settle: string;
-  bars: { bars: Bar[]; limit: string | null } | null;
+  /** `mark` is where the limit is beside them. */
+  bars: { bars: Bar[]; limit: string | null; mark: number | null } | null;
   /** `skipped` is how many never ran. It is left out when all of them did. */
   failed: { id: string; name: string; count: number; skipped?: number }[];
   /** The names of the requests and actions it is about. */
@@ -287,9 +288,11 @@ function momentOf({ board }: CampaignBoard, cards: string[]): Timestamp | null {
 function barsOf({ runs }: CampaignBoard, { kind }: NodeContent): Detail["bars"] {
   if (kind.type !== "symptom" || !kind.measured || kind.measured.per_run.length === 0) return null;
   const { per_run, limit } = kind.measured;
-  const most = Math.max(...per_run.map(([, amount]) => amountNumber(amount)), 1);
+  const allowed = limit ? amountNumber(limit) : 0;
+  const most = Math.max(...per_run.map(([, amount]) => amountNumber(amount)), allowed, 1);
   const line = limit?.type === "per_second" ? words.expected : words.allowed;
   return {
+    mark: limit ? allowed / most : null,
     limit: limit ? fill(line, { amount: amountText(limit) }) : null,
     bars: per_run.map(([id, amount]) => {
       const run = runs.find((one) => one.id === id);

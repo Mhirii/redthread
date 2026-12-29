@@ -59,6 +59,19 @@ pub enum Trouble {
     Paced,
     /// The list of items takes a second longer after its first byte.
     LargeAnswers,
+    /// The clean run from two load generators, and what the first one sends takes three times as
+    /// long.
+    SlowGenerator,
+    /// The clean run, with three shoppers for whom everything takes three times as long.
+    SlowUsers,
+    /// The clean run, five times slower for 10 s every two minutes, nine times.
+    EveryTwoMinutes,
+    /// The same nine times at uneven intervals.
+    UnevenSpikes,
+    /// Only four times, every two minutes.
+    FourSpikes,
+    /// Response times climb evenly to twice the usual over the whole run.
+    Drift,
 }
 
 /// Changes to [`Scenario::LoginCascade`]. The default changes nothing.
@@ -294,6 +307,47 @@ pub fn troubled(trouble: Trouble, seed: u64) -> Result<(Vec<u8>, Vec<u8>), Error
             let faults = vec![always(&items, Effect::Lingers { extra })];
             (script::thread_groups(Twist::default()), faults)
         }
+        // `Fault::threads` takes the first ones.
+        Trouble::SlowGenerator | Trouble::SlowUsers => {
+            let threads = if trouble == Trouble::SlowUsers { 3 } else { 15 };
+            let slow = Fault {
+                threads: Some(threads),
+                ..always(SHOPPERS, Effect::Takes { percent: 300 })
+            };
+            (script::thread_groups(Twist::default()), vec![slow])
+        }
+        Trouble::EveryTwoMinutes | Trouble::UnevenSpikes | Trouble::FourSpikes => {
+            let after: &[i64] = match trouble {
+                Trouble::UnevenSpikes => &[135, 190, 400, 470, 640, 700, 910, 960, 1_110],
+                Trouble::FourSpikes => &[135, 255, 375, 495],
+                _ => &[135, 255, 375, 495, 615, 735, 855, 975, 1_095],
+            };
+            let groups = script::thread_groups(Twist::default());
+            let mut faults = Vec::new();
+            for &after in after {
+                let from = begin.checked_add(SignedDuration::from_secs(after))?;
+                let until = from.checked_add(SignedDuration::from_secs(10))?;
+                let slow = on_all(&groups, Effect::Takes { percent: 500 });
+                faults.extend(slow.into_iter().map(|one| Fault { from, until, ..one }));
+            }
+            (groups, faults)
+        }
+        Trouble::Drift => {
+            let groups = script::thread_groups(Twist::default());
+            let during = RUN_LENGTH;
+            let faults = on_all(
+                &groups,
+                Effect::Climbs {
+                    percent: 200,
+                    during,
+                },
+            );
+            (groups, faults)
+        }
+    };
+    let variant = Variant {
+        second_from: (trouble == Trouble::SlowGenerator).then_some(16),
+        ..Variant::default()
     };
     let simulated = Simulated {
         run: simulate::run(&groups, begin, seed, &faults)?,
@@ -306,7 +360,7 @@ pub fn troubled(trouble: Trouble, seed: u64) -> Result<(Vec<u8>, Vec<u8>), Error
     };
     Ok((
         jmx::write(&simulated.groups)?,
-        variant::write(&simulated, &Variant::default())?,
+        variant::write(&simulated, &variant)?,
     ))
 }
 

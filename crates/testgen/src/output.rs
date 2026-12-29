@@ -47,11 +47,26 @@ fn active(thread: &Thread, end: Timestamp, at: Timestamp) -> bool {
 }
 
 /// The values of one row, in the order of [`JTL_HEADER`], with the time in milliseconds.
-pub(crate) fn values(groups: &[ThreadGroup], run: &Run, end: Timestamp, row: &Row) -> [String; 17] {
+/// With `second_from`, a second load generator has the threads of each group from this one on. Each
+/// only counts its own.
+pub(crate) fn values(
+    groups: &[ThreadGroup],
+    run: &Run,
+    end: Timestamp,
+    row: &Row,
+    second_from: Option<u32>,
+) -> [String; 17] {
+    let is_second = |thread: u32| second_from.is_some_and(|from| thread >= from);
+    let generator = match second_from {
+        Some(_) if is_second(row.thread) => "load-b-",
+        Some(_) => "load-a-",
+        None => "",
+    };
     let mut in_group = 0_u32;
     let mut all = 0_u32;
     for thread in &run.threads {
-        if active(thread, end, row.finish) {
+        let is_same = is_second(thread.number) == is_second(row.thread);
+        if is_same && active(thread, end, row.finish) {
             all += 1;
             in_group += u32::from(thread.group == row.group);
         }
@@ -63,7 +78,7 @@ pub(crate) fn values(groups: &[ThreadGroup], run: &Run, end: Timestamp, row: &Ro
         row.label.clone(),
         row.code.to_owned(),
         row.message.clone(),
-        format!("{name} {}-{}", row.group + 1, row.thread),
+        format!("{generator}{name} {}-{}", row.group + 1, row.thread),
         row.data_type.to_owned(),
         row.success.to_string(),
         String::new(),

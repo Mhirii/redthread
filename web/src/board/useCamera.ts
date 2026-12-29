@@ -5,12 +5,13 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "re
 
 import { isStill, motionStore } from "../state/motion";
 import { fill, text } from "../text/en";
-import { CARD_GAP, ZOOM_TO_READ } from "../theme/sizes";
+import { ZOOM_TO_READ } from "../theme/sizes";
 import { BOARD_MOVES } from "../theme/times";
 import type { Box, Point } from "./arrange";
 import {
   centreOn,
   fit,
+  frameTied,
   labelOf,
   type Level,
   levelOf,
@@ -172,15 +173,12 @@ export function useCamera(all: Box, onLook: (view: View) => void) {
       const free = { width, height: Math.max(box.height, height - covered) };
       fly(centreOn(middleOf(box), Math.max(ZOOM_TO_READ, now()?.zoom ?? 0), free));
     },
-    /** Close enough to read it, with room for the card it leads to. Moves only when it has to. */
-    reveal: (box: Box) => {
+    /** Close enough to read it, together with the cards it is tied to. Moves only when it has to. */
+    reveal: (box: Box, tied: readonly Box[]) => {
       const from = now();
-      const near = from && levelOf(from.zoom) === "near";
+      const to = frameTied(box, tied, screen(), from);
       fitted.current = false;
-      const room = { ...box, width: 2 * box.width + CARD_GAP.x };
-      if (near && sees(from, room, screen())) return;
-      const zoom = near ? from.zoom : ZOOM_TO_READ;
-      fly(centreOn(middleOf(near ? room : box), zoom, screen()));
+      if (to !== from) fly(to);
     },
     /** Moves only when it can't be seen, and says whether it did. */
     follow: (box: Box, atOnce = false) => {

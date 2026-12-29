@@ -60,6 +60,7 @@ import { Lands } from "./Lands";
 import { useAdding, usePaste } from "./useAdding";
 import { useCamera } from "./useCamera";
 import { useDrag } from "./useDrag";
+import { Landing, useLanding } from "./useLanding";
 import { useMouseWheel } from "./useWheel";
 import { usePull } from "./usePull";
 import { useWires } from "./useWires";
@@ -217,6 +218,8 @@ export function BoardScreen({
         : problems;
   const placed = layOut(moved, heights);
   const follows = held?.dropped === null;
+  const isDropped = held?.type === "card" && typeof held.dropped === "number";
+  const { lands, glides } = useLanding(placed, held !== null, isDropped ? held.id : null);
   // Its threads start from where it stood, and follow it from there.
   const stood = new Map(
     before.cards.flatMap((spot) =>
@@ -427,7 +430,12 @@ export function BoardScreen({
   const reveal = useEffectEvent((card: Opened["card"]) => {
     const box = cardWith(card)?.box;
     if (reviewed?.card === card) flyTo(reviewed);
-    else if (box) camera.reveal(box);
+    else if (box) {
+      const tied = openedDetail?.neighbours.flatMap(
+        ({ card: other }) => cardWith(other)?.box ?? [],
+      );
+      camera.reveal(box, tied ?? []);
+    }
   });
   const openedCard = opened?.card;
   useEffect(() => {
@@ -830,6 +838,7 @@ export function BoardScreen({
             data-level={level}
             data-low={low || undefined}
             data-dragging={follows || undefined}
+            data-gliding={glides || undefined}
             onMouseDownCapture={(event) => {
               if (pull.pulling()) event.stopPropagation();
               else onMouseDownCapture(event);
@@ -851,62 +860,68 @@ export function BoardScreen({
               <EditProblem value={parts.change ? adding.editProblem : null}>
                 <FadedCards value={faded}>
                   <CardTags value={tagsOf(campaign, work)}>
-                    <ReactFlow<BoardNode>
-                      ref={canvas}
-                      // React Flow gives it the role: arrow keys belong to the board, also when a screen
-                      // reader is on. It is one Tab stop.
-                      tabIndex={0}
-                      aria-label={words.keys}
-                      onKeyDown={onBoardKey}
-                      onFocus={(event) => {
-                        // With the mouse, nobody asked for a card yet.
-                        const byKey = event.currentTarget.matches(":focus-visible");
-                        if (byKey && !here) moveTo(reachable[0]?.id);
-                      }}
-                      nodes={nodes}
-                      edges={NO_EDGES}
-                      nodeTypes={nodeTypes}
-                      defaultViewport={start}
-                      minZoom={ZOOM_LEAST}
-                      maxZoom={ZOOM_MOST}
-                      onInit={ready}
-                      // The first step of a wheel only starts a movement.
-                      onMoveStart={(event, view) => {
-                        show(view, event?.type === "wheel");
-                      }}
-                      onMove={(event, view) => {
-                        show(view, event !== null);
-                      }}
-                      onNodeClick={onNodeClick}
-                      onPaneClick={onPaneClick}
-                      // Far out nearly all of them can be seen, and they stand a little beside their place.
-                      onlyRenderVisibleElements={level !== "far"}
-                      nodesDraggable={false}
-                      nodesConnectable={false}
-                      nodesFocusable={false}
-                      elementsSelectable={false}
-                      disableKeyboardA11y
-                      deleteKeyCode={null}
-                      selectionKeyCode={null}
-                      multiSelectionKeyCode={null}
-                      panActivationKeyCode={null}
-                      zoomActivationKeyCode={null}
-                      zoomOnDoubleClick={false}
-                      panOnScroll
-                      panOnScrollSpeed={1}
-                      proOptions={{ hideAttribution: true }}
-                    >
-                      <ViewportPortal>
-                        {held && follows ? <Lands held={held} placed={placed} /> : null}
-                        <svg ref={under} aria-hidden="true" className="wires wires-under" />
-                        <svg ref={above} aria-hidden="true" className="wires wires-over" />
-                      </ViewportPortal>
-                    </ReactFlow>
+                    <Landing value={lands}>
+                      <ReactFlow<BoardNode>
+                        ref={canvas}
+                        // React Flow gives it the role: arrow keys belong to the board, also when a screen
+                        // reader is on. It is one Tab stop.
+                        tabIndex={0}
+                        aria-label={words.keys}
+                        onKeyDown={onBoardKey}
+                        onFocus={(event) => {
+                          // With the mouse, nobody asked for a card yet.
+                          const byKey = event.currentTarget.matches(":focus-visible");
+                          if (byKey && !here) moveTo(reachable[0]?.id);
+                        }}
+                        nodes={nodes}
+                        edges={NO_EDGES}
+                        nodeTypes={nodeTypes}
+                        defaultViewport={start}
+                        minZoom={ZOOM_LEAST}
+                        maxZoom={ZOOM_MOST}
+                        onInit={ready}
+                        // The first step of a wheel only starts a movement.
+                        onMoveStart={(event, view) => {
+                          show(view, event?.type === "wheel");
+                        }}
+                        onMove={(event, view) => {
+                          show(view, event !== null);
+                        }}
+                        onNodeClick={onNodeClick}
+                        onPaneClick={onPaneClick}
+                        // Far out nearly all of them can be seen, and they stand a little beside their place.
+                        onlyRenderVisibleElements={level !== "far"}
+                        nodesDraggable={false}
+                        nodesConnectable={false}
+                        nodesFocusable={false}
+                        elementsSelectable={false}
+                        disableKeyboardA11y
+                        deleteKeyCode={null}
+                        selectionKeyCode={null}
+                        multiSelectionKeyCode={null}
+                        panActivationKeyCode={null}
+                        zoomActivationKeyCode={null}
+                        zoomOnDoubleClick={false}
+                        panOnScroll
+                        panOnScrollSpeed={1}
+                        proOptions={{ hideAttribution: true }}
+                      >
+                        <ViewportPortal>
+                          {held && follows ? <Lands held={held} placed={placed} /> : null}
+                          <svg ref={under} aria-hidden="true" className="wires wires-under" />
+                          <svg ref={above} aria-hidden="true" className="wires wires-over" />
+                        </ViewportPortal>
+                      </ReactFlow>
+                    </Landing>
                   </CardTags>
                 </FadedCards>
               </EditProblem>
             ) : null}
-            <div ref={host} aria-hidden="true" className="pointer-events-none absolute inset-0" />
+            <div
+              ref={host}
+              aria-hidden="true"
+              className="hung pointer-events-none absolute inset-0"
+            />
           </div>
           <svg aria-hidden="true" className="pointer-events-none fixed inset-0 size-full on-board">
             <path ref={line} className="pull" />

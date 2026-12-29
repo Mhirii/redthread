@@ -29,6 +29,9 @@ pub struct Variant {
     pub without: Vec<&'static str>,
     /// Replaces the first text with the second in every label.
     pub rename: Option<(&'static str, &'static str)>,
+    /// Two load generators ran the test, and the second has the threads of each group from this
+    /// one on.
+    pub second_from: Option<u32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,6 +81,7 @@ impl Default for Variant {
             subresults: true,
             without: Vec::new(),
             rename: None,
+            second_from: None,
         }
     }
 }
@@ -109,7 +113,13 @@ pub(crate) fn write(simulated: &Simulated, variant: &Variant) -> Result<Vec<u8>,
 }
 
 fn values(simulated: &Simulated, row: &Row, variant: &Variant) -> [String; 17] {
-    let mut values = output::values(&simulated.groups, &simulated.run, simulated.end, row);
+    let mut values = output::values(
+        &simulated.groups,
+        &simulated.run,
+        simulated.end,
+        row,
+        variant.second_from,
+    );
     if let Some((from, to)) = variant.rename {
         values[2] = values[2].replace(from, to);
     }

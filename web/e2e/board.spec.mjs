@@ -244,7 +244,15 @@ test("a click far out goes to the card, and dragging moves the board", async ({ 
   await open(page, email, "checkout");
   await cards(page).filter({ hasText: "Connection pool exhausted" }).click();
   await expect(current(page)).toContainText("Connection pool exhausted");
-  await expect.poll(() => zoomNow(page)).toBeCloseTo(0.88, 2);
+  // As close as leaves room for the cards that it is tied to.
+  await expect(page.locator('.board[data-level="near"]')).toBeVisible();
+  await page.waitForTimeout(600);
+  const zoom = await zoomNow(page);
+  expect(zoom).toBeGreaterThan(0.62);
+  expect(zoom).toBeLessThanOrEqual(0.88);
+  await expect(cards(page).filter({ hasText: "Missing index on orders" })).toBeInViewport({
+    ratio: 1,
+  });
 
   const before = await current(page).boundingBox();
   // Above the card: on it, the card would move and not the board.

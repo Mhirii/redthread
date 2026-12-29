@@ -142,3 +142,6 @@ Found while checking how far the work is. None of this is planned or has to be d
 - **Pictures nobody uses** (`crates/storage/src/files.rs`): one whose card was never saved, or was removed, stays until its project is deleted.
 - **Hidden limit** (`crates/analysis/src/hidden_limit.rs`): what is full, how many requests run at once, a limit for each thread group, and a mark in the chart.
 - **Where the time goes** (`crates/analysis/src/time_split.rs`): for user actions, during an incident, and whether a connection was kept.
+- **What the slow ones share** (`crates/analysis/src/shares.rs`): new or kept connections, and two properties together.
+- **Regular spikes** (`crates/analysis/src/rhythm.rs`): gaps under 30 s, two rhythms at once, spikes in errors or metrics, and marks in the chart.
+- **Slow drift** (`crates/analysis/src/drift.rs`): falling times, drift of errors or metrics, and how long until a limit breaks.

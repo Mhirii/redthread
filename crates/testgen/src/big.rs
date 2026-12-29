@@ -14,7 +14,7 @@ pub fn write_big(seed: u64, bytes: u64, out: &mut impl Write) -> Result<(), Erro
     // Only the time differs between repeats, so the rest of each line is built once.
     let mut lines = Vec::with_capacity(simulated.run.rows.len());
     for row in &simulated.run.rows {
-        let values = output::values(&simulated.groups, &simulated.run, simulated.end, row);
+        let values = output::values(&simulated.groups, &simulated.run, simulated.end, row, None);
         let mut writer = csv::Writer::from_writer(Vec::new());
         writer.write_record(&values[1..])?;
         lines.push((row.start, output::bytes(writer)?));

@@ -29,6 +29,7 @@ pub struct NotAPercentile;
 pub struct Percentile(u8);
 
 impl Percentile {
+    pub const P50: Self = Self(50);
     pub const P90: Self = Self(90);
     pub const P95: Self = Self(95);
     pub const P99: Self = Self(99);
@@ -377,14 +378,14 @@ pub struct AnalysisResult {
 }
 
 /// Something in a run that is worth a look.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Clue {
     pub seen: Seen,
     pub confidence: Confidence,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Seen {
@@ -395,6 +396,52 @@ pub enum Seen {
         /// It already was as high with so many.
         users: u64,
         most_users: u64,
+    },
+    /// Most of the slow or failed ones of a request came from the same place.
+    Shared {
+        by: SharedBy,
+        of: SampleOf,
+        window: TimeWindow,
+        /// They failed. Otherwise they were slow.
+        failed: bool,
+        /// How many of them came from there, and how many of all.
+        among_them: Ratio,
+        among_all: Ratio,
+    },
+    /// Many requests were slow at once, again and again, with the same time between.
+    Rhythm {
+        /// From the beginning of one time to the next, at least and at most.
+        shortest: Millis,
+        longest: Millis,
+        times: u64,
+        first: Timestamp,
+    },
+    /// It got slower and slower without more users.
+    Drift {
+        /// The request that rose most. Its medians in the first and the last part of `window`.
+        of: SampleOf,
+        from: Millis,
+        to: Millis,
+        window: TimeWindow,
+        /// How many other requests did too.
+        others: u64,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum SharedBy {
+    LoadGenerator {
+        name: String,
+    },
+    /// The first results file of the run is 1.
+    File {
+        number: u32,
+    },
+    /// The names of their threads.
+    Users {
+        names: Vec<String>,
     },
 }
 

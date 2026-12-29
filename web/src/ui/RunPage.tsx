@@ -153,7 +153,7 @@ export function RunPage({ run: id }: { run: string }) {
                 </CampaignSla>
               }
             >
-              {result ? <CluesBox clues={result.clues} /> : null}
+              {result ? <CluesBox result={result} files={files} /> : null}
               {result ? <TimeSplit result={result} /> : null}
               {result && metrics.data ? (
                 <MetricsBox result={result} curves={metrics.data} files={files} />
