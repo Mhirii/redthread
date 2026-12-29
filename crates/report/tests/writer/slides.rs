@@ -481,13 +481,12 @@ fn what_broke_in_several_tests_says_so_and_no_slide_needs_another_file() {
 }
 
 /// How many points at the end have no response time, on the page and on the slide.
-fn missing_at_the_end(before: ScenarioPoint, last: ScenarioPoint) -> usize {
+fn missing_at_the_end(name: &str, points: Vec<ScenarioPoint>) -> usize {
     let desk = Desk::default();
     let sight = desk.sight(Client, &[]);
     let mut run = with_points(runs(true)).remove(1);
-    let points = &mut run.result.scenarios[0].points;
-    points.retain(|it| it.at < before.at);
-    points.extend([before, last]);
+    let last = *points.last().unwrap();
+    run.result.scenarios[0].points = points;
     let (runs, limits) = ([run], limits());
     let facts = Facts {
         project: "Web shop",
@@ -502,12 +501,7 @@ fn missing_at_the_end(before: ScenarioPoint, last: ScenarioPoint) -> usize {
     let kept = page.points.last().unwrap();
     assert_eq!((kept.samples, kept.failures), (last.samples, last.failures));
     let times = page.points.iter().filter(|it| it.average.is_some()).count();
-    let parts = deck(
-        &format!("end-{}", last.samples),
-        &sight,
-        &runs,
-        BTreeMap::new(),
-    );
+    let parts = deck(&format!("end-{name}"), &sight, &runs, BTreeMap::new());
     let mut charts = parts.keys().filter(|it| it.starts_with("ppt/charts/chart"));
     let lines = xml(&parts, charts.next().unwrap())
         .split("<c:yVal>")
@@ -519,26 +513,57 @@ fn missing_at_the_end(before: ScenarioPoint, last: ScenarioPoint) -> usize {
     page.points.len() - times
 }
 
-#[test]
-fn the_response_time_ends_before_a_thin_last_slot() {
+/// Slots of 10 s with so many samples and such an average, of which the last one ends so many
+/// seconds after the run.
+fn slots(after: i64, slots: &[(u64, u64)]) -> Vec<ScenarioPoint> {
     let end = runs(true)[1].result.phases.last().unwrap().phase.window;
-    let end = end.end().as_millis();
-    let point = |before: i64, samples, average| ScenarioPoint {
-        at: Timestamp::from_millis(end - before * 1_000),
-        users: Some(200),
-        average: Some(Millis(average)),
-        samples,
-        failures: 3,
+    let end = end.end().as_millis() + after * 1_000;
+    let start = end - i64::try_from(slots.len()).unwrap() * 10_000;
+    let points = (0..)
+        .zip(slots)
+        .map(|(at, (samples, average))| ScenarioPoint {
+            at: Timestamp::from_millis(start + at * 10_000),
+            users: Some(200),
+            average: Some(Millis(*average)),
+            samples: *samples,
+            failures: 3,
+        });
+    points.collect()
+}
+
+#[test]
+fn the_response_time_ends_before_thin_last_slots() {
+    let after_ten = |after, samples: u64, end: &[(u64, u64)]| {
+        let mut all = vec![(samples, 1_060); 10];
+        all.extend(end);
+        slots(after, &all)
     };
     // It stops in the middle of the last slot.
-    let stopped = missing_at_the_end(point(14, 140, 1_060), point(4, 130, 1_850));
-    assert_eq!(stopped, 1);
+    let stopped = after_ten(6, 140, &[(140, 1_060), (140, 1_060), (130, 1_850)]);
+    assert_eq!(missing_at_the_end("stopped", stopped), 1);
     // The slot is over, but little began in it.
-    let thin = missing_at_the_end(point(20, 140, 1_060), point(10, 37, 1_850));
-    assert_eq!(thin, 1);
+    let thin = after_ten(0, 140, &[(140, 1_060), (140, 1_060), (37, 1_850)]);
+    assert_eq!(missing_at_the_end("thin", thin), 1);
     // Slow until the end, in a full one.
-    let slow = missing_at_the_end(point(20, 140, 8_000), point(10, 120, 9_000));
-    assert_eq!(slow, 0);
+    let slow = after_ten(0, 140, &[(140, 8_000), (140, 8_000), (120, 9_000)]);
+    assert_eq!(missing_at_the_end("slow", slow), 0);
+    // Each user finishes its last round, and the line ends at 0.65 s.
+    let rounds = after_ten(0, 500, &[(484, 650), (363, 390), (157, 180), (3, 50)]);
+    assert_eq!(missing_at_the_end("rounds", rounds), 3);
+    // A load that goes down for longer loses no more than that.
+    let down = [400, 300, 200, 100, 50, 20].map(|it| (it, 1_060));
+    assert_eq!(missing_at_the_end("down", after_ten(0, 500, &down)), 3);
+}
+
+#[test]
+fn a_short_run_only_loses_a_last_slot_with_less_than_half() {
+    let with = |before, last| {
+        let mut all = vec![(140, 1_060); 10];
+        all.extend([(before, 1_060), (last, 1_060)]);
+        slots(0, &all)
+    };
+    assert_eq!(missing_at_the_end("short", with(140, 80)), 0);
+    assert_eq!(missing_at_the_end("short-thin", with(80, 30)), 1);
 }
 
 #[test]
