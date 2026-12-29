@@ -157,3 +157,4 @@ Found while checking how far the work is. None of this is planned or has to be d
 - With many logins, "AI agents" and "Password" stand far down on the page "You". The list could show only the newest logins.
 - The red curve of "The whole test" counts failed user actions, so a request outside of them is missing there. All failed requests over time would need another number in the result.
 - `scripts/replicas.mjs` fails by chance at "a page moved to the other server" when both pages open on the server that stays. It should stop the server that a page is on.
+- The report for a client gives the code of a failure without its message ("most often with 503"). The message could stand beside it, but some say "Internal", and `tests/reports.rs` refuses that word in a client's file.

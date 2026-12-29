@@ -49,6 +49,8 @@ struct Writer<'a> {
     baseline: Option<String>,
     /// A client gets a row for each user action, and none for the requests inside.
     only_actions: bool,
+    /// A client gets the code of a failure without its message.
+    with_messages: bool,
     clock: Clock<'a>,
     words: &'a Words,
 }
@@ -66,6 +68,7 @@ impl<'a> Writer<'a> {
             run,
             result,
             only_actions: facts.sight.version == ReportVersion::Client && names.has_actions(),
+            with_messages: facts.sight.version == ReportVersion::Internal,
             names,
             baseline: baseline.map(|it| it.called(words)),
             clock: facts.clock(),
@@ -275,7 +278,12 @@ impl<'a> Writer<'a> {
         } else {
             &lines.began
         };
-        let code = named(&began.code, &began.message);
+        let message = if self.with_messages {
+            &began.message
+        } else {
+            ""
+        };
+        let code = named(&began.code, message);
         let code = code.map(|code| fill(&lines.most_often, &[("code", &code)]));
         let many = |count| usize::try_from(count).unwrap_or(usize::MAX);
         let values = [
