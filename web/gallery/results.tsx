@@ -238,6 +238,11 @@ const ANALYSES = [
     analysis: { state: "read", result: stressResult, edges: null },
   },
   {
+    value: "manyMetrics",
+    name: "With many metrics",
+    analysis: { state: "read", result: stressResult, edges: null },
+  },
+  {
     value: "noticed",
     name: "Worth a look",
     analysis: { state: "read", result: NOTICED, edges: null },
@@ -297,6 +302,21 @@ const CURVES = [...NAMES, "sockets", "swap"].map((name, index) => {
   return { file: "metrics.csv", name, points };
 });
 const METRICS = [...CURVES, { file: "words.csv", name: "cpu", points: [] }];
+/** As a monitoring tool exports them: a file for each thing, and a curve for each machine. */
+const MANY_METRICS = [
+  { file: "cpu.csv", count: 24, of: "CPU usage" },
+  { file: "threads.csv", count: 9, of: "Live threads" },
+  { file: "gc.csv", count: 5, of: "Garbage collection suspension time" },
+].flatMap(({ file, count, of }) =>
+  Array.from({ length: count }, (_, index) => {
+    const { points = [] } = CURVES[index % CURVES.length] ?? {};
+    return { file, name: `${of}, shop-backend-${index + 1}.example`, points };
+  }),
+);
+
+const METRIC_FILES = ["cpu.csv", "threads.csv", "gc.csv"].flatMap((name) =>
+  files.slice(0, 1).map((file) => Object.assign({}, file, { id: name, name })),
+);
 
 /** They stay where they are here. */
 const MOVED: MovableEdges = {
@@ -335,8 +355,13 @@ function AllResults({ state, result }: ResultProps) {
     >
       {result ? <CluesBox result={result} files={files} /> : null}
       {result ? <TimeSplit result={result} /> : null}
-      {result && state === "metrics" ? (
-        <MetricsBox result={result} curves={METRICS} files={files} />
+      {result && (state === "metrics" || state === "manyMetrics") ? (
+        <MetricsBox
+          key={state}
+          result={result}
+          curves={state === "metrics" ? METRICS : MANY_METRICS}
+          files={state === "metrics" ? files : METRIC_FILES}
+        />
       ) : null}
       {result && compared ? (
         <AgainstBaseline

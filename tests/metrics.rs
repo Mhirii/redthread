@@ -233,5 +233,5 @@ async fn a_metric_that_is_full_is_suggested_as_the_cause(
         panic!("not one suggestion: {proposals:?}");
     };
     let said = suggestion.to_string();
-    assert!(said.contains(&format!("{POOL} may be full")), "{said}");
+    assert!(said.contains(&format!("{POOL} was at its limit")), "{said}");
 }

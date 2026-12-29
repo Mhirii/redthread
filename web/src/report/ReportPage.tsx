@@ -19,7 +19,7 @@ import { PageBar } from "../ui/PageBar";
 import { Stats } from "../ui/Stats";
 import { Table } from "../ui/Table";
 import { TopBar } from "../ui/TopBar";
-import { Beside } from "./Beside";
+import { Beside, Unconnected } from "./Beside";
 import { Findings, Fixes } from "./Findings";
 import { forClient } from "./clientSees";
 import { HiddenLines } from "./HiddenLine";
@@ -51,7 +51,8 @@ function Part({ id, title, children }: { id: string; title: string; children: Re
   );
 }
 
-function Empty({ report: { board, spokes }, onWrite }: { report: Report; onWrite: () => void }) {
+function Empty({ report, onWrite }: { report: Report; onWrite: () => void }) {
+  const { board, spokes, unconnected } = report;
   return (
     <main className="on-board grid flex-1 place-content-center justify-items-center gap-4 p-6 text-center">
       <LineWork spokes={spokes} look="size-50 opacity-45" />
@@ -63,6 +64,7 @@ function Empty({ report: { board, spokes }, onWrite }: { report: Report; onWrite
           runs: counted(words.empty.runs, board.runs),
         })}
       </p>
+      <Unconnected count={unconnected} look="max-w-120 text-on-board" />
       <Button look="main" size="l" onClick={onWrite}>
         {words.empty.write}
       </Button>
@@ -252,8 +254,8 @@ export function ReportPage(props: Props) {
   useEffect(() => {
     if (isWritten) onWritten();
   }, [isWritten]);
-  const act = async (ops: readonly Op[], message: string) => {
-    if (await change(ops, message, false)) onShown();
+  const act = async (ops: readonly Op[], message: string, canUndo = false) => {
+    if (await change(ops, message, canUndo)) onShown();
   };
   const onClient = {
     onShow: (choices: readonly Choosable[], by: HTMLElement) => {
@@ -283,6 +285,8 @@ export function ReportPage(props: Props) {
     onHide: (choice: Choosable) => {
       void act(hiding(report.client?.choices ?? [], choice), saved.wasPublic);
     },
+    onCheck: async ({ card: id }: Choosable) =>
+      act([{ type: "verify", item: { type: "node", id } }], saved.checked, true),
     onAnswer: (proposal: string, yes: boolean, id: string, by: HTMLElement) => {
       const answer = async (more: readonly Op[]) => {
         const said = yes ? saved.public : text.board.review.denied;

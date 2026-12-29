@@ -961,7 +961,15 @@
       "movedOne": "1 of {all} metrics left its usual range when the first problem began:",
       "range": "{name}: {now}, before {least} to {most}",
       "byChance": "With many metrics, some move by chance.",
-      "more": "{count} more: {names}",
+      "more": {
+        "title": {
+          "one": "{count} more curve",
+          "many": "{count} more curves"
+        },
+        "how": "Press a name to draw its curve below, and once more to take it away.",
+        "find": "Find a curve",
+        "none": "No curve has this in its name."
+      },
       "outside": "Nothing in {name} was measured during the run. If its times look right, check their timezone."
     }
   },
@@ -1210,6 +1218,10 @@
       },
       "write": "Write it",
       "noAi": "It uses the fixed sentences. An AI can improve them later."
+    },
+    "unconnected": {
+      "one": "{count} recommendation isn't in the report, because it isn't connected to a confirmed cause. Connect it on the board.",
+      "many": "{count} recommendations aren't in the report, because they aren't connected to a confirmed cause. Connect them on the board."
     },
     "strip": {
       "label": "How each run went",
@@ -2093,7 +2105,7 @@
       "showAll": "Show all",
       "showFewer": "Show fewer",
       "showLess": "Show less",
-      "during": "{from} to {to}",
+      "during": ", which ran from {from} to {to}",
       "everyRun": "Over each whole run",
       "allowed": "Allowed: {amount}",
       "expected": "Expected: {amount}",
@@ -2692,7 +2704,7 @@
         "settles": "The test may fill the database itself. Does it start slow again after a restart, or with the same data?"
       },
       "full": {
-        "title": "{name} may be full",
+        "title": "{name} was at its limit",
         "before": "{name} reached {value}, its highest value, {seconds} s before this began, and stayed there.",
         "atOnce": "{name} reached {value}, its highest value, at the same time as this began, and stayed there.",
         "settles": "Slow requests also fill a pool. Do requests wait for a free one? Does a higher limit make them fast again?"

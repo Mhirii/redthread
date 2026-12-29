@@ -174,7 +174,7 @@ export type ForClient = {
 export type Report = {
   /** Null until someone lets it be written. */
   written: Written | null;
-  /** What stands on the board now. */
+  /** What stands on the board now, and is or would be in the report. */
   board: { causes: number; fixes: number; runs: number };
   /** Runs that came since it was written. */
   newRuns: string[];
@@ -182,6 +182,8 @@ export type Report = {
   changed: number;
   /** Limits that are broken, and the card that shows it. */
   withoutCause: { name: string; card: NodeId | null }[];
+  /** Recommendations that no confirmed cause is connected to. Always 0 in the client's version. */
+  unconnected: number;
   /** What stays on the board. */
   left: { ideas: number; questions: number; ruledOut: number };
   /** Response times, one for each minute, from 0 to 1. */

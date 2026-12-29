@@ -5,6 +5,7 @@ import type { Node } from "../../generated/board/Node";
 import type { NodeId } from "../../generated/board/NodeId";
 import { amountText } from "../../board/amounts";
 import { asClientSees } from "../../report/clientSees";
+import { fixesOf } from "../../report/fixesOf";
 import type { CampaignBoard } from "../board";
 import type {
   Choosable,
@@ -388,6 +389,7 @@ function aboutBoard(campaign: CampaignBoard, versions: ReadonlyMap<NodeId, numbe
       const card = symptomOf(board, name);
       return card && hasCause(board, card) ? [] : [{ name, card }];
     }),
+    unconnected: fixesOf(board).unconnected,
     left: {
       ideas: hypotheses("open"),
       ruledOut: hypotheses("ruled_out"),

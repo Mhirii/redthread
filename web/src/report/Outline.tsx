@@ -3,7 +3,7 @@ import { type ReactNode, type RefObject, useRef, useState } from "react";
 import type { Report, Written } from "../api/report";
 import { fill, text } from "../text/en";
 import { counted } from "../text/when";
-import { News, Own } from "./Beside";
+import { News, Own, Unconnected } from "./Beside";
 
 const words = text.report;
 /** A part counts as read once its title is this far from the top, in pixels. */
@@ -109,6 +109,7 @@ export function Standing({ report, place, onUpdate, onMore }: StandingProps) {
     >
       <News onBoard report={report} onUpdate={onUpdate} />
       <Own report={report} />
+      <Unconnected count={report.unconnected} look="border-t border-border-soft py-2" />
       {lines.map((line) => (
         <button
           key={line}

@@ -143,6 +143,12 @@ export function Own({ report: { written } }: { report: Report }) {
   );
 }
 
+/** Whoever wrote these expects them in the report. */
+export function Unconnected({ count, look }: { count: number; look: string }) {
+  if (count === 0) return null;
+  return <p className={look}>{counted(text.report.unconnected, count)}</p>;
+}
+
 function Overview({
   campaign,
   report,
@@ -155,6 +161,10 @@ function Overview({
       <Quiet>{words.how}</Quiet>
       <News report={report} onUpdate={onUpdate} />
       <Own report={report} />
+      <Unconnected
+        count={report.unconnected}
+        look="border-t border-border-soft py-2 wrap-anywhere"
+      />
       <div className="mt-6">
         {withoutCause.length > 0 ? (
           <PanelPart title={words.noCause}>

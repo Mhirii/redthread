@@ -6,9 +6,9 @@ import { fill, text } from "../text/en";
 import { counted, hour } from "../text/when";
 import { AskToShow } from "../ui/AskToShow";
 import { Button } from "../ui/Button";
-import { Checkbox } from "../ui/Checkbox";
 import { Icon } from "../ui/Icon";
 import { PanelPart } from "../ui/SidePanel";
+import { CheckRow } from "./CheckRow";
 
 const words = text.report.client;
 const { askToShow } = text.board;
@@ -17,6 +17,8 @@ export type ClientActions = {
   /** Asks first. `by` gets the focus back. */
   onShow: (choices: readonly Choosable[], by: HTMLElement) => void;
   onHide: (choice: Choosable) => void;
+  /** Someone has checked it. */
+  onCheck: (choice: Choosable) => Promise<unknown>;
   /** Answers the AI. */
   onAnswer: (proposal: string, yes: boolean, card: string, by: HTMLElement) => void;
   /** Mentions it, or takes that out again. */
@@ -155,7 +157,7 @@ type Props = { campaign: CampaignBoard; report: Report } & ClientActions;
 
 /** Which findings and recommendations the client sees, and what to look at before it goes out. */
 export function ForClient(props: Props) {
-  const { report, onShow, onHide } = props;
+  const { report, onShow, onHide, onCheck } = props;
   const choices = report.client?.choices ?? [];
   const ready = choices.filter(({ shown, checked }) => checked && !shown);
   return (
@@ -177,11 +179,12 @@ export function ForClient(props: Props) {
         {choices.map((choice) => {
           return (
             <li key={choice.card} className="border-t border-border-soft">
-              <Checkbox
+              <CheckRow
                 label={choice.title}
                 hint={hintOf(choice)}
                 ticked={choice.shown}
                 disabled={!choice.checked && !choice.shown}
+                onCheck={choice.checked || choice.shown ? undefined : async () => onCheck(choice)}
                 onChange={(ticked, box) => {
                   if (ticked) onShow([choice], box);
                   else onHide(choice);

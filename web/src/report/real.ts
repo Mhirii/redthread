@@ -19,6 +19,7 @@ import type { ReportSection } from "../generated/ReportSection";
 import { text } from "../text/en";
 import { counted } from "../text/when";
 import { forClient } from "./clientSees";
+import { fixesOf } from "./fixesOf";
 
 const { count: users } = text.results.phases;
 
@@ -189,18 +190,20 @@ export function reportOf(all: CampaignBoard, page: ReportPage, version: Version)
   const { sections, runs, new_runs: newRuns, updates, without_cause: withoutCause } = page;
   const nodes = Object.values(campaign.board.nodes).flatMap((node) => node ?? []);
   const count = (counts: (node: Node) => boolean) => nodes.filter(counts).length;
+  const { reported, unconnected } = fixesOf(campaign.board);
   return {
     written: sections.length > 0 ? writtenOf(campaign, page) : null,
     board: {
       causes: count(
         ({ content: { kind } }) => kind.type === "root_cause" && kind.confirmed !== null,
       ),
-      fixes: count(({ content: { kind } }) => kind.type === "recommendation"),
+      fixes: reported,
       runs: runs.length + newRuns.length,
     },
     newRuns,
     changed: updates,
     withoutCause,
+    unconnected: version === "client" ? 0 : unconnected,
     left: {
       ideas: count((node) => isIdea(node, "open")),
       ruledOut: count((node) => isIdea(node, "ruled_out")),

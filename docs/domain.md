@@ -260,7 +260,7 @@ Everything they want to change is a suggestion, except this:
 
 When only one request of a symptom gave up after a fixed time, that doesn't explain the others. The hypothesis then goes to the card of that request at that time, and nowhere without one. The same hypothesis comes up once in a run: for the card where it explains most failures.
 
-Besides, a metric of the run that reached its highest value at most 5 minutes before an incident about slowness or errors, with as many users, and stayed there, gives "{metric} may be full". It is medium sure, or low when both began at the same time. An incident gets two of them at most.
+Besides, a metric of the run that reached its highest value at most 5 minutes before an incident about slowness or errors, with as many users, and stayed there, gives "{metric} was at its limit". It is medium sure, or low when both began at the same time. An incident gets two of them at most.
 
 What stands out in a run ([Worth a look](pipeline.md)) gives one too, when a symptom of the run is at its time. It is linked to the one that overlaps it most. Without one, it stays on the run page.
 
