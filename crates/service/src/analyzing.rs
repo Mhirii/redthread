@@ -58,20 +58,12 @@ struct Findings {
 /// What the other runs of the campaign are compared with when this one is the baseline.
 #[derive(Serialize, Deserialize)]
 pub(crate) struct Reference {
-    /// The objects of its scripts in S3. Files of one project with the same content share theirs.
+    /// Hashes of what its scripts say, so that one out of a ZIP is the same as a loose one.
     pub scripts: Vec<String>,
     pub summary: Summary,
 }
 
 impl Reference {
-    fn new(analysis: &Analysis, summary: Summary) -> Self {
-        let scripts = analysis.files.iter();
-        let scripts = scripts.filter(|file| file.kind == FileKind::Jmx);
-        let mut scripts: Vec<String> = scripts.map(|file| file.object_key.clone()).collect();
-        scripts.sort_unstable();
-        Self { scripts, summary }
-    }
-
     /// `None` when there is nothing to compare with.
     fn against_baseline(&self, analysis: &Analysis) -> Option<Compared> {
         let baseline = analysis.baseline.as_ref()?;
@@ -117,6 +109,8 @@ enum Rows {
 
 /// What the rows of a run are put next to. Empty when they are grouped by label.
 struct Known {
+    /// As in [`Reference`].
+    scripts: Vec<String>,
     by: GroupedBy,
     script: Script,
     dependencies: Dependencies,
@@ -294,11 +288,7 @@ impl WorkerJobs {
     }
 
     async fn find(&self, analysis: &Arc<Analysis>, signals: &Signals) -> Result<Findings, Trouble> {
-        let scripts = if analysis.has_script {
-            self.read_scripts(&analysis.files, signals).await?
-        } else {
-            Vec::new()
-        };
+        let scripts = self.read_scripts(&analysis.files, signals).await?;
         let (jobs, analysis, signals) = (self.clone(), Arc::clone(analysis), signals.clone());
         let span = tracing::Span::current();
         let work = move || span.in_scope(|| jobs.find_here(&analysis, scripts, &signals));
@@ -481,7 +471,10 @@ impl WorkerJobs {
                 let summary = run
                     .summary(script, &phases, &cascades, &result.left_out)
                     .await?;
-                let reference = Reference::new(analysis, summary);
+                let reference = Reference {
+                    scripts: known.scripts.clone(),
+                    summary,
+                };
                 if let Some(judged) = &mut result.judged {
                     judged.against = reference.against_baseline(analysis);
                 }
@@ -507,10 +500,13 @@ impl WorkerJobs {
 
 /// The script of the run, or an empty one that nothing matches.
 fn known(analysis: &Analysis, scripts: Vec<ScriptFile>) -> Result<Known, Trouble> {
+    let mut contents: Vec<String> = scripts.iter().map(ScriptFile::content).collect();
+    contents.sort_unstable();
     if analysis.has_script
         && let Ok(model) = Model::new(scripts, analysis.corrections.clone())
     {
         return Ok(Known {
+            scripts: contents,
             by: GroupedBy::Script,
             script: model.script,
             dependencies: model.dependencies,
@@ -522,6 +518,7 @@ fn known(analysis: &Analysis, scripts: Vec<ScriptFile>) -> Result<Known, Trouble
     };
     let script = Script::new(&nothing, &[]).map_err(|_| Trouble::ReadBefore)?;
     Ok(Known {
+        scripts: contents,
         by: GroupedBy::Label,
         dependencies: Dependencies::new(&script),
         script,
