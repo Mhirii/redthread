@@ -67,6 +67,7 @@ Known gaps left for later, one line each.
 - **The name of a run** (`web/src/ui/guessRun.ts`): it comes from the file, so runs with the same file name have the same name.
 - **"Baseline" as the kind of a run** (`crates/core`): it takes the place of "Load" or "Stress".
 - **The chart of a very long run** (`points` in the result, `RunChart.tsx`): it has a point for every 10 s, also for empty ones, so a long run or files far apart send and draw a lot. Later the server should take wider steps for long runs.
+- **Several requests that get slower together** (`crates/analysis/src/capacity.rs`): "How much it takes" names only the one that rose most, because the clue doesn't name the others.
 
 ## Upload and storage
 

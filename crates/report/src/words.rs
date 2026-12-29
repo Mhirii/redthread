@@ -6,7 +6,56 @@ use serde::Deserialize;
 #[derive(Clone, Debug, Deserialize)]
 pub struct Words {
     pub(crate) report: ReportWords,
+    pub(crate) results: RunResultWords,
     pub(crate) runs: RunWords,
+}
+
+/// What the page of a run says too.
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct RunResultWords {
+    pub capacity: CapacityWords,
+    pub says: NamesWords,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct NamesWords {
+    pub two: String,
+    pub more: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct CapacityWords {
+    pub users: Counted,
+    pub load: String,
+    pub up_to: String,
+    pub highest: String,
+    pub judged: String,
+    pub broke: String,
+    pub not_at: String,
+    pub what: BrokeWords,
+    pub lowest: String,
+    pub again: String,
+    pub no_limits: String,
+    pub unknown: String,
+    pub why: WhyWords,
+    pub unchecked: Counted,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct BrokeWords {
+    pub over_limit: Counted,
+    pub until_the_end: Counted,
+    pub drift: Counted,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct WhyWords {
+    pub no_level: String,
+    pub no_users: String,
+    pub no_script: String,
+    pub too_few_samples: String,
+    pub load_generator: String,
 }
 
 #[derive(Clone, Debug, Deserialize)]

@@ -110,7 +110,10 @@ impl Service {
     }
 
     /// What the logs of a run say about the load generator.
-    async fn load_problems(&self, run: RunId) -> Result<Vec<(FileId, Vec<LoadProblem>)>> {
+    pub(crate) async fn load_problems(
+        &self,
+        run: RunId,
+    ) -> Result<Vec<(FileId, Vec<LoadProblem>)>> {
         let files = self.store.files(run).await?;
         let logs = files.into_iter().filter_map(|file| match file.outcome {
             Some(ReadOutcome::Log(log)) if !file.left_out && file.reading == ReadingState::Read => {

@@ -20,6 +20,7 @@ import { AgainstBaseline } from "./AgainstBaseline";
 import { AnalysisState } from "./AnalysisState";
 import { CampaignSla } from "./CampaignSla";
 import { CantShow } from "./CantShow";
+import { capacitySays } from "./capacity";
 import { CluesBox } from "./CluesBox";
 import { DropArea } from "./DropArea";
 import { GuessedForYou } from "./GuessedForYou";
@@ -109,6 +110,7 @@ export function RunPage({ run: id }: { run: string }) {
     ({ kind, left_out, state }) =>
       kind === "log" && !left_out && (state === "waiting" || state === "reading"),
   );
+  const takes = result ? capacitySays(result, files) : null;
   const progress = progressOf(analysis.data);
   const empty = files.length === 0 && notTaken.length === 0;
   const hasLimits = campaign.data.sla?.confirmed ?? false;
@@ -179,6 +181,7 @@ export function RunPage({ run: id }: { run: string }) {
               <p className="text-sm">{aboutRun(run)}</p>
             </div>
             <p className="title text-2xl wrap-anywhere">{runSays(result, analysis.data.state)}</p>
+            {takes ? <p className="max-w-160 wrap-anywhere text-on-board-muted">{takes}</p> : null}
           </div>
           {result ? <Numbers result={result} onBoard /> : null}
           {result ? (

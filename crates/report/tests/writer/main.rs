@@ -393,3 +393,39 @@ fn reports_stay_as_they_were() {
     expect("no-limits.md", &file(&empty, &runs(false), None, Client));
     expect("no-results.md", &file(&empty, &[], None, Client));
 }
+
+#[test]
+fn the_summary_says_how_much_each_run_takes() {
+    let mut runs = runs(true);
+    let login = runs[1].result.elements[0].id;
+    runs[1].result.capacity = Some(Capacity::UpTo {
+        kept: HeldLoad {
+            users: 800,
+            throughput: Some(46_200),
+            unchecked: 1,
+        },
+        broke: Broke {
+            users: 1_000,
+            how: HowItBroke::OverLimit,
+            of: vec![SampleOf::Element(login)],
+        },
+        kept_again: None,
+    });
+    let desk = Desk::default();
+    let text = |runs: &[ReportRun], version| {
+        file(&desk.sight(version, &[]), runs, Some(&limits()), version)
+    };
+    for version in [Internal, Client] {
+        in_order(
+            part(&text(&runs, version), "## Summary"),
+            &[
+                "Load test: 0 of 2 user actions",
+                "Kept its limits up to 800 users and 46 requests/s. 1 limit couldn't be checked there. At 1,000 users, Login went over.",
+            ],
+        );
+    }
+    runs[1].load_generator_decides = true;
+    let text = text(&runs, Internal);
+    assert!(text.contains("because the load generator itself had problems."));
+    assert!(!text.contains("800 users"));
+}

@@ -7,8 +7,8 @@ use std::io::Cursor;
 
 use redthread_analysis::{Resources, Run, RunWriter, read_slas};
 use redthread_core::{
-    AnalysisResult, Clue, Confidence, GroupedBy, PhaseKind, Ratio, SampleKind, SampleOf, Seen,
-    SharedBy, TimeWindow, Timestamp,
+    AnalysisResult, Capacity, Cascades, Clue, Confidence, GroupedBy, HowItBroke, MeasuredPhase,
+    PhaseKind, Ratio, SampleKind, SampleOf, Seen, SharedBy, TimeWindow, Timestamp,
 };
 use redthread_ingest::Limits;
 use redthread_ingest::jmx;
@@ -653,4 +653,54 @@ async fn several_of_the_load_generator_in_one_action_are_one_failed_action() {
         (result.own_failures, result.own_failures_decide),
         (12, false)
     );
+}
+
+#[tokio::test]
+async fn steps_say_how_much_the_run_takes() {
+    let data = generate(Scenario::LoadOnly, 1).expect("a scenario");
+    let without = result(&data.script, &data.results).await;
+    let steps = without.phases.iter();
+    let steps: Vec<_> = steps
+        .filter(|it| it.phase.kind == PhaseKind::Step)
+        .collect();
+    let [.., before, last] = &steps[..] else {
+        panic!("not two steps");
+    };
+    assert!(matches!(
+        &without.capacity,
+        Some(Capacity::WithoutLimits { highest }) if highest.users == last.phase.users
+    ));
+    // Only the last step is over a limit in the middle of the two.
+    let checkouts = without.elements.iter().filter_map(|it| {
+        let name = it.names.last().filter(|name| name.starts_with("T04_"))?;
+        Some((SampleOf::Element(it.id), name))
+    });
+    let checkouts: Vec<_> = checkouts.collect();
+    let (checkout, name) = &checkouts[0];
+    let average = |step: &MeasuredPhase| {
+        let mut figures = step.figures.iter();
+        let figures = figures.find(|it| it.of == *checkout).expect("its figures");
+        figures.average().as_millis()
+    };
+    let limit = u128::midpoint(average(before), average(last));
+    let slas = format!("overrides: {{ \"{name}\": {{ avg_ms: {limit} }} }}");
+    let found = result_of(&data.script, &[&data.results], Some(&slas), &[]).await;
+    let Some(Capacity::UpTo { kept, broke, .. }) = &found.capacity else {
+        panic!("another answer: {:?}", found.capacity);
+    };
+    let requests = before.figures.iter();
+    let requests = requests.filter(|it| it.kind == SampleKind::Request);
+    let requests: u64 = requests.map(|it| it.samples).sum();
+    let window = before.phase.window;
+    let lasted = window.end().as_millis() - window.start().as_millis();
+    let throughput = requests * 1_000_000 / u64::try_from(lasted).expect("a length");
+    assert_eq!(kept.users, before.phase.users);
+    assert_eq!(kept.throughput, Some(throughput));
+    assert_eq!(
+        (broke.users, broke.how),
+        (last.phase.users, HowItBroke::OverLimit)
+    );
+    // Each group has one.
+    let is_checkout = |of| checkouts.iter().any(|(one, _)| one == of);
+    assert!(!broke.of.is_empty() && broke.of.iter().all(is_checkout));
 }

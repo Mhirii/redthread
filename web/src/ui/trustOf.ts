@@ -1,6 +1,7 @@
 /* Whether the numbers of a test can be used. It is about the test, never about the application. */
 import type { AnalysisResult } from "../generated/analysis/AnalysisResult";
 import type { RunLoad } from "../generated/analysis/RunLoad";
+import type { LoadProblemKind } from "../generated/reading/LoadProblemKind";
 import type { LogReport } from "../generated/reading/LogReport";
 import type { RunFile } from "../generated/RunFile";
 import { fill, text } from "../text/en";
@@ -40,6 +41,19 @@ const logsOf = (files: readonly RunFile[]): LogReport[] =>
     !leftOut && state === "read" && outcome?.kind === "log" ? [outcome] : [],
   );
 
+type OwnFailures = Pick<AnalysisResult, "own_failures" | "own_failures_decide">;
+
+/** Without ports, only the failures in the results are wrong. The others change times too. */
+const spoils = (
+  problem: LoadProblemKind,
+  { own_failures: own, own_failures_decide }: OwnFailures,
+) => problem !== "out_of_ports" || own === 0 || own_failures_decide;
+
+/** So much went wrong with the load generator that the numbers say nothing about the application. */
+export const loadGeneratorDecides = (result: OwnFailures, files: readonly RunFile[]) =>
+  result.own_failures_decide ||
+  logsOf(files).some((log) => log.problems.some(({ problem }) => spoils(problem, result)));
+
 function fromLoadGenerator(result: AnalysisResult, logs: readonly LogReport[]): Reason[] {
   const problems = [...new Set(logs.flatMap((log) => log.problems.map((one) => one.problem)))];
   const { kinds, what } = text.loadGenerator;
@@ -64,8 +78,7 @@ function fromLoadGenerator(result: AnalysisResult, logs: readonly LogReport[]): 
       short: words.log[problem],
       title: kinds[problem],
       why: what[problem],
-      // Without ports, only the failures in the results are wrong. The others change times too.
-      isStrong: problem !== "out_of_ports" || own === 0 || decides,
+      isStrong: spoils(problem, result),
       isInLog: true as const,
     })),
     ...[...new Set(alone)].map((name) => ({

@@ -75,7 +75,7 @@ const column = (
   {
     files: counts = {},
     ...more
-  }: Omit<ComparedRun, "listed"> & {
+  }: Omit<ComparedRun, "listed" | "files"> & {
     files?: Partial<ComparedRun["listed"]["files"]>;
   },
 ): ComparedRun => ({

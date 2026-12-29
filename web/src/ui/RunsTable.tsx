@@ -2,9 +2,11 @@ import { Link } from "@tanstack/react-router";
 
 import type { ListedRun } from "../generated/ListedRun";
 import type { RunAnalysis } from "../generated/RunAnalysis";
+import type { RunFile } from "../generated/RunFile";
 import { text } from "../text/en";
 import { counted, dayAndMonth } from "../text/when";
 import { boxLook } from "./box";
+import { capacityInShort } from "./capacity";
 import { Icon } from "./Icon";
 import { timeOf, totalsOf } from "./readResult";
 import { runName } from "./runName";
@@ -26,6 +28,8 @@ export type ComparedRun = {
   analysis: RunAnalysis;
   /** It can't start before someone says which script the test ran. */
   waitsForScript?: boolean;
+  /** The log of the load generator can say that its numbers don't count. */
+  files?: readonly RunFile[] | undefined;
 };
 
 const TONES = {
@@ -142,6 +146,18 @@ export function RunsTable({ runs }: { runs: readonly ComparedRun[] }) {
             </tr>
           </thead>
           <tbody>
+            <tr className="border-t border-border-soft">
+              <th scope="row" className="py-1 pr-4 text-left font-semibold">
+                {text.results.capacity.table.title}
+              </th>
+              {runs.map(({ listed, analysis: { result }, files }) => (
+                <td key={listed.run.id} className="px-2.5 py-1">
+                  {(result && capacityInShort(result, files ?? [])) ?? (
+                    <span className="text-ink-muted">{words.none}</span>
+                  )}
+                </td>
+              ))}
+            </tr>
             {actionRows(results).map(({ name, allowed, cells }) => (
               <tr key={name} className="border-t border-border-soft">
                 <th scope="row" className="py-1 pr-4 text-left font-semibold wrap-anywhere">

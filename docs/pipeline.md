@@ -254,6 +254,13 @@ One detector finds spikes, bursts and change points, in fixed windows of 30 s. I
 - **Where the time goes** is no clue but a box of its own: the average of the five requests that took the most time altogether, split into connecting (`Connect`), waiting for the first byte (`Latency` without `Connect`) and the rest. Only requests that worked count. A request is left out when more than 5% of its samples don't say it. A latency of 0 says nothing, because JMeter writes it for scripts.
 - `testgen` makes runs for these with `--trouble`. They have no expected file.
 
+**How much it takes:** the highest load at which a run still kept its limits, and what went wrong first above it. It only says what was measured, never a number between two loads.
+
+- Only levels count, the steps and steady phases where the users really stayed. Ramp-ups and climbs are never the answer, and neither is what comes after the last level within 5% of the most users, because it can still suffer from before.
+- Levels with the same users, give or take 5%, are one load, as bad as the worst of them. They are looked at from the fewest users to the most, and the answer is the last one that kept its limits before the first one that didn't. A higher one that kept them again never raises it.
+- A load didn't keep them when a limit is broken in its phase, when an incident about errors, limits or response times lasts until its end, or when a slow drift lies in it. It kept them when at least one limit is kept and no more than that couldn't be checked. Otherwise, it is skipped.
+- Nobody can say without a level, without users in the results, without a script, or when the load generator itself had problems. Those in its log aren't in the result, so the page and the report look there too. Without limits, only the highest load that was held is named.
+
 **Grouping:** stretches that share at least half of the shorter one become one incident, shown as one symptom node listing the affected transactions. Forty slow requests must not make forty cards. What lasts for a whole level, give or take a minute at each end and a quarter of it, is only joined with what does too, and a limit that is broken for much longer than something else is an incident of its own. Failures explained by an earlier failure are stacked under it ([script-model.md](script-model.md)).
 
 - The error limit of a user action goes with the failing request in it that explains at least half. It joins nothing and is no incident beside it. Without such a sign, the limit is the incident, and each request with a fifth of the failures is named with it.

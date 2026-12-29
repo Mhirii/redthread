@@ -23,6 +23,9 @@ pub struct ReportRun {
     pub number: i32,
     pub kind: Option<RunKind>,
     pub result: AnalysisResult,
+    /// By its log, so much went wrong with the load generator that the result says nothing about
+    /// the application.
+    pub load_generator_decides: bool,
 }
 
 /// Everything a report is written from.

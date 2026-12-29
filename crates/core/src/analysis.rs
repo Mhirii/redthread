@@ -150,6 +150,9 @@ pub struct Phases {
     /// One after the other, over the whole run.
     pub phases: Vec<Phase>,
     pub source: PhaseSource,
+    /// Whether the users really stayed on a level. Without one, a steady phase is only the time near
+    /// the most users.
+    pub is_held: bool,
 }
 
 /// Edges are on whole buckets, which everything over time is counted in. In milliseconds.
@@ -386,6 +389,86 @@ pub struct AnalysisResult {
     /// `None` in older results, and when the rows don't say how many threads there were.
     #[serde(default)]
     pub load: Option<RunLoad>,
+    /// `None` in older results, and without rows.
+    #[serde(default)]
+    pub capacity: Option<Capacity>,
+}
+
+/// How much load a run showed that the application takes. Only what was measured, on levels where
+/// the users stayed.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Capacity {
+    /// It kept its limits at this load, and not at the next one.
+    UpTo {
+        kept: HeldLoad,
+        broke: Broke,
+        /// It kept them again with so many users, more than those at which it broke.
+        kept_again: Option<u64>,
+    },
+    /// It kept its limits at every load that could be judged.
+    AtLeast {
+        kept: HeldLoad,
+        /// No higher load was held. Otherwise, a higher one had too few samples.
+        is_highest: bool,
+    },
+    /// It didn't keep them at the lowest load that could be judged.
+    NotAt {
+        broke: Broke,
+        /// No lower load was held. Otherwise, a lower one had too few samples.
+        is_lowest: bool,
+        kept_again: Option<u64>,
+    },
+    /// Nobody said what is allowed. The highest load that was held.
+    WithoutLimits {
+        highest: HeldLoad,
+    },
+    Unknown {
+        why: WhyUnknown,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct HeldLoad {
+    pub users: u64,
+    /// Requests per second, in thousandths. `None` when the results only have user actions.
+    pub throughput: Option<u64>,
+    /// How many limits couldn't be checked there.
+    pub unchecked: usize,
+}
+
+/// What went wrong first when there was more load.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Broke {
+    pub users: u64,
+    pub how: HowItBroke,
+    /// The worst first. Never empty.
+    pub of: Vec<SampleOf>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum HowItBroke {
+    OverLimit,
+    /// An incident that lasted until the end of the level.
+    UntilTheEnd,
+    /// It got slower and slower.
+    Drift,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum WhyUnknown {
+    NoLevel,
+    NoUsers,
+    NoScript,
+    TooFewSamples,
+    LoadGenerator,
 }
 
 /// What the load really was, next to what the script planned.

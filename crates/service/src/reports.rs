@@ -6,8 +6,8 @@ use jiff::tz::TimeZone;
 use opentelemetry::{KeyValue, global};
 use redthread_analysis::CALCULATION;
 use redthread_core::{
-    Action, Actor, AnalysisResult, Batch, BatchId, Board, CampaignId, NodeId, Op, ParagraphId,
-    ReportVersion, Role, RunId, Section, change,
+    Action, Actor, AnalysisResult, Batch, BatchId, Board, CampaignId, LoadProblemKind, NodeId, Op,
+    ParagraphId, ReportVersion, Role, RunId, Section, change,
 };
 use redthread_report::{
     Facts, Part, Picture, Report, ReportRun, RunFacts, Said, Sight, Stat, Table, WithoutCause,
@@ -567,7 +567,10 @@ impl Service {
             };
             // It is gone when a newer one just took its place.
             if let Some(result) = result {
+                let logs = self.load_problems(run.id).await?;
+                let mut problems = logs.iter().flat_map(|(_, problems)| problems);
                 runs.push(ReportRun {
+                    load_generator_decides: problems.any(|it| decides(it.kind, &result)),
                     id: run.id,
                     name: run.name.clone(),
                     number: run.number,
@@ -594,6 +597,12 @@ fn may_write(context: &AuthContext, version: ReportVersion) -> Result<()> {
         context.session()?;
     }
     Ok(())
+}
+
+/// As the page of the run says it. Without ports, only the failures in the results are wrong. The
+/// others change times too.
+fn decides(problem: LoadProblemKind, result: &AnalysisResult) -> bool {
+    problem != LoadProblemKind::OutOfPorts || result.own_failures == 0 || result.own_failures_decide
 }
 
 fn name_of(version: ReportVersion) -> &'static str {

@@ -24,7 +24,7 @@ Markdown is the single source.
 
 Written from the board, section by section:
 
-1. **Summary**, with the verdict against the SLAs, one line for each run, and what changed from each run to the next
+1. **Summary**, with the verdict against the SLAs, one line for each run and how much it takes ([pipeline.md](pipeline.md)), and what changed from each run to the next
 2. **How we tested:** runs, load model, environment
 3. **Results**, per run and per scenario, compared with the baseline
 4. **Findings**, one per confirmed cause, from symptom to root cause

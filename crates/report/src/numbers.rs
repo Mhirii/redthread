@@ -83,6 +83,12 @@ pub(crate) fn percent(ratio: Ratio) -> String {
     decimal(ratio.millionths().into(), 4, 1)
 }
 
+/// From 10 on, a part of a request says nothing. In thousandths.
+pub(crate) fn per_second(thousandths: u64) -> String {
+    let places = u32::from(thousandths < 10_000);
+    trimmed(&decimal(thousandths, 3, places)).to_owned()
+}
+
 pub(crate) fn metric(measure: Measure, words: &MetricWords) -> String {
     match measure {
         Measure::Errors | Measure::Limit(Limit::ErrorRate(_)) => words.errors.clone(),

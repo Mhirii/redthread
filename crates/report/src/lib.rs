@@ -1,6 +1,7 @@
 //! Writes the report of a campaign from its board and its results. Pure: no I/O, and nothing goes
 //! in that its reader may not see.
 
+mod capacity;
 mod facts;
 mod findings;
 mod markdown;

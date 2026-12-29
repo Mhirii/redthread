@@ -88,6 +88,7 @@ async fn analyzed(desk: &Desk, pool: &PgPool, findings: &Findings) {
         time_split: Vec::new(),
         recorded: None,
         load: None,
+        capacity: None,
     };
     let run = Uuid::from_u128(findings.run.0);
     let key = format!("analyses/{run}");

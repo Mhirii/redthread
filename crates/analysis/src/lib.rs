@@ -1,6 +1,7 @@
 //! Aggregates, SLA checks and detection. The only crate using DataFusion.
 
 mod baseline;
+mod capacity;
 mod cascades;
 mod clues;
 mod codes;

@@ -53,6 +53,7 @@ impl Run {
             let phases = Phases {
                 phases: Vec::new(),
                 source: PhaseSource::Unknown,
+                is_held: false,
             };
             let nobody = Users {
                 start: 0,
@@ -375,16 +376,33 @@ fn find(span: TimeWindow, main: &[Group], active: &BTreeMap<Timestamp, u64>) -> 
     }
     let mut shapes = main.iter().filter_map(|(load, _)| load.shape.as_ref());
     let has_an_end = !shapes.any(ends_by_loops);
-    let (phases, source, users) = match planned {
-        Some((plan, _)) if !is_seen => (plan.phases(&plan), PhaseSource::Plan, plan),
-        Some((plan, most)) if has_an_end && same_levels(&most, &seen) => {
-            (plan.phases(&seen), PhaseSource::Plan, seen)
+    let is_held = |users: &Users| !users.levels().is_empty();
+    let ((phases, is_held), source, users) = match planned {
+        Some((plan, _)) if !is_seen => (
+            (plan.phases(&plan), is_held(&plan)),
+            PhaseSource::Plan,
+            plan,
+        ),
+        Some((plan, most)) if has_an_end && same_levels(&most, &seen) => (
+            (plan.phases(&seen), is_held(&plan)),
+            PhaseSource::Plan,
+            seen,
+        ),
+        found => {
+            let source = match found {
+                Some(_) if has_an_end => PhaseSource::OffPlan,
+                _ if is_seen => PhaseSource::Threads,
+                _ => PhaseSource::Unknown,
+            };
+            ((seen.phases(&seen), is_held(&seen)), source, seen)
         }
-        Some(_) if has_an_end => (seen.phases(&seen), PhaseSource::OffPlan, seen),
-        _ if is_seen => (seen.phases(&seen), PhaseSource::Threads, seen),
-        _ => (seen.phases(&seen), PhaseSource::Unknown, seen),
     };
-    (Phases { phases, source }, users)
+    let phases = Phases {
+        phases,
+        source,
+        is_held,
+    };
+    (phases, users)
 }
 
 /// Both with the most users in each bucket.
