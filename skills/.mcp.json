@@ -2,9 +2,9 @@
   "mcpServers": {
     "redthread": {
       "type": "http",
-      "url": "${REDTHREAD_URL:-http://localhost:8080}/mcp",
+      "url": "${user_config.address}/mcp",
       "headers": {
-        "Authorization": "Bearer ${REDTHREAD_TOKEN}"
+        "Authorization": "Bearer ${user_config.token}"
       }
     }
   }

@@ -20,7 +20,9 @@ It also leaves a request. Take it with `claim_request`, and send `claim` with ev
 
 ## 2. Is the comparison fair?
 
-`compare_runs` holds a run against the baseline. Without a run of that kind there is nothing to compare: then use `describe_run` on both, and say so. Look at `same_load` and `same_scripts` **first**. When one of them is false, a difference can come from the test itself. Say that before any number.
+`compare_runs` holds a run against the baseline. Without a run of that kind there is nothing to compare: ask which one is normal, and set it with `update_run`. When that run has another type already, the person changes it in the app. Look at `same_load` and `same_scripts` **first**. When one of them is false, a difference can come from the test itself. Say that before any number.
+
+Then `get_metrics` of both runs: the curve that differs, while all others are the same, is where to look.
 
 Fewer users with better times proves nothing. More users with the same times is good news.
 
