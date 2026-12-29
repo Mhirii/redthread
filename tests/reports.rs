@@ -282,7 +282,8 @@ async fn an_editor_gets_a_file_with_numbers_and_causes(
     }
     assert!(numbers.contains("We ran 1 test on "));
     assert!(numbers.contains(" broke an agreed limit: "));
-    assert!(numbers.contains("the error rate of POST /api/session reached "));
+    assert!(numbers.contains("the error rate of T01\\_Login (one of its requests) reached "));
+    assert!(!numbers.contains("POST /api/session"));
     assert!(numbers.contains("time zone Europe/Zurich."));
     assert_eq!(cascade.unexplained().await["causes"], 1);
     assert_eq!(cascade.unexplained().await["waiting"], 0);

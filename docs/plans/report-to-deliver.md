@@ -123,7 +123,7 @@ From 10:08 to 10:20, the p90 of Submit order reached 11.4 s. 8 s is allowed.
 - [x] No request inside a user action is named in the client's Markdown or slides, unless it has a limit of its own. The test looks for every such name of the run.
 - [x] The report page and one slide looked at, in all three themes and at 375 px, against `design/`.
 
-**Tests:** in `tests/writer/main.rs`, one run for the names and the limit, one for short moments. Expected files change only in these sentences, and the pull request says so.
+**Tests:** in `tests/writer/main.rs`, one run for the names and the limit, one for short moments. In `tests/reports.rs`, the client's file names the user action, and not the request in it. Expected files change only in these sentences, and the pull request says so.
 
 **Files:** `crates/report/src/{results,names,words}.rs`, `crates/core/src/{lib,board/incidents}.rs` (only to share `Trouble`), `crates/report/tests/writer/`, `web/src/text/en.json`, `docs/{report,later}.md`.
 
