@@ -45,6 +45,8 @@ const failed = jobOf("9", { result: "The log of the injector isn't there." });
 const FAILED: Job = { ...failed, request: { ...failed.request, status: "failed" } };
 const BASE: Work = {
   connected: true,
+  listening: true,
+  last_call: NOW,
   jobs: [
     jobOf("1", running),
     jobOf("2", {}),
@@ -254,6 +256,7 @@ const STATES: Record<string, { name: string; work: Work }> = {
     work: {
       ...BASE,
       connected: false,
+      listening: false,
       jobs: [jobOf("5", {}, "reconcile")],
       reconciled: { ...reconciled, proposals: [] },
     },

@@ -55,8 +55,8 @@ export const PROGRESS_ASKS = 2_000;
 /** How often a page asks whether a finished analysis is still the last one. */
 export const RESULT_ASKS = 10_000;
 
-/** How often a board asks whether an AI is still connected. The rest comes by itself. */
-export const CONNECTED_ASKS = 60_000;
+/** How often a board asks whether an AI is listening. The rest comes by itself. */
+export const CONNECTED_ASKS = 5000;
 
 /** How long a board relies on what the script of a run calls everything. */
 export const ELEMENTS_LAST = 300_000;

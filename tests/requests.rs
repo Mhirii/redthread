@@ -180,7 +180,10 @@ async fn an_answer_reaches_the_open_board(options: PgPoolOptions, database: PgCo
     let card = case.card.clone();
     let mut page = open(&case.desk.editor, &campaign).await;
     let mut other = open(&ben, &campaign).await;
-    assert_eq!(case.work().await["connected"], false);
+    let work = case.work().await;
+    assert_eq!(work["connected"], false);
+    assert_eq!(work["listening"], false);
+    assert!(work["last_call"].is_null());
 
     let request = case.ask("Why is it slow?").await;
     let news = page.soon().await.1;
@@ -206,6 +209,7 @@ async fn an_answer_reaches_the_open_board(options: PgPoolOptions, database: PgCo
     assert_eq!(page.soon().await.1["work"], true);
     let work = case.work().await;
     assert_eq!(work["connected"], true);
+    assert_eq!(work["listening"], true);
     let job = &work["jobs"][0];
     assert_eq!(job["steps"], json!(["Reading the log"]));
     assert_eq!(job["request"]["status"], "claimed");
@@ -258,7 +262,17 @@ async fn an_answer_reaches_the_open_board(options: PgPoolOptions, database: PgCo
     assert_eq!(job["result"], "There is no log.");
     assert_eq!(case.said(&card).await.len(), 3);
 
-    // Connected ends some minutes after the last call.
+    // Listening ends a minute after the last call, and connected some minutes after it.
+    sqlx::query("UPDATE mcp_tokens SET last_used_at = now() - interval '61 seconds'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let work = case.work().await;
+    assert_eq!(
+        (&work["connected"], &work["listening"]),
+        (&json!(true), &json!(false))
+    );
+    assert!(work["last_call"].is_i64());
     sqlx::query("UPDATE mcp_tokens SET last_used_at = now() - interval '6 minutes'")
         .execute(&pool)
         .await

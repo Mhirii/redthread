@@ -415,6 +415,8 @@ export function inMemory(given: Start): BoardApi {
   }
   const work = (): Work => ({
     connected: agent.connected(),
+    listening: agent.connected(),
+    last_call: null,
     jobs: agent.jobs(),
     at: Date.now(),
     seq: board.seq,

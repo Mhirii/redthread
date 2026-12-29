@@ -78,6 +78,10 @@ export type Reconciled = {
 /** What the AI and Reconcile are doing. */
 export type Work = {
   connected: boolean;
+  /** An agent waits for what is asked. */
+  listening: boolean;
+  /** When an agent last called. */
+  last_call: Timestamp | null;
   /** The newest first. */
   jobs: Job[];
   /** When this was so. */

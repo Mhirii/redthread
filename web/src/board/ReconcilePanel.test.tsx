@@ -18,7 +18,16 @@ test("a run that is on the board already isn't called new", () => {
     <ReconcilePanel
       byKey={false}
       campaign={campaign}
-      work={{ connected: false, at: 0, seq: 0, jobs: [], news: [run], reconciled: null }}
+      work={{
+        connected: false,
+        listening: false,
+        last_call: null,
+        at: 0,
+        seq: 0,
+        jobs: [],
+        news: [run],
+        reconciled: null,
+      }}
       chosen={null}
       onChoose={nothing}
       onDecide={nothing}

@@ -8,6 +8,14 @@ export type AgentWork = {
  */
 connected: boolean, 
 /**
+ * Whether one called so recently that it takes what is asked now.
+ */
+listening: boolean, 
+/**
+ * When one last called, in milliseconds.
+ */
+last_call: number | null, 
+/**
  * The newest first, without those that were stopped.
  */
 jobs: Array<AgentJob>, 

@@ -124,6 +124,7 @@ test("an answer comes into the discussion while the board is open", async ({
   await expect(card(page).locator(".card-tag")).toHaveText("Reading the log of the pool");
   await button(page, fill(ai.working, { count: 1 })).press("Enter");
   await expect(page.getByText(ai.connected, { exact: true })).toBeVisible();
+  await expect(page.getByText(ai.listening, { exact: true })).toBeVisible();
   await expect(seconds(page)).toBeVisible();
   // The demo's, not a real AI's.
   await expect(button(page, ai.disconnect)).toHaveCount(0);

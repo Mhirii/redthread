@@ -28,6 +28,11 @@ pub(crate) struct AgentJob {
 pub(crate) struct AgentWork {
     /// Whether an AI of this person called in the last minutes.
     connected: bool,
+    /// Whether one called so recently that it takes what is asked now.
+    listening: bool,
+    /// When one last called, in milliseconds.
+    #[ts(type = "number | null")]
+    last_call: Option<Timestamp>,
     /// The newest first, without those that were stopped.
     jobs: Vec<AgentJob>,
     /// The runs with a result that the board doesn't have yet.
@@ -50,6 +55,8 @@ impl From<Work> for AgentWork {
         });
         Self {
             connected: work.connected,
+            listening: work.listening,
+            last_call: work.last_call,
             jobs: jobs.collect(),
             news: work.news,
             reconciled: work.reconciled.map(Into::into),

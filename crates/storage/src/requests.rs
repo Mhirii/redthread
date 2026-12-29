@@ -259,18 +259,16 @@ impl Store {
         Ok(version)
     }
 
-    /// Whether an AI called for this person within this time, with a token that can take requests.
-    pub async fn has_active_token(&self, user: UserId, within: SignedDuration) -> Result<bool> {
-        let found = sqlx::query_scalar(
-            "SELECT EXISTS (SELECT FROM mcp_tokens
-                 WHERE user_id = $1 AND revoked_at IS NULL AND NOT public_only
-                     AND last_used_at > now() - make_interval(secs => $2))",
+    /// When an AI last called for this person, with a token that can take requests.
+    pub async fn last_call(&self, user: UserId) -> Result<Option<Timestamp>> {
+        let found: Option<i64> = sqlx::query_scalar(
+            "SELECT (extract(epoch FROM max(last_used_at)) * 1000)::bigint FROM mcp_tokens
+             WHERE user_id = $1 AND revoked_at IS NULL AND NOT public_only",
         )
         .bind(Uuid::from_u128(user.0))
-        .bind(within.as_secs_f64())
         .fetch_one(&self.pool)
         .await?;
-        Ok(found)
+        Ok(found.map(Timestamp::from_millis))
     }
 
     /// Nothing when it is finished, stopped, or in the hands of someone who isn't silent. Of two at
