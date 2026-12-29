@@ -132,6 +132,10 @@ impl Clock<'_> {
         self.at(time, "%-d %B %Y")
     }
 
+    pub fn minute(&self, time: Timestamp) -> String {
+        self.at(time, "%H:%M")
+    }
+
     /// Start and end, with seconds only when they matter.
     pub fn hours(&self, window: TimeWindow) -> (String, String) {
         let ends = [window.start(), window.end()];

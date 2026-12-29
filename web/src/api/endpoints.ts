@@ -128,9 +128,9 @@ export function createApi(client: Client) {
     /** Saves nothing. */
     readSla: async (campaign: string, body: SlaFile) =>
       read<ReadSla>(await client("POST", `/api/campaigns/${of(campaign)}/sla/read`, body)),
-    reportFile: async (campaign: string, choices: ReportChoices) => {
+    reportFile: async (campaign: string, end: "md" | "pptx", choices: ReportChoices) => {
       const chosen = new URLSearchParams(choices).toString();
-      const answer = await client("GET", `/api/campaigns/${of(campaign)}/report.md?${chosen}`);
+      const answer = await client("GET", `/api/campaigns/${of(campaign)}/report.${end}?${chosen}`);
       return answer.blob();
     },
     report: async (campaign: string, version: ReportChoices["version"]) =>

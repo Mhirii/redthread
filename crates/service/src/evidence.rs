@@ -132,18 +132,25 @@ impl Service {
 
     /// Any run of the campaign can have it, because a card without a run can show one too.
     async fn picture(&self, campaign: CampaignId, id: FileId) -> Result<Evidence> {
+        Ok(match self.picture_of(campaign, id).await? {
+            Some(_) => Evidence::Picture { file: id },
+            None => Evidence::Missing,
+        })
+    }
+
+    pub(crate) async fn picture_of(
+        &self,
+        campaign: CampaignId,
+        id: FileId,
+    ) -> Result<Option<FileRow>> {
         let Some(file) = self.store.file(id).await? else {
-            return Ok(Evidence::Missing);
+            return Ok(None);
         };
         let its_run = self.store.run(file.run).await?;
         let shows = file.kind == FileKind::Picture
             && file.state == FileState::Uploaded
             && its_run.is_some_and(|run| run.campaign == campaign);
-        Ok(if shows {
-            Evidence::Picture { file: id }
-        } else {
-            Evidence::Missing
-        })
+        Ok(shows.then_some(file))
     }
 
     /// A file of this run that was read.

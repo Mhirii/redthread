@@ -63,6 +63,8 @@ The look and behaviour behind these are in [design/](../design/HANDOFF.md).
 | Every run and every scenario gets a chart, then a table | That is how the team reports | Tables only |
 | The report view follows the theme, the export always uses the team's style | - | "Exported reports always use the light version" |
 | Viewers get no report in the app, an editor hands them the file | A report is full of numbers of whole runs, which a viewer may not see | A report page for viewers |
+| PowerPoint comes before the template of a team and before the zip, written by our own code | People hand over slides, and few kinds of slide need no library | PptxGenJS in the browser: the report would be put together twice, and no agent could ask for the file |
+| Slides have a chart with two lines and gaps, and no preview | It is a real chart, and the file itself shows how it looks | Four lines and shaded time, as on the page |
 | The Markdown file has tables and no charts, until the zip | One file can't hold pictures | The chart before every table, in this file |
 | "Only what matters" is a run over a limit or with a finding, and the baseline | Those are what a client asks about | - |
 | The fixed sentences of the report are in `en.json`, like all other text | An operator can reword them | Sentences in the code |

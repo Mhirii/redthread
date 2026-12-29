@@ -915,9 +915,26 @@
         "more": "{names} and {count} more"
       }
     },
+    "slides": {
+      "next": "{title} ({number})",
+      "scenario": "{run}: {scenario}",
+      "more": {
+        "one": "{count} more row is in the Markdown file.",
+        "many": "{count} more rows are in the Markdown file."
+      },
+      "users": "Users",
+      "average": "Average response time (s)",
+      "chart": "Users and average response time of {run}",
+      "began": "{run}. It began at {time}."
+    },
     "file": {
       "open": "Download report",
-      "what": "One Markdown file. It opens in any text editor.",
+      "what": "Markdown opens in any text editor. PowerPoint has a chart of each run, and shorter tables.",
+      "format": "As",
+      "formats": {
+        "markdown": "Markdown",
+        "pptx": "PowerPoint"
+      },
       "download": "Download",
       "cancel": "Cancel",
       "counting": "Looking for what the client can't see.",

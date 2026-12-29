@@ -1,6 +1,8 @@
 //! What must not get out: hidden things to a client, and private ones to anyone but their owner.
 //! Each has a marker, which is looked for in everything the server answers.
 
+use std::io::{Cursor, Read};
+
 use redthread_api::{Access, route_list};
 use redthread_core::{Action, Actor, Batch, BatchId, CampaignId, Role, Timestamp, UserId, change};
 use redthread_mcp::tool_names;
@@ -10,6 +12,7 @@ use redthread_tests::{Client, PASSWORD};
 use serde_json::{Value, json};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use uuid::Uuid;
+use zip::ZipArchive;
 
 /// In everything the team sees and a client doesn't.
 const TEAM: &str = "zebra";
@@ -185,6 +188,7 @@ impl Hidden {
                 | "/api/campaigns/{id}/report"
                 | "/api/campaigns/{id}/report/sentences/{sentence}"
                 | "/api/campaigns/{id}/report.md"
+                | "/api/campaigns/{id}/report.pptx"
                 | "/api/campaigns/{id}/report/unexplained"
                 | "/api/campaigns/{id}/board"
                 | "/api/campaigns/{id}/board/changes"
@@ -222,6 +226,13 @@ impl Hidden {
                         }
                         continue;
                     }
+                    if path.ends_with("/report.pptx") {
+                        for version in ["internal", "client"] {
+                            let file = slides(client, &self.desk.campaign, version).await;
+                            answers.push((format!("{path} {version}"), file));
+                        }
+                        continue;
+                    }
                     let path = path.replace("{sentence}", card);
                     // Without a time it is refused before anyone looks at who asks.
                     let path = if path.ends_with("/metrics") {
@@ -254,6 +265,23 @@ impl Hidden {
 async fn report(client: &mut Client, campaign: &str, version: &str) -> redthread_tests::Reply {
     let choices = format!("version={version}&timezone=Europe%2FZurich");
     client.get(&format!("{campaign}/report.md?{choices}")).await
+}
+
+/// The text of all parts of the file, or what was answered instead.
+async fn slides(client: &mut Client, campaign: &str, version: &str) -> String {
+    let choices = format!("version={version}&timezone=Europe%2FZurich");
+    let (reply, file) = client
+        .download(&format!("{campaign}/report.pptx?{choices}"))
+        .await;
+    if reply.status != 200 {
+        return String::from_utf8(file).unwrap();
+    }
+    let mut zip = ZipArchive::new(Cursor::new(file)).unwrap();
+    let mut all = String::new();
+    for at in 0..zip.len() {
+        zip.by_index(at).unwrap().read_to_string(&mut all).unwrap();
+    }
+    all
 }
 
 /// As an AI does for the editor. No route does it yet.

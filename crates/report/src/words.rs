@@ -24,6 +24,19 @@ pub(crate) struct ReportWords {
     pub export: ExportWords,
     pub results: NoneWords,
     pub written: Written,
+    pub slides: SlideWords,
+}
+
+/// What only slides say.
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct SlideWords {
+    pub next: String,
+    pub scenario: String,
+    pub more: Counted,
+    pub users: String,
+    pub average: String,
+    pub chart: String,
+    pub began: String,
 }
 
 #[derive(Clone, Debug, Deserialize)]

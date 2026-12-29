@@ -11,7 +11,7 @@ use redthread_core::{
     BatchId, CampaignId, NodeId, ParagraphId, ReportVersion, RunId, ScenarioPoint, Section,
     TimeWindow,
 };
-use redthread_service::{AuthContext, ServiceError, Wording};
+use redthread_service::{AuthContext, ReportFormat, ServiceError, Wording};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -32,13 +32,47 @@ pub(crate) struct ReportChoices {
     timezone: String,
 }
 
-pub(crate) async fn file(
+type Choices = std::result::Result<Query<ReportChoices>, QueryRejection>;
+
+pub(crate) async fn markdown(
     State(state): State<AppState>,
     Extension(context): Extension<AuthContext>,
     Path(campaign): Path<String>,
-    choices: std::result::Result<Query<ReportChoices>, QueryRejection>,
+    choices: Choices,
 ) -> Result<Response> {
-    let campaign: CampaignId = id(&campaign)?;
+    file(&state, &context, &campaign, choices, ReportFormat::Markdown).await
+}
+
+pub(crate) async fn slides(
+    State(state): State<AppState>,
+    Extension(context): Extension<AuthContext>,
+    Path(campaign): Path<String>,
+    choices: Choices,
+) -> Result<Response> {
+    file(
+        &state,
+        &context,
+        &campaign,
+        choices,
+        ReportFormat::PowerPoint,
+    )
+    .await
+}
+
+async fn file(
+    state: &AppState,
+    context: &AuthContext,
+    campaign: &str,
+    choices: Choices,
+    format: ReportFormat,
+) -> Result<Response> {
+    let kind = match format {
+        ReportFormat::Markdown => "text/markdown; charset=utf-8",
+        ReportFormat::PowerPoint => {
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        }
+    };
+    let campaign: CampaignId = id(campaign)?;
     // The reason can quote what was sent, so it is dropped.
     let Query(choices) = choices.map_err(|_| ApiError::BadRequest)?;
     let runs = choices.runs.as_deref().map(|runs| {
@@ -47,26 +81,23 @@ pub(crate) async fn file(
     });
     let runs = runs.transpose().map_err(|_| ApiError::BadRequest)?;
     let words = state.web.text.report_words()?;
-    let (version, timezone) = (choices.version, &choices.timezone);
+    let (what, timezone) = ((choices.version, format), &choices.timezone);
     let file = state
         .service
-        .report_file(&context, campaign, version, runs.as_ref(), timezone, &words)
+        .report_file(context, campaign, what, runs.as_ref(), timezone, &words)
         .await?;
     let disposition = HeaderValue::from_str(&attachment(&file.name))
         .map_err(|_| ServiceError::Internal("a file name can't be put in a header"))?;
     let headers = [
         (header::CONTENT_DISPOSITION, disposition),
-        (
-            header::CONTENT_TYPE,
-            HeaderValue::from_static("text/markdown; charset=utf-8"),
-        ),
+        (header::CONTENT_TYPE, HeaderValue::from_static(kind)),
         (
             header::X_CONTENT_TYPE_OPTIONS,
             HeaderValue::from_static("nosniff"),
         ),
         (header::CACHE_CONTROL, HeaderValue::from_static("no-store")),
     ];
-    Ok((headers, file.text).into_response())
+    Ok((headers, file.bytes).into_response())
 }
 
 #[derive(Deserialize, TS)]

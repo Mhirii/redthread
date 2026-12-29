@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use redthread_core::{FixStatus, LinkKind, Measured, Node, NodeId, NodeKind, Timestamp};
+use redthread_core::{FixStatus, LinkKind, Measured, Node, NodeId, NodeKind, RunId, Timestamp};
 
 use crate::facts::Facts;
 use crate::numbers::{amount, beside};
@@ -30,6 +30,15 @@ fn symptoms(sight: &Sight, chain: &BTreeSet<NodeId>) -> Vec<Node> {
     let mut symptoms: Vec<Node> = symptoms.cloned().collect();
     symptoms.sort_by_key(|it| (start_of(it).is_none(), start_of(it), it.added.at, it.id));
     symptoms
+}
+
+/// The run of the first symptom of a cause, and when it began.
+pub(crate) fn first_symptom(sight: &Sight, cause: NodeId) -> Option<(RunId, Option<Timestamp>)> {
+    let first = symptoms(sight, &sight.chain(cause)).into_iter().next()?;
+    match first.content.kind {
+        NodeKind::Symptom { run, .. } => Some((run, start_of(&first))),
+        _ => None,
+    }
 }
 
 /// The causes in the report, in the order in which their first symptoms began.

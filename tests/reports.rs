@@ -1,18 +1,20 @@
 //! The report of a real analysis on the board and as a file, for us and for a client.
 
 use std::collections::BTreeSet;
+use std::io::{Cursor, Read};
 
 use redthread_core::{
     Action, Actor, Amount, Batch, BatchId, CampaignId, Measured, NodeId, NodeKind, Op, Ratio, Role,
     Timestamp, change,
 };
 use redthread_testgen::{Scenario, generate};
-use redthread_tests::desk::Desk;
+use redthread_tests::desk::{Desk, path_of, send};
 use redthread_tests::{Client, PASSWORD, Reply};
 use serde_json::{Value, json};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use tokio::task::JoinSet;
 use uuid::Uuid;
+use zip::ZipArchive;
 
 const POOL: &str = "Every login waits for a connection.";
 const INDEX: &str = "Each login reads the whole table of sessions.";
@@ -781,5 +783,77 @@ async fn an_agent_writes_the_report_and_rewords_it(_: PgPoolOptions, database: P
     let mut agent = Client::agent(cascade.desk.server.address, &token);
     for tool in ["get_report_context", "save_report"] {
         agent.tool(tool, asked.clone()).await.unwrap_err();
+    }
+}
+
+/// The parts of a PowerPoint file.
+async fn slides(cascade: &mut Cascade, version: &str) -> Vec<(String, Vec<u8>)> {
+    let choices = format!("version={version}&timezone=Europe%2FZurich");
+    let path = format!("{}/report.pptx?{choices}", cascade.desk.campaign);
+    let (reply, file) = cascade.desk.editor.download(&path).await;
+    assert_eq!(reply.status, 200);
+    assert!(reply.headers["content-type"].ends_with("presentationml.presentation"));
+    assert!(reply.headers["content-disposition"].contains(".pptx"));
+    let mut zip = ZipArchive::new(Cursor::new(file)).unwrap();
+    let all = (0..zip.len()).map(|at| {
+        let mut part = zip.by_index(at).unwrap();
+        let mut content = Vec::new();
+        part.read_to_end(&mut content).unwrap();
+        (part.name().unwrap().into_owned(), content)
+    });
+    all.collect()
+}
+
+#[sqlx::test(migrations = false)]
+async fn slides_show_the_run_and_the_screenshot_of_a_finding(
+    _: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut cascade = Cascade::new(&database).await;
+    let start = b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR".as_slice();
+    let picture = [start, &800_u32.to_be_bytes(), &600_u32.to_be_bytes()].concat();
+    let file = path_of(&cascade.desk.announce("plan.png", picture.len()).await);
+    send(&mut cascade.desk.editor, &file, 1, &picture).await;
+    let reply = cascade.desk.editor.post(&format!("{file}/complete")).await;
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    let run = cascade.desk.run.rsplit('/').next().unwrap().to_owned();
+    let (card, id) = (new_id(), file.rsplit('/').next().unwrap());
+    let person = json!({ "type": "person" });
+    let ops = json!([
+        { "type": "add_node", "id": card, "home": null, "level": null, "content": {
+            "title": "The plan of the query", "body": "", "by_person": [], "kind": {
+                "type": "evidence", "run": run, "time": null, "strokes": [],
+                "content": { "type": "file", "file": id }, "body_by": person,
+            },
+        } },
+        { "type": "add_link", "id": new_id(), "from": card, "to": cascade.cause,
+          "level": "internal", "content": {
+            "kind": "supports", "rationale": "", "rationale_by": person, "side_by": person,
+        } },
+    ]);
+    cascade.change(ops).await;
+    cascade.publish_both().await;
+
+    let ours = slides(&mut cascade, "internal").await;
+    assert!(ours.iter().any(|(_, content)| *content == picture));
+    assert!(ours.iter().any(|(name, _)| name.starts_with("ppt/charts/")));
+    let text = |parts: &[(String, Vec<u8>)]| -> String {
+        let slides = parts
+            .iter()
+            .filter(|(name, _)| name.starts_with("ppt/slides/slide"));
+        slides
+            .map(|(_, content)| String::from_utf8_lossy(content).into_owned())
+            .collect()
+    };
+    for said in [POOL, INDEX, "Internal version"] {
+        assert!(text(&ours).contains(said), "{said}");
+    }
+
+    let theirs = slides(&mut cascade, "client").await;
+    assert!(theirs.iter().all(|(name, _)| !name.contains("media")));
+    let theirs = text(&theirs);
+    assert!(theirs.contains(INDEX));
+    for hidden in [POOL, "Internal version", "The plan of the query"] {
+        assert!(!theirs.contains(hidden), "{hidden}");
     }
 }

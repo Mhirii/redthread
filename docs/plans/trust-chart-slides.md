@@ -1,6 +1,6 @@
 # Trust, the chart on the board, and slides
 
-Status: approved. Part 1 is done. Three ideas in five parts, each at most 2 hours from the first line of code to the merge, with tests, one review and the pull request. Written against `main` at `301d75dc` and the open branches of tonight.
+Status: approved. Parts 1, 4 and 5 are done. Three ideas in five parts, each at most 2 hours from the first line of code to the merge, with tests, one review and the pull request. Written against `main` at `301d75dc` and the open branches of tonight.
 
 | Part | | Hours | Needs on `main` |
 |---|---|---:|---|
@@ -94,13 +94,13 @@ Two notes in the list are no doubts: "The file already held the total of 2 load 
 - A slide has a fixed number of lines, counted by characters. The rest goes to a second slide, "(2)". Letters never get smaller.
 - Real title and text fields on one plain master, so a team can put its own design on it. The neutral colours of `deck.css`, and a typeface that every computer has.
 
-**Out of scope.** PDF, the team's template, a preview, slides for scenarios (the first thing to add later), "How we tested", before and after, speaker notes.
+**Out of scope.** PDF, the team's template, a preview, before and after, speaker notes. Slides for scenarios and "How we tested" were too, until the review showed that a run of two scenarios looks clean without them, and that nothing names the time zone.
 
 **Acceptance criteria**
-- [ ] The file opens in PowerPoint without a repair, with the slides in this order.
-- [ ] Each sentence of the summary, the results of whole runs, the findings and the recommendations in the Markdown file is on a slide.
-- [ ] The client's slides have no sentence, name or number that the client's Markdown file doesn't have.
-- [ ] With 30 actions and long names, no slide has more lines or rows than allowed, and a look by hand finds nothing cut off.
+- [x] The file opens in PowerPoint without a repair, with the slides in this order.
+- [x] Each sentence of the summary, the results of whole runs, the findings and the recommendations in the Markdown file is on a slide.
+- [x] The client's slides have no sentence, name or number that the client's Markdown file doesn't have.
+- [x] With 30 actions and long names, no slide has more lines or rows than allowed, and a look by hand finds nothing cut off.
 
 **Tests.** Read the made file back: sound XML, also with `<` and `&` in names, every reference leads to a part, and the text is that of the report. **Files.** New `crates/report/src/slides/`, `crates/report/Cargo.toml`, `crates/service/src/reports.rs`, `crates/api/src/reports.rs`, `ui/ReportFileDialog.tsx` and what calls it, `docs/{report,decisions}.md`. **Hours.** 1.45 code, 0.3 tests, 0.25 review and pull request.
 
@@ -114,9 +114,9 @@ Two notes in the list are no doubts: "The file already held the total of 2 load 
 **Out of scope,** each a line in `docs/later.md`: editing the numbers in PowerPoint (needs an Excel file inside), hits and errors as lines, phases and marked times in the chart, log lines and tables as evidence.
 
 **Acceptance criteria**
-- [ ] The chart of the made-up run shows in PowerPoint with the right times and both axes.
-- [ ] A run of 8 hours has at most 300 points, and its highest number of users is still there.
-- [ ] A finding with a screenshot shows it undistorted, and one on an internal card is nowhere in the client's file.
+- [x] The chart of the made-up run shows in PowerPoint with the right times and both axes.
+- [x] A run of 8 hours has at most 300 points, and its highest number of users is still there.
+- [x] A finding with a screenshot shows it undistorted, and none is in the client's file.
 
 **Tests.** The values in the chart against the result, the picture rule for both versions, and those of part 4. **Files.** `crates/report/src/{slides/,facts.rs}`, `crates/service/src/{reports,evidence}.rs`, `docs/{report,later}.md`. **Hours.** 1.35 code, 0.35 tests, 0.3 review and pull request.
 

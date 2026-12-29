@@ -196,4 +196,12 @@ test("a run without a tick isn't in the file", async ({ page, email }) => {
   await button(page, words.open).click();
   const both = await download(page);
   expect(both.file).toContain("| Refund | 0.0 | 120 |");
+
+  await button(page, words.open).click();
+  await button(page, words.formats.pptx).click();
+  await expectAccessible(page);
+  const slides = await download(page);
+  expect(slides.name).toMatch(/\.pptx$/u);
+  // A zip starts with this.
+  expect(slides.file.slice(0, 2)).toBe("PK");
 });

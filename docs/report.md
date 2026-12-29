@@ -6,7 +6,8 @@ Markdown is the single source.
 
 - **v0:** one Markdown file, from "Download report" on the page of a campaign. It has tables and no charts, no IDs and no links into the app.
 - **Zip:** main report plus the other Markdown files, CSVs and PNGs. The charts come with it.
-- **v1:** PowerPoint built from the team template, then PDF converted from that deck.
+- **PowerPoint**, in the same dialog, with a chart of each run. It has a neutral style until a team brings its template.
+- **v1:** the template of the team, then PDF converted from that deck.
 
 **Two versions**
 
@@ -83,5 +84,8 @@ Exports always use the team's own style, whatever theme someone uses. The format
 - **What matters** is a run that broke a limit, one that a finding is about, the baseline, and the latest run, because it says whether a fix helped. When only the latest would be left, it is every run. For a client it is the first choice.
 - **Times** in a file are in the timezone of the stored report, or else of whoever downloads it. The file names it once.
 - A run without current results is left out, and the app says so before the download.
-- For slides, a preview shows every one.
-- **Order of the slides:** title, content, summary, design, test overview. Then for each run a divider, and a chart and table for the whole run and for every scenario. Then before and after, observations, conclusion, recommendations.
+- **The slides:** title, summary, "How we tested", then for each run its chart, its sentences and the table of the whole run, one for each scenario, for each finding and for each recommendation. There is no preview. The summary has up to three big numbers, but not when its stored sentences are older or a person's, because the two could disagree.
+- **Nothing gets smaller or is cut off.** What doesn't fit goes to a second slide, "(2)". A table has at most 10 rows, those over a limit first, and says how many more the Markdown file has.
+- **The chart** is a real one that can be restyled: users on the left, average response time on the right, over the time of day. It has at most 300 points, each with the most users and the average over all its samples. Time that is left out is a gap. Its numbers can't be edited in PowerPoint.
+- **A finding shows** the first screenshot among the evidence of its cards, or else the chart of the run of its first symptom, with the time it began. A client always gets the chart, because the board never tells them which file is behind a piece of evidence.
+- The file is written by `crates/report/src/slides/`. Its colours and typeface are only in `parts/theme.xml` there.

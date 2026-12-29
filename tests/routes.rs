@@ -147,7 +147,7 @@ async fn closed_routes_show_nothing_of_another_workspace(
                 });
                 same_as_unknown(&mut intruder, &method, &path, &campaign, Some(&body)).await;
             }
-            ("GET", "/api/campaigns/{id}/report.md") => {
+            ("GET", "/api/campaigns/{id}/report.md" | "/api/campaigns/{id}/report.pptx") => {
                 let path = format!("{path}?version=client&timezone=UTC");
                 same_as_unknown(&mut intruder, &method, &path, &campaign, None).await;
             }

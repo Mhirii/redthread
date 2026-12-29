@@ -236,7 +236,12 @@ pub(crate) fn routes() -> Vec<Route<AppState>> {
         closed(
             Method::GET,
             "/api/campaigns/{id}/report.md",
-            get(reports::file),
+            get(reports::markdown),
+        ),
+        closed(
+            Method::GET,
+            "/api/campaigns/{id}/report.pptx",
+            get(reports::slides),
         ),
         closed(
             Method::POST,
