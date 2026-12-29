@@ -76,6 +76,30 @@ function finding(title: string, change: Partial<Symptom>, without: number | null
   return { ...campaign, board: { ...campaign.board, nodes, links: {} } };
 }
 
+/** The same card, while the load generator had no memory left. */
+function withoutMemory(before: CampaignBoard): CampaignBoard {
+  const { nodes, links } = before.board;
+  const all = Object.values(campaign.board.nodes);
+  const file = all.find((one) => one?.content.kind.type === "evidence");
+  const link = Object.values(campaign.board.links).find((one) => one?.from === file?.id);
+  if (!node || !file || !link) return before;
+  const memory = "The load generator had no memory left";
+  const by = { type: "algorithm", name: "gallery", version: "1", started_by: null } as const;
+  const [card, lines, wire] = ["gallery-memory", "gallery-lines", "gallery-wire"];
+  return {
+    ...before,
+    board: {
+      ...before.board,
+      nodes: {
+        ...nodes,
+        [card]: { ...node, id: card, content: { ...node.content, title: memory } },
+        [lines]: { ...file, id: lines, added: { ...file.added, by } },
+      },
+      links: { ...links, [wire]: { ...link, id: wire, from: lines, to: card } },
+    },
+  };
+}
+
 const STATES = {
   cascade: {
     name: "With what failed after it",
@@ -98,6 +122,10 @@ const STATES = {
       },
       83_000,
     ),
+  },
+  memory: {
+    name: "With trouble of the load generator",
+    campaign: withoutMemory(finding("Login fails", { affected: ["POST /login"] }, null)),
   },
   forty: {
     name: "Forty names",
@@ -127,7 +155,7 @@ const STATES = {
 type State = keyof typeof STATES;
 const OPTIONS = [
   { value: "client", name: "What the client reads" } as const,
-  ...(["cascade", "forty", "long"] as const).map((value) => ({
+  ...(["cascade", "memory", "forty", "long"] as const).map((value) => ({
     value,
     name: STATES[value].name,
   })),

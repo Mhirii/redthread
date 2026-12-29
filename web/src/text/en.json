@@ -7,7 +7,7 @@
     "bad_name": "A name needs 1 to 200 characters, on one line.",
     "name_taken": "That name is already used here.",
     "wrong_name": "That isn't the name of this project. Someone may have renamed it.",
-    "unsupported_file": "Only JTL and JMX files can be uploaded, plain or as .gz or .zip.",
+    "unsupported_file": "Only JTL, JMX and JMeter .log files can be uploaded, plain or as .gz or .zip.",
     "empty_file": "That file is empty.",
     "file_too_big": "That file is too big.",
     "bad_part": "The file changed while it was being sent. Upload it again.",
@@ -311,6 +311,10 @@
         "name": "Script, .jmx",
         "why": "Shows which step depends on which."
       },
+      "log": {
+        "name": "Log of JMeter, .log",
+        "why": "Shows whether the load generator had trouble itself."
+      },
       "metrics": {
         "name": "Metrics, .csv",
         "why": "CPU, memory or connections over time, such as from your monitoring. Shown under the phases."
@@ -338,6 +342,10 @@
     "elements": {
       "one": "1 element.",
       "many": "{count} elements."
+    },
+    "entries": {
+      "one": "1 entry in the log.",
+      "many": "{count} entries in the log."
     },
     "csv": "CSV, {delimiter}, with header.",
     "csvWithoutHeader": "CSV, {delimiter}, without header.",
@@ -380,6 +388,7 @@
     "broken_xml": "The XML is broken on line {line}. Export the file again.",
     "not_a_jmx": "Line {line} doesn't look like a JMeter script. Choose the .jmx that JMeter saved.",
     "not_a_jtl": "Line {line} doesn't look like JMeter results. Choose the .jtl that the test wrote.",
+    "not_a_log": "This doesn't look like a log of JMeter. Choose the jmeter.log or jmeter-server.log that it wrote.",
     "missing_column": "The column {column} is missing on line {line}. Set {setting}=true in JMeter and run the test again.",
     "unknown_time": "The time on line {line} is written in a way we can't read. Save times in milliseconds, which is JMeter's default.",
     "ambiguous_date": "The date on line {line} could start with the day or with the month. Say which.",
@@ -389,6 +398,33 @@
     "no_numbers": "No column holds numbers, so there is nothing to draw. Export the metrics with one column for each.",
     "jmeter_results": "These are JMeter results. Name the file .jtl and add it again.",
     "duplicate": "This is the same file as {of}. Each request would count twice."
+  },
+  "loadGenerator": {
+    "title": "Load generator",
+    "nothing": "Nothing wrong in the log.",
+    "problems": "What went wrong in {name}",
+    "messages": "Warnings and errors in {name}",
+    "kinds": {
+      "out_of_memory": "It ran out of memory",
+      "out_of_ports": "It ran out of network ports or open files",
+      "lost_remote": "A remote load generator was lost"
+    },
+    "what": {
+      "out_of_memory": "From then on, it can be slow itself, and times in the results can be too long.",
+      "out_of_ports": "Requests then fail before they reach the application.",
+      "lost_remote": "The load was then lower than planned, and results can be missing."
+    },
+    "once": "At {time}",
+    "often": "{count} times, from {first} to {last}",
+    "line": "Line {line} of the log.",
+    "message": "Message",
+    "count": "How often",
+    "first": "First",
+    "last": "Last",
+    "others": {
+      "one": "1 more warning or error.",
+      "many": "{count} more warnings and errors."
+    }
   },
   "guessed": {
     "title": "Guessed for you",
@@ -894,7 +930,10 @@
       "upToDate": "Up to date with the board.",
       "newRun": "{run} is not in here yet",
       "newRuns": "New runs are not in here yet",
-      "covers": "The report covers {covered} runs, the board has {all}.",
+      "covers": {
+        "one": "The report covers {count} run, the board has {all}.",
+        "many": "The report covers {count} runs, the board has {all}."
+      },
       "moved": "The board moved on",
       "movedBy": "The board says something else than the report by now.",
       "update": "Update the report",
@@ -1565,6 +1604,10 @@
     "redo": "Do it again",
     "panel": {
       "close": "Close",
+      "atOnce": {
+        "title": "The load generator had a problem at the same time",
+        "why": "What was measured here can be wrong because of it."
+      },
       "tabs": "About this card",
       "you": "You",
       "foundByAi": "Found by AI",
@@ -2171,7 +2214,11 @@
     "percentile": "p{percent}",
     "throughput": "requests per user",
     "cameBack": "The same request had the same problem in an earlier run.",
-    "isGone": "This run was analyzed again, and the problem is no longer in its results."
+    "isGone": "This run was analyzed again, and the problem is no longer in its results.",
+    "outOfMemory": "The load generator ran out of memory",
+    "outOfPorts": "The load generator ran out of network ports or open files",
+    "lostRemote": "A remote load generator was lost",
+    "fromLog": "Log of the load generator"
   },
   "notFound": {
     "tab": "No page here – Redthread",

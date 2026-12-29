@@ -11,7 +11,7 @@ use crate::results::share;
 use crate::words::{Direction, Words, fill};
 use crate::{About, Sentence};
 
-/// How many user actions broke a limit, or requests in a run without user actions.
+/// How many broke a limit, of everything that has one, as the summary counts them.
 struct Checked {
     are_actions: bool,
     all: usize,
@@ -43,7 +43,7 @@ fn checked(run: &ReportRun, words: &Words) -> Option<Checked> {
     for verdict in &run.result.judged.as_ref()?.verdicts.verdicts {
         let of = SampleOf::Element(verdict.element);
         let outcome = verdict.run.outcome;
-        if outcome == Outcome::TooFew || names.is_action(&of) != are_actions {
+        if outcome == Outcome::TooFew {
             continue;
         }
         if let Some(name) = names.clear(&of, within) {

@@ -492,6 +492,26 @@ export function CardPanel({
               </Notice>
             </div>
           )}
+          {detail.atOnce.length > 0 ? (
+            <div className="mt-3">
+              <Notice
+                tone="look"
+                title={words.atOnce.title}
+                actions={detail.atOnce.map((one) => (
+                  <Button
+                    key={one.id}
+                    onClick={() => {
+                      onOpen(one.id);
+                    }}
+                  >
+                    {one.name}
+                  </Button>
+                ))}
+              >
+                {words.atOnce.why}
+              </Notice>
+            </div>
+          ) : null}
           {proposal && parts.change ? (
             <Suggested
               stale={detail.stale}

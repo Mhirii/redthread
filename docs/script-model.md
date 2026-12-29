@@ -77,8 +77,8 @@ Code runs first and does everything it can. What is left goes to the AI, mostly 
 - Any other use of variables becomes a gap, next to what was recognised: a name put together at run time, `vars` handed to something else, a language we don't read, or a script in a file of its own. A script that never touches variables is not a gap. The AI sees only that script and its neighbours, not the whole JMX.
 - **A person can say whether a dependency is real,** when it is a guess or the results speak against it. The answer is kept with the result, next to what the results say. A dependency that someone called wrong stays listed, and whoever uses it later leaves it out.
 - AI answers are guesses with their own line style until the JTL check or a human confirms them.
-- Cache answers by a hash of the script content, so the same script isn't analysed again for every run in a campaign.
-- Without a built-in AI, gaps wait in the MCP queue for an agent such as Claude Code. A gap reaches the user only if it passes the rule in [Asking the user](#asking-the-user).
+- An answer says which variables the script reads and sets. It is kept for the project by the hash of the script, so it holds for every run with the same script, and those that have the gap are matched again. A new answer for the same script replaces it.
+- Without a built-in AI, an agent such as Claude Code finds the gaps with `list_script_gaps` and answers them with `resolve_script_gap`. A gap reaches the user only if it passes the rule in [Asking the user](#asking-the-user).
 
 ## Asking the user
 

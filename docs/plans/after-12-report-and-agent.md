@@ -118,17 +118,17 @@ Someone who has to deliver a performance report writes it, corrects it and downl
 
 **In:** `skills/` as a plugin with the MCP connection and four skills: `redthread`, `investigate-run`, `compare-campaign`, `write-report`, as [mcp.md](../mcp.md#skills) describes them. **Out:** a script that tests each skill, the skills as MCP prompts, `fill-script-gaps` (part 12). **Files:** `skills/`, `README.md`. **Done when a fresh agent with only the plugin and the files of the login cascade has, only through MCP:**
 
-- [ ] A board with the failed login as a suggested cause, which a person then confirms in the app.
-- [ ] A report on the page of part 3 with that cause as a finding.
-- [ ] After a clean second run and `reconcile`, an answer to the person that the login is inside its limit now.
+- [x] A board with the failed login as a suggested cause, which a person then confirms in the app.
+- [x] A report on the page of part 3 with that cause as a finding.
+- [x] After a clean second run and `reconcile`, an answer to the person that the login is inside its limit now.
 
 ### 12. Script gaps
 
 **In:** `get_script_model`, `list_script_gaps`, and `resolve_script_gap`, which says what an unclear script reads and sets. The answer is kept per project by the hash of the script, and starts matching again. The skill `fill-script-gaps`. **Out:** a question to a person on the board, and answers on the script page. **Files:** `crates/script/`, `crates/service/src/matching.rs`, `crates/storage/`, a migration, a new `crates/mcp/src/scripts.rs`, `crates/testgen/`, `skills/`, a new `tests/script_gaps.rs`. **Done when these tests pass, on a new scenario that hides where the login token is set:**
 
-- [ ] `list_script_gaps` names that one script with its step.
-- [ ] After one answer, the run has one incident with the login named, instead of one for each step.
-- [ ] A second run with the same script has no gap.
+- [x] `list_script_gaps` names that one script with its step.
+- [x] After one answer, the incident of the run names only the login, with the other steps as its consequences. Before, it blamed every step. *(It never was one incident for each step, because failures at the same time are grouped.)*
+- [x] A second run with the same script has no gap.
 
 ## Dropped criteria
 

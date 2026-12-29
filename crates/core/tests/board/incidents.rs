@@ -31,6 +31,10 @@ pub fn words() -> IncidentWords {
         throughput: "requests per user".to_owned(),
         came_back: "It came back".to_owned(),
         is_gone: "It is gone".to_owned(),
+        out_of_memory: "Out of memory".to_owned(),
+        out_of_ports: "Out of ports".to_owned(),
+        lost_remote: "Lost".to_owned(),
+        from_log: "The log".to_owned(),
     }
 }
 

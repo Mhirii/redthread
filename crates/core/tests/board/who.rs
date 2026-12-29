@@ -566,3 +566,39 @@ fn an_agent_names_its_model_or_nothing() {
     campaign.try_do(&named("big-3"), note()).unwrap();
     assert_eq!(campaign.board.nodes()[&NodeId(99)].added.by, named("big-3"));
 }
+
+#[test]
+fn an_algorithm_adds_lines_of_a_file_to_a_symptom_of_its_own() {
+    let mut campaign = full();
+    let detection = algorithm(None);
+    let mut lines = evidence();
+    if let NodeKind::Evidence { content, .. } = &mut lines {
+        *content = EvidenceContent::Drawing {
+            kind: DrawingKind::Log,
+            source: Source::File {
+                file: FileId(1),
+                lines: vec![Lines { first: 1, last: 20 }],
+                columns: Vec::new(),
+                window: None,
+                highlight: Vec::new(),
+            },
+        };
+    }
+    let ops = vec![
+        add(98, symptom(1)),
+        add(99, lines.clone()),
+        link(1, 99, 98, LinkKind::About),
+    ];
+    let refused = campaign.clone().try_do(&agent(ANA), ops.clone());
+    assert_eq!(refused, Err(OpError::NotAllowed));
+    campaign.try_do(&detection, ops).unwrap();
+
+    // Ana's symptom, and a side that only a person can know.
+    for op in [
+        link(2, 99, 10, LinkKind::About),
+        link(2, 99, 98, LinkKind::Supports),
+    ] {
+        let result = campaign.clone().try_do(&detection, vec![op]);
+        assert_eq!(result, Err(OpError::NotAllowed));
+    }
+}

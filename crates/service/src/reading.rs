@@ -12,10 +12,11 @@ use jiff::SignedDuration;
 use jiff::tz::TimeZone;
 use opentelemetry::{KeyValue, global};
 use redthread_core::{
-    DateOrder, FileId, FileKind, JmxReport, JtlReport, Layout, MetricsReport, MissingColumn,
-    Packing, ReadOutcome, ReadSettings, Refusal, RowTime, TimeFormat, Timestamp,
+    DateOrder, FileId, FileKind, JmxReport, JtlReport, Layout, LoadProblem, LoadProblemKind,
+    LogMessage, LogReport, MetricsReport, MissingColumn, Packing, ReadOutcome, ReadSettings,
+    Refusal, RowTime, TimeFormat, Timestamp,
 };
-use redthread_ingest::{Compression, Encoding, Error, Limits, jmx, jtl, metrics};
+use redthread_ingest::{Compression, Encoding, Error, Limits, jmx, jtl, log, metrics};
 use redthread_storage::{MatchingFile, ObjectError, ReadingId, ReadingRow, StorageError};
 use sha2::{Digest, Sha256};
 use tokio::sync::watch;
@@ -230,7 +231,7 @@ impl WorkerJobs {
         let settings = row.settings.clone();
         let limits = match kind {
             // Nobody asks to read a picture.
-            FileKind::Jtl | FileKind::Picture => self.reading.jtl,
+            FileKind::Jtl | FileKind::Log | FileKind::Picture => self.reading.jtl,
             FileKind::Jmx => self.reading.jmx,
             FileKind::Metrics => Limits::METRICS,
         };
@@ -334,7 +335,7 @@ impl WorkerJobs {
                 count_file(row.kind, "refused");
                 tracing::info!(%file, reason = refusal.code(), "file refused");
             }
-            ReadOutcome::Jmx(_) | ReadOutcome::Metrics(_) => {
+            ReadOutcome::Jmx(_) | ReadOutcome::Log(_) | ReadOutcome::Metrics(_) => {
                 count_file(row.kind, "read");
                 tracing::info!(%file, "file read");
             }
@@ -410,6 +411,10 @@ fn parse(
             elements: script.elements.iter().map(count_elements).sum(),
         }));
     }
+    if kind == FileKind::Log {
+        let summary = log::read(input, &log_settings(settings, limits))?;
+        return Ok(ReadOutcome::Log(log_report(summary)));
+    }
     let settings = jtl_settings(settings, limits);
     if kind == FileKind::Metrics {
         let summary = metrics::read(input, &settings, |_, _| {})?;
@@ -436,12 +441,53 @@ fn parse(
     Ok(ReadOutcome::Jtl(report(summary, first, last)))
 }
 
+fn zone(settings: &ReadSettings) -> Option<TimeZone> {
+    let name = settings.timezone.as_deref()?;
+    TimeZone::get(name).ok()
+}
+
+pub(crate) fn log_settings(settings: &ReadSettings, limits: Limits) -> log::Settings {
+    log::Settings {
+        zone: zone(settings),
+        limits,
+    }
+}
+
+fn log_report(summary: log::Summary) -> LogReport {
+    let time = |at: jiff::Timestamp| Timestamp::from_millis(at.as_millisecond());
+    let problem = |found: log::Problem| LoadProblem {
+        kind: match found.kind {
+            log::ProblemKind::OutOfMemory => LoadProblemKind::OutOfMemory,
+            log::ProblemKind::OutOfPorts => LoadProblemKind::OutOfPorts,
+            log::ProblemKind::LostRemote => LoadProblemKind::LostRemote,
+        },
+        count: found.seen.count,
+        first: time(found.seen.first),
+        last: time(found.seen.last),
+        line: found.seen.line,
+    };
+    let message = |group: log::Group| LogMessage {
+        is_error: group.level == log::Level::Error,
+        text: group.text,
+        count: group.seen.count,
+        first: time(group.seen.first),
+        last: time(group.seen.last),
+        line: group.seen.line,
+    };
+    LogReport {
+        entries: summary.entries,
+        problems: summary.problems.into_iter().map(problem).collect(),
+        messages: summary.groups.into_iter().map(message).collect(),
+        others: summary.others,
+        zone_guessed: summary.zone_guessed,
+        first: time(summary.first),
+        last: time(summary.last),
+    }
+}
+
 pub(crate) fn jtl_settings(settings: &ReadSettings, limits: Limits) -> jtl::Settings {
     jtl::Settings {
-        zone: settings
-            .timezone
-            .as_deref()
-            .and_then(|name| TimeZone::get(name).ok()),
+        zone: zone(settings),
         date_order: settings.date_order.map(|order| match order {
             DateOrder::YearFirst => jtl::DateOrder::YearFirst,
             DateOrder::DayFirst => jtl::DateOrder::DayFirst,
@@ -529,6 +575,7 @@ fn refusal(error: Error) -> Result<Refusal, Trouble> {
         Error::BrokenXml { line } => Refusal::BrokenXml { line },
         Error::NotAJmx { line } => Refusal::NotAJmx { line },
         Error::NotAJtl { line } => Refusal::NotAJtl { line },
+        Error::NotALog => Refusal::NotALog,
         Error::MissingColumn { line, column } => Refusal::MissingColumn {
             line,
             column: column.name().to_owned(),

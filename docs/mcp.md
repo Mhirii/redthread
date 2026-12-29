@@ -69,6 +69,6 @@ Shipped with Redthread as a Claude Code plugin, together with the MCP connection
 
 Agents that don't support skills get the same texts as MCP prompts, and the short rules in the server instructions. All of it is generated from one source in the repo (`skills/`), so the versions can't drift.
 
-Not there yet: `fill-script-gaps`, the texts as MCP prompts, and the tests below.
+Not there yet: the texts as MCP prompts, and the tests below.
 
 Each skill has a test: a fresh agent with only that skill works on a synthetic run, and the result is checked against the known answer.

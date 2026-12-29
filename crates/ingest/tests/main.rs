@@ -4,4 +4,5 @@ mod formats;
 mod hostile;
 mod jmx;
 mod jtl;
+mod log;
 mod metrics;

@@ -39,7 +39,7 @@ import { Slides, Ticking } from "./client";
 import { Deleting } from "./deletion";
 import { Paragraphs, Picking, ReportFiles } from "./report";
 import { Charts, Putting, Results, Slas } from "./results";
-import { FileRows, Guesses, Scripts } from "./run";
+import { FileRows, Guesses, Logs, Scripts } from "./run";
 import { Tree, WhatWasRead } from "./script";
 import { Symptoms } from "./symptom";
 
@@ -392,6 +392,9 @@ function Gallery() {
       </Part>
       <Part name="GuessedForYou">
         <Guesses />
+      </Part>
+      <Part name="LogBox">
+        <Logs />
       </Part>
       <Part name="ScriptState">
         <Scripts />

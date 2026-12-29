@@ -410,6 +410,7 @@ impl Store {
                   f AS (SELECT id FROM files WHERE run_id IN (SELECT id FROM r))
              SELECT (SELECT count(*) FROM projects WHERE id = $1)
                  + (SELECT count(*) FROM project_roles WHERE project_id = $1)
+                 + (SELECT count(*) FROM script_answers WHERE project_id = $1)
                  + (SELECT count(*) FROM c) + (SELECT count(*) FROM r) + (SELECT count(*) FROM f)
                  + (SELECT count(*) FROM boards WHERE campaign_id IN (SELECT id FROM c))
                  + (SELECT count(*) FROM board_records WHERE campaign_id IN (SELECT id FROM c))

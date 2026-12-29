@@ -342,3 +342,65 @@ async fn only_editors_may_and_a_hidden_card_is_never_counted(
     let reply = click_with(&mut ben, &run, &batch).await;
     assert_eq!((reply.status, reply.error()), (422, "id_in_use".to_owned()));
 }
+
+#[sqlx::test(migrations = false)]
+async fn a_problem_of_the_load_generator_gets_one_card_with_its_lines(
+    _: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut desk = Desk::new(&database).await;
+    let data = generate(Scenario::LoginCascade, 1).unwrap();
+    desk.upload("results.jtl", &data.results).await;
+    desk.upload("script.jmx", &data.script).await;
+    let log = "2026-03-03 09:00:00,000 INFO o.a.j.e.StandardJMeterEngine: Running the test!\n\
+               2026-03-03 09:10:00,000 ERROR o.a.j.JMeter: Uncaught exception in thread 1-12\n\
+               java.lang.OutOfMemoryError: Java heap space\n\
+               2026-03-03 09:11:00,000 INFO o.a.j.r.Summariser: Tidying up\n";
+    desk.upload("jmeter.log", log.as_bytes()).await;
+    let limits = json!({ "default": { "average": null, "percentiles": {}, "error_rate": 10_000 }, "overrides": {} });
+    let path = format!("{}/sla", desk.campaign);
+    let reply = desk.editor.send("PUT", &path, Some(limits)).await;
+    assert!(reply.status < 300, "{}", reply.body);
+    desk.server.work().await;
+
+    let (run, batch) = (desk.run.clone(), new_id());
+    let reply = click_with(&mut desk.editor, &run, &batch).await;
+    assert_eq!((reply.status, reply.json()), (200, json!({ "cards": 2 })));
+    let shown = board(&desk.editor, &desk.campaign).await;
+    let nodes = shown["nodes"].as_object().unwrap();
+    let titled = |title: &str| {
+        let mut all = nodes.values();
+        all.find(|it| it["content"]["title"] == title).unwrap()
+    };
+    let card = titled("The load generator ran out of memory");
+    assert_eq!(card["visibility"]["level"], "internal");
+    assert_ne!(
+        card["home"]["problem"],
+        titled("Login fails")["home"]["problem"]
+    );
+    let links: Vec<&Value> = shown["links"].as_object().unwrap().values().collect();
+    let [link] = links.as_slice() else {
+        panic!("not one link: {links:?}");
+    };
+    assert_eq!(link["to"], card["id"]);
+
+    let path = format!(
+        "{}/board/cards/{}/reading",
+        desk.campaign,
+        link["from"].as_str().unwrap()
+    );
+    let evidence = desk.editor.get(&path).await.json();
+    let lines = evidence["drawing"]["lines"].as_array().unwrap();
+    let red: Vec<bool> = lines.iter().map(|it| it["red"] == true).collect();
+    assert_eq!(red, [false, false, true, false], "{evidence}");
+    assert_eq!(
+        lines[2]["words"],
+        "java.lang.OutOfMemoryError: Java heap space"
+    );
+
+    // The same click after a lost answer counts the same cards, and another one adds nothing.
+    let reply = click_with(&mut desk.editor, &run, &batch).await;
+    assert_eq!(reply.json(), json!({ "cards": 2 }));
+    assert_eq!(click(&mut desk.editor, &run).await, 0);
+    assert_eq!(board(&desk.editor, &desk.campaign).await, shown);
+}

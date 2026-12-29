@@ -6,8 +6,8 @@
 use super::entered::{changes_left_out, changes_what_was_checked, replaces_a_persons};
 use super::rules::filled;
 use super::{
-    Actor, Board, Filled, ItemId, Level, LinkKind, NodeId, NodeKind, Op, OpError, Part, Proposal,
-    ProposalStatus, TITLE_CHARS, Visibility,
+    Actor, Board, EvidenceContent, Filled, ItemId, Level, LinkKind, NodeId, NodeKind, Op, OpError,
+    Part, Proposal, ProposalStatus, Source, TITLE_CHARS, Visibility,
 };
 
 /// The level of a new item when nobody chose one.
@@ -38,12 +38,30 @@ fn writes_directly(board: &Board, actor: &Actor, op: &Op) -> Result<bool, OpErro
         Op::AddNode { content, .. } => match content.kind {
             NodeKind::Note => agent,
             NodeKind::Symptom { .. } | NodeKind::OpenQuestion { .. } => !agent,
+            // It only points at a file, and says nothing itself.
+            NodeKind::Evidence {
+                content:
+                    EvidenceContent::Drawing {
+                        source: Source::File { .. },
+                        ..
+                    },
+                ..
+            } => !agent,
             _ => false,
         },
         Op::AddProblem { .. } | Op::WithdrawProposal { .. } => !agent,
         // Only to a question of its own.
         Op::AddLink { to, content, .. } if content.kind == LinkKind::Needs => {
             same_algorithm(actor, &node(to)?.added.by)
+        }
+        // Evidence of its own on a symptom of its own.
+        Op::AddLink {
+            from, to, content, ..
+        } if content.kind == LinkKind::About => {
+            let (from, to) = (node(from)?, node(to)?);
+            matches!(to.content.kind, NodeKind::Symptom { .. })
+                && same_algorithm(actor, &from.added.by)
+                && same_algorithm(actor, &to.added.by)
         }
         Op::SetFindings { id, .. } => {
             node(id)?;

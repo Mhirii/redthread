@@ -15,7 +15,7 @@ pub struct StoredEdges {
     pub same_files: bool,
 }
 
-/// The files of a run that were read and count, with their settings. The run is `$1`.
+/// The results and scripts of a run that were read and count, with their settings. The run is `$1`.
 macro_rules! files_of_run {
     () => {
         "(SELECT coalesce(jsonb_agg(jsonb_build_object('file', files.id,

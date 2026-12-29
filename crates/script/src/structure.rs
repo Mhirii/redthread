@@ -7,6 +7,7 @@ use redthread_ingest::jmx::{Element, Jmx, Property, Value};
 use sha2::{Digest, Sha256};
 
 use crate::Error;
+use crate::answers::Answers;
 use crate::assertions::{check, is_assertion, results};
 use crate::flow::{Flow, flow};
 use crate::load::{load, may_differ};
@@ -97,6 +98,15 @@ impl Script {
     /// `included` holds the files that Include Controllers name. A path in a script is never
     /// opened: only its file name counts.
     pub fn new(jmx: &Jmx, included: &[(String, Jmx)]) -> Result<Self, Error> {
+        Self::with_answers(jmx, included, &Answers::new())
+    }
+
+    /// `answers` fill in what the code of a script doesn't show.
+    pub fn with_answers(
+        jmx: &Jmx,
+        included: &[(String, Jmx)],
+        answers: &Answers,
+    ) -> Result<Self, Error> {
         let one_group_at_a_time = jmx
             .elements
             .iter()
@@ -104,6 +114,7 @@ impl Script {
         let mut builder = Builder {
             main: jmx,
             included,
+            answers,
             hashes: HashMap::new(),
             running: Vec::new(),
             visits: 0,
@@ -192,6 +203,7 @@ struct Place {
 struct Builder<'a> {
     main: &'a Jmx,
     included: &'a [(String, Jmx)],
+    answers: &'a Answers,
     /// Of the included files, by position.
     hashes: HashMap<usize, [u8; 32]>,
     /// The modules and files being followed, outermost first.
@@ -234,6 +246,7 @@ impl<'a> Builder<'a> {
             &self.nodes,
             &self.attached,
             &self.variables,
+            self.answers,
         )?;
         let Found {
             uses,

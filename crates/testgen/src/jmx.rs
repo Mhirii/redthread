@@ -356,6 +356,14 @@ fn extractor(xml: &mut Xml, extract: &Extract) -> io::Result<()> {
                 )
             })?;
         }
+        Extract::Hidden { script, .. } => {
+            let (tag, gui) = ("JSR223PostProcessor", "TestBeanGUI");
+            element(xml, tag, gui, "Keep the answer", true, |xml| {
+                string(xml, "scriptLanguage", "groovy")?;
+                string(xml, "cacheKey", "true")?;
+                string(xml, "script", script)
+            })?;
+        }
         Extract::Regex {
             variable,
             regex,

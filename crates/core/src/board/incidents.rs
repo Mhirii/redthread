@@ -68,6 +68,12 @@ pub struct IncidentWords {
     pub came_back: String,
     /// Why a card is suggested to go.
     pub is_gone: String,
+    /// What can go wrong with the load generator.
+    pub out_of_memory: String,
+    pub out_of_ports: String,
+    pub lost_remote: String,
+    /// The name of the lines of its log.
+    pub from_log: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -182,7 +188,7 @@ pub(super) fn shared(a: TimeWindow, b: TimeWindow) -> Option<i64> {
 }
 
 /// Whether undo took this card off the board, and not a person who didn't want it.
-fn went_with_an_undo(log: &[OpRecord], card: NodeId) -> bool {
+pub(super) fn went_with_an_undo(log: &[OpRecord], card: NodeId) -> bool {
     let removes = |part: &Part| matches!(part, Part::Node { id, was: Some(_) } if *id == card);
     let mut newest = log.iter().rev();
     newest

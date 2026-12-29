@@ -4,6 +4,7 @@ import type { RunFile } from "../src/generated/RunFile";
 import { useUploads } from "../src/state/uploads";
 import { GuessedForYou } from "../src/ui/GuessedForYou";
 import { List } from "../src/ui/List";
+import { LogBox } from "../src/ui/LogBox";
 import { RunFileRow } from "../src/ui/RunFileRow";
 import { ScriptState } from "../src/ui/ScriptState";
 
@@ -87,6 +88,57 @@ useUploads.setState({
     "stopped.jtl": { sent: 257_000_000, failure: "unreachable" },
   },
 });
+
+const AT = Date.UTC(2026, 2, 2, 14, 31, 7);
+const logged = (name: string, more: Partial<Extract<ReadOutcome, { kind: "log" }>>) =>
+  file(name, {
+    kind: "log",
+    outcome: {
+      kind: "log",
+      entries: 412,
+      problems: [],
+      messages: [],
+      others: 0,
+      zone_guessed: true,
+      first: AT - 1_800_000,
+      last: AT + 600_000,
+      ...more,
+    },
+  });
+const seen = { count: 1, first: AT, last: AT };
+
+/** A log with trouble, and one without. */
+export const Logs = () => (
+  <LogBox
+    files={[
+      logged("jmeter.log", {
+        problems: [
+          { problem: "out_of_memory", ...seen, count: 12, last: AT + 240_000, line: 1_204 },
+          { problem: "out_of_ports", ...seen, line: 1_310 },
+          { problem: "lost_remote", ...seen, line: 1_402 },
+        ],
+        messages: [
+          {
+            is_error: true,
+            text: "o.a.j.t.JMeterThread: Uncaught exception in thread Shop 1-12",
+            ...seen,
+            count: 12,
+            last: AT + 240_000,
+            line: 1_203,
+          },
+          {
+            is_error: false,
+            text: "o.a.j.p.h.s.HTTPHC4Impl: Took 31,204 ms for /checkout",
+            ...seen,
+            line: 1_099,
+          },
+        ],
+        others: 31,
+      }),
+      logged("jmeter-server.log", {}),
+    ]}
+  />
+);
 
 /** The files of a run in every state. */
 export const FileRows = () => (

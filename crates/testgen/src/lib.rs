@@ -36,6 +36,8 @@ pub enum Scenario {
     CleanRun,
     /// Login fails for some threads, and the requests using its token return 401.
     LoginCascade,
+    /// The login cascade, with a script that hides where the token is set.
+    HiddenLogin,
     /// Half of the requests for a product fail for 3 minutes.
     ErrorBurst,
     /// Every request fails for 2 minutes.
@@ -123,9 +125,12 @@ fn simulated(scenario: Scenario, seed: u64, twist: Twist) -> Result<Simulated, E
     let mut pool_full_from = None;
     let (faults, seed) = match scenario {
         Scenario::CleanRun => (vec![], seed),
-        Scenario::LoginCascade => {
+        Scenario::LoginCascade | Scenario::HiddenLogin => {
             let login = format!("{SHOPPERS} > T01_Login > POST /api/session");
             let fault = fails(login, Some(12), 10, 13, Status::ServerError, 100)?;
+            if scenario == Scenario::HiddenLogin {
+                script::hide_token(&mut groups);
+            }
             (vec![fault], seed)
         }
         Scenario::ErrorBurst => {
@@ -184,7 +189,10 @@ fn simulated(scenario: Scenario, seed: u64, twist: Twist) -> Result<Simulated, E
     };
     let expected = match scenario {
         Scenario::CleanRun => include_str!("../expected/clean-run.json"),
-        Scenario::LoginCascade => include_str!("../expected/login-cascade.json"),
+        // The truth is the same. Only the script says less.
+        Scenario::LoginCascade | Scenario::HiddenLogin => {
+            include_str!("../expected/login-cascade.json")
+        }
         Scenario::ErrorBurst => include_str!("../expected/error-burst.json"),
         Scenario::GeneralOutage => include_str!("../expected/general-outage.json"),
         Scenario::Regression => include_str!("../expected/regression.json"),

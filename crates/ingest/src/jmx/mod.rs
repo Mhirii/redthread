@@ -14,6 +14,7 @@ mod references;
 mod secrets;
 
 pub use references::end_of_reference;
+pub(crate) use secrets::clean_text;
 pub use secrets::{REMOVED, clean_label};
 
 /// A made-up file of tiny elements would take far more memory than its size.

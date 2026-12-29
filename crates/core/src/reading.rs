@@ -86,6 +86,7 @@ impl FromStr for ReadingState {
 pub enum ReadOutcome {
     Jtl(JtlReport),
     Jmx(JmxReport),
+    Log(LogReport),
     Metrics(MetricsReport),
     Refused(Refusal),
 }
@@ -121,6 +122,60 @@ pub struct JtlReport {
 pub struct JmxReport {
     /// All elements of the script, those inside others included.
     pub elements: u64,
+}
+
+/// What JMeter wrote about itself.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct LogReport {
+    /// What was written, with a time. One can have several lines.
+    pub entries: u64,
+    /// The first one that happened comes first.
+    pub problems: Vec<LoadProblem>,
+    /// The most frequent warnings and errors. Those that only differ in their numbers are one.
+    pub messages: Vec<LogMessage>,
+    /// How many more warnings and errors there are.
+    pub others: u64,
+    /// The times never have a timezone, and none was given, so they were read as UTC.
+    pub zone_guessed: bool,
+    pub first: Timestamp,
+    pub last: Timestamp,
+}
+
+/// Something that went wrong with the machine that made the load.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct LoadProblem {
+    #[serde(rename = "problem")]
+    pub kind: LoadProblemKind,
+    pub count: u64,
+    pub first: Timestamp,
+    pub last: Timestamp,
+    /// Where the first one is.
+    pub line: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum LoadProblemKind {
+    OutOfMemory,
+    /// No free network ports or open files are left.
+    OutOfPorts,
+    LostRemote,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct LogMessage {
+    /// An error, and not only a warning.
+    pub is_error: bool,
+    /// The first one, without credentials.
+    pub text: String,
+    pub count: u64,
+    pub first: Timestamp,
+    pub last: Timestamp,
+    pub line: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -210,6 +265,7 @@ pub enum Refusal {
     NotAJtl {
         line: u64,
     },
+    NotALog,
     MissingColumn {
         line: u64,
         column: String,
@@ -258,6 +314,7 @@ impl Refusal {
             Self::BrokenXml { .. } => "broken_xml",
             Self::NotAJmx { .. } => "not_a_jmx",
             Self::NotAJtl { .. } => "not_a_jtl",
+            Self::NotALog => "not_a_log",
             Self::MissingColumn { .. } => "missing_column",
             Self::UnknownTime { .. } => "unknown_time",
             Self::AmbiguousDate { .. } => "ambiguous_date",

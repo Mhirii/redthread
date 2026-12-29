@@ -13,7 +13,9 @@ use serde_json::{Value, json};
 use tracing::field::Empty;
 use tracing::{Instrument, Span};
 
-use crate::{Caller, board, queries, reconciling, reports, requests, results, setup, suggest};
+use crate::{
+    Caller, board, queries, reconciling, reports, requests, results, scripts, setup, suggest,
+};
 
 #[derive(Clone, Copy)]
 pub(crate) enum What {
@@ -30,6 +32,7 @@ pub(crate) enum What {
     Requests(requests::What),
     Queries(queries::What),
     Reports(reports::What),
+    Scripts(scripts::What),
 }
 
 /// What a tool wants to know.
@@ -125,7 +128,10 @@ const TOOLS: [Named; 7] = [
 fn all() -> impl Iterator<Item = &'static Named> {
     let more = suggest::TOOLS.iter().chain(setup::TOOLS);
     let more = more.chain(requests::TOOLS).chain(queries::TOOLS);
-    let more = more.chain(reconciling::TOOLS).chain(reports::TOOLS);
+    let more = more
+        .chain(reconciling::TOOLS)
+        .chain(reports::TOOLS)
+        .chain(scripts::TOOLS);
     TOOLS.iter().chain(more)
 }
 
@@ -357,6 +363,7 @@ async fn run(
         What::Setup(what) => setup::run(service, context, what, arguments, &caller.address).await,
         What::Requests(what) => requests::run(service, context, what, arguments).await,
         What::Queries(what) => queries::run(service, context, what, arguments).await,
+        What::Scripts(what) => scripts::run(service, context, what, arguments).await,
         What::Reports(what) => {
             let words = caller.report_words.as_deref();
             reports::run(service, context, what, arguments, words).await

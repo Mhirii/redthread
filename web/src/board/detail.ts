@@ -100,6 +100,8 @@ export type Detail = {
   effort: string;
   files: FileLook[];
   neighbours: Neighbour[];
+  /** What went wrong with the load generator while this did. */
+  atOnce: { id: string; name: string }[];
   /** When it went wrong, for the drawings over time. */
   moment: Timestamp | null;
 };
@@ -252,6 +254,27 @@ function neighboursOf(campaign: CampaignBoard, id: string): Neighbour[] {
   });
 }
 
+/** Only a problem of the load generator comes with evidence that an algorithm put there. */
+function isLoadProblem({ board }: CampaignBoard, id: string) {
+  return Object.values(board.links).some((link) => {
+    const file = link?.to === id ? board.nodes[link.from] : undefined;
+    return file?.content.kind.type === "evidence" && file.added.by.type === "algorithm";
+  });
+}
+
+function atOnceWith(campaign: CampaignBoard, id: string): Detail["atOnce"] {
+  const own = campaign.board.nodes[id]?.content.kind;
+  if (own?.type !== "symptom" || !own.time || isLoadProblem(campaign, id)) return [];
+  const { start, end } = own.time.window;
+  return Object.values(campaign.board.nodes).flatMap((node) => {
+    const kind = node?.content.kind;
+    if (kind?.type !== "symptom" || kind.run !== own.run || !kind.time) return [];
+    const { window } = kind.time;
+    if (window.start > end || window.end < start || !isLoadProblem(campaign, node.id)) return [];
+    return [{ id: node.id, name: node.content.title }];
+  });
+}
+
 /** When the first of these symptoms started. */
 function momentOf({ board }: CampaignBoard, cards: string[]): Timestamp | null {
   const starts = cards.flatMap((card) => {
@@ -385,6 +408,7 @@ export function detailOf(campaign: CampaignBoard, id: string): Detail | null {
     ...extrasOf(content),
     files,
     neighbours,
+    atOnce: atOnceWith(campaign, id),
     moment: momentOf(campaign, [id, ...neighbours.map(({ card }) => card)]),
   };
 }

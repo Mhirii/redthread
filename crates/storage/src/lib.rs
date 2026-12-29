@@ -39,7 +39,7 @@ pub use attempts::{AttemptId, AttemptLimits};
 pub use board::OpenBoard;
 pub use bytes::Bytes;
 pub use campaigns::{CampaignRow, RunFiles, RunRow};
-pub use corrections::Corrections;
+pub use corrections::{AnsweredScript, Corrections};
 pub use files::{AbandonedFile, FileRow, NewFile};
 pub use live::News;
 pub use objects::{ObjectError, ObjectWork, Objects};

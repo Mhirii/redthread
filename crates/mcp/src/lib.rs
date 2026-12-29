@@ -9,6 +9,7 @@ mod reconciling;
 mod reports;
 mod requests;
 mod results;
+mod scripts;
 mod setup;
 mod suggest;
 mod tools;

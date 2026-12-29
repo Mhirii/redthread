@@ -47,7 +47,7 @@ Look for what speaks **against** your idea too, and link it with `contradicts`. 
 
 ## 5. Put it on the board
 
-- No symptom yet? Call `reconcile`: Redthread makes the cards for its incidents itself. Never write a symptom that it already found.
+- No symptom yet? Call `reconcile`: Redthread makes the cards for its incidents itself. Never write a symptom that it already found. It also leaves a request to look at the board. That is this work, so claim it, and complete it at the end.
 - Suggest the cause with its evidence and links in **one** `propose_ops`. Unrelated ideas go into calls of their own.
 - `root_cause` only when you know where it starts and the results prove it. Otherwise a `hypothesis`, with `would_settle`.
 - At most three ideas for each problem, the likeliest first.

@@ -128,6 +128,9 @@ async fn fill(desk: &mut Desk, pool: &PgPool) -> Vec<String> {
          SELECT id, workspace_id, $2, gen_random_uuid(), created_by FROM runs WHERE id = $1",
         "INSERT INTO dependency_answers (run_id, workspace_id, dependency_id, holds, created_by)
          SELECT id, workspace_id, gen_random_uuid(), $2 <> '', created_by FROM runs WHERE id = $1",
+        "INSERT INTO script_answers (project_id, workspace_id, content_hash, reads, sets, created_by)
+         SELECT c.project_id, r.workspace_id, 'a1', '{}', ARRAY[$2], r.created_by
+         FROM runs r JOIN campaigns c ON c.id = r.campaign_id WHERE r.id = $1",
         "INSERT INTO phase_edges (run_id, workspace_id, moved, made_for, created_by)
          SELECT id, workspace_id, to_jsonb($2), '[]', created_by FROM runs WHERE id = $1",
         "INSERT INTO incident_cards

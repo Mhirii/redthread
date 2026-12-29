@@ -123,8 +123,9 @@ pub(crate) const TOOLS: &[Named] = &[
     named(
         "upload_file",
         What::UploadFile,
-        "Announces a file of a run, also packed as .gz or .zip: its JTL, its JMX, or a .csv with \
-         metrics such as CPU or connections over time. Gives a shell script that sends it. Save the script to a file and run it with sh, where the file is and \
+        "Announces a file of a run, also packed as .gz or .zip: its JTL, its JMX, its jmeter.log, \
+         or a .csv with metrics such as CPU or connections over time. Gives a shell script that \
+         sends it. Save the script to a file and run it with sh, where the file is and \
          the variable REDTHREAD_TOKEN holds your token. It needs curl. If it stops, run the same \
          script again: it sends only the parts that are missing. Don't call this tool again for \
          that, because it would announce a second file.",
@@ -239,8 +240,8 @@ fn explained(error: ServiceError) -> Failure {
              choose another name."
         }
         ServiceError::UnsupportedFile => {
-            "Only JTL and JMX files, and metrics as CSV, can be uploaded. The name must end in \
-             .jtl, .jmx or .csv, and .gz or .zip may follow."
+            "Only JTL and JMX files, a log of JMeter, and metrics as CSV, can be uploaded. The \
+             name must end in .jtl, .jmx, .log or .csv, and .gz or .zip may follow."
         }
         ServiceError::EmptyFile => "The file is empty.",
         ServiceError::FileTooBig => {
@@ -674,9 +675,12 @@ async fn get_job_status(
         );
     }
     for file in counting() {
-        if let Some(ReadOutcome::Jtl(report)) = &file.outcome
-            && report.zone_guessed
-        {
+        let is_guessed = match &file.outcome {
+            Some(ReadOutcome::Jtl(report)) => report.zone_guessed,
+            Some(ReadOutcome::Log(report)) => report.zone_guessed,
+            _ => false,
+        };
+        if is_guessed {
             notes.push(format!(
                 "File {}: its times have no timezone and were read as UTC. Set timezone with \
                  set_file_settings if that is wrong.",

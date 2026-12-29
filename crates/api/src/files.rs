@@ -35,6 +35,7 @@ const SILENCE: Duration = Duration::from_secs(60);
 pub(crate) enum RunFileKind {
     Jtl,
     Jmx,
+    Log,
     Metrics,
     Picture,
 }
@@ -108,6 +109,7 @@ impl From<redthread_service::File> for RunFile {
             kind: match found.kind {
                 FileKind::Jtl => RunFileKind::Jtl,
                 FileKind::Jmx => RunFileKind::Jmx,
+                FileKind::Log => RunFileKind::Log,
                 FileKind::Metrics => RunFileKind::Metrics,
                 FileKind::Picture => RunFileKind::Picture,
             },

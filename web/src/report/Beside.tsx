@@ -95,13 +95,13 @@ function News({ report, onUpdate }: { report: Report; onUpdate: () => void }) {
   );
   const [run] = newRuns;
   if (run !== undefined) {
-    const covered = String(board.runs - newRuns.length);
+    const covered = counted(words.covers, board.runs - newRuns.length);
     return (
       <Asked
         title={newRuns.length === 1 ? fill(words.newRun, { run }) : words.newRuns}
         button={button}
       >
-        {fill(words.covers, { covered, all: String(board.runs) })}
+        {fill(covered, { all: String(board.runs) })}
       </Asked>
     );
   }
