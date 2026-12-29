@@ -12,6 +12,9 @@ export const ANSWER_WAITS = 30_000;
 /** The same for what evidence shows. A query has 30 s, and then the server says so itself. */
 export const READING_WAITS = 45_000;
 
+/** How long someone rests from typing before the search starts. */
+export const SEARCH_WAITS = 300;
+
 /** How long something big loads before the loading screen shows. */
 export const LOADING_WAITS = 300;
 

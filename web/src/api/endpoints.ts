@@ -33,6 +33,8 @@ import type { RunAnalysis } from "../generated/RunAnalysis";
 import type { RunFile } from "../generated/RunFile";
 import type { RunWithFiles } from "../generated/RunWithFiles";
 import type { ScriptResults } from "../generated/script/ScriptResults";
+import type { SearchFor } from "../generated/SearchFor";
+import type { SearchResult } from "../generated/SearchResult";
 import type { Session } from "../generated/Session";
 import type { SlaFile } from "../generated/SlaFile";
 import type { Releases } from "../generated/analysis/Releases";
@@ -105,6 +107,11 @@ export function createApi(client: Client) {
       read<Project>(await client("POST", `/api/workspaces/${of(workspace)}/projects`, { name })),
     renameProject: async (id: string, name: string) =>
       read<Project>(await client("PUT", `/api/projects/${of(id)}`, { name } satisfies NewName)),
+    /** The words are in the body, so that no address or log has them. */
+    search: async (project: string, words: string) =>
+      read<SearchResult>(
+        await client("POST", `/api/projects/${of(project)}/search`, { words } satisfies SearchFor),
+      ),
     /** It disappears for everyone, and can be brought back for a while. */
     banish: (project: string) => client("PUT", `/api/projects/${of(project)}/banished`),
     bringBack: (project: string) => client("DELETE", `/api/projects/${of(project)}/banished`),

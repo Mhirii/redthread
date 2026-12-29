@@ -30,6 +30,7 @@ mod releases;
 mod reports;
 mod requests;
 mod script_gaps;
+mod searching;
 mod sessions;
 mod suggesting;
 mod talk;
@@ -69,6 +70,7 @@ pub use reports::{
 };
 pub use requests::{ClaimError, Outcome, Work};
 pub use script_gaps::ScriptAnswer;
+pub use searching::{Found, FoundCard, FoundFile};
 pub use sessions::Session;
 pub use suggesting::Refusal;
 pub use token::{ACCESS_LIFETIME, JwtKey, REFRESH_LIFETIME, ShortKey};

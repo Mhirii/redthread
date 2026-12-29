@@ -146,6 +146,7 @@ Built first, so no feature is written without it and patched later.
 - AI agents use tokens of their own, each made by one person. A token doesn't expire. It ends when that person revokes it, logs out everywhere else, or gets a new password.
 - **A request with an `Authorization` header counts as one with a token.** It never falls back to the cookie, and isn't asked for its `Origin`. It works only on routes marked for tokens in `routes.rs`: `GET /api/projects`, the two that send a part of a file and finish an upload, and `/mcp`, which takes nothing else. Every other route refuses it, except the public ones that only read.
 - `AuthContext` says whether a person or an agent is asking, and its `actor()` is the only place that builds one of the two. Sessions, passwords, tokens, corrections of the script, undo and renaming a project refuse a token in the service too, so no tool leads around it.
+- The words of a search are in the body of its request, never in an address, a log, a span or a metric.
 - A token for public things only makes its person a viewer, for every project and in every list.
 - **Sessions page:** each user sees everything logged in as them, browsers and the tokens of AI agents, and can revoke any of it.
   - Each entry shows a label ("Chrome on Windows", or the name of the token), when it was created and when it was last used. The current session is marked.

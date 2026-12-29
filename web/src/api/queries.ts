@@ -1,4 +1,9 @@
-import { queryOptions, skipToken, type UseQueryResult } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  queryOptions,
+  skipToken,
+  type UseQueryResult,
+} from "@tanstack/react-query";
 
 import { type Demo, fakeApi, fakeReport } from "./fake";
 import { ApiFailure } from "./client";
@@ -61,6 +66,14 @@ export const releasesQuery = (project: string) =>
   queryOptions({
     queryKey: ["projects", project, "releases"],
     queryFn: async () => api.releases(project),
+  });
+
+/** What was found before stays until the next answer is there. */
+export const searchQuery = (project: string, words: string) =>
+  queryOptions({
+    queryKey: ["search", project, words],
+    queryFn: async () => api.search(project, words),
+    placeholderData: keepPreviousData,
   });
 
 export const projectQuery = (id: string) =>

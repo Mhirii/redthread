@@ -100,19 +100,25 @@ pub(crate) struct RunFile {
     outcome: Option<ReadOutcome>,
 }
 
+impl From<FileKind> for RunFileKind {
+    fn from(kind: FileKind) -> Self {
+        match kind {
+            FileKind::Jtl => Self::Jtl,
+            FileKind::Jmx => Self::Jmx,
+            FileKind::Log => Self::Log,
+            FileKind::Metrics => Self::Metrics,
+            FileKind::Picture => Self::Picture,
+        }
+    }
+}
+
 impl From<redthread_service::File> for RunFile {
     fn from(found: redthread_service::File) -> Self {
         Self {
             id: found.id,
             run: found.run,
             name: found.name,
-            kind: match found.kind {
-                FileKind::Jtl => RunFileKind::Jtl,
-                FileKind::Jmx => RunFileKind::Jmx,
-                FileKind::Log => RunFileKind::Log,
-                FileKind::Metrics => RunFileKind::Metrics,
-                FileKind::Picture => RunFileKind::Picture,
-            },
+            kind: found.kind.into(),
             size: found.size,
             injector: found.injector,
             state: found

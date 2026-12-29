@@ -181,7 +181,8 @@ impl Hidden {
                 | "/api/projects/{id}/campaigns"
                 | "/api/projects/{id}/releases"
                 | "/api/projects/{id}/contents"
-                | "/api/projects/{id}/obliteration" => vec![&project],
+                | "/api/projects/{id}/obliteration"
+                | "/api/projects/{id}/search" => vec![&project],
                 "/api/campaigns/{id}"
                 | "/api/campaigns/{id}/sla"
                 | "/api/campaigns/{id}/sla/read"
@@ -241,7 +242,14 @@ impl Hidden {
                     } else {
                         path
                     };
-                    let answer = if method.as_str() == "GET" && path.ends_with("/report") {
+                    let answer = if path.ends_with("/search") {
+                        let mut all = String::new();
+                        for words in [TEAM, OWN, "pool", "idea", "jtl", SHOWN_RUN] {
+                            let body = json!({ "words": words });
+                            all += &client.send("POST", &path, Some(body)).await.body;
+                        }
+                        all
+                    } else if method.as_str() == "GET" && path.ends_with("/report") {
                         let mut all = String::new();
                         for version in ["internal", "client"] {
                             let path = format!("{path}?version={version}");
