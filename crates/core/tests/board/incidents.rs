@@ -383,10 +383,11 @@ fn forty_slow_requests_are_one_card_with_forty_names() {
 fn a_broken_limit_stands_beside_the_rate_without_explained_failures() {
     let limit = Limit::ErrorRate(Ratio::new(10_000).unwrap());
     let broken = sign(SESSION, Measure::Limit(limit), share(1), share(60));
-    let found = findings(vec![incident(
+    let mut found = findings(vec![incident(
         vec![fails(SESSION), broken],
         window(100, 200),
     )]);
+    found.incidents[0].consequences = [(SESSION, 7)].into();
     let mut desk = Desk::default();
     desk.click(ANA, &found).unwrap();
     let measured = held(desk.only()).measured;
@@ -395,6 +396,30 @@ fn a_broken_limit_stands_beside_the_rate_without_explained_failures() {
         (share(60), Some(share(1)), None)
     );
     assert_eq!(measured.without_consequences, Some(share(40)));
+}
+
+#[test]
+fn a_rate_over_another_window_is_not_one_without_explained_failures() {
+    let limit = Limit::ErrorRate(Ratio::new(10_000).unwrap());
+    // The error sign says 40%. The limit was measured over a longer or a shorter time.
+    for (worst, later) in [
+        (30, vec![]),
+        (60, vec![]),
+        (60, vec![(LOGIN, 7)]),
+        (30, vec![(SESSION, 7)]),
+    ] {
+        let broken = sign(SESSION, Measure::Limit(limit), share(1), share(worst));
+        let mut found = findings(vec![incident(
+            vec![fails(SESSION), broken],
+            window(100, 200),
+        )]);
+        found.incidents[0].consequences = later.into_iter().collect();
+        let mut desk = Desk::default();
+        desk.click(ANA, &found).unwrap();
+        let measured = held(desk.only()).measured;
+        assert_eq!(measured.value, share(worst));
+        assert_eq!(measured.without_consequences, None);
+    }
 }
 
 #[test]

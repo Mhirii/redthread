@@ -157,6 +157,26 @@ test("an incident has its number, its worst value, its time and what came after"
   expect(third).toMatchObject({ title: "Buyers > Export and 1 more are slow", tone: "symptom" });
 });
 
+const share = (ratio: number) => ({ type: "share" as const, ratio });
+
+test("a problem with a broken limit has the number of its card", () => {
+  const judged = judgedOf(wrongResult);
+  const [first] = judged.detected.incidents;
+  const [sign] = first?.signs ?? [];
+  if (!first || !sign) throw new Error("It has an incident");
+  const errors = { ...sign, measure: "errors" as const, normal: share(0), worst: share(688_000) };
+  const limit = { limit: { error_rate: 10_000 } };
+  const broken = { ...sign, measure: limit, normal: share(10_000), worst: share(608_000) };
+  const looks = (signs: (typeof first)["signs"]) => {
+    const incidents = [{ ...first, signal: "errors" as const, signs }];
+    const detected = { ...judged.detected, incidents };
+    return incidentsOf({ ...wrongResult, judged: { ...judged, detected } })[0];
+  };
+  expect(looks([errors, broken])).toMatchObject({ worst: "60.8%", measure: "errors, 1% allowed" });
+  const other = { ...broken, of: { element: "report" } };
+  expect(looks([errors, other])).toMatchObject({ worst: "68.8%", measure: "errors, usually 0%" });
+});
+
 test("the chart has six bars at most, and says how many more there are", () => {
   const { spans, more } = barsOf(wrongResult);
   expect(spans).toHaveLength(6);

@@ -455,7 +455,15 @@ impl<'a> Script<'a> {
     fn measured(&self, incident: &Incident, main: &Sign, words: &IncidentWords) -> Measured {
         let broken = broken_limit(incident, main);
         let shown = broken.unwrap_or(main);
-        let without = main.measure == Measure::Errors && main.worst != shown.worst;
+        // The windows of both can differ in length, so another number alone doesn't mean that some
+        // of it failed because of something else.
+        let has_later =
+            matches!(&main.of, SampleOf::Element(id) if incident.consequences.contains_key(id));
+        let is_less = matches!(
+            (main.worst, shown.worst),
+            (Amount::Share { ratio: less }, Amount::Share { ratio: all }) if less < all
+        );
+        let without = main.measure == Measure::Errors && has_later && is_less;
         let path = self.path(&main.of);
         let per_run = self.runs.iter().filter_map(|(run, elements)| {
             let mut figures = run.figures.iter();
