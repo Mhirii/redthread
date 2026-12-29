@@ -524,6 +524,7 @@
       "whole": "The whole test",
       "allowed": "{limit} allowed",
       "failures": "Failures in 10 s",
+      "failedActions": "Failed user actions in 10 s",
       "guessed": "Guessed from the script and the users. Drag an edge if it's off.",
       "moved": "You moved them.",
       "back": "Back to the guess",
