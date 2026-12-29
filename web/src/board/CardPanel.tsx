@@ -326,8 +326,23 @@ export function CardPanel({
     const decision = panel.current?.querySelector<HTMLElement>("[data-decision]");
     (decision ?? panel.current)?.focus({ preventScroll: true });
   };
+  const goToPart = (part: string) => {
+    const heading = panel.current?.querySelector<HTMLElement>(`[data-part="${part}"]`);
+    heading?.focus({ preventScroll: true });
+    // Only what scrolls in here. `scrollIntoView` would move the board along.
+    let list = heading?.parentElement ?? null;
+    while (list && list !== panel.current && getComputedStyle(list).overflowY !== "auto") {
+      list = list.parentElement;
+    }
+    if (heading && list) {
+      list.scrollTop += heading.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    }
+  };
   const onOpened = useEffectEvent(() => {
-    if (opened.byKey) focusFirst();
+    const { at } = opened;
+    // Once its tab is there.
+    if (at) requestAnimationFrame(() => goToPart(at));
+    else if (opened.byKey) focusFirst();
   });
   useEffect(() => {
     onOpened();
@@ -622,6 +637,7 @@ export function CardPanel({
                 <PanelEvidence
                   detail={detail}
                   shown={opened.file}
+                  whole={opened.at === "failed" ? opened.time : null}
                   onShow={showFile}
                   onOpen={onOpen}
                   onConnect={parts.change ? onConnect : null}

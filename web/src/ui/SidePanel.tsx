@@ -102,14 +102,16 @@ type PartProps = {
   title: string;
   /** Others beside it have the same title, so it isn't a place to go to. */
   repeats?: boolean | undefined;
+  /** Something else leads here, by this name. */
+  part?: string;
   children: ReactNode;
 };
 
-export function PanelPart({ title, repeats, children }: PartProps) {
+export function PanelPart({ title, repeats, part, children }: PartProps) {
   const id = useId();
   return (
     <section aria-labelledby={repeats ? undefined : id} className="mb-6">
-      <h3 id={id} className="mb-2 font-semibold">
+      <h3 id={id} data-part={part} tabIndex={part ? -1 : undefined} className="mb-2 font-semibold">
         {title}
       </h3>
       {children}

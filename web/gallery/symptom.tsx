@@ -139,6 +139,19 @@ const STATES = {
       null,
     ),
   },
+  many: {
+    name: "Two hundred failures",
+    campaign: finding(
+      "Login fails",
+      {
+        affected: ["POST /login"],
+        consequences: Array.from({ length: 200 }, (_, index) =>
+          failure(`POST /order/${index + 1}`, (index * 37) % 200, index),
+        ),
+      },
+      null,
+    ),
+  },
   long: {
     name: "Long names",
     campaign: finding(
@@ -155,7 +168,7 @@ const STATES = {
 type State = keyof typeof STATES;
 const OPTIONS = [
   { value: "client", name: "What the client reads" } as const,
-  ...(["cascade", "memory", "forty", "long"] as const).map((value) => ({
+  ...(["cascade", "memory", "forty", "many", "long"] as const).map((value) => ({
     value,
     name: STATES[value].name,
   })),
@@ -177,7 +190,7 @@ function Opened({ state }: { state: State }) {
     <CardPanel
       campaign={STATES[state].campaign}
       detail={detail}
-      opened={{ card: detail.id, tab: "evidence", file: null, byKey: false, time: 0 }}
+      opened={{ card: detail.id, tab: "evidence", file: null, at: null, byKey: false, time: 0 }}
       ai={ai}
       onOpen={nothing}
       onConnect={nothing}

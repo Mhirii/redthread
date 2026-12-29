@@ -1,5 +1,5 @@
 /* The files under a card, and what failed because of it, dealt out like a hand of cards. */
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { fill, LOCALE, text } from "../text/en";
 import { FAN } from "../theme/sizes";
@@ -7,6 +7,7 @@ import { FAN_WAITS } from "../theme/times";
 import type { Detail } from "./detail";
 import { EvidenceFile } from "./EvidenceFile";
 import { deal, type Hand } from "./deal";
+import { dealt, type Rest } from "./hands";
 import { cardElementId } from "./nodes";
 
 const words = text.board.fan;
@@ -46,12 +47,25 @@ function Failed({ name, count, skipped = 0 }: Detail["failed"][number]) {
   );
 }
 
+/** Stands for all that has no card of its own. */
+const More = ({ count }: { count: number }) => (
+  <>
+    <span className="block text-xl tabular-nums">
+      {fill(words.more, { count: number.format(count) })}
+    </span>
+    <span className="mt-1 block text-sm text-ink-muted">{words.showAll}</span>
+  </>
+);
+
+/** What a card leads to: its file, or the part of the opened card with the rest. */
+export type Picked = { file?: string; at?: Rest };
+
 type Props = {
   detail: Detail;
   /** The board, which the fan stays inside of. */
   bounds: () => DOMRect | undefined;
   byKey: boolean;
-  onPick: (file: string | null, byKey: boolean) => void;
+  onPick: (picked: Picked, byKey: boolean) => void;
   /** It is gone. */
   onClosed: () => void;
 };
@@ -62,8 +76,9 @@ export function Fan({ detail, bounds, byKey, onPick, onClosed }: Props) {
   const [leaving, setLeaving] = useState(false);
   const [picked, setPicked] = useState<number | null>(null);
   const cards = useRef<(HTMLButtonElement | null)[]>([]);
-  const { id, title, files, failed } = detail;
-  const count = files.length + failed.length;
+  const { id, title } = detail;
+  const { files, failed, rest } = dealt(detail);
+  const count = files.length + failed.length + (rest ? 1 : 0);
   const tallest = Math.max(FAN.short, ...failed.map(roomFor));
   const height = files.length > 0 ? Math.max(FAN.height, tallest) : tallest;
 
@@ -140,17 +155,18 @@ export function Fan({ detail, bounds, byKey, onPick, onClosed }: Props) {
     event.stopPropagation();
   };
 
-  const faces = [
+  const faces: { id: string; picked: Picked; face: ReactNode }[] = [
     ...files.map((file, index) => ({
       id: file.id,
-      file: file.id,
+      picked: { file: file.id },
       face: <EvidenceFile small file={file} number={index + 1} />,
     })),
     ...failed.map((action) => ({
       id: action.id,
-      file: null,
+      picked: {},
       face: <Failed {...action} />,
     })),
+    ...(rest ? [{ id: "rest", picked: { at: rest.at }, face: <More count={rest.count} /> }] : []),
   ];
   return (
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- the keys move through its cards
@@ -176,7 +192,8 @@ export function Fan({ detail, bounds, byKey, onPick, onClosed }: Props) {
         }}
       />
       {hand
-        ? faces.map(({ id: key, file, face }, index) => {
+        ? faces.map(({ id: key, picked: leads, face }, index) => {
+            const isShort = leads.file === undefined;
             const apart = up === null || up === index ? 0 : index - up;
             const aside = apart
               ? Math.sign(apart) * Math.max(0, FAN.aside - Math.abs(apart) * 9)
@@ -199,7 +216,7 @@ export function Fan({ detail, bounds, byKey, onPick, onClosed }: Props) {
                 onClick={(event) => {
                   setPicked(index);
                   setLeaving(true);
-                  onPick(file, event.detail === 0);
+                  onPick(leads, event.detail === 0);
                 }}
                 className="fan-card grid cursor-pointer rounded-m"
                 style={{
@@ -211,10 +228,10 @@ export function Fan({ detail, bounds, byKey, onPick, onClosed }: Props) {
                   left: hand.left,
                   top: hand.top,
                   width: FAN.width,
-                  ...(file === null ? { minHeight: FAN.short } : { height: FAN.height }),
+                  ...(isShort ? { minHeight: FAN.short } : { height: FAN.height }),
                 }}
               >
-                <div className={file === null ? "fan-face file-short" : "fan-face"}>{face}</div>
+                <div className={isShort ? "fan-face file-short" : "fan-face"}>{face}</div>
               </button>
             );
           })

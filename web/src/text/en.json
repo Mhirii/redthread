@@ -2268,7 +2268,9 @@
       "failed": "Failed after another failure",
       "failure": "{count} failed",
       "skipped": "{count} never ran",
-      "because": "Never ran after a failure"
+      "because": "Never ran after a failure",
+      "more": "+ {count} more",
+      "showAll": "Show all of them"
     },
     "moved": {
       "card": "Moved",

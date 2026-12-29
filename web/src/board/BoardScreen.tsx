@@ -1155,9 +1155,9 @@ export function BoardScreen({
           detail={fanned}
           bounds={() => frame.current?.getBoundingClientRect()}
           byKey={fan.byKey}
-          onPick={(file, byKey) => {
-            open(fanned.id, { byKey, ...(file ? { file } : {}) });
-            if (!byKey) focusBoard();
+          onPick={(picked, byKey) => {
+            open(fanned.id, { byKey, ...picked });
+            if (!byKey && !picked.at) focusBoard();
           }}
           onClosed={() => {
             const { activeElement } = document;

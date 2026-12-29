@@ -17,6 +17,7 @@ import { useBackend } from "./backend";
 import { Clock } from "./Clock";
 import type { Detail, ErrorLook, FileLook, Neighbour } from "./detail";
 import { EvidenceFile, FileSide } from "./EvidenceFile";
+import { MOST_CARDS, worstFirst } from "./hands";
 import { useNumeral } from "./numeral";
 
 const words = text.board.panel;
@@ -117,7 +118,7 @@ function Files({ files, shown, onShow, edit }: FilesProps) {
   const large = files[at];
   if (!large) return null;
   return (
-    <PanelPart title={filesLine(files)}>
+    <PanelPart part="files" title={filesLine(files)}>
       <div className="file px-3 py-2">
         <EvidenceFile key={large.id} file={large} number={at + 1} />
       </div>
@@ -198,8 +199,8 @@ export const Without = ({ children }: { children: string }) => (
 );
 
 /** Of a long list, the first few until someone asks for all. */
-function useFew<Row>(rows: readonly Row[], short: boolean) {
-  const [all, setAll] = useState(false);
+function useFew<Row>(rows: readonly Row[], short: boolean, whole = false) {
+  const [all, setAll] = useState(whole);
   const isLong = short && rows.length > ROWS_FIRST;
   return {
     few: isLong && !all ? rows.slice(0, ROWS_FIRST) : rows,
@@ -226,6 +227,9 @@ type Look = {
   short?: boolean | undefined;
 };
 
+/** Which opening of the card led to its failures. Then all of them show. */
+type Whole = { whole?: number | null | undefined };
+
 function Affected({ names, several, short = false }: Look & { names: readonly string[] }) {
   const { few, more } = useFew(names, short);
   return (
@@ -243,11 +247,12 @@ function Affected({ names, several, short = false }: Look & { names: readonly st
   );
 }
 
-function Failed({ failed, several, short = false }: Look & Pick<Detail, "failed">) {
-  const { few, more } = useFew(failed, short);
+function Failed({ failed, several, short = false, whole }: Look & Whole & Pick<Detail, "failed">) {
+  const isLong = short && failed.length > MOST_CARDS;
+  const { few, more } = useFew(isLong ? worstFirst(failed) : failed, short, Boolean(whole));
   const skips = failed.some(({ skipped }) => skipped);
   return (
-    <PanelPart title={words.failed} repeats={several}>
+    <PanelPart part="failed" title={words.failed} repeats={several}>
       <Table
         label={words.failed}
         columns={[words.action, words.failures, ...(skips ? [words.skipped] : [])]}
@@ -315,7 +320,7 @@ function Phases({ phases, several }: Pick<Detail, "phases"> & Pick<Look, "severa
 }
 
 /** What belongs to the card itself, and is shown to the client with it. */
-export function Facts({ detail, several, short }: Look & { detail: Detail }) {
+export function Facts({ detail, several, short, whole }: Look & Whole & { detail: Detail }) {
   const { kind, answer, bars, failed, affected, phases, values, effort } = detail;
   const { codes, cutOff } = detail;
   return (
@@ -342,7 +347,9 @@ export function Facts({ detail, several, short }: Look & { detail: Detail }) {
       {codes.later.length > 0 ? (
         <Errors title={words.codes.later} errors={codes.later} later several={several} />
       ) : null}
-      {failed.length > 0 ? <Failed failed={failed} several={several} short={short} /> : null}
+      {failed.length > 0 ? (
+        <Failed key={whole} failed={failed} several={several} short={short} whole={whole} />
+      ) : null}
       {values.length > 0 ? (
         <Values
           several={several}
@@ -358,6 +365,8 @@ export function Facts({ detail, several, short }: Look & { detail: Detail }) {
 type Props = {
   detail: Detail;
   shown: string | null;
+  /** Which opening led to all that failed. */
+  whole: number | null;
   onShow: (file: string) => void;
   onOpen: (card: string) => void;
   /** These three are null on a board that can't be changed that way. */
@@ -389,7 +398,15 @@ export function AddCurve({ curves, onCurve }: Pick<Props, "curves" | "onCurve">)
   );
 }
 
-export function PanelEvidence({ detail, shown, onShow, onOpen, onConnect, ...props }: Props) {
+export function PanelEvidence({
+  detail,
+  shown,
+  whole,
+  onShow,
+  onOpen,
+  onConnect,
+  ...props
+}: Props) {
   const { onFiles, edit, curves, onCurve } = props;
   const { parts } = useBackend();
   const { why, bars, failed, affected, phases, values, files, neighbours } = detail;
@@ -417,6 +434,7 @@ export function PanelEvidence({ detail, shown, onShow, onOpen, onConnect, ...pro
       {/* A question that can be answered shows it above. */}
       <Facts
         short
+        whole={whole}
         detail={parts.change && kind === "open_question" ? { ...detail, answer: "" } : detail}
       />
       {files.length > 0 ? <Files files={files} shown={shown} onShow={onShow} edit={edit} /> : null}
