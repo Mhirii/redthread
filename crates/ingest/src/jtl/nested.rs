@@ -170,6 +170,16 @@ pub(super) fn millis(text: &str) -> Option<SignedDuration> {
     ))
 }
 
+/// Of a column that isn't needed. JMeter works these times out from two clocks, so they can come out
+/// a little below 0, and the sample is still good.
+#[inline]
+pub(super) fn millis_or_none(text: &str) -> Option<SignedDuration> {
+    match text.strip_prefix('-') {
+        Some(below) => millis(below).map(|_| SignedDuration::ZERO),
+        None => millis(text),
+    }
+}
+
 /// What has been counted so far.
 #[derive(Default)]
 pub(crate) struct Tally {
