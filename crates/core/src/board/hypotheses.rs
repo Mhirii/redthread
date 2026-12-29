@@ -1,16 +1,18 @@
 //! What the failures of an incident say about their cause. Each rule can suggest one hypothesis,
 //! and a person decides.
 
+use std::cmp::Reverse;
 use std::collections::BTreeSet;
 
+use super::from_clues::{from_clue, overlap};
 use super::full::full_metrics;
-use super::incidents::{Script, Trouble, main_sign};
+use super::incidents::{NAME_IN_TITLE, Script, Trouble, main_sign, shorten};
 use super::{
     Board, Confidence, Filled, Findings, HypothesisStatus, IncidentCard, IncidentWords, Level,
     LinkContent, LinkId, LinkKind, NodeContent, NodeId, NodeKind, Op, Proposal, ProposalId,
     ProposalStatus, RunId, Seq, is_stale,
 };
-use crate::{FailureCode, Incident, Millis, Signal, UserId};
+use crate::{FailureCode, Incident, Millis, Signal, TimeWindow, UserId};
 
 /// Codes that JMeter makes up itself start with this, and end with the name of an exception.
 const NOT_HTTP: &str = "Non HTTP response code: ";
@@ -37,6 +39,21 @@ pub struct FullWords {
     pub settles: String,
 }
 
+/// The sentences about what stands out in a run.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ClueWords {
+    /// `seen` with `{count}`, `{users}` and `{most}`.
+    pub limit: GuessWords,
+    /// `seen` with `{share}`, `{all}` and `{name}`.
+    pub generator: GuessWords,
+    /// Results without the name of a load generator, with `{number}`.
+    pub file: String,
+    /// `seen` with `{times}` and `{seconds}`.
+    pub job: GuessWords,
+    /// `seen` with `{name}`, `{from}` and `{to}`.
+    pub fills: GuessWords,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HypothesisWords {
     /// Something gives up after a fixed time.
@@ -48,6 +65,7 @@ pub struct HypothesisWords {
     pub gateway: GuessWords,
     pub overloaded: GuessWords,
     pub full: FullWords,
+    pub clues: ClueWords,
 }
 
 /// A possible cause of one symptom.
@@ -70,11 +88,16 @@ pub fn hypotheses_for(
 ) -> Vec<Op> {
     let script = Script::of(findings);
     let mut ops = Vec::new();
+    let mut symptoms = Vec::new();
     for incident in &findings.incidents {
         let card = main_sign(incident)
             .map(|main| script.card(incident, main))
             .and_then(|card| card.made_before(board, known, &[]));
         let Some(card) = card else { continue };
+        // A removed one, or one this person can't see, would take a clue away from the others.
+        if board.node_for(Some(user), card).is_ok() {
+            symptoms.push((incident.window, card));
+        }
         let mut guesses = Vec::from_iter(from_failures(&script, incident, &words.hypotheses));
         if matches!(
             incident.signal,
@@ -98,7 +121,48 @@ pub fn hypotheses_for(
             ops.extend(new);
         }
     }
+    for clue in &findings.beside.clues {
+        let Some(guess) = from_clue(&script, clue, &words.hypotheses.clues) else {
+            continue;
+        };
+        let Some(card) = clue.window.and_then(|window| longest(&symptoms, window)) else {
+            continue;
+        };
+        // Two load generators can both be slow at the time of the same symptom.
+        if ops.iter().any(|op| suggests(op, card, &guess.title)) {
+            continue;
+        }
+        // After a new analysis, another symptom can be the one that it overlaps most.
+        let mut others = symptoms.iter().filter(|(_, other)| *other != card);
+        if others.any(|(_, other)| was_suggested(board, *other, &guess.title)) {
+            continue;
+        }
+        let new = suggestion(
+            board,
+            user,
+            (findings.run, card),
+            guess,
+            &mut new_id,
+            ops.len(),
+        );
+        ops.extend(new);
+    }
     ops
+}
+
+/// The card of the incident that is at this time for longest. Of several, the shortest one, which
+/// is about this time and not about the whole test, and then the first.
+fn longest(symptoms: &[(TimeWindow, NodeId)], window: TimeWindow) -> Option<NodeId> {
+    let at_once = symptoms.iter().rev();
+    let at_once = at_once.filter_map(|(it, card)| {
+        let length = it.end().as_millis() - it.start().as_millis();
+        Some(((overlap(*it, window)?, Reverse(length)), *card))
+    });
+    at_once.max_by_key(|(fit, _)| *fit).map(|(_, card)| card)
+}
+
+fn suggests(op: &Op, card: NodeId, title: &str) -> bool {
+    matches!(op, Op::Propose { ops, .. } if is_cause(ops, card, title))
 }
 
 /// The first rule that fits. What failed because of something else doesn't count.
@@ -120,7 +184,8 @@ fn from_failures(
     if let Some(timeout) = incident.timeouts.first() {
         let words = &words.gives_up;
         let seen = words.seen.replace("{seconds}", &seconds(timeout.after));
-        let seen = seen.replace("{name}", script.name(&timeout.of));
+        let name = shorten(script.name(&timeout.of), NAME_IN_TITLE);
+        let seen = seen.replace("{name}", &name);
         return Some(guess(words, seen, Confidence::High));
     }
     let first = incident.codes.iter().filter(|it| !it.is_consequence);
@@ -167,7 +232,7 @@ fn short(code: &str) -> &str {
 }
 
 /// Such as 30 or 2.5. They are never exactly the time that was set.
-fn seconds(time: Millis) -> String {
+pub(super) fn seconds(time: Millis) -> String {
     let tenths = (time.0 + 50) / 100;
     match tenths % 10 {
         0 => (tenths / 10).to_string(),
@@ -189,16 +254,12 @@ pub(super) fn suggestion(
     let Ok(symptom) = board.node_for(Some(user), card) else {
         return Vec::new();
     };
-    let same = board
-        .proposals
-        .values()
-        .filter(|it| it.status != ProposalStatus::Withdrawn && is_about(it, card, &guess.title));
-    let is_off = |it: &Proposal| it.status == ProposalStatus::Pending && is_stale(board, it);
     if !matches!(symptom.content.kind, NodeKind::Symptom { .. })
-        || same.clone().any(|it| !is_off(it))
+        || was_suggested(board, card, &guess.title)
     {
         return Vec::new();
     }
+    let same = suggested(board, card, &guess.title);
     let mut ops: Vec<Op> = same.map(|it| Op::WithdrawProposal { id: it.id }).collect();
     let id = NodeId(new_id());
     let node = Op::AddNode {
@@ -245,9 +306,29 @@ pub(super) fn suggestion(
     ops
 }
 
+/// Every suggestion of this cause for the card that wasn't taken back.
+fn suggested<'a>(
+    board: &'a Board,
+    card: NodeId,
+    title: &'a str,
+) -> impl Iterator<Item = &'a Proposal> {
+    let all = board.proposals.values();
+    all.filter(move |it| it.status != ProposalStatus::Withdrawn && is_about(it, card, title))
+}
+
+/// Whether one of them still counts. One that waits and went stale doesn't.
+fn was_suggested(board: &Board, card: NodeId, title: &str) -> bool {
+    suggested(board, card, title)
+        .any(|it| it.status != ProposalStatus::Pending || !is_stale(board, it))
+}
+
 /// Whether it suggests a cause with this title for the card.
 fn is_about(proposal: &Proposal, card: NodeId, wanted: &str) -> bool {
-    match proposal.ops.as_slice() {
+    is_cause(&proposal.ops, card, wanted)
+}
+
+fn is_cause(ops: &[Op], card: NodeId, wanted: &str) -> bool {
+    match ops {
         [
             Op::AddNode { content: node, .. },
             Op::AddLink { to, content, .. },

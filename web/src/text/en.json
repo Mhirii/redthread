@@ -2388,6 +2388,27 @@
         "seen": "{count} of the {all} failures that came first ended with {code}, service unavailable.",
         "settles": "Did it restart, or refuse because it was full?"
       },
+      "limit": {
+        "title": "Something is full: a pool, the CPU or the load generator",
+        "seen": "From {users} to {most} users the run stayed at about {count} requests per second, and each one only waited longer.",
+        "settles": "Check the CPU of the load generator, or repeat with a second one. Does it stop at the same number?"
+      },
+      "generator": {
+        "title": "The load generator is slow, not the application",
+        "seen": "{share}% of the slow or failed ones came from {name}, but only {all}% of all.",
+        "file": "results file {number}",
+        "settles": "Does it run the same scenario, from the same network, as the others?"
+      },
+      "job": {
+        "title": "A scheduled job slows it down",
+        "seen": "Many requests were slow at once, {times} times, about every {seconds} s.",
+        "settles": "Does a job, a cleanup or a backup run at these times? Does the script send in waves?"
+      },
+      "fills": {
+        "title": "Something fills up during the test",
+        "seen": "{name} rose steadily from {from} ms to {to} ms, with the same number of users.",
+        "settles": "The test may fill the database itself. Does it start slow again after a restart, or with the same data?"
+      },
       "full": {
         "title": "{name} may be full",
         "before": "{name} reached {value}, its highest value, {seconds} s before this began, and stayed there.",

@@ -100,10 +100,12 @@ const NOTICED: AnalysisResult = {
   clues: [
     {
       seen: { type: "hidden_limit", throughput: 9_620, users: 800, most_users: 1_500 },
+      window: null,
       confidence: "medium",
     },
     {
       seen: { type: "rhythm", shortest: 110_000, longest: 130_000, times: 9, first: run.start },
+      window: null,
       confidence: "medium",
     },
     {
@@ -115,6 +117,7 @@ const NOTICED: AnalysisResult = {
         window: stressResult.phases[0]?.phase.window ?? { start: 0, end: 0 },
         others: 3,
       },
+      window: null,
       confidence: "low",
     },
     ...[
@@ -132,6 +135,7 @@ const NOTICED: AnalysisResult = {
         among_them: 940_000,
         among_all: 480_000,
       },
+      window: null,
       confidence:
         by.type === "users" || by.type === "recorded" ? ("medium" as const) : ("high" as const),
     })),

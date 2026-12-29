@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::Confidence;
 use super::hypotheses::{FullWords, Guess};
 use super::incidents::{NAME_IN_TITLE, shorten};
-use crate::{Incident, TimeWindow, Timestamp};
+use crate::{Clue, Incident, TimeWindow, Timestamp};
 
 const MINUTE: i64 = 60_000;
 /// It is looked at from so long before an incident to its end.
@@ -39,6 +39,9 @@ pub struct Beside {
     pub metrics: Vec<Metric>,
     /// How many users there were.
     pub users: Vec<(Timestamp, u64)>,
+    /// What stands out in them.
+    #[serde(default)]
+    pub clues: Vec<Clue>,
 }
 
 struct Full<'a> {

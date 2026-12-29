@@ -200,6 +200,7 @@ fn slow_beside(metrics: &[(&str, Vec<(Timestamp, f64)>)], users: impl Fn(i64) ->
         users: (0..=20)
             .map(|minute| (Timestamp::from_millis(minute * 60_000), users(minute)))
             .collect(),
+        clues: Vec::new(),
     };
     found
 }
@@ -267,4 +268,192 @@ fn other_metrics_say_nothing() {
     let more_users = |minute| if minute >= 9 { 50 } else { 20 };
     let full = [("connections", fills_at(560))];
     assert_eq!(only(&slow_beside(&full, more_users)), None);
+}
+
+fn clue(seen: Seen, from: i64, to: i64) -> Clue {
+    Clue {
+        seen,
+        window: Some(window(from, to)),
+        confidence: Confidence::High,
+    }
+}
+
+/// The login fails from minute 10 to 20, and its page is slow from minute 30 to 32.
+fn failed_with(clues: Vec<Clue>) -> Findings {
+    let mut found = findings(vec![
+        incident(vec![fails(SESSION)], window(600_000, 1_200_000)),
+        incident(vec![slow(ME)], window(1_800_000, 1_920_000)),
+    ]);
+    found.beside.clues = clues;
+    found
+}
+
+fn from_generator(name: &str) -> Seen {
+    Seen::Shared {
+        by: SharedBy::LoadGenerator {
+            name: name.to_owned(),
+        },
+        of: SampleOf::Element(SESSION),
+        window: window(0, 1),
+        failed: true,
+        among_them: Ratio::new(940_000).unwrap(),
+        among_all: Ratio::new(480_000).unwrap(),
+    }
+}
+
+/// Its title, what was seen, and how sure it is.
+type Wanted = Option<(String, String, Confidence)>;
+
+fn each_clue() -> [(Seen, Wanted); 7] {
+    let shared = |by| match from_generator("") {
+        Seen::Shared {
+            of,
+            window,
+            failed,
+            among_them,
+            among_all,
+            ..
+        } => Seen::Shared {
+            by,
+            of,
+            window,
+            failed,
+            among_them,
+            among_all,
+        },
+        other => other,
+    };
+    [
+        (
+            Seen::HiddenLimit {
+                throughput: 9_620,
+                users: 40,
+                most_users: 60,
+            },
+            says("Something is full", "40 to 60 users: 9.6", Confidence::Low),
+        ),
+        (
+            from_generator("load-a"),
+            says(
+                "Load generator",
+                "94% from load-a, 48% of all",
+                Confidence::Medium,
+            ),
+        ),
+        (
+            shared(SharedBy::File { number: 2 }),
+            says(
+                "Load generator",
+                "94% from file 2, 48% of all",
+                Confidence::Medium,
+            ),
+        ),
+        (
+            shared(SharedBy::Recorded {
+                column: "pod".to_owned(),
+                value: "shop-3".to_owned(),
+            }),
+            None,
+        ),
+        (
+            shared(SharedBy::Users {
+                names: vec!["Shoppers 1-1".to_owned()],
+            }),
+            None,
+        ),
+        (
+            Seen::Rhythm {
+                shortest: Millis(110_000),
+                longest: Millis(130_000),
+                times: 9,
+                first: Timestamp::from_millis(0),
+            },
+            says("A job", "9 times, every 120 s", Confidence::Medium),
+        ),
+        (
+            Seen::Drift {
+                of: SampleOf::Element(SESSION),
+                from: Millis(210),
+                to: Millis(270),
+                window: window(0, 1),
+                others: 3,
+            },
+            says("Fills up", "POST /api/session: 210 to 270", Confidence::Low),
+        ),
+    ]
+}
+
+#[test]
+fn each_clue_at_the_time_of_a_symptom_gives_its_hypothesis() {
+    for (seen, wanted) in each_clue() {
+        let found = failed_with(vec![clue(seen.clone(), 0, 1_800_000)]);
+        assert_eq!(only(&found), wanted, "{seen:?}");
+    }
+}
+
+#[test]
+fn a_clue_is_linked_to_the_symptom_that_it_overlaps_most() {
+    for (from, to, wanted) in [
+        (0, 1_810_000, Signal::Errors),
+        (1_190_000, 2_000_000, Signal::Latency),
+    ] {
+        let found = failed_with(vec![clue(from_generator("load-a"), from, to)]);
+        let (campaign, ops) = suggested(&found);
+        let [Op::Propose { ops, .. }] = &ops[..] else {
+            panic!("not one suggestion: {ops:?}");
+        };
+        let Op::AddLink { to, .. } = &ops[1] else {
+            panic!("no link: {ops:?}");
+        };
+        let title = &campaign.board.nodes()[to].content.title;
+        let is_errors = title.contains("fails");
+        assert_eq!(is_errors, wanted == Signal::Errors, "{title}");
+    }
+}
+
+#[test]
+fn a_clue_without_a_symptom_at_its_time_stays_in_its_box() {
+    for (seen, _) in each_clue() {
+        let before = clue(seen.clone(), 0, 600_000);
+        let unknown = Clue {
+            window: None,
+            ..before.clone()
+        };
+        for clue in [before, unknown] {
+            assert_eq!(only(&failed_with(vec![clue])), None, "{seen:?}");
+        }
+    }
+}
+
+#[test]
+fn a_rule_and_a_clue_both_suggest_and_none_of_them_twice() {
+    let mut found = failed(&[("504", 10, false)]);
+    let all = found.incidents[0].window;
+    let of = |name| Clue {
+        seen: from_generator(name),
+        window: Some(all),
+        confidence: Confidence::High,
+    };
+    found.beside.clues = vec![of("load-a"), of("load-b")];
+    let (campaign, ops) = suggested(&found);
+    assert_eq!(ops.len(), 2);
+    assert_eq!(campaign.board.proposals().len(), 2);
+}
+
+#[test]
+fn of_two_symptoms_all_the_time_a_clue_is_about_the_shorter_one() {
+    let mut found = findings(vec![
+        incident(vec![fails(SESSION)], window(0, 1_800_000)),
+        incident(vec![slow(ME)], window(600_000, 900_000)),
+    ]);
+    found.beside.clues = vec![clue(from_generator("load-a"), 600_000, 900_000)];
+    let (campaign, ops) = suggested(&found);
+    let [Op::Propose { ops, .. }] = &ops[..] else {
+        panic!("not one suggestion: {ops:?}");
+    };
+    let Op::AddLink { to, .. } = &ops[1] else {
+        panic!("no link: {ops:?}");
+    };
+    let title = &campaign.board.nodes()[to].content.title;
+    assert!(title.contains("slow"), "{title}");
 }

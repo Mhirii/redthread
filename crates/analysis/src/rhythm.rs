@@ -1,6 +1,6 @@
 //! Requests that are slow again and again, with the same time between. A scheduled job does that.
 
-use redthread_core::{Clue, Confidence, Millis, Percentile, Seen, Timestamp};
+use redthread_core::{Clue, Confidence, Millis, Percentile, Seen, TimeWindow, Timestamp};
 
 use crate::limits::{
     SPIKE_GAP, SPIKE_LONGEST, SPIKE_OFF, SPIKE_SAMPLES, SPIKE_SHARE, SPIKE_SLOWER, SPIKE_TIMES,
@@ -103,7 +103,11 @@ impl Rhythm {
         }
         let millis = |buckets: usize| Millis(buckets as u64 * BUCKET as u64);
         let first = self.start.as_millis() + spikes[0].0 as i64 * BUCKET;
+        let (last, length) = spikes[spikes.len() - 1];
+        let end = self.start.as_millis() + (last + length) as i64 * BUCKET;
         Some(Clue {
+            window: TimeWindow::new(Timestamp::from_millis(first), Timestamp::from_millis(end))
+                .ok(),
             seen: Seen::Rhythm {
                 shortest: millis(shortest),
                 longest: millis(longest),

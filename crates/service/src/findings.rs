@@ -76,6 +76,7 @@ impl Service {
                 let beside = Beside {
                     metrics,
                     users: users.collect(),
+                    clues: result.clues,
                 };
                 results.judged.push(JudgedRun {
                     run: stored.run,

@@ -260,6 +260,15 @@ Everything they want to change is a suggestion, except this:
 
 Besides, a metric of the run that reached its highest value at most 5 minutes before an incident about slowness or errors, with as many users, and stayed there, gives "{metric} may be full". It is medium sure, or low when both began at the same time. An incident gets two of them at most.
 
+What stands out in a run ([Worth a look](pipeline.md)) gives one too, when a symptom of the run is at its time. It is linked to the one that overlaps it most. Without one, it stays on the run page.
+
+| Seen | Hypothesis | Sure |
+|---|---|---|
+| Hidden limit | Something is full: a pool, the CPU or the load generator | Low |
+| Most of the slow or failed ones came from one load generator or file | The load generator is slow, not the application | Medium |
+| Regular spikes | A scheduled job slows it down | Medium |
+| Slow drift | Something fills up during the test | Low |
+
 The card says what was seen, and what would settle it. A rule is quiet when the same suggestion for this card waits, was accepted or was denied. One that waits and went stale is taken back, and a new one takes its place. It is found by its title, so titles hold no numbers.
 
 ## Time

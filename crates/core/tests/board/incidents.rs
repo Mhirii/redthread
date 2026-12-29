@@ -47,6 +47,13 @@ pub fn words() -> IncidentWords {
                 at_once: "{name} at {value}, at the same time".to_owned(),
                 settles: "How to know".to_owned(),
             },
+            clues: ClueWords {
+                limit: guess("Something is full", "{users} to {most} users: {count}"),
+                generator: guess("Load generator", "{share}% from {name}, {all}% of all"),
+                file: "file {number}".to_owned(),
+                job: guess("A job", "{times} times, every {seconds} s"),
+                fills: guess("Fills up", "{name}: {from} to {to}"),
+            },
         },
     }
 }

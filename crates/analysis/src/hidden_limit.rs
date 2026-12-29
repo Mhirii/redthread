@@ -98,7 +98,27 @@ impl Run {
         if loads.len() < 2 {
             loads = self.ramp_up(phases, left_out).await?;
         }
-        Ok(hidden_limit(loads))
+        let Some(mut clue) = hidden_limit(loads) else {
+            return Ok(None);
+        };
+        if let Seen::HiddenLimit { users, .. } = clue.seen {
+            clue.window = self.time_with(users, phases).await?;
+        }
+        Ok(Some(clue))
+    }
+
+    /// From the first time that there are so many users to the end of the load.
+    async fn time_with(
+        &self,
+        users: u64,
+        phases: &[MeasuredPhase],
+    ) -> Result<Option<TimeWindow>, Error> {
+        let phases = phases.iter().map(|one| one.phase);
+        let going = phases.take_while(|one| one.kind != PhaseKind::RampDown);
+        let threads = self.threads(None).await?;
+        let from = threads.iter().find(|(_, now)| **now >= users);
+        let window = from.zip(going.last());
+        Ok(window.and_then(|((from, _), last)| TimeWindow::new(*from, last.window.end()).ok()))
     }
 
     /// The part of the ramp-up with most of the users, and the first one of the same length with
@@ -184,6 +204,8 @@ fn hidden_limit(mut loads: Vec<Load>) -> Option<Clue> {
         .iter()
         .find(|one| one.throughput() * FULL_THROUGHPUT >= highest && one.is_full_with(most))?;
     Some(Clue {
+        // Whoever asks knows it.
+        window: None,
         seen: Seen::HiddenLimit {
             throughput: (highest * 1_000_000.0).round() as u64,
             users: full.users,

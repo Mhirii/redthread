@@ -205,9 +205,9 @@ It never hides a difference or changes a verdict, because it is only a lower bou
 
 "What would settle it" is what speaks against the clue. **Out:** joining a clue with a metric, rules for pods and users, answers by an AI. An AI already sees the suggestions on the board. **Files:** `crates/core/src/board/` (`hypotheses.rs`, `incidents.rs`), `crates/service/src/findings.rs`, `en.json`. **Scenario:** those of 1, 5, 7 and 9.
 
-- [ ] Each clue with a symptom at its time gives its hypothesis, linked to that symptom (`crates/core/tests/board/hypotheses.rs`).
-- [ ] The same clue without a symptom at its time gives none (same place).
-- [ ] An incident with a rule of part 2 and a clue gets both, and none of them twice (same place).
+- [x] Each clue with a symptom at its time gives its hypothesis, linked to that symptom (`crates/core/tests/board/hypotheses.rs`).
+- [x] The same clue without a symptom at its time gives none (same place).
+- [x] An incident with a rule of part 2 and a clue gets both, and none of them twice (same place).
 
 ## Out of scope
 

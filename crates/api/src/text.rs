@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, LazyLock};
 
-use redthread_core::{FullWords, GuessWords, HypothesisWords, IncidentWords};
+use redthread_core::{ClueWords, FullWords, GuessWords, HypothesisWords, IncidentWords};
 use redthread_service::{ReportWords, ServiceError};
 use serde_json::Value;
 
@@ -139,6 +139,13 @@ impl ReplacedText {
                     before: line("hypotheses.full.before"),
                     at_once: line("hypotheses.full.atOnce"),
                     settles: line("hypotheses.full.settles"),
+                },
+                clues: ClueWords {
+                    limit: guess("limit"),
+                    generator: guess("generator"),
+                    file: line("hypotheses.generator.file"),
+                    job: guess("job"),
+                    fills: guess("fills"),
                 },
             },
         }

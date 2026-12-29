@@ -386,6 +386,9 @@ pub struct AnalysisResult {
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Clue {
     pub seen: Seen,
+    /// When it was seen, from the beginning to the end. `None` when nobody knows, as in older results.
+    #[serde(default)]
+    pub window: Option<TimeWindow>,
     pub confidence: Confidence,
 }
 
