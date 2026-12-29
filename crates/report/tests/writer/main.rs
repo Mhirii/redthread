@@ -109,6 +109,7 @@ fn a_limit_broken_during_the_whole_test_has_no_time() {
         for incident in &mut judged.detected.incidents {
             for sign in &mut incident.signs {
                 sign.whole_test = true;
+                sign.window = incident.window;
             }
         }
     }

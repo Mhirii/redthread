@@ -51,6 +51,8 @@ pub(crate) const SLA_SAMPLES: u64 = 30;
 /// samples. These are the shortest windows, in buckets, of which at least half have enough.
 pub(crate) const TEST_OVER: usize = 90;
 pub(crate) const TEST_LEAST: usize = 3;
+/// The first one with enough is in the first of so many parts of the test, or right after.
+pub(crate) const TEST_START: usize = 10;
 pub(crate) const TEST_WINDOWS: [usize; 4] = [SLA_WINDOW, 12, 30, 60];
 
 /// What is inside a user action explains a limit that it breaks for a whole level, when it is behind
@@ -76,7 +78,8 @@ pub(crate) const NOISE_LEVEL: usize = 30;
 pub(crate) const NOISE_SAMPLES: u64 = 30;
 
 /// Two runs differ as a whole when a typical request moved by more than this share, or when so many
-/// percent of at least so many requests moved in the same direction, each by more than a little.
+/// percent moved in the same direction, each by more than a little. It takes so many requests, and
+/// a request that moved by less than [`WORSE`] didn't.
 pub(crate) const WHOLE_MOVED: f64 = 0.2;
 pub(crate) const WHOLE_SAME: usize = 90;
 pub(crate) const WHOLE_REQUESTS: usize = 3;

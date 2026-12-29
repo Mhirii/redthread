@@ -201,12 +201,21 @@ impl Summary {
             let (now, before) = most;
             let is_known =
                 samples(&most) >= COMPARED_SAMPLES && now.median > 0.0 && before.median > 0.0;
-            is_known.then_some(now.median / before.median)
+            // A few milliseconds are no change, however fast it is.
+            let is_moved = (now.median - before.median).abs() >= WORSE;
+            is_known.then_some(if is_moved {
+                now.median / before.median
+            } else {
+                1.0
+            })
         });
         let times: Vec<f64> = times.collect();
+        if times.len() < WHOLE_REQUESTS {
+            return None;
+        }
         let nearly_all = |is_it: &dyn Fn(f64) -> bool| {
             let count = times.iter().filter(|times| is_it(**times)).count();
-            times.len() >= WHOLE_REQUESTS && count * 100 >= times.len() * WHOLE_SAME
+            count * 100 >= times.len() * WHOLE_SAME
         };
         if nearly_all(&|times| times > 1.0 + WHOLE_LITTLE) {
             return Some(AsAWhole::Slower);
@@ -216,7 +225,7 @@ impl Summary {
         }
         let mut moved: Vec<f64> = times.iter().map(|one| one.max(1.0 / one) - 1.0).collect();
         moved.sort_unstable_by(f64::total_cmp);
-        let typical = moved.get(moved.len() / 2)?;
+        let typical = moved.get((moved.len() - 1) / 2)?;
         (*typical > WHOLE_MOVED).then_some(AsAWhole::Mixed)
     }
 

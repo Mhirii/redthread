@@ -16,8 +16,8 @@ use crate::figures::nearest_rank;
 use crate::limits::{
     EDGE, ERROR_POINTS, ERROR_TIMES, ERRORS, EXPLAINED, FAILING, FAILURES, HIGH, HIGH_SAMPLES,
     HIGH_TIMES, IN_A_ROW, MEDIAN, MEDIAN_SAMPLES, MEDIAN_TIMES, MORE_USERS, NAMED, SHARED,
-    SLA_SAMPLES, SLA_WINDOW, SLOWER, SPIKE, TEST_LEAST, TEST_OVER, TEST_WINDOWS, THROUGHPUT,
-    TIMEOUT, TIMEOUT_FAILURES, TIMEOUT_SHARE, TIMEOUT_SPREAD, WIDTHS, WINDOW,
+    SLA_SAMPLES, SLA_WINDOW, SLOWER, SPIKE, TEST_LEAST, TEST_OVER, TEST_START, TEST_WINDOWS,
+    THROUGHPUT, TIMEOUT, TIMEOUT_FAILURES, TIMEOUT_SHARE, TIMEOUT_SPREAD, WIDTHS, WINDOW,
 };
 use crate::run::BUCKET;
 use crate::series::{Bucket, Grid, Series, Times, is_level};
@@ -676,16 +676,22 @@ impl Finder<'_> {
                 at: 0,
             };
             // What runs rarely only has enough samples in longer windows.
-            let mut widths = TEST_WINDOWS.into_iter().map(|width| {
-                let windows: Vec<_> = self.windows(width).map(measured).collect();
-                let known: Vec<f64> = windows.iter().copied().flatten().collect();
-                (windows.len(), known)
-            });
-            let is_enough = |(all, known): &(usize, Vec<f64>)| known.len() * 2 >= *all;
-            let known = widths.find(is_enough).map(|(_, known)| known);
-            let is_whole_test = known.is_some_and(|known| {
-                let over = known.iter().filter(|value| **value > allowed).count();
-                known.len() >= TEST_LEAST && over * 100 >= known.len() * TEST_OVER
+            let widths = TEST_WINDOWS.into_iter();
+            let mut widths = widths
+                .map(|width| -> Vec<Option<f64>> { self.windows(width).map(measured).collect() });
+            // With few users at the start, the first ones can be without. That says nothing yet.
+            let is_enough = |values: &Vec<Option<f64>>| {
+                let first = values.iter().position(Option::is_some);
+                values.iter().flatten().count() * 2 >= values.len()
+                    && first.is_some_and(|first| first <= values.len() / TEST_START + 1)
+            };
+            let is_whole_test = widths.find(is_enough).is_some_and(|values| {
+                let over = values.iter().flatten().map(|value| *value > allowed);
+                let over: Vec<bool> = over.collect();
+                // What is fine at first has a time at which it breaks.
+                let begins = over.iter().take(2).any(|is_over| *is_over);
+                let count = over.iter().filter(|is_over| **is_over).count();
+                begins && over.len() >= TEST_LEAST && count * 100 >= over.len() * TEST_OVER
             });
             if is_whole_test && let SampleOf::Element(element) = series.of {
                 self.whole_tests.push((element, limit));

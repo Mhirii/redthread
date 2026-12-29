@@ -63,7 +63,8 @@ export function runSays(result: AnalysisResult | null, state: RunAnalysis["state
   }
   const elements = [...new Set(over.map(({ element }) => element))];
   const inIncident = elements.filter((element) => incidents.some((one) => breaks(one, element)));
-  const named = [...new Set([...inIncident, ...elements])];
+  const isPartly = overall.length === 0 && inIncident.length > 0;
+  const named = isPartly ? inIncident : [...new Set([...inIncident, ...elements])];
   const names = listed(named.map((element) => shortName(nameOf({ element }))));
   const isOne = named.length === 1;
   // Something else can have begun the incident.
@@ -71,7 +72,7 @@ export function runSays(result: AnalysisResult | null, state: RunAnalysis["state
     .flatMap(({ signs }) => signs)
     .filter((sign) => inIncident.some((element) => isLimitOf(sign, element)));
   // The time is only that of all of them when each has one.
-  if (inIncident.length === elements.length && !own.some((sign) => sign.whole_test)) {
+  if (inIncident.length === named.length && !own.some((sign) => sign.whole_test)) {
     const begins = Math.min(...own.map(({ window }) => window.start));
     const users = usersAt(result, begins);
     const time = hour(begins);
@@ -83,7 +84,8 @@ export function runSays(result: AnalysisResult | null, state: RunAnalysis["state
     return fill(isOne ? words.isOver : words.areOver, { names });
   }
   const phases = phaseNames(result.phases);
-  const place = over[0]?.phases.findIndex((check) => check?.outcome === "broken") ?? -1;
+  const broken = over.map((one) => one.phases.findIndex((check) => check?.outcome === "broken"));
+  const place = Math.min(...broken);
   return fill(isOne ? words.isOverIn : words.areOverIn, {
     names,
     phase: phases[place]?.short ?? "",

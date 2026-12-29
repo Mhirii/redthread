@@ -1203,6 +1203,26 @@ async fn a_limit_broken_in_nearly_all_of_the_test_is_so_from_start_to_end() {
         let (start, end) = seconds(incident.window);
         assert!(start == 0 && end >= 3_590, "{start} {end}");
     }
+    // What is fine for the first minutes breaks at a time. With few users, nobody sees it at first.
+    let whole = async |results: String| {
+        let found = found(script(1).as_bytes(), results.as_bytes(), slas).await;
+        let mut signs = found.incidents.iter().flat_map(|one| &one.signs);
+        signs.any(|one| one.whole_test)
+    };
+    let slower_from = |from: i64| move |_, _, second| (if second < from { 200 } else { 500 }, true);
+    assert!(!whole(results(1, 3_600, 60, slower_from(300))).await);
+    let few = results(1, 1_200, 20, slower_from(1_200));
+    let more = results(1, 3_600, 40, slower_from(1_200));
+    let later = |line: &&str| {
+        let start = line.split(',').next().and_then(|start| start.parse().ok());
+        start.is_some_and(|start: i64| start >= START + 1_200_000)
+    };
+    let more: String = more
+        .lines()
+        .filter(later)
+        .map(|line| line.to_owned() + "\n")
+        .collect();
+    assert!(!whole(few + &more).await);
     // Half of the test isn't all of it.
     let results = results(1, 3_600, 60, |_, _, second| {
         (if second < 1_800 { 200 } else { 500 }, true)

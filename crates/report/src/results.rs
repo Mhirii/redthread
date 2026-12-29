@@ -220,10 +220,11 @@ impl<'a> Writer<'a> {
             Measure::Throughput => &lines.fell,
             _ => &lines.reached,
         };
-        let when = if sign.whole_test {
-            lines.whole_test.clone()
-        } else {
-            self.when(sign.window)
+        // An incident in it that began later has its own time.
+        let when = match sign.whole_test {
+            true if sign.window == incident.window => lines.whole_test.clone(),
+            true => self.when(incident.window),
+            false => self.when(sign.window),
         };
         let metric = metric(sign.measure, &written.metrics);
         let values = [

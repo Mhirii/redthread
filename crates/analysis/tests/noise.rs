@@ -91,6 +91,17 @@ async fn runs_that_differ_as_a_whole_have_no_noise() {
 }
 
 #[tokio::test]
+async fn a_few_milliseconds_are_no_other_run() {
+    let run = async |elapsed: i64| {
+        let results = results(4, 900, 60, |_, _, _| (elapsed, true));
+        found(script(4).as_bytes(), results.as_bytes(), NO_LIMIT).await
+    };
+    let comparison = run(13).await.summary.against(&run(10).await.summary);
+    assert_eq!(comparison.as_a_whole, None);
+    assert!(comparison.noise.is_some());
+}
+
+#[tokio::test]
 async fn a_real_regression_has_no_note() {
     let clean = generate(Scenario::CleanRun, 1).expect("a scenario");
     let clean = found(&clean.script, &clean.results, clean.slas).await;

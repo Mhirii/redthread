@@ -97,7 +97,7 @@ function detailOf(incident: Incident, main: Sign, phases: readonly string[]): st
   const first = codes.find(({ is_consequence: later, code }) => !later && code !== "");
   const after = Object.values(consequences).reduce((all, count) => all + count, 0);
   return [
-    main.whole_test
+    main.whole_test && main.window.start === window.start && main.window.end === window.end
       ? words.wholeTest
       : fill(words.when, { start: hour(window.start), end: hour(window.end), phases: where }),
     first

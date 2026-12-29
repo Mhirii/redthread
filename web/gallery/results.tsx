@@ -237,6 +237,11 @@ const ANALYSES = [
     name: "What happened",
     analysis: { state: "read", result: wrongResult, edges: null },
   },
+  {
+    value: "faster",
+    name: "Faster as a whole",
+    analysis: { state: "read", result: comparedResult, edges: null },
+  },
   { value: "moved", name: "Moved", analysis: { state: "read", result: stressResult, edges: null } },
   {
     value: "limits",
@@ -321,7 +326,7 @@ function AllResults({ state, result }: ResultProps) {
       {result && compared ? (
         <AgainstBaseline
           result={result}
-          compared={state === "moved" ? faster(compared) : restless(compared)}
+          compared={state === "faster" ? faster(compared) : restless(compared)}
           baseline="Average 1"
         />
       ) : null}
