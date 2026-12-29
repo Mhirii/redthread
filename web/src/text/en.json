@@ -443,6 +443,7 @@
     "too_many_broken": "{broken} of {total} lines are broken, the first on line {first}. Results from it would mislead.",
     "no_times": "No column holds times, so there is nothing to draw. Export the metrics with a date and time in each row.",
     "no_numbers": "No column holds numbers, so there is nothing to draw. Export the metrics with one column for each.",
+    "too_many_series": "The file has more than {limit} series. Show fewer in the panel and export it again.",
     "jmeter_results": "These are JMeter results. Name the file .jtl and add it again.",
     "duplicate": "This is the same file as {of}. Each request would count twice."
   },

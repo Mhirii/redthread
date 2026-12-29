@@ -96,6 +96,42 @@ test("the connections run out under the chart of the run", async ({ page, email 
   await expect(box(page)).toHaveCount(0);
 });
 
+test("a file from Grafana gives a curve for each host, in one unit", async ({ page, email }) => {
+  const run = await openRun(page, email);
+  await openTab(page, "files");
+  const lines = [
+    "sep=,",
+    '"Time","host","Heap"',
+    "2026-03-03 10:00:00,web-1,512 MiB",
+    "2026-03-03 10:00:00,web-2,1.50 GiB",
+    "2026-03-03 10:00:10,web-1,1 GiB",
+    "2026-03-03 10:00:10,web-2,2 GiB",
+  ];
+  const buffer = Buffer.from(lines.join("\r\n"));
+  await choose(page, { name: "grafana.csv", mimeType: "text/csv", buffer });
+  await expect(page.getByText("2 curves. 4 rows.")).toBeVisible({ timeout: 20_000 });
+  // The browser is one hour ahead of UTC.
+  const start = Date.parse("2026-03-03T09:00:00Z");
+  const asked = `/api/runs/${run}/metrics?start=${start}&end=${start + HOUR}`;
+  const curves = await (await page.request.get(asked)).json();
+  expect(curves.map(({ name, points }) => [name, points])).toEqual([
+    [
+      "web-1 (MiB)",
+      [
+        [start, 512],
+        [start + 10_000, 1024],
+      ],
+    ],
+    [
+      "web-2 (MiB)",
+      [
+        [start, 1536],
+        [start + 10_000, 2048],
+      ],
+    ],
+  ]);
+});
+
 test("the metric that moved with the first problem comes first", async ({ page, email }) => {
   test.slow();
   await openRun(page, email);

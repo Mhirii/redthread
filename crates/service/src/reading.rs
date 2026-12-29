@@ -586,6 +586,9 @@ fn refusal(error: Error) -> Result<Refusal, Trouble> {
         Error::Averages { line } => Refusal::Averages { line },
         Error::NoTimes => Refusal::NoTimes,
         Error::NoNumbers => Refusal::NoNumbers,
+        Error::TooManySeries { limit } => Refusal::TooManySeries {
+            limit: limit as u64,
+        },
         Error::JmeterResults => Refusal::JmeterResults,
         Error::TooManyBroken {
             broken,

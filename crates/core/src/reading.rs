@@ -289,6 +289,10 @@ pub enum Refusal {
     NoTimes,
     /// and one of numbers.
     NoNumbers,
+    /// One curve for each of them would be too many.
+    TooManySeries {
+        limit: u64,
+    },
     /// Named as metrics, but it holds the results of JMeter.
     JmeterResults,
     /// The run has this file already, so every request would count twice.
@@ -322,6 +326,7 @@ impl Refusal {
             Self::TooManyBroken { .. } => "too_many_broken",
             Self::NoTimes => "no_times",
             Self::NoNumbers => "no_numbers",
+            Self::TooManySeries { .. } => "too_many_series",
             Self::JmeterResults => "jmeter_results",
             Self::Duplicate { .. } => "duplicate",
         }

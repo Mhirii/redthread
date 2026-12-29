@@ -148,3 +148,211 @@ fn what_is_refused() {
     assert!(Error::JmeterResults.to_string().contains(".jtl"));
     assert!(Error::NoTimes.to_string().contains("times"));
 }
+
+/// Each curve with its name and values, in the order of the file.
+fn curves(data: &[u8]) -> Vec<(String, Vec<Option<f64>>)> {
+    let (summary, rows) = read_with(data, &settings()).expect("the file is read");
+    let columns = summary.columns.into_iter();
+    let curve = |(place, name): (usize, String)| {
+        let values = rows.iter().map(|(_, values)| values[place]);
+        // Without what doubles make of a decimal number.
+        let round = |value: f64| (value * 1e6).round() / 1e6;
+        (name, values.map(|value| value.map(round)).collect())
+    };
+    columns.map(curve).collect()
+}
+
+fn curve(name: &str, values: &[f64]) -> (String, Vec<Option<f64>>) {
+    (name.to_owned(), values.iter().copied().map(Some).collect())
+}
+
+#[test]
+fn values_with_units_are_turned_into_one() {
+    let text = "\"Time\",\"CPU\",\"Heap\",\"Answer\",\"Load\",\"Requests\"\r\n\
+        2026-03-03 09:00:00,12.3%,512 MiB,250 ms,1.5,900\r\n\
+        2026-03-03 09:00:10,45%,1.50 GiB,1.20 s,2,1.20 K\r\n\
+        2026-03-03 09:00:20,0%,0 B,0 ns,0,0\r\n";
+    assert_eq!(
+        curves(text.as_bytes()),
+        [
+            curve("CPU (%)", &[12.3, 45.0, 0.0]),
+            curve("Heap (MiB)", &[512.0, 1_536.0, 0.0]),
+            curve("Answer (ms)", &[250.0, 1_200.0, 0.0]),
+            curve("Load", &[1.5, 2.0, 0.0]),
+            curve("Requests", &[900.0, 1_200.0, 0.0]),
+        ]
+    );
+}
+
+#[test]
+fn a_file_from_dynatrace_has_its_units_right_behind_the_numbers() {
+    let text = "\u{feff}Date,Heap of the shop,\"CPU, all\",Busy,Pauses,Objects\r\n\
+        2026-03-03 09:00,512MiB,250mCores,1.5%,0.5s,900k\r\n\
+        2026-03-03 09:01,1.5GiB,1.25Cores,2%,1 min 11.1 s,2.5M\r\n\
+        2026-03-03 09:02,\"1,016MiB\",0mCores,0%,1s,1.5G";
+    assert_eq!(
+        curves(text.as_bytes()),
+        [
+            curve("Heap of the shop (MiB)", &[512.0, 1_536.0, 1_016.0]),
+            curve("CPU, all (Cores)", &[0.25, 1.25, 0.0]),
+            curve("Busy (%)", &[1.5, 2.0, 0.0]),
+            curve("Pauses (ms)", &[500.0, 71_100.0, 1_000.0]),
+            curve("Objects", &[9e5, 2.5e6, 1.5e9]),
+        ]
+    );
+}
+
+#[test]
+fn thousands_of_a_unit_are_counted() {
+    let text = "Time,Rate\n\
+        2026-03-03 09:00:00,950 req/s\n\
+        2026-03-03 09:00:10,1.20K req/s\n\
+        2026-03-03 09:00:20,3M req/s\n";
+    let wanted = curve("Rate (req/s)", &[950.0, 1_200.0, 3_000_000.0]);
+    assert_eq!(curves(text.as_bytes()), [wanted]);
+}
+
+#[test]
+fn classes_of_answers_are_series() {
+    let text = "Time,code,Value\n\
+        2026-03-03 09:00:00,2xx,120\n\
+        2026-03-03 09:00:00,5xx,3\n\
+        2026-03-03 09:00:10,2xx,110\n\
+        2026-03-03 09:00:10,5xx,4\n";
+    let wanted = [
+        ("2xx".to_owned(), vec![Some(120.0), None, Some(110.0), None]),
+        ("5xx".to_owned(), vec![None, Some(3.0), None, Some(4.0)]),
+    ];
+    assert_eq!(curves(text.as_bytes()), wanted);
+}
+
+#[test]
+fn a_value_with_another_unit_is_left_out() {
+    let text = "Time,Rate,State\n\
+        2026-03-03 09:00:00,3 req/s,200 OK then\n\
+        2026-03-03 09:00:10,4 MiB,503 Service Unavailable\n\
+        2026-03-03 09:00:20,5,200 OK then\n\
+        2026-03-03 09:00:30,0,200 OK then\n";
+    let wanted = vec![Some(3.0), None, None, Some(0.0)];
+    assert_eq!(
+        curves(text.as_bytes()),
+        [("Rate (req/s)".to_owned(), wanted)]
+    );
+}
+
+#[test]
+fn series_joined_by_time_keep_their_gaps() {
+    let text = "Time,web-1,web-2\n\
+        2026-03-03 09:00:00,10%,\n\
+        2026-03-03 09:00:10,,20%\n\
+        2026-03-03 09:00:20,30%,40%\n";
+    assert_eq!(
+        curves(text.as_bytes()),
+        [
+            ("web-1 (%)".to_owned(), vec![Some(10.0), None, Some(30.0)]),
+            ("web-2 (%)".to_owned(), vec![None, Some(20.0), Some(40.0)]),
+        ]
+    );
+}
+
+#[test]
+fn every_way_to_save_the_same_numbers_gives_the_same_curves() {
+    let plain = "Time,CPU,Heap\n\
+        2026-03-03 09:00:00,1.5,400\n\
+        2026-03-03 09:00:10,2.5,500\n";
+    let wanted = curves(plain.as_bytes());
+    let commas = plain.replace(',', ";").replace('.', ",");
+    let excel = plain.replace(',', "\t").replace('\n', "\r\n");
+    let excel = format!("\u{feff}{excel}");
+    let excel: Vec<u8> = excel.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    for data in [
+        commas.clone().into_bytes(),
+        format!("sep=,\r\n{plain}").into_bytes(),
+        format!("sep=;\n{commas}").into_bytes(),
+        excel,
+    ] {
+        assert_eq!(curves(&data), wanted);
+    }
+}
+
+fn at(second: usize) -> String {
+    format!("2026-03-03 09:{:02}:{:02}", second / 60, second % 60)
+}
+
+#[test]
+fn each_value_in_a_row_of_its_own_gives_a_curve_for_each_host() {
+    let row = |second, host: &str, value| format!("{},eu,{host},{value}\n", at(second));
+    let rows = |host, first| (0..250).map(move |second| row(second, host, first + second));
+    let by_host: String = rows("web-1", 0).chain(rows("web-2", 1_000)).collect();
+    let by_time = (0..250).flat_map(|at| [row(at, "web-2", 1_000 + at), row(at, "web-1", at)]);
+    for rows in [by_host, by_time.collect()] {
+        let text = format!("Time,region,host,Value\n{rows}");
+        let found = curves(text.as_bytes());
+        let found: Vec<(&str, Vec<f64>)> = found
+            .iter()
+            .map(|(name, values)| (name.as_str(), values.iter().copied().flatten().collect()))
+            .collect();
+        let from = |first: u32| (first..first + 250).map(f64::from).collect();
+        assert_eq!(found, [("web-1", from(0)), ("web-2", from(1_000))]);
+    }
+}
+
+#[test]
+fn each_metric_in_such_a_file_has_its_own_unit() {
+    let text = "Time,Metric,Value,Limit\n\
+        2026-03-03 09:00:00,CPU,10%,80%\n\
+        2026-03-03 09:00:00,Heap,1 GiB,2 GiB\n\
+        2026-03-03 09:00:10,CPU,20%,80%\n\
+        2026-03-03 09:00:10,Heap,512 MiB,2 GiB\n";
+    let values = |all: [Option<f64>; 4]| all.to_vec();
+    let (cpu, heap) = (Some(80.0), Some(2_048.0));
+    assert_eq!(
+        curves(text.as_bytes()),
+        [
+            (
+                "CPU / Value (%)".to_owned(),
+                values([Some(10.0), None, Some(20.0), None])
+            ),
+            ("CPU / Limit (%)".to_owned(), values([cpu, None, cpu, None])),
+            (
+                "Heap / Value (MiB)".to_owned(),
+                values([None, Some(1_024.0), None, Some(512.0)])
+            ),
+            (
+                "Heap / Limit (MiB)".to_owned(),
+                values([None, heap, None, heap])
+            ),
+        ]
+    );
+}
+
+#[test]
+fn a_text_that_changes_over_time_makes_no_series() {
+    let text = "Time,status,CPU,Heap\n\
+        2026-03-03 09:00:00,fine,1,400\n\
+        2026-03-03 09:00:10,fine,2,500\n\
+        2026-03-03 09:00:20,busy,3,600\n";
+    assert_eq!(
+        curves(text.as_bytes()),
+        [
+            curve("CPU", &[1.0, 2.0, 3.0]),
+            curve("Heap", &[400.0, 500.0, 600.0]),
+        ]
+    );
+}
+
+#[test]
+fn more_than_50_series_are_refused() {
+    let text = |hosts: usize| {
+        let rows = (0..2).flat_map(|second| {
+            (0..hosts).map(move |host| format!("{},web-{host},1\n", at(second)))
+        });
+        let rows: String = rows.collect();
+        format!("Time,host,CPU\n{rows}")
+    };
+    assert_eq!(curves(text(50).as_bytes()).len(), 50);
+    assert_eq!(
+        read_with(text(51).as_bytes(), &settings()),
+        Err(Error::TooManySeries { limit: 50 })
+    );
+}
