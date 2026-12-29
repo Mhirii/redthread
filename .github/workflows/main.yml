@@ -45,6 +45,11 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    # Each part runs its share, and all of them together run every test.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -62,7 +67,9 @@ jobs:
         with:
           tool: cargo-nextest@0.9.154
       - name: Rust tests
-        run: node scripts/check.mjs postgres "rust tests"
+        run: |
+          node scripts/check.mjs postgres
+          node scripts/dev/rust-tests.mjs --partition slice:${{ matrix.part }}/4
       - name: Free disk space
         if: always()
         run: df -h /
