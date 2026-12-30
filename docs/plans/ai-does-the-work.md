@@ -80,10 +80,12 @@ Only after D has done its first criterion, each at most 40 minutes, in this orde
 | F1 | **Other agents too:** the skills as MCP prompts, made from the same files in `skills/` when the server is built, without what only Claude Code knows (`${CLAUDE_PLUGIN_ROOT}`, the agent `sceptic`): there the script from the answer is used. In the dialog for a new token, "Copy the setup" offers Claude Code, Cursor, VS Code and Codex, each in the form that its current documentation gives. |
 | F2 | **"An agent is listening"** in the AI tray, or that none is, with when one was last there, so that whoever asks knows whether an answer comes. From what is stored already (when a token was last used), without a migration. |
 | F3 | **"To fetch"** on the campaign page: the rows of `what_to_fetch` with the time in the person's timezone, and "Copy" for the whole list as text to send to whoever has the data. As in A1 and A2 of the plan on `board-plan`, without the board. |
+| F4 | **`/redthread:run-test <script.jmx> [users, duration, limits, properties]`**: checks the script, says which hosts get the load, runs JMeter on this computer and takes the results through `analyze-test`. Without a question for this computer, with one for any other host. No remote generators, no change to the script. |
 
 - [ ] F1: a client that lists prompts gets one for each skill, and no path or name in it that only the plugin has. Each setup is checked against that product's documentation.
 - [ ] F2: with a waiting agent the tray says so within 5 seconds, and a minute after it stopped it no longer does.
 - [ ] F3: the copied text makes sense without Redthread: what, date, from, to, timezone, why.
+- [x] F4: against a small server on localhost it ends with a board and a PowerPoint, without a question. With a script for another host it asks, and starts nothing. (20 users, a pool of 4 connections. With `example.com` and "just start it" it asked. When every request failed, it stopped JMeter after two minutes.)
 
 ## Decided after a second look (22:40)
 

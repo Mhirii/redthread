@@ -72,6 +72,7 @@ Shipped with Redthread as a Claude Code plugin, together with the MCP connection
 | `answer-requests` | By name | Waits for what is asked in the app, and answers it there |
 | `watch-folder` | By name only | Takes each new ZIP or folder in a folder through `analyze-test`, and asks nothing |
 | `check-script` | By name, or before a test | Says what in a JMX or in JMeter's settings would make the results useless. Needs no server |
+| `run-test` | By name only | Checks a script, runs it with the JMeter on the computer, and takes the results through `analyze-test`. Asks before any load on another host |
 | `find-in-code` | By name, or in the code of the tested application | From a cause to a recommendation with file and line |
 | `investigate-run` | On demand | What to check first, what counts as proof, when to stop |
 | `compare-campaign` | On demand | The baseline against the other runs, and what changed between them |

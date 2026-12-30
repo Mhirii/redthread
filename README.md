@@ -65,6 +65,7 @@ The desktop app uses the same plugins on the same computer: after these steps, o
 | `/redthread:answer-requests` | Stays, and answers what you ask on the cards in the app, until you stop it |
 | `/redthread:watch-folder <folder>` | Stays, and does the same with each new ZIP or folder that lands there. It asks nothing |
 | `/redthread:check-script <script.jmx>` | Before a test: says what would make its results useless, with the lines to put right |
+| `/redthread:run-test <script.jmx> [users, duration, limits]` | Checks the script, runs it with the JMeter of this computer, and does the rest up to the report. For any host other than this computer it asks before it starts |
 | `/redthread:find-in-code <cause>` | In the folder of the tested application: finds the code behind a cause, and suggests what to change, with file and line |
 
 Claude Code may ask before it uses a tool of Redthread. To allow them all for good, add this to `permissions.allow` in `~/.claude/settings.json`: `"mcp__plugin_redthread_redthread"`.
