@@ -46,16 +46,18 @@ Everyone else is added the same way, with the role `view`, `edit` or `admin`. `d
 
 Claude Code can do a whole test for you: from the files to a board with the causes and a PowerPoint report. It works as you, and never shows anything to a client.
 
-1. In Claude Code, install the plugin from this repo:
+1. In a terminal, install the plugin from this repo. Claude Code reads it from that folder each time, so the folder has to stay:
 
    ```
-   /plugin marketplace add <the folder or address of this repo>
-   /plugin install redthread@redthread
+   claude plugin marketplace add <the folder of this repo>
+   claude plugin install redthread@redthread
    ```
 
-2. It asks for the address and a token, once. Create the token on the sessions page, under "AI agents". For an agent that should work alone, also switch on "May accept suggestions" there. Without it, everything it finds waits for your yes on the board.
+2. Start `claude`, and give it the address and a token, once, with `/plugin configure redthread@redthread`. The address is the one in your browser, such as `http://localhost:8080`. Create the token on the sessions page, under "AI agents". For an agent that should work alone, also switch on "May accept suggestions" there. Without it, everything it finds waits for your yes on the board.
 
-Start Claude Code again after it. To change the address or the token later, use `/plugin configure redthread@redthread`.
+3. Start Claude Code again. `claude plugin list` and `claude mcp list` in a terminal show whether it is there and connected: "HTTP 401" means a wrong token, and "ECONNREFUSED" a wrong address or a server that isn't running. The same command as in step 2 changes both later.
+
+The desktop app uses the same plugins on the same computer: after these steps, open a new session there.
 
 | Then type | It |
 |---|---|

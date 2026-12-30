@@ -13,6 +13,8 @@ Do all of it without stopping, with **one** question at most. Load the skill `re
 
 Where another skill tells you to ask, don't: take your best guess, or list it at the end. For the report, take the timezone of the files, or else the one of this computer.
 
+**First, `list_projects`.** When there are no Redthread tools, or the server refuses, stop there, and say what to do: "401" is a wrong token, no connection is a wrong address or a server that isn't running. `/plugin configure redthread@redthread` changes both, and Claude Code has to start again after it.
+
 ## 1. Look at everything
 
 - A ZIP: `unzip -n <file> -d <folder beside it>`.
