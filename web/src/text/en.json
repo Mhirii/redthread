@@ -2270,7 +2270,6 @@
         "none": "Nobody has said anything about this yet.",
         "write": "Write to your team",
         "send": "Post",
-        "noSource": "No source given",
         "source": "{number}: {name}",
         "entries": "What was said",
         "askAi": "Ask the AI",

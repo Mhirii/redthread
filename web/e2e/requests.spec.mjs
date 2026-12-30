@@ -172,3 +172,27 @@ test("a recheck waits without an AI, can be stopped, and says why it failed", as
   await expectAccessible(page);
   await agent.leave();
 });
+
+test("the board says only the first sentence of an answer, and opens the card", async ({
+  page,
+  email,
+  playwright,
+}) => {
+  const where = await openCard(page, email);
+  await button(page, panel.ask).press("Enter");
+  await page.getByRole("textbox", { name: panel.discussion.write }).fill("Since when?");
+  await button(page, panel.discussion.askAi).press("Enter");
+  await expect(side(page).getByText("Since when?", { exact: true })).toBeVisible();
+  const agent = await connect(page, playwright, where);
+  const claim = await agent.take();
+  await button(page, panel.close).click();
+  await expect(side(page)).toHaveCount(0);
+
+  const [first, rest] = ["Since 14:31, in Run 1.", "All 20 connections were taken by then."];
+  await agent.call("complete_request", { claim, outcome: "done", result: `${first} ${rest}` });
+  await expect(toasts(page)).toContainText(first);
+  await expect(toasts(page)).not.toContainText(rest);
+  await toasts(page).getByRole("button", { name: words.review.open }).click();
+  await expect(side(page).getByText(`${first} ${rest}`)).toBeVisible();
+  await agent.leave();
+});

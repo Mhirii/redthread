@@ -343,7 +343,7 @@ export function useWork() {
 export function useFinished(
   work: Work | undefined,
   seq: number,
-  found: (job: Work["jobs"][number]) => string | null,
+  found: (job: Work["jobs"][number]) => { line: string; action?: Press } | null,
 ) {
   const { key } = useBackend();
   const client = useQueryClient();
@@ -363,7 +363,7 @@ export function useFinished(
     const news = before ? finished?.filter(({ request }) => !before.has(request.id)) : null;
     if (!news?.length) return;
     void client.invalidateQueries({ queryKey: [...key, "talk"] });
-    for (const line of news.flatMap((job) => found(job) ?? [])) say(line);
+    for (const { line, action } of news.flatMap((job) => found(job) ?? [])) say(line, action);
   });
   useEffect(() => {
     onFinished();
