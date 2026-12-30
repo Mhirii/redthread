@@ -124,9 +124,6 @@ export function PanelTalk({ campaign, card, files, onShow, typed, onType, ...pro
           return (
             <Message key={id} who={author(said)} robot={robot} when={when.format(at)}>
               <Body body={body} files={files} onShow={onShow} />
-              {robot && !POINTS_AT.test(body) ? (
-                <p className="text-sm text-ink-muted">{words.discussion.noSource}</p>
-              ) : null}
             </Message>
           );
         })}

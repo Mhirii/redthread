@@ -1,12 +1,15 @@
 /* What the AI is doing, in words, and what hangs on the cards because of it. */
 import type { CampaignBoard, Job, Work } from "../api/board";
-import { fill, text } from "../text/en";
+import { fill, LOCALE, text } from "../text/en";
 import type { CardTag } from "./Card";
 import { titleOf } from "./detail";
 import { type Asked, askedBy, waitingOf } from "./proposals";
 
 const words = text.board.ai;
 const { tags: TAGS, name: RECONCILE } = text.board.reconcile;
+
+/** In characters. */
+const SHORT_ANSWER = 140;
 
 const TONES: Record<Asked["what"], CardTag["tone"]> = {
   idea: "plain",
@@ -38,6 +41,19 @@ export function jobName(campaign: CampaignBoard, { request }: Job): string {
 
 /** What it found, where its files can't be opened. */
 export const withoutFiles = (result: string) => result.replaceAll(/:?\s*\[\d+\]/g, "");
+
+const sentences = new Intl.Segmenter(LOCALE, { granularity: "sentence" });
+
+/** The start of an answer, for a small message. All of it is in the discussion. */
+export function shortAnswer(result: string) {
+  const [first] = sentences.segment(withoutFiles(result).trim());
+  const sentence = first?.segment.trim() ?? "";
+  if (sentence.length <= SHORT_ANSWER) return sentence;
+  // Between two words, unless one word is longer than all of it.
+  const cut = sentence.slice(0, SHORT_ANSWER);
+  const end = cut.lastIndexOf(" ");
+  return `${end > 0 ? cut.slice(0, end) : cut}…`;
+}
 
 /** What Reconcile asks. Showing something to the client is asked in full while reviewing. */
 export function decisionsOf(campaign: CampaignBoard, work: Work | undefined) {

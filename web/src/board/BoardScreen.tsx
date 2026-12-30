@@ -50,7 +50,7 @@ import { Fan, useStackHover } from "./Fan";
 import { ForYou } from "./ForYou";
 import { KeysDialog } from "./KeysDialog";
 import { newId } from "./ids";
-import { decisionsOf, isBusy, isWaiting, isWorking, tagsOf, withoutFiles } from "./jobs";
+import { decisionsOf, isBusy, isWaiting, isWorking, shortAnswer, tagsOf } from "./jobs";
 import { withCardAt, withProblemAt } from "./landing";
 import { type Heights, keepInPlace, layOut, sceneOf } from "./layout";
 import { LinkingBar, WhichWay } from "./Linking";
@@ -145,6 +145,7 @@ export function BoardScreen({
   const { parts } = useBackend();
   const { current, opened, fan, search, goTo, open, close, spread, find, linking, link } =
     useBoardState();
+  const showTab = useBoardState(({ showTab: show }) => show);
   const { review, startReview, putOff, stopReview, reconciling, reconcile } = useBoardState();
   const { change, decide, takeBackReconcile, undo, redo } = useActions();
   const ai = useWork();
@@ -152,16 +153,20 @@ export function BoardScreen({
   useFinished(work, campaign.board.seq, ({ request, result }) => {
     if (request.kind === "reconcile") {
       const count = String(work?.reconciled?.proposals.length ?? 0);
-      return reconciling ? null : fill(words.reconcile.finished, { count });
+      return reconciling ? null : { line: fill(words.reconcile.finished, { count }) };
     }
-    const line = request.status === "failed" ? words.ai.failed : words.ai.found;
-    return request.target && result
-      ? fill(line, {
-          card: titleOf(campaign, request.target.id),
-          // The files it points at are in the discussion.
-          result: withoutFiles(result),
-        })
-      : null;
+    const failed = request.status === "failed";
+    const line = failed ? words.ai.failed : words.ai.found;
+    if (!request.target || !result) return null;
+    const { id } = request.target;
+    const said = fill(line, { card: titleOf(campaign, id), result: shortAnswer(result) });
+    // Why there is no answer stands in the tray, not on the card.
+    if (failed || opened?.card === id) return { line: said };
+    const run = () => {
+      open(id, { byKey: true });
+      showTab("discussion");
+    };
+    return { line: said, action: { label: words.review.open, run } };
   });
   /** Which decision of Reconcile is open. */
   const [chosen, setChosen] = useState<string | null>(null);

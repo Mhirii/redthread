@@ -80,7 +80,7 @@ Load `write-report`. Write the report in any case: without a confirmed cause it 
 
 ## 9. The answer
 
-At most one page, for someone who saw nothing of this:
+At most 25 lines, for someone who saw nothing of this. One or two lines for each point, no tables, and what is on the board or in the report isn't repeated:
 
 1. **What happened:** which run, from when to when, how bad, against which limit.
 2. **Why,** and how sure you are. The strongest proof, with its number.
@@ -90,4 +90,4 @@ At most one page, for someone who saw nothing of this:
 6. Where the board is, and the path of the file.
 7. What you guessed, if anything, and where to change it.
 
-Each number comes from a tool or a file, with its run. Say which files weren't used, and why.
+Each number comes from a tool or a file, with its run. Name the number of files once: count those that `get_job_status` lists for the runs that you filled, not from memory. Say which files weren't used, and why.

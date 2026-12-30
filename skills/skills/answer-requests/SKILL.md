@@ -19,7 +19,7 @@ Load the skill `redthread` first. Then repeat this until someone stops you:
 | `reverify` | Does the card still hold? Look for what speaks for it **and** against it |
 | `reconcile` | New results. Load `compare-campaign` |
 
-5. **`complete_request`.** The answer comes first, in one sentence, then the two or three numbers that prove it, with the run and the time. At most 80 words, without lists: it goes into the discussion of the card, and also shows in a small message on the board. What should change on the board is a suggestion, with `propose_ops`, before you complete.
+5. **`complete_request`.** The answer comes first, in one sentence, then the two or three numbers that prove it, with the run and the time. At most 80 words, without lists: it goes into the discussion of the card, and its first sentence also shows in a small message on the board. What should change on the board is a suggestion, with `propose_ops`, before you complete.
 6. Back to 1.
 
 - **You can't answer it?** Outcome `failed`, with one sentence that says what is missing. Never leave a request claimed.
