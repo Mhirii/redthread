@@ -10,7 +10,7 @@ macro_rules! skills {
 }
 
 /// By name, as they are in `skills/`.
-const SKILLS: [(&str, &str); 10] = skills![
+const SKILLS: [(&str, &str); 11] = skills![
     "redthread",
     "analyze-test",
     "answer-requests",
@@ -19,6 +19,7 @@ const SKILLS: [(&str, &str); 10] = skills![
     "fill-script-gaps",
     "find-in-code",
     "investigate-run",
+    "run-test",
     "watch-folder",
     "write-report",
 ];
@@ -30,7 +31,12 @@ const TYPED: &str = "$ARGUMENTS";
 const ABOUT: &str = "about";
 
 /// What only the plugin has, and what an agent without it does instead.
-const INSTEAD: [(&str, &str); 13] = [
+const INSTEAD: [(&str, &str); 14] = [
+    (
+        "Ask with `AskUserQuestion` when you have it: these permissions end with the next message. \
+         Otherwise ask in the chat.",
+        "Ask in the chat, and go on after the answer.",
+    ),
     (
         "`/plugin configure redthread@redthread` changes both, and Claude Code has to start again \
          after it.",
@@ -153,12 +159,24 @@ pub(crate) fn list() -> Vec<Prompt> {
 /// The skill with those that it tells an agent to load, because an agent can't load a prompt.
 pub(crate) fn get(name: &str, about: Option<&str>) -> Option<GetPromptResult> {
     let asked = skills().find(|skill| skill.name == name)?;
-    let needed = |skill: &Skill| {
-        let named = format!("`{}`", skill.name);
-        skill.name != asked.name
-            && asked.name != BASE
-            && (skill.name == BASE || asked.body.contains(&named))
-    };
+    // One that is needed can need others in turn.
+    let mut others: Vec<Skill> = Vec::new();
+    if asked.name != BASE {
+        others.extend(skills().filter(|skill| skill.name == BASE));
+        let mut texts = vec![asked.body];
+        while let Some(text) = texts.pop() {
+            for skill in skills() {
+                let is_there = others.iter().any(|one| one.name == skill.name);
+                if skill.name != asked.name
+                    && !is_there
+                    && text.contains(&format!("`{}`", skill.name))
+                {
+                    texts.push(skill.body);
+                    others.push(skill);
+                }
+            }
+        }
+    }
     let mut parts = vec![format!(
         "Do what the part \"{}\" says. Where it says to load a skill, read the part with that name.",
         asked.name
@@ -166,7 +184,6 @@ pub(crate) fn get(name: &str, about: Option<&str>) -> Option<GetPromptResult> {
     if let Some(about) = about.map(str::trim).filter(|about| !about.is_empty()) {
         parts.push(format!("It is about: {about}"));
     }
-    let mut others: Vec<Skill> = skills().filter(needed).collect();
     let doubts = |skill: &Skill| skill.body.contains("sceptic");
     if doubts(&asked) || others.iter().any(doubts) {
         others.push(skill(DISPROVE));

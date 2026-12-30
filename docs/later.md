@@ -164,3 +164,4 @@ Found while checking how far the work is. None of this is planned or has to be d
 - The page "You" is 29 px wider than a phone of 375 px, because of the row of themes.
 - The report says "Not at 20 users" for a group of users that only ran at 40 and 60 users.
 - Under an agent's answer on a card it always says "No source given", because `complete_request` has no field for one. The answer names its files in its text.
+- The last answer of `analyze-test` is longer than the one page that the skill asks for, and once it said 14 files instead of 12. The count could come from `get_job_status`.
