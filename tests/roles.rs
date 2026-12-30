@@ -211,3 +211,45 @@ async fn a_search_finds_only_what_someone_sees(_: PgPoolOptions, database: PgCon
 fn texts(all: &[&str]) -> Vec<String> {
     all.iter().map(ToString::to_string).collect()
 }
+
+#[sqlx::test(migrations = false)]
+async fn the_list_to_fetch_keeps_private_cards_to_their_owner(
+    _: PgPoolOptions,
+    database: PgConnectOptions,
+) {
+    let mut desk = Desk::new(&database).await;
+    let run = desk.run.rsplit('/').next().unwrap().to_owned();
+    let [home, shared, own, batch] = [(); 4].map(|()| Uuid::new_v4().to_string());
+    let idea = |wanted: &str| {
+        json!({
+            "type": "hypothesis", "runs": [run], "status": { "type": "open" },
+            "would_settle": wanted, "left_out": null,
+        })
+    };
+    let ops = json!([
+        { "type": "add_problem", "id": home, "name": "Slow checkout", "place": null },
+        card(&shared, &home, "internal", "Pool", "", &idea("The thread dump")),
+        card(&own, &home, "private", "Giraffe", "", &idea("The giraffe log")),
+    ]);
+    let path = format!("{}/board/changes", desk.campaign);
+    let body = json!({ "batch": batch, "ops": ops });
+    let reply = desk.editor.send("POST", &path, Some(body)).await;
+    assert_eq!(reply.status, 200, "{}", reply.body);
+
+    let mut colleague = desk.member("colleague", Role::Edit).await;
+    let mut viewer = desk.member("viewer", Role::View).await;
+    let path = format!("{}/to-fetch", desk.campaign);
+    let reply = desk.editor.get(&path).await;
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    let mine = reply.json();
+    assert!(mine["rows"].to_string().contains("The giraffe log"));
+    for list in [&mine["for_others"], &colleague.get(&path).await.json()] {
+        assert!(list.to_string().contains("The thread dump"), "{list}");
+        assert!(
+            !list.to_string().to_lowercase().contains("giraffe"),
+            "{list}"
+        );
+    }
+    let refused = viewer.get(&path).await;
+    assert!(matches!(refused.status, 403 | 404), "{}", refused.status);
+}

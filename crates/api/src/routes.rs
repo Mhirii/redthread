@@ -11,7 +11,7 @@ use redthread_service::{Health, ServiceError};
 use crate::error::ApiError;
 use crate::{
     AppState, banishing, board, campaigns, cookies, corrections, evidence, files, frontend,
-    handlers, mcp, phases, releases, reports, requests, search, tokens,
+    handlers, mcp, phases, releases, reports, requests, search, to_fetch, tokens,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -192,6 +192,11 @@ pub(crate) fn routes() -> Vec<Route<AppState>> {
             Method::POST,
             "/api/campaigns/{id}/runs",
             post(campaigns::create_run),
+        ),
+        closed(
+            Method::GET,
+            "/api/campaigns/{id}/to-fetch",
+            get(to_fetch::to_fetch),
         ),
         closed(Method::GET, "/api/campaigns/{id}/board", get(board::page)),
         closed(

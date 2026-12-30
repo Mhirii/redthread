@@ -1,11 +1,37 @@
 //! Which data would bring the team further.
 
+use std::collections::BTreeMap;
+
 use redthread_core::{
-    AnalysisResult, CampaignId, FileKind, KnownRun, ReadOutcome, ReadingState, Role, RunId,
-    RunKind, TimeWindow, ToFetch, Viewer, to_fetch, visible_to,
+    AnalysisResult, Board, CampaignId, FileId, FileKind, KnownRun, ReadOutcome, ReadingState, Role,
+    RunId, RunKind, TimeWindow, ToFetch, UserId, Viewer, to_fetch, visible_to,
 };
 
 use crate::{AuthContext, Result, Service};
+
+/// Nobody has this ID, so a board for it holds nothing private.
+const NOBODY: UserId = UserId(0);
+
+/// What is worth getting.
+#[derive(Debug)]
+pub struct DataToFetch {
+    /// For the person who asks, with what only they see.
+    pub rows: Vec<ToFetch>,
+    /// For anyone in the team, without a trace of private cards.
+    pub for_others: Vec<ToFetch>,
+    /// The names of the files with curves.
+    pub files: BTreeMap<FileId, String>,
+}
+
+/// A row about a run without a time of its own takes that of the whole run.
+fn rows(board: &Board, viewer: UserId, runs: &[KnownRun]) -> Vec<ToFetch> {
+    let mut rows = to_fetch(&visible_to(board, Viewer::Team(viewer)), runs);
+    for row in &mut rows {
+        let run = runs.iter().find(|it| Some(it.run) == row.run);
+        row.window = row.window.or(run.and_then(|it| it.window));
+    }
+    rows
+}
 
 impl Service {
     /// From the board as this person sees it. Only for editors.
@@ -13,11 +39,10 @@ impl Service {
         &self,
         context: &AuthContext,
         campaign: CampaignId,
-    ) -> Result<Vec<ToFetch>> {
+    ) -> Result<DataToFetch> {
         self.require_campaign_role(context, campaign, Role::Edit)
             .await?;
         let board = self.store.board(campaign).await?;
-        let board = visible_to(&board, Viewer::Team(context.user()));
         let mut windows: Vec<(RunId, TimeWindow)> = Vec::new();
         for stored in self.store.stored_results(campaign).await? {
             let result = self.stored::<AnalysisResult>(&stored.result).await?;
@@ -32,8 +57,11 @@ impl Service {
             windows.extend(window.map(|it| (stored.run, it)));
         }
         let mut runs = Vec::new();
+        let mut names = BTreeMap::new();
         for (row, _) in self.store.runs(campaign).await? {
             let files = self.store.files(row.id).await?;
+            let curves = files.iter().filter(|it| it.kind == FileKind::Metrics);
+            names.extend(curves.map(|it| (it.id, it.name.clone())));
             let read = files
                 .iter()
                 .filter(|it| !it.left_out && it.reading == ReadingState::Read);
@@ -52,6 +80,10 @@ impl Service {
                 metrics: metrics.collect(),
             });
         }
-        Ok(to_fetch(&board, &runs))
+        Ok(DataToFetch {
+            rows: rows(&board, context.user(), &runs),
+            for_others: rows(&board, NOBODY, &runs),
+            files: names,
+        })
     }
 }

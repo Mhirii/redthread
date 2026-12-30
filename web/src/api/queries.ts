@@ -104,6 +104,14 @@ export const unexplainedQuery = (campaign: string) =>
     gcTime: 0,
   });
 
+/** For editors only. The times come from the runs, so it asks again when one more has results. */
+export const toFetchQuery = (campaign: string, withResults: number) =>
+  queryOptions({
+    queryKey: ["campaigns", campaign, "to-fetch", withResults],
+    queryFn: async () => api.toFetch(campaign),
+    placeholderData: keepPreviousData,
+  });
+
 export const runsQuery = (campaign: string) =>
   queryOptions({
     queryKey: ["campaigns", campaign, "runs"],

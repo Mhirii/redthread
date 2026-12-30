@@ -53,7 +53,7 @@ Served by the binary in `server` or `all` mode, and authenticated with a token p
 - `save_report` writes that report or brings it up to date, and takes better wording for its paragraphs. What a person edited stays as it is. Both are only for the version for us, and a token for public things gets neither.
 - `download_report` gives a shell script that writes the report to a file with `curl`, like the one of `upload_file`. It has both versions, as Markdown and PowerPoint. The client's is the file that an editor gets in the app, with only what a person published. The two routes behind it take tokens, and refuse one for public things.
 - `in_short` in the answer of `get_board`, and `board` in that of `claim_request`, say the whole board in at most 60 lines and 6,000 characters, each with the ID of its card. They are written from the board as the reader sees it, at every call. Confirmed causes and broken limits come first, and what is cut is counted.
-- `what_to_fetch` says which data is worth getting, from when to when, and why. Only editors get it.
+- `what_to_fetch` says which data is worth getting, from when to when, and why. Only editors get it. The campaign page shows the same as "To fetch", with a list to copy that holds nothing about private cards.
 - `wait_for_request` is `list_requests` that waits up to 50 seconds for one. It asks the database every second, and the server remembers nothing between two calls.
 - "Copy for Claude Code" on a run with results and on an opened card puts a command of the plugin in the clipboard, with the IDs in it.
 - An agent sees what its user sees. A token can also be limited to public items only, for writing text that goes to a client.

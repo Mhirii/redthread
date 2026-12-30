@@ -110,7 +110,7 @@ pub(crate) async fn what_to_fetch(
 ) -> Result<Value> {
     let campaign: CampaignId = arguments.id("campaign")?;
     let found = service.to_fetch(context, campaign).await?;
-    Ok(json!({ "rows": found }))
+    Ok(json!({ "rows": found.rows }))
 }
 
 pub(crate) async fn get_board(
